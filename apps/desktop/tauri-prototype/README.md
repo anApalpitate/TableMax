@@ -22,8 +22,12 @@ build/tauri-prototype/debug/tablemax-tauri-prototype --runtime <运行目录> --
 
 ## 已实现的宿主边界
 
-Node 与 WebView 并行初始化。凭证只通过私有父子进程管道交给宿主，之后通过管理页 fragment 初始化。宿主限制顶层导航为该次启动的精确回环端口及管理路由，拒绝弹窗。Windows 通过 WebView2 顶层消息实现网页已有的显示、窗口和两类音频接口。执行前核对消息来源、WebView2 地址和实际顶层文档地址。普通窗口没有调试端口，Tauri 通用命令权限保持关闭。macOS 原生消息传输待接入。
+Node 与 WebView 并行初始化。凭证只通过私有父子进程管道交给宿主，之后通过管理页 fragment 初始化。宿主限制顶层导航为该次启动的精确回环端口及管理路由，拒绝弹窗。Windows 使用 WebView2 顶层消息，macOS 使用 WKWebView 专用的 `tablemaxDesktop` 回复处理器。两端使用同一份显示、窗口和两类音频命令，执行前核对来源与活跃顶层文档。普通窗口没有调试端口，Tauri 通用命令权限保持关闭。[WebKit 主框架身份](https://developer.apple.com/documentation/webkit/wkframeinfo/ismainframe) · [WebKit 异步回复协议](https://developer.apple.com/documentation/webkit/wkscriptmessagehandlerwithreply)
 
 Windows 的隐藏 Debug 复验可通过 `TABLEMAX_TAURI_TEST_CDP_PORT` 指定回环端口。该模式使用 1440×960 的逻辑窗口验证实际缩放。当前 WebView2 消息同时经过 Wry 的通用接收器，因此调试控制台会记录它未识别的私有消息；实际处理仍走受限的桌面桥接。
 
 正常退出请求保存关闭，收到 `drained` 且子进程以零状态退出后才记成功。Windows 在发送启动帧前把子进程绑定到 kill-on-close Job Object。macOS 由服务的父进程私有输入 EOF 触发关闭。实际崩溃行为须按各平台独立取证。
+
+## Apple Silicon 真机验收入口
+
+在装有 Xcode 工具链的 Apple Silicon Mac 上构建 `aarch64-apple-darwin` 目标。使用同一源码生成的签名运行目录和全新的隔离数据目录，先用 `--hidden --exit-after-online` 验证服务就绪、联机和排空。再用普通窗口检查显示设置保存、窗口模式及实际音频播放。关闭和强制终止后，检查服务进程、端口和已确认存档。仓库当前的跨目标证据覆盖 Rust 类型检查，原生链接、WKWebView 实跑和实体设备结果留在[阶段验收](../../../docs/tasks/architecture-optimization.md#原型顺序与完成标准)。

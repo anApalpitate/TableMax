@@ -1,4 +1,4 @@
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 mod desktop;
 mod service;
 
@@ -299,9 +299,10 @@ fn main() {
             } else {
                 builder
             };
+            #[cfg(any(windows, target_os = "macos"))]
+            let builder = builder.initialization_script(desktop::SCRIPT);
             #[cfg(windows)]
             let builder = {
-                let builder = builder.initialization_script(desktop::SCRIPT);
                 if hidden {
                     let args = cdp.map_or_else(|| "--mute-audio".to_string(), |port| format!(
                         "--mute-audio --remote-debugging-address=127.0.0.1 --remote-debugging-port={port}"
@@ -322,9 +323,9 @@ fn main() {
                 }
             });
 
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "macos"))]
             desktop::attach(window, service_port, data, window_created)?;
-            #[cfg(not(windows))]
+            #[cfg(not(any(windows, target_os = "macos")))]
             let _ = window_created.send(Ok(window));
             Ok(())
         })

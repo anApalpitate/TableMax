@@ -3,7 +3,7 @@
 ## 任务接续速查
 
 - 目标是用一套桌面接口兼容 Windows 和 macOS，同时优化完整交付体积、启动、长局保存与多人同步。架构方案覆盖开发、运行、恢复和发行。
-- 用户倾向使用 Tauri 2 做原型。已核验 Windows 交付体积，实现长局决策点增量写入、共享运行目录、Apple Silicon 签名游戏装配和慢轮询快照合并。Windows Tauri 基础宿主已实跑，桌面桥接与双端实机验收待执行。
+- 用户倾向使用 Tauri 2 做原型。已核验 Windows 交付体积，实现长局决策点增量写入、共享运行目录、Apple Silicon 签名游戏装配和慢轮询快照合并。桌面桥接已接上 WebView2 与 WKWebView。Windows 基础宿主和桥接已实跑，macOS 原生链接及双端实机验收待执行。
 - 本轮交付设计文档。[macOS 服务端运行包](macos-adaptation.md)仍按其独立范围接续，现有工程实现见[架构](../reference/architecture.md)。
 - 后续先冻结基线，独立验证完整载荷体积、管理权限与长局保存成本，再按实测决定迁移范围。
 
@@ -107,6 +107,7 @@ Windows 完整安装 EXE 的现行上限是 **50,000,000 字节**。仓库记录
 - **ZIP 校验优化**：同一 1.0.9.1 签名载荷、Node 22.14.0 和回环环境，仅把 ZIP 成员 CRC32 换成 `node:zlib` 原生实现，保留 ZIP 结构／安全路径、签名及逐成员 SHA-256。源码服务就绪时间首次从 6.42 降到 1.48 秒，三次重启从 4.21–4.32 降到 0.94–0.98 秒，32 次资源读取的总时间也下降。两侧的预装映射哈希相同，标准 CRC 向量和损坏成员回归通过。[源码基线](../../artifacts/maintenance/architecture-optimization-20261129/startup/before.json) · [原生 CRC 样本](../../artifacts/maintenance/architecture-optimization-20261129/startup/native-crc.json)
 - **配对的 Windows 原型验证**：首轮把新服务与 1.0.9.1 旧网页混搭，浏览器停在管理员入口，保留为配套失败观察。定向复验保留同一个 Tauri EXE、同一份当前共享网页、Worker 和九个签名玩法，仅替换两侧的服务文件。每侧各六次全新隔离配置和六次重启，交替顺序并保持系统缓存。24 次均联机并正常排空。按最近秩，全新配置小样本 p95 从 6.40 降到 3.26 秒，重启从 5.43 降到 2.17 秒，仍高于原型目标。新版服务也已装配进 Apple Silicon 目录，运行结果仍须真机确认。[Windows 配对原始样本](../../artifacts/maintenance/architecture-optimization-20261129/startup/tauri-crc-ab.json) · [Apple Silicon 装配](../../artifacts/maintenance/architecture-optimization-20261129/startup/apple-silicon-native-crc-runtime.json)
 - **Windows 桥接实测**：保留现有网页契约，接入显示读取／保存、窗口和无边框切换、游戏音频及互动音频申领。隐藏 WebView2 在系统缩放 150% 时，实测页面宽度随原生缩放由 1,440 变为 1,100 CSS px，超出视口上限的 150% 设置仍保存为用户偏好。测试确认非法设置拒绝、重复申领只允许一次、管理页禁止加载同源玩家 iframe、子框架不注入桥接、错误端口不得导航，以及通用更新命令未开通。原生 URL 曾在 `history.replaceState` 后短暂滞后；现在执行前另核对活跃顶层文档地址。Wry 自带通用接收器仍会为这些私有消息留下控制台诊断。全屏／实体 4K、可听播放与 WKWebView 仍待验证。[Windows 桥接记录](../../artifacts/maintenance/architecture-optimization-20261129/tauri/windows-native-bridge.json) · [服务回归](../../artifacts/maintenance/test-history/runs/d2d8b35a-5fef-4cc9-939b-dc04cbb4b4b8/results.json) · [WebView2 顶层消息契约](https://learn.microsoft.com/en-us/microsoft-edge/webview2/reference/winrt/microsoft_web_webview2_core/corewebview2?view=webview2-winrt-1.0.2903.40#webmessagereceived)
+- **WKWebView 源码接入**：复用 Windows 的原生命令分发、显示偏好和音频去重。WebKit 专用消息处理器核对发送 WebView、主框架、消息地址与实际顶层地址，再向网页返回异步结果。Windows 主机用官方 Rust Apple Silicon 标准库完成 `aarch64-apple-darwin` 跨目标类型检查。该轮使用依赖支持的文档检查模式跳过 Objective-C 辅助库编译，未链接或运行 Mac 应用。新版 Apple Silicon 目录保留九个原签名发行，含已更新的服务与管理页策略。Windows 共用桥接脚本已复验；Mac 原生显示、声画和进程退出仍须真机验证。[Apple Silicon 类型检查](../../artifacts/maintenance/architecture-optimization-20261129/tauri/wkwebview-apple-silicon-typecheck.log) · [对应运行目录清单](../../artifacts/maintenance/architecture-optimization-20261129/tauri/apple-silicon-wkwebview-runtime.json) · [Windows 复验](../../artifacts/maintenance/architecture-optimization-20261129/tauri/windows-native-bridge-after-wkwebview.json)
 
 ### 阶段 4　验证长局存档的增量写入
 

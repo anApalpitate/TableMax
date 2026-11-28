@@ -54,15 +54,9 @@ pub fn attach(
                             return Ok(());
                         }
                         let body = CoTaskMemPWSTR::from(body).to_string();
-                        if body.len() > 8192 {
-                            return Ok(());
-                        }
-                        let Ok(request) = serde_json::from_str::<Request>(&body) else {
+                        let Some(request) = Request::parse(&body) else {
                             return Ok(());
                         };
-                        if request.channel != CHANNEL || request.id == 0 {
-                            return Ok(());
-                        }
                         // Native URLs can lag a same-document History API change.
                         // ExecuteScript runs in the live top-level document.
                         let response = core.clone();

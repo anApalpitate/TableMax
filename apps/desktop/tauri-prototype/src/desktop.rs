@@ -8,8 +8,14 @@ use std::{
 };
 use tauri::{Url, WebviewWindow};
 
+#[cfg(windows)]
 mod webview2;
+#[cfg(windows)]
 pub use webview2::attach;
+#[cfg(target_os = "macos")]
+mod wkwebview;
+#[cfg(target_os = "macos")]
+pub use wkwebview::attach;
 
 pub const SCRIPT: &str = include_str!("bridge.js");
 const CHANNEL: &str = "tablemax-prototype";
@@ -73,6 +79,16 @@ struct Request {
     id: u32,
     method: String,
     params: Vec<Value>,
+}
+
+impl Request {
+    fn parse(body: &str) -> Option<Self> {
+        if body.len() > 8192 {
+            return None;
+        }
+        let request: Self = serde_json::from_str(body).ok()?;
+        (request.channel == CHANNEL && request.id != 0).then_some(request)
+    }
 }
 
 #[derive(Clone, Copy, Deserialize, Serialize)]
@@ -284,4 +300,19 @@ impl Desktop {
 
 fn valid_audio_key(key: &str) -> bool {
     !key.is_empty() && key.encode_utf16().count() <= 240
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn native_transport_accepts_only_bounded_tagged_requests() {
+        let valid =
+            r#"{"channel":"tablemax-prototype","id":1,"method":"display.read","params":[]}"#;
+        assert!(Request::parse(valid).is_some());
+        assert!(Request::parse(&valid.replace("tablemax-prototype", "ipc")).is_none());
+        assert!(Request::parse(&valid.replace("\"id\":1", "\"id\":0")).is_none());
+        assert!(Request::parse(&format!("{valid}{}", " ".repeat(8192))).is_none());
+    }
 }

@@ -8,21 +8,24 @@
   )
     return;
   const native = window.chrome?.webview;
-  if (!native) return;
+  const webkit = window.webkit?.messageHandlers?.tablemaxDesktop;
+  if (!native && !webkit) return;
 
   const channel = 'tablemax-prototype';
   const pending = new Map();
   let sequence = 0;
   function request(method, params = []) {
+    const id = ++sequence;
+    const payload = JSON.stringify({ channel, id, method, params });
+    if (webkit) return webkit.postMessage(payload).then(JSON.parse);
     return new Promise((resolve, reject) => {
-      const id = ++sequence;
       const timer = setTimeout(() => {
         pending.delete(id);
         reject(new Error('桌面请求超时。'));
       }, 5000);
       pending.set(id, { resolve, reject, timer });
       try {
-        native.postMessage(JSON.stringify({ channel, id, method, params }));
+        native.postMessage(payload);
       } catch (error) {
         clearTimeout(timer);
         pending.delete(id);
@@ -31,7 +34,7 @@
     });
   }
 
-  native.addEventListener('message', ({ data }) => {
+  native?.addEventListener('message', ({ data }) => {
     if (data?.channel !== channel) return;
     const call = pending.get(data.id);
     if (!call) return;
