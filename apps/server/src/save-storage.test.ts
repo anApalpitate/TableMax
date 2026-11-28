@@ -135,6 +135,68 @@ describe('normalized SQLite save storage', () => {
     ).toBe(true);
     database.close();
   });
+  it('reuses only the committed history prefix and keeps it across a failed append', () => {
+    const repository = new SqliteSaveRepository(directory());
+    try {
+      const first = save();
+      const encode = vi.fn(() => 'original');
+      const original = {
+        id: 'original',
+        label: 'decision',
+        revealedInformation: false,
+        before: {
+          state: {
+            get fixed() {
+              return encode();
+            },
+          },
+          random: 1,
+          bots: {},
+        },
+      };
+      const appended = {
+        ...original,
+        id: 'appended',
+        before: { state: { fixed: 'new' }, random: 2, bots: {} },
+      };
+      first.history = [original];
+      repository.save(first);
+      encode.mockClear();
+      const next = { ...first, revision: 1, history: [original, appended] };
+      expect(() =>
+        repository.save(
+          { ...next, revision: 0 },
+          { appendHistoryFrom: first.history },
+        ),
+      ).toThrow();
+      expect(repository.load()).toMatchObject({
+        revision: 0,
+        history: [{ id: 'original' }],
+      });
+      repository.save(next, { appendHistoryFrom: first.history });
+      expect(encode).not.toHaveBeenCalled();
+      expect(repository.load()).toMatchObject({
+        revision: 1,
+        history: [{ id: 'original' }, { id: 'appended' }],
+      });
+      const replacement = { ...appended, id: 'replacement' };
+      repository.save(
+        { ...next, revision: 2, history: [replacement, original, appended] },
+        { appendHistoryFrom: next.history },
+      );
+      expect(encode).toHaveBeenCalledOnce();
+      expect(repository.load()).toMatchObject({
+        revision: 2,
+        history: [
+          { id: 'replacement' },
+          { id: 'original' },
+          { id: 'appended' },
+        ],
+      });
+    } finally {
+      repository.close();
+    }
+  });
   it('retains full historical revisions and abandoned branches, including receipt updates and deletes', () => {
     const path = directory(),
       repository = new SqliteSaveRepository(path);

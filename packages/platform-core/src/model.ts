@@ -109,4 +109,6 @@ export interface SaveRepository {
 export interface SaveExtras {
   journal?: Save[];
   avatars?: { id: string; png: Uint8Array }[];
+  // The coordinator's immutable history immediately before appending decisions.
+  appendHistoryFrom?: readonly Checkpoint[];
 }

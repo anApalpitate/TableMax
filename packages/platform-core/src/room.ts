@@ -1114,6 +1114,9 @@ export class RoomCoordinator {
     const lobby = () => requireThat(next.status === 'lobby', 'not-in-lobby');
     let events: PublicEvent[] = [];
     const learningBefore = this.data;
+    let extras: SaveExtras | undefined = image
+      ? { avatars: [image] }
+      : undefined;
     let learningDecision:
       | {
           seat: string;
@@ -1695,6 +1698,7 @@ export class RoomCoordinator {
           }
         }
         const checkpointId = randomUUID();
+        extras = { appendHistoryFrom: this.data.history };
         next.history.push({
           id: checkpointId,
           ...result.decision,
@@ -1733,7 +1737,7 @@ export class RoomCoordinator {
       changedInstance || c.type === 'resume' || c.type === 'rollback',
       events,
       committedGame,
-      image ? { avatars: [image] } : undefined,
+      extras,
     );
     this.recordLearning(learningBefore, learningDecision);
     if (changedInstance || c.type === 'resume') this.restored = false;
@@ -1806,7 +1810,9 @@ export class RoomCoordinator {
     }
     next.revision++;
     this.updateWindows(next);
-    this.commit(next, false, result.events ?? []);
+    this.commit(next, false, result.events ?? [], this.game, {
+      appendHistoryFrom: this.data.history,
+    });
     return true;
   }
   runAutomatic(

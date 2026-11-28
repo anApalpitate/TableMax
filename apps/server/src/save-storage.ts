@@ -1,9 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import type { Save, SaveExtras } from '@tablemax/platform-core';
-import {
-  readCurrentSave,
-  storageHash,
-} from './save-codec.mjs';
+import { readCurrentSave, storageHash } from './save-codec.mjs';
 
 export function createSaveStorage(database: DatabaseSync) {
   database.exec(`
@@ -31,6 +28,13 @@ export class SaveStorageWriter {
     { instance: string; previous: string | null; data: string; id: string }
   >();
   private knownCheckpoints = new Set<string>();
+  private committedHistory?: {
+    instanceId: string;
+    branch: number;
+    history: readonly Save['history'][number][];
+    length: number;
+    head: string | null;
+  };
   constructor(private database: DatabaseSync) {
     const row = database.prepare('SELECT data FROM saves WHERE id=1').get();
     if (!row) return;
@@ -87,6 +91,22 @@ export class SaveStorageWriter {
     let receiptCache = this.receipts;
     let sessionCache = this.sessions;
     const addedCheckpoints = new Set<string>();
+    let historyHead: string | null = null;
+    const base = this.committedHistory;
+    const append =
+      base &&
+      extras?.appendHistoryFrom === base.history &&
+      !extras.journal?.length &&
+      base.instanceId === value.instanceId &&
+      base.branch === value.branch &&
+      base.history.length === base.length &&
+      Array.isArray(value.history) &&
+      base.length < value.history.length &&
+      base.history.every(
+        (checkpoint, index) => checkpoint === value.history[index],
+      )
+        ? base
+        : undefined;
     this.database.exec('BEGIN IMMEDIATE');
     try {
       for (const avatar of extras?.avatars ?? [])
@@ -102,8 +122,11 @@ export class SaveStorageWriter {
           !saved.receipts
         )
           throw new Error('damaged-save');
-        let previous: string | null = null;
-        for (const checkpoint of saved.history) {
+        let previous = append?.head ?? null;
+        const pending = append
+          ? saved.history.slice(append.length)
+          : saved.history;
+        for (const checkpoint of pending) {
           const data = JSON.stringify(checkpoint);
           const cached = this.checkpoints.get(checkpoint);
           const id: string =
@@ -162,11 +185,19 @@ export class SaveStorageWriter {
               'INSERT INTO saves(id,data) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data',
             )
             .run(json);
+        historyHead = previous;
         void receipts;
       }
       this.database.exec('COMMIT');
       this.receipts = receiptCache;
       this.sessions = sessionCache;
+      this.committedHistory = {
+        instanceId: value.instanceId,
+        branch: value.branch,
+        history: value.history,
+        length: value.history.length,
+        head: historyHead,
+      };
       for (const id of addedCheckpoints) this.knownCheckpoints.add(id);
     } catch (error) {
       this.database.exec('ROLLBACK');
