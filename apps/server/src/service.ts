@@ -1,6 +1,6 @@
 import Fastify from 'fastify';
 import staticFiles from '@fastify/static';
-import { Server } from 'socket.io';
+import { Server, type Socket } from 'socket.io';
 import QRCode from 'qrcode';
 import {
   appendFileSync,
@@ -47,6 +47,7 @@ import { normalizeAvatar, AVATAR_HTTP_LIMIT } from './avatar-images';
 import { NetworkSettings, normalizeUrl } from './network-settings';
 import { InteractionDispatcher } from './interactions';
 import { RoomProjectionState } from './room-projections';
+import { RoomViewDelivery } from './room-view-delivery';
 import { SyncDiagnostics } from './sync-diagnostics';
 import { registerPackedWeb } from './packed-web';
 import { PackageStore } from './game-packages/store';
@@ -374,12 +375,23 @@ export async function createService(
   };
   const serverSessionId = randomUUID();
   const syncDiagnostics = new SyncDiagnostics();
+  const viewDeliveries = new WeakMap<Socket, RoomViewDelivery>();
+  const sendView = (
+    socket: Socket,
+    projection: RoomProjection,
+    priority = false,
+  ) => {
+    const delivery = viewDeliveries.get(socket);
+    if (delivery) delivery.publish(projection, priority);
+    else socket.emit('room:view', projection);
+  };
   const interactions = new InteractionDispatcher(
     room,
     (event) => {
       for (const socket of sockets.sockets.sockets.values()) {
         try {
           room.identity(socket.data.credential as string | undefined);
+          viewDeliveries.get(socket)?.flush();
           socket.emit('room:interaction', event);
         } catch {
           /* Revoked connections receive no further interactions. */
@@ -422,7 +434,7 @@ export async function createService(
           projection = projections.project(credential, connected);
           views.set(key, projection);
         }
-        socket.emit('room:view', projection);
+        sendView(socket, projection, feedback !== undefined);
         if (feedback) socket.emit('room:feedback', feedback);
       } catch {
         socket.emit('room:revoked');
@@ -672,13 +684,32 @@ export async function createService(
   sockets.on('connection', (socket) => {
     try {
       room.identity(socket.data.credential as string | undefined);
+      if (socket.conn.transport.name === 'polling')
+        viewDeliveries.set(
+          socket,
+          new RoomViewDelivery(socket, ({ view }) => {
+            try {
+              const identity = room.identity(
+                socket.data.credential as string | undefined,
+              );
+              return (
+                identity.role === view.self.role &&
+                (identity.role !== 'player' ||
+                  identity.seatId === view.self.seatId)
+              );
+            } catch {
+              return false;
+            }
+          }),
+        );
       if (!onlineChanged())
-        socket.emit(
-          'room:view',
+        sendView(
+          socket,
           projections.project(
             socket.data.credential as string | undefined,
             online(),
           ),
+          true,
         );
     } catch {
       socket.emit('room:revoked');
@@ -704,9 +735,10 @@ export async function createService(
           socket.data.credential as string | undefined,
           online(),
         );
-        if (typeof acknowledge === 'function')
+        if (typeof acknowledge === 'function') {
+          viewDeliveries.get(socket)?.flush();
           acknowledge({ ok: true, ...projection });
-        else socket.emit('room:view', projection);
+        } else sendView(socket, projection, true);
       } catch {
         if (typeof acknowledge === 'function')
           acknowledge({ ok: false, reason: 'invalid-identity' });
@@ -717,6 +749,7 @@ export async function createService(
     socket.on('room:probe', (input: unknown, acknowledge: unknown) => {
       if (typeof acknowledge !== 'function') return;
       try {
+        viewDeliveries.get(socket)?.flush();
         acknowledge(
           projections.probe(
             socket.data.credential as string | undefined,
@@ -736,6 +769,7 @@ export async function createService(
         const credential = socket.data.credential as string | undefined;
         room.identity(credential);
         const outcome = room.commandStatus(credential, input);
+        viewDeliveries.get(socket)?.flush();
         acknowledge({
           ok: true,
           ...projections.project(credential, online()),
@@ -754,6 +788,7 @@ export async function createService(
         .command(socket.data.credential as string | undefined, input)
         .then((result) => {
           syncDiagnostics.record('commandReply', performance.now() - startedAt);
+          viewDeliveries.get(socket)?.flush();
           acknowledge(result);
         });
     });

@@ -12,6 +12,7 @@ import {
   RoomSyncReplySchema,
   RoomProbeReplySchema,
   RoomCommandStatusReplySchema,
+  RoomFeedbackSchema,
   type Command,
   type RoomProjection,
 } from '@tablemax/protocol';
@@ -57,13 +58,13 @@ function envelope(
     command,
   };
 }
-async function fixture(transport: 'polling' | 'websocket') {
+async function fixture(transport: 'polling' | 'websocket', gameRules = rules) {
   const dataDir = mkdtempSync(join(tmpdir(), 'room-sync-data-'));
   const webDir = mkdtempSync(join(tmpdir(), 'room-sync-web-'));
   writeFileSync(join(webDir, 'index.html'), '<html>room sync fixture</html>');
   const service = await createService(
     { host: '127.0.0.1', port: 0, dataDir, webDir },
-    { rules, bot },
+    { rules: gameRules, bot },
   );
   const origin = `http://127.0.0.1:${await service.listen()}`;
   const clients: Socket[] = [];
@@ -86,6 +87,7 @@ async function fixture(transport: 'polling' | 'websocket') {
   };
   return {
     service,
+    origin,
     connect,
     close: async () => {
       clients.forEach((socket) => socket.disconnect());
@@ -241,6 +243,127 @@ for (const transport of ['polling', 'websocket'] as const) {
     }
   });
 }
+
+it('keeps the latest pending poll view and delivers saved events and branch changes in order', async () => {
+  const { service, origin, connect, close } = await fixture('websocket', {
+    ...rules,
+    initialize: ({ seats }) => ({
+      seats: [...seats],
+      secrets: Object.fromEntries(
+        seats.map((seat, index) => [seat, index + 1]),
+      ),
+      choices: {},
+      turn: 0,
+      winners: [],
+    }),
+    apply: (...args) => ({
+      ...rules.apply(...args),
+      events: [{ kind: 'chosen', text: '已选择' }],
+    }),
+  });
+  try {
+    const a = await service.room.join('甲');
+    const b = await service.room.join('乙');
+    const player = await connect(a.token);
+    const other = await connect(b.token);
+    const host = await connect(service.hostToken);
+    const poll = new URL('/socket.io/?EIO=4&transport=polling', origin);
+    const start = await (await fetch(poll)).text();
+    expect(start[0]).toBe('0');
+    poll.searchParams.set('sid', JSON.parse(start.slice(1)).sid);
+    expect(
+      (
+        await fetch(poll, {
+          method: 'POST',
+          body: '40' + JSON.stringify({ token: b.token }),
+        })
+      ).ok,
+    ).toBe(true);
+    async function packets() {
+      const response = await fetch(poll, { signal: AbortSignal.timeout(2000) });
+      expect(response.ok).toBe(true);
+      return (await response.text())
+        .split('\x1e')
+        .filter((packet) => packet.startsWith('42'))
+        .map((packet) => JSON.parse(packet.slice(2)) as [string, unknown]);
+    }
+    async function commit(socket: Socket, value: Command['command']) {
+      const reply = CommandReplySchema.parse(
+        await socket
+          .timeout(2000)
+          .emitWithAck('room:command', envelope(await sync(socket), value)),
+      );
+      if (!reply.ok) throw new Error(reply.reason);
+      return reply;
+    }
+    const views = (messages: [string, unknown][]) =>
+      messages
+        .filter(([event]) => event === 'room:view')
+        .map(([, value]) => RoomProjectionSchema.parse(value));
+    expect(views(await packets())).toHaveLength(1);
+    for (const ready of [true, false, true, false, true])
+      await commit(player, { type: 'ready', ready });
+    const lobby = views(await packets());
+    expect(lobby).toHaveLength(1);
+    expect(lobby[0]?.view).toEqual((await sync(other)).view);
+
+    await commit(other, { type: 'ready', ready: true });
+    await commit(host, { type: 'start' });
+    const actor = await sync(player);
+    expect(actor.view.gameView).toMatchObject({ ownSecret: 1 });
+    expect((await sync(host)).view.gameView).toMatchObject({ ownSecret: null });
+    const saved = await commit(player, {
+      type: 'game',
+      decisionId: actor.view.decisionId!,
+      action: { type: 'choose', value: 1 },
+    });
+    const gamePackets = await packets();
+    expect(gamePackets.map(([event]) => event)).toEqual([
+      'room:view',
+      'room:view',
+      'room:feedback',
+    ]);
+    const gameViews = views(gamePackets);
+    expect(gameViews.map(({ view }) => view.gameView)).toEqual([
+      expect.objectContaining({ ownSecret: 2, results: null }),
+      expect.objectContaining({ ownSecret: 2, results: null }),
+    ]);
+    expect(gameViews.at(-1)?.view.revision).toBe(saved.revision);
+    expect(RoomFeedbackSchema.parse(gamePackets.at(-1)?.[1]).revision).toBe(
+      saved.revision,
+    );
+    const checkpointId = (await sync(host)).view.history.at(-1)?.id;
+    if (!checkpointId) throw new Error('Missing saved decision point');
+    const rollback = await commit(host, { type: 'rollback', checkpointId });
+    const rolledBack = views(await packets());
+    expect(rolledBack).toHaveLength(1);
+    expect(rolledBack[0]?.stamp.branch).toBe(rollback.branch);
+    expect(rolledBack[0]?.view.gameView).toMatchObject({
+      ownSecret: 2,
+      choices: {},
+    });
+    const seatId = rolledBack[0]?.view.self.seatId;
+    if (!seatId) throw new Error('Missing polling identity');
+    const transferKey = 'a'.repeat(64);
+    const transfer = await service.room.requestTransfer(seatId, transferKey);
+    await commit(host, {
+      type: 'approve-transfer',
+      requestId: transfer.requestId,
+    });
+    expect(() => service.room.identity(b.token)).toThrow('invalid-identity');
+    const revoked = await fetch(poll, { signal: AbortSignal.timeout(2000) });
+    if (revoked.ok) expect(await revoked.text()).not.toContain('"room:view"');
+    else expect(revoked.status).toBe(400);
+    const approved = service.room.transferStatus(transferKey);
+    if (approved.status !== 'approved')
+      throw new Error('Missing transfer approval');
+    expect(
+      (await sync(await connect(approved.token))).view.gameView,
+    ).toMatchObject({ ownSecret: 2 });
+  } finally {
+    await close();
+  }
+});
 
 it('reports a failed save without changing projection order and confirms an exact retry once', async () => {
   const { service, connect, close } = await fixture('websocket');
