@@ -1,3 +1,5 @@
+#[cfg(windows)]
+mod desktop;
 mod service;
 
 use service::Service;
@@ -130,6 +132,22 @@ fn bootstrap_page(url: &Url) -> bool {
         && url.fragment().is_none()
 }
 
+#[cfg(windows)]
+fn test_cdp_port(hidden: bool) -> io::Result<Option<u16>> {
+    cfg!(debug_assertions)
+        .then(|| env::var_os("TABLEMAX_TAURI_TEST_CDP_PORT"))
+        .flatten()
+        .map(|port| {
+            port.to_str()
+                .and_then(|port| port.parse::<u16>().ok())
+                .filter(|port| hidden && *port > 1023)
+                .ok_or(invalid(
+                    "Invalid WebView2 test port for a hidden debug window",
+                ))
+        })
+        .transpose()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -177,7 +195,8 @@ fn main() {
     let can_exit_from_worker = Arc::clone(&can_exit);
     let app = tauri::Builder::default()
         .setup(move |app| {
-            let (window_created, receive_window) = mpsc::channel::<tauri::WebviewWindow>();
+            let (window_created, receive_window) =
+                mpsc::channel::<io::Result<tauri::WebviewWindow>>();
             let handle = app.handle().clone();
             let Options {
                 runtime,
@@ -199,6 +218,13 @@ fn main() {
                             ready.port
                         );
                         if let Ok(window) = receive_window.recv() {
+                            let window = match window {
+                                Ok(window) => window,
+                                Err(error) => {
+                                    service.stop()?;
+                                    return Err(error);
+                                }
+                            };
                             port_for_worker.store(ready.port, Ordering::Release);
                             let mut url =
                                 Url::parse(&format!("http://127.0.0.1:{}/host", ready.port))
@@ -230,10 +256,15 @@ fn main() {
             let port_for_ready = Arc::clone(&service_port);
             let loaded = AtomicBool::new(false);
             let online = AtomicBool::new(false);
+            #[cfg(windows)]
+            let cdp = test_cdp_port(hidden)?;
+            #[cfg(not(windows))]
+            let cdp: Option<u16> = None;
+            let (width, height) = if cdp.is_some() { (1440., 960.) } else { (1080., 800.) };
             let builder =
                 WebviewWindowBuilder::new(app, "management", WebviewUrl::App("index.html".into()))
                     .title("TableMax 原型")
-                    .inner_size(1080.0, 800.0)
+                    .inner_size(width, height)
                     .visible(!hidden)
                     .focused(!hidden)
                     .data_directory(data.join("webview"))
@@ -269,10 +300,16 @@ fn main() {
                 builder
             };
             #[cfg(windows)]
-            let builder = if hidden {
-                builder.additional_browser_args("--mute-audio")
-            } else {
-                builder
+            let builder = {
+                let builder = builder.initialization_script(desktop::SCRIPT);
+                if hidden {
+                    let args = cdp.map_or_else(|| "--mute-audio".to_string(), |port| format!(
+                        "--mute-audio --remote-debugging-address=127.0.0.1 --remote-debugging-port={port}"
+                    ));
+                    builder.additional_browser_args(&args)
+                } else {
+                    builder
+                }
             };
             let window = builder.build()?;
             println!("window-created-ms={}", start.elapsed().as_millis());
@@ -285,8 +322,10 @@ fn main() {
                 }
             });
 
-            // A service startup failure can close the app before a window is ready.
-            let _ = window_created.send(window);
+            #[cfg(windows)]
+            desktop::attach(window, service_port, data, window_created)?;
+            #[cfg(not(windows))]
+            let _ = window_created.send(Ok(window));
             Ok(())
         })
         .build(tauri::generate_context!());

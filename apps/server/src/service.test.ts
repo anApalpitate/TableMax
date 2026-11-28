@@ -89,6 +89,15 @@ it('serves role routes, rejects unknown APIs, and keeps data paths private', asy
       expect(page.headers['content-security-policy']).toContain(
         `frame-ancestors ${path === '/' || path.startsWith('/?') || path.startsWith('/player') ? "'self'" : "'none'"}`,
       );
+      if (path.startsWith('/host')) {
+        expect(page.headers['content-security-policy']).toContain(
+          "frame-src 'none'",
+        );
+      } else {
+        expect(page.headers['content-security-policy']).not.toContain(
+          'frame-src',
+        );
+      }
     }
     for (const path of [
       '/public',

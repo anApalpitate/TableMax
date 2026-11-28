@@ -264,9 +264,12 @@ export async function createService(
         !reply.hasHeader('Cache-Control'))
     )
       reply.header('Cache-Control', 'no-store');
+    // A management document owns the desktop bridge. Cross-frame use must not
+    // inherit its native calls through an embedded same-origin player page.
+    const management = /^\/host(?:\/game)?\/?(?:\?|$)/.test(request.url);
     reply.header(
       'Content-Security-Policy',
-      `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'none'; frame-ancestors ${/^\/(?:player(?:\/game)?\/?)?(?:\?|$)/.test(request.url) ? "'self'" : "'none'"}`,
+      `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'none'; frame-ancestors ${/^\/(?:player(?:\/game)?\/?)?(?:\?|$)/.test(request.url) ? "'self'" : "'none'"}${management ? "; frame-src 'none'" : ''}`,
     );
     reply.header('X-Content-Type-Options', 'nosniff');
     reply.header('Referrer-Policy', 'no-referrer');

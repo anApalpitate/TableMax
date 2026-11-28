@@ -1,0 +1,134 @@
+(() => {
+  // WebView2 runs initialization scripts in child frames too.
+  if (
+    window !== window.top ||
+    location.protocol !== 'http:' ||
+    location.hostname !== '127.0.0.1' ||
+    (location.pathname !== '/host' && location.pathname !== '/host/game')
+  )
+    return;
+  const native = window.chrome?.webview;
+  if (!native) return;
+
+  const channel = 'tablemax-prototype';
+  const pending = new Map();
+  let sequence = 0;
+  function request(method, params = []) {
+    return new Promise((resolve, reject) => {
+      const id = ++sequence;
+      const timer = setTimeout(() => {
+        pending.delete(id);
+        reject(new Error('桌面请求超时。'));
+      }, 5000);
+      pending.set(id, { resolve, reject, timer });
+      try {
+        native.postMessage(JSON.stringify({ channel, id, method, params }));
+      } catch (error) {
+        clearTimeout(timer);
+        pending.delete(id);
+        reject(error);
+      }
+    });
+  }
+
+  native.addEventListener('message', ({ data }) => {
+    if (data?.channel !== channel) return;
+    const call = pending.get(data.id);
+    if (!call) return;
+    pending.delete(data.id);
+    clearTimeout(call.timer);
+    if (typeof data.error === 'string') call.reject(new Error(data.error));
+    else call.resolve(data.result);
+  });
+
+  const refresh = [];
+  function expose(name, methods, updates) {
+    const listeners = new Set();
+    const notify = (value) => {
+      for (const listener of listeners) listener(value);
+    };
+    if (updates)
+      refresh.push(() =>
+        request(updates)
+          .then(notify)
+          .catch(() => {}),
+      );
+    const bridge = {
+      subscribe(listener) {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+    };
+    for (const [property, [method, changed]] of Object.entries(methods)) {
+      bridge[property] = async (...params) => {
+        const result = await request(method, params);
+        if (changed) notify(method.endsWith('.disconnect') ? false : result);
+        return result;
+      };
+    }
+    Object.defineProperty(window, name, { value: Object.freeze(bridge) });
+  }
+
+  expose(
+    'tablemaxDisplay',
+    {
+      read: ['display.read'],
+      update: ['display.update', true],
+    },
+    'display.read',
+  );
+  expose(
+    'tablemaxWindow',
+    {
+      read: ['window.read'],
+      setMode: ['window.setMode', true],
+      setFullscreen: ['window.setFullscreen', true],
+    },
+    'window.read',
+  );
+  for (const [name, prefix] of [
+    ['tablemaxAudio', 'audio'],
+    ['tablemaxInteractionAudio', 'interaction-audio'],
+  ]) {
+    expose(name, {
+      connect: [prefix + '.connect', true],
+      disconnect: [prefix + '.disconnect', true],
+      claimEvent: [prefix + '.claim'],
+    });
+  }
+
+  let resize = false;
+  window.addEventListener('resize', () => {
+    if (resize) return;
+    resize = true;
+    requestAnimationFrame(() => {
+      resize = false;
+      for (const update of refresh) update();
+    });
+  });
+  let switching = false;
+  window.addEventListener('keydown', async (event) => {
+    if (!event.isTrusted || event.repeat || switching) return;
+    if (
+      event.key !== 'F11' &&
+      (event.key !== 'Escape' || document.querySelector('dialog[open]'))
+    )
+      return;
+    if (event.key === 'F11') event.preventDefault();
+    switching = true;
+    try {
+      if (event.key === 'F11') {
+        const state = await window.tablemaxWindow.read();
+        await window.tablemaxWindow.setMode(
+          state.mode === 'windowed' ? 'fullscreen' : 'windowed',
+        );
+      } else {
+        await window.tablemaxWindow.setFullscreen(false);
+      }
+    } catch {
+      // The page can navigate or close while a key request is pending.
+    } finally {
+      switching = false;
+    }
+  });
+})();

@@ -22,6 +22,8 @@ build/tauri-prototype/debug/tablemax-tauri-prototype --runtime <运行目录> --
 
 ## 已实现的宿主边界
 
-Node 与 WebView 并行初始化。凭证只通过私有父子进程管道交给宿主，之后通过管理页 fragment 初始化。宿主限制顶层导航为该次启动的精确回环端口及管理路由，弹窗请求拒绝。当前没有对网页开放的 Tauri 原生命令，显示、窗口和音频的 Web 桥接仍待两端验证后接入。
+Node 与 WebView 并行初始化。凭证只通过私有父子进程管道交给宿主，之后通过管理页 fragment 初始化。宿主限制顶层导航为该次启动的精确回环端口及管理路由，拒绝弹窗。Windows 通过 WebView2 顶层消息实现网页已有的显示、窗口和两类音频接口。执行前核对消息来源、WebView2 地址和实际顶层文档地址。普通窗口没有调试端口，Tauri 通用命令权限保持关闭。macOS 原生消息传输待接入。
+
+Windows 的隐藏 Debug 复验可通过 `TABLEMAX_TAURI_TEST_CDP_PORT` 指定回环端口。该模式使用 1440×960 的逻辑窗口验证实际缩放。当前 WebView2 消息同时经过 Wry 的通用接收器，因此调试控制台会记录它未识别的私有消息；实际处理仍走受限的桌面桥接。
 
 正常退出请求保存关闭，收到 `drained` 且子进程以零状态退出后才记成功。Windows 在发送启动帧前把子进程绑定到 kill-on-close Job Object。macOS 由服务的父进程私有输入 EOF 触发关闭。实际崩溃行为须按各平台独立取证。

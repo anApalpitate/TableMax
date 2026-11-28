@@ -1,0 +1,102 @@
+use super::{Desktop, Request, CHANNEL};
+use serde_json::json;
+use std::{
+    cell::RefCell,
+    path::PathBuf,
+    rc::Rc,
+    sync::{
+        atomic::{AtomicU16, Ordering},
+        mpsc::Sender,
+        Arc,
+    },
+};
+use tauri::{Url, WebviewWindow};
+use webview2_com::{CoTaskMemPWSTR, ExecuteScriptCompletedHandler, WebMessageReceivedEventHandler};
+use windows_core::{HSTRING, PWSTR};
+
+pub fn attach(
+    window: WebviewWindow,
+    port: Arc<AtomicU16>,
+    data: PathBuf,
+    ready: Sender<std::io::Result<WebviewWindow>>,
+) -> tauri::Result<()> {
+    window.clone().with_webview(move |platform| {
+        let view = window.clone();
+        let state = Rc::new(RefCell::new(Desktop::new(data)));
+        let registration = unsafe {
+            platform.controller().CoreWebView2().and_then(|core| {
+                let mut token = 0;
+                core.add_WebMessageReceived(
+                    &WebMessageReceivedEventHandler::create(Box::new(move |sender, args| {
+                        let (Some(core), Some(args)) = (sender, args) else {
+                            return Ok(());
+                        };
+                        let allowed_port = port.load(Ordering::Acquire);
+                        let mut source = PWSTR::null();
+                        let mut current = PWSTR::null();
+                        args.Source(&mut source)?;
+                        let source = CoTaskMemPWSTR::from(source);
+                        core.Source(&mut current)?;
+                        let current = CoTaskMemPWSTR::from(current);
+                        let (Ok(source), Ok(current)) = (
+                            Url::parse(&source.to_string()),
+                            Url::parse(&current.to_string()),
+                        ) else {
+                            return Ok(());
+                        };
+                        if !crate::management_page(&source, allowed_port)
+                            || !crate::management_page(&current, allowed_port)
+                        {
+                            return Ok(());
+                        }
+                        let mut body = PWSTR::null();
+                        if args.TryGetWebMessageAsString(&mut body).is_err() {
+                            return Ok(());
+                        }
+                        let body = CoTaskMemPWSTR::from(body).to_string();
+                        if body.len() > 8192 {
+                            return Ok(());
+                        }
+                        let Ok(request) = serde_json::from_str::<Request>(&body) else {
+                            return Ok(());
+                        };
+                        if request.channel != CHANNEL || request.id == 0 {
+                            return Ok(());
+                        }
+                        // Native URLs can lag a same-document History API change.
+                        // ExecuteScript runs in the live top-level document.
+                        let response = core.clone();
+                        let view = view.clone();
+                        let state = Rc::clone(&state);
+                        core.ExecuteScript(
+                            &HSTRING::from("location.origin + location.pathname"),
+                            &ExecuteScriptCompletedHandler::create(Box::new(move |status, value| {
+                                status?;
+                                let Ok(url) = serde_json::from_str::<Url>(&value) else {
+                                    return Ok(());
+                                };
+                                if !crate::management_page(&url, allowed_port) {
+                                    return Ok(());
+                                }
+                                let Ok(mut state) = state.try_borrow_mut() else {
+                                    return Ok(());
+                                };
+                                let reply = match state.invoke(&view, &request, &url) {
+                                    Ok(result) => json!({"channel": CHANNEL, "id": request.id, "result": result}),
+                                    Err(error) => json!({"channel": CHANNEL, "id": request.id, "error": error}),
+                                };
+                                response.PostWebMessageAsJson(&HSTRING::from(reply.to_string()))
+                            })),
+                        )
+                    })),
+                    &mut token,
+                )
+            })
+        };
+        let _ = ready.send(
+            registration
+                .map(|_| window)
+                .map_err(|_| std::io::Error::other("Could not register the WebView2 bridge")),
+        );
+    })
+}
