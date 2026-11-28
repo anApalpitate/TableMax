@@ -1,0 +1,34 @@
+digraph TableMax {
+  graph [rankdir=TB, newrank=true, bgcolor="white", pad=0.25, nodesep=0.42, ranksep=0.55, fontname="Microsoft YaHei", fontsize=17, labelloc=t];
+  node [shape=box, style="rounded,filled", color="#8296a6", fillcolor="#eff4f7", fontname="Microsoft YaHei", fontsize=15, margin="0.18,0.11"];
+  edge [color="#425c6d", fontname="Microsoft YaHei", fontsize=12, arrowsize=0.7];
+  subgraph cluster_desktop {
+    label="管理电脑 · 共享桌面壳原型"; color="#81b2a3"; style=rounded;
+    shell [label="Tauri 2 宿主\nWindows / macOS",fillcolor="#d4eee4"];
+    admin [label="管理兼展示 · React\nWebView2 / WKWebView",fillcolor="#e8f6ef"];
+    {rank=same; shell;admin;}
+    shell -> admin [label=" 受限桌面桥接 ",dir=both];
+  }
+  players [label="玩家浏览器\n手机 / 电脑", fillcolor="#e8f6ef"];
+  {rank=same;players;admin;}
+  subgraph cluster_node {
+    label="本机 Node 服务";color="#97b3ca";style=rounded;
+    lifecycle [label="服务生命周期\n启动、排空、关闭"];
+    access [label="HTTP / Socket.IO\n鉴权与按身份发送\n慢连接快照合并候选"];
+    room [label="RoomCoordinator\n串行校验与唯一提交",fillcolor="#d8e9f7"];
+    modules [label="绑定发行的规则 / 投影\nBot Worker 仅接收授权视图"];
+    storage [label="存档仓储\n追加决策点与动作回执\n基点失配时全量校验"];
+    {rank=same;lifecycle;access;}
+    lifecycle -> room [label=" 关闭屏障 "];
+    access -> room [dir=both,label=" 动作 / 已提交状态 "];
+    room -> modules [dir=both,label=" 规则调用 / 策略意图 "];
+    room -> storage [dir=both,label=" 保存 / 恢复 "];
+  }
+  shell -> lifecycle [dir=both,label=" 私有管道 "];
+  admin -> access [dir=both,label=" 回环 "];
+  players -> access [dir=both,label=" 局域网 / 手动外部入口 "];
+  releases [label="双端共用冻结载荷清单\n新局映射 / 旧局精确发行",fillcolor="#fff1d8"];
+  db [label="SQLite\n事务提交成功才确认",fillcolor="#fff1d8"];
+  modules -> releases [label=" 按发行读取 "];
+  storage -> db [dir=both,label=" 同一事务 "];
+}
