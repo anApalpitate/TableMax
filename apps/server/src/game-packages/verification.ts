@@ -1,5 +1,5 @@
 import { createHash, createPublicKey, verify, type KeyLike } from 'node:crypto';
-import { inflateRawSync } from 'node:zlib';
+import { crc32, inflateRawSync } from 'node:zlib';
 import type {
   GameRelease,
   PackageBlob,
@@ -305,11 +305,4 @@ export function readZip(
   }
   return output;
 }
-export function crc32(bytes: Buffer): number {
-  let crc = 0xffffffff;
-  for (const byte of bytes) {
-    crc ^= byte;
-    for (let n = 0; n < 8; n++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
-  }
-  return (crc ^ 0xffffffff) >>> 0;
-}
+export { crc32 };

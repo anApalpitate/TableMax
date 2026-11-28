@@ -834,18 +834,18 @@ export class PackageStore {
       strategyVersion?: string;
     },
   ): GameRelease | undefined {
-    const matches = Object.values(this.index.releases).filter(
-      (r) =>
-        r.gameId === gameId &&
-        r.variantId === (variantId ?? r.module.defaultVariantId) &&
-        Object.entries(tuple).every(
-          ([key, value]) =>
-            value === undefined ||
-            r.module.compatibility[
-              key as keyof typeof r.module.compatibility
-            ] === value,
-        ),
-    );
+    const matches = Object.values(this.index.releases).filter((release) => {
+      const version = release.module.compatibility;
+      return (
+        release.gameId === gameId &&
+        release.variantId === (variantId ?? release.module.defaultVariantId) &&
+        version.gameVersion === tuple.gameVersion &&
+        version.rulesVersion === tuple.rulesVersion &&
+        version.stateVersion === tuple.stateVersion &&
+        (tuple.strategyVersion === undefined ||
+          version.strategyVersion === tuple.strategyVersion)
+      );
+    });
     if (matches.length > 1) throw new Error('ambiguous-legacy-release');
     return matches[0] ? structuredClone(matches[0]) : undefined;
   }

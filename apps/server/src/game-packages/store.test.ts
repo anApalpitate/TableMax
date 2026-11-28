@@ -444,6 +444,16 @@ function fixture(text = 'first') {
   };
 }
 describe('signed immutable package store', () => {
+  it('checks ZIP CRC32 with the standard vector and rejects a corrupted member', () => {
+    const data = Buffer.from('123456789');
+    expect(crc32(data)).toBe(0xcbf43926);
+    const archive = zip([['asset.bin', data]]);
+    expect(readZip(archive).get('asset.bin')).toEqual(data);
+    // Replace the first byte of the local payload and leave both headers intact.
+    archive[30 + Buffer.byteLength('asset.bin')] = 0;
+    expect(() => readZip(archive)).toThrow('invalid-zip-content');
+  });
+
   it('serves signed preinstalled resource archives without a second tree, retains old archives and rejects changed bytes', async () => {
     const f = fixture();
     const data = Buffer.from('exact original image bytes');
