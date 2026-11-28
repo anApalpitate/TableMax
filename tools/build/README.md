@@ -10,6 +10,8 @@
 
 `pnpm build -- --production --shared-runtime` 使用全量正式模块构建服务、Worker、页面和游戏资源，将平台无关产物组装到 `build/shared-runtime/`。它跳过 Windows 宿主和 Node 二进制单元，使用独立的 `build/snapshots/latest-shared-runtime.json` 指针。Windows 默认构建和共享构建的组装报告均提供 `sharedRuntime.files` 与其 SHA-256，可在相同构建输入下逐成员对照。该目录供平台装配和开发验证使用，完整正式发行还需要签名游戏闭包、目标平台 Node 与桌面宿主。
 
+Apple Silicon 原型可用 `node tools/build/stage-apple-silicon-runtime.mjs --release-manifest=<完整冻结清单> --node-archive=<Node-22.14.0-darwin-arm64.tar.xz>` 准备运行目录。完整冻结清单旁需保留其 `win-unpacked/preinstalled-games/` 成员，归档可从 [Node 官方发行](https://nodejs.org/download/release/v22.14.0/) 获取。脚本逐项校验共有文件、官方 Node SHA-256、Mach-O 架构、项目签名、玩法集合及预装 blob 哈希，写入 `build/apple-silicon-runtime/runtime-*/` 并附 `runtime-manifest.json`。该入口装配本地开发运行目录，后续桌面原型可用私有管道启动其中的服务。
+
 读取、源码解析和SHA只在同一阶段复用；编译后、冻结前及组装前后重新读取核验，不跨阶段相信mtime。命中结果的`originalBuildDurationMs`保留原构建耗时，`currentDurationMs`及`timings`记录本次读取／核验；`readPhases`记录实际读取字节、哈希和解析次数。现有`durationMs`兼容保留。
 
 固定双游戏小夹具基准用`node tools/build/measure-efficiency.mjs`，输出至`artifacts/maintenance/development-efficiency/build/<独立时间>/`，源码及缓存仅在`tmp/efficiency-build-<六位随机后缀>/`。它使用真实esbuild/Vite，比较jobs1／2的冷、暖与单游戏变化，绑定夹具／方法／工具哈希，不导出EXE。当前仅单样本且内存为父Node高水位RSS，不足以修改默认并发；只有代表性样本提速至少10%、整个进程树峰值不超过1.5倍且产物一致后才考虑默认2。

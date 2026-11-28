@@ -3,7 +3,7 @@
 ## 任务接续速查
 
 - 目标是用一套桌面接口兼容 Windows 和 macOS，同时优化完整交付体积、启动、长局保存与多人同步。架构方案覆盖开发、运行、恢复和发行。
-- 用户倾向使用 Tauri 2 做原型。已核验 Windows 交付体积，实现长局决策点增量写入和平台无关运行目录。Apple Silicon 运行时装配、桌面原型和双端实机验收待执行。
+- 用户倾向使用 Tauri 2 做原型。已核验 Windows 交付体积，实现长局决策点增量写入、共享运行目录及 Apple Silicon 签名游戏装配。桌面原型和双端实机验收待执行。
 - 本轮交付设计文档。[macOS 服务端运行包](macos-adaptation.md)仍按其独立范围接续，现有工程实现见[架构](../reference/architecture.md)。
 - 后续先冻结基线，独立验证完整载荷体积、管理权限与长局保存成本，再按实测决定迁移范围。
 
@@ -92,7 +92,9 @@ Windows 完整安装 EXE 的现行上限是 **50,000,000 字节**。仓库记录
 
 - **前置与范围**：使用阶段 1 固定的发行映射。先从现有构建快照导出共享成员清单，再让 Windows 装配与开发启动消费它，最后组装 Apple Silicon 的运行目录。改动集中在构建、装配与启动入口；游戏规则、旧发行内容和存档格式沿用原契约。[构建装配](../../tools/build/assemble.mjs) · [开发启动](../../tools/dev/dev.mjs)
 - **验收与交接**：交付两端共享成员的逐文件哈希对照和平台专属成员差异表。服务、Worker、网页、规则和资源覆盖全部正式玩法；每端只有一份目标架构 Node。断网后能浏览完整目录并按清单解析每个发行，Windows 现有壳能开局并读回基线存档。遇缺件或发行哈希变化，先修装配输入再接入新壳。
-- **已实现并验证**：`pnpm build -- --production --shared-runtime` 生成 `build/shared-runtime/` 和独立快照指针。与同输入的 Windows 构建比较，461 个共享文件逐项复算哈希一致，共 28,626,730 字节。Windows 独占文件包含原生宿主、Node 和 WebView2 文件。回环服务使用 Node 22.14.0，经私有管道启动，八款游戏网页入口可读，收到停止命令后正常退出并释放端口。Apple Silicon Node 装配、签名游戏闭包和真机验证尚未完成。[构建入口](../../tools/build/README.md) · [双目录逐文件对照](../../artifacts/maintenance/architecture-optimization-20261129/runtime/shared-runtime-inventory.json) · [回环冒烟](../../artifacts/maintenance/architecture-optimization-20261129/runtime/shared-runtime-smoke.json)
+- **已实现并验证**：`pnpm build -- --production --shared-runtime` 生成 `build/shared-runtime/` 和独立快照指针。与同输入的 Windows 构建比较，461 个共享文件逐项复算哈希一致，共 28,626,730 字节。Windows 独占文件包含原生宿主、Node 和 WebView2 文件。回环服务使用 Node 22.14.0，经私有管道启动，八款游戏网页入口可读，收到停止命令后正常退出并释放端口。[构建入口](../../tools/build/README.md) · [双目录逐文件对照](../../artifacts/maintenance/architecture-optimization-20261129/runtime/shared-runtime-inventory.json) · [回环冒烟](../../artifacts/maintenance/architecture-optimization-20261129/runtime/shared-runtime-smoke.json)
+- **Apple Silicon 装配取证**：从共享构建、已冻结的 1.0.9.1 完整发行和官方 Node 22.14.0 arm64 归档组装 100 个载荷文件、135,880,973 字节。保留全部九个签名玩法的原发行 ID、签名目录和 blob 字节。Windows 上复算装配清单，以本机同版 Node 运行装配后的服务，经生产预装路径校验发行映射。首次启动和同目录重启均能访问九个发行，停止返回已排空。Apple Silicon Node 执行、WKWebView、正式安装和下载体积仍待证。[装配清单](../../artifacts/maintenance/architecture-optimization-20261129/apple-silicon/runtime-manifest.json) · [签名服务冒烟](../../artifacts/maintenance/architecture-optimization-20261129/apple-silicon/signed-runtime-smoke.json)
+- **扩展回归记录**：预装、目录与仓储的定向回归 19 通过、4 失败。失败点分别是历史 1.0.6 验收文件缺失、两个 Windows junction 创建被拒绝，以及旧发行定位测试未找到预期引用。以上用例仍待独立排查；Apple Silicon 的装配结论以当前 1.0.9.1 签名输入和回环冒烟为准。[原始回归结果](../../artifacts/maintenance/test-history/runs/6b082da6-09fd-4fef-bc08-3ca8747f60a4/results.json)
 
 ### 阶段 3　验证最小 Tauri 壳与体积可行性
 
@@ -111,6 +113,7 @@ Windows 完整安装 EXE 的现行上限是 **50,000,000 字节**。仓库记录
 
 - **启动条件与范围**：先用阶段 1 的限速场景区分保存慢、投影慢与发送积压。只有发送队列可重复积压时，才在连接发送端尝试替换同一授权连接的待发视图快照；保持同一壳与同一写入路径做 A/B。[服务广播](../../apps/server/src/service.ts) · [视图与同步标记](../../apps/server/src/room-projections.ts)
 - **验收与交接**：用一名管理员、两名私有信息不同的玩家和一个限速连接重放相同操作，覆盖撤权、回退换分支、断线重连。最终视图及回执与对照一致，秘密隔离、不可替换事件次序及声画消费正确。给出队列峰值、发送字节和正常玩家 p95 的前后对照；积压下降且正常玩家响应符合既定门槛才采用。不能复现积压时记录样本并跳过本阶段。
+- **已复现积压**：用完整签名载荷选择 UNO，两个正常 WebSocket 玩家在线，第二名玩家的另一条 Engine.IO polling 连接在每轮 24 次合法准备状态提交期间停止轮询。恢复轮询时，两轮均一次收到 24 份视图，分别为 53,352 与 53,363 字节，最后的 revision 与动作回执一致。正常连接的提交确认 p95 分别为 2.60、1.99 ms。这证明指定慢连接会积累过时的大厅视图，后续可验证仅合并可替换快照；真实 LAN、对局声画与权限边界仍须独立验收。[原始传输样本](../../artifacts/maintenance/architecture-optimization-20261129/runtime/slow-transport.json)
 
 ### 阶段 6　集成验证与真实对局
 

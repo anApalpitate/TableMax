@@ -2,16 +2,10 @@ import { readFile, stat } from 'node:fs/promises';
 import { resolve, join, basename } from 'node:path';
 import { createPublicKey, verify } from 'node:crypto';
 import { canonical, sha256 } from './game-package-format.mjs';
-/** Publish only signed catalog members; old build candidates never enter assets. */
-export async function gameReleaseAssets(
-  directory,
-  { publicKey, devkitPath, tag, includeOffline = true } = {},
-) {
+export function verifyGameReleaseCatalog(bytes, publicKey) {
   if (!publicKey)
     throw new Error('Project public key required for game asset whitelist');
-  tag ??= 'v' + JSON.parse(await readFile('package.json', 'utf8')).version;
-  const catalogPath = resolve(directory, `TableMax-game-catalog-${tag}.json`);
-  const envelope = JSON.parse(await readFile(catalogPath, 'utf8'));
+  const envelope = JSON.parse(bytes);
   if (
     !verify(
       null,
@@ -28,6 +22,20 @@ export async function gameReleaseAssets(
     !Array.isArray(catalog.releases)
   )
     throw new Error('Invalid game catalog');
+  return catalog;
+}
+
+/** Publish only signed catalog members; old build candidates never enter assets. */
+export async function gameReleaseAssets(
+  directory,
+  { publicKey, devkitPath, tag, includeOffline = true } = {},
+) {
+  tag ??= 'v' + JSON.parse(await readFile('package.json', 'utf8')).version;
+  const catalogPath = resolve(directory, `TableMax-game-catalog-${tag}.json`);
+  const catalog = verifyGameReleaseCatalog(
+    await readFile(catalogPath),
+    publicKey,
+  );
   const requested = new Map([[basename(catalogPath), { path: catalogPath }]]);
   const add = (name, expected = {}) => {
     if (
