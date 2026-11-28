@@ -6,6 +6,7 @@
 - 启发式人机：全部 8 款正式游戏、9 个玩法已接入。宝可梦奇遇原版保留默认、豆包、绝悟三档，其余 8 个玩法还支持捣蛋王。[逐游戏迁移与能力声明](#逐游戏迁移与能力声明)
 - Agent 源码验收：9 个玩法的 35 个混合席位组合已通过，覆盖入座、合法决策、权限检查和 SQLite 重开恢复。[混合席位源码复验](../../artifacts/maintenance/bot-rise-mixed-source-catalog-20261127/report.json)
 - 学习评分：UNO 绝悟首轮已结案。B 组有界搜索排序命中 94.03%，正式整场胜率较 A 提高 4.28 个百分点。C 组学习修正较 B 低 0.28 个百分点，未达晋级门槛。其余 8 个玩法已完成首批训练与整场对照。太阳神四人赛通过独立确认和 Agent 源码验收，其余 7 个玩法沿用启发式。[首轮独立复算](../../artifacts/maintenance/bot-rise-uno-qualification-08-pending-extension-c-campaign-20261127/acceptance/comparison-audit.json) · [扩展批次](#剩余玩法的决策评分学习)
+- 二轮学习复验：现代艺术达标并通过 Agent 源码验收。其余玩法沿用现行策略。宝可梦扩展的固定工作量结果保留为离线证据。[二轮结果](#第二轮未达标玩法复验)
 - 发行依据：[当前已验收交付](../reference/acceptance.md#当前源码与本地交付)。当前实施证据按源码与实际交付分别记录。
 - 所属范围：游戏SDK、人机运行与验证工具、各游戏策略及必要的配置／展示／恢复适配；规则、计分和秘密边界不因策略升级改变。
 - 签名发行验收：太阳神学习模型与完整安装器 **1.0.9.2** 已通过 Agent 验收，EXE 为 **49,927,090 字节**。本地 `current` 仍指向 1.0.9.1。[本次签名发行验收](#太阳神绝悟签名发行验收)
@@ -585,6 +586,11 @@ Agent 从实际安装后保全的运行目录导入签名太阳神发行，用�
 
 - 马尼拉增加合法过牌和后续骰点共用续推。取得 384 条拟合标签和 192 条调参标签，正式开发 48 个开局零改选。调参阈值 0.02 的 14 次可改选单次配对平均低 1.79 个胜率百分点，暂用原策略。[马尼拉开发配对](../../artifacts/maintenance/bot-rise-second-learning-20261128/manila-development.json)
 - 阿瓦隆按阵营和否决压力采集密投。48 个开发开局的胜率差为 −0.89 个百分点，95% 配对区间 −4.46 至 +2.68。首次改选的配对差为 −1.00 个百分点，暂用原策略。[阿瓦隆开发配对](../../artifacts/maintenance/bot-rise-second-learning-20261128/avalon-development.json)
+- 电力公司只重排两轮规划提出的中盘建城。147 条拟合标签和 67 条调参标签中，替代地点对终局胜负的影响较少。48 个开发开局未改选，保持现行策略。[电力公司开发配对](../../artifacts/maintenance/bot-rise-second-learning-20261128/power-grid-development.json)
+- 拉密只重排破冰后的合法整回合出牌，并保留直接走完的动作。183 条拟合标签和 91 条调参标签完成后，48 个开发开局未改选，保持现行策略。[拉密开发配对](../../artifacts/maintenance/bot-rise-second-learning-20261128/rummikub-development.json)
+- 宝可梦原版单独检查同一取牌候选的小局与整场收益。12 个拟合和 6 个调参开局中，小局标签的拟合斜率为零，留出平方误差仍为 0.167。按完整比赛结局复核的 48 个开发开局，学习候选相对现行绝悟低 1.04 个胜率百分点，95% 配对区间 −8.33 至 +6.25。独立复核实际改选 182 次，首次改选平均低 1.10 个百分点，保持现行策略。[原版小局校准诊断](../../artifacts/maintenance/bot-rise-second-learning-20261128/pokemon-original-round-reference.json) · [原版整场开发配对](../../artifacts/maintenance/bot-rise-second-learning-20261128/pokemon-original-development.json)
+- 宝可梦扩展的现行策略按墙钟截止时间截断假设。复验同一座位和开局时，基线动作摘要已发生变化，候选胜负也不一致。该批保全原记录，排除晋级。后续离线试验冻结每次默认／豆包／绝悟的即时假设为 1／2／4，向前推演最多 2 组，并使用全新的开局分区。同一开局复验的两条轨迹均为 1106 步且摘要一致。该配置单独报告，现行运行策略仍按原口径。[时间截断复现](../../artifacts/maintenance/bot-rise-second-learning-20261128/pokemon-expansion-timing-exclusion.json) · [固定工作量配置](../../artifacts/maintenance/bot-rise-second-learning-20261128/fixed-work/fixed-work-profile.json) · [固定工作量复现](../../artifacts/maintenance/bot-rise-second-learning-20261128/fixed-work/replay-proof.json)
+- 宝可梦扩展固定工作量批次取得 128 条拟合标签、64 条调参标签，完成 48 个独立换座开局。相对同工作量的基线，整场胜率高 6.77 个百分点，95% 配对区间 −1.04 至 +15.10，强桌点估计为 −2.08。学习评分比仅扩展候选的对照高 2.60 个百分点。该批结论仅适用于离线固定工作量配置，生产策略继续使用既有版本。通用训练入口的源码版本已复现本次离线配置的 1106 步轨迹。[固定工作量配对](../../artifacts/maintenance/bot-rise-second-learning-20261128/fixed-work/pokemon-expansion-development.json) · [独立复算](../../artifacts/maintenance/bot-rise-second-learning-20261128/fixed-work/development-audit.json) · [源码复现](../../artifacts/maintenance/bot-rise-second-learning-20261128/fixed-work/source-parity.json)
 - UNO C 从 B 的近分候选采集 223 条成对拟合标签，32 个拟合和 16 个调参开局与原正式数据隔离。48 个开发开局、576 场完整对局中，C 比 B 低 4.17 个胜率百分点，95% 配对区间 −12.50 至 +3.65。独立归因复核实际改选 20 次，7 次改善、13 次变差，平均低 0.94 个胜率百分点，95% 区间 −1.88 至 −0.06。打乱对照与 C 的改选率相差 6.67 个百分点，超出预定的 5 个百分点可比范围。保持 B 的校准、排序门槛与搜索预算，C 不进入本轮正式对照。[UNO 训练候选](../../artifacts/maintenance/bot-rise-second-learning-20261128/uno-candidate.json) · [UNO 独立开发](../../artifacts/maintenance/bot-rise-second-learning-20261128/uno-development.json) · [改选归因](../../artifacts/maintenance/bot-rise-second-learning-20261128/uno-attribution-review.json)
 
 ### 安装包与本机学习存储

@@ -381,6 +381,7 @@ export function choose(
   difficulty: BotDifficulty,
   random: Random,
   signal: AbortSignal,
+  fixedWork?: true,
 ): Action {
   if (!actions.length) throw new Error('No legal expansion action');
   if (actions.length === 1) return actions[0]!;
@@ -419,9 +420,12 @@ export function choose(
           : -1;
       return rank(b) - rank(a);
     })[0]!;
-  const started = performance.now(),
-    deadline = started + { default: 120, doubao: 400, juewu: 750 }[difficulty];
-  const count = { default: 1, doubao: 8, juewu: 32 }[difficulty];
+  const deadline = fixedWork
+    ? null
+    : performance.now() + { default: 120, doubao: 400, juewu: 750 }[difficulty];
+  const count = fixedWork
+    ? { default: 1, doubao: 2, juewu: 4 }[difficulty]
+    : { default: 1, doubao: 8, juewu: 32 }[difficulty];
   if (view.phase === 'research-vote') {
     const sums = actions.map(() => 0),
       pool = instancesForSeats(view.seatOrder.length, profile);
@@ -832,7 +836,7 @@ export function choose(
   const hypotheses: Forecast[] = [];
   for (let n = 0; n < count; n++) {
     if (signal.aborted) throw new Error('Aborted');
-    if (n > 0 && performance.now() > deadline) break;
+    if (n > 0 && deadline !== null && performance.now() > deadline) break;
     const model = sample(view, memory, random);
     sampledDefinitions = model.cardDefinitions;
     scoreCache.clear();
@@ -943,14 +947,15 @@ export function choose(
     difficulty !== 'default' &&
     hypotheses.length &&
     view.phase === 'draw' &&
-    performance.now() < deadline
+    (deadline === null || performance.now() < deadline)
   ) {
     return refineForecast(
       ordered,
-      hypotheses,
+      fixedWork ? hypotheses.slice(0, 2) : hypotheses,
       tasks,
       difficulty === 'juewu' ? 2 : 1,
-      () => performance.now() < deadline && !signal.aborted,
+      () =>
+        !signal.aborted && (deadline === null || performance.now() < deadline),
     )[0]!.action;
   }
   return ordered[0]!.action;

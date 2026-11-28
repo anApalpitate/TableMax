@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { createGameRegistry } from '../../../apps/server/src/game-registry';
+import { createFixedWorkExpansionBot } from '../../../games/pokemon-encounters/expansion/bot/evaluation';
 import {
   poolForBlock,
   pooledLearningMatch,
@@ -14,6 +15,7 @@ import {
   learningPoolWeights,
 } from './decision-learning-blocks';
 import { decisionLearningSource } from './decision-learning-source';
+import { replayLearningV2 } from './decision-learning-replay';
 import { decisionLearningV2Pilots } from './decision-learning-v2-pilots';
 import {
   labelLearningV2,
@@ -48,6 +50,8 @@ const { values } = parseArgs({
     fit: { type: 'string' },
     count: { type: 'string' },
     start: { type: 'string', default: '0' },
+    'reuse-prefixes': { type: 'boolean' },
+    'fixed-expansion-work': { type: 'boolean' },
   },
 });
 const id = values.pilot as keyof typeof decisionLearningV2Pilots;
@@ -79,13 +83,33 @@ assert.ok(seedValid(plan.formalStart) && seedValid(plan.bootstrapSeed));
 assert.ok(Number.isSafeInteger(plan.maxSteps) && plan.maxSteps > 0);
 const jobs = Number(values.jobs);
 assert.ok(Number.isSafeInteger(jobs) && jobs >= 1 && jobs <= 8);
+const fixedWork = values['fixed-expansion-work'] === true;
+if ((id === 'pokemon-expansion') !== fixedWork)
+  throw new Error(
+    'The expansion learning trial requires --fixed-expansion-work for reproducible openings',
+  );
+if (
+  fixedWork &&
+  (values.stage === 'formal' ||
+    values.stage === 'first' ||
+    values.stage === 'extension')
+)
+  throw new Error(
+    'The fixed-work expansion policy is restricted to offline development comparisons',
+  );
+const reusePrefixes = fixedWork || values['reuse-prefixes'] === true;
+const reviewMatch = reusePrefixes ? replayLearningV2 : reviewLearningV2;
 const pilot = decisionLearningV2Pilots[id];
-const loaded = await createGameRegistry().load(pilot.game, pilot.variant);
+const game = await createGameRegistry().load(pilot.game, pilot.variant);
+const loaded = fixedWork
+  ? { ...game, bot: createFixedWorkExpansionBot() }
+  : game;
 const extras = [
   'decision-learning-blocks.ts',
   'decision-learning-v2.ts',
   'decision-learning-v2-pilots.ts',
   'train-decision-learning-v2.ts',
+  ...(reusePrefixes ? ['decision-learning-replay.ts'] : []),
 ];
 const source = () =>
   hash(
@@ -105,6 +129,8 @@ const identity = {
   encoder: pilot.encoder,
   strategy: loaded.bot.version,
   rules: loaded.rules.manifest,
+  ...(reusePrefixes ? { comparison: 'shared-prefix' } : {}),
+  ...(fixedWork ? { scope: 'offline-fixed-work' } : {}),
 };
 
 function file(stage: Stage, index: number) {
@@ -170,7 +196,7 @@ if (values.worker) {
           Math.floor(index / 4),
         );
         pairs.push(
-          await reviewLearningV2(
+          await reviewMatch(
             input,
             pilot,
             actor,
@@ -226,6 +252,8 @@ if (values.worker) {
       '--jobs=' + jobs,
     ];
     if (fit) childArgs.push('--fit=' + fit);
+    if (reusePrefixes) childArgs.push('--reuse-prefixes');
+    if (fixedWork) childArgs.push('--fixed-expansion-work');
     const children = Array.from({ length: jobs }, (_, part) =>
       spawn(process.execPath, [...childArgs, '--shard=' + part], {
         windowsHide: true,

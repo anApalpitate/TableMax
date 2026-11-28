@@ -54,7 +54,7 @@ UNO 可传 `--uno-calibration=<JSON 路径>` 启用离线 B 组，`--uno-samples
 
 [audit-decision-learning.ts](bots/audit-decision-learning.ts) 读取 `--evidence=<冻结计划和分玩法报告目录>` 与 `--checkpoints=<断点目录>`，复算标签权重、拟合系数、调参结果及整场胜率和区间。可重复传 `--confirmation=<独立确认计划路径>`，同时核对候选摘要、开局互斥、配对记录和确认判定。[任务计划与结果](../../docs/tasks/bot-rise.md#剩余玩法的决策评分学习)
 
-[train-decision-learning-v2.ts](bots/train-decision-learning-v2.ts) 用 `--pilot`、`--plan`、`--directory` 和 `--jobs` 执行扩展玩法二轮对照。计划冻结 32 个拟合、16 个调参、48 个开发开局及正式开局起点。`--stage=development` 先生成配对标签，再用独立整局比较基线、候选扩展和学习评分。完整开局记录逐项原子保存，核对任务输入后可调整并发续跑。`--stage=formal` 仅接受通过开发筛选的同一权重，按开发块方差冻结样本量，并在预定范围内至多扩样一次。
+[train-decision-learning-v2.ts](bots/train-decision-learning-v2.ts) 用 `--pilot`、`--plan`、`--directory` 和 `--jobs` 执行扩展玩法二轮对照。计划冻结 32 个拟合、16 个调参、48 个开发开局及正式开局起点。`--stage=development` 先生成配对标签，再用独立整局比较基线、候选扩展和学习评分。`--reuse-prefixes` 复用首次改选前的整局动作摘要和快照。完整开局记录逐项原子保存，核对任务输入后可调整并发续跑。`--stage=formal` 仅接受通过开发筛选的同一权重，按开发块方差冻结样本量，并在预定范围内至多扩样一次。宝可梦扩展使用 `--fixed-expansion-work`，结果范围限定为离线开发。
 
 [audit-decision-learning-v2.ts](bots/audit-decision-learning-v2.ts) 接受 `--evidence=<二轮证据目录>`、`--pilots=<逗号分隔的玩法>` 及可选 `--uno-development=<报告>`。复算独立拟合、调参、开发和正式对照，检查开局完整性、分池和门槛。[二轮结果](../../docs/tasks/bot-rise.md#第二轮未达标玩法复验)
 
