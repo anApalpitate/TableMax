@@ -1,0 +1,307 @@
+mod service;
+
+use service::Service;
+use std::{
+    env, fs, io,
+    path::{Path, PathBuf},
+    sync::{
+        atomic::{AtomicBool, AtomicU16, Ordering},
+        mpsc, Arc,
+    },
+    thread,
+    time::Instant,
+};
+use tauri::{
+    webview::{NewWindowResponse, PageLoadEvent},
+    RunEvent, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent,
+};
+
+const ONLINE_TITLE: &str = "TableMax prototype online";
+const HIDDEN_MEASUREMENT: &str = r#"
+  if (window === window.top && location.hostname === '127.0.0.1' && location.pathname === '/host') {
+    localStorage.setItem('tablemax-sound-muted', 'true');
+    const report = () => {
+      if (!document.querySelector('.connection.online')) return;
+      observer.disconnect();
+      document.title = 'TableMax prototype online';
+    };
+    const observer = new MutationObserver(report);
+    observer.observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    report();
+  }
+"#;
+
+struct Options {
+    runtime: PathBuf,
+    data: PathBuf,
+    lan: bool,
+    hidden: bool,
+    exit_after_online: bool,
+}
+
+fn invalid(reason: &'static str) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidInput, reason)
+}
+
+fn options() -> io::Result<Options> {
+    let mut args = env::args_os().skip(1);
+    let (mut runtime, mut data) = (None, None);
+    let (mut lan, mut hidden, mut exit_after_online) = (false, false, false);
+    while let Some(argument) = args.next() {
+        match argument.to_str() {
+            Some("--runtime") if runtime.is_none() => runtime = args.next().map(PathBuf::from),
+            Some("--data-dir") if data.is_none() => data = args.next().map(PathBuf::from),
+            Some("--lan") if !lan => lan = true,
+            Some("--hidden") if !hidden => hidden = true,
+            Some("--exit-after-online") if !exit_after_online => exit_after_online = true,
+            _ => return Err(invalid("Unknown or repeated Tauri prototype argument")),
+        }
+    }
+    let runtime = runtime.ok_or(invalid("--runtime requires a staged runtime directory"))?;
+    let data = data.ok_or(invalid(
+        "--data-dir requires an isolated prototype directory",
+    ))?;
+    if lan && hidden {
+        return Err(invalid("Hidden measurements use loopback only"));
+    }
+    if exit_after_online && !hidden {
+        return Err(invalid("--exit-after-online requires --hidden"));
+    }
+    let runtime = fs::canonicalize(runtime)?;
+    if !runtime.is_dir() {
+        return Err(invalid("Runtime must be a directory"));
+    }
+    let data = isolate_data(&data, &runtime)?;
+    Ok(Options {
+        runtime,
+        data,
+        lan,
+        hidden,
+        exit_after_online,
+    })
+}
+
+fn isolate_data(path: &Path, runtime: &Path) -> io::Result<PathBuf> {
+    let data = fs::canonicalize(path)?;
+    if data.starts_with(runtime) || runtime.starts_with(&data) {
+        return Err(invalid(
+            "Runtime and prototype data directories must be separate",
+        ));
+    }
+    let marker = data.join(".tablemax-tauri-prototype");
+    const PURPOSE: &str = "TableMax Tauri prototype data v1\n";
+    if !marker.exists() {
+        if fs::read_dir(&data)?.next().is_some() {
+            return Err(invalid(
+                "Use a new directory or an existing prototype data directory",
+            ));
+        }
+        use std::io::Write;
+        fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&marker)?
+            .write_all(PURPOSE.as_bytes())?;
+    }
+    if fs::symlink_metadata(&marker)?.is_symlink() || fs::read_to_string(marker)? != PURPOSE {
+        return Err(invalid("Invalid prototype data directory marker"));
+    }
+    Ok(data)
+}
+
+fn management_page(url: &Url, port: u16) -> bool {
+    port != 0
+        && url.scheme() == "http"
+        && url.host_str() == Some("127.0.0.1")
+        && url.port() == Some(port)
+        && url.username().is_empty()
+        && url.password().is_none()
+        && matches!(url.path(), "/host" | "/host/game")
+}
+
+fn bootstrap_page(url: &Url) -> bool {
+    matches!(
+        (url.scheme(), url.host_str()),
+        ("tauri", Some("localhost")) | ("http", Some("tauri.localhost"))
+    ) && matches!(url.path(), "/" | "/index.html")
+        && url.username().is_empty()
+        && url.password().is_none()
+        && url.query().is_none()
+        && url.fragment().is_none()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn navigation_is_limited_to_the_current_loopback_management_routes() {
+        for allowed in [
+            "http://127.0.0.1:38473/host",
+            "http://127.0.0.1:38473/host/game",
+        ] {
+            assert!(management_page(&Url::parse(allowed).unwrap(), 38473));
+        }
+        for denied in [
+            "http://127.0.0.1:38474/host",
+            "http://localhost:38473/host",
+            "http://127.0.0.1:38473/player",
+            "http://user@127.0.0.1:38473/host",
+            "https://127.0.0.1:38473/host",
+            "http://127.0.0.1:38473/host/unrecognized",
+        ] {
+            assert!(!management_page(&Url::parse(denied).unwrap(), 38473));
+        }
+        assert!(!management_page(
+            &Url::parse("http://127.0.0.1:38473/host").unwrap(),
+            0
+        ));
+    }
+}
+
+fn main() {
+    let options = match options() {
+        Ok(options) => options,
+        Err(error) => {
+            eprintln!("TableMax prototype: {error}");
+            std::process::exit(2);
+        }
+    };
+    let start = Instant::now();
+    let service_port = Arc::new(AtomicU16::new(0));
+    let can_exit = Arc::new(AtomicBool::new(false));
+    let (stop, receive_stop) = mpsc::sync_channel(1);
+    let stop_on_close = stop.clone();
+    let stop_after_load = stop.clone();
+    let can_exit_on_close = Arc::clone(&can_exit);
+    let can_exit_from_worker = Arc::clone(&can_exit);
+    let app = tauri::Builder::default()
+        .setup(move |app| {
+            let (window_created, receive_window) = mpsc::channel::<tauri::WebviewWindow>();
+            let handle = app.handle().clone();
+            let Options {
+                runtime,
+                data,
+                lan,
+                hidden,
+                exit_after_online,
+            } = options;
+            let service_data = data.clone();
+            let port_for_worker = Arc::clone(&service_port);
+            thread::spawn(move || {
+                let result: io::Result<()> = (|| {
+                    let service_start = Instant::now();
+                    let mut service = Service::spawn(&runtime, &service_data, lan)?;
+                    if let Some(ready) = service.ready(&receive_stop)? {
+                        println!(
+                            "service-ready-ms={} port={}",
+                            service_start.elapsed().as_millis(),
+                            ready.port
+                        );
+                        if let Ok(window) = receive_window.recv() {
+                            port_for_worker.store(ready.port, Ordering::Release);
+                            let mut url =
+                                Url::parse(&format!("http://127.0.0.1:{}/host", ready.port))
+                                    .map_err(|_| invalid("Invalid management route"))?;
+                            url.set_fragment(Some(&format!("host={}", ready.host_token)));
+                            if window.navigate(url).is_err() {
+                                service.stop()?;
+                                return Err(invalid("Management window navigation failed"));
+                            }
+                            service.monitor(&receive_stop)?;
+                        }
+                    }
+                    service.stop()?;
+                    println!("service-stopped=drained");
+                    Ok(())
+                })();
+                let code = match result {
+                    Ok(()) => 0,
+                    Err(error) => {
+                        eprintln!("TableMax prototype: {error}");
+                        1
+                    }
+                };
+                can_exit_from_worker.store(true, Ordering::Release);
+                handle.exit(code);
+            });
+            let port_for_navigation = Arc::clone(&service_port);
+            let port_for_load = Arc::clone(&service_port);
+            let port_for_ready = Arc::clone(&service_port);
+            let loaded = AtomicBool::new(false);
+            let online = AtomicBool::new(false);
+            let builder =
+                WebviewWindowBuilder::new(app, "management", WebviewUrl::App("index.html".into()))
+                    .title("TableMax 原型")
+                    .inner_size(1080.0, 800.0)
+                    .visible(!hidden)
+                    .focused(!hidden)
+                    .data_directory(data.join("webview"))
+                    .on_navigation(move |url| {
+                        let port = port_for_navigation.load(Ordering::Acquire);
+                        management_page(url, port) || (port == 0 && bootstrap_page(url))
+                    })
+                    .on_new_window(|_, _| NewWindowResponse::Deny)
+                    .on_page_load(move |_, payload| {
+                        if matches!(payload.event(), PageLoadEvent::Finished)
+                            && management_page(payload.url(), port_for_load.load(Ordering::Acquire))
+                            && !loaded.swap(true, Ordering::AcqRel)
+                        {
+                            println!("webview-loaded-ms={}", start.elapsed().as_millis());
+                        }
+                    })
+                    .on_document_title_changed(move |view, title| {
+                        if title == ONLINE_TITLE
+                            && view.url().is_ok_and(|url| {
+                                management_page(&url, port_for_ready.load(Ordering::Acquire))
+                            })
+                            && !online.swap(true, Ordering::AcqRel)
+                        {
+                            println!("management-online-ms={}", start.elapsed().as_millis());
+                            if exit_after_online {
+                                let _ = stop_after_load.try_send(());
+                            }
+                        }
+                    });
+            let builder = if hidden {
+                builder.initialization_script(HIDDEN_MEASUREMENT)
+            } else {
+                builder
+            };
+            #[cfg(windows)]
+            let builder = if hidden {
+                builder.additional_browser_args("--mute-audio")
+            } else {
+                builder
+            };
+            let window = builder.build()?;
+            println!("window-created-ms={}", start.elapsed().as_millis());
+            window.on_window_event(move |event| {
+                if let WindowEvent::CloseRequested { api, .. } = event {
+                    if !can_exit_on_close.load(Ordering::Acquire) {
+                        api.prevent_close();
+                        let _ = stop_on_close.try_send(());
+                    }
+                }
+            });
+
+            // A service startup failure can close the app before a window is ready.
+            let _ = window_created.send(window);
+            Ok(())
+        })
+        .build(tauri::generate_context!());
+    match app {
+        Ok(app) => app.run(move |_, event| {
+            if let RunEvent::ExitRequested { api, .. } = event {
+                if !can_exit.load(Ordering::Acquire) {
+                    api.prevent_exit();
+                    let _ = stop.try_send(());
+                }
+            }
+        }),
+        Err(error) => {
+            eprintln!("Tauri failed to initialize: {error}");
+            std::process::exit(1);
+        }
+    }
+}

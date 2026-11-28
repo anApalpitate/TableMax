@@ -3,7 +3,7 @@
 ## 任务接续速查
 
 - 目标是用一套桌面接口兼容 Windows 和 macOS，同时优化完整交付体积、启动、长局保存与多人同步。架构方案覆盖开发、运行、恢复和发行。
-- 用户倾向使用 Tauri 2 做原型。已核验 Windows 交付体积，实现长局决策点增量写入、共享运行目录、Apple Silicon 签名游戏装配和慢轮询快照合并。桌面原型和双端实机验收待执行。
+- 用户倾向使用 Tauri 2 做原型。已核验 Windows 交付体积，实现长局决策点增量写入、共享运行目录、Apple Silicon 签名游戏装配和慢轮询快照合并。Windows Tauri 基础宿主已实跑，桌面桥接与双端实机验收待执行。
 - 本轮交付设计文档。[macOS 服务端运行包](macos-adaptation.md)仍按其独立范围接续，现有工程实现见[架构](../reference/architecture.md)。
 - 后续先冻结基线，独立验证完整载荷体积、管理权限与长局保存成本，再按实测决定迁移范围。
 
@@ -102,6 +102,8 @@ Windows 完整安装 EXE 的现行上限是 **50,000,000 字节**。仓库记录
 - **前置与范围**：使用阶段 2 的运行目录。只实现宿主、现有桌面接口的适配、服务私有管道和进程生命周期。先让一个管理窗口启动并能安全退出，再接缩放、全屏、焦点与音频。玩家浏览器继续直连服务。
 - **验收与交接**：分别在 Windows x64、Apple Silicon 上记录管理端合法调用成功，以及玩家页、子 frame、导航离开后的调用被拒绝。正常与异常退出后服务停止、端口释放，重启能恢复已确认动作。顶层来源无法可靠核验时，先验证上文的随包可信页面备选，再开放桥接。
 - **体积决策**：记录壳、Node、共享网页和游戏的字节构成。获得新导出包的明确要求后，用相同完整载荷和压缩配置测量现有壳与 Tauri 候选 EXE，按[体积与性能门槛](#体积与性能门槛)判断。只有目录大小时，Windows 安装包结论记为待测；超限则定位新增字节，暂停 Windows 换壳。Mac 的实机验证和阶段 4、5 可独立继续。
+- **Windows 基础宿主已取证**：锁定 Tauri 2.12.7，开发二进制用现有 Windows 开发载荷和隔离数据，实际打开隐藏、静音的 WebView2 管理页。首次启动到联机标记为 4.20 秒，其中 Node 就绪约 3.87 秒，后两次分别为 2.53 和 2.49 秒。三次样本均用于定位开销，启动 p95 达标仍待正式对照。正常退出收到已排空确认，两次强制退出均释放服务端口；重启后原玩家凭证可以查询已确认入座的存档。原型的 Tauri 网页权限保持关闭，只允许本次回环管理来源的顶层导航，显示、窗口和音频桥接以及 macOS 运行待接入和取证。[原型入口与命令](../../apps/desktop/tauri-prototype/README.md) · [Windows 实跑](../../artifacts/maintenance/architecture-optimization-20261129/tauri/windows-tauri-smoke.json)
+- **精简构建与签名载荷对照**：Windows x64 GNU 的优化并剥离符号的 Tauri 二进制为 7,367,168 字节，同机 WinForms 开发壳单文件为 334,336 字节。这是独立宿主的原始字节数，完整 EXE 仍需按实际压缩结果验收。精简原型以现有 1.0.9.1 完整冻结载荷启动，成功访问全部九个签名玩法，保留正常／强制退出后的端口清理和原玩家恢复。联机标记首次为 5.80 秒，重用数据目录两次为 3.94 和 4.17 秒。Node 就绪占大部分时间，可先拆测服务冷启动和预装校验。路由白名单单测通过。[签名运行](../../artifacts/maintenance/architecture-optimization-20261129/tauri/windows-release-signed-smoke.json) · [构建日志](../../artifacts/maintenance/architecture-optimization-20261129/tauri/cargo-release.log) · [单测记录](../../artifacts/maintenance/architecture-optimization-20261129/tauri/cargo-test.log)
 
 ### 阶段 4　验证长局存档的增量写入
 
