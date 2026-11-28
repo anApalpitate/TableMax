@@ -86,12 +86,15 @@ export async function assertIdle() {
   );
   return stdout;
 }
+export const sharedRuntimeOutput = () => resolve('build/shared-runtime');
+
 export async function assemble(
   snapshotPath,
   output = resolve('build/desktop'),
 ) {
-  if (output !== resolve('build/desktop'))
-    throw new Error('Assembly output must be the fixed development directory');
+  const sharedRuntime = output === sharedRuntimeOutput();
+  if (!sharedRuntime && output !== resolve('build/desktop'))
+    throw new Error('Assembly output must be a fixed build directory');
   const started = performance.now();
   const timings = {
     cacheVerificationMs: 0,
@@ -104,6 +107,7 @@ export async function assemble(
   const snapshot = await json(snapshotPath);
   if (
     snapshot.schemaVersion !== 1 ||
+    (snapshot.sharedRuntime === true) !== sharedRuntime ||
     snapshot.version !== (await json('package.json')).version ||
     snapshot.assemblerSha256 !==
       hash(await readFile('tools/build/assemble.mjs'))
@@ -114,8 +118,7 @@ export async function assemble(
     'platform-box',
     'platform-server',
     'platform-worker',
-    'platform-node',
-    'platform-native',
+    ...(sharedRuntime ? [] : ['platform-node', 'platform-native']),
     ...snapshot.modules.flatMap((item) =>
       [
         'rules',
@@ -158,6 +161,7 @@ export async function assemble(
       previous = output + '.previous-' + process.pid;
     await mkdir(staging, { recursive: true });
     const claims = new Set();
+    const platformFiles = new Set();
     const copy = async (from, to) => {
       const target = to.replaceAll('\\', '/');
       if (
@@ -210,6 +214,8 @@ export async function assemble(
             else target = `${part === 'rules' ? 'games' : 'bots'}/${file.path}`;
           }
           await copy(join(unit.directory, 'files', file.path), target);
+          if (unit.id === 'platform-node' || unit.id === 'platform-native')
+            platformFiles.add(target.replaceAll('\\', '/'));
         }
         timings.copyMs += performance.now() - copyStarted;
       }
@@ -291,22 +297,22 @@ export async function assemble(
         index,
         (await readFile(index, 'utf8')).replace('</head>', links + '</head>'),
       );
-      await writeFile(
-        join(staging, 'package.json'),
-        JSON.stringify(
-          {
-            name: 'tablemax-desktop',
-            version: snapshot.version,
-            buildVersion: snapshot.buildVersion ?? snapshot.version + '.0',
-            private: true,
-            desktopRuntime: 'net48-webview2',
-            nodeVersion: '22.14.0',
-          },
-          null,
-          2,
-        ) + '\n',
-      );
-      if (output === resolve('build/desktop'))
+      if (!sharedRuntime) {
+        await writeFile(
+          join(staging, 'package.json'),
+          JSON.stringify(
+            {
+              name: 'tablemax-desktop',
+              version: snapshot.version,
+              buildVersion: snapshot.buildVersion ?? snapshot.version + '.0',
+              private: true,
+              desktopRuntime: 'net48-webview2',
+              nodeVersion: '22.14.0',
+            },
+            null,
+            2,
+          ) + '\n',
+        );
         await writeFile(
           join(staging, '.tablemax-development.json'),
           JSON.stringify({
@@ -315,6 +321,9 @@ export async function assemble(
             outputDirectory: output,
           }) + '\n',
         );
+        platformFiles.add('package.json');
+        platformFiles.add('.tablemax-development.json');
+      }
       timings.metadataMs = performance.now() - metadataStarted;
       const afterCopy = createReadPhase('assembly-after-copy');
       const finalVerificationStarted = performance.now();
@@ -324,6 +333,9 @@ export async function assemble(
         performance.now() - finalVerificationStarted;
       const inventoryStarted = performance.now();
       const payload = await inventory(staging);
+      const sharedFiles = payload.filter(
+        (file) => !platformFiles.has(file.path),
+      );
       timings.inventoryMs = performance.now() - inventoryStarted;
       const warnings = [];
       for (const game of modules) {
@@ -356,6 +368,10 @@ export async function assemble(
             readPhases: [beforeCopy.stats, afterCopy.stats],
             files: payload,
             sha256: hash(JSON.stringify(payload)),
+            sharedRuntime: {
+              files: sharedFiles,
+              sha256: hash(JSON.stringify(sharedFiles)),
+            },
             warnings,
           },
           null,

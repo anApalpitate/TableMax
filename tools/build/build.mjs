@@ -13,7 +13,7 @@ import {
   validateInputs,
 } from './module-build.mjs';
 import { applicationVersion } from '../shared/application-version.mjs';
-import { assemble } from './assemble.mjs';
+import { assemble, sharedRuntimeOutput } from './assemble.mjs';
 import { writeFile, mkdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
@@ -28,6 +28,9 @@ export async function buildProject(args = process.argv.slice(2)) {
     const timings = {};
     const inputPhase = createReadPhase('discovery-and-build-inputs');
     const only = args.find((v) => v.startsWith('--only='))?.slice(7);
+    const sharedRuntime = args.includes('--shared-runtime');
+    if (sharedRuntime && only)
+      throw new Error('--shared-runtime requires a complete runtime build');
     const modules = (
       await discover(only?.startsWith('game:') ? only.slice(5) : undefined)
     ).filter((item) => !args.includes('--production') || !item.internal);
@@ -54,12 +57,14 @@ export async function buildProject(args = process.argv.slice(2)) {
       throw new Error('Unknown build part');
     const selected = units.filter(
       (unit) =>
-        !only ||
-        (only === 'platform'
-          ? unit.id.startsWith('platform-')
-          : only.startsWith('game:') &&
-            unit.module?.id === only.slice(5) &&
-            (!part || unit.id.endsWith('-' + part))),
+        (!sharedRuntime ||
+          (unit.id !== 'platform-node' && unit.id !== 'platform-native')) &&
+        (!only ||
+          (only === 'platform'
+            ? unit.id.startsWith('platform-')
+            : only.startsWith('game:') &&
+              unit.module?.id === only.slice(5) &&
+              (!part || unit.id.endsWith('-' + part)))),
     );
     if (!selected.length) throw new Error('Unknown build unit');
     const unitsStarted = performance.now();
@@ -134,6 +139,7 @@ export async function buildProject(args = process.argv.slice(2)) {
         version,
         buildVersion,
         assemblerSha256,
+        ...(sharedRuntime ? { sharedRuntime: true } : {}),
         modules,
         units: results,
         jobs,
@@ -144,7 +150,9 @@ export async function buildProject(args = process.argv.slice(2)) {
       const snapshotPath = resolve('build/snapshots', id + '.json');
       await writeFile(snapshotPath, JSON.stringify(snapshot, null, 2) + '\n');
       await writeFile(
-        'build/snapshots/latest.json',
+        sharedRuntime
+          ? 'build/snapshots/latest-shared-runtime.json'
+          : 'build/snapshots/latest.json',
         JSON.stringify({ snapshotPath, id }) + '\n',
       );
       return { snapshot, snapshotPath };
@@ -152,7 +160,10 @@ export async function buildProject(args = process.argv.slice(2)) {
     const { snapshot, snapshotPath } = frozen;
     timings.freezeMs = performance.now() - verificationStarted;
     const assemblyStarted = performance.now();
-    await assemble(snapshotPath);
+    await assemble(
+      snapshotPath,
+      sharedRuntime ? sharedRuntimeOutput() : undefined,
+    );
     timings.assemblyMs = performance.now() - assemblyStarted;
     timings.totalMs = performance.now() - started;
     console.log(

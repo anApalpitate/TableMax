@@ -3,7 +3,7 @@
 ## 任务接续速查
 
 - 目标是用一套桌面接口兼容 Windows 和 macOS，同时优化完整交付体积、启动、长局保存与多人同步。架构方案覆盖开发、运行、恢复和发行。
-- 用户倾向使用 Tauri 2 做原型。已核验 Windows 交付体积并实现长局决策点增量写入。桌面原型和双端实机验收待执行。
+- 用户倾向使用 Tauri 2 做原型。已核验 Windows 交付体积，实现长局决策点增量写入和平台无关运行目录。Apple Silicon 运行时装配、桌面原型和双端实机验收待执行。
 - 本轮交付设计文档。[macOS 服务端运行包](macos-adaptation.md)仍按其独立范围接续，现有工程实现见[架构](../reference/architecture.md)。
 - 后续先冻结基线，独立验证完整载荷体积、管理权限与长局保存成本，再按实测决定迁移范围。
 
@@ -92,6 +92,7 @@ Windows 完整安装 EXE 的现行上限是 **50,000,000 字节**。仓库记录
 
 - **前置与范围**：使用阶段 1 固定的发行映射。先从现有构建快照导出共享成员清单，再让 Windows 装配与开发启动消费它，最后组装 Apple Silicon 的运行目录。改动集中在构建、装配与启动入口；游戏规则、旧发行内容和存档格式沿用原契约。[构建装配](../../tools/build/assemble.mjs) · [开发启动](../../tools/dev/dev.mjs)
 - **验收与交接**：交付两端共享成员的逐文件哈希对照和平台专属成员差异表。服务、Worker、网页、规则和资源覆盖全部正式玩法；每端只有一份目标架构 Node。断网后能浏览完整目录并按清单解析每个发行，Windows 现有壳能开局并读回基线存档。遇缺件或发行哈希变化，先修装配输入再接入新壳。
+- **已实现并验证**：`pnpm build -- --production --shared-runtime` 生成 `build/shared-runtime/` 和独立快照指针。与同输入的 Windows 构建比较，461 个共享文件逐项复算哈希一致，共 28,626,730 字节。Windows 独占文件包含原生宿主、Node 和 WebView2 文件。回环服务使用 Node 22.14.0，经私有管道启动，八款游戏网页入口可读，收到停止命令后正常退出并释放端口。Apple Silicon Node 装配、签名游戏闭包和真机验证尚未完成。[构建入口](../../tools/build/README.md) · [双目录逐文件对照](../../artifacts/maintenance/architecture-optimization-20261129/runtime/shared-runtime-inventory.json) · [回环冒烟](../../artifacts/maintenance/architecture-optimization-20261129/runtime/shared-runtime-smoke.json)
 
 ### 阶段 3　验证最小 Tauri 壳与体积可行性
 

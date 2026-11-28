@@ -8,6 +8,8 @@
 
 `pnpm build -- --jobs=1|2|4`严格接受这三个值，默认1；重复或缺值均拒绝。Node运行时准备与原生编译顺序完成，再按并发上限执行独立单元；结果保持原单元顺序。失败会等待已开始单元结束，不发布不完整冻结快照。冻结发布与中心组装各自独占，`--only`不组装中心目录。
 
+`pnpm build -- --production --shared-runtime` 使用全量正式模块构建服务、Worker、页面和游戏资源，将平台无关产物组装到 `build/shared-runtime/`。它跳过 Windows 宿主和 Node 二进制单元，使用独立的 `build/snapshots/latest-shared-runtime.json` 指针。Windows 默认构建和共享构建的组装报告均提供 `sharedRuntime.files` 与其 SHA-256，可在相同构建输入下逐成员对照。该目录供平台装配和开发验证使用，完整正式发行还需要签名游戏闭包、目标平台 Node 与桌面宿主。
+
 读取、源码解析和SHA只在同一阶段复用；编译后、冻结前及组装前后重新读取核验，不跨阶段相信mtime。命中结果的`originalBuildDurationMs`保留原构建耗时，`currentDurationMs`及`timings`记录本次读取／核验；`readPhases`记录实际读取字节、哈希和解析次数。现有`durationMs`兼容保留。
 
 固定双游戏小夹具基准用`node tools/build/measure-efficiency.mjs`，输出至`artifacts/maintenance/development-efficiency/build/<独立时间>/`，源码及缓存仅在`tmp/efficiency-build-<六位随机后缀>/`。它使用真实esbuild/Vite，比较jobs1／2的冷、暖与单游戏变化，绑定夹具／方法／工具哈希，不导出EXE。当前仅单样本且内存为父Node高水位RSS，不足以修改默认并发；只有代表性样本提速至少10%、整个进程树峰值不超过1.5倍且产物一致后才考虑默认2。
