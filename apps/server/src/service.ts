@@ -100,7 +100,8 @@ export async function createService(
         protectedReleaseIds: () => [
           ...(repository?.referencedReleases() ?? []),
           ...(repository?.hasUnpinnedHistory() && packages
-            ? Object.values(packages.snapshot().index.releases)
+            ? packages
+                .installedReleases()
                 .filter((r) => r.legacy)
                 .map((r) => r.releaseId)
             : []),

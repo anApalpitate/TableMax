@@ -19,7 +19,7 @@ afterEach(() => {
     rmSync(root, { recursive: true, force: true });
 });
 
-function fixture() {
+function fixture(active: 'current' | 'mismatch' = 'current') {
   mkdirSync('tmp', { recursive: true });
   const root = mkdtempSync(resolve('tmp/registry-versions-'));
   roots.push(root);
@@ -94,29 +94,33 @@ function fixture() {
   const current = add('b'.repeat(64), 10);
   const mismatch = add('c'.repeat(64), 10, 6);
   const store = {
-    snapshot: () => ({
-      catalog: { releases: [current, old] },
-      index: {
-        releases: { [current.releaseId]: current, [old.releaseId]: old },
-      },
-    }),
-    selected: (_gameId: string, variantId?: string) =>
-      variantId === 'configured' ? current : undefined,
+    installedReleases: () => [current, old, mismatch],
+    current: (_gameId: string, variantId?: string) =>
+      variantId === 'configured'
+        ? active === 'current'
+          ? current
+          : mismatch
+        : undefined,
     resolveModule: (ref: string) => releases.get(ref),
-  } as unknown as PackageStore;
+  } satisfies Pick<
+    PackageStore,
+    'installedReleases' | 'current' | 'resolveModule'
+  >;
   return { old, current, mismatch, registry: createGameRegistry(false, store) };
 }
 
 it('uses current browsing limits while explicit historical refs load their own player limits', async () => {
   const { registry, old, current } = fixture();
+  const { gameVersion, rulesVersion, stateVersion } = old.module.compatibility;
   expect(registry.catalog().find((game) => game.id === 'avalon')?.max).toBe(10);
   expect(
     (
       await registry.loadSaved({
         manifest: {
-          ...old.module.catalog,
-          ...old.module.compatibility,
-          players: { min: 5, max: 6 },
+          id: old.gameId,
+          gameVersion,
+          rulesVersion,
+          stateVersion,
         },
         variantId: 'classic',
         releaseRef: old.releaseId,
@@ -130,7 +134,7 @@ it('uses current browsing limits while explicit historical refs load their own p
 });
 
 it('rejects compiled limits that disagree with their pinned descriptor', async () => {
-  const { registry, mismatch } = fixture();
+  const { registry, mismatch } = fixture('mismatch');
   await expect(
     registry.load('avalon', 'configured', mismatch.releaseId),
   ).rejects.toThrow('incompatible-game-module');

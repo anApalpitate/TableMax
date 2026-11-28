@@ -22,15 +22,15 @@ const isRuntimeModule = (
 ): item is ModuleManifest => 'entries' in item && 'compatibility' in item;
 export function createGameRegistry(
   includeTemplate = false,
-  store?: PackageStore,
+  store?: Pick<PackageStore, 'installedReleases' | 'current' | 'resolveModule'>,
 ) {
-  const snapshot = store?.snapshot();
   const seed = store ? availableModules() : installedModules();
   const policies = retiredVariantPolicies(seed);
   const current = currentCatalogModules(seed, policies);
   const currentIds = new Set(current.map((item) => item.id));
-  const historical = snapshot
-    ? Object.values(snapshot.index.releases)
+  const historical = store
+    ? store
+        .installedReleases()
         .filter((release) => !currentIds.has(release.gameId))
         .map((release) => release.module)
     : [];

@@ -511,6 +511,26 @@ describe('signed immutable package store', () => {
     expect(
       store.resolvePublicResource(f.release.releaseId, 'web/private.cjs'),
     ).toBeUndefined();
+    // The blob ID describes members, so a differently packed archive can
+    // retain that ID. Its signed ZIP hash cannot reuse the old member proof.
+    const changedArchive = zip([['image.webp', Buffer.alloc(data.length)]]);
+    const changedCatalog = structuredClone(f.envelope);
+    changedCatalog.payload.blobs.find(
+      ({ id }) => id === resource.id,
+    )!.archiveSha256 = sha256(changedArchive);
+    changedCatalog.signature = sign(
+      null,
+      Buffer.from(canonical(changedCatalog.payload)),
+      f.privateKey,
+    ).toString('base64');
+    writeFileSync(resourcePath, changedArchive);
+    writeFileSync(join(source, 'catalog.json'), JSON.stringify(changedCatalog));
+    await expect(store.importPreinstalled(source)).rejects.toThrow(
+      'package-file-hash-mismatch',
+    );
+    writeFileSync(resourcePath, archive);
+    writeFileSync(join(source, 'catalog.json'), catalog);
+    expect(store.resolveModule(f.release.releaseId)).toBeDefined();
     const retained = join(options.root, '.resource-archives');
     mkdirSync(join(retained, 'catalogs'), { recursive: true });
     mkdirSync(join(retained, 'blobs'));

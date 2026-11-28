@@ -55,6 +55,12 @@ const emptyIndex = (): InstallIndex => ({
   blobs: {},
   selected: {},
 });
+interface ResourceArchive {
+  path: string;
+  blob: PackageBlob;
+  verifiedSha256?: string;
+}
+
 export class PackageStore {
   private verifiedMappingSha256: string | null = null;
   get currentMappingSha256() {
@@ -73,13 +79,10 @@ export class PackageStore {
   private listeners = new Set<() => void>();
   private verifiedDirectories = new Set<string>();
   private activeReleases = new Map<string, GameRelease>();
-  private resourceArchives = new Map<
-    string,
-    { path: string; blob: PackageBlob }
-  >();
+  private resourceArchives = new Map<string, ResourceArchive>();
   private retainedResourceIds = new Set<string>();
   private resourceCache:
-    { id: string; members: Map<string, Buffer> } | undefined;
+    { id: string; sha256: string; members: Map<string, Buffer> } | undefined;
   readonly root: string;
   constructor(private readonly options: PackageStoreOptions) {
     this.root = resolve(options.root);
@@ -136,6 +139,10 @@ export class PackageStore {
   currentReleases(): GameRelease[] {
     return structuredClone([...this.bundled.values()]);
   }
+  /** Index metadata only. Resolve a release before reading or running any of its files. */
+  installedReleases(): GameRelease[] {
+    return structuredClone(Object.values(this.index.releases));
+  }
   resolveModule(
     releaseId: string,
   ): { release: GameRelease; root: string } | undefined {
@@ -143,8 +150,9 @@ export class PackageStore {
     if (release) {
       try {
         for (const blobId of [release.code, ...release.resources]) {
-          if (this.resourceArchives.has(blobId)) {
-            this.readResourceArchive(blobId);
+          const archive = this.resourceArchives.get(blobId);
+          if (archive) {
+            this.verifyResourceArchive(archive);
             continue;
           }
           const directory = join(this.root, release.gameId, 'blobs', blobId);
@@ -211,24 +219,55 @@ export class PackageStore {
     return file ? { path: file } : undefined;
   }
 
-  private readArchiveFile(path: string): Buffer {
-    for (let cursor = resolve(path); ; cursor = dirname(cursor)) {
+  private readArchiveFile(path: string, expectedSize?: number): Buffer {
+    const absolute = resolve(path);
+    const file = lstatSync(absolute);
+    if (file.isSymbolicLink()) throw new Error('resource-link-rejected');
+    if (!file.isFile()) throw new Error('invalid-resource-archive');
+    if (expectedSize !== undefined && file.size !== expectedSize)
+      throw new Error('archive-hash-mismatch');
+    for (let cursor = dirname(absolute); ; cursor = dirname(cursor)) {
       if (lstatSync(cursor).isSymbolicLink())
         throw new Error('resource-link-rejected');
       if (dirname(cursor) === cursor) break;
     }
-    if (!lstatSync(path).isFile()) throw new Error('invalid-resource-archive');
-    return readFileSync(path);
+    return readFileSync(absolute);
+  }
+
+  private readVerifiedArchiveBytes(source: ResourceArchive): Buffer {
+    const bytes = this.readArchiveFile(source.path, source.blob.archiveBytes);
+    if (
+      bytes.length !== source.blob.archiveBytes ||
+      sha256(bytes) !== source.blob.archiveSha256
+    )
+      throw new Error('archive-hash-mismatch');
+    return bytes;
+  }
+
+  private verifyResourceArchive(source: ResourceArchive): void {
+    // Recheck the file on every use. An exact byte match preserves the
+    // in-process proof of ZIP structure and each signed member.
+    const bytes = this.readVerifiedArchiveBytes(source);
+    if (source.verifiedSha256 !== source.blob.archiveSha256)
+      this.decodeResourceArchive(source, bytes);
   }
 
   private readResourceArchive(id: string): Map<string, Buffer> {
     const source = this.resourceArchives.get(id)!;
-    if (lstatSync(source.path).size !== source.blob.archiveBytes)
-      throw new Error('archive-hash-mismatch');
-    const bytes = this.readArchiveFile(source.path);
-    if (sha256(bytes) !== source.blob.archiveSha256)
-      throw new Error('archive-hash-mismatch');
-    if (this.resourceCache?.id === id) return this.resourceCache.members;
+    const bytes = this.readVerifiedArchiveBytes(source);
+    if (
+      this.resourceCache?.id === id &&
+      this.resourceCache.sha256 === source.blob.archiveSha256
+    )
+      return this.resourceCache.members;
+    return this.decodeResourceArchive(source, bytes);
+  }
+
+  /** Decode only the bytes already matched to this signed archive. */
+  private decodeResourceArchive(
+    source: ResourceArchive,
+    bytes: Buffer,
+  ): Map<string, Buffer> {
     const members = readZip(bytes);
     if (members.size !== source.blob.files.length)
       throw new Error('extra-package-file');
@@ -237,12 +276,17 @@ export class PackageStore {
       if (!data || data.length !== file.size || sha256(data) !== file.sha256)
         throw new Error('package-file-hash-mismatch');
     }
+    source.verifiedSha256 = source.blob.archiveSha256;
     this.resourceCache = undefined;
     if (
       source.blob.files.reduce((sum, file) => sum + file.size, 0) <=
       16 * 1024 * 1024
     )
-      this.resourceCache = { id, members };
+      this.resourceCache = {
+        id: source.blob.id,
+        sha256: source.blob.archiveSha256,
+        members,
+      };
     return members;
   }
 
@@ -264,8 +308,9 @@ export class PackageStore {
       for (const blob of catalog.blobs) {
         const path = join(root, 'blobs', blob.id + '.zip');
         if (blob.kind !== 'resources' || !existsSync(path)) continue;
-        this.resourceArchives.set(blob.id, { path, blob });
-        this.readResourceArchive(blob.id);
+        const archive = { path, blob };
+        this.verifyResourceArchive(archive);
+        this.resourceArchives.set(blob.id, archive);
         this.retainedResourceIds.add(blob.id);
       }
     }
@@ -384,11 +429,15 @@ export class PackageStore {
       if (lstatSync(path).size !== blob.archiveBytes)
         throw new Error('archive-hash-mismatch');
       const bytes = readLocal(path);
-      if (sha256(bytes) !== blob.archiveSha256)
+      if (
+        bytes.length !== blob.archiveBytes ||
+        sha256(bytes) !== blob.archiveSha256
+      )
         throw new Error('archive-hash-mismatch');
       if (blob.kind === 'resources') {
-        this.resourceArchives.set(blob.id, { path, blob });
-        this.readResourceArchive(blob.id);
+        const archive = { path, blob };
+        this.decodeResourceArchive(archive, bytes);
+        this.resourceArchives.set(blob.id, archive);
       }
       archives.set(id, bytes);
       progress?.();
@@ -489,7 +538,7 @@ export class PackageStore {
     const missing = blobs.filter((b) => {
       const archive = this.resourceArchives.get(b.id);
       if (archive && canonical(archive.blob) === canonical(b)) {
-        this.readResourceArchive(b.id);
+        this.verifyResourceArchive(archive);
         return false;
       }
       const directory = join(this.root, release.gameId, 'blobs', b.id);
