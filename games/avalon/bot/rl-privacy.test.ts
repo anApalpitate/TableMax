@@ -1,0 +1,40 @@
+import { expect, it } from 'vitest';
+import { RandomSource } from '../../../packages/platform-core/src/random';
+import { rlPilots } from '../../../tools/analysis/bots/rl-pilots';
+import { rules, type State } from '../rules';
+
+it('gives both RL heads identical inputs across hidden roles and unannounced votes', () => {
+  const seats = ['a', 'b', 'c', 'd', 'e', 'f'];
+  const state = rules.initialize({
+    seats,
+    random: new RandomSource(671),
+  }) as State;
+  const seat = seats.find((id) => state.roles[id] === 'servant')!;
+  const others = seats.filter((id) => id !== seat);
+  state.phase = 'vote';
+  state.acknowledged = seats;
+  state.team = seats.slice(0, 2);
+  const encode = (s: State) =>
+    rlPilots.avalon.encode({
+      view: rules.project(s, { role: 'player', seatId: seat }),
+      actions: rules.legalActions(s, seat),
+      decision: rules.decisions(s).find((d) => d.seatId === seat)!,
+      memory: null,
+      signal: new AbortController().signal,
+      random: new RandomSource(5),
+    });
+  const original = encode(state);
+  const changed = structuredClone(state);
+  const merlin = others.find((id) => changed.roles[id] === 'merlin')!;
+  const assassin = others.find((id) => changed.roles[id] === 'assassin')!;
+  [changed.roles[merlin], changed.roles[assassin]] = [
+    changed.roles[assassin]!,
+    changed.roles[merlin]!,
+  ];
+  changed.votes[assassin] = 'approve';
+  expect(encode(changed)).toEqual(original);
+  changed.votes[assassin] = 'reject';
+  expect(encode(changed)).toEqual(original);
+  expect(original.features).toHaveLength(2);
+  expect(original.features[0]).not.toEqual(original.features[1]);
+});

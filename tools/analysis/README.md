@@ -58,6 +58,19 @@ UNO 可传 `--uno-calibration=<JSON 路径>` 启用离线 B 组，`--uno-samples
 
 [audit-decision-learning-v2.ts](bots/audit-decision-learning-v2.ts) 接受 `--evidence=<二轮证据目录>`、`--pilots=<逗号分隔的玩法>` 及可选 `--uno-development=<报告>`。复算独立拟合、调参、开发和正式对照，检查开局完整性、分池和门槛。[二轮结果](../../docs/tasks/bot-rise.md#第二轮未达标玩法复验)
 
+## 绝悟整场强化学习
+
+[train-rl.py](bots/train-rl.py) 使用本机 Python、PyTorch 及 Node 项目依赖。它把确定性开局交给 [规则对局执行器](bots/evaluate.ts)，由 [试点编码](bots/rl-pilots.ts) 提取受测席授权投影、记忆和合法动作。训练一次模仿和若干次 PPO，保存三个独立训练种子的模型、优化器状态和随机状态。离线 [策略推理](bots/rl-rollout.ts) 直接执行导出的权重，并以相同开局换座比较现行绝悟、只模仿和强化版。
+
+```powershell
+python -B tools/analysis/bots/train-rl.py uno tmp/<任务ID> --campaign 0 --workers 5
+python -B tools/analysis/bots/train-rl.py avalon tmp/<任务ID> --campaign 0 --workers 5
+```
+
+每种游戏写到其同名子目录。重复原命令从完整训练阶段和开局块续跑，训练输入或源码摘要改变时须使用新目录。需要独立实验种子时同时更换 `--campaign`。默认每批收满至少 8,192 个多选决策，每个训练种子一次模仿和三次 PPO。阿瓦隆可用 `--teacher-prior 0.8` 实验，在只模仿与强化两组中给现行绝悟推荐相同的概率先验。两组均由实际策略概率采样，PPO 更新前逐批核对 Python 与 TypeScript 算出的动作概率。入口使用 CPU，实际采样和搜索在本地 Node 子进程中运行。
+
+[配对评估](bots/rl-evaluation.py) 按开局块保存对局摘要及胜负，开发通过后才开启独立归因和预冻结的正式种子。结果保存在 `result.json`，其中 `checkpoints` 给出有利和不利的配对案例与改选动作，含本席可见信息。候选的权重、对手池和两个正式查看点在 `formal-plan.json` 冻结。训练目录只在研发环境使用。[实施状态与验收门槛](../../docs/tasks/bot-rise.md#绝悟整场强化学习)
+
 ## UNO 校准与配对试点
 
 下面的入口使用合成种子和真实规则，输出 JSON 报告到标准输出，进度写入标准错误。保留报告时由调用者明确选择项目维护路径。正式报告的 `pilot` 记录四人、开启补牌传递、500 毫秒抓漏延迟以及游戏、规则、状态和策略版本。已有报告缺少该字段或配置不一致时，仅可用于开发对照。

@@ -1,0 +1,34 @@
+{
+  "reportSha256": "dbce597848e009b773f5386a546d3343a448d135dbfef2739bfb8bb2d027ccb0",
+  "calibrationDigest": "9b73fa68438bd5295a74480375c3004b863d20b205853c716e0da6036a70306f",
+  "samples": 32,
+  "calibration": {
+    "version": 2,
+    "features": [
+      "bias",
+      "own-score",
+      "leading-rival-score",
+      "round-settled",
+      "own-hand-count",
+      "own-hand-value",
+      "own-match-count",
+      "smallest-rival-hand",
+      "acts-next",
+      "pending-draw-count",
+      "pending-draw-target",
+      "pending-challenge",
+      "own-score-over-hand-size",
+      "rival-score-over-hand-size",
+      "acting-rival-score-over-hand-size",
+      "last-draw-four"
+    ],
+    "coefficients": [
+      -0.87185999689857, 3.471961740584401, -2.4695000448083637,
+      -0.14295000984053077, -3.2815279358124765, -0.07128935213024247,
+      1.1209044070237328, 0.20689053559056622, 0.024253239086497385,
+      0.0183869002842373, -0.08954260715307755, 0.08578676705519796,
+      0.4450480364319391, -0.7297549376749694, -0.060501020243417435,
+      0.002851988732693804
+    ]
+  }
+}
