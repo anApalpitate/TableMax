@@ -13,6 +13,46 @@ use std::{
 use tauri::{Url, WebviewWindow};
 use webview2_com::{CoTaskMemPWSTR, ExecuteScriptCompletedHandler, WebMessageReceivedEventHandler};
 use windows_core::{HSTRING, PWSTR};
+use windows_sys::Win32::{
+    Foundation::{HWND, LPARAM, LRESULT, WPARAM},
+    UI::{
+        Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass},
+        WindowsAndMessaging::{
+            SWP_HIDEWINDOW, SWP_NOACTIVATE, SWP_SHOWWINDOW, WINDOWPOS, WM_NCDESTROY,
+            WM_WINDOWPOSCHANGING,
+        },
+    },
+};
+
+const HIDDEN_SUBCLASS: usize = 1;
+
+pub fn keep_hidden(window: &WebviewWindow) -> tauri::Result<()> {
+    let hwnd = window.hwnd()?.0;
+    if unsafe { SetWindowSubclass(hwnd, Some(preserve_hidden), HIDDEN_SUBCLASS, 0) } == 0 {
+        return Err(std::io::Error::last_os_error().into());
+    }
+    Ok(())
+}
+
+unsafe extern "system" fn preserve_hidden(
+    hwnd: HWND,
+    message: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+    id: usize,
+    _: usize,
+) -> LRESULT {
+    if message == WM_WINDOWPOSCHANGING {
+        // SetWindowPlacement during fullscreen restoration can show and
+        // activate a hidden window without updating Tao's visibility state.
+        if let Some(position) = (lparam as *mut WINDOWPOS).as_mut() {
+            position.flags = (position.flags & !SWP_SHOWWINDOW) | SWP_HIDEWINDOW | SWP_NOACTIVATE;
+        }
+    } else if message == WM_NCDESTROY {
+        RemoveWindowSubclass(hwnd, Some(preserve_hidden), id);
+    }
+    DefSubclassProc(hwnd, message, wparam, lparam)
+}
 
 pub fn attach(
     window: WebviewWindow,

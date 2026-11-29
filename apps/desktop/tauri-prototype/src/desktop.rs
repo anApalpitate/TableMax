@@ -11,7 +11,7 @@ use tauri::{Url, WebviewWindow};
 #[cfg(windows)]
 mod webview2;
 #[cfg(windows)]
-pub use webview2::attach;
+pub use webview2::{attach, keep_hidden};
 #[cfg(target_os = "macos")]
 mod wkwebview;
 #[cfg(target_os = "macos")]

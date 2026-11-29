@@ -313,6 +313,10 @@ fn main() {
                 }
             };
             let window = builder.build()?;
+            #[cfg(windows)]
+            if hidden {
+                desktop::keep_hidden(&window)?;
+            }
             println!("window-created-ms={}", start.elapsed().as_millis());
             window.on_window_event(move |event| {
                 if let WindowEvent::CloseRequested { api, .. } = event {
