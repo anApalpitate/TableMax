@@ -153,6 +153,7 @@ Windows 完整安装 EXE 的现行上限是 **50,000,000 字节**。仓库记录
 - **隔离 SQLite 对照**：Node 22.14.0、WAL／FULL，相同合成数据每组追加 50 次，按最近秩计算 p95。初始 64 个决策点时为 4.86 → 1.37 ms，1,024 个时为 41.63 → 1.21 ms。最终 DB 字节数、测量窗口内 WAL 增量、日志哈希及重开所得存档哈希均一致。重开读档耗时无明显改善。此结果覆盖仓储写入，真实对局的端到端收益仍待测。[原始基线](../../artifacts/maintenance/architecture-optimization-20261129/storage/baseline.json) · [追加路径样本](../../artifacts/maintenance/architecture-optimization-20261129/storage/incremental.json)
 - **签名玩法长局恢复**：Windows Tauri Release 加载 1.0.9.2 签名 UNO，四个受控玩家席经回环提交 192 个合法动作。命令发出到保存回执的最近秩 p95 为 5.57 毫秒，前／后各 48 个动作为 7.02／4.52 毫秒。第 192 个动作后、退出前，DB／WAL 分别为 1,605,632／4,157,112 字节。重复提交返回原回执且修订号保持不变。正常重启后四席私有视图保持一致，旧分支请求被拒绝；直接解码 SQLite 日志，恢复前后 192 个决策点内容和快照完全一致。继续出牌后历史增至 193 个决策点，前 192 个保持原样。该轮为当前实现的单路运行验证，优化前后对照仍沿用上文隔离实验口径。[命令样本与 SQLite 解码证据](../../artifacts/maintenance/architecture-optimization-20261129/storage/windows-signed-uno-long-save.json)
 - **回执丢失与强制退出**：签名 UNO 双席回环对局中，测试客户端按消息编号抑制两次真实回执，客户端回调均超时。第一次在原分支查询取得已保存回执，同编号重试返回同一回执且修订不变，另一席的查询返回未知。第二次动作保存到修订 11 后强制结束隔离 Tauri 壳，服务端口释放；从 SQLite 查到同一回执。重启后修订为 12、分支从 1 变为 2，两席原授权盘面与历史一致，旧分支的查询和重试均返回 `stale-branch`。恢复后继续出牌到修订 14。该场景在保存后触发异常退出，写入事务进行中的故障仍沿用独立仓储验证。[回执、存档与进程证据](../../artifacts/maintenance/architecture-optimization-20261129/storage/windows-signed-uno-ack-crash.json)
+- **实测 SQLite 写入失败**：在隔离的 1.0.9.2 签名 UNO 对局，另一连接持有 SQLite 写锁时，合法动作返回 `save-or-action-failed`，两席私有盘面、存档和历史均保持原状，未生成声画反馈。释放锁后复用原动作编号，只新增一个决策点并产生一次反馈，再次重试返回原回执。另在大厅触发保存失败后直接准备更新，`prepare-update` 和 `stop` 均报告 `save-failed`，Node 以状态 1 退出。重启保留原席和最后一次已保存修订。该轮验证写锁冲突、重试和退出门槛。[实际写入失败与重开证据](../../artifacts/maintenance/architecture-optimization-20261129/storage/windows-signed-sqlite-write-failure.json)
 
 ### 阶段 5　按证据决定是否合并慢连接快照
 
@@ -186,7 +187,7 @@ Windows 完整安装 EXE 的现行上限是 **50,000,000 字节**。仓库记录
 
 1. **先接正式启动**。沿用已安装启动器解析的安装身份与程序根，宿主核对自身运行路径、载荷成员及存储配置，协调同安装实例、同数据目录的运行互斥。隔离夹具应能直接打开正式入口并沿用既有数据目录，路径、身份或载荷失配时明确拒绝。[现有安装启动器](../../apps/desktop/installation/InstalledLauncher.cs)
 2. **再接健康确认**。Windows 宿主消费同用户私有管道的健康参数，启动子服务前从其继承环境移除令牌。管理窗口初始化且服务映射核验一致后，向现有 helper 回报四位构建号、安装实例、数据目录、载荷与映射哈希及两个进程身份，由 helper 复核并确认。优先验证正确输入和错版本、错发行映射、错进程三类拒绝用例。[健康确认协议](../../apps/desktop/native/InstallationSession.cs) · [helper 验证](../../apps/desktop/installation-runtime/UpdateHelper.cs)
-3. **最后接更新交接**。保留可信管理窗口的更新权限和启动器唤起既有窗口的行为。复用服务端无进行中对局检查、拒收新动作和排空确认。宿主正常退出后再由现有 helper 提交升级。源码夹具先验证成功及拒绝分支，再进入同一完整候选 EXE 的实际安装和更新验收。[运行与更新契约](../reference/build-and-run.md#windows-安装与整个程序更新)
+3. **最后接更新交接**。保留可信管理窗口的更新权限和启动器唤起既有窗口的行为。复用服务端无进行中对局检查和拒收新动作。只有收到排空确认、服务以状态 0 退出且宿主正常退出后，才由现有 helper 提交升级。源码夹具先验证成功及拒绝分支，再进入同一完整候选 EXE 的实际安装和更新验收。[运行与更新契约](../reference/build-and-run.md#windows-安装与整个程序更新)
 
 **可复用的服务证据。** 1.0.9.2 签名 UNO 对局进行中，私有管道的 `inspect` 报告更新不可用，`prepare-update` 拒绝准备，服务继续接收并保存游戏动作。结束对局后，`prepare-update` 返回 `drained`，新连接和重复准备均被拒绝。此时 Node 进程仍在，收到单独的 `stop` 后才返回停止确认并以状态 0 退出。重开后原对局、发行、修订、历史和两席私有视图一致。Tauri 接入时须分别等待准备排空和进程退出，现有安装器的健康确认与更新事务沿阶段 7 验收。[签名载荷的双阶段关闭证据](../../artifacts/maintenance/architecture-optimization-20261129/integration/windows-service-update-barrier.json)
 
