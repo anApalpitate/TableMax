@@ -47,9 +47,17 @@ def interval(blocks, field, faction=None):
 def evaluate(args, workers, folder, seed_for, save, read):
     seats = args.seats
     margin = getattr(args, "residual_margin", None)
+    compare_fork_stage = bool(
+        getattr(args, "counterfactuals", None) and args.updates > 1
+    )
+    fitted = [
+        (run, stage)
+        for run in range(args.runs)
+        for stage in ((1, args.updates) if compare_fork_stage else (args.updates,))
+    ]
     policies = [
-        [read(folder / f"seed-{r}-stage-{i}.json")["policy"] for i in (0, args.updates)]
-        for r in range(args.runs)
+        [read(folder / f"seed-{run}-stage-{i}.json")["policy"] for i in (0, stage)]
+        for run, stage in fitted
     ]
 
     def digest(obj):
@@ -70,7 +78,11 @@ def evaluate(args, workers, folder, seed_for, save, read):
                 cfg["residualMargin"] = margin
             # Challenger tables use frozen foreign training runs instead of training partners.
             if challenge:
-                alternatives = [p for index, p in enumerate(policies) if index != run]
+                alternatives = [
+                    p
+                    for index, p in enumerate(policies)
+                    if fitted[index][0] != fitted[run][0]
+                ]
                 first, trained = alternatives[i % len(alternatives)]
                 cfg["opponent"] = trained
                 if margin is not None:
@@ -151,13 +163,18 @@ def evaluate(args, workers, folder, seed_for, save, read):
         else ["pure"]
     )
     cache = {}
-    for r in range(args.runs):
+    for r, (training_run, training_stage) in enumerate(fitted):
         for arm in arms:
             blocks = play_blocks(f"dev-{r}-{arm}", 40, 0, args.blocks, r, arm, cache)
             summary.append(
                 dict(
                     run=r,
                     arm=arm,
+                    **(
+                        {"trainingRun": training_run, "trainingStage": training_stage}
+                        if compare_fork_stage
+                        else {}
+                    ),
                     gain=interval(blocks, "gain"),
                     attribution=interval(blocks, "attribution"),
                 )

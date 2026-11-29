@@ -6,6 +6,7 @@ import base64
 from contextlib import contextmanager
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
 from importlib.util import module_from_spec, spec_from_file_location
 import hashlib
 import json
@@ -382,21 +383,100 @@ def update(model, opt, rows, rewards, imitate, epochs, teacher_prior):
             opt.step()
 
 
+def collect_counterfactuals(workers, args, run):
+    rows, seen = [], []
+    games = wins = 0
+    start = time.monotonic()
+    while len(rows) < args.decisions:
+        requests = []
+        for i in range(games, games + args.workers):
+            requests.append(
+                dict(
+                    game=args.game,
+                    phase="compare",
+                    arm="baseline",
+                    seed=seed_for(args.game, 10 * run + 1, i, args.campaign),
+                    seat=i % args.seats,
+                    pool=(i // args.seats + i) % 3,
+                    block=i,
+                    branchSamples=args.counterfactuals,
+                )
+            )
+        for req, result in zip(requests, workers.many(requests), strict=True):
+            items = result["counterfactuals"]
+            rows.extend(items)
+            wins += result["won"]
+            seen.append(
+                dict(
+                    seed=req["seed"],
+                    seat=req["seat"],
+                    pool=req["pool"],
+                    won=result["won"],
+                    trace=result["trace"],
+                    samples=len(items),
+                )
+            )
+        games += len(requests)
+    return (
+        rows,
+        seen,
+        dict(
+            games=games,
+            wins=wins,
+            decisions=len(rows),
+            targets=Counter(x["gain"] for x in rows),
+            seconds=round(time.monotonic() - start, 2),
+        ),
+    )
+
+
+def update_counterfactual(model, anchor, opt, rows, search):
+    states = torch.tensor([row["obs"] for row in rows], dtype=torch.float32)
+    actions = torch.tensor([row["actions"] for row in rows], dtype=torch.float32)
+    gain = torch.tensor([row["gain"] for row in rows], dtype=torch.float32)
+    with torch.no_grad():
+        baseline, _ = anchor(states, actions)
+    for _ in range(12):
+        for idx in torch.randperm(len(rows)).split(128):
+            scores, _ = model(states[idx], actions[idx])
+            correction = scores - baseline[idx]
+            if search:
+                correction = 0.0144 * correction.tanh()
+            delta = correction[:, 1] - correction[:, 0]
+            loss = F.mse_loss(delta, gain[idx]) + 0.01 * correction.square().mean()
+            if not torch.isfinite(loss):
+                raise ValueError("Nonfinite counterfactual loss")
+            opt.zero_grad()
+            loss.backward()
+            nn.utils.clip_grad_norm_(model.parameters(), 0.5)
+            opt.step()
+
+
 def train(args, workers, folder):
     for run in range(args.runs):
         torch.manual_seed(71411 + run)
         history = []
-        model = opt = None
+        model = opt = anchor = None
         for stage in range(args.updates + 1):
             label = f"seed-{run}-stage-{stage}"
             checkpoint = folder / (label + ".pt")
             record = folder / (label + ".json")
+            fork_stage = bool(args.counterfactuals and stage == 1)
             if record.exists():
                 data = read(record)
                 rows = None
                 obs, act = data["policy"]["obs"], data["policy"]["act"]
             else:
-                rows, rewards, stats = collect(workers, args, run, stage, history)
+                if fork_stage:
+                    data_path = folder / f"fork-seed-{run}.json"
+                    if data_path.exists():
+                        data = read(data_path)
+                        rows, stats = data["rows"], data["stats"]
+                    else:
+                        rows, seen, stats = collect_counterfactuals(workers, args, run)
+                        save(data_path, dict(rows=rows, games=seen, stats=stats))
+                else:
+                    rows, rewards, stats = collect(workers, args, run, stage, history)
                 obs, act = len(rows[0]["obs"]), len(rows[0]["actions"][0])
             if model is None:
                 model = ActorCritic(obs, act)
@@ -409,7 +489,10 @@ def train(args, workers, folder):
                 if model.export(args.game, args.teacher_prior) != data["policy"]:
                     raise ValueError("Frozen training checkpoint does not match policy")
             else:
-                update(model, opt, rows, rewards, stage == 0, 4, args.teacher_prior)
+                if fork_stage:
+                    update_counterfactual(model, anchor, opt, rows, args.game == "uno")
+                else:
+                    update(model, opt, rows, rewards, stage == 0, 4, args.teacher_prior)
                 data = dict(
                     policy=model.export(args.game, args.teacher_prior),
                     stats=stats,
@@ -429,6 +512,8 @@ def train(args, workers, folder):
                 save(record, data)
                 print(args.game, label, stats["games"], stats["decisions"], flush=True)
             history.append(data["policy"])
+            if not stage and args.counterfactuals:
+                anchor = deepcopy(model).eval()
 
 
 def main():
@@ -447,6 +532,7 @@ def main():
     parser.add_argument("--fixed-opponents", action="store_true")
     parser.add_argument("--paired-reward", action="store_true")
     parser.add_argument("--residual-margin", type=float)
+    parser.add_argument("--counterfactuals", type=int, choices=range(1, 9))
     parser.add_argument("--attribution-blocks", type=int, default=None)
     args = parser.parse_args()
     if args.decisions < 2 or args.workers < 1 or args.blocks < 8 or args.blocks % 4:
@@ -466,6 +552,8 @@ def main():
         parser.error(
             "Residual margin requires paired rewards and a value from 0 to 2; use tuned UNO"
         )
+    if args.counterfactuals and args.residual_margin is None:
+        parser.error("Counterfactual actions require a frozen residual anchor")
     if args.attribution_blocks < 8 or args.attribution_blocks % 4:
         parser.error("Attribution requires 8+ blocks in multiples of four")
     args.seats = GAMES[args.game]
@@ -500,6 +588,8 @@ def run_campaign(args, folder):
         plan["pairedReward"] = True
     if args.residual_margin is not None:
         plan["residualMargin"] = args.residual_margin
+    if args.counterfactuals:
+        plan["counterfactuals"] = args.counterfactuals
     manifest = folder / "plan.json"
     if manifest.exists() and read(manifest) != plan:
         raise ValueError("Existing campaign has different inputs")

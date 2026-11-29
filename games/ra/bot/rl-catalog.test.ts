@@ -96,3 +96,27 @@ it('preserves the whole reference action trace with an exact imitation anchor', 
     training.rows.every((r) => r.anchorLogits?.length === r.actions.length),
   ).toBe(true);
 }, 30000);
+
+it('reuses an exact reference prefix and exposes only authorized features from each fork', async () => {
+  const request = {
+    game: 'ra',
+    seed: 61831,
+    seat: 2,
+    pool: 1,
+    block: 0,
+    phase: 'compare',
+    arm: 'baseline',
+  } as const;
+  const baseline = await episode(request);
+  const result = await episode({ ...request, branchSamples: 3 });
+  expect(result.trace).toEqual(baseline.trace);
+  expect(result.counterfactuals).toHaveLength(3);
+  expect(new Set(result.counterfactuals!.map((row) => row.step)).size).toBe(3);
+  for (const row of result.counterfactuals!) {
+    expect(row.baselineDigest).toBe(baseline.trace);
+    expect(row.branchDigest).not.toBe(baseline.trace);
+    expect(row.actions).toHaveLength(2);
+    expect([-1, 0, 1]).toContain(row.gain);
+    expect(row).not.toHaveProperty('snapshot');
+  }
+}, 30000);

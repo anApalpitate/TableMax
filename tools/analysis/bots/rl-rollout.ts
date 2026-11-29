@@ -8,7 +8,7 @@ import type {
 } from '../../../packages/game-sdk/src/index';
 import { createUnoSearchStrategy } from '../../../games/uno/bot/search-strategy';
 import type { UnoSearchResult } from '../../../games/uno/bot/search';
-import { evaluateBotMatch } from './evaluate';
+import { evaluateBotMatch, type EvaluationCheckpoint } from './evaluate';
 import { rlPilots, type RlGame } from './rl-pilots';
 import { catalogRlPilots, type RlPilot } from './rl-catalog-adapters';
 import { gridChoices, rackChoices } from './rl-adapters';
@@ -116,8 +116,23 @@ type Request = {
   anchor?: Policy;
   opponentAnchor?: Policy;
   residualMargin?: number;
+  branchSamples?: number;
 };
 export async function episode(req: Request) {
+  const budget = req.branchSamples ?? 0;
+  if (
+    !Number.isInteger(budget) ||
+    budget < 0 ||
+    budget > 8 ||
+    (budget &&
+      (req.phase !== 'compare' ||
+        req.model ||
+        req.opponent ||
+        req.arm !== 'baseline'))
+  )
+    throw Error(
+      'Counterfactual collection requires the frozen reference strategy',
+    );
   if (
     req.residualMargin !== undefined &&
     (!Number.isFinite(req.residualMargin) || req.residualMargin < 0)
@@ -152,6 +167,20 @@ export async function episode(req: Request) {
   let checkpoint: unknown = null;
   const decisions: { observation: string; pick: number }[] = [];
   let latestSearch: UnoSearchResult | undefined;
+  type Branch = {
+    priority: number;
+    id: string;
+    checkpoint: EvaluationCheckpoint;
+    baseline: JsonValue;
+    action: JsonValue;
+    obs: number[];
+    pair: [number[], number[]];
+  };
+  const branches: Branch[] = [];
+  let capture: (() => EvaluationCheckpoint) | undefined;
+  let forcing: Branch | undefined;
+  let applied = false;
+  let collecting = budget > 0;
   const aligned = req.game === 'uno' && req.profile === 'tuned';
   const baseline =
     req.game === 'uno' &&
@@ -185,6 +214,7 @@ export async function episode(req: Request) {
         if (
           catalog ||
           req.greedy ||
+          budget > 0 ||
           req.residualMargin !== undefined ||
           req.profile === 'tuned' ||
           req.game === 'power-grid' ||
@@ -315,13 +345,22 @@ export async function episode(req: Request) {
   ) {
     latestSearch = undefined;
     const rack =
-      req.game === 'rummikub' && (req.phase !== 'compare' || infer)
+      req.game === 'rummikub' &&
+      (req.phase !== 'compare' || infer || (collecting && focus))
         ? rackChoices(input)
         : undefined;
     const reference = rack
       ? { action: rack.teacher, memory: input.memory }
       : await teacher.decide(input);
-    if (!infer && req.phase === 'compare') {
+    if (focus && forcing && !applied && input.decision.id === forcing.id) {
+      if (!isDeepStrictEqual(reference.action, forcing.baseline))
+        throw Error(
+          'Counterfactual changed the reference action before the intervention',
+        );
+      applied = true;
+      return { ...reference, action: forcing.action };
+    }
+    if (!infer && req.phase === 'compare' && !(collecting && focus)) {
       if (req.game === 'avalon') {
         const encoded = pilot.encode(input);
         role = encoded.role;
@@ -389,6 +428,31 @@ export async function episode(req: Request) {
       isDeepStrictEqual(a, reference.action),
     );
     if (ref < 0) throw Error('Reference action outside training candidates');
+    if (collecting && focus) {
+      const marker = hash(
+        JSON.stringify([req.seed, input.decision.id, 'counterfactual']),
+      );
+      const priority = Number.parseInt(marker.slice(0, 8), 16);
+      if (branches.length < budget || priority < branches.at(-1)!.priority) {
+        const j =
+          Number.parseInt(marker.slice(8, 16), 16) % (actions.length - 1);
+        const other = j >= ref ? j + 1 : j;
+        if (!capture)
+          throw Error('Counterfactual lacks a pre-decision checkpoint');
+        branches.push({
+          priority,
+          id: input.decision.id,
+          checkpoint: capture(),
+          baseline: reference.action,
+          action: actions[other]!,
+          obs: encoded.observation,
+          pair: [encoded.features[ref]!, encoded.features[other]!],
+        });
+        branches.sort((a, b) => a.priority - b.priority);
+        if (branches.length > budget) branches.pop();
+      }
+      return reference;
+    }
     const correction = (focus ? anchor : opponentAnchor)?.(
       encoded.observation,
       encoded.features,
@@ -518,33 +582,62 @@ export async function episode(req: Request) {
           : pool[(offset - 1 + req.block) % pool.length]!,
     };
   });
-  const result = await evaluateBotMatch(
-    {
-      rules: pilot.rules,
-      seats,
-      seed: req.seed,
-      ...(pilot.setup ? { setup: pilot.setup } : {}),
-    },
-    {
-      maxSteps: 25000,
-      ...(actionDigest
-        ? {
-            onStep(event) {
-              actionDigest.update(JSON.stringify(event)).update('\n');
-            },
-          }
-        : {}),
-    },
-  );
-  const view = result.publicResult as {
-    winners?: string[];
-    matchWinners?: string[];
-    winner?: string;
+  const match = {
+    rules: pilot.rules,
+    seats,
+    seed: req.seed,
+    ...(pilot.setup ? { setup: pilot.setup } : {}),
   };
-  const outcome = view[pilot.winnerField ?? 'winners'];
-  const winners = typeof outcome === 'string' ? [outcome] : outcome;
-  if (result.outcome !== 'ended' || !winners?.length)
-    throw Error('Incomplete RL match ' + req.seed);
+  const result = await evaluateBotMatch(match, {
+    maxSteps: 25000,
+    ...(budget
+      ? {
+          onDecision(_decision, snapshot) {
+            capture = snapshot;
+          },
+        }
+      : {}),
+    ...(actionDigest
+      ? {
+          onStep(event) {
+            actionDigest.update(JSON.stringify(event)).update('\n');
+          },
+        }
+      : {}),
+  });
+  function won(outcome: Awaited<ReturnType<typeof evaluateBotMatch>>) {
+    const view = outcome.publicResult as {
+      winners?: string[];
+      matchWinners?: string[];
+      winner?: string;
+    };
+    const value = view[pilot.winnerField ?? 'winners'];
+    const winners = typeof value === 'string' ? [value] : value;
+    if (outcome.outcome !== 'ended' || !winners?.length)
+      throw Error('Incomplete RL match ' + req.seed);
+    return Number(winners.includes(seats[req.seat]!.id));
+  }
+  const baselineWin = won(result);
+  collecting = false;
+  const counterfactuals = [];
+  for (const branch of branches) {
+    forcing = branch;
+    applied = false;
+    const alternative = await evaluateBotMatch(match, {
+      maxSteps: 25000,
+      checkpoint: branch.checkpoint,
+    });
+    if (!applied) throw Error('Counterfactual intervention did not execute');
+    counterfactuals.push({
+      obs: branch.obs,
+      actions: branch.pair,
+      gain: won(alternative) - baselineWin,
+      decisionId: branch.id,
+      step: branch.checkpoint.steps + 1,
+      baselineDigest: result.checkpoint.traceDigest,
+      branchDigest: alternative.checkpoint.traceDigest,
+    });
+  }
   if ((!role || role === 'individual') && req.game === 'avalon') {
     const end = pilot.rules.project(result.checkpoint.snapshot.state, {
       role: 'player',
@@ -558,7 +651,8 @@ export async function episode(req: Request) {
     nodes,
     role,
     faction,
-    won: Number(winners.includes(seats[req.seat]!.id)),
+    won: baselineWin,
+    ...(budget ? { counterfactuals } : {}),
     trace: result.checkpoint.traceDigest,
     ...(actionDigest ? { actionTrace: actionDigest.digest('hex') } : {}),
     steps: result.checkpoint.steps,

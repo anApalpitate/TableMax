@@ -48,6 +48,11 @@ export interface EvaluationOptions {
   signal?: AbortSignal;
   /** Snapshot access stays inside the synthetic evaluator and is copied only when requested. */
   onStep?: (step: EvaluationStep, snapshot: () => Snapshot) => void;
+  /** Private fork point before strategy or game randomness advances. */
+  onDecision?: (
+    decision: PendingDecision,
+    checkpoint: () => EvaluationCheckpoint,
+  ) => void;
 }
 
 function digest(value: unknown) {
@@ -223,6 +228,18 @@ export async function evaluateBotMatch(
     let nextState: JsonValue;
     if (decision) {
       source = 'bot';
+      if (options.onDecision) {
+        const prefix = {
+          version: 1 as const,
+          match: identity,
+          steps,
+          traceDigest,
+        };
+        options.onDecision(structuredClone(decision), () => ({
+          ...prefix,
+          snapshot: structuredClone(before),
+        }));
+      }
       const { seatId } = decision;
       const configured = strategies.get(seatId)!;
       const entry = before.bots[seatId]!;
