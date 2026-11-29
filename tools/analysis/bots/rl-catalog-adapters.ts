@@ -418,6 +418,17 @@ export const catalogRlPilots = {
     setup: { publicScoring: false },
     encode: raEncode,
     winnerField: 'winner',
+    shortlist(input: Input, teacher: JsonValue) {
+      const action = teacher as RaAction;
+      if (
+        (action.type !== 'bid' && action.type !== 'pass') ||
+        !(input.actions as readonly RaAction[]).some((a) => a.type === 'bid')
+      )
+        return [teacher];
+      return input.actions.filter((a) =>
+        ['bid', 'pass'].includes((a as RaAction).type),
+      );
+    },
   },
   manila: {
     rules: manilaRules,
