@@ -555,6 +555,8 @@ Agent 已验证训练授权、UNO 的 B 候选对齐、阿瓦隆保护动作及�
 
 同一冻结权重已在隔离源码环境通过真实 Worker、模型登记、新局绑定、回退、停用后的 SQLite 读档和动作重放。开发样本中的胜、负、胜负相同三个开局均逐动作复现。模型数据 13,604 字节，含绑定与验收摘要的封装 14,116 字节。出货前仍需正式强度结论及对应发行验收，现行版本未登记该候选。[同权重整场复现](../../artifacts/maintenance/bot-rise-rl-branches-20261129/manila-trial-parity.json) · [隔离绑定与恢复](../../artifacts/maintenance/bot-rise-rl-branches-20261129/manila-trial-binding.json)
 
+第二套候选先做单动作分支拟合再用 PPO。它在开发开局提高 **11.46 个百分点**，在另外 64 个独立归因开局提高 **13.67 个百分点**（95% 配对区间 **+4.30 至 +23.05**）。正式首批分别冻结为 **896** 个开局，最多 **1344** 个。第二套冻结权重也通过隔离 Worker、绑定与恢复以及三个开发开局的逐动作复现。两套计划使用各自独立的正式种子分区，均待完整查看点判定。[第二套冻结计划](../../artifacts/maintenance/bot-rise-rl-branches-20261129/manila-branch-formal-entry.json) · [第二套整场复现](../../artifacts/maintenance/bot-rise-rl-branches-20261129/manila-branch-trial-parity.json) · [第二套隔离绑定](../../artifacts/maintenance/bot-rise-rl-branches-20261129/manila-branch-trial-binding.json)
+
 ## 自学习决策智能体
 
 2026-11-26 确认首轮仅训练 UNO 绝悟的动作评分。模型输入限于本席授权观察和由规则提供的合法候选特征，输出候选的相对评分。游戏模块继续负责发牌、规则、计分、秘密投影和胜负目标，所选动作仍走统一校验与保存。首轮以小型线性修正模型为候选，按[首轮动作评分方案](#uno-绝悟首轮动作评分模型)冻结特征与标签，训练参数和推理格式留待试点验证。
