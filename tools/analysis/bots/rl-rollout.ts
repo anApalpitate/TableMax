@@ -96,6 +96,7 @@ type Row = {
   logp: number;
   priorPick?: number;
   offsets?: number[];
+  anchorLogits?: number[];
   search?: boolean;
 };
 type Request = {
@@ -112,10 +113,38 @@ type Request = {
   evidenceIndex?: number;
   profile?: 'tuned';
   greedy?: boolean;
+  anchor?: Policy;
+  opponentAnchor?: Policy;
+  residualMargin?: number;
 };
 export async function episode(req: Request) {
+  if (
+    req.residualMargin !== undefined &&
+    (!Number.isFinite(req.residualMargin) || req.residualMargin < 0)
+  )
+    throw Error('Invalid residual margin');
+  if (
+    req.anchor &&
+    (req.anchor.game !== req.game ||
+      !req.model ||
+      req.residualMargin === undefined)
+  )
+    throw Error('Invalid imitation anchor');
+  if (
+    req.opponentAnchor &&
+    (req.opponentAnchor.game !== req.game ||
+      !req.opponent ||
+      req.residualMargin === undefined)
+  )
+    throw Error('Invalid opponent anchor');
+  if (req.model && req.residualMargin !== undefined && !req.anchor)
+    throw Error('Residual comparison requires an imitation anchor');
   const pilot: RlPilot = rlPilots[req.game];
   const catalog = Object.hasOwn(catalogRlPilots, req.game);
+  const anchor = req.anchor && policyScores(req.anchor);
+  const opponentAnchor = req.opponentAnchor && policyScores(req.opponentAnchor);
+  const actionDigest =
+    req.residualMargin === undefined ? undefined : createHash('sha256');
   const rows: Row[] = [],
     nodes: Record<string, number> = {};
   let faction = 'individual',
@@ -138,12 +167,25 @@ export async function episode(req: Request) {
     return {
       ...pilot.bot,
       id: model ? pilot.bot.id + '/rl' : teacher.id,
-      version: model ? hash(JSON.stringify(model)) : teacher.version,
+      version: model
+        ? hash(
+            JSON.stringify(
+              (focus ? req.anchor : req.opponentAnchor)
+                ? [
+                    model,
+                    focus ? req.anchor : req.opponentAnchor,
+                    req.residualMargin,
+                  ]
+                : model,
+            ),
+          )
+        : teacher.version,
       async decide(input) {
         input.signal.throwIfAborted();
         if (
           catalog ||
           req.greedy ||
+          req.residualMargin !== undefined ||
           req.profile === 'tuned' ||
           req.game === 'power-grid' ||
           req.game === 'rummikub'
@@ -347,22 +389,35 @@ export async function episode(req: Request) {
       isDeepStrictEqual(a, reference.action),
     );
     if (ref < 0) throw Error('Reference action outside training candidates');
+    const correction = (focus ? anchor : opponentAnchor)?.(
+      encoded.observation,
+      encoded.features,
+    );
     const offsets = search
       ? actions.map(
           (a) =>
             search.candidates.find((c) => isDeepStrictEqual(a, c.action))!
               .winProbability / 0.018,
         )
-      : actions.map((_, i) =>
-          i === ref && model?.teacherPrior
-            ? Math.log(
-                (model.teacherPrior * (actions.length - 1)) /
-                  (1 - model.teacherPrior),
-              )
-            : 0,
-        );
+      : actions.map((_, i) => {
+          if (i !== ref) return 0;
+          if (correction && req.phase === 'compare') return req.residualMargin!;
+          const prior = model?.teacherPrior;
+          return prior
+            ? Math.log((prior * (actions.length - 1)) / (1 - prior))
+            : 0;
+        });
     const scores = infer?.(encoded.observation, encoded.features).map(
-      (score, i) => (search ? 0.8 * Math.tanh(score) : score) + offsets[i]!,
+      (score, i) => {
+        const delta = score - (correction?.[i] ?? 0);
+        const threshold =
+          correction && search && req.phase === 'compare' && i === ref
+            ? req.residualMargin!
+            : 0;
+        return (
+          (search ? 0.8 * Math.tanh(delta) : delta) + offsets[i]! + threshold
+        );
+      },
     );
     let pick = ref,
       logp = 0;
@@ -370,8 +425,11 @@ export async function episode(req: Request) {
       const max = Math.max(...scores);
       const weights = scores.map((x) => Math.exp(x - max)),
         total = weights.reduce((a, b) => a + b, 0);
-      if (req.phase === 'compare' && (aligned || catalog || req.greedy))
-        pick = scores.indexOf(max);
+      if (
+        req.phase === 'compare' &&
+        (aligned || catalog || req.greedy || correction)
+      )
+        pick = correction && scores[ref] === max ? ref : scores.indexOf(max);
       else {
         // Couple policy sampling across arms without advancing the reference strategy RNG.
         const u =
@@ -401,6 +459,7 @@ export async function episode(req: Request) {
           pick,
           logp,
           offsets,
+          ...(correction ? { anchorLogits: correction } : {}),
           search: !!search,
         });
     }
@@ -466,7 +525,16 @@ export async function episode(req: Request) {
       seed: req.seed,
       ...(pilot.setup ? { setup: pilot.setup } : {}),
     },
-    { maxSteps: 25000 },
+    {
+      maxSteps: 25000,
+      ...(actionDigest
+        ? {
+            onStep(event) {
+              actionDigest.update(JSON.stringify(event)).update('\n');
+            },
+          }
+        : {}),
+    },
   );
   const view = result.publicResult as {
     winners?: string[];
@@ -492,6 +560,7 @@ export async function episode(req: Request) {
     faction,
     won: Number(winners.includes(seats[req.seat]!.id)),
     trace: result.checkpoint.traceDigest,
+    ...(actionDigest ? { actionTrace: actionDigest.digest('hex') } : {}),
     steps: result.checkpoint.steps,
     checkpoint,
     decisions,

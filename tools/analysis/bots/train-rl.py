@@ -219,6 +219,8 @@ def collect(workers, args, run, stage, history):
             )
             if stage:
                 req["model"] = history[-1]
+                if args.residual_margin is not None:
+                    req.update(anchor=history[0], residualMargin=args.residual_margin)
                 if (
                     slot >= 2
                     and not args.fixed_opponents
@@ -242,6 +244,11 @@ def collect(workers, args, run, stage, history):
                         pool=req["pool"],
                         block=req["block"],
                         arm="baseline",
+                        **(
+                            {"residualMargin": args.residual_margin}
+                            if args.residual_margin is not None
+                            else {}
+                        ),
                     )
                     for req in requests
                 ]
@@ -301,6 +308,11 @@ def update(model, opt, rows, rewards, imitate, epochs, teacher_prior):
         [torch.tensor(r["offsets"], dtype=torch.float32) for r in rows] if tuned else []
     )
     search = torch.tensor([r.get("search", False) for r in rows])
+    anchor_logits = (
+        [torch.tensor(r["anchorLogits"], dtype=torch.float32) for r in rows]
+        if "anchorLogits" in rows[0]
+        else []
+    )
 
     def batch(idx):
         candidates = [actions[i] for i in idx.tolist()]
@@ -309,6 +321,10 @@ def update(model, opt, rows, rewards, imitate, epochs, teacher_prior):
         mask = torch.arange(acts.shape[1])[None, :] < lengths[:, None]
         logits, values = model(states[idx], acts)
         if tuned:
+            if anchor_logits:
+                logits -= pad_sequence(
+                    [anchor_logits[i] for i in idx.tolist()], batch_first=True
+                )
             if search[idx].any():
                 logits = torch.where(search[idx, None], 0.8 * logits.tanh(), logits)
             if not imitate or search[idx].any():
@@ -430,6 +446,7 @@ def main():
     parser.add_argument("--greedy", action="store_true")
     parser.add_argument("--fixed-opponents", action="store_true")
     parser.add_argument("--paired-reward", action="store_true")
+    parser.add_argument("--residual-margin", type=float)
     parser.add_argument("--attribution-blocks", type=int, default=None)
     args = parser.parse_args()
     if args.decisions < 2 or args.workers < 1 or args.blocks < 8 or args.blocks % 4:
@@ -441,6 +458,14 @@ def main():
     args.attribution_blocks = args.attribution_blocks or args.blocks
     if args.paired_reward and not args.fixed_opponents:
         parser.error("Paired reward requires fixed opponents in both trajectories")
+    if args.residual_margin is not None and not (
+        args.paired_reward
+        and 0 <= args.residual_margin <= 2
+        and (args.game != "uno" or args.tuned)
+    ):
+        parser.error(
+            "Residual margin requires paired rewards and a value from 0 to 2; use tuned UNO"
+        )
     if args.attribution_blocks < 8 or args.attribution_blocks % 4:
         parser.error("Attribution requires 8+ blocks in multiples of four")
     args.seats = GAMES[args.game]
@@ -473,6 +498,8 @@ def run_campaign(args, folder):
         plan["fixedOpponents"] = True
     if args.paired_reward:
         plan["pairedReward"] = True
+    if args.residual_margin is not None:
+        plan["residualMargin"] = args.residual_margin
     manifest = folder / "plan.json"
     if manifest.exists() and read(manifest) != plan:
         raise ValueError("Existing campaign has different inputs")

@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { RandomSource } from '../../../packages/platform-core/src/random';
 import { catalogRlPilots } from '../../../tools/analysis/bots/rl-catalog-adapters';
 import { rules } from '../rules';
+import { episode, type Policy } from '../../../tools/analysis/bots/rl-rollout';
 
 it('learns bid and pass without changing the reference draw / invoke choice', () => {
   const seats = ['a', 'b', 'c', 'd'];
@@ -40,3 +41,42 @@ it('learns bid and pass without changing the reference draw / invoke choice', ()
     auctionInput.actions.filter((a) => a.type === 'bid' || a.type === 'pass'),
   );
 });
+
+it('preserves the whole reference action trace with an exact imitation anchor', async () => {
+  const req = { game: 'ra', seed: 61831, seat: 2, pool: 1, block: 0 } as const;
+  const demo = await episode({ ...req, phase: 'imitate' });
+  const row = demo.rows[0]!;
+  const zeros = (width: number) => Buffer.alloc(4 * width).toString('base64');
+  const model: Policy = {
+    game: 'ra',
+    schema: 1,
+    obs: row.obs.length,
+    act: row.actions[0]!.length,
+    hidden: 1,
+    state: zeros(row.obs.length),
+    action: zeros(row.actions[0]!.length),
+    bias: zeros(1),
+    output: zeros(1),
+    teacherPrior: 0.72,
+  };
+  const compare = { ...req, phase: 'compare', residualMargin: 0.04 } as const;
+  const base = await episode({ ...compare, arm: 'baseline' });
+  const neutral = await episode({
+    ...compare,
+    model,
+    anchor: model,
+    arm: 'pure',
+  });
+  expect(neutral.actionTrace).toBe(base.actionTrace);
+  expect(neutral.won).toBe(base.won);
+  const training = await episode({
+    ...req,
+    phase: 'collect',
+    residualMargin: 0.04,
+    model,
+    anchor: model,
+  });
+  expect(
+    training.rows.every((r) => r.anchorLogits?.length === r.actions.length),
+  ).toBe(true);
+}, 30000);

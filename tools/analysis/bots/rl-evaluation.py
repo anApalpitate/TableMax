@@ -46,6 +46,7 @@ def interval(blocks, field, faction=None):
 
 def evaluate(args, workers, folder, seed_for, save, read):
     seats = args.seats
+    margin = getattr(args, "residual_margin", None)
     policies = [
         [read(folder / f"seed-{r}-stage-{i}.json")["policy"] for i in (0, args.updates)]
         for r in range(args.runs)
@@ -65,12 +66,15 @@ def evaluate(args, workers, folder, seed_for, save, read):
             pool = [0, 1, 1, 2][i % 4]
             seed = seed_for(args.game, part, i)
             cfg = dict(game=args.game, phase="compare", seed=seed, pool=pool, block=i)
+            if margin is not None:
+                cfg["residualMargin"] = margin
             # Challenger tables use frozen foreign training runs instead of training partners.
             if challenge:
-                alternatives = [
-                    p[1] for index, p in enumerate(policies) if index != run
-                ]
-                cfg["opponent"] = alternatives[i % len(alternatives)]
+                alternatives = [p for index, p in enumerate(policies) if index != run]
+                first, trained = alternatives[i % len(alternatives)]
+                cfg["opponent"] = trained
+                if margin is not None:
+                    cfg["opponentAnchor"] = first
             identity = digest(
                 [cfg, run, arm, policies[run], read(folder / "plan.json")]
             )
@@ -91,7 +95,13 @@ def evaluate(args, workers, folder, seed_for, save, read):
                     baseline_cache[base_key] = base
             matches = workers.many(
                 [
-                    dict(cfg, seat=j, arm=arm, model=p)
+                    dict(
+                        cfg,
+                        seat=j,
+                        arm=arm,
+                        model=p,
+                        **({"anchor": policies[run][0]} if margin is not None else {}),
+                    )
                     for p in policies[run]
                     for j in range(seats)
                 ]
@@ -101,6 +111,11 @@ def evaluate(args, workers, folder, seed_for, save, read):
                 bc, rl = matches[j], matches[seats + j]
                 if rl["role"] != bc["role"] or rl["role"] != base[j]["role"]:
                     raise ValueError("Opening role mismatch")
+                if margin is not None and (
+                    bc["actionTrace"] != base[j]["actionTrace"]
+                    or bc["won"] != base[j]["won"]
+                ):
+                    raise ValueError("Zero correction changed the reference trajectory")
                 records.append(
                     dict(
                         baseline=base[j]["won"],
@@ -111,6 +126,15 @@ def evaluate(args, workers, folder, seed_for, save, read):
                         faction=rl["faction"],
                         role=rl["role"],
                         trace=[v["trace"] for v in (base[j], bc, rl)],
+                        **(
+                            {
+                                "actionTrace": [
+                                    v["actionTrace"] for v in (base[j], bc, rl)
+                                ]
+                            }
+                            if margin is not None
+                            else {}
+                        ),
                     )
                 )
             result = dict(
@@ -185,9 +209,13 @@ def evaluate(args, workers, folder, seed_for, save, read):
                 seat=j,
                 evidence=True,
             )
+            learned = dict(req, arm=arm, model=policies[run][1])
+            if margin is not None:
+                req["residualMargin"] = margin
+                learned.update(residualMargin=margin, anchor=policies[run][0])
             pair = [
                 dict(req, arm="baseline"),
-                dict(req, arm=arm, model=policies[run][1]),
+                learned,
             ]
             examples = workers.many(pair)
             if [e["trace"] for e in examples] != [
