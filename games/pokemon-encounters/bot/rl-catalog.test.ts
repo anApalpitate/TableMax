@@ -9,9 +9,46 @@ import { decisionContext } from '../../../tools/analysis/bots/rl-context';
 import { createFixedWorkExpansionBot } from '../expansion/bot/evaluation';
 import { bot as expansionBot } from '../expansion/bot';
 import { timedExpansionPolicy } from '../../../tools/analysis/bots/rl-expansion-clock';
+import { trackPokemonRounds } from '../../../tools/analysis/bots/rl-pokemon-round';
 import { createInitialState, pokemonExpansion } from '../expansion';
 
 const seats = ['a', 'b', 'c', 'd'];
+it('uses awarded victories and the strongest rival score in a settled round', () => {
+  const memory = { marker: 'old observation' };
+  const observer = vi.fn(() => memory);
+  const tracker = trackPokemonRounds({ ...expansionBot, observe: observer });
+  const input = {
+    seatId: 'a',
+    difficulty: 'juewu' as const,
+    memory,
+    view: {
+      phase: 'round-result',
+      roundNumber: 2,
+      seatOrder: seats,
+      winsBySeat: { a: 2, b: 2, c: 1, d: 0 },
+      roundResult: {
+        winners: ['a', 'c'],
+        scores: {
+          a: { total: 4 },
+          b: { total: 8 },
+          c: { total: 4 },
+          d: { total: 12 },
+        },
+      },
+    },
+  };
+  expect(tracker.strategy.observe(input)).toBe(memory);
+  expect(observer).toHaveBeenCalledWith(input);
+  expect(tracker.take().get(2)).toEqual({ lead: 0, scoreMargin: 0 });
+  expect(tracker.take().size).toBe(0);
+  input.view.roundNumber++;
+  input.view.phase = 'match-result';
+  input.view.winsBySeat.a = 3;
+  input.view.roundResult.scores.a.total = -2;
+  input.view.roundResult.winners = ['a'];
+  tracker.strategy.observe(input);
+  expect(tracker.take().get(3)).toEqual({ lead: 1, scoreMargin: 6 });
+});
 for (const id of ['pokemon-original', 'pokemon-expansion'] as const) {
   it(`${id} treats unseen cards as unknown in both policy heads`, () => {
     const { encode } = catalogRlPilots[id];

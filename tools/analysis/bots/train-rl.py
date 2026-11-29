@@ -77,6 +77,7 @@ def source_id(game):
         HERE / "rl-catalog-anchors.json",
         HERE / "rl-rollout.ts",
         HERE / "rl-expansion-clock.ts",
+        HERE / "rl-pokemon-round.ts",
         HERE / "rl-expansion-timing.py",
         HERE / "rl-worker.ts",
         HERE / "rl-evaluation.py",
@@ -468,6 +469,7 @@ def collect_counterfactuals(workers, args, run):
                     block=i,
                     branchSamples=args.counterfactuals,
                     **({"rackRoundCredit": True} if args.rack_round_credit else {}),
+                    **({"pokemonRoundCredit": True} if args.pokemon_round_credit else {}),
                 )
             )
         for req, result in zip(requests, workers.many(requests), strict=True):
@@ -498,7 +500,15 @@ def collect_counterfactuals(workers, args, run):
     )
 
 
-def branch_target(row, rack_round_credit):
+def branch_target(row, rack_round_credit, pokemon_round_credit=False):
+    if pokemon_round_credit:
+        credit = row["pokemonCredit"]
+        before, after = credit["baseline"], credit["alternative"]
+        # The race to three uses awarded victories. A smaller board total wins the round.
+        return (
+            row["gain"] + 0.40 * math.tanh(after["lead"] - before["lead"])
+            + 0.10 * math.tanh((after["scoreMargin"] - before["scoreMargin"]) / 10)
+        )
     if not rack_round_credit:
         return row["gain"]
     credit = row["roundCredit"]
@@ -512,11 +522,14 @@ def branch_target(row, rack_round_credit):
     )
 
 
-def update_counterfactual(model, anchor, opt, rows, search, rack_round_credit=False):
+def update_counterfactual(
+    model, anchor, opt, rows, search, rack_round_credit=False, pokemon_round_credit=False
+):
     states = torch.tensor([row["obs"] for row in rows], dtype=torch.float32)
     actions = torch.tensor([row["actions"] for row in rows], dtype=torch.float32)
     gain = torch.tensor(
-        [branch_target(row, rack_round_credit) for row in rows], dtype=torch.float32
+        [branch_target(row, rack_round_credit, pokemon_round_credit) for row in rows],
+        dtype=torch.float32,
     )
     with torch.no_grad():
         baseline, _ = anchor(states, actions)
@@ -575,7 +588,8 @@ def train(args, workers, folder):
             else:
                 if fork_stage:
                     update_counterfactual(
-                        model, anchor, opt, rows, args.game == "uno", args.rack_round_credit
+                        model, anchor, opt, rows, args.game == "uno",
+                        args.rack_round_credit, args.pokemon_round_credit,
                     )
                 else:
                     update(model, opt, rows, rewards, stage == 0, 4, args.teacher_prior)
@@ -634,6 +648,7 @@ def main():
     parser.add_argument("--paired-leaves", action="store_true")
     parser.add_argument("--rack-frontier", action="store_true")
     parser.add_argument("--rack-round-credit", action="store_true")
+    parser.add_argument("--pokemon-round-credit", action="store_true")
     parser.add_argument("--grid-procurement", action="store_true")
     parser.add_argument("--vote-likelihood", action="store_true")
     parser.add_argument("--expansion-work", choices=["balanced"])
@@ -718,6 +733,10 @@ def main():
     args.seats = GAMES[args.game]
     if args.rack_frontier and args.game != "rummikub":
         parser.error("Rack extensions require Rummikub")
+    if args.pokemon_round_credit and not (
+        args.game in ("pokemon-original", "pokemon-expansion") and (args.counterfactuals or args.frozen_fit)
+    ):
+        parser.error("Pokémon round credit requires counterfactual training or a frozen fit")
     if args.grid_procurement and not (
         args.game == "power-grid" and args.decision_context and args.residual_margin is not None
     ):
@@ -753,6 +772,7 @@ def frozen_fit(args):
         or bool(prior.get("pairedLeaves")) != args.paired_leaves
         or bool(prior.get("rackFrontier")) != args.rack_frontier
         or bool(prior.get("rackRoundCredit")) != args.rack_round_credit
+        or bool(prior.get("pokemonRoundCredit")) != args.pokemon_round_credit
         or (prior.get("gridProcurement") and not args.grid_procurement)
         or bool(prior.get("voteLikelihood")) != args.vote_likelihood
         or (not args.expansion_production and prior.get("expansionWork") != args.expansion_work)
@@ -841,6 +861,8 @@ def run_campaign(args, folder):
         plan["rackFrontier"] = True
     if args.rack_round_credit:
         plan["rackRoundCredit"] = True
+    if args.pokemon_round_credit:
+        plan["pokemonRoundCredit"] = True
     if args.grid_procurement:
         plan["gridProcurement"] = True
     if args.vote_likelihood:

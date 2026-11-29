@@ -12,6 +12,7 @@ import { evaluateBotMatch, type EvaluationCheckpoint } from './evaluate';
 import { rlPilots, type RlGame } from './rl-pilots';
 import { catalogRlPilots, type RlPilot } from './rl-catalog-adapters';
 import { gridChoices, rackChoices } from './rl-adapters';
+import { trackPokemonRounds } from './rl-pokemon-round';
 import type { PowerGridView } from '../../../games/power-grid/types';
 import { rackFrontier, rackOutlook } from './rl-rack-frontier';
 import type {
@@ -109,6 +110,7 @@ type Request = {
   pairedLeafFeatures?: boolean;
   rackFrontier?: boolean;
   rackRoundCredit?: boolean;
+  pokemonRoundCredit?: boolean;
   gridProcurement?: boolean;
   voteLikelihood?: boolean;
 };
@@ -181,6 +183,11 @@ export async function episode(req: Request) {
   if (req.rackRoundCredit && (!req.rackFrontier || !budget))
     throw Error('Round credit requires paired Rummikub layout rollouts');
   if (
+    req.pokemonRoundCredit &&
+    (!budget || !['pokemon-original', 'pokemon-expansion'].includes(req.game))
+  )
+    throw Error('Pokémon round credit requires paired Pokémon counterfactuals');
+  if (
     req.artNode &&
     (req.game !== 'modern-art' ||
       !['offer', 'price', 'fixed', 'sealed', 'seller'].includes(req.artNode))
@@ -240,6 +247,7 @@ export async function episode(req: Request) {
     obs: number[];
     pair: [number[], number[]];
     rackGame?: number;
+    pokemonRound?: number;
   };
   const branches: Branch[] = [];
   let capture: (() => EvaluationCheckpoint) | undefined;
@@ -655,6 +663,12 @@ export async function episode(req: Request) {
           ...(req.rackRoundCredit
             ? { rackGame: (input.view as RummikubView).gameNumber }
             : {}),
+          ...(req.pokemonRoundCredit
+            ? {
+                pokemonRound: (input.view as { roundNumber: number })
+                  .roundNumber,
+              }
+            : {}),
         });
         branches.sort((a, b) => a.priority - b.priority);
         if (branches.length > budget) branches.pop();
@@ -783,6 +797,9 @@ export async function episode(req: Request) {
   }
   const learner = policy(req.model, true),
     rival = req.opponent && policy(req.opponent, false);
+  const roundTracker = req.pokemonRoundCredit
+    ? trackPokemonRounds(learner)
+    : undefined;
   const pools: BotDifficulty[][] = [
     ['default'],
     ['default', 'doubao', 'juewu'],
@@ -813,7 +830,10 @@ export async function episode(req: Request) {
     const offset = (i - focusSeat + pilot.seats) % pilot.seats;
     return {
       id: 'seat-' + (i + 1),
-      strategy: offset === 0 ? learner : (rival ?? pilot.bot),
+      strategy:
+        offset === 0
+          ? (roundTracker?.strategy ?? learner)
+          : (rival ?? pilot.bot),
       difficulty:
         offset === 0 || rival
           ? ('juewu' as const)
@@ -856,6 +876,7 @@ export async function episode(req: Request) {
     return Number(winners.includes(seats[focusSeat]!.id));
   }
   const baselineWin = won(result);
+  const baselineRounds = roundTracker?.take();
   collecting = false;
   const counterfactuals = [];
   for (const branch of branches) {
@@ -866,6 +887,18 @@ export async function episode(req: Request) {
       checkpoint: branch.checkpoint,
     });
     if (!applied) throw Error('Counterfactual intervention did not execute');
+    let pokemonCredit;
+    if (branch.pokemonRound !== undefined) {
+      const before = baselineRounds?.get(branch.pokemonRound);
+      const after = roundTracker!.take().get(branch.pokemonRound);
+      if (!before || !after)
+        throw Error('Missing settlement of the intervened Pokémon round');
+      pokemonCredit = {
+        round: branch.pokemonRound,
+        baseline: before,
+        alternative: after,
+      };
+    }
     let roundCredit;
     const rackGame = branch.rackGame;
     if (rackGame !== undefined) {
@@ -895,6 +928,7 @@ export async function episode(req: Request) {
       actions: branch.pair,
       gain: won(alternative) - baselineWin,
       ...(roundCredit ? { roundCredit } : {}),
+      ...(pokemonCredit ? { pokemonCredit } : {}),
       decisionId: branch.id,
       step: branch.checkpoint.steps + 1,
       baselineDigest: result.checkpoint.traceDigest,
