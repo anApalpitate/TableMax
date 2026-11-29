@@ -10,6 +10,7 @@ import { createUnoSearchStrategy } from '../../../games/uno/bot/search-strategy'
 import type { UnoSearchResult } from '../../../games/uno/bot/search';
 import { evaluateBotMatch } from './evaluate';
 import { rlPilots, type RlGame } from './rl-pilots';
+import { gridChoices, rackChoices } from './rl-adapters';
 
 export interface Policy {
   game: RlGame;
@@ -93,6 +94,8 @@ type Row = {
   pick: number;
   logp: number;
   priorPick?: number;
+  offsets?: number[];
+  search?: boolean;
 };
 type Request = {
   game: RlGame;
@@ -106,18 +109,21 @@ type Request = {
   arm?: 'baseline' | 'pure' | 'search';
   evidence?: boolean;
   evidenceIndex?: number;
+  profile?: 'tuned';
 };
 export async function episode(req: Request) {
   const pilot = rlPilots[req.game];
   const rows: Row[] = [],
     nodes: Record<string, number> = {};
-  let faction = '',
-    role = '';
+  let faction = 'individual',
+    role = 'individual';
   let checkpoint: unknown = null;
   const decisions: { observation: string; pick: number }[] = [];
   let latestSearch: UnoSearchResult | undefined;
+  const aligned = req.game === 'uno' && req.profile === 'tuned';
   const baseline =
-    req.phase === 'compare' && req.game === 'uno' && req.arm !== 'pure'
+    req.game === 'uno' &&
+    (aligned || (req.phase === 'compare' && req.arm !== 'pure'))
       ? qualifiedSearch((result) => {
           latestSearch = result;
         })
@@ -132,6 +138,12 @@ export async function episode(req: Request) {
       version: model ? hash(JSON.stringify(model)) : teacher.version,
       async decide(input) {
         input.signal.throwIfAborted();
+        if (
+          req.profile === 'tuned' ||
+          req.game === 'power-grid' ||
+          req.game === 'rummikub'
+        )
+          return decideTuned(input, teacher, infer, model, focus);
         const teaching = !infer || (focus && req.arm === 'baseline');
         if (input.actions.length === 1)
           return teaching
@@ -247,6 +259,173 @@ export async function episode(req: Request) {
       },
     };
   }
+  async function decideTuned(
+    input: Parameters<BotStrategy['decide']>[0],
+    teacher: BotStrategy,
+    infer: ReturnType<typeof policyScores> | undefined,
+    model: Policy | undefined,
+    focus: boolean,
+  ) {
+    latestSearch = undefined;
+    const rack =
+      req.game === 'rummikub' && (req.phase !== 'compare' || infer)
+        ? rackChoices(input)
+        : undefined;
+    const reference = rack
+      ? { action: rack.teacher, memory: input.memory }
+      : await teacher.decide(input);
+    if (!infer && req.phase === 'compare') {
+      if (req.game === 'avalon') {
+        const encoded = pilot.encode(input);
+        role = encoded.role;
+        faction = encoded.faction;
+        recordDecision(
+          input,
+          encoded,
+          input.actions.findIndex((a) =>
+            isDeepStrictEqual(a, reference.action),
+          ),
+          focus,
+        );
+      } else if (req.evidence) {
+        const encoded = pilot.encode(input);
+        recordDecision(
+          input,
+          encoded,
+          input.actions.findIndex((a) =>
+            isDeepStrictEqual(a, reference.action),
+          ),
+          focus,
+        );
+      }
+      return reference;
+    }
+    const search =
+      focus && aligned
+        ? (latestSearch as UnoSearchResult | undefined)
+        : undefined;
+    const actions = search
+      ? search.candidates
+          .filter(
+            (c) =>
+              c.winProbability >=
+              Math.max(...search.candidates.map((x) => x.winProbability)) -
+                0.04,
+          )
+          .map((c) => c.action)
+      : req.game === 'power-grid'
+        ? gridChoices(input, reference.action)
+        : (rack?.actions ?? input.actions);
+    const choice = { ...input, actions };
+    const encoded = pilot.encode(choice);
+    if (focus) {
+      role = encoded.role;
+      faction = encoded.faction;
+    }
+    const protectedEvil =
+      req.game === 'avalon' &&
+      encoded.faction === 'evil' &&
+      input.actions.some((a) =>
+        ['quest-card', 'assassinate'].includes((a as { type: string }).type),
+      );
+    if (actions.length < 2 || protectedEvil || (aligned && !search))
+      return reference;
+    const ref = actions.findIndex((a) =>
+      isDeepStrictEqual(a, reference.action),
+    );
+    if (ref < 0) throw Error('Reference action outside training candidates');
+    const offsets = search
+      ? actions.map(
+          (a) =>
+            search.candidates.find((c) => isDeepStrictEqual(a, c.action))!
+              .winProbability / 0.018,
+        )
+      : actions.map((_, i) =>
+          i === ref && model?.teacherPrior
+            ? Math.log(
+                (model.teacherPrior * (actions.length - 1)) /
+                  (1 - model.teacherPrior),
+              )
+            : 0,
+        );
+    const scores = infer?.(encoded.observation, encoded.features).map(
+      (score, i) => (search ? 0.8 * Math.tanh(score) : score) + offsets[i]!,
+    );
+    let pick = ref,
+      logp = 0;
+    if (scores) {
+      const max = Math.max(...scores);
+      const weights = scores.map((x) => Math.exp(x - max)),
+        total = weights.reduce((a, b) => a + b, 0);
+      if (req.phase === 'compare' && aligned) pick = scores.indexOf(max);
+      else {
+        // Couple policy sampling across arms without advancing the reference strategy RNG.
+        const u =
+          Number.parseInt(
+            hash(
+              JSON.stringify([
+                req.seed,
+                input.decision.id,
+                input.decision.seatId,
+              ]),
+            ).slice(0, 8),
+            16,
+          ) / 0x100000000;
+        let draw = u * total;
+        pick = weights.findIndex((weight) => (draw -= weight) < 0);
+        if (pick < 0) pick = weights.length - 1;
+      }
+      logp = Math.log(weights[pick]! / total);
+    }
+    if (focus) {
+      const node = (actions[pick] as { type: string }).type;
+      nodes[node] = (nodes[node] ?? 0) + 1;
+      if (req.phase !== 'compare')
+        rows.push({
+          obs: encoded.observation,
+          actions: encoded.features,
+          pick,
+          logp,
+          offsets,
+          search: !!search,
+        });
+    }
+    // Checkpoint keys use the original authorized view and action format for both arms.
+    if (req.evidence)
+      recordDecision(
+        input,
+        pilot.encode(input),
+        input.actions.findIndex((a) => isDeepStrictEqual(a, actions[pick])),
+        focus,
+      );
+    return { action: actions[pick]!, memory: reference.memory };
+  }
+  function recordDecision(
+    input: Parameters<BotStrategy['decide']>[0],
+    encoded: ReturnType<typeof pilot.encode>,
+    pick: number,
+    focus: boolean,
+  ) {
+    if (!req.evidence || !focus || pick < 0) return;
+    if (decisions.length === (req.evidenceIndex ?? 0))
+      checkpoint = {
+        decision: input.decision,
+        view: input.view,
+        memory: input.memory,
+        actions: input.actions,
+        pick,
+      };
+    decisions.push({
+      observation: hash(
+        JSON.stringify([
+          encoded.observation,
+          encoded.features,
+          input.decision.id,
+        ]),
+      ),
+      pick,
+    });
+  }
   const learner = policy(req.model, true),
     rival = req.opponent && policy(req.opponent, false);
   const pools: BotDifficulty[][] = [
@@ -278,7 +457,7 @@ export async function episode(req: Request) {
   const view = result.publicResult as { winners?: string[] };
   if (result.outcome !== 'ended' || !view.winners?.length)
     throw Error('Incomplete RL match ' + req.seed);
-  if (!role && req.game === 'avalon') {
+  if ((!role || role === 'individual') && req.game === 'avalon') {
     const end = pilot.rules.project(result.checkpoint.snapshot.state, {
       role: 'player',
       seatId: seats[req.seat]!.id,

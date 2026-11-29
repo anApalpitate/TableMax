@@ -168,7 +168,10 @@ function avalon(input: Input) {
   return { observation, features, role: self.role, faction: self.alignment };
 }
 
+import { extraRlPilots } from './rl-adapters';
+
 export const rlPilots = {
+  ...extraRlPilots,
   uno: {
     rules: unoRules,
     bot: unoBot,

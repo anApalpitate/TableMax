@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { RandomSource } from '../../../packages/platform-core/src/random';
 import { rlPilots } from '../../../tools/analysis/bots/rl-pilots';
+import { episode } from '../../../tools/analysis/bots/rl-rollout';
 import { rules, type State } from '../rules';
 
 it('gives both RL heads identical inputs across hidden roles and unannounced votes', () => {
@@ -38,3 +39,23 @@ it('gives both RL heads identical inputs across hidden roles and unannounced vot
   expect(original.features).toHaveLength(2);
   expect(original.features[0]).not.toEqual(original.features[1]);
 });
+
+it('keeps evil mission and assassination outside the tuned policy while simulating their outcome', async () => {
+  const request = {
+    game: 'avalon',
+    phase: 'imitate',
+    profile: 'tuned',
+    seed: 32544311,
+    seat: 0,
+    pool: 1,
+    block: 0,
+  } as const;
+  const result = await episode(request);
+  expect(result.faction).toBe('evil');
+  expect(result.rows.length).toBeGreaterThan(0);
+  expect(result.nodes['quest-card']).toBeUndefined();
+  expect(result.nodes.assassinate).toBeUndefined();
+  expect(result.trace).toBe(
+    (await episode({ ...request, phase: 'compare', arm: 'baseline' })).trace,
+  );
+}, 30000);

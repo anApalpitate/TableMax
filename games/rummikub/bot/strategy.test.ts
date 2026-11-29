@@ -7,6 +7,7 @@ import { parseMeld } from '../shared/melds';
 import { inspectTurn } from '../shared/turn';
 import type { Action, Meld, PlayAction, RummikubView } from '../types';
 import { SEARCH_LIMITS, TABLE_PRESSURE_LIMITS, bot, planTurn } from './index';
+import { rackChoices } from '../../../tools/analysis/bots/rl-adapters';
 
 const id = (color: string, value: number, copy = 'a') =>
   `${color}-${String(value).padStart(2, '0')}-${copy}`;
@@ -71,6 +72,33 @@ const choose = (
   });
 
 describe('Rummikub bounded authorized local strategies', () => {
+  it('offers several rule-checked layouts to the learner and keeps the reference turn', async () => {
+    const view = fixture([
+      'red-02-a',
+      'red-03-a',
+      'red-04-a',
+      'blue-02-a',
+      'orange-02-a',
+      'black-10-a',
+      'orange-12-a',
+    ]);
+    const proposals = rackChoices({
+      view,
+      actions: [{ type: 'draw' }],
+      memory: null,
+      decision: { id: 'fixture-turn', seatId: 'S1' },
+      random: new RandomSource(31),
+      signal: new AbortController().signal,
+    });
+    expect(proposals.teacher).toEqual((await choose(view, 'juewu')).action);
+    expect(
+      proposals.actions.filter((a) => (a as Action).type === 'submit-turn')
+        .length,
+    ).toBeGreaterThan(1);
+    for (const action of proposals.actions as Action[])
+      if (action.type === 'submit-turn')
+        expect(placed(view, action)).toBeGreaterThan(0);
+  });
   it('places the final natural tile on the improved table returned by Juewu', () => {
     const table = [
       'orange-07-b orange-08-a joker-b orange-10-a orange-11-a orange-12-a orange-13-a',

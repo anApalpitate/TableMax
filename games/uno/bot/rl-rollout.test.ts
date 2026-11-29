@@ -83,3 +83,29 @@ it('replays an entire seeded demonstration with terminal credit for the focus se
     ),
   ).toBe(true);
 }, 30000);
+
+it('trains UNO on the same bounded search candidates as the B reference', async () => {
+  const request = {
+    game: 'uno',
+    profile: 'tuned',
+    seed: 61831,
+    seat: 2,
+    block: 0,
+    pool: 1,
+  } as const;
+  const fit = await episode({ ...request, phase: 'imitate' });
+  const baseline = await episode({
+    ...request,
+    phase: 'compare',
+    arm: 'baseline',
+  });
+  expect(fit.trace).toBe(baseline.trace);
+  expect(fit.rows.length).toBeGreaterThan(0);
+  for (const row of fit.rows) {
+    expect(row.search).toBe(true);
+    expect(
+      Math.max(...row.offsets!) - Math.min(...row.offsets!),
+    ).toBeLessThanOrEqual(0.04 / 0.018 + 1e-9);
+    expect(row.offsets![row.pick]).toBe(Math.max(...row.offsets!));
+  }
+}, 30000);

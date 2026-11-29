@@ -45,10 +45,10 @@ def interval(blocks, field, faction=None):
 
 
 def evaluate(args, workers, folder, seed_for, save, read):
-    seats = 4 if args.game == "uno" else 6
+    seats = args.seats
     policies = [
         [read(folder / f"seed-{r}-stage-{i}.json")["policy"] for i in (0, args.updates)]
-        for r in range(3)
+        for r in range(args.runs)
     ]
 
     def digest(obj):
@@ -67,7 +67,10 @@ def evaluate(args, workers, folder, seed_for, save, read):
             cfg = dict(game=args.game, phase="compare", seed=seed, pool=pool, block=i)
             # Challenger tables use frozen foreign training runs instead of training partners.
             if challenge:
-                cfg["opponent"] = policies[(run + 1 + i % 2) % 3][1]
+                alternatives = [
+                    p[1] for index, p in enumerate(policies) if index != run
+                ]
+                cfg["opponent"] = alternatives[i % len(alternatives)]
             identity = digest(
                 [cfg, run, arm, policies[run], read(folder / "plan.json")]
             )
@@ -118,9 +121,13 @@ def evaluate(args, workers, folder, seed_for, save, read):
         return output
 
     summary = []
-    arms = ["pure", "search"] if args.game == "uno" else ["pure"]
+    arms = (
+        (["search"] if args.tuned else ["pure", "search"])
+        if args.game == "uno"
+        else ["pure"]
+    )
     cache = {}
-    for r in range(3):
+    for r in range(args.runs):
         for arm in arms:
             blocks = play_blocks(f"dev-{r}-{arm}", 40, 0, args.blocks, r, arm, cache)
             summary.append(
@@ -227,16 +234,31 @@ def evaluate(args, workers, folder, seed_for, save, read):
         report["factions"] = {
             f: interval(baseline_blocks, "gain", f) for f in ["good", "evil"]
         }
-        allies = play_blocks(
-            "unseen-teams", 41, 0, args.blocks, run, arm, challenge=True
-        )
-        report["unseenTeams"] = {
-            f: interval(allies, "gain", f) for f in ["good", "evil"]
+        report["unseenTeams"] = {}
+        if args.runs > 1:
+            allies = play_blocks(
+                "unseen-teams", 41, 0, args.blocks, run, arm, challenge=True
+            )
+            report["unseenTeams"] = {
+                f: interval(allies, "gain", f) for f in ["good", "evil"]
+            }
+    if not args.tuned and (
+        best["gain"]["delta"] < 0.03 or best["attribution"]["delta"] <= 0
+    ):
+        return finish("development-below-target")
+    attribution = play_blocks(
+        "independent-attribution", 42, 0, args.attribution_blocks, run, arm
+    )
+    report["independentAttribution"] = interval(attribution, "attribution")
+    report["independentGain"] = interval(attribution, "gain")
+    if args.game == "avalon":
+        report["independentFactions"] = {
+            f: interval(attribution, "gain", f) for f in ("good", "evil")
         }
+        if any(v["ci95"][1] < 0 for v in report["independentFactions"].values()):
+            return finish("faction-regression")
     if best["gain"]["delta"] < 0.03 or best["attribution"]["delta"] <= 0:
         return finish("development-below-target")
-    attribution = play_blocks("independent-attribution", 42, 0, args.blocks, run, arm)
-    report["independentAttribution"] = interval(attribution, "attribution")
     if report["independentAttribution"]["ci95"][0] <= 0:
         return finish("learning-gain-unconfirmed")
     if best["gain"]["variance"] <= 0:

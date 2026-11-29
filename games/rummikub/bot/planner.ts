@@ -69,6 +69,7 @@ function searchTurn(
   view: RummikubView,
   difficulty: BotStrength,
   signal?: AbortSignal,
+  onImprovement?: (action: PlayAction) => void,
 ): TurnPlan {
   const budget = new SearchBudget(difficulty, signal);
   budget.check();
@@ -115,6 +116,7 @@ function searchTurn(
     if (!action) return;
     best = action;
     bestScore = score;
+    onImprovement?.(action);
   };
   const original = view.table.map((meld) => ({
     kind: meld.kind,
@@ -418,11 +420,13 @@ export function planTurn(
   view: RummikubView,
   difficulty: BotDifficulty,
   signal?: AbortSignal,
+  onImprovement?: (action: PlayAction) => void,
 ): TurnPlan {
   const baseline = searchTurn(
     view,
     difficulty === 'mischief' ? 'juewu' : difficulty,
     signal,
+    onImprovement,
   );
   if (difficulty === 'juewu' && baseline.action)
     return { ...baseline, action: finishWinningRound(view, baseline.action) };

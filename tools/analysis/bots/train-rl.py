@@ -23,6 +23,7 @@ from torch.nn.utils.rnn import pad_sequence
 
 ROOT = Path(__file__).resolve().parents[3]
 HERE = Path(__file__).resolve().parent
+GAMES = {"uno": 4, "avalon": 6, "power-grid": 4, "rummikub": 4}
 
 
 def save(path, data):
@@ -55,6 +56,7 @@ def campaign_lock(folder):
 def source_id(game):
     paths = [
         HERE / "rl-pilots.ts",
+        HERE / "rl-adapters.ts",
         HERE / "rl-rollout.ts",
         HERE / "rl-worker.ts",
         HERE / "rl-evaluation.py",
@@ -77,10 +79,11 @@ def source_id(game):
 
 
 class Workers:
-    def __init__(self, count):
+    def __init__(self, count, profile):
         self.pool = ThreadPoolExecutor(count)
         self.local = threading.local()
         self.processes = []
+        self.profile = profile
 
     def play(self, req):
         if not hasattr(self.local, "node"):
@@ -94,7 +97,8 @@ class Workers:
             )
             self.processes.append(self.local.node)
         node = self.local.node
-        node.stdin.write(json.dumps(req, separators=(",", ":")) + "\n")
+        packet = dict(req, profile="tuned") if self.profile else req
+        node.stdin.write(json.dumps(packet, separators=(",", ":")) + "\n")
         node.stdin.flush()
         result = json.loads(node.stdout.readline())
         if "error" in result:
@@ -152,7 +156,10 @@ def seed_for(game, partition, index, campaign=0):
     if not 0 <= index < 1_000_000:
         raise ValueError("Seed partition exhausted")
     # An odd multiplier permutes uint32. Disjoint input ranges stay disjoint.
-    n = campaign * 200 + (100 if game == "avalon" else 0) + partition
+    offset = list(GAMES).index(game) * 100
+    if campaign < 2 and offset >= 200:
+        raise ValueError("New game partitions require campaign >= 2")
+    n = (campaign * 200 if campaign < 2 else (campaign - 1) * 400) + offset + partition
     seed = ((n * 1_000_000 + index) * 2654435761 + 318711) & 0xFFFFFFFF
     if seed == 0:
         raise ValueError("Reserved zero rule seed")
@@ -160,9 +167,10 @@ def seed_for(game, partition, index, campaign=0):
 
 
 def collect(workers, args, run, stage, history):
-    seats = 4 if args.game == "uno" else 6
+    seats = GAMES[args.game]
     rows, rewards, counts = [], [], Counter()
     games = wins = 0
+    factions = Counter()
     start = time.monotonic()
     while len(rows) < args.decisions:
         requests = []
@@ -178,7 +186,7 @@ def collect(workers, args, run, stage, history):
             )
             if stage:
                 req["model"] = history[-1]
-                if slot >= 2:
+                if slot >= 2 and not (args.tuned and args.game == "uno"):
                     req["opponent"] = (
                         history[-1]
                         if slot == 4
@@ -187,7 +195,11 @@ def collect(workers, args, run, stage, history):
             requests.append(req)
         for result in workers.many(requests):
             wins += result["won"]
+            factions[result["faction"]] += len(result["rows"])
             counts.update(result["nodes"])
+            if args.tuned and args.game == "avalon":
+                for row in result["rows"]:
+                    row["evil"] = result["faction"] == "evil"
             rows.extend(result["rows"])
             rewards.extend([float(result["won"])] * len(result["rows"]))
         games += len(requests)
@@ -199,6 +211,7 @@ def collect(workers, args, run, stage, history):
             wins=wins,
             decisions=len(rows),
             nodes=counts,
+            factions=factions,
             seconds=round(time.monotonic() - start, 2),
         ),
     )
@@ -210,6 +223,13 @@ def update(model, opt, rows, rewards, imitate, epochs, teacher_prior):
     picks = torch.tensor([r["pick"] for r in rows])
     old = torch.tensor([r["logp"] for r in rows])
     target = torch.tensor(rewards)
+    evil = torch.tensor([r.get("evil", False) for r in rows])
+    weight = 1 + evil.float()
+    tuned = "offsets" in rows[0]
+    offsets = (
+        [torch.tensor(r["offsets"], dtype=torch.float32) for r in rows] if tuned else []
+    )
+    search = torch.tensor([r.get("search", False) for r in rows])
 
     def batch(idx):
         candidates = [actions[i] for i in idx.tolist()]
@@ -217,7 +237,14 @@ def update(model, opt, rows, rewards, imitate, epochs, teacher_prior):
         lengths = torch.tensor([len(a) for a in candidates])
         mask = torch.arange(acts.shape[1])[None, :] < lengths[:, None]
         logits, values = model(states[idx], acts)
-        if teacher_prior and not imitate:
+        if tuned:
+            if search[idx].any():
+                logits = torch.where(search[idx, None], 0.8 * logits.tanh(), logits)
+            if not imitate or search[idx].any():
+                logits += pad_sequence(
+                    [offsets[i] for i in idx.tolist()], batch_first=True
+                )
+        elif teacher_prior and not imitate:
             prior = torch.tensor([rows[i]["priorPick"] for i in idx.tolist()])
             bonus = (teacher_prior * (lengths - 1) / (1 - teacher_prior)).log()
             logits = logits + F.one_hot(prior, acts.shape[1]) * bonus[:, None]
@@ -225,9 +252,13 @@ def update(model, opt, rows, rewards, imitate, epochs, teacher_prior):
 
     with torch.no_grad():
         advantage = target - model.critic(states).flatten()
-        advantage = (advantage - advantage.mean()) / advantage.std(
-            unbiased=False
-        ).clamp_min(1e-6)
+        for side in (False, True):
+            mask = evil == side
+            if mask.any():
+                group = advantage[mask]
+                advantage[mask] = (group - group.mean()) / group.std(
+                    unbiased=False
+                ).clamp_min(1e-6)
     if not imitate:
         with torch.no_grad():
             # The sampler is TypeScript. Verify the frozen behavior probabilities before PPO.
@@ -244,12 +275,15 @@ def update(model, opt, rows, rewards, imitate, epochs, teacher_prior):
             dist = torch.distributions.Categorical(logits=logits)
             logp = dist.log_prob(picks[idx])
             if imitate:
-                actor_loss = -logp.mean()
+                actor_loss = -(logp * weight[idx]).mean()
             else:
                 ratio = (logp - old[idx]).exp()
                 adv = advantage[idx]
                 actor_loss = (
-                    -torch.minimum(ratio * adv, ratio.clamp(0.8, 1.2) * adv).mean()
+                    -(
+                        torch.minimum(ratio * adv, ratio.clamp(0.8, 1.2) * adv)
+                        * weight[idx]
+                    ).mean()
                     - 0.01 * dist.entropy().mean()
                 )
             loss = actor_loss + 0.5 * F.mse_loss(values, target[idx])
@@ -262,7 +296,7 @@ def update(model, opt, rows, rewards, imitate, epochs, teacher_prior):
 
 
 def train(args, workers, folder):
-    for run in range(3):
+    for run in range(args.runs):
         torch.manual_seed(71411 + run)
         history = []
         model = opt = None
@@ -312,25 +346,28 @@ def train(args, workers, folder):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("game", choices=["uno", "avalon"])
+    parser.add_argument("game", choices=GAMES)
     parser.add_argument("directory", type=Path)
     parser.add_argument("--decisions", type=int, default=8192)
     parser.add_argument("--updates", type=int, default=3, choices=range(1, 10))
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--blocks", type=int, default=16)
     parser.add_argument("--teacher-prior", type=float, default=0)
-    parser.add_argument("--campaign", type=int, default=0, choices=range(20))
+    parser.add_argument("--campaign", type=int, default=0, choices=range(11))
+    parser.add_argument("--runs", type=int, default=3, choices=range(1, 4))
+    parser.add_argument("--tuned", action="store_true")
+    parser.add_argument("--attribution-blocks", type=int, default=None)
     args = parser.parse_args()
     if args.decisions < 2 or args.workers < 1 or args.blocks < 8 or args.blocks % 4:
         parser.error(
             "Positive workers, at least two decisions and 8+ blocks in multiples of four required"
         )
-    if args.teacher_prior and not (
-        args.game == "avalon" and 0 < args.teacher_prior < 1
-    ):
-        parser.error(
-            "The optional teacher prior is currently supported for Avalon only"
-        )
+    if args.teacher_prior and not (0 < args.teacher_prior < 1 and args.game != "uno"):
+        parser.error("Teacher prior must be in (0,1) and is unavailable for UNO")
+    args.attribution_blocks = args.attribution_blocks or args.blocks
+    if args.attribution_blocks < 8 or args.attribution_blocks % 4:
+        parser.error("Attribution requires 8+ blocks in multiples of four")
+    args.seats = GAMES[args.game]
     folder = args.directory.resolve() / args.game
     folder.mkdir(parents=True, exist_ok=True)
     with campaign_lock(folder):
@@ -347,6 +384,9 @@ def run_campaign(args, folder):
         blocks=args.blocks,
         teacherPrior=args.teacher_prior,
         campaign=args.campaign,
+        tuned=args.tuned,
+        runs=args.runs,
+        attributionBlocks=args.attribution_blocks,
         torch=str(torch.__version__),
         python=sys.version,
         node=subprocess.check_output(["node", "--version"], text=True).strip(),
@@ -357,7 +397,7 @@ def run_campaign(args, folder):
     if not manifest.exists():
         save(manifest, plan)
     torch.set_num_threads(1)
-    workers = Workers(args.workers)
+    workers = Workers(args.workers, args.tuned)
     try:
         train(args, workers, folder)
         spec = spec_from_file_location("rl_evaluation", HERE / "rl-evaluation.py")
