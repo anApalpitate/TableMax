@@ -144,8 +144,13 @@ def evaluate(
                 permitted_phase = getattr(args, "learned_phase", None) or getattr(
                     args, "art_node", None
                 )
-                if permitted_phase and (
-                    set(rl["correctionPhases"]) - {permitted_phase}
+                permitted_phases = (
+                    {"offer", "resources"}
+                    if getattr(args, "grid_procurement", False)
+                    else {permitted_phase} if permitted_phase else set()
+                )
+                if permitted_phases and (
+                    set(rl["correctionPhases"]) - permitted_phases
                     or bc["correctionPhases"]
                 ):
                     raise ValueError("Phase-scoped policy changed a protected decision")
@@ -168,7 +173,7 @@ def evaluate(
                         trace=[v["trace"] for v in (base[j], bc, rl)],
                         **(
                             {"correctionPhases": rl["correctionPhases"]}
-                            if permitted_phase
+                            if permitted_phases
                             else {}
                         ),
                         **(

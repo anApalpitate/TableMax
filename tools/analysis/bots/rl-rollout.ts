@@ -12,6 +12,7 @@ import { evaluateBotMatch, type EvaluationCheckpoint } from './evaluate';
 import { rlPilots, type RlGame } from './rl-pilots';
 import { catalogRlPilots, type RlPilot } from './rl-catalog-adapters';
 import { gridChoices, rackChoices } from './rl-adapters';
+import type { PowerGridView } from '../../../games/power-grid/types';
 import { rackFrontier, rackOutlook } from './rl-rack-frontier';
 import type {
   RummikubView,
@@ -102,6 +103,8 @@ type Request = {
   artDemand?: boolean;
   pairedLeafFeatures?: boolean;
   rackFrontier?: boolean;
+  rackRoundCredit?: boolean;
+  gridProcurement?: boolean;
   voteLikelihood?: boolean;
 };
 const balancedExpansionBot = createFixedWorkExpansionBot('balanced');
@@ -151,6 +154,13 @@ export async function episode(req: Request) {
     : rlPilots[req.game];
   if (req.rackFrontier && req.game !== 'rummikub')
     throw Error('Unexpected rack frontier');
+  if (
+    req.gridProcurement &&
+    (req.game !== 'power-grid' || !req.decisionContext)
+  )
+    throw Error('Procurement scope requires Power Grid decision context');
+  if (req.rackRoundCredit && (!req.rackFrontier || !budget))
+    throw Error('Round credit requires paired Rummikub layout rollouts');
   if (
     req.artNode &&
     (req.game !== 'modern-art' ||
@@ -210,6 +220,7 @@ export async function episode(req: Request) {
     action: JsonValue;
     obs: number[];
     pair: [number[], number[]];
+    rackGame?: number;
   };
   const branches: Branch[] = [];
   let capture: (() => EvaluationCheckpoint) | undefined;
@@ -459,6 +470,11 @@ export async function episode(req: Request) {
     const reference = rack
       ? { action: rack.teacher, memory: input.memory }
       : await teacher.decide(input);
+    const gridPhase = req.gridProcurement
+      ? (input.view as PowerGridView).phase
+      : undefined;
+    if (gridPhase && gridPhase !== 'offer' && gridPhase !== 'resources')
+      return reference;
     if (focus && forcing && !applied && input.decision.id === forcing.id) {
       if (!isDeepStrictEqual(reference.action, forcing.baseline))
         throw Error(
@@ -617,6 +633,9 @@ export async function episode(req: Request) {
           action: actions[other]!,
           obs: encoded.observation,
           pair: [encoded.features[ref]!, encoded.features[other]!],
+          ...(req.rackRoundCredit
+            ? { rackGame: (input.view as RummikubView).gameNumber }
+            : {}),
         });
         branches.sort((a, b) => a.priority - b.priority);
         if (branches.length > budget) branches.pop();
@@ -690,6 +709,8 @@ export async function episode(req: Request) {
       }
       if (artNode && pick !== ref)
         correctionPhases[artNode] = (correctionPhases[artNode] ?? 0) + 1;
+      if (gridPhase && pick !== ref)
+        correctionPhases[gridPhase] = (correctionPhases[gridPhase] ?? 0) + 1;
       const node = (actions[pick] as { type: string }).type;
       nodes[node] = (nodes[node] ?? 0) + 1;
       if (req.phase !== 'compare')
@@ -826,10 +847,35 @@ export async function episode(req: Request) {
       checkpoint: branch.checkpoint,
     });
     if (!applied) throw Error('Counterfactual intervention did not execute');
+    let roundCredit;
+    const rackGame = branch.rackGame;
+    if (rackGame !== undefined) {
+      const seat = seats[focusSeat]!.id;
+      const settled = [result, alternative].map((matchResult) => {
+        const view = matchResult.publicResult as RummikubView;
+        const game = view.results[rackGame - 1];
+        if (
+          view.phase !== 'ended' ||
+          game?.gameNumber !== rackGame ||
+          !Number.isFinite(game.scores[seat])
+        )
+          throw Error('Missing intervened Rummikub game settlement');
+        return {
+          win: Number(game.winners.includes(seat)),
+          score: game.scores[seat]!,
+        };
+      });
+      roundCredit = {
+        game: rackGame,
+        baseline: settled[0]!,
+        alternative: settled[1]!,
+      };
+    }
     counterfactuals.push({
       obs: branch.obs,
       actions: branch.pair,
       gain: won(alternative) - baselineWin,
+      ...(roundCredit ? { roundCredit } : {}),
       decisionId: branch.id,
       step: branch.checkpoint.steps + 1,
       baselineDigest: result.checkpoint.traceDigest,
@@ -851,7 +897,9 @@ export async function episode(req: Request) {
     faction,
     won: baselineWin,
     focusSeat,
-    ...(req.learnedPhase || req.artNode ? { correctionPhases } : {}),
+    ...(req.learnedPhase || req.artNode || req.gridProcurement
+      ? { correctionPhases }
+      : {}),
     ...(budget ? { counterfactuals } : {}),
     trace: result.checkpoint.traceDigest,
     ...(actionDigest ? { actionTrace: actionDigest.digest('hex') } : {}),

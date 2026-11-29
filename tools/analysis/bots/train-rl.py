@@ -10,6 +10,7 @@ from copy import deepcopy
 from importlib.util import module_from_spec, spec_from_file_location
 import hashlib
 import json
+import math
 from pathlib import Path
 import subprocess
 import struct
@@ -111,6 +112,7 @@ class Workers:
         art_demand=False,
         paired_leaves=False,
         rack_frontier=False,
+        grid_procurement=False,
     ):
         self.pool = ThreadPoolExecutor(count)
         self.local = threading.local()
@@ -126,6 +128,7 @@ class Workers:
         self.art_demand = art_demand
         self.paired_leaves = paired_leaves
         self.rack_frontier = rack_frontier
+        self.grid_procurement = grid_procurement
 
     def play(self, req):
         if not hasattr(self.local, "node"):
@@ -160,6 +163,8 @@ class Workers:
             packet = dict(packet, pairedLeafFeatures=True)
         if self.rack_frontier:
             packet = dict(packet, rackFrontier=True)
+        if self.grid_procurement:
+            packet = dict(packet, gridProcurement=True)
         node.stdin.write(json.dumps(packet, separators=(",", ":")) + "\n")
         node.stdin.flush()
         result = json.loads(node.stdout.readline())
@@ -460,6 +465,7 @@ def collect_counterfactuals(workers, args, run):
                     pool=(i // args.seats + i) % 3,
                     block=i,
                     branchSamples=args.counterfactuals,
+                    **({"rackRoundCredit": True} if args.rack_round_credit else {}),
                 )
             )
         for req, result in zip(requests, workers.many(requests), strict=True):
@@ -490,10 +496,26 @@ def collect_counterfactuals(workers, args, run):
     )
 
 
-def update_counterfactual(model, anchor, opt, rows, search):
+def branch_target(row, rack_round_credit):
+    if not rack_round_credit:
+        return row["gain"]
+    credit = row["roundCredit"]
+    before, after = credit["baseline"], credit["alternative"]
+    # Match victories take precedence; game wins and the official score tiebreak
+    # distinguish branches which end in the same match outcome.
+    return (
+        row["gain"]
+        + 0.35 * (after["win"] - before["win"])
+        + 0.12 * math.tanh((after["score"] - before["score"]) / 50)
+    )
+
+
+def update_counterfactual(model, anchor, opt, rows, search, rack_round_credit=False):
     states = torch.tensor([row["obs"] for row in rows], dtype=torch.float32)
     actions = torch.tensor([row["actions"] for row in rows], dtype=torch.float32)
-    gain = torch.tensor([row["gain"] for row in rows], dtype=torch.float32)
+    gain = torch.tensor(
+        [branch_target(row, rack_round_credit) for row in rows], dtype=torch.float32
+    )
     with torch.no_grad():
         baseline, _ = anchor(states, actions)
     for _ in range(12):
@@ -550,7 +572,9 @@ def train(args, workers, folder):
                     raise ValueError("Frozen training checkpoint does not match policy")
             else:
                 if fork_stage:
-                    update_counterfactual(model, anchor, opt, rows, args.game == "uno")
+                    update_counterfactual(
+                        model, anchor, opt, rows, args.game == "uno", args.rack_round_credit
+                    )
                 else:
                     update(model, opt, rows, rewards, stage == 0, 4, args.teacher_prior)
                 data = dict(
@@ -607,6 +631,8 @@ def main():
     parser.add_argument("--art-demand", action="store_true")
     parser.add_argument("--paired-leaves", action="store_true")
     parser.add_argument("--rack-frontier", action="store_true")
+    parser.add_argument("--rack-round-credit", action="store_true")
+    parser.add_argument("--grid-procurement", action="store_true")
     parser.add_argument("--vote-likelihood", action="store_true")
     parser.add_argument("--expansion-work", choices=["balanced"])
     parser.add_argument("--attribution-blocks", type=int, default=None)
@@ -684,6 +710,14 @@ def main():
     args.seats = GAMES[args.game]
     if args.rack_frontier and args.game != "rummikub":
         parser.error("Rack extensions require Rummikub")
+    if args.grid_procurement and not (
+        args.game == "power-grid" and args.decision_context and args.residual_margin is not None
+    ):
+        parser.error("Procurement requires a context-enabled Power Grid residual policy")
+    if args.rack_round_credit and not (
+        args.rack_frontier and (args.counterfactuals or args.frozen_fit)
+    ):
+        parser.error("Round credit requires Rummikub layout counterfactuals or a frozen fit")
     folder = args.directory.resolve() / args.game
     folder.mkdir(parents=True, exist_ok=True)
     with campaign_lock(folder):
@@ -710,6 +744,8 @@ def frozen_fit(args):
         or bool(prior.get("artDemand")) != args.art_demand
         or bool(prior.get("pairedLeaves")) != args.paired_leaves
         or bool(prior.get("rackFrontier")) != args.rack_frontier
+        or bool(prior.get("rackRoundCredit")) != args.rack_round_credit
+        or (prior.get("gridProcurement") and not args.grid_procurement)
         or bool(prior.get("voteLikelihood")) != args.vote_likelihood
         or prior.get("expansionWork") != args.expansion_work
     ):
@@ -795,6 +831,10 @@ def run_campaign(args, folder):
         plan["pairedLeaves"] = True
     if args.rack_frontier:
         plan["rackFrontier"] = True
+    if args.rack_round_credit:
+        plan["rackRoundCredit"] = True
+    if args.grid_procurement:
+        plan["gridProcurement"] = True
     if args.vote_likelihood:
         plan["voteLikelihood"] = True
     if args.expansion_work:
@@ -860,6 +900,7 @@ def run_campaign(args, folder):
         args.art_demand,
         args.paired_leaves,
         args.rack_frontier,
+        args.grid_procurement,
     )
     try:
         if receipt:
