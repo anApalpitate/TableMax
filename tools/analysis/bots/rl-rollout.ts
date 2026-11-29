@@ -14,7 +14,7 @@ import { catalogRlPilots, type RlPilot } from './rl-catalog-adapters';
 import { gridChoices, rackChoices } from './rl-adapters';
 import { RandomSource } from '../../../packages/platform-core/src/random';
 import { assassinContext, decisionContext } from './rl-context';
-import { artDemand } from './art-demand';
+import { artDemand, sealedDemandChoices } from './art-demand';
 import { createFixedWorkExpansionBot } from '../../../games/pokemon-encounters/expansion/bot/evaluation';
 import type { AvalonView } from '../../../games/avalon/types';
 import {
@@ -479,9 +479,11 @@ export async function episode(req: Request) {
           .map((c) => c.action)
       : req.game === 'power-grid'
         ? gridChoices(input, reference.action)
-        : (rack?.actions ??
-          pilot.shortlist?.(input, reference.action) ??
-          input.actions);
+        : req.artDemand && req.artNode === 'sealed'
+          ? sealedDemandChoices(input, reference.action)
+          : (rack?.actions ??
+            pilot.shortlist?.(input, reference.action) ??
+            input.actions);
     const choice = { ...input, actions };
     const encoded = encode(choice);
     if (

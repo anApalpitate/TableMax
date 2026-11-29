@@ -1,5 +1,8 @@
 import type { Action, ModernArtView } from '../../../games/modern-art/ui/view';
-import type { BotStrategy } from '../../../packages/game-sdk/src/index';
+import type {
+  BotStrategy,
+  JsonValue,
+} from '../../../packages/game-sdk/src/index';
 import { observeMemory } from '../../../games/modern-art/bot/memory';
 import { RoundPlanner } from '../../../games/modern-art/bot/planner';
 import { ArtEvaluator } from '../../../games/modern-art/bot';
@@ -16,15 +19,10 @@ const scaled = (x: number) => Math.max(-1, Math.min(1, x / 120));
 
 /** Estimate willingness to pay from public supply and hand sizes, integrating
  * over unknown holdings. Other seats' cash, hands and pending bids stay hidden. */
-export function artDemand(input: Input, encoded: Features): Features {
+function market(input: Input) {
   const v = input.view as ModernArtView,
     own = v.self!,
-    a = v.auction;
-  if (!a)
-    return {
-      ...encoded,
-      features: encoded.features.map((r) => [...r, 0, 0, 0, 0, 0, 0]),
-    };
+    a = v.auction!;
   const memory = observeMemory(input.memory, v, 2);
   const planner = new RoundPlanner(v, memory, 2, input.signal);
   const lot = new ArtEvaluator(v, 2, planner).lotValue();
@@ -67,6 +65,56 @@ export function artDemand(input: Input, encoded: Features): Features {
       }),
     );
   });
+  return { v, own, a, lot, buyers, budgets };
+}
+
+/** Distribution of the highest rival quote and the seller-clockwise tie priority. */
+function sealedPrices(demand: ReturnType<typeof market>) {
+  const { v, own, a, buyers, budgets } = demand;
+  const rank = (id: string) =>
+    (v.seatOrder.indexOf(id) -
+      v.seatOrder.indexOf(a.seller) +
+      v.seatOrder.length) %
+    v.seatOrder.length;
+  let outcomes = new Map<number, number>([[-2, 1]]);
+  for (const [index, id] of buyers.entries()) {
+    const next = new Map<number, number>(),
+      samples = budgets[index]!,
+      tie = Number(rank(id) < rank(own.seatId));
+    for (const [key, p] of outcomes)
+      for (const bid of samples) {
+        const code = Math.max(key, 2 * Math.floor(bid) + tie);
+        next.set(code, (next.get(code) ?? 0) + p / samples.length);
+      }
+    outcomes = next;
+  }
+  return outcomes;
+}
+
+export function sealedDemandChoices(input: Input, teacher: JsonValue) {
+  const a = teacher as Action;
+  if (a.type !== 'sealed-bid') return [teacher];
+  const selected = new Set([0, a.amount]);
+  for (const key of sealedPrices(market(input)).keys()) {
+    const high = Math.floor(key / 2);
+    selected.add(high);
+    selected.add(high + 1);
+  }
+  return input.actions.filter((raw) => {
+    const choice = raw as Action;
+    return choice.type === 'sealed-bid' && selected.has(choice.amount);
+  });
+}
+
+export function artDemand(input: Input, encoded: Features): Features {
+  if (!(input.view as ModernArtView).auction)
+    return {
+      ...encoded,
+      features: encoded.features.map((row) => [...row, 0, 0, 0, 0, 0, 0]),
+    };
+  const demand = market(input),
+    { own, a, lot, budgets } = demand;
+  const sealed = a.kind === 'sealed' ? sealedPrices(demand) : undefined;
   const features = (input.actions as readonly Action[]).map((action, i) => {
     const price =
       'amount' in action ? action.amount : (a.fixedPrice ?? a.currentBid);
@@ -82,11 +130,21 @@ export function artDemand(input: Input, encoded: Features): Features {
       action.type === 'bid' ||
       action.type === 'sealed-bid';
     const seller = own.seatId === a.seller;
-    const win =
+    let win =
       action.type === 'buy' ? 1 : buys && price >= a.currentBid ? noBuyer : 0;
-    const net = offer
+    let net = offer
       ? (1 - noBuyer) * price + noBuyer * (lot - price)
       : win * (lot - price - (seller ? a.currentBid : 0));
+    if (sealed && action.type === 'sealed-bid') {
+      win = 0;
+      net = 0;
+      for (const [code, mass] of sealed) {
+        if (2 * price >= code) {
+          win += mass;
+          net += mass * (lot - price);
+        } else if (seller) net += mass * Math.floor(code / 2);
+      }
+    }
     return [
       ...encoded.features[i]!,
       noBuyer,

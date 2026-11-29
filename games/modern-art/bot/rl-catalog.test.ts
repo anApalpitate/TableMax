@@ -2,7 +2,10 @@ import { expect, it } from 'vitest';
 import { RandomSource } from '../../../packages/platform-core/src/random';
 import { catalogRlPilots } from '../../../tools/analysis/bots/rl-catalog-adapters';
 import { decisionContext } from '../../../tools/analysis/bots/rl-context';
-import { artDemand } from '../../../tools/analysis/bots/art-demand';
+import {
+  artDemand,
+  sealedDemandChoices,
+} from '../../../tools/analysis/bots/art-demand';
 import { episode, type Policy } from '../../../tools/analysis/bots/rl-rollout';
 import { rules } from '../rules';
 import type { State } from '../rules/state';
@@ -47,6 +50,15 @@ it('bounds sealed bidding around an exact legal anchor without seeing another bi
     seatId: decision.seatId,
   });
   expect(demand(projected)).toEqual(demand(input.view));
+  const frontier = sealedDemandChoices(input, teacher);
+  expect(frontier).toContain(teacher);
+  expect(frontier).toEqual(
+    sealedDemandChoices({ ...input, view: projected }, teacher),
+  );
+  expect(frontier.every((a) => actions.includes(a))).toBe(true);
+  const priced = demand(input.view).features;
+  for (let i = 1; i < priced.length; i++)
+    expect(priced[i]!.at(-3)!).toBeGreaterThanOrEqual(priced[i - 1]!.at(-3)!);
   expect(
     new Set(demand(input.view).features.map((row) => row.at(-6))).size,
   ).toBeGreaterThan(1);
