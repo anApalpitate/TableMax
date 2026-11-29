@@ -5,7 +5,7 @@
 - 目标是用一套桌面接口兼容 Windows 和 macOS，同时优化完整交付体积、启动、长局保存与多人同步。架构方案覆盖开发、运行、恢复和发行。
 - 用户倾向使用 Tauri 2 做原型。已核验 Windows 交付体积，实现长局决策点增量写入、共享运行目录、Apple Silicon 签名游戏装配和慢轮询快照合并。桌面桥接已接上 WebView2 与 WKWebView。Windows 基础宿主和桥接已实跑，macOS 原生链接及双端实机验收待执行。
 - 本轮交付实施计划。本地运行阶段沿用已取证的完整签名载荷，Windows 现行交付继续使用 WinForms。[macOS 服务端运行包](macos-adaptation.md)按其独立范围接续，现有工程实现见[架构](../reference/architecture.md)。
-- [下一批执行单](#下一批执行单)已核对两端运行目录和 Windows 启动输入。已捕获上一轮 WebView2 浏览器进程滞留时约 6 秒的窗口创建等待。后续优先验证 Windows 壳主动关闭 WebView 控制器到配置目录释放的时序，按退出到重新可操作的总时长验收。有 Apple Silicon 设备时并行执行原生冒烟。Windows 候选包体积、Mac 真机和实体对局仍待验收。
+- [下一批执行单](#下一批执行单)已核对两端运行目录和 Windows 启动输入。自动退出和正常窗口关闭都复现了 WebView2 进程滞留后的建窗长尾。实施时先核对 Wry 析构与浏览器退出的时序，再按关闭请求到重新可操作的总时长验收。有 Apple Silicon 设备时并行执行原生冒烟。Windows 候选包体积、Mac 真机和实体对局仍待验收。
 
 ## 产品需求与架构约束
 
@@ -139,6 +139,7 @@ Windows 完整安装 EXE 的现行上限是 **50,000,000 字节**。仓库记录
 - **线程池对照结论**：保持同一精简壳、Node 22.14.0 和签名载荷，仅在启动前设置 `UV_THREADPOOL_SIZE`。两个隔离配置各预热一次，平衡三种设置的先后顺序，各测 12 次重启。线程数 1／4／8 的联机 p95 为 1.818／1.759／1.677 秒，中位数为 1.210／1.178／1.224 秒。三组各有 4 次超过 1.5 秒，均集中在相同的后四轮。38 次含预热均排空并释放端口。保留默认 4 线程。再次验证重启尾延迟时，连同服务、WebView2 分段记录机器负载和磁盘活动，归因后再决定优化范围。[原始样本和统计](../../artifacts/maintenance/architecture-optimization-20261129/startup/windows-restart-libuv-threads.json) · [Node 22.14.0 参数定义](https://nodejs.org/download/release/v22.14.0/docs/api/cli.html#uv_threadpool_sizesize)
 - **窗口长尾与主机采样**：同一精简壳、签名载荷和默认线程池下，同一配置的 20 次重启联机 p95 为 1.213 秒。用 16 个独立配置各首启和重启一次，首启 p95 为 2.476 秒，重启 p95 为 6.413 秒。两次约 6 秒的重启都在窗口创建前等待，服务已分别在 711、632 毫秒就绪，创建窗口耗时分别为 6.118、6.166 秒。这两次的系统 CPU 占用约 12%–13%，平均磁盘队列小于 1。另一组持续偏慢的六次重启中，处理器性能计数相对前段正常样本从 129% 降到 90%，服务就绪和窗口创建同步变慢。53 次均联机、排空并释放服务端口。系统计数以 1 秒采样，两类现象的进程级原因仍待确认。先对照同一配置在原宿主退出后立即重启与确认 WebView2 进程退出后重启，核对浏览器进程和配置目录释放时序，再决定是否调整原生退出路径。[逐次启动与计数器记录](../../artifacts/maintenance/architecture-optimization-20261129/startup/windows-webview2-restart-telemetry.json) · [WinForms 退出实现](../../apps/desktop/native/DesktopContext.cs)
 - **WebView2 退出时序对照**：同一精简壳和签名载荷，用 20 个隔离配置各首启并重启一次，交替安排相隔约 500 毫秒和确认旧浏览器进程消失后再启动两组，各 10 次。短间隔组捕获一次旧浏览器及 5 个子进程仍在的重启，窗口在 6.137 秒创建、6.387 秒联机，从旧宿主退出算约 6.895 秒。等待组有五次在 500 毫秒时旧浏览器仍在，启动前等了约 6.43–6.64 秒，窗口创建耗时 0.406–0.583 秒，从旧宿主退出算约 7.44–8.18 秒。两组的多次滞留频率不同，按实际观测到滞留的案例定位，避免把等待时间从启动指标中移走就算作优化。40 次启动均正常排空并释放服务端口。进程观测绑定单次隔离配置，下一步参考 WinForms 的原生退出通知，测量 Tauri 正常保存排空、显式关闭 WebView 控制器、浏览器退出和下一次窗口可操作的完整时序。[进程对照和原始样本](../../artifacts/maintenance/architecture-optimization-20261129/startup/windows-webview2-process-release.json) · [WebView2 原生退出事件](https://learn.microsoft.com/en-us/microsoft-edge/webview2/reference/winrt/microsoft_web_webview2_core/corewebview2environment?view=webview2-winrt-1.0.3856.49)
+- **正常窗口关闭复现**：同一精简 Release 壳使用隐藏普通管理窗口和原生 `WM_CLOSE`，对 16 个隔离配置各测首启和重启。以联机后至少 100 毫秒和 5 秒两种驻留时间交替执行，各 8 次。短驻留组有一次在联机后 256 毫秒发出关闭请求，旧宿主 125 毫秒后退出，间隔 506 毫秒后旧 WebView2 浏览器仍在。下一次服务就绪 644 毫秒、窗口创建 6.157 秒、联机 6.420 秒，从关闭请求到重新联机共 7.091 秒。5 秒组的 8 次均未观测到旧浏览器滞留，样本不足以确认驻留时间的作用。32 次均正常排空并释放服务端口。锁定的 Wry 0.57.4 已在窗口内部对象析构时调用控制器的 `Close`；实施时先观察应用实际进入析构、浏览器退出通知和宿主退出的先后。必要时在保存排空后由 UI 线程主动销毁 WebView，再测总耗时、旧局恢复及强制退出后的服务清理。[正常关闭原始样本](../../artifacts/maintenance/architecture-optimization-20261129/startup/windows-webview2-normal-close.json) · [锁定依赖](../../apps/desktop/tauri-prototype/Cargo.lock) · [WebView2 控制器关闭契约](https://learn.microsoft.com/en-us/microsoft-edge/webview2/reference/win32/icorewebview2controller?view=webview2-1.0.4022.49)
 
 ### 阶段 4　验证长局存档的增量写入
 
