@@ -75,7 +75,7 @@ Windows 完整安装 EXE 的现行上限是 **50,000,000 字节**。仓库记录
 | Windows 对局响应    | 在同机、同一 WebView2 版本、同一游戏和存档下，提交到可见结果的 p95 较现有壳退化不超过 10%。 |
 | 外接 4K／60 Hz 动效 | 固定高动效场景的 p95 帧间隔 ≤ 22 毫秒，另记掉帧、音效异常和实际屏幕刷新率。                 |
 
-性能目标须由实机采样确认。记录设备、系统及 WebView 版本、屏幕分辨率和缩放、场景、计时起止与样本数。首轮采用 Windows x64 和 Apple Silicon 真机。Intel Mac、最低 macOS 版本及 Mac 交付格式待确定。
+性能目标须由实机采样确认。记录设备、系统及 WebView 版本、屏幕分辨率和缩放、场景、计时起止与样本数。首轮采用 Windows x64 和 Apple Silicon 真机。包内 Node 的构建下限是 macOS 11.0，产品最低版本还须核对 Tauri 壳与 WKWebView，并在目标系统验收。Intel Mac 及 Mac 交付格式待确定。
 
 ## 原型顺序与完成标准
 
@@ -117,6 +117,7 @@ Windows 完整安装 EXE 的现行上限是 **50,000,000 字节**。仓库记录
 - **当前原型输入复核**：在 Windows 上逐项复算 Apple Silicon 装配清单的 100 个成员，Mac 独占的 Node 文件头为 arm64 Mach-O，其余 99 个同路径文件与 Windows 签名运行目录逐字节哈希一致。核对九个签名发行及两端共用的预装映射，确认同一映射指向 1.0.9.1 完整 WinForms 安装器的冻结发行，该安装器原件的 SHA-256 和 49,906,647 字节也复算一致。此清单固定本次启动复测输入，长局及手机对局夹具在各自复测前另行冻结。[复测输入与证据哈希](../../artifacts/maintenance/architecture-optimization-20261129/runtime/desktop-retest-inputs.json)
 - **Apple Silicon 装配取证**：从共享构建、已冻结的 1.0.9.1 完整发行和官方 Node 22.14.0 arm64 归档组装 100 个载荷文件、135,880,973 字节。保留全部九个签名玩法的原发行 ID、签名目录和 blob 字节。Windows 上复算装配清单，以本机同版 Node 运行装配后的服务，经生产预装路径校验发行映射。首次启动和同目录重启均能访问九个发行，停止返回已排空。Apple Silicon Node 执行、WKWebView、正式安装和下载体积仍待证。[装配清单](../../artifacts/maintenance/architecture-optimization-20261129/apple-silicon/runtime-manifest.json) · [签名服务冒烟](../../artifacts/maintenance/architecture-optimization-20261129/apple-silicon/signed-runtime-smoke.json)
 - **Apple Silicon 候选载荷装配**：复用现有 1.0.9.2 冻结签名清单，组装 100 个载荷文件、135,901,024 字节。其中 98 个同路径文件与 Windows 原型复测目录的 SHA-256 一致，九个玩法的发行映射完全相同。该次证据覆盖装配成员，arm64 Node、WKWebView 和安装体积仍待真机验证。[1.0.9.2 装配清单](../../artifacts/maintenance/architecture-optimization-20261129/apple-silicon/runtime-manifest-1.0.9.2.json)
+- **Mac 系统下限及压缩预检**：复算官方 Node 22.14.0 arm64 归档和其中可执行文件的 SHA-256。原归档中 Node 权限为 `0755`，其 Mach-O `LC_BUILD_VERSION` 为最低 macOS 11.0、SDK 15.0。转移运行目录时保留对应执行权限。对 1.0.9.2 的 100 个载荷文件在内存中按同一排序压缩，gzip 为 61,429,499 字节，XZ 为 48,486,448 字节。XZ 结果距 50,000,000 字节建议目标还剩 1,513,552 字节，可用于估算尚待加入的原生壳及封装开销。压缩流未保存为交付包，Mac 原生链接、WKWebView 运行、系统接收该产物和最终下载体积仍需真机验证。[二进制与压缩证据](../../artifacts/maintenance/architecture-optimization-20261129/apple-silicon/runtime-1.0.9.2-size-and-minimum.json) · [Node 22.14.0 平台表](https://github.com/nodejs/node/blob/v22.14.0/BUILDING.md#platform-list)
 - **扩展回归记录**：首轮预装、目录与仓储的定向回归 19 通过、4 失败，保留原结果。改用与实测相同的 1.0.9.1 冻结输入，允许测试创建隔离 junction，并修正旧局查询只比较存档声明的版本元组。复验报告 30 项通过，包含九个签名玩法加载与实际包内 Worker 保存动作。[原始回归结果](../../artifacts/maintenance/test-history/runs/6b082da6-09fd-4fef-bc08-3ca8747f60a4/results.json) · [定向复验](../../artifacts/maintenance/test-history/runs/94935969-36c4-42f4-9860-6e2bd2de42ba/results.json)
 
 ### 阶段 3　验证最小 Tauri 壳与体积可行性
