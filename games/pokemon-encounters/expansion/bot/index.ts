@@ -2,7 +2,41 @@ import type { BotStrategy } from '@tablemax/game-sdk';
 import type { View } from '../project';
 import type { Action } from '../state';
 import { observeMemory, validateMemory } from './memory';
-import { choose } from './strategy';
+import {
+  choose,
+  type ExpansionClock,
+  type ExpansionWorkProfile,
+} from './strategy';
+
+export async function decideExpansion(
+  {
+    view: raw,
+    actions: choices,
+    decision,
+    memory,
+    difficulty = 'default',
+    random,
+    signal,
+  }: Parameters<BotStrategy['decide']>[0],
+  fixedWork?: true | ExpansionWorkProfile,
+  clock?: ExpansionClock,
+) {
+  if (signal.aborted) throw new Error('Aborted');
+  const view = raw as View;
+  const observed = observeMemory(memory, view, decision.seatId, difficulty);
+  const action = choose(
+    view,
+    choices as readonly Action[],
+    observed,
+    difficulty,
+    random,
+    signal,
+    fixedWork,
+    clock,
+  );
+  return { action, memory: observed };
+}
+
 export const bot: BotStrategy = {
   id: 'pokemon-encounters/expansion',
   version: '1.1.0',
@@ -12,26 +46,5 @@ export const bot: BotStrategy = {
   validateMemory,
   observe: ({ view, memory, seatId, difficulty }) =>
     observeMemory(memory, view as View, seatId, difficulty),
-  async decide({
-    view: raw,
-    actions: choices,
-    decision,
-    memory,
-    difficulty = 'default',
-    random,
-    signal,
-  }) {
-    if (signal.aborted) throw new Error('Aborted');
-    const view = raw as View;
-    const observed = observeMemory(memory, view, decision.seatId, difficulty);
-    const action = choose(
-      view,
-      choices as readonly Action[],
-      observed,
-      difficulty,
-      random,
-      signal,
-    );
-    return { action, memory: observed };
-  },
+  decide: decideExpansion,
 };

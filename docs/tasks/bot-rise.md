@@ -593,6 +593,14 @@ UNO 的两个训练种子各有 200 个开局、800 个单动作配对。新候�
 
 电力公司把一个训练种子的评分用到另一个种子的单步分支上，双向检查均发现选购电厂及购买燃料的改选净收益为正。新候选冻结已有全阶段权重，仅允许在开拍选厂和购买燃料时改选。首个新开发开局已轮换四席，零修正对照全部复现基线，学习改选仅出现在这两个阶段。已冻结 16 个开发开局、64 个独立归因开局，正式强度待后续检验。[冻结计划](../../artifacts/maintenance/bot-rise-rl-rack-credit-20261130/power-grid-plan.json) · [首个换座块](../../artifacts/maintenance/bot-rise-rl-rack-credit-20261130/power-grid-first-block.json)
 
+### 宝可梦扩展的实际策略预算复验
+
+扩展版新增了按实际截止时间运行的对照。四人种子 814915 的同一受测席在均衡工作量下打了 711 步并获胜，在实际策略入口打了 502 步并落败。绝悟在实际对局中有 22 次在根部抽样时达到截止时间。每次决策保存预算检查点和时钟读数，以本席授权投影、记忆、合法动作和策略随机状态的摘要匹配；重新执行策略，再核对动作、记忆和新的随机状态。限时对照覆盖了全部四席。[完整对局复算](../../artifacts/maintenance/bot-rise-rl-expansion-clock-20261130/audit.json)
+
+零修正组复现了基线的 498 次策略决策和完整动作链。学习候选在 601 次策略决策中有 181 次可以共用基线的原始读数，走到不同局面时重新实测；保存候选自身读数后，第二次执行逐步复现其 606 步和整场胜负。本例受测席在实际基线和学习候选下均落败。新的半精度 PPO 候选已启动独立四席换座对照，冻结 12 个开发开局、48 个独立归因开局，之后按原正式整场胜率门槛判定。固定工作量批次继续单独报告。[原始基线预算](../../artifacts/maintenance/bot-rise-rl-expansion-clock-20261130/baseline-timing.json.gz) · [候选预算](../../artifacts/maintenance/bot-rise-rl-expansion-clock-20261130/candidate-timing.json.gz) · [独立复验计划](../../artifacts/maintenance/bot-rise-rl-expansion-clock-20261130/production-plan.json)
+
+首个独立开发开局已轮换全部四席。四次零修正对照复现了基线的全部 **2130** 次策略决策。基线和学习候选的预算文件均已逐个核对摘要及决策条数。[四席动作与预算凭据](../../artifacts/maintenance/bot-rise-rl-expansion-clock-20261130/first-production-block/block-0.json)
+
 ### 太阳神竞价预测正式验收
 
 在已验收的圆盘学习模型上，按公开圆盘、桌面持有物及出价次序模拟后续竞价响应。预测使用均匀随机、浅层估值及详细估值三种响应的混合，候选只可变更本席出价与过牌。开发对照中，两个种子分别比较单动作分支拟合和继续 PPO 的权重。选中的半精度权重来自第二个种子的分支拟合阶段。独立归因 96 个开局提高 **8.07 个胜率百分点**（95% 配对区间 **+4.17 至 +11.98**）。正式首批 256 个新开局、1024 个换座配对，提高 **6.84 个百分点**（97.5% 配对区间 **+3.91 至 +9.67**）。零增量逐场复现旧学习基线，首批通过。[正式结果与阶段选择](../../artifacts/maintenance/bot-rise-rl-ra-qualification-20261130/result.json) · [正式复算](../../artifacts/maintenance/bot-rise-rl-ra-qualification-20261130/audit.json)

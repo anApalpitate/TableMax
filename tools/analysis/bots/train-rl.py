@@ -76,6 +76,8 @@ def source_id(game):
         HERE / "rl-context.ts",
         HERE / "rl-catalog-anchors.json",
         HERE / "rl-rollout.ts",
+        HERE / "rl-expansion-clock.ts",
+        HERE / "rl-expansion-timing.py",
         HERE / "rl-worker.ts",
         HERE / "rl-evaluation.py",
         HERE / "uno-rl-baseline.json",
@@ -635,6 +637,7 @@ def main():
     parser.add_argument("--grid-procurement", action="store_true")
     parser.add_argument("--vote-likelihood", action="store_true")
     parser.add_argument("--expansion-work", choices=["balanced"])
+    parser.add_argument("--expansion-production", action="store_true")
     parser.add_argument("--attribution-blocks", type=int, default=None)
     args = parser.parse_args()
     if args.decisions < 2 or args.workers < 1 or args.blocks < 8 or args.blocks % 4:
@@ -707,6 +710,11 @@ def main():
         parser.error("Attribution requires 8+ blocks in multiples of four")
     if args.expansion_work and args.game != "pokemon-expansion":
         parser.error("Expansion work profiles require Pokémon expansion")
+    if args.expansion_production and not (
+        args.game == "pokemon-expansion" and args.frozen_fit
+        and not args.expansion_work and args.fixed_opponents and args.evaluation_precision
+    ):
+        parser.error("Production expansion comparison requires frozen deployment weights and matched opponents")
     args.seats = GAMES[args.game]
     if args.rack_frontier and args.game != "rummikub":
         parser.error("Rack extensions require Rummikub")
@@ -747,7 +755,7 @@ def frozen_fit(args):
         or bool(prior.get("rackRoundCredit")) != args.rack_round_credit
         or (prior.get("gridProcurement") and not args.grid_procurement)
         or bool(prior.get("voteLikelihood")) != args.vote_likelihood
-        or prior.get("expansionWork") != args.expansion_work
+        or (not args.expansion_production and prior.get("expansionWork") != args.expansion_work)
     ):
         raise ValueError(
             "Frozen fit has incompatible training inputs or reused opening partition"
@@ -839,6 +847,8 @@ def run_campaign(args, folder):
         plan["voteLikelihood"] = True
     if args.expansion_work:
         plan["expansionWork"] = args.expansion_work
+    if args.expansion_production:
+        plan["expansionProduction"] = True
     if args.evaluation_precision:
         plan["evaluationPrecision"] = args.evaluation_precision
     receipt, files = frozen_fit(args)
@@ -917,9 +927,15 @@ def run_campaign(args, folder):
         spec = spec_from_file_location("rl_evaluation", HERE / "rl-evaluation.py")
         evaluation = module_from_spec(spec)
         spec.loader.exec_module(evaluation)
+        comparison_workers = workers
+        if args.expansion_production:
+            timing_spec = spec_from_file_location("rl_expansion_timing", HERE / "rl-expansion-timing.py")
+            timing = module_from_spec(timing_spec)
+            timing_spec.loader.exec_module(timing)
+            comparison_workers = timing.ProductionExpansionWorkers(workers, folder)
         evaluation.evaluate(
             args,
-            workers,
+            comparison_workers,
             folder,
             lambda game, partition, index: seed_for(
                 game, partition, index, args.campaign

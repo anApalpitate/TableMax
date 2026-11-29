@@ -26,6 +26,10 @@ import {
   sellerChoices,
 } from '../../../games/modern-art/bot/demand';
 import { createFixedWorkExpansionBot } from '../../../games/pokemon-encounters/expansion/bot/evaluation';
+import {
+  timedExpansionPolicy,
+  type ExpansionTimingMode,
+} from './rl-expansion-clock';
 import type { AvalonView } from '../../../games/avalon/types';
 import {
   policyScores,
@@ -99,6 +103,7 @@ type Request = {
   learnedRole?: 'merlin' | 'assassin';
   learnedPhase?: 'team' | 'vote' | 'assassinate';
   expansionWork?: 'balanced';
+  expansionTiming?: ExpansionTimingMode;
   artNode?: 'offer' | 'price' | 'fixed' | 'sealed' | 'seller';
   artDemand?: boolean;
   pairedLeafFeatures?: boolean;
@@ -149,9 +154,23 @@ export async function episode(req: Request) {
     (req.game !== 'pokemon-expansion' || req.expansionWork !== 'balanced')
   )
     throw Error('Unsupported expansion work profile');
-  const pilot: RlPilot = req.expansionWork
-    ? { ...rlPilots['pokemon-expansion'], bot: balancedExpansionBot }
-    : rlPilots[req.game];
+  if (
+    req.expansionTiming &&
+    (req.game !== 'pokemon-expansion' ||
+      req.expansionWork ||
+      req.phase !== 'compare' ||
+      budget)
+  )
+    throw Error(
+      'Timed expansion comparison requires the live strategy and complete matches',
+    );
+  const measured =
+    req.expansionTiming && timedExpansionPolicy(req.expansionTiming);
+  const pilot: RlPilot = measured
+    ? { ...rlPilots['pokemon-expansion'], bot: measured.strategy }
+    : req.expansionWork
+      ? { ...rlPilots['pokemon-expansion'], bot: balancedExpansionBot }
+      : rlPilots[req.game];
   if (req.rackFrontier && req.game !== 'rummikub')
     throw Error('Unexpected rack frontier');
   if (
@@ -897,6 +916,7 @@ export async function episode(req: Request) {
     faction,
     won: baselineWin,
     focusSeat,
+    ...(measured ? { expansionTiming: measured.finish() } : {}),
     ...(req.learnedPhase || req.artNode || req.gridProcurement
       ? { correctionPhases }
       : {}),

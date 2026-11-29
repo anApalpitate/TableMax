@@ -402,6 +402,11 @@ export function refineForecast(
     });
   return result.sort((a, b) => a.value - b.value);
 }
+export type ExpansionClock = (
+  point: 'start' | 'root' | 'draw' | 'forecast',
+) => number;
+const realClock: ExpansionClock = () => performance.now();
+
 export function choose(
   view: View,
   actions: readonly Action[],
@@ -410,6 +415,7 @@ export function choose(
   random: Random,
   signal: AbortSignal,
   fixedWork?: true | ExpansionWorkProfile,
+  clock: ExpansionClock = realClock,
 ): Action {
   if (!actions.length) throw new Error('No legal expansion action');
   if (actions.length === 1) return actions[0]!;
@@ -450,7 +456,7 @@ export function choose(
     })[0]!;
   const deadline = fixedWork
     ? null
-    : performance.now() + { default: 120, doubao: 400, juewu: 750 }[difficulty];
+    : clock('start') + { default: 120, doubao: 400, juewu: 750 }[difficulty];
   const count =
     fixedWork === true
       ? { default: 1, doubao: 2, juewu: 4 }[difficulty]
@@ -872,7 +878,7 @@ export function choose(
   const hypotheses: Forecast[] = [];
   for (let n = 0; n < count; n++) {
     if (signal.aborted) throw new Error('Aborted');
-    if (n > 0 && deadline !== null && performance.now() > deadline) break;
+    if (n > 0 && deadline !== null && clock('root') > deadline) break;
     const model = sample(view, memory, random);
     sampledDefinitions = model.cardDefinitions;
     scoreCache.clear();
@@ -983,7 +989,7 @@ export function choose(
     difficulty !== 'default' &&
     hypotheses.length &&
     view.phase === 'draw' &&
-    (deadline === null || performance.now() < deadline)
+    (deadline === null || clock('draw') < deadline)
   ) {
     return refineForecast(
       ordered,
@@ -996,7 +1002,7 @@ export function choose(
       tasks,
       difficulty === 'juewu' ? 2 : 1,
       () =>
-        !signal.aborted && (deadline === null || performance.now() < deadline),
+        !signal.aborted && (deadline === null || clock('forecast') < deadline),
     )[0]!.action;
   }
   return ordered[0]!.action;
