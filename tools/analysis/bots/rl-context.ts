@@ -16,6 +16,12 @@ import {
   onceAuctionEncoder,
 } from '../../../games/modern-art/bot/learning';
 import type { RlPilot } from './rl-catalog-adapters';
+import { observe as observeUno } from '../../../games/uno/bot';
+import {
+  unoCandidateFeatures,
+  unoCorrectionFeatureNames,
+} from '../../../games/uno/bot/correction';
+import type { UnoView, Action as UnoAction } from '../../../games/uno/types';
 import type {
   Action as GridAction,
   PowerGridView,
@@ -151,6 +157,51 @@ function art(input: Input, base: Encoded) {
   return { ...base, observation, features };
 }
 
+/** An assassin can compare past public proposals with the evil seats they know. */
+export function assassinContext(input: Input, base: Encoded): Encoded {
+  const view = input.view as AvalonView;
+  const self = view.self!;
+  const evil = new Set([self.seatId, ...self.knowledge.evilSeats]);
+  const early = view.history.filter((p) => p.proposalNumber < 5);
+  const tainted = (team: readonly string[]) =>
+    team.some((seat) => evil.has(seat));
+  const dirty = early.filter((p) => tainted(p.team));
+  const clean = early.filter((p) => !tainted(p.team));
+  const features = (input.actions as readonly AvalonAction[]).map(
+    (action, i) => {
+      if (action.type !== 'assassinate' || self.role !== 'assassin')
+        return [...base.features[i]!, ...Array(10).fill(0)];
+      const seat = action.target;
+      const leads = early.filter((p) => p.leader === seat);
+      const informedRejects = dirty.filter(
+        (p) => p.votes[seat] === 'reject',
+      ).length;
+      const informedApprovals = clean.filter(
+        (p) => p.votes[seat] === 'approve',
+      ).length;
+      return [
+        ...base.features[i]!,
+        Number(evil.has(seat)),
+        scale(informedRejects, 12),
+        scale(informedApprovals, 12),
+        informedRejects / Math.max(1, dirty.length),
+        informedApprovals / Math.max(1, clean.length),
+        scale(leads.length, 6),
+        scale(leads.filter((p) => tainted(p.team)).length, 6),
+        scale(leads.filter((p) => !p.team.includes(seat)).length, 6),
+        scale(
+          early.filter(
+            (p) => p.team.includes(seat) && p.votes[seat] === 'reject',
+          ).length,
+          6,
+        ),
+        scale(early.length - informedRejects - informedApprovals, 12),
+      ];
+    },
+  );
+  return { ...base, features };
+}
+
 function grid(input: Input, base: Encoded) {
   const view = input.view as PowerGridView,
     self = view.self!;
@@ -225,4 +276,15 @@ export const decisionContext = {
   avalon,
   'modern-art': art,
   'power-grid': grid,
+  uno(input: Input, base: Encoded) {
+    const view = input.view as UnoView;
+    const memory = observeUno(view, input.memory, 'juewu');
+    const features = (input.actions as readonly UnoAction[]).map((a, i) => [
+      ...base.features[i]!,
+      ...(a.type === 'play'
+        ? unoCandidateFeatures(view, memory, a)
+        : Array(unoCorrectionFeatureNames.length).fill(0)),
+    ]);
+    return { ...base, features };
+  },
 };

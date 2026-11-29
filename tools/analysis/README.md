@@ -85,6 +85,8 @@ python -B tools/analysis/bots/train-rl.py avalon tmp/<任务ID> --campaign 0 --w
 
 马尼拉的离线训练和正式源码入口共用 [动作编码和候选实现](../../games/manila/bot/rl-model.ts)。四人绝悟模型须和发行、规则、策略身份一同登记，新局按已登记的模型引用绑定。验收以正式计划冻结的模型和配对口径为准。
 
+梅林的 `--learned-phase team|vote` 可分别检验提名和投票。刺客实验配合 `--learned-role assassin --learned-phase assassinate` 评估终局选人；`--sample-role` 将训练对局的受测席设置为该角色，开发及正式席位仍由冻结的全座位计划决定。宝可梦扩展可用 `--expansion-work balanced` 运行按局面工作量分配假设数的离线试验。UNO 的 `--decision-context` 复用现行出牌特征并保持 B 组搜索预算。
+
 ## UNO 校准与配对试点
 
 下面的入口使用合成种子和真实规则，输出 JSON 报告到标准输出，进度写入标准错误。保留报告时由调用者明确选择项目维护路径。正式报告的 `pilot` 记录四人、开启补牌传递、500 毫秒抓漏延迟以及游戏、规则、状态和策略版本。已有报告缺少该字段或配置不一致时，仅可用于开发对照。

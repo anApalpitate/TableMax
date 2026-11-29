@@ -97,7 +97,14 @@ def source_id(game):
 
 class Workers:
     def __init__(
-        self, count, profile, greedy=False, decision_context=False, learned_role=None
+        self,
+        count,
+        profile,
+        greedy=False,
+        decision_context=False,
+        learned_role=None,
+        expansion_work=None,
+        learned_phase=None,
     ):
         self.pool = ThreadPoolExecutor(count)
         self.local = threading.local()
@@ -106,6 +113,8 @@ class Workers:
         self.greedy = greedy
         self.decision_context = decision_context
         self.learned_role = learned_role
+        self.expansion_work = expansion_work
+        self.learned_phase = learned_phase
 
     def play(self, req):
         if not hasattr(self.local, "node"):
@@ -126,6 +135,10 @@ class Workers:
             packet = dict(packet, decisionContext=True)
         if self.learned_role:
             packet = dict(packet, learnedRole=self.learned_role)
+        if self.expansion_work:
+            packet = dict(packet, expansionWork=self.expansion_work)
+        if self.learned_phase:
+            packet = dict(packet, learnedPhase=self.learned_phase)
         node.stdin.write(json.dumps(packet, separators=(",", ":")) + "\n")
         node.stdin.flush()
         result = json.loads(node.stdout.readline())
@@ -240,7 +253,7 @@ def collect(workers, args, run, stage, history):
                 game=args.game,
                 phase="collect" if stage else "imitate",
                 seed=seed_for(args.game, 10 * run + stage, i, args.campaign),
-                seat=i % seats,
+                seat=-1 if args.sample_role else i % seats,
                 pool=(i // seats + i) % 3,
                 block=i,
             )
@@ -422,7 +435,7 @@ def collect_counterfactuals(workers, args, run):
                     phase="compare",
                     arm="baseline",
                     seed=seed_for(args.game, 10 * run + 1, i, args.campaign),
-                    seat=i % args.seats,
+                    seat=-1 if args.sample_role else i % args.seats,
                     pool=(i // args.seats + i) % 3,
                     block=i,
                     branchSamples=args.counterfactuals,
@@ -435,7 +448,7 @@ def collect_counterfactuals(workers, args, run):
             seen.append(
                 dict(
                     seed=req["seed"],
-                    seat=req["seat"],
+                    seat=result["focusSeat"],
                     pool=req["pool"],
                     won=result["won"],
                     trace=result["trace"],
@@ -562,7 +575,10 @@ def main():
     parser.add_argument("--decision-context", action="store_true")
     parser.add_argument("--frozen-fit", type=Path)
     parser.add_argument("--evaluation-precision", choices=["f16"])
-    parser.add_argument("--learned-role", choices=["merlin"])
+    parser.add_argument("--learned-role", choices=["merlin", "assassin"])
+    parser.add_argument("--sample-role", action="store_true")
+    parser.add_argument("--learned-phase", choices=["team", "vote", "assassinate"])
+    parser.add_argument("--expansion-work", choices=["balanced"])
     parser.add_argument("--attribution-blocks", type=int, default=None)
     args = parser.parse_args()
     if args.decisions < 2 or args.workers < 1 or args.blocks < 8 or args.blocks % 4:
@@ -585,23 +601,32 @@ def main():
     if args.counterfactuals and args.residual_margin is None:
         parser.error("Counterfactual actions require a frozen residual anchor")
     if args.decision_context and args.game not in (
+        "uno",
         "avalon",
         "modern-art",
         "power-grid",
     ):
         parser.error(
-            "Decision context is available for Avalon, Modern Art and Power Grid"
+            "Decision context is available for UNO, Avalon, Modern Art and Power Grid"
         )
     if args.learned_role and not (
         args.game == "avalon" and args.tuned and args.residual_margin is not None
     ):
         parser.error("Learned role selection requires Avalon tuned residual evaluation")
+    if args.learned_phase and not args.learned_role:
+        parser.error("Learned phase selection requires an Avalon learned role")
+    if (args.learned_role == "assassin") != (args.learned_phase == "assassinate"):
+        parser.error("Assassin-only assessment must target the assassination decision")
+    if args.sample_role and not args.learned_role:
+        parser.error("Role sampling requires an Avalon learned role")
     if args.frozen_fit and (args.residual_margin is None or args.counterfactuals):
         parser.error(
             "Frozen fit evaluation requires a residual anchor and final-stage weights"
         )
     if args.attribution_blocks < 8 or args.attribution_blocks % 4:
         parser.error("Attribution requires 8+ blocks in multiples of four")
+    if args.expansion_work and args.game != "pokemon-expansion":
+        parser.error("Expansion work profiles require Pokémon expansion")
     args.seats = GAMES[args.game]
     folder = args.directory.resolve() / args.game
     folder.mkdir(parents=True, exist_ok=True)
@@ -626,6 +651,7 @@ def frozen_fit(args):
         prior["campaign"] == args.campaign
         or prior["runs"] < args.runs
         or bool(prior.get("decisionContext")) != args.decision_context
+        or prior.get("expansionWork") != args.expansion_work
     ):
         raise ValueError(
             "Frozen fit has incompatible training inputs or reused opening partition"
@@ -689,6 +715,12 @@ def run_campaign(args, folder):
         plan["decisionContext"] = True
     if args.learned_role:
         plan["learnedRole"] = args.learned_role
+    if args.sample_role:
+        plan["sampleRole"] = True
+    if args.learned_phase:
+        plan["learnedPhase"] = args.learned_phase
+    if args.expansion_work:
+        plan["expansionWork"] = args.expansion_work
     if args.evaluation_precision:
         plan["evaluationPrecision"] = args.evaluation_precision
     receipt, files = frozen_fit(args)
@@ -701,7 +733,13 @@ def run_campaign(args, folder):
         save(manifest, plan)
     torch.set_num_threads(1)
     workers = Workers(
-        args.workers, args.tuned, args.greedy, args.decision_context, args.learned_role
+        args.workers,
+        args.tuned,
+        args.greedy,
+        args.decision_context,
+        args.learned_role,
+        args.expansion_work,
+        args.learned_phase,
     )
     try:
         if receipt:

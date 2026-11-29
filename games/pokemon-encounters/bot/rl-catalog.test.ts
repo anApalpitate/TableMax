@@ -1,10 +1,12 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import type {
   GameRules,
   JsonValue,
 } from '../../../packages/game-sdk/src/index';
 import { RandomSource } from '../../../packages/platform-core/src/random';
 import { catalogRlPilots } from '../../../tools/analysis/bots/rl-catalog-adapters';
+import { createFixedWorkExpansionBot } from '../expansion/bot/evaluation';
+import { createInitialState, pokemonExpansion } from '../expansion';
 
 const seats = ['a', 'b', 'c', 'd'];
 for (const id of ['pokemon-original', 'pokemon-expansion'] as const) {
@@ -44,3 +46,50 @@ for (const id of ['pokemon-original', 'pokemon-expansion'] as const) {
       ).toBe(actions.length);
   });
 }
+
+it('uses bounded expansion decisions without consulting the wall clock', async () => {
+  const random = new RandomSource(81673);
+  const context = { seats, random };
+  let state = createInitialState(context, 'events-research-v3');
+  for (let i = 0; i < 16 && state.phase !== 'draw'; i++) {
+    const decision = pokemonExpansion.decisions(state)[0]!;
+    const action = pokemonExpansion.legalActions(state, decision.seatId)[0]!;
+    state = pokemonExpansion.apply(
+      state,
+      action,
+      decision.seatId,
+      context,
+    ).state;
+  }
+  expect(state.phase).toBe('draw');
+  const decision = pokemonExpansion.decisions(state)[0]!;
+  const actions = pokemonExpansion.legalActions(state, decision.seatId);
+  const view = pokemonExpansion.project(state, {
+    role: 'player',
+    seatId: decision.seatId,
+  });
+  const bot = createFixedWorkExpansionBot('balanced');
+  const clock = vi.spyOn(performance, 'now').mockImplementation(() => {
+    throw Error('Unexpected clock read');
+  });
+  try {
+    const sample = async () => {
+      const random = new RandomSource(475);
+      const result = await bot.decide({
+        view,
+        actions,
+        decision,
+        random,
+        memory: null,
+        difficulty: 'juewu',
+        signal: new AbortController().signal,
+      });
+      return { ...result, random: random.state };
+    };
+    const first = await sample();
+    expect(first).toEqual(await sample());
+    expect(actions).toContainEqual(first.action);
+  } finally {
+    clock.mockRestore();
+  }
+}, 15000);

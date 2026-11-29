@@ -557,6 +557,14 @@ Agent 已验证训练授权、UNO 的 B 候选对齐、阿瓦隆保护动作及�
 
 新训练的梅林半精度候选开发提高 **2.08**，144 个独立开局提高 **0.69 个百分点**（95% 区间 **−0.35 至 +1.74**），邪方保持持平。另用更早的冻结权重、较低改选门槛和新开局复验半精度版本。现代艺术加局面特征后开发提高 **4.17**，独立归因提高 **0.78 个百分点**（95% 区间 **−5.47 至 +7.03**），未达晋级门槛。[两批结束结果复算](../../artifacts/maintenance/bot-rise-rl-context-20261129/precision-and-art-audit.json)
 
+### 角色决策与固定计算量复验
+
+阿瓦隆在两个独立活动中分别冻结梅林的提名改选和投票改选，其他角色及其他节点照现行策略执行。六席全部换座，每场核对保护角色的动作摘要。仅提名的候选在 128 个独立开局提高 **2.86 个百分点**；进入正式评估，在 132 个开局扩样上限提高 **1.77 个百分点**（97.5% 区间约 **0.00 至 +3.54**），低于 +3 门槛。仅投票的候选在独立开局的 768 个配对中均未改变整场动作轨迹。[提名对照](../../artifacts/maintenance/bot-rise-rl-phases-20261130/team/result.json) · [投票对照](../../artifacts/maintenance/bot-rise-rl-phases-20261130/vote/result.json) · [角色与阶段保护复算](../../artifacts/maintenance/bot-rise-rl-phases-20261130/phases-audit.json)
+
+新训练另行抽取刺客席，只在刺杀节点选择合法目标；动作特征取已经公布的提名与投票，以及刺客获准知道的邪方座位。指定角色采样只用于训练，开发和正式评估继续轮换全部座位。UNO 的新批次复用授权记忆、出牌后的手牌价值、后续可出牌数和对手威胁特征，只在原 B 搜索候选范围内训练。[角色采样定向验证](../../artifacts/maintenance/test-history/runs/8120b575-7e96-48d6-9595-2cf4b138b831/results.json)
+
+宝可梦扩展的新增离线配置按人数与合法动作工作量分配假设数，上限为默认／豆包／绝悟 1／6／12 组，前瞻最多 4 组。比较冻结了旧固定量、新固定量和现行墙钟策略；三组均只替换一个受测席，其余席使用相同固定量对手。种子 1607673079 的两次 388 步完整大局动作摘要一致。另有独立样本用于训练，固定量结果仍须通过现行生产基线复验。[工作量计划](../../artifacts/maintenance/bot-rise-rl-phases-20261130/expansion-work/plan.json) · [整场复现](../../artifacts/maintenance/bot-rise-rl-phases-20261130/expansion-work/replay.json)
+
 ### 马尼拉正式强度验收
 
 冻结的四人绝悟增量候选在 24 个开发开局提高 **36.46 个胜率百分点**。在 64 个独立归因开局提高 **32.42 个百分点**（95% 配对区间 **+25.00 至 +39.45**）。零增量对照逐场复现现行策略。正式计划锁定首批 **1144** 个开局种子块、最多 **1716** 个，沿用两次查看的 97.5% 配对区间和整场 +3 个百分点门槛。首批正式完成 **4576 个换座配对**，整场胜率提高 **33.37 个百分点**（97.5% 配对区间 **+31.34 至 +35.42**），通过原门槛，未使用备用开局。[归因与冻结计划](../../artifacts/maintenance/bot-rise-rl-branches-20261129/manila-formal-entry.json) · [正式报告](../../artifacts/maintenance/bot-rise-rl-qualification-20261129/manila-residual/result.json) · [正式复算](../../artifacts/maintenance/bot-rise-rl-qualification-20261129/manila-residual/audit.json)

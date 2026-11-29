@@ -134,6 +134,12 @@ def evaluate(args, workers, folder, seed_for, save, read, policy_transform=None)
                 ):
                     raise ValueError("Zero correction changed the reference trajectory")
                 permitted_role = getattr(args, "learned_role", None)
+                permitted_phase = getattr(args, "learned_phase", None)
+                if permitted_phase and (
+                    set(rl["correctionPhases"]) - {permitted_phase}
+                    or bc["correctionPhases"]
+                ):
+                    raise ValueError("Phase-scoped policy changed a protected decision")
                 if (
                     permitted_role
                     and rl["role"] != permitted_role
@@ -150,6 +156,11 @@ def evaluate(args, workers, folder, seed_for, save, read, policy_transform=None)
                         faction=rl["faction"],
                         role=rl["role"],
                         trace=[v["trace"] for v in (base[j], bc, rl)],
+                        **(
+                            {"correctionPhases": rl["correctionPhases"]}
+                            if permitted_phase
+                            else {}
+                        ),
                         **(
                             {
                                 "actionTrace": [

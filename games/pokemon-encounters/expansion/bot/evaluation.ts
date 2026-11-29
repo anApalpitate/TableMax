@@ -3,13 +3,24 @@ import type { View } from '../project';
 import type { Action } from '../state';
 import { bot } from './index';
 import { observeMemory } from './memory';
-import { choose } from './strategy';
+import { choose, type ExpansionWorkProfile } from './strategy';
+
+export const balancedExpansionWork: ExpansionWorkProfile = {
+  samples: { default: 1, doubao: 6, juewu: 12 },
+  rootBudget: 192,
+  lookaheadSamples: 4,
+};
 
 /** An offline profile with bounded work, for reproducible paired comparisons. */
-export function createFixedWorkExpansionBot(): BotStrategy {
+export function createFixedWorkExpansionBot(
+  mode: 'legacy' | 'balanced' = 'legacy',
+): BotStrategy {
+  const work = mode === 'legacy' ? true : balancedExpansionWork;
   return {
     ...bot,
-    version: bot.version + '/fixed-work-1-2-4',
+    version:
+      bot.version +
+      (mode === 'legacy' ? '/fixed-work-1-2-4' : '/fixed-work-balanced'),
     async decide({
       view: raw,
       actions,
@@ -30,7 +41,7 @@ export function createFixedWorkExpansionBot(): BotStrategy {
           difficulty,
           random,
           signal,
-          true,
+          work,
         ),
         memory: observed,
       };

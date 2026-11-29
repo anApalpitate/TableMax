@@ -12,7 +12,10 @@ import { evaluateBotMatch, type EvaluationCheckpoint } from './evaluate';
 import { rlPilots, type RlGame } from './rl-pilots';
 import { catalogRlPilots, type RlPilot } from './rl-catalog-adapters';
 import { gridChoices, rackChoices } from './rl-adapters';
-import { decisionContext } from './rl-context';
+import { RandomSource } from '../../../packages/platform-core/src/random';
+import { assassinContext, decisionContext } from './rl-context';
+import { createFixedWorkExpansionBot } from '../../../games/pokemon-encounters/expansion/bot/evaluation';
+import type { AvalonView } from '../../../games/avalon/types';
 import {
   policyScores,
   type ActorWeights,
@@ -74,8 +77,11 @@ type Request = {
   residualMargin?: number;
   branchSamples?: number;
   decisionContext?: boolean;
-  learnedRole?: 'merlin';
+  learnedRole?: 'merlin' | 'assassin';
+  learnedPhase?: 'team' | 'vote' | 'assassinate';
+  expansionWork?: 'balanced';
 };
+const balancedExpansionBot = createFixedWorkExpansionBot('balanced');
 export async function episode(req: Request) {
   const budget = req.branchSamples ?? 0;
   if (
@@ -112,27 +118,40 @@ export async function episode(req: Request) {
     throw Error('Invalid opponent anchor');
   if (req.model && req.residualMargin !== undefined && !req.anchor)
     throw Error('Residual comparison requires an imitation anchor');
-  const pilot: RlPilot = rlPilots[req.game];
-  const extra =
-    req.game === 'avalon'
-      ? decisionContext.avalon
-      : req.game === 'modern-art'
-        ? decisionContext['modern-art']
-        : req.game === 'power-grid'
-          ? decisionContext['power-grid']
-          : undefined;
+  if (
+    req.expansionWork &&
+    (req.game !== 'pokemon-expansion' || req.expansionWork !== 'balanced')
+  )
+    throw Error('Unsupported expansion work profile');
+  const pilot: RlPilot = req.expansionWork
+    ? { ...rlPilots['pokemon-expansion'], bot: balancedExpansionBot }
+    : rlPilots[req.game];
+  const extra = Object.hasOwn(decisionContext, req.game)
+    ? decisionContext[req.game as keyof typeof decisionContext]
+    : undefined;
   if (req.decisionContext && !extra)
     throw Error('Unsupported decision context');
   if (
     req.learnedRole &&
     (req.game !== 'avalon' ||
-      req.learnedRole !== 'merlin' ||
+      !['merlin', 'assassin'].includes(req.learnedRole) ||
       req.profile !== 'tuned')
   )
     throw Error('Unsupported role-scoped correction');
+  if (
+    req.learnedPhase &&
+    (!req.learnedRole ||
+      !(
+        req.learnedRole === 'assassin' ? ['assassinate'] : ['team', 'vote']
+      ).includes(req.learnedPhase))
+  )
+    throw Error('Unsupported phase-scoped correction');
   const encode = (input: Parameters<BotStrategy['decide']>[0]) => {
     const base = pilot.encode(input);
-    return req.decisionContext ? extra!(input, base) : base;
+    const withContext = req.decisionContext ? extra!(input, base) : base;
+    return req.learnedRole === 'assassin'
+      ? assassinContext(input, withContext)
+      : withContext;
   };
   const catalog = Object.hasOwn(catalogRlPilots, req.game);
   const anchor = req.anchor && policyScores(req.anchor);
@@ -141,6 +160,7 @@ export async function episode(req: Request) {
     req.residualMargin === undefined ? undefined : createHash('sha256');
   const rows: Row[] = [],
     nodes: Record<string, number> = {};
+  const correctionPhases: Record<string, number> = {};
   let faction = 'individual',
     role = 'individual';
   let checkpoint: unknown = null;
@@ -184,6 +204,7 @@ export async function episode(req: Request) {
                     focus ? req.anchor : req.opponentAnchor,
                     req.residualMargin,
                     ...(req.learnedRole ? [req.learnedRole] : []),
+                    ...(req.learnedPhase ? [req.learnedPhase] : []),
                   ]
                 : model,
             ),
@@ -396,17 +417,24 @@ export async function episode(req: Request) {
       role = encoded.role;
       faction = encoded.faction;
     }
+    const assassinTrial =
+      req.learnedRole === 'assassin' && req.learnedPhase === 'assassinate';
     const protectedEvil =
       req.game === 'avalon' &&
       encoded.faction === 'evil' &&
       input.actions.some((a) =>
-        ['quest-card', 'assassinate'].includes((a as { type: string }).type),
+        (assassinTrial
+          ? ['quest-card']
+          : ['quest-card', 'assassinate']
+        ).includes((a as { type: string }).type),
       );
     if (
       actions.length < 2 ||
       protectedEvil ||
       (aligned && !search) ||
-      (req.learnedRole && encoded.role !== req.learnedRole)
+      (req.learnedRole && encoded.role !== req.learnedRole) ||
+      (req.learnedPhase &&
+        (input.view as AvalonView).phase !== req.learnedPhase)
     )
       return reference;
     const ref = actions.findIndex((a) =>
@@ -499,6 +527,10 @@ export async function episode(req: Request) {
       logp = Math.log(weights[pick]! / total);
     }
     if (focus) {
+      if (req.learnedPhase && pick !== ref) {
+        const phase = (input.view as AvalonView).phase;
+        correctionPhases[phase] = (correctionPhases[phase] ?? 0) + 1;
+      }
       const node = (actions[pick] as { type: string }).type;
       nodes[node] = (nodes[node] ?? 0) + 1;
       if (req.phase !== 'compare')
@@ -556,8 +588,28 @@ export async function episode(req: Request) {
     ['doubao', 'juewu', 'juewu'],
   ];
   const pool = pools[req.pool]!;
+  let focusSeat = req.seat;
+  if (focusSeat === -1 && req.learnedRole && req.game === 'avalon') {
+    // Synthetic sampling chooses the actor before running the complete match.
+    // Only that actor's projection goes to decide(); formal seats are explicit.
+    const ids = Array.from(
+      { length: pilot.seats },
+      (_, i) => 'seat-' + (i + 1),
+    );
+    const opening = pilot.rules.initialize({
+      seats: ids,
+      random: new RandomSource(req.seed),
+    });
+    focusSeat = ids.findIndex(
+      (seatId) =>
+        (pilot.rules.project(opening, { role: 'player', seatId }) as AvalonView)
+          .self?.role === req.learnedRole,
+    );
+  }
+  if (!Number.isInteger(focusSeat) || focusSeat < 0 || focusSeat >= pilot.seats)
+    throw Error('Invalid RL focus seat');
   const seats = Array.from({ length: pilot.seats }, (_, i) => {
-    const offset = (i - req.seat + pilot.seats) % pilot.seats;
+    const offset = (i - focusSeat + pilot.seats) % pilot.seats;
     return {
       id: 'seat-' + (i + 1),
       strategy: offset === 0 ? learner : (rival ?? pilot.bot),
@@ -600,7 +652,7 @@ export async function episode(req: Request) {
     const winners = typeof value === 'string' ? [value] : value;
     if (outcome.outcome !== 'ended' || !winners?.length)
       throw Error('Incomplete RL match ' + req.seed);
-    return Number(winners.includes(seats[req.seat]!.id));
+    return Number(winners.includes(seats[focusSeat]!.id));
   }
   const baselineWin = won(result);
   collecting = false;
@@ -626,7 +678,7 @@ export async function episode(req: Request) {
   if ((!role || role === 'individual') && req.game === 'avalon') {
     const end = pilot.rules.project(result.checkpoint.snapshot.state, {
       role: 'player',
-      seatId: seats[req.seat]!.id,
+      seatId: seats[focusSeat]!.id,
     }) as { self: { role: string; alignment: string } };
     role = end.self.role;
     faction = end.self.alignment;
@@ -637,6 +689,8 @@ export async function episode(req: Request) {
     role,
     faction,
     won: baselineWin,
+    focusSeat,
+    ...(req.learnedPhase ? { correctionPhases } : {}),
     ...(budget ? { counterfactuals } : {}),
     trace: result.checkpoint.traceDigest,
     ...(actionDigest ? { actionTrace: actionDigest.digest('hex') } : {}),

@@ -208,6 +208,34 @@ type Forecast = AbilityKnowledge & {
 };
 type Candidate = { action: Action; value: number };
 
+export type ExpansionWorkProfile = {
+  samples: Record<'default' | 'doubao' | 'juewu', number>;
+  rootBudget: number;
+  lookaheadSamples: number;
+};
+
+function allocatedSamples(
+  profile: ExpansionWorkProfile,
+  actions: readonly Action[],
+  seats: number,
+  difficulty: 'default' | 'doubao' | 'juewu',
+) {
+  const work = actions.reduce(
+    (sum, action) =>
+      sum +
+      (action.type === 'draw' ||
+      action.type === 'draw-buffer' ||
+      action.type === 'extra-draw'
+        ? grid.slots.length
+        : 1),
+    0,
+  );
+  return Math.min(
+    profile.samples[difficulty],
+    Math.max(1, Math.floor((profile.rootBudget * 4) / (work * seats))),
+  );
+}
+
 function completedMatchValue(
   seat: string,
   roundWinners: readonly string[],
@@ -381,7 +409,7 @@ export function choose(
   difficulty: BotDifficulty,
   random: Random,
   signal: AbortSignal,
-  fixedWork?: true,
+  fixedWork?: true | ExpansionWorkProfile,
 ): Action {
   if (!actions.length) throw new Error('No legal expansion action');
   if (actions.length === 1) return actions[0]!;
@@ -423,9 +451,17 @@ export function choose(
   const deadline = fixedWork
     ? null
     : performance.now() + { default: 120, doubao: 400, juewu: 750 }[difficulty];
-  const count = fixedWork
-    ? { default: 1, doubao: 2, juewu: 4 }[difficulty]
-    : { default: 1, doubao: 8, juewu: 32 }[difficulty];
+  const count =
+    fixedWork === true
+      ? { default: 1, doubao: 2, juewu: 4 }[difficulty]
+      : fixedWork
+        ? allocatedSamples(
+            fixedWork,
+            actions,
+            view.seatOrder.length,
+            difficulty,
+          )
+        : { default: 1, doubao: 8, juewu: 32 }[difficulty];
   if (view.phase === 'research-vote') {
     const sums = actions.map(() => 0),
       pool = instancesForSeats(view.seatOrder.length, profile);
@@ -951,7 +987,12 @@ export function choose(
   ) {
     return refineForecast(
       ordered,
-      fixedWork ? hypotheses.slice(0, 2) : hypotheses,
+      fixedWork
+        ? hypotheses.slice(
+            0,
+            fixedWork === true ? 2 : fixedWork.lookaheadSamples,
+          )
+        : hypotheses,
       tasks,
       difficulty === 'juewu' ? 2 : 1,
       () =>

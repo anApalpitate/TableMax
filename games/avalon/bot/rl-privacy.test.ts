@@ -66,6 +66,36 @@ it('keeps evil mission and assassination outside the tuned policy while simulati
   );
 }, 30000);
 
+it('uses revealed proposal and voting records for a role-sampled assassin terminal choice', async () => {
+  const sampled = {
+    game: 'avalon',
+    phase: 'imitate',
+    profile: 'tuned',
+    seed: 32544311,
+    seat: -1,
+    pool: 1,
+    block: 0,
+    decisionContext: true,
+    learnedRole: 'assassin',
+    learnedPhase: 'assassinate',
+  } as const;
+  for (let i = 0; i < 20; i++) {
+    const req = { ...sampled, seed: sampled.seed + i };
+    const run = await episode(req);
+    expect(run.role).toBe('assassin');
+    const explicit = await episode({ ...req, seat: run.focusSeat });
+    expect(explicit.trace).toBe(run.trace);
+    if (!run.rows.length) continue;
+    expect(Object.keys(run.nodes)).toEqual(['assassinate']);
+    expect(run.rows).toHaveLength(1);
+    expect(run.rows[0]!.actions.every((a) => a.every(Number.isFinite))).toBe(
+      true,
+    );
+    return;
+  }
+  throw Error('No assassination among fixed training examples');
+}, 30000);
+
 it('keeps every action identical for a non-Merlin seat under Merlin-scoped evaluation', async () => {
   const request = {
     game: 'avalon',
@@ -111,4 +141,69 @@ it('keeps every action identical for a non-Merlin seat under Merlin-scoped evalu
   expect(candidate.role).not.toBe('merlin');
   expect(candidate.actionTrace).toBe(reference.actionTrace);
   expect(candidate.won).toBe(reference.won);
+}, 30000);
+
+it('applies a Merlin vote correction only during the selected phase', async () => {
+  const seed = 1004619688;
+  const seats = Array.from({ length: 6 }, (_, i) => 'seat-' + (i + 1));
+  const state = rules.initialize({
+    seats,
+    random: new RandomSource(seed),
+  }) as State;
+  const seat = seats.findIndex((id) => state.roles[id] === 'merlin');
+  const request = {
+    game: 'avalon',
+    profile: 'tuned',
+    seed,
+    seat,
+    pool: 1,
+    block: 0,
+    decisionContext: true,
+  } as const;
+  const rows = (await episode({ ...request, phase: 'imitate' })).rows;
+  const obs = rows[0]!.obs.length,
+    act = rows[0]!.actions[0]!.length;
+  const pack = (n: number, index?: number, value = 0) => {
+    const b = Buffer.alloc(4 * n);
+    if (index !== undefined) b.writeFloatLE(value, index * 4);
+    return b.toString('base64');
+  };
+  const anchor: Policy = {
+    game: 'avalon',
+    schema: 1,
+    obs,
+    act,
+    hidden: 1,
+    state: pack(obs),
+    action: pack(act, 7, -5),
+    bias: pack(1),
+    output: pack(1),
+  };
+  const compare = {
+    ...request,
+    phase: 'compare',
+    learnedRole: 'merlin',
+    residualMargin: 0.04,
+  } as const;
+  const base = await episode({ ...compare, arm: 'baseline' });
+  const model = { ...anchor, output: pack(1, 0, 5) };
+  const team = await episode({
+    ...compare,
+    arm: 'pure',
+    learnedPhase: 'team',
+    model,
+    anchor,
+  });
+  const vote = await episode({
+    ...compare,
+    arm: 'pure',
+    learnedPhase: 'vote',
+    model,
+    anchor,
+  });
+  expect(team.actionTrace).toBe(base.actionTrace);
+  expect(team.correctionPhases).toEqual({});
+  expect(vote.role).toBe('merlin');
+  expect(Object.keys(vote.correctionPhases!)).toEqual(['vote']);
+  expect(vote.actionTrace).not.toBe(base.actionTrace);
 }, 30000);

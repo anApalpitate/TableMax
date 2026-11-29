@@ -7,6 +7,7 @@ import {
 import { rules } from '..';
 import { RandomSource } from '../../../packages/platform-core/src/random';
 import { rlPilots } from '../../../tools/analysis/bots/rl-pilots';
+import { decisionContext } from '../../../tools/analysis/bots/rl-context';
 import type { State } from '../rules/state';
 import { unoPilotMatch } from '../config';
 
@@ -19,14 +20,15 @@ it('encodes the same authorized actions and value input after a hidden deck perm
   }) as State;
   const decision = rules.decisions(state)[0]!;
   function encode(s: State) {
-    return rlPilots.uno.encode({
+    const input = {
       view: rules.project(s, { role: 'player', seatId: decision.seatId }),
       actions: rules.legalActions(s, decision.seatId),
       decision,
       memory: null,
       signal: new AbortController().signal,
       random: new RandomSource(5),
-    });
+    };
+    return decisionContext.uno(input, rlPilots.uno.encode(input));
   }
   const first = encode(state);
   const changed = structuredClone(state);
