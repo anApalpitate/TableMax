@@ -11,7 +11,7 @@ import { marketLeader, pressureBid } from './mischief';
 import { encodeAuctionBid, onceAuctionEncoder } from './learning';
 
 // The strategy only evaluates its supplied projection. It never receives State.
-class ArtEvaluator {
+export class ArtEvaluator {
   constructor(
     private readonly view: ModernArtView,
     private readonly level: number,

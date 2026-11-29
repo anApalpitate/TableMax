@@ -12,6 +12,7 @@ import { evaluateBotMatch, type EvaluationCheckpoint } from './evaluate';
 import { rlPilots, type RlGame } from './rl-pilots';
 import { catalogRlPilots, type RlPilot } from './rl-catalog-adapters';
 import { gridChoices, rackChoices } from './rl-adapters';
+import { decisionContext } from './rl-context';
 import {
   policyScores,
   type ActorWeights,
@@ -72,6 +73,7 @@ type Request = {
   opponentAnchor?: Policy;
   residualMargin?: number;
   branchSamples?: number;
+  decisionContext?: boolean;
 };
 export async function episode(req: Request) {
   const budget = req.branchSamples ?? 0;
@@ -110,6 +112,20 @@ export async function episode(req: Request) {
   if (req.model && req.residualMargin !== undefined && !req.anchor)
     throw Error('Residual comparison requires an imitation anchor');
   const pilot: RlPilot = rlPilots[req.game];
+  const extra =
+    req.game === 'avalon'
+      ? decisionContext.avalon
+      : req.game === 'modern-art'
+        ? decisionContext['modern-art']
+        : req.game === 'power-grid'
+          ? decisionContext['power-grid']
+          : undefined;
+  if (req.decisionContext && !extra)
+    throw Error('Unsupported decision context');
+  const encode = (input: Parameters<BotStrategy['decide']>[0]) => {
+    const base = pilot.encode(input);
+    return req.decisionContext ? extra!(input, base) : base;
+  };
   const catalog = Object.hasOwn(catalogRlPilots, req.game);
   const anchor = req.anchor && policyScores(req.anchor);
   const opponentAnchor = req.opponentAnchor && policyScores(req.opponentAnchor);
@@ -186,7 +202,7 @@ export async function episode(req: Request) {
           features,
           role: observedRole,
           faction: side,
-        } = pilot.encode(input);
+        } = encode(input);
         if (focus) {
           role = observedRole;
           faction = side;
@@ -317,7 +333,7 @@ export async function episode(req: Request) {
     }
     if (!infer && req.phase === 'compare' && !(collecting && focus)) {
       if (req.game === 'avalon') {
-        const encoded = pilot.encode(input);
+        const encoded = encode(input);
         role = encoded.role;
         faction = encoded.faction;
         recordDecision(
@@ -329,7 +345,7 @@ export async function episode(req: Request) {
           focus,
         );
       } else if (req.evidence) {
-        const encoded = pilot.encode(input);
+        const encoded = encode(input);
         recordDecision(
           input,
           encoded,
@@ -360,7 +376,7 @@ export async function episode(req: Request) {
           pilot.shortlist?.(input, reference.action) ??
           input.actions);
     const choice = { ...input, actions };
-    const encoded = pilot.encode(choice);
+    const encoded = encode(choice);
     if (
       catalog &&
       (!encoded.observation.every(Number.isFinite) ||
@@ -486,7 +502,7 @@ export async function episode(req: Request) {
     if (req.evidence)
       recordDecision(
         input,
-        pilot.encode(input),
+        encode(input),
         input.actions.findIndex((a) => isDeepStrictEqual(a, actions[pick])),
         focus,
       );

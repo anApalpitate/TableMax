@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { RandomSource } from '../../../packages/platform-core/src/random';
 import { catalogRlPilots } from '../../../tools/analysis/bots/rl-catalog-adapters';
+import { decisionContext } from '../../../tools/analysis/bots/rl-context';
 import { rules } from '../rules';
 import type { State } from '../rules/state';
 
@@ -33,6 +34,13 @@ it('bounds sealed bidding around an exact legal anchor without seeing another bi
   const other = seats.find((s) => s !== decision.seatId)!;
   const changed = structuredClone(auction);
   changed.auction!.sealedBids[other] = 8;
+  const rich = (view: typeof input.view) => {
+    const choice = { ...input, actions: picked, view };
+    return decisionContext['modern-art'](choice, encode(choice));
+  };
+  expect(
+    rich(rules.project(changed, { role: 'player', seatId: decision.seatId })),
+  ).toEqual(rich(input.view));
   expect(
     encode({
       ...input,
@@ -40,4 +48,9 @@ it('bounds sealed bidding around an exact legal anchor without seeing another bi
       view: rules.project(changed, { role: 'player', seatId: decision.seatId }),
     }),
   ).toEqual(encode({ ...input, actions: picked }));
+  expect(
+    new Set(
+      rich(input.view).features.map((row) => row.slice(-12, -8).join(',')),
+    ).size,
+  ).toBeGreaterThan(1);
 });

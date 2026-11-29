@@ -70,6 +70,7 @@ def source_id(game):
         HERE / "rl-pilots.ts",
         HERE / "rl-adapters.ts",
         HERE / "rl-catalog-adapters.ts",
+        HERE / "rl-context.ts",
         HERE / "rl-catalog-anchors.json",
         HERE / "rl-rollout.ts",
         HERE / "rl-worker.ts",
@@ -94,12 +95,13 @@ def source_id(game):
 
 
 class Workers:
-    def __init__(self, count, profile, greedy=False):
+    def __init__(self, count, profile, greedy=False, decision_context=False):
         self.pool = ThreadPoolExecutor(count)
         self.local = threading.local()
         self.processes = []
         self.profile = profile
         self.greedy = greedy
+        self.decision_context = decision_context
 
     def play(self, req):
         if not hasattr(self.local, "node"):
@@ -116,6 +118,8 @@ class Workers:
         packet = dict(req, profile="tuned") if self.profile else req
         if self.greedy:
             packet = dict(packet, greedy=True)
+        if self.decision_context:
+            packet = dict(packet, decisionContext=True)
         node.stdin.write(json.dumps(packet, separators=(",", ":")) + "\n")
         node.stdin.flush()
         result = json.loads(node.stdout.readline())
@@ -175,7 +179,22 @@ def seed_for(game, partition, index, campaign=0):
         raise ValueError("Seed partition exhausted")
     # An odd multiplier permutes uint32. Disjoint input ranges stay disjoint.
     game_index = list(GAMES).index(game)
-    if game_index < 4:
+    if campaign >= 11:
+        # Historical small-game buckets use only their first 60 million
+        # indices. Keep every legacy seed and allocate from the unused tail.
+        bucket, slot = divmod((campaign - 11) * len(GAMES) + game_index, 5)
+        if not (bucket < 40 and 0 <= partition < 50 and index < 160_000):
+            raise ValueError("Additional campaign seed partition exhausted")
+        sequence = (
+            bucket * 100_000_000
+            + 60_000_000
+            + slot * 8_000_000
+            + partition * 160_000
+            + index
+        )
+    elif game_index < 4:
+        if not (0 <= campaign <= 10 and 0 <= partition < 60):
+            raise ValueError("Legacy campaign seed partition exhausted")
         offset = game_index * 100
         if campaign < 2 and offset >= 200:
             raise ValueError("This game requires campaign >= 2")
@@ -526,7 +545,7 @@ def main():
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--blocks", type=int, default=16)
     parser.add_argument("--teacher-prior", type=float, default=0)
-    parser.add_argument("--campaign", type=int, default=0, choices=range(11))
+    parser.add_argument("--campaign", type=int, default=0, choices=range(33))
     parser.add_argument("--runs", type=int, default=3, choices=range(1, 4))
     parser.add_argument("--tuned", action="store_true")
     parser.add_argument("--greedy", action="store_true")
@@ -534,6 +553,7 @@ def main():
     parser.add_argument("--paired-reward", action="store_true")
     parser.add_argument("--residual-margin", type=float)
     parser.add_argument("--counterfactuals", type=int, choices=range(1, 9))
+    parser.add_argument("--decision-context", action="store_true")
     parser.add_argument("--attribution-blocks", type=int, default=None)
     args = parser.parse_args()
     if args.decisions < 2 or args.workers < 1 or args.blocks < 8 or args.blocks % 4:
@@ -555,6 +575,14 @@ def main():
         )
     if args.counterfactuals and args.residual_margin is None:
         parser.error("Counterfactual actions require a frozen residual anchor")
+    if args.decision_context and args.game not in (
+        "avalon",
+        "modern-art",
+        "power-grid",
+    ):
+        parser.error(
+            "Decision context is available for Avalon, Modern Art and Power Grid"
+        )
     if args.attribution_blocks < 8 or args.attribution_blocks % 4:
         parser.error("Attribution requires 8+ blocks in multiples of four")
     args.seats = GAMES[args.game]
@@ -591,13 +619,15 @@ def run_campaign(args, folder):
         plan["residualMargin"] = args.residual_margin
     if args.counterfactuals:
         plan["counterfactuals"] = args.counterfactuals
+    if args.decision_context:
+        plan["decisionContext"] = True
     manifest = folder / "plan.json"
     if manifest.exists() and read(manifest) != plan:
         raise ValueError("Existing campaign has different inputs")
     if not manifest.exists():
         save(manifest, plan)
     torch.set_num_threads(1)
-    workers = Workers(args.workers, args.tuned, args.greedy)
+    workers = Workers(args.workers, args.tuned, args.greedy, args.decision_context)
     try:
         train(args, workers, folder)
         spec = spec_from_file_location("rl_evaluation", HERE / "rl-evaluation.py")

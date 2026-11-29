@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { RandomSource } from '../../../packages/platform-core/src/random';
 import { gridChoices } from '../../../tools/analysis/bots/rl-adapters';
 import { rlPilots } from '../../../tools/analysis/bots/rl-pilots';
+import { decisionContext } from '../../../tools/analysis/bots/rl-context';
 import { rules } from '../rules';
 import { pressureAuction } from './test-fixtures';
 
@@ -41,12 +42,14 @@ it('retains the exact legal recommendation and parameter features in all trainab
     expect(choices).toContain(teacher);
     expect(choices.length).toBeGreaterThan(1);
     expect(choices.every((a) => actions.includes(a))).toBe(true);
-    const encoded = rlPilots['power-grid'].encode({
-      ...input,
-      actions: choices,
-    });
+    const candidate = { ...input, actions: choices };
+    const encoded = decisionContext['power-grid'](
+      candidate,
+      rlPilots['power-grid'].encode(candidate),
+    );
     expect(encoded.features).toHaveLength(choices.length);
     expect(encoded.features.flat().every(Number.isFinite)).toBe(true);
+    expect(encoded.observation.every(Number.isFinite)).toBe(true);
     if (phase === 'auction')
       expect(choices.length).toBeLessThan(actions.length);
   }

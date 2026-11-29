@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { RandomSource } from '../../../packages/platform-core/src/random';
 import { rlPilots } from '../../../tools/analysis/bots/rl-pilots';
 import { episode } from '../../../tools/analysis/bots/rl-rollout';
+import { decisionContext } from '../../../tools/analysis/bots/rl-context';
 import { rules, type State } from '../rules';
 
 it('gives both RL heads identical inputs across hidden roles and unannounced votes', () => {
@@ -15,15 +16,17 @@ it('gives both RL heads identical inputs across hidden roles and unannounced vot
   state.phase = 'vote';
   state.acknowledged = seats;
   state.team = seats.slice(0, 2);
-  const encode = (s: State) =>
-    rlPilots.avalon.encode({
+  const encode = (s: State) => {
+    const input = {
       view: rules.project(s, { role: 'player', seatId: seat }),
       actions: rules.legalActions(s, seat),
       decision: rules.decisions(s).find((d) => d.seatId === seat)!,
       memory: null,
       signal: new AbortController().signal,
       random: new RandomSource(5),
-    });
+    };
+    return decisionContext.avalon(input, rlPilots.avalon.encode(input));
+  };
   const original = encode(state);
   const changed = structuredClone(state);
   const merlin = others.find((id) => changed.roles[id] === 'merlin')!;
@@ -38,6 +41,9 @@ it('gives both RL heads identical inputs across hidden roles and unannounced vot
   expect(encode(changed)).toEqual(original);
   expect(original.features).toHaveLength(2);
   expect(original.features[0]).not.toEqual(original.features[1]);
+  const decisive = encode({ ...state, rejectedTeams: 4 });
+  expect(decisive.features[0]).not.toEqual(decisive.features[1]);
+  expect(decisive.features.map((row) => row.at(-1))).toEqual([0, -1]);
 });
 
 it('keeps evil mission and assassination outside the tuned policy while simulating their outcome', async () => {
