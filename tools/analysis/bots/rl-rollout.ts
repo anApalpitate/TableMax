@@ -25,6 +25,12 @@ export { policyScores } from '../../../packages/game-sdk/src/actor-scores';
 export interface Policy extends ActorWeights {
   game: RlGame;
   teacherPrior?: number;
+  assassin?: {
+    actor: Policy;
+    anchor: Policy;
+    margin: number;
+    voteLikelihood?: boolean;
+  };
 }
 const hash = (x: string | Buffer) =>
   createHash('sha256').update(x).digest('hex');
@@ -80,6 +86,8 @@ type Request = {
   learnedRole?: 'merlin' | 'assassin';
   learnedPhase?: 'team' | 'vote' | 'assassinate';
   expansionWork?: 'balanced';
+  artNode?: 'offer' | 'price';
+  voteLikelihood?: boolean;
 };
 const balancedExpansionBot = createFixedWorkExpansionBot('balanced');
 export async function episode(req: Request) {
@@ -126,6 +134,11 @@ export async function episode(req: Request) {
   const pilot: RlPilot = req.expansionWork
     ? { ...rlPilots['pokemon-expansion'], bot: balancedExpansionBot }
     : rlPilots[req.game];
+  if (
+    req.artNode &&
+    (req.game !== 'modern-art' || !['offer', 'price'].includes(req.artNode))
+  )
+    throw Error('Unsupported Modern Art decision scope');
   const extra = Object.hasOwn(decisionContext, req.game)
     ? decisionContext[req.game as keyof typeof decisionContext]
     : undefined;
@@ -150,7 +163,7 @@ export async function episode(req: Request) {
     const base = pilot.encode(input);
     const withContext = req.decisionContext ? extra!(input, base) : base;
     return req.learnedRole === 'assassin'
-      ? assassinContext(input, withContext)
+      ? assassinContext(input, withContext, req.voteLikelihood)
       : withContext;
   };
   const catalog = Object.hasOwn(catalogRlPilots, req.game);
@@ -191,6 +204,24 @@ export async function episode(req: Request) {
   function policy(model: Policy | undefined, focus: boolean): BotStrategy {
     if (model && model.game !== req.game) throw Error('Policy game mismatch');
     const infer = model && policyScores(model);
+    const assassin = model?.assassin;
+    if (
+      assassin &&
+      (req.game !== 'avalon' ||
+        req.phase !== 'compare' ||
+        !req.decisionContext ||
+        req.learnedRole !== 'merlin' ||
+        !Number.isFinite(assassin.margin) ||
+        assassin.margin < 0 ||
+        assassin.margin > 2 ||
+        assassin.actor.game !== 'avalon' ||
+        assassin.anchor.game !== 'avalon' ||
+        assassin.actor.assassin ||
+        assassin.anchor.assassin)
+    )
+      throw Error('Invalid two-role comparison');
+    const targetScore = assassin && policyScores(assassin.actor);
+    const targetAnchor = assassin && policyScores(assassin.anchor);
     const teacher = focus ? baseline : pilot.bot;
     return {
       ...pilot.bot,
@@ -205,6 +236,7 @@ export async function episode(req: Request) {
                     req.residualMargin,
                     ...(req.learnedRole ? [req.learnedRole] : []),
                     ...(req.learnedPhase ? [req.learnedPhase] : []),
+                    ...(req.artNode ? [req.artNode] : []),
                   ]
                 : model,
             ),
@@ -212,6 +244,41 @@ export async function episode(req: Request) {
         : teacher.version,
       async decide(input) {
         input.signal.throwIfAborted();
+        if (
+          targetScore &&
+          targetAnchor &&
+          (input.view as AvalonView).self?.role === 'assassin'
+        ) {
+          const reference = await teacher.decide(input);
+          if (focus) {
+            role = 'assassin';
+            faction = 'evil';
+          }
+          if (
+            (input.view as AvalonView).phase !== 'assassinate' ||
+            input.actions.length < 2
+          )
+            return reference;
+          const extended = assassinContext(
+            input,
+            encode(input),
+            assassin!.voteLikelihood,
+          );
+          const ref = input.actions.findIndex((a) =>
+            isDeepStrictEqual(a, reference.action),
+          );
+          if (ref < 0) throw Error('Missing reference target');
+          const scores = targetScore(extended.observation, extended.features);
+          const anchors = targetAnchor(extended.observation, extended.features);
+          const deltas = scores.map(
+            (score, i) =>
+              score - anchors[i]! + (i === ref ? assassin!.margin : 0),
+          );
+          const top = Math.max(...deltas),
+            pick = deltas[ref] === top ? ref : deltas.indexOf(top);
+          if (req.evidence) recordDecision(input, encode(input), pick, focus);
+          return { ...reference, action: input.actions[pick]! };
+        }
         if (
           catalog ||
           req.greedy ||
@@ -428,9 +495,15 @@ export async function episode(req: Request) {
           : ['quest-card', 'assassinate']
         ).includes((a as { type: string }).type),
       );
+    const artNode = req.artNode
+      ? (input.view as { phase: string }).phase === 'auction'
+        ? 'price'
+        : 'offer'
+      : undefined;
     if (
       actions.length < 2 ||
       protectedEvil ||
+      (req.artNode && req.artNode !== artNode) ||
       (aligned && !search) ||
       (req.learnedRole && encoded.role !== req.learnedRole) ||
       (req.learnedPhase &&
@@ -531,6 +604,8 @@ export async function episode(req: Request) {
         const phase = (input.view as AvalonView).phase;
         correctionPhases[phase] = (correctionPhases[phase] ?? 0) + 1;
       }
+      if (artNode && pick !== ref)
+        correctionPhases[artNode] = (correctionPhases[artNode] ?? 0) + 1;
       const node = (actions[pick] as { type: string }).type;
       nodes[node] = (nodes[node] ?? 0) + 1;
       if (req.phase !== 'compare')
@@ -690,7 +765,7 @@ export async function episode(req: Request) {
     faction,
     won: baselineWin,
     focusSeat,
-    ...(req.learnedPhase ? { correctionPhases } : {}),
+    ...(req.learnedPhase || req.artNode ? { correctionPhases } : {}),
     ...(budget ? { counterfactuals } : {}),
     trace: result.checkpoint.traceDigest,
     ...(actionDigest ? { actionTrace: actionDigest.digest('hex') } : {}),

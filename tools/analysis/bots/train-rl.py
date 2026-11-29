@@ -72,6 +72,7 @@ def source_id(game):
         HERE / "rl-adapters.ts",
         HERE / "rl-catalog-adapters.ts",
         HERE / "rl-context.ts",
+        HERE / "avalon-role-evidence.ts",
         HERE / "rl-catalog-anchors.json",
         HERE / "rl-rollout.ts",
         HERE / "rl-worker.ts",
@@ -105,6 +106,8 @@ class Workers:
         learned_role=None,
         expansion_work=None,
         learned_phase=None,
+        art_node=None,
+        vote_likelihood=False,
     ):
         self.pool = ThreadPoolExecutor(count)
         self.local = threading.local()
@@ -115,6 +118,8 @@ class Workers:
         self.learned_role = learned_role
         self.expansion_work = expansion_work
         self.learned_phase = learned_phase
+        self.art_node = art_node
+        self.vote_likelihood = vote_likelihood
 
     def play(self, req):
         if not hasattr(self.local, "node"):
@@ -139,6 +144,10 @@ class Workers:
             packet = dict(packet, expansionWork=self.expansion_work)
         if self.learned_phase:
             packet = dict(packet, learnedPhase=self.learned_phase)
+        if self.art_node:
+            packet = dict(packet, artNode=self.art_node)
+        if self.vote_likelihood:
+            packet = dict(packet, voteLikelihood=True)
         node.stdin.write(json.dumps(packet, separators=(",", ":")) + "\n")
         node.stdin.flush()
         result = json.loads(node.stdout.readline())
@@ -574,10 +583,13 @@ def main():
     parser.add_argument("--counterfactuals", type=int, choices=range(1, 9))
     parser.add_argument("--decision-context", action="store_true")
     parser.add_argument("--frozen-fit", type=Path)
-    parser.add_argument("--evaluation-precision", choices=["f16"])
+    parser.add_argument("--evaluation-precision", choices=["f16", "i8"])
+    parser.add_argument("--assassin-fit", type=Path)
     parser.add_argument("--learned-role", choices=["merlin", "assassin"])
     parser.add_argument("--sample-role", action="store_true")
     parser.add_argument("--learned-phase", choices=["team", "vote", "assassinate"])
+    parser.add_argument("--art-node", choices=["offer", "price"])
+    parser.add_argument("--vote-likelihood", action="store_true")
     parser.add_argument("--expansion-work", choices=["balanced"])
     parser.add_argument("--attribution-blocks", type=int, default=None)
     args = parser.parse_args()
@@ -601,13 +613,14 @@ def main():
     if args.counterfactuals and args.residual_margin is None:
         parser.error("Counterfactual actions require a frozen residual anchor")
     if args.decision_context and args.game not in (
+        "ra",
         "uno",
         "avalon",
         "modern-art",
         "power-grid",
     ):
         parser.error(
-            "Decision context is available for UNO, Avalon, Modern Art and Power Grid"
+            "Decision context is available for UNO, Avalon, Modern Art, Ra and Power Grid"
         )
     if args.learned_role and not (
         args.game == "avalon" and args.tuned and args.residual_margin is not None
@@ -619,6 +632,20 @@ def main():
         parser.error("Assassin-only assessment must target the assassination decision")
     if args.sample_role and not args.learned_role:
         parser.error("Role sampling requires an Avalon learned role")
+    if args.assassin_fit and not (
+        args.frozen_fit
+        and args.learned_role == "merlin"
+        and args.evaluation_precision == "i8"
+        and args.decision_context
+        and not args.learned_phase
+    ):
+        parser.error(
+            "Combining role fits requires a frozen context-enabled Merlin model and int8 evaluation"
+        )
+    if args.art_node and (args.game != "modern-art" or args.residual_margin is None):
+        parser.error("Art node selection requires a Modern Art residual policy")
+    if args.vote_likelihood and args.learned_role != "assassin":
+        parser.error("Public vote likelihood requires the assassin policy")
     if args.frozen_fit and (args.residual_margin is None or args.counterfactuals):
         parser.error(
             "Frozen fit evaluation requires a residual anchor and final-stage weights"
@@ -671,16 +698,24 @@ def frozen_fit(args):
     return receipt, files
 
 
-def compact_actor(weights):
+def compact_actor(weights, precision="f16"):
     if weights.get("precision") is not None:
         raise ValueError("Expected float32 original weights")
-    result = dict(weights, precision="f16")
+    result = dict(weights, precision=precision)
+    if precision == "i8":
+        result["scales"] = {}
     for field in ("state", "action", "bias", "output"):
         binary = base64.b64decode(weights[field], validate=True)
-        values = (x for (x,) in struct.iter_unpack("<f", binary))
-        result[field] = base64.b64encode(
-            b"".join(struct.pack("<e", x) for x in values)
-        ).decode("ascii")
+        values = [x for (x,) in struct.iter_unpack("<f", binary)]
+        if precision == "i8":
+            scale = max(map(abs, values)) / 127 or 1
+            result["scales"][field] = scale
+            packed = bytes(round(x / scale) % 256 for x in values)
+        elif precision == "f16":
+            packed = b"".join(struct.pack("<e", x) for x in values)
+        else:
+            raise ValueError("Unknown evaluation precision")
+        result[field] = base64.b64encode(packed).decode("ascii")
     return result
 
 
@@ -719,6 +754,10 @@ def run_campaign(args, folder):
         plan["sampleRole"] = True
     if args.learned_phase:
         plan["learnedPhase"] = args.learned_phase
+    if args.art_node:
+        plan["artNode"] = args.art_node
+    if args.vote_likelihood:
+        plan["voteLikelihood"] = True
     if args.expansion_work:
         plan["expansionWork"] = args.expansion_work
     if args.evaluation_precision:
@@ -726,6 +765,41 @@ def run_campaign(args, folder):
     receipt, files = frozen_fit(args)
     if receipt:
         plan["frozenFit"] = receipt
+    role_pairs = None
+    if args.assassin_fit:
+        report = read(args.assassin_fit / "result.json")
+        origin = read(args.assassin_fit / "plan.json")
+        if (
+            origin != report["source"]
+            or origin.get("learnedRole") != "assassin"
+            or origin.get("learnedPhase") != "assassinate"
+            or origin["campaign"] == args.campaign
+        ):
+            raise ValueError("Incompatible assassin fit")
+        stage = report["selected"]["trainingStage"]
+        role_pairs = []
+        for run in range(args.runs):
+            pair = []
+            for step in (0, stage):
+                data = (
+                    args.assassin_fit / f"seed-{run}-stage-{step}.json"
+                ).read_bytes()
+                pair.append(
+                    compact_actor(json.loads(data)["policy"], args.evaluation_precision)
+                )
+            role_pairs.append(
+                dict(
+                    anchor=pair[0],
+                    actor=pair[1],
+                    margin=origin["residualMargin"],
+                    **(
+                        {"voteLikelihood": True} if origin.get("voteLikelihood") else {}
+                    ),
+                )
+            )
+        plan["assassinFit"] = hashlib.sha256(
+            json.dumps(role_pairs, sort_keys=True).encode()
+        ).hexdigest()
     manifest = folder / "plan.json"
     if manifest.exists() and read(manifest) != plan:
         raise ValueError("Existing campaign has different inputs")
@@ -740,6 +814,8 @@ def run_campaign(args, folder):
         args.learned_role,
         args.expansion_work,
         args.learned_phase,
+        args.art_node,
+        args.vote_likelihood,
     )
     try:
         if receipt:
@@ -765,7 +841,12 @@ def run_campaign(args, folder):
             ),
             save,
             read,
-            compact_actor if args.evaluation_precision else None,
+            (
+                (lambda weights: compact_actor(weights, args.evaluation_precision))
+                if args.evaluation_precision
+                else None
+            ),
+            role_pairs,
         )
     finally:
         workers.close()

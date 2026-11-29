@@ -4,6 +4,7 @@ import { catalogRlPilots } from '../../../tools/analysis/bots/rl-catalog-adapter
 import { rules } from '../rules';
 import { tile } from '../rules/data';
 import { episode, type Policy } from '../../../tools/analysis/bots/rl-rollout';
+import { raAuctionContext } from '../../../tools/analysis/bots/rl-context';
 
 it('learns bid and pass without changing the reference draw / invoke choice', () => {
   const seats = ['a', 'b', 'c', 'd'];
@@ -56,6 +57,25 @@ it('learns bid and pass without changing the reference draw / invoke choice', ()
   const set = encodeLot('religion-1');
   expect(repeated.observation).toEqual(set.observation);
   expect(repeated.features).not.toEqual(set.features);
+  const before = raAuctionContext(
+    auctionInput,
+    catalogRlPilots.ra.encode(auctionInput),
+  );
+  const lastView = structuredClone(auctionInput.view);
+  lastView.auction!.bids = lastView.players
+    .filter((p) => p.seat !== auctionInput.decision.seatId)
+    .map((p) => ({ seat: p.seat, disk: null }));
+  const lastInput = { ...auctionInput, view: lastView };
+  const last = raAuctionContext(
+    lastInput,
+    catalogRlPilots.ra.encode(lastInput),
+  );
+  for (const [i, action] of auctionInput.actions.entries()) {
+    const win = before.features[i]!.at(-5)!;
+    expect(win).toBeGreaterThanOrEqual(0);
+    expect(win).toBeLessThanOrEqual(1 + 1e-12);
+    expect(last.features[i]!.at(-5)).toBe(action.type === 'bid' ? 1 : 0);
+  }
 });
 
 it('preserves the whole reference action trace with an exact imitation anchor', async () => {

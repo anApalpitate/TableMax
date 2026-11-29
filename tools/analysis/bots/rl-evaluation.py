@@ -44,7 +44,9 @@ def interval(blocks, field, faction=None):
     )
 
 
-def evaluate(args, workers, folder, seed_for, save, read, policy_transform=None):
+def evaluate(
+    args, workers, folder, seed_for, save, read, policy_transform=None, role_pairs=None
+):
     seats = args.seats
     margin = getattr(args, "residual_margin", None)
     compare_fork_stage = bool(
@@ -63,6 +65,11 @@ def evaluate(args, workers, folder, seed_for, save, read, policy_transform=None)
         policies = [
             [policy_transform(weights) for weights in pair] for pair in policies
         ]
+        if role_pairs:
+            for (run, _), pair in zip(fitted, policies, strict=True):
+                auxiliary = role_pairs[run]
+                pair[0]["assassin"] = {**auxiliary, "actor": auxiliary["anchor"]}
+                pair[1]["assassin"] = auxiliary
         save(folder / "evaluation-weights.json", policies)
 
     def digest(obj):
@@ -134,7 +141,9 @@ def evaluate(args, workers, folder, seed_for, save, read, policy_transform=None)
                 ):
                     raise ValueError("Zero correction changed the reference trajectory")
                 permitted_role = getattr(args, "learned_role", None)
-                permitted_phase = getattr(args, "learned_phase", None)
+                permitted_phase = getattr(args, "learned_phase", None) or getattr(
+                    args, "art_node", None
+                )
                 if permitted_phase and (
                     set(rl["correctionPhases"]) - {permitted_phase}
                     or bc["correctionPhases"]
@@ -143,6 +152,7 @@ def evaluate(args, workers, folder, seed_for, save, read, policy_transform=None)
                 if (
                     permitted_role
                     and rl["role"] != permitted_role
+                    and not (role_pairs and rl["role"] == "assassin")
                     and rl["actionTrace"] != base[j]["actionTrace"]
                 ):
                     raise ValueError("Role-scoped policy changed a protected seat")

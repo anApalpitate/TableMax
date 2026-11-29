@@ -91,6 +91,30 @@ it('scores half-precision deployment weights with the same signed and subnormal 
   );
 });
 
+it('decodes signed matrix-specific int8 scales without changing the scoring equation', () => {
+  const pack = (n: number) => Buffer.from([n & 255]).toString('base64');
+  const model: Policy = {
+    game: 'uno',
+    schema: 1,
+    precision: 'i8',
+    obs: 1,
+    act: 1,
+    hidden: 1,
+    scales: { state: 0.25, action: 0.5, bias: 0.125, output: 2 },
+    state: pack(-2),
+    action: pack(3),
+    bias: pack(1),
+    output: pack(-1),
+  };
+  expect(policyScores(model)([1], [[0], [1]])).toEqual([
+    -2 * Math.tanh(-0.375),
+    -2 * Math.tanh(1.125),
+  ]);
+  expect(() =>
+    policyScores({ ...model, scales: { ...model.scales!, action: 0 } }),
+  ).toThrow('Invalid policy scale');
+});
+
 it('replays an entire seeded demonstration with terminal credit for the focus seat', async () => {
   const req = {
     game: 'uno',

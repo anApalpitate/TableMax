@@ -606,7 +606,7 @@ describe('Ra strategy styles', () => {
       expect(room.view()).toMatchObject({ restored: true, paused: true });
       expect(Object.values((repository.load() as Save).snapshot!.bots)).toEqual(
         expect.arrayContaining([
-          expect.objectContaining({ difficulty: 'mischief', version: '1.1.0' }),
+          expect.objectContaining({ difficulty: 'mischief', version: '1.2.0' }),
         ]),
       );
       await host({ type: 'resume' });

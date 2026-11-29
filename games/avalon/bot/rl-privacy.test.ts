@@ -3,6 +3,8 @@ import { RandomSource } from '../../../packages/platform-core/src/random';
 import { rlPilots } from '../../../tools/analysis/bots/rl-pilots';
 import { episode, type Policy } from '../../../tools/analysis/bots/rl-rollout';
 import { decisionContext } from '../../../tools/analysis/bots/rl-context';
+import { merlinVoteLikelihood } from '../../../tools/analysis/bots/avalon-role-evidence';
+import type { AvalonView } from '../types';
 import { rules, type State } from '../rules';
 
 it('gives both RL heads identical inputs across hidden roles and unannounced votes', () => {
@@ -207,3 +209,41 @@ it('applies a Merlin vote correction only during the selected phase', async () =
   expect(Object.keys(vote.correctionPhases!)).toEqual(['vote']);
   expect(vote.actionTrace).not.toBe(base.actionTrace);
 }, 30000);
+it('infers only from public vote evidence and keeps uncertainty when no evidence exists', () => {
+  const seats = ['a', 'b', 'c', 'd', 'e', 'f'];
+  const state = rules.initialize({
+    seats,
+    random: new RandomSource(671),
+  }) as State;
+  const seat = seats.find((id) => state.roles[id] === 'assassin')!;
+  const view = rules.project(state, {
+    role: 'player',
+    seatId: seat,
+  }) as AvalonView;
+  view.phase = 'assassinate';
+  const signal = new AbortController().signal;
+  const empty = merlinVoteLikelihood(view, signal);
+  expect(empty.size).toBe(4);
+  for (const probability of empty.values())
+    expect(probability).toBeCloseTo(0.25);
+  const good = [...empty.keys()];
+  view.history = [
+    {
+      questNumber: 1,
+      proposalNumber: 1,
+      leader: good[0]!,
+      team: [seat, good[0]!],
+      votes: Object.fromEntries(
+        seats.map((id) => [id, id === good[1] ? 'reject' : 'approve']),
+      ),
+      approved: true,
+    },
+  ];
+  const informed = merlinVoteLikelihood(view, signal);
+  expect(informed.get(good[1]!)).toBeGreaterThan(informed.get(good[0]!)!);
+  expect([...informed.values()].reduce((s, x) => s + x, 0)).toBeCloseTo(1);
+  const altered = structuredClone(view);
+  altered.revealedRoles = { ...state.roles };
+  altered.submittedSeats = [...seats];
+  expect(merlinVoteLikelihood(altered, signal)).toEqual(informed);
+});

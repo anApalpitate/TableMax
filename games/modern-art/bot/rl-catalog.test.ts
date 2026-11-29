@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { RandomSource } from '../../../packages/platform-core/src/random';
 import { catalogRlPilots } from '../../../tools/analysis/bots/rl-catalog-adapters';
 import { decisionContext } from '../../../tools/analysis/bots/rl-context';
+import { episode, type Policy } from '../../../tools/analysis/bots/rl-rollout';
 import { rules } from '../rules';
 import type { State } from '../rules/state';
 
@@ -54,3 +55,57 @@ it('bounds sealed bidding around an exact legal anchor without seeing another bi
     ).size,
   ).toBeGreaterThan(1);
 });
+
+it('limits a price correction to auction decisions and preserves the neutral trace', async () => {
+  const common = {
+    game: 'modern-art',
+    seed: 61831,
+    seat: 2,
+    pool: 1,
+    block: 0,
+    decisionContext: true,
+  } as const;
+  const demo = await episode({ ...common, phase: 'imitate' });
+  const row = demo.rows[0]!;
+  const pack = (count: number, index?: number, value = 0) => {
+    const b = Buffer.alloc(4 * count);
+    if (index !== undefined) b.writeFloatLE(value, index * 4);
+    return b.toString('base64');
+  };
+  const obs = row.obs.length,
+    act = row.actions[0]!.length;
+  const anchor: Policy = {
+    game: 'modern-art',
+    schema: 1,
+    obs,
+    act,
+    hidden: 1,
+    state: pack(obs),
+    action: pack(act, 6, 5),
+    bias: pack(1),
+    output: pack(1),
+  };
+  const compare = {
+    ...common,
+    phase: 'compare',
+    residualMargin: 0.035,
+    artNode: 'price',
+  } as const;
+  const baseline = await episode({ ...compare, arm: 'baseline' });
+  const neutral = await episode({
+    ...compare,
+    arm: 'pure',
+    model: anchor,
+    anchor,
+  });
+  const change = await episode({
+    ...compare,
+    arm: 'pure',
+    model: { ...anchor, output: pack(1, 0, 30) },
+    anchor,
+  });
+  expect(neutral.actionTrace).toBe(baseline.actionTrace);
+  expect(neutral.correctionPhases).toEqual({});
+  expect(Object.keys(change.correctionPhases!)).toEqual(['price']);
+  expect(change.actionTrace).not.toBe(baseline.actionTrace);
+}, 30000);

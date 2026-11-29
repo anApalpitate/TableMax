@@ -16,6 +16,9 @@ import {
   onceAuctionEncoder,
 } from '../../../games/modern-art/bot/learning';
 import type { RlPilot } from './rl-catalog-adapters';
+import { merlinVoteLikelihood } from './avalon-role-evidence';
+import { raAuctionContext } from '../../../games/ra/bot/rl-model';
+export { raAuctionContext } from '../../../games/ra/bot/rl-model';
 import { observe as observeUno } from '../../../games/uno/bot';
 import {
   unoCandidateFeatures,
@@ -158,11 +161,18 @@ function art(input: Input, base: Encoded) {
 }
 
 /** An assassin can compare past public proposals with the evil seats they know. */
-export function assassinContext(input: Input, base: Encoded): Encoded {
+export function assassinContext(
+  input: Input,
+  base: Encoded,
+  voteLikelihood = false,
+): Encoded {
   const view = input.view as AvalonView;
   const self = view.self!;
   const evil = new Set([self.seatId, ...self.knowledge.evilSeats]);
   const early = view.history.filter((p) => p.proposalNumber < 5);
+  const probabilities = voteLikelihood
+    ? merlinVoteLikelihood(view, input.signal)
+    : undefined;
   const tainted = (team: readonly string[]) =>
     team.some((seat) => evil.has(seat));
   const dirty = early.filter((p) => tainted(p.team));
@@ -170,7 +180,10 @@ export function assassinContext(input: Input, base: Encoded): Encoded {
   const features = (input.actions as readonly AvalonAction[]).map(
     (action, i) => {
       if (action.type !== 'assassinate' || self.role !== 'assassin')
-        return [...base.features[i]!, ...Array(10).fill(0)];
+        return [
+          ...base.features[i]!,
+          ...Array(voteLikelihood ? 12 : 10).fill(0),
+        ];
       const seat = action.target;
       const leads = early.filter((p) => p.leader === seat);
       const informedRejects = dirty.filter(
@@ -196,6 +209,13 @@ export function assassinContext(input: Input, base: Encoded): Encoded {
           6,
         ),
         scale(early.length - informedRejects - informedApprovals, 12),
+        ...(probabilities
+          ? [
+              probabilities.get(seat) ?? 0,
+              (probabilities.get(seat) ?? 0) -
+                Math.max(0, ...probabilities.values()),
+            ]
+          : []),
       ];
     },
   );
@@ -272,8 +292,10 @@ function grid(input: Input, base: Encoded) {
 
 // Each encoder receives the same seat projection used by the incumbent. Opponent
 // identities and pending hidden choices are never inputs.
+
 export const decisionContext = {
   avalon,
+  ra: raAuctionContext,
   'modern-art': art,
   'power-grid': grid,
   uno(input: Input, base: Encoded) {

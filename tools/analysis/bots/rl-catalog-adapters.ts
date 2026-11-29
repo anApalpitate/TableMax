@@ -15,12 +15,7 @@ import {
 } from '../../../games/manila/bot/rl-model';
 import { boundedAmountChoices } from '../../../packages/game-sdk/src/actor-scores';
 import { bot as raBot, rules as raRules } from '../../../games/ra';
-import type { Action as RaAction, RaView } from '../../../games/ra/rules';
-import { evaluateRa } from '../../../games/ra/bot/valuation';
-import {
-  auctionDiskEncoder,
-  encodeAuctionDisk,
-} from '../../../games/ra/bot/learning';
+import { raEncode, raLearningChoices } from '../../../games/ra/bot/rl-model';
 import { botsByVariant as pokemonBots } from '../../../games/pokemon-encounters/bot';
 import {
   rulesByVariant as pokemonRules,
@@ -129,74 +124,6 @@ function artEncode(input: Input) {
         ),
         120,
       ),
-    ];
-  });
-  return { observation, features, ...individual };
-}
-
-function raEncode(input: Input) {
-  const v = input.view as RaView,
-    self = v.players.find((p) => p.seat === input.decision.seatId)!;
-  if (!self.private) throw Error('Ra seat mismatch');
-  const value = v.auction
-    ? evaluateRa(v, self, 'juewu', input.signal)
-    : undefined;
-  const alreadyActed = new Set(v.auction?.bids.map((bid) => bid.seat));
-  const later = v.players.filter(
-    (p) => p.seat !== self.seat && !alreadyActed.has(p.seat),
-  );
-  const kinds = [
-    'god',
-    'gold',
-    'pharaoh',
-    'nile',
-    'flood',
-    'civilization',
-    'monument',
-    'disaster',
-  ];
-  const observation = [
-    v.epoch / 3,
-    v.raDrawn / v.limit,
-    scale(v.center, 16),
-    scale(self.private.score, 80),
-    ...kinds.flatMap((kind) => [
-      scale(self.held.filter((t) => t.kind === kind).length, 8),
-      scale(v.lot.filter((t) => t?.kind === kind).length, 8),
-    ]),
-    ...Array.from({ length: 4 }, (_, i) => scale(self.disks[i] ?? 0, 16)),
-    scale(
-      Math.max(0, ...(v.auction?.bids.map((bid) => bid.disk ?? 0) ?? [])),
-      16,
-    ),
-    Number(v.auction?.caller === self.seat),
-    scale(later.filter((p) => p.disks.length > 0).length, 3),
-  ];
-  const features = (input.actions as readonly RaAction[]).map((a) => {
-    const selected = a.type === 'spendGod' ? v.lot[a.slot] : undefined;
-    const discarded =
-      a.type === 'discard'
-        ? self.held.filter((t) => a.tileIds.includes(t.id))
-        : [];
-    return [
-      ...hot(
-        ['draw', 'invokeRa', 'pass', 'finishGod', 'bid', 'spendGod', 'discard'],
-        a.type,
-      ),
-      scale(a.type === 'bid' ? a.disk : 0, 16),
-      ...hot(kinds, selected?.kind),
-      ...kinds.map(
-        (kind) => discarded.filter((t) => t.kind === kind).length / 2,
-      ),
-      scale(value?.(a) ?? 0, 20),
-      ...(encodeAuctionDisk(v, a, self.seat) ??
-        Array(auctionDiskEncoder.width).fill(0)),
-      a.type === 'bid'
-        ? scale(
-            later.filter((p) => p.disks.some((disk) => disk > a.disk)).length,
-            3,
-          )
-        : 0,
     ];
   });
   return { observation, features, ...individual };
@@ -356,17 +283,7 @@ export const catalogRlPilots = {
     setup: { publicScoring: false },
     encode: raEncode,
     winnerField: 'winner',
-    shortlist(input: Input, teacher: JsonValue) {
-      const action = teacher as RaAction;
-      if (
-        (action.type !== 'bid' && action.type !== 'pass') ||
-        !(input.actions as readonly RaAction[]).some((a) => a.type === 'bid')
-      )
-        return [teacher];
-      return input.actions.filter((a) =>
-        ['bid', 'pass'].includes((a as RaAction).type),
-      );
-    },
+    shortlist: raLearningChoices,
   },
   manila: {
     rules: manilaRules,

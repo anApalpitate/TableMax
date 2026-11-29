@@ -6,7 +6,8 @@ export type ActorWeights = {
   obs: number;
   act: number;
   hidden: number;
-  precision?: 'f16';
+  precision?: 'f16' | 'i8';
+  scales?: Record<'state' | 'action' | 'bias' | 'output', number>;
   state: string;
   action: string;
   bias: string;
@@ -14,7 +15,8 @@ export type ActorWeights = {
 };
 
 export function policyScores(model: ActorWeights) {
-  const stride = model.precision === 'f16' ? 2 : 4;
+  const stride =
+    model.precision === 'i8' ? 1 : model.precision === 'f16' ? 2 : 4;
   function half(bits: number) {
     const exponent = (bits >> 10) & 31;
     const fraction = bits & 1023;
@@ -27,7 +29,14 @@ export function policyScores(model: ActorWeights) {
         : (1024 + fraction) * 2 ** (exponent - 25))
     );
   }
-  function unpack(encoded: string, size: number) {
+  function unpack(field: 'state' | 'action' | 'bias' | 'output', size: number) {
+    const encoded = model[field];
+    const scale = model.scales?.[field];
+    if (
+      stride === 1 &&
+      !(typeof scale === 'number' && Number.isFinite(scale) && scale > 0)
+    )
+      throw Error('Invalid policy scale');
     if (
       typeof encoded !== 'string' ||
       encoded.length > Math.ceil((size * stride) / 3) * 4
@@ -38,25 +47,29 @@ export function policyScores(model: ActorWeights) {
     const bytes = Uint8Array.from(binary, (byte) => byte.charCodeAt(0));
     const view = new DataView(bytes.buffer);
     const data = Float32Array.from({ length: size }, (_, i) =>
-      stride === 4
-        ? view.getFloat32(i * 4, true)
-        : half(view.getUint16(i * 2, true)),
+      stride === 1
+        ? view.getInt8(i) * scale!
+        : stride === 4
+          ? view.getFloat32(i * 4, true)
+          : half(view.getUint16(i * 2, true)),
     );
     if (!data.every(Number.isFinite)) throw Error('Nonfinite policy');
     return data;
   }
   if (
     model.schema !== 1 ||
-    (model.precision !== undefined && model.precision !== 'f16') ||
+    (model.precision !== undefined &&
+      model.precision !== 'f16' &&
+      model.precision !== 'i8') ||
     ![model.obs, model.act, model.hidden].every(
       (count) => Number.isInteger(count) && count > 0 && count <= 256,
     )
   )
     throw Error('Unknown policy schema');
-  const w = unpack(model.state, model.obs * model.hidden);
-  const a = unpack(model.action, model.act * model.hidden);
-  const b = unpack(model.bias, model.hidden);
-  const out = unpack(model.output, model.hidden);
+  const w = unpack('state', model.obs * model.hidden);
+  const a = unpack('action', model.act * model.hidden);
+  const b = unpack('bias', model.hidden);
+  const out = unpack('output', model.hidden);
   return (obs: readonly number[], actions: readonly (readonly number[])[]) => {
     if (obs.length !== model.obs) throw Error('Observation schema changed');
     const base = Array.from(b, (bias, h) => {
