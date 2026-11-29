@@ -30,4 +30,16 @@ Windows 的隐藏 Debug 复验可通过 `TABLEMAX_TAURI_TEST_CDP_PORT` 指定回
 
 ## Apple Silicon 真机验收入口
 
-在装有 Xcode 工具链的 Apple Silicon Mac 上构建 `aarch64-apple-darwin` 目标。使用同一源码生成的签名运行目录和全新的隔离数据目录，先用 `--hidden --exit-after-online` 验证服务就绪、联机和排空。再用普通窗口检查显示设置保存、窗口模式及实际音频播放。关闭和强制终止后，检查服务进程、端口和已确认存档。仓库当前的跨目标证据覆盖 Rust 类型检查，原生链接、WKWebView 实跑和实体设备结果留在[阶段验收](../../../docs/tasks/architecture-optimization.md#原型顺序与完成标准)。
+在装有 Xcode 工具链的 Apple Silicon Mac 上，使用与源码配套的签名运行目录执行调试构建和探针。将 `runtime` 改为实际运行目录。
+
+```sh
+cargo build --locked --manifest-path apps/desktop/tauri-prototype/Cargo.toml --target aarch64-apple-darwin --target-dir build/tauri-prototype
+mkdir -p tmp
+probe_data="$(mktemp -d "$PWD/tmp/tauri-bridge-mac.XXXXXX")"
+runtime="/absolute/path/to/signed-runtime"
+build/tauri-prototype/aarch64-apple-darwin/debug/tablemax-tauri-prototype --runtime "$runtime" --data-dir "$probe_data" --hidden --verify-bridge
+```
+
+探针要求全新空目录和隐藏调试窗口。它检查显示设置读写、窗口模式、声音申领、子框架桥接隔离，以及管理页改为玩家路径后拒绝桌面命令。成功时记录 `bridge-probe=passed`、`service-stopped=drained` 并以状态 0 退出。管理页导航发起后 30 秒内没有完成探针时，宿主进入排空退出流程。
+
+启动耗时继续用 `--hidden --exit-after-online` 采集。真机上的普通窗口、实际音频播放、实体手机与 LAN，以及强制终止后的服务进程、端口和存档恢复按[阶段验收](../../../docs/tasks/architecture-optimization.md#原型顺序与完成标准)另行检查。

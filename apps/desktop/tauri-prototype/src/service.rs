@@ -194,8 +194,11 @@ impl Service {
         Err(failed("Service readiness timed out"))
     }
 
-    pub fn monitor(&mut self, stop: &Receiver<()>) -> io::Result<()> {
+    pub fn monitor(&mut self, stop: &Receiver<()>, deadline: Option<Instant>) -> io::Result<()> {
         loop {
+            if deadline.is_some_and(|deadline| Instant::now() >= deadline) {
+                return Ok(());
+            }
             match stop.recv_timeout(Duration::from_millis(100)) {
                 Ok(()) | Err(RecvTimeoutError::Disconnected) => return Ok(()),
                 Err(RecvTimeoutError::Timeout) => {}

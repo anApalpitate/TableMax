@@ -11,7 +11,7 @@ use std::{
         mpsc, Arc,
     },
     thread,
-    time::Instant,
+    time::{Duration, Instant},
 };
 use tauri::{
     webview::{NewWindowResponse, PageLoadEvent},
@@ -19,6 +19,8 @@ use tauri::{
 };
 
 const ONLINE_TITLE: &str = "TableMax prototype online";
+const BRIDGE_RESULT: &str = "TableMax prototype bridge:";
+const BRIDGE_PROBE: &str = include_str!("verify-bridge.js");
 const HIDDEN_MEASUREMENT: &str = r#"
   if (window === window.top && location.hostname === '127.0.0.1' && location.pathname === '/host') {
     localStorage.setItem('tablemax-sound-muted', 'true');
@@ -38,7 +40,14 @@ struct Options {
     data: PathBuf,
     lan: bool,
     hidden: bool,
-    exit_after_online: bool,
+    online_action: OnlineAction,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum OnlineAction {
+    KeepOpen,
+    Exit,
+    VerifyBridge,
 }
 
 fn invalid(reason: &'static str) -> io::Error {
@@ -48,14 +57,22 @@ fn invalid(reason: &'static str) -> io::Error {
 fn options() -> io::Result<Options> {
     let mut args = env::args_os().skip(1);
     let (mut runtime, mut data) = (None, None);
-    let (mut lan, mut hidden, mut exit_after_online) = (false, false, false);
+    let (mut lan, mut hidden) = (false, false);
+    let mut online_action = OnlineAction::KeepOpen;
     while let Some(argument) = args.next() {
         match argument.to_str() {
             Some("--runtime") if runtime.is_none() => runtime = args.next().map(PathBuf::from),
             Some("--data-dir") if data.is_none() => data = args.next().map(PathBuf::from),
             Some("--lan") if !lan => lan = true,
             Some("--hidden") if !hidden => hidden = true,
-            Some("--exit-after-online") if !exit_after_online => exit_after_online = true,
+            Some("--exit-after-online") if online_action == OnlineAction::KeepOpen => {
+                online_action = OnlineAction::Exit;
+            }
+            Some("--verify-bridge")
+                if cfg!(debug_assertions) && online_action == OnlineAction::KeepOpen =>
+            {
+                online_action = OnlineAction::VerifyBridge;
+            }
             _ => return Err(invalid("Unknown or repeated Tauri prototype argument")),
         }
     }
@@ -66,28 +83,33 @@ fn options() -> io::Result<Options> {
     if lan && hidden {
         return Err(invalid("Hidden measurements use loopback only"));
     }
-    if exit_after_online && !hidden {
-        return Err(invalid("--exit-after-online requires --hidden"));
+    if online_action != OnlineAction::KeepOpen && !hidden {
+        return Err(invalid("Automated prototype checks require --hidden"));
     }
     let runtime = fs::canonicalize(runtime)?;
     if !runtime.is_dir() {
         return Err(invalid("Runtime must be a directory"));
     }
-    let data = isolate_data(&data, &runtime)?;
+    let data = isolate_data(&data, &runtime, online_action == OnlineAction::VerifyBridge)?;
     Ok(Options {
         runtime,
         data,
         lan,
         hidden,
-        exit_after_online,
+        online_action,
     })
 }
 
-fn isolate_data(path: &Path, runtime: &Path) -> io::Result<PathBuf> {
+fn isolate_data(path: &Path, runtime: &Path, require_empty: bool) -> io::Result<PathBuf> {
     let data = fs::canonicalize(path)?;
     if data.starts_with(runtime) || runtime.starts_with(&data) {
         return Err(invalid(
             "Runtime and prototype data directories must be separate",
+        ));
+    }
+    if require_empty && fs::read_dir(&data)?.next().is_some() {
+        return Err(invalid(
+            "Bridge verification requires an empty data directory",
         ));
     }
     let marker = data.join(".tablemax-tauri-prototype");
@@ -188,6 +210,7 @@ fn main() {
     let start = Instant::now();
     let service_port = Arc::new(AtomicU16::new(0));
     let can_exit = Arc::new(AtomicBool::new(false));
+    let bridge_passed = Arc::new(AtomicBool::new(false));
     let (stop, receive_stop) = mpsc::sync_channel(1);
     let stop_on_close = stop.clone();
     let stop_after_load = stop.clone();
@@ -203,10 +226,11 @@ fn main() {
                 data,
                 lan,
                 hidden,
-                exit_after_online,
+                online_action,
             } = options;
             let service_data = data.clone();
             let port_for_worker = Arc::clone(&service_port);
+            let bridge_result = Arc::clone(&bridge_passed);
             thread::spawn(move || {
                 let result: io::Result<()> = (|| {
                     let service_start = Instant::now();
@@ -234,11 +258,18 @@ fn main() {
                                 service.stop()?;
                                 return Err(invalid("Management window navigation failed"));
                             }
-                            service.monitor(&receive_stop)?;
+                            let deadline = (online_action == OnlineAction::VerifyBridge)
+                                .then(|| Instant::now() + Duration::from_secs(30));
+                            service.monitor(&receive_stop, deadline)?;
                         }
                     }
                     service.stop()?;
                     println!("service-stopped=drained");
+                    if online_action == OnlineAction::VerifyBridge
+                        && !bridge_result.load(Ordering::Acquire)
+                    {
+                        return Err(invalid("Bridge verification failed or timed out"));
+                    }
                     Ok(())
                 })();
                 let code = match result {
@@ -282,15 +313,35 @@ fn main() {
                         }
                     })
                     .on_document_title_changed(move |view, title| {
-                        if title == ONLINE_TITLE
-                            && view.url().is_ok_and(|url| {
-                                management_page(&url, port_for_ready.load(Ordering::Acquire))
-                            })
-                            && !online.swap(true, Ordering::AcqRel)
-                        {
+                        if !view.url().is_ok_and(|url| {
+                            management_page(&url, port_for_ready.load(Ordering::Acquire))
+                        }) {
+                            return;
+                        }
+                        if title == ONLINE_TITLE && !online.swap(true, Ordering::AcqRel) {
                             println!("management-online-ms={}", start.elapsed().as_millis());
-                            if exit_after_online {
+                            if online_action == OnlineAction::Exit {
                                 let _ = stop_after_load.try_send(());
+                            } else if online_action == OnlineAction::VerifyBridge
+                                && view.eval(BRIDGE_PROBE).is_err()
+                            {
+                                eprintln!("bridge-probe=dispatch-failed");
+                                let _ = stop_after_load.try_send(());
+                            }
+                        } else if online_action == OnlineAction::VerifyBridge
+                            && online.load(Ordering::Acquire)
+                        {
+                            match title.strip_prefix(BRIDGE_RESULT) {
+                                Some("passed") => {
+                                    bridge_passed.store(true, Ordering::Release);
+                                    println!("bridge-probe=passed");
+                                    let _ = stop_after_load.try_send(());
+                                }
+                                Some("display" | "window" | "audio" | "frame" | "route") => {
+                                    println!("bridge-probe={}", &title[BRIDGE_RESULT.len()..]);
+                                    let _ = stop_after_load.try_send(());
+                                }
+                                _ => {}
                             }
                         }
                     });
