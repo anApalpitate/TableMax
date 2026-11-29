@@ -16,6 +16,14 @@ import type { RlPilot } from './rl-catalog-adapters';
 import { raAuctionContext } from '../../../games/ra/bot/rl-model';
 export { raAuctionContext } from '../../../games/ra/bot/rl-model';
 import { observe as observeUno } from '../../../games/uno/bot';
+import { observeMemory as observeOriginal } from '../../../games/pokemon-encounters/bot/memory';
+import {
+  preliminaryEvaluation,
+  preliminaryScore,
+  valueOf,
+} from '../../../games/pokemon-encounters/bot/strategy';
+import type { PokemonView } from '../../../games/pokemon-encounters/rules/project';
+import type { Action as PokemonAction } from '../../../games/pokemon-encounters/rules';
 import {
   unoCandidateFeatures,
   unoCorrectionFeatureNames,
@@ -175,6 +183,62 @@ export const decisionContext = {
   ra: raAuctionContext,
   'modern-art': art,
   'power-grid': grid,
+  'pokemon-original'(input: Input, base: Encoded) {
+    const v = input.view as PokemonView,
+      seat = input.decision.seatId;
+    const memory = observeOriginal(input.memory, v, seat, 'juewu');
+    const estimate = preliminaryEvaluation(v, seat, memory);
+    const own = estimate.boards[seat]!;
+    const ownScore = preliminaryScore(own, estimate.distribution);
+    const ncols = 3;
+    const partners = (slot: number) => (slot + ncols) % own.length;
+    const observation = [
+      ...base.observation,
+      scale(ownScore, 65),
+      scale(estimate.opponentScore, 65),
+      scale(estimate.opponentScore - ownScore, 50),
+      scale(estimate.endingRisk, 2),
+      ...own.flatMap((id) => [
+        Number(id !== null),
+        id === null ? 0 : scale(valueOf(id) ?? 0, 16),
+        Number(id !== null && valueOf(id) === null),
+      ]),
+      ...v.seatOrder
+        .filter((id) => id !== seat)
+        .flatMap((id) => [
+          scale(
+            preliminaryScore(estimate.boards[id]!, estimate.distribution) -
+              ownScore,
+            50,
+          ),
+          scale(v.boards[id]!.filter((slot) => !slot.faceUp).length, 6),
+          scale(v.winsBySeat[id] ?? 0, 3),
+        ]),
+    ];
+    const costs = (input.actions as readonly PokemonAction[]).map(
+      estimate.score,
+    );
+    const min = Math.min(...costs);
+    const features = (input.actions as readonly PokemonAction[]).map((a, i) => {
+      const board = estimate.boards[a.type === 'mew-target' ? a.seat : seat]!;
+      const mate = 'slot' in a ? board[partners(a.slot)] : undefined;
+      const held = v.held?.value;
+      return [
+        ...base.features[i]!,
+        scale(costs[i]! - min, 40),
+        scale(estimate.baseline - costs[i]!, 40),
+        Number(!!mate),
+        mate ? scale(valueOf(mate) ?? 0, 16) : 0,
+        Number(!!mate && held != null && valueOf(mate) === held),
+        Number(
+          a.type === 'replace' &&
+            !v.boards[seat]![a.slot]!.faceUp &&
+            v.boards[seat]!.filter((x) => !x.faceUp).length === 1,
+        ),
+      ];
+    });
+    return { ...base, observation, features };
+  },
   uno(input: Input, base: Encoded) {
     const view = input.view as UnoView;
     const memory = observeUno(view, input.memory, 'juewu');

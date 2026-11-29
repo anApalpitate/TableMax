@@ -21,6 +21,7 @@ export function createUnoSearchStrategy(
     baseline: Action,
     selected: Action,
   ) => void,
+  pairedScores = false,
 ): BotStrategy {
   if (!/^[a-f0-9]{64}$/.test(calibrationDigest))
     throw new Error('UNO search needs a frozen calibration digest');
@@ -50,7 +51,7 @@ export function createUnoSearchStrategy(
         input.random,
         input.signal,
         score,
-        { samples, maxRuleSteps: unoSearchRuleSteps(samples) },
+        { samples, maxRuleSteps: unoSearchRuleSteps(samples), pairedScores },
       );
       const baseAction =
         unoSearchBest(result.candidates)?.action ?? (baseline.action as Action);

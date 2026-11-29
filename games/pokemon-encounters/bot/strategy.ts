@@ -10,9 +10,10 @@ export type CardId = string;
 export type BeliefBoard = (CardId | null)[];
 
 export const valueOf = (id: CardId) => {
-  const card = categories.find((c) => c.categoryId === id)!;
+  const card = byCategory.get(id)!;
   return card.value.kind === 'fixed' ? card.value.number! : null;
 };
+const byCategory = new Map(categories.map((c) => [c.categoryId, c]));
 
 export function basicAction(
   view: PokemonView,
@@ -161,6 +162,8 @@ export function bestPreliminaryPlacement(
   incoming: CardId | null,
   distribution: ReturnType<typeof numericDistribution>,
   _faceUp: readonly boolean[],
+  scoreKnown: (board: BeliefBoard) => number = (candidate) =>
+    preliminaryScore(candidate, distribution),
 ) {
   if (board.length !== _faceUp.length)
     throw new Error('Invalid placement board');
@@ -168,15 +171,14 @@ export function bestPreliminaryPlacement(
   for (let slot = 0; slot < grid.count; slot++) {
     const next = [...board];
     next[slot] = incoming;
-    const score = preliminaryScore(next, distribution);
+    const score = scoreKnown(next);
     if (score < best.score - 1e-9) best = { slot, score };
   }
   return best;
 }
 
-export function preliminaryAction(
+export function preliminaryEvaluation(
   view: PokemonView,
-  actions: readonly Action[],
   seatId: string,
   memory: StrategyMemory,
 ) {
@@ -299,6 +301,16 @@ export function preliminaryAction(
     }
     return baseline;
   };
+  return { score, boards, distribution, baseline, opponentScore, endingRisk };
+}
+
+export function preliminaryAction(
+  view: PokemonView,
+  actions: readonly Action[],
+  seatId: string,
+  memory: StrategyMemory,
+) {
+  const { score } = preliminaryEvaluation(view, seatId, memory);
   if (view.phase === 'initial-flip' || view.phase === 'charizard-view')
     return actions[0]!;
   let best = actions[0]!;

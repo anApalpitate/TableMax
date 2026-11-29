@@ -109,6 +109,7 @@ class Workers:
         art_node=None,
         vote_likelihood=False,
         art_demand=False,
+        paired_leaves=False,
     ):
         self.pool = ThreadPoolExecutor(count)
         self.local = threading.local()
@@ -122,6 +123,7 @@ class Workers:
         self.art_node = art_node
         self.vote_likelihood = vote_likelihood
         self.art_demand = art_demand
+        self.paired_leaves = paired_leaves
 
     def play(self, req):
         if not hasattr(self.local, "node"):
@@ -152,6 +154,8 @@ class Workers:
             packet = dict(packet, voteLikelihood=True)
         if self.art_demand:
             packet = dict(packet, artDemand=True)
+        if self.paired_leaves:
+            packet = dict(packet, pairedLeafFeatures=True)
         node.stdin.write(json.dumps(packet, separators=(",", ":")) + "\n")
         node.stdin.flush()
         result = json.loads(node.stdout.readline())
@@ -593,8 +597,11 @@ def main():
     parser.add_argument("--learned-role", choices=["merlin", "assassin"])
     parser.add_argument("--sample-role", action="store_true")
     parser.add_argument("--learned-phase", choices=["team", "vote", "assassinate"])
-    parser.add_argument("--art-node", choices=["offer", "price", "fixed", "sealed"])
+    parser.add_argument(
+        "--art-node", choices=["offer", "price", "fixed", "sealed", "seller"]
+    )
     parser.add_argument("--art-demand", action="store_true")
+    parser.add_argument("--paired-leaves", action="store_true")
     parser.add_argument("--vote-likelihood", action="store_true")
     parser.add_argument("--expansion-work", choices=["balanced"])
     parser.add_argument("--attribution-blocks", type=int, default=None)
@@ -619,6 +626,7 @@ def main():
     if args.counterfactuals and args.residual_margin is None:
         parser.error("Counterfactual actions require a frozen residual anchor")
     if args.decision_context and args.game not in (
+        "pokemon-original",
         "ra",
         "uno",
         "avalon",
@@ -626,7 +634,7 @@ def main():
         "power-grid",
     ):
         parser.error(
-            "Decision context is available for UNO, Avalon, Modern Art, Ra and Power Grid"
+            "Decision context is available for original Pokémon, UNO, Avalon, Modern Art, Ra and Power Grid"
         )
     if args.learned_role and not (
         args.game == "avalon" and args.tuned and args.residual_margin is not None
@@ -656,6 +664,8 @@ def main():
         parser.error("Art node selection requires a Modern Art residual policy")
     if args.art_demand and not (args.game == "modern-art" and args.decision_context):
         parser.error("Art demand requires Modern Art decision context")
+    if args.paired_leaves and not (args.game == "uno" and args.tuned):
+        parser.error("Paired leaf features require the frozen UNO search")
     if args.vote_likelihood and args.learned_role != "assassin":
         parser.error("Public vote likelihood requires the assassin policy")
     if args.frozen_fit and (args.residual_margin is None or args.counterfactuals):
@@ -691,6 +701,7 @@ def frozen_fit(args):
         or prior["runs"] < args.runs
         or bool(prior.get("decisionContext")) != args.decision_context
         or bool(prior.get("artDemand")) != args.art_demand
+        or bool(prior.get("pairedLeaves")) != args.paired_leaves
         or bool(prior.get("voteLikelihood")) != args.vote_likelihood
         or prior.get("expansionWork") != args.expansion_work
     ):
@@ -772,6 +783,8 @@ def run_campaign(args, folder):
         plan["artNode"] = args.art_node
     if args.art_demand:
         plan["artDemand"] = True
+    if args.paired_leaves:
+        plan["pairedLeaves"] = True
     if args.vote_likelihood:
         plan["voteLikelihood"] = True
     if args.expansion_work:
@@ -835,6 +848,7 @@ def run_campaign(args, folder):
         args.art_node,
         args.vote_likelihood,
         args.art_demand,
+        args.paired_leaves,
     )
     try:
         if receipt:

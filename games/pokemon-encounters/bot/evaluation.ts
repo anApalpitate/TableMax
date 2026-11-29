@@ -95,6 +95,18 @@ function swap(world: World, seat: string, a: number, b: number) {
 export class PositionEvaluator {
   private known: Record<string, BeliefBoard>;
   private distribution: ReturnType<typeof numericDistribution>;
+  private beliefScoreCache = new Map<string, number>();
+  // Each evaluator owns one fixed distribution. Unknown slots remain empty in
+  // the key and cannot be replaced by cards sampled for an opponent.
+  private readonly beliefScore = (board: BeliefBoard) => {
+    const key = board.join('|');
+    const cached = this.beliefScoreCache.get(key);
+    if (cached !== undefined) return cached;
+    const score = preliminaryScore(board, this.distribution);
+    if (this.beliefScoreCache.size < 1024)
+      this.beliefScoreCache.set(key, score);
+    return score;
+  };
   private worlds: World[];
   private scores = new Map<string, number>();
   private nodes = 0;
@@ -338,13 +350,12 @@ export class PositionEvaluator {
               w.faceUp[seat]![i] ? id : null,
             );
             // Opponents use their public information, not their sampled hidden board.
-            const own = preliminaryScore(visible, this.distribution);
+            const own = this.beliefScore(visible);
             const others = this.view.seatOrder
               .filter((s) => s !== seat)
               .map((s) =>
-                preliminaryScore(
+                this.beliefScore(
                   w.boards[s]!.map((id, i) => (w.faceUp[s]![i] ? id : null)),
-                  this.distribution,
                 ),
               );
             return (
@@ -437,6 +448,7 @@ export class PositionEvaluator {
             held,
             this.distribution,
             next.faceUp[receiver]!,
+            this.beliefScore,
           );
           const r = replace(next, receiver, choice.slot, held);
           next = r.next;
@@ -513,7 +525,7 @@ export class PositionEvaluator {
               ? group[0]!.privateCards[i]!
               : null,
         );
-        const baseline = preliminaryScore(visible, this.distribution);
+        const baseline = this.beliefScore(visible);
         const history =
           this.memory.version === 2
             ? this.memory.history.filter((h) => h.actor === seat)
@@ -528,6 +540,7 @@ export class PositionEvaluator {
             top,
             this.distribution,
             group[0]!.faceUp[seat]!,
+            this.beliefScore,
           ).score <
             baseline - (1 + discardHabit);
         const draws = new Map<string, World[]>();
@@ -622,6 +635,7 @@ export class PositionEvaluator {
         held,
         this.distribution,
         next.faceUp[other]!,
+        this.beliefScore,
       );
       const result = replace(next, other, choice.slot, held);
       next = result.next;

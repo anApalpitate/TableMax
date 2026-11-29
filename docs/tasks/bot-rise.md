@@ -571,7 +571,13 @@ Agent 已验证训练授权、UNO 的 B 候选对齐、阿瓦隆保护动作及�
 
 现代艺术的下一批仅在固定价格拍卖中学习定价、购买和过牌。模型用公开画家排名、未知供应量和各席公开手牌张数估计接受报价的概率；无人购买时按卖方自行付款收画评估。其他席现金、手牌内容及未揭晓密封出价均不作为特征。[需求估计及密标隔离验证](../../artifacts/maintenance/test-history/runs/9284c513-f3e3-4847-b769-6da2fa12c3ce/results.json)
 
+宝可梦原版另用完整三胜目标训练带局面估值的候选。原版六格场地的每个候选均可使用本席合法私看记忆、场上明牌与剩余牌值分布、同列配对消分和末格收局风险。该配置直接复用现行初步策略的局面评分，重新标注决策分支，按新开局和实际半精度权重验收。
+
 固定价候选完成 32 个开发开局，比现行绝悟低 **2.34 个百分点**（95% 区间 **−5.47 至 +0.78**），未晋级。密封竞价的后续试验改用估计的最高对手报价分布，依规则按卖方起顺时针次序处理同价。卖方收到货款或自行买画的收益分别计入，候选保留现行报价及能跨过预测对手报价的合法金额。[固定价复算](../../artifacts/maintenance/bot-rise-rl-phases-20261130/fixed-demand/audit.json) · [密封出价与顺序验证](../../artifacts/maintenance/test-history/runs/529a9558-0952-4097-a93b-51ff9d3d4cf9/results.json)
+
+现代艺术密封竞价开发提高 **3.13 个百分点**；96 个独立归因开局提高 **2.34**（95% 区间 **+0.52 至 +4.17**）。136 个正式开局提高 **1.10**（97.5% 区间 **−0.55 至 +2.76**），上界低于 +3，按冻结规则结束。后续仅改变拍卖师本人参与竞价和定价的决策，核对其他席动作保持原样。UNO 的授权手牌特征批次开发提高 **3.13**，96 个独立归因开局提高 **0.52**（95% 区间 **−3.39 至 +4.69**），保留 B。下一批额外采集现有 B 搜索中每个候选与参考动作在同一未知牌假设上的胜率差、离散程度及胜负方向比例，原规则步数和抽样预算不变。[密标与 UNO 批次复算](../../artifacts/maintenance/bot-rise-rl-phases-20261130/sealed-and-uno-audit.json)
+
+宝可梦原版在单次决策内缓存对同一授权牌面和同一剩余牌分布的重复估值。种子 61831 的 205 步完整对局在缓存前后逐动作摘要一致。并行训练期间原 2–6 人整场测试首次超时；加入有界缓存后按原断言复验通过，含 32 MiB Worker 及两秒决策门槛。[首次矩阵](../../artifacts/maintenance/test-history/runs/a92427ca-aaa8-4a84-9e1e-0bba6ae7b88f/results.json) · [完整原版复验](../../artifacts/maintenance/test-history/runs/1b8806f3-16bf-4fb0-9084-8d1b985362c2/results.json) · [缓存前](../../artifacts/maintenance/bot-rise-rl-phases-20261130/pokemon-original-before.json) · [缓存后](../../artifacts/maintenance/bot-rise-rl-phases-20261130/pokemon-original-after.json)
 
 阿瓦隆刺客用公开投票似然训练后，128 个独立开局的全桌胜率差为 **+1.04 个百分点**（95% 区间 **+0.39 至 +1.82**），邪方 **+3.13**（**+1.17 至 +5.47**），但开发集点估计为 0。该单角色候选按原开发门槛止步。下一批仅组合事先选定的梅林权重与新刺客权重，开发、独立归因、未见队友及正式开局均使用新分区，按完整六席对照。[刺客结果](../../artifacts/maintenance/bot-rise-rl-phases-20261130/vote-inference/result.json) · [独立复算](../../artifacts/maintenance/bot-rise-rl-phases-20261130/vote-inference/audit.json)
 

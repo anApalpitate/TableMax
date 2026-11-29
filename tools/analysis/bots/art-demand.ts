@@ -106,6 +106,31 @@ export function sealedDemandChoices(input: Input, teacher: JsonValue) {
   });
 }
 
+/** A seller bidding on their own lot both pays the bank and forgoes sale income. */
+export function sellerChoices(input: Input, teacher: JsonValue) {
+  const v = input.view as ModernArtView;
+  if (v.phase !== 'auction' || v.auction?.seller !== v.self?.seatId)
+    return [teacher];
+  if (v.auction!.kind === 'sealed') return sealedDemandChoices(input, teacher);
+  const { lot, budgets } = market(input);
+  const floor = v.auction!.currentBid + 1;
+  const selected = new Set([
+    0,
+    floor,
+    'amount' in (teacher as Action)
+      ? (teacher as { amount: number }).amount
+      : -1,
+  ]);
+  for (const n of [lot / 3, lot / 2, (lot * 2) / 3, ...budgets.flat()]) {
+    selected.add(Math.floor(n));
+    selected.add(Math.floor(n) + 1);
+  }
+  return input.actions.filter((raw) => {
+    const a = raw as Action;
+    return !('amount' in a) || selected.has(a.amount);
+  });
+}
+
 export function artDemand(input: Input, encoded: Features): Features {
   if (!(input.view as ModernArtView).auction)
     return {

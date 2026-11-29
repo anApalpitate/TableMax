@@ -5,6 +5,7 @@ import type {
 } from '../../../packages/game-sdk/src/index';
 import { RandomSource } from '../../../packages/platform-core/src/random';
 import { catalogRlPilots } from '../../../tools/analysis/bots/rl-catalog-adapters';
+import { decisionContext } from '../../../tools/analysis/bots/rl-context';
 import { createFixedWorkExpansionBot } from '../expansion/bot/evaluation';
 import { createInitialState, pokemonExpansion } from '../expansion';
 
@@ -29,6 +30,17 @@ for (const id of ['pokemon-original', 'pokemon-expansion'] as const) {
       view: rules.project(state, { role: 'player', seatId: decision.seatId }),
     });
     const next = { ...state, deck: [...state.deck].reverse() };
+    if (id === 'pokemon-original') {
+      const rich = (s: typeof state) => {
+        const value = {
+          ...input,
+          view: rules.project(s, { role: 'player', seatId: decision.seatId }),
+        };
+        return decisionContext['pokemon-original'](value, encode(value));
+      };
+      expect(rich(next)).toEqual(rich(state));
+      expect(rich(state).features.flat().every(Number.isFinite)).toBe(true);
+    }
     expect(
       encode({
         ...input,

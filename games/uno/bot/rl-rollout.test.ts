@@ -148,6 +148,17 @@ it('trains UNO on the same bounded search candidates as the B reference', async 
     pool: 1,
   } as const;
   const fit = await episode({ ...request, phase: 'imitate' });
+  const paired = await episode({
+    ...request,
+    phase: 'imitate',
+    pairedLeafFeatures: true,
+  });
+  expect(paired.trace).toBe(fit.trace);
+  expect(paired.rows).toHaveLength(fit.rows.length);
+  for (const row of paired.rows) {
+    expect(row.actions[row.pick]!.slice(-7)).toEqual([0, 0, 0, 0, 0, 0, 0]);
+    expect(row.actions.flat().every(Number.isFinite)).toBe(true);
+  }
   const baseline = await episode({
     ...request,
     phase: 'compare',

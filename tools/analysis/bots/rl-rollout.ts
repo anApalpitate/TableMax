@@ -14,7 +14,7 @@ import { catalogRlPilots, type RlPilot } from './rl-catalog-adapters';
 import { gridChoices, rackChoices } from './rl-adapters';
 import { RandomSource } from '../../../packages/platform-core/src/random';
 import { assassinContext, decisionContext } from './rl-context';
-import { artDemand, sealedDemandChoices } from './art-demand';
+import { artDemand, sealedDemandChoices, sellerChoices } from './art-demand';
 import { createFixedWorkExpansionBot } from '../../../games/pokemon-encounters/expansion/bot/evaluation';
 import type { AvalonView } from '../../../games/avalon/types';
 import {
@@ -38,6 +38,7 @@ const hash = (x: string | Buffer) =>
 
 function qualifiedSearch(
   callback?: Parameters<typeof createUnoSearchStrategy>[4],
+  pairedScores = false,
 ) {
   if (
     qualifiedUno.reportSha256 !==
@@ -53,6 +54,7 @@ function qualifiedSearch(
     32,
     undefined,
     callback,
+    pairedScores,
   );
 }
 type Row = {
@@ -87,8 +89,9 @@ type Request = {
   learnedRole?: 'merlin' | 'assassin';
   learnedPhase?: 'team' | 'vote' | 'assassinate';
   expansionWork?: 'balanced';
-  artNode?: 'offer' | 'price' | 'fixed' | 'sealed';
+  artNode?: 'offer' | 'price' | 'fixed' | 'sealed' | 'seller';
   artDemand?: boolean;
+  pairedLeafFeatures?: boolean;
   voteLikelihood?: boolean;
 };
 const balancedExpansionBot = createFixedWorkExpansionBot('balanced');
@@ -139,7 +142,7 @@ export async function episode(req: Request) {
   if (
     req.artNode &&
     (req.game !== 'modern-art' ||
-      !['offer', 'price', 'fixed', 'sealed'].includes(req.artNode))
+      !['offer', 'price', 'fixed', 'sealed', 'seller'].includes(req.artNode))
   )
     throw Error('Unsupported Modern Art decision scope');
   const extra = Object.hasOwn(decisionContext, req.game)
@@ -202,12 +205,14 @@ export async function episode(req: Request) {
   let applied = false;
   let collecting = budget > 0;
   const aligned = req.game === 'uno' && req.profile === 'tuned';
+  if (req.pairedLeafFeatures && !aligned)
+    throw Error('Paired leaf features require the frozen UNO search');
   const baseline =
     req.game === 'uno' &&
     (aligned || (req.phase === 'compare' && req.arm !== 'pure'))
       ? qualifiedSearch((result) => {
           latestSearch = result;
-        })
+        }, req.pairedLeafFeatures)
       : pilot.bot;
   function policy(model: Policy | undefined, focus: boolean): BotStrategy {
     if (model && model.game !== req.game) throw Error('Policy game mismatch');
@@ -246,6 +251,7 @@ export async function episode(req: Request) {
                     ...(req.learnedPhase ? [req.learnedPhase] : []),
                     ...(req.artNode ? [req.artNode] : []),
                     ...(req.artDemand ? ['art-demand'] : []),
+                    ...(req.pairedLeafFeatures ? ['paired-leaves'] : []),
                     ...(req.voteLikelihood ? ['vote-likelihood'] : []),
                   ]
                 : model,
@@ -479,13 +485,44 @@ export async function episode(req: Request) {
           .map((c) => c.action)
       : req.game === 'power-grid'
         ? gridChoices(input, reference.action)
-        : req.artDemand && req.artNode === 'sealed'
-          ? sealedDemandChoices(input, reference.action)
-          : (rack?.actions ??
-            pilot.shortlist?.(input, reference.action) ??
-            input.actions);
+        : req.artNode === 'seller'
+          ? sellerChoices(input, reference.action)
+          : req.artDemand && req.artNode === 'sealed'
+            ? sealedDemandChoices(input, reference.action)
+            : (rack?.actions ??
+              pilot.shortlist?.(input, reference.action) ??
+              input.actions);
     const choice = { ...input, actions };
     const encoded = encode(choice);
+    if (req.pairedLeafFeatures && search?.candidates.length) {
+      const rows = search.candidates;
+      const best = rows.reduce((a, b) =>
+        a.winProbability >= b.winProbability ? a : b,
+      );
+      const scores = best.paired!;
+      if (!scores?.length || scores.length !== search.samples)
+        throw Error('Missing shared-hypothesis scores');
+      encoded.observation.push(search.samples / 32, best.winProbability);
+      encoded.features.forEach((features, i) => {
+        const row = rows.find((c) => isDeepStrictEqual(c.action, actions[i]))!;
+        if (row.paired?.length !== scores.length)
+          throw Error('Unpaired search candidate');
+        const deltas = row.paired.map((score, j) => score - scores[j]!);
+        const mean = row.winProbability - best.winProbability;
+        const variance =
+          deltas.reduce((s, x) => s + (x - mean) ** 2, 0) /
+          Math.max(1, deltas.length - 1);
+        features.push(
+          mean,
+          Math.sqrt(variance),
+          Math.sqrt(variance / deltas.length),
+          deltas.filter((d) => d > 0).length / deltas.length,
+          deltas.filter((d) => d < 0).length / deltas.length,
+          Math.min(...deltas),
+          Math.max(...deltas),
+        );
+      });
+    }
     if (
       catalog &&
       (!encoded.observation.every(Number.isFinite) ||
@@ -508,11 +545,13 @@ export async function episode(req: Request) {
         ).includes((a as { type: string }).type),
       );
     const artNode = req.artNode
-      ? req.artNode === 'fixed' || req.artNode === 'sealed'
-        ? (input.view as { auction?: { kind: string } }).auction?.kind
-        : (input.view as { phase: string }).phase === 'auction'
-          ? 'price'
-          : 'offer'
+      ? req.artNode === 'seller'
+        ? 'seller'
+        : req.artNode === 'fixed' || req.artNode === 'sealed'
+          ? (input.view as { auction?: { kind: string } }).auction?.kind
+          : (input.view as { phase: string }).phase === 'auction'
+            ? 'price'
+            : 'offer'
       : undefined;
     if (
       actions.length < 2 ||

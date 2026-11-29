@@ -5,6 +5,7 @@ import { decisionContext } from '../../../tools/analysis/bots/rl-context';
 import {
   artDemand,
   sealedDemandChoices,
+  sellerChoices,
 } from '../../../tools/analysis/bots/art-demand';
 import { episode, type Policy } from '../../../tools/analysis/bots/rl-rollout';
 import { rules } from '../rules';
@@ -56,6 +57,20 @@ it('bounds sealed bidding around an exact legal anchor without seeing another bi
     sealedDemandChoices({ ...input, view: projected }, teacher),
   );
   expect(frontier.every((a) => actions.includes(a))).toBe(true);
+  for (const bidder of seats) {
+    const choices = rules.legalActions(auction, bidder);
+    const opening = {
+      ...input,
+      view: rules.project(auction, { role: 'player', seatId: bidder }),
+      actions: choices,
+      decision: rules.decisions(auction).find((d) => d.seatId === bidder)!,
+    };
+    const reference = choices.at(-1)!;
+    const allowed = sellerChoices(opening, reference);
+    if (bidder === auction.auction!.seller)
+      expect(allowed).toEqual(sealedDemandChoices(opening, reference));
+    else expect(allowed).toEqual([reference]);
+  }
   const priced = demand(input.view).features;
   for (let i = 1; i < priced.length; i++)
     expect(priced[i]!.at(-3)!).toBeGreaterThanOrEqual(priced[i - 1]!.at(-3)!);
