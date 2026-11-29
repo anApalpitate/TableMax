@@ -577,6 +577,8 @@ Agent 已验证训练授权、UNO 的 B 候选对齐、阿瓦隆保护动作及�
 
 现代艺术密封竞价开发提高 **3.13 个百分点**；96 个独立归因开局提高 **2.34**（95% 区间 **+0.52 至 +4.17**）。136 个正式开局提高 **1.10**（97.5% 区间 **−0.55 至 +2.76**），上界低于 +3，按冻结规则结束。后续仅改变拍卖师本人参与竞价和定价的决策，核对其他席动作保持原样。UNO 的授权手牌特征批次开发提高 **3.13**，96 个独立归因开局提高 **0.52**（95% 区间 **−3.39 至 +4.69**），保留 B。下一批额外采集现有 B 搜索中每个候选与参考动作在同一未知牌假设上的胜率差、离散程度及胜负方向比例，原规则步数和抽样预算不变。[密标与 UNO 批次复算](../../artifacts/maintenance/bot-rise-rl-phases-20261130/sealed-and-uno-audit.json)
 
+现代艺术仅卖方改选的候选在 32 个开发开局提高 **7.81 个百分点**，96 个独立归因开局提高 **7.29**（95% 区间 **+3.65 至 +10.94**）。已冻结 416 个正式首批开局，最多 624 个。两组均保留已有四人一次报价学习模型为基线，直到冻结查看点才计算正式胜率。[正式入口复算](../../artifacts/maintenance/bot-rise-rl-phases-20261130/seller-formal-entry/entry-audit.json) · [冻结计划](../../artifacts/maintenance/bot-rise-rl-phases-20261130/seller-formal-entry/plan.json)
+
 宝可梦原版在单次决策内缓存对同一授权牌面和同一剩余牌分布的重复估值。种子 61831 的 205 步完整对局在缓存前后逐动作摘要一致。并行训练期间原 2–6 人整场测试首次超时；加入有界缓存后按原断言复验通过，含 32 MiB Worker 及两秒决策门槛。[首次矩阵](../../artifacts/maintenance/test-history/runs/a92427ca-aaa8-4a84-9e1e-0bba6ae7b88f/results.json) · [完整原版复验](../../artifacts/maintenance/test-history/runs/1b8806f3-16bf-4fb0-9084-8d1b985362c2/results.json) · [缓存前](../../artifacts/maintenance/bot-rise-rl-phases-20261130/pokemon-original-before.json) · [缓存后](../../artifacts/maintenance/bot-rise-rl-phases-20261130/pokemon-original-after.json)
 
 拉密仅在已经破冰且现行布局剩余至多 8 张牌时追加有界局部搜索。用顺子续接、同面实体牌拆顺、释放长组中的自然牌后二次组牌等方式生成完整桌面，原动作始终作为对照，可直接清空的首选固定。每个新增布局由现行整回合规则验证，候选改选另结合剩余牌架的相邻牌、同数牌和重复面值。种子 781923 的 163 步完整对局中，模仿策略复现现行轨迹，16 个多选决策中有 13 个可比较多个合法布局。独立胜率待本批完整对照。[对局复现](../../artifacts/maintenance/bot-rise-rl-phases-20261130/rack-extension-replay.json) · [候选合法性复验](../../artifacts/maintenance/test-history/runs/3c725cba-4464-496d-9f11-95dc52f38853/results.json)
