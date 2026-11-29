@@ -1,11 +1,8 @@
-import type { Action, ModernArtView } from '../../../games/modern-art/ui/view';
-import type {
-  BotStrategy,
-  JsonValue,
-} from '../../../packages/game-sdk/src/index';
-import { observeMemory } from '../../../games/modern-art/bot/memory';
-import { RoundPlanner } from '../../../games/modern-art/bot/planner';
-import { ArtEvaluator } from '../../../games/modern-art/bot';
+import type { Action, ModernArtView } from '../ui/view';
+import type { BotStrategy, JsonValue } from '@tablemax/game-sdk';
+import { observeMemory } from './memory';
+import { RoundPlanner } from './planner';
+import { ArtEvaluator } from './valuation';
 
 type Input = Parameters<BotStrategy['decide']>[0];
 type Features = {

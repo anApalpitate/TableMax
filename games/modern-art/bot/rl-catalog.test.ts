@@ -2,11 +2,7 @@ import { expect, it } from 'vitest';
 import { RandomSource } from '../../../packages/platform-core/src/random';
 import { catalogRlPilots } from '../../../tools/analysis/bots/rl-catalog-adapters';
 import { decisionContext } from '../../../tools/analysis/bots/rl-context';
-import {
-  artDemand,
-  sealedDemandChoices,
-  sellerChoices,
-} from '../../../tools/analysis/bots/art-demand';
+import { artDemand, sealedDemandChoices, sellerChoices } from './demand';
 import { episode, type Policy } from '../../../tools/analysis/bots/rl-rollout';
 import { rules } from '../rules';
 import type { State } from '../rules/state';

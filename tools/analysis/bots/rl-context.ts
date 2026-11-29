@@ -1,17 +1,7 @@
 import type { BotStrategy } from '../../../packages/game-sdk/src/index';
 import { avalonDecisionContext } from '../../../games/avalon/bot/rl-model';
 export { assassinContext } from '../../../games/avalon/bot/rl-model';
-import type {
-  Action as ArtAction,
-  ModernArtView,
-} from '../../../games/modern-art/ui/view';
-import { ArtEvaluator } from '../../../games/modern-art/bot';
-import { observeMemory } from '../../../games/modern-art/bot/memory';
-import { RoundPlanner } from '../../../games/modern-art/bot/planner';
-import {
-  encodeAuctionBid,
-  onceAuctionEncoder,
-} from '../../../games/modern-art/bot/learning';
+import { artContext } from '../../../games/modern-art/bot/seller-model';
 import type { RlPilot } from './rl-catalog-adapters';
 import { raAuctionContext } from '../../../games/ra/bot/rl-model';
 export { raAuctionContext } from '../../../games/ra/bot/rl-model';
@@ -44,68 +34,6 @@ type Input = Parameters<BotStrategy['decide']>[0];
 type Encoded = ReturnType<RlPilot['encode']>;
 const scale = (n: number, limit: number) =>
   Math.max(-1, Math.min(1, n / limit));
-
-function art(input: Input, base: Encoded) {
-  const view = input.view as ModernArtView,
-    own = view.self!;
-  const memory = observeMemory(input.memory, view, 2);
-  const planner = new RoundPlanner(view, memory, 2, input.signal);
-  const evaluator = new ArtEvaluator(view, 2, planner);
-  const available = evaluator.available();
-  const lot = view.auction ? evaluator.lotValue() : 0;
-  const budget = view.auction ? evaluator.budget() : 0;
-  const owned = view.players[own.seatId]!.collection;
-  const observation = [
-    ...base.observation,
-    scale(available, 300),
-    scale(budget, 100),
-    scale(lot, 150),
-    scale(view.auction?.fixedPrice ?? 0, 100),
-    memory.raises / 3,
-    ...view.artists.flatMap((artist) => [
-      scale(planner.unknown[artist.id], 16),
-      scale(owned.filter((c) => c.artistId === artist.id).length, 8),
-      scale(
-        view.seatOrder
-          .filter((seat) => seat !== own.seatId)
-          .reduce(
-            (count, seat) =>
-              count +
-              view.players[seat]!.collection.filter(
-                (c) => c.artistId === artist.id,
-              ).length,
-            0,
-          ),
-        12,
-      ),
-    ]),
-  ];
-  const features = (input.actions as readonly ArtAction[]).map((action, i) => {
-    const isOffer = action.type === 'offer' || action.type === 'add-double';
-    const value = isOffer
-      ? evaluator.offered(
-          own.hand.find((c) => c.id === action.cardId)!,
-          action.type,
-        )
-      : lot;
-    const price =
-      'amount' in action
-        ? action.amount
-        : action.type === 'buy'
-          ? (view.auction?.fixedPrice ?? 0)
-          : 0;
-    return [
-      ...base.features[i]!,
-      scale(value, 160),
-      scale(value - price, 160),
-      scale(budget - price, 100),
-      scale(available - price, 300),
-      ...(encodeAuctionBid(view, action, own.seatId) ??
-        Array(onceAuctionEncoder.width).fill(0)),
-    ];
-  });
-  return { ...base, observation, features };
-}
 
 function grid(input: Input, base: Encoded) {
   const view = input.view as PowerGridView,
@@ -181,7 +109,7 @@ function grid(input: Input, base: Encoded) {
 export const decisionContext = {
   avalon: avalonDecisionContext,
   ra: raAuctionContext,
-  'modern-art': art,
+  'modern-art': artContext,
   'power-grid': grid,
   'pokemon-original'(input: Input, base: Encoded) {
     const v = input.view as PokemonView,

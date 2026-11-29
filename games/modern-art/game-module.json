@@ -22,7 +22,7 @@
     "rulesVersion": "tablemax-modern-art-classic-v1",
     "stateVersion": 1,
     "gameVersion": "1.0.0",
-    "strategyVersion": "1.1.0"
+    "strategyVersion": "1.2.0"
   },
   "entries": {
     "rules": "games/modern-art/rules/index.ts",

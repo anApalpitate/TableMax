@@ -73,7 +73,6 @@ def source_id(game):
         HERE / "rl-rack-frontier.ts",
         HERE / "rl-catalog-adapters.ts",
         HERE / "rl-context.ts",
-        HERE / "art-demand.ts",
         HERE / "rl-catalog-anchors.json",
         HERE / "rl-rollout.ts",
         HERE / "rl-worker.ts",

@@ -19,7 +19,11 @@ import type {
 } from '../../../games/rummikub/types';
 import { RandomSource } from '../../../packages/platform-core/src/random';
 import { assassinContext, decisionContext } from './rl-context';
-import { artDemand, sealedDemandChoices, sellerChoices } from './art-demand';
+import {
+  artDemand,
+  sealedDemandChoices,
+  sellerChoices,
+} from '../../../games/modern-art/bot/demand';
 import { createFixedWorkExpansionBot } from '../../../games/pokemon-encounters/expansion/bot/evaluation';
 import type { AvalonView } from '../../../games/avalon/types';
 import {

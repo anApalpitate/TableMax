@@ -7,7 +7,7 @@
 - Agent 源码验收：9 个玩法的 35 个混合席位组合已通过，覆盖入座、合法决策、权限检查和 SQLite 重开恢复。[混合席位源码复验](../../artifacts/maintenance/bot-rise-mixed-source-catalog-20261127/report.json)
 - 学习评分：UNO 绝悟首轮已结案。B 组有界搜索排序命中 94.03%，正式整场胜率较 A 提高 4.28 个百分点。C 组学习修正较 B 低 0.28 个百分点，未达晋级门槛。其余 8 个玩法已完成首批训练与整场对照。太阳神四人赛通过独立确认和 Agent 源码验收，其余 7 个玩法沿用启发式。[首轮独立复算](../../artifacts/maintenance/bot-rise-uno-qualification-08-pending-extension-c-campaign-20261127/acceptance/comparison-audit.json) · [扩展批次](#剩余玩法的决策评分学习)
 - 二轮学习复验：现代艺术达标并通过 Agent 源码验收。其余玩法沿用现行策略。宝可梦扩展的固定工作量结果保留为离线证据。[二轮结果](#第二轮未达标玩法复验)
-- 整场学习：9 个玩法均已接入训练入口。马尼拉四人绝悟的增量 PPO、太阳神四人非公开计分的竞价分支拟合、阿瓦隆六人经典配置的梅林与刺客组合均已通过正式胜率门槛及源码 Worker、模型绑定和存档验证。其余六个玩法继续按原门槛复验。[整场训练、结果与接续](#绝悟整场强化学习)
+- 整场学习：9 个玩法均已接入训练入口。马尼拉四人绝悟的增量 PPO、太阳神四人非公开计分的竞价分支拟合、阿瓦隆六人经典配置的梅林与刺客组合、现代艺术四人卖方竞价模型均已通过正式胜率门槛及源码 Worker、模型绑定和存档验证。其余五个玩法继续按原门槛复验。[整场训练、结果与接续](#绝悟整场强化学习)
 - 发行依据：[当前已验收交付](../reference/acceptance.md#当前源码与本地交付)。当前实施证据按源码与实际交付分别记录。
 - 所属范围：游戏SDK、人机运行与验证工具、各游戏策略及必要的配置／展示／恢复适配；规则、计分和秘密边界不因策略升级改变。
 - 签名发行验收：太阳神学习模型与完整安装器 **1.0.9.2** 已通过 Agent 验收，EXE 为 **49,927,090 字节**。本地 `current` 仍指向 1.0.9.1。[本次签名发行验收](#太阳神绝悟签名发行验收)
@@ -577,7 +577,7 @@ Agent 已验证训练授权、UNO 的 B 候选对齐、阿瓦隆保护动作及�
 
 现代艺术密封竞价开发提高 **3.13 个百分点**；96 个独立归因开局提高 **2.34**（95% 区间 **+0.52 至 +4.17**）。136 个正式开局提高 **1.10**（97.5% 区间 **−0.55 至 +2.76**），上界低于 +3，按冻结规则结束。后续仅改变拍卖师本人参与竞价和定价的决策，核对其他席动作保持原样。UNO 的授权手牌特征批次开发提高 **3.13**，96 个独立归因开局提高 **0.52**（95% 区间 **−3.39 至 +4.69**），保留 B。下一批额外采集现有 B 搜索中每个候选与参考动作在同一未知牌假设上的胜率差、离散程度及胜负方向比例，原规则步数和抽样预算不变。[密标与 UNO 批次复算](../../artifacts/maintenance/bot-rise-rl-phases-20261130/sealed-and-uno-audit.json)
 
-现代艺术仅卖方改选的候选在 32 个开发开局提高 **7.81 个百分点**，96 个独立归因开局提高 **7.29**（95% 区间 **+3.65 至 +10.94**）。已冻结 416 个正式首批开局，最多 624 个。两组均保留已有四人一次报价学习模型为基线，直到冻结查看点才计算正式胜率。[正式入口复算](../../artifacts/maintenance/bot-rise-rl-phases-20261130/seller-formal-entry/entry-audit.json) · [冻结计划](../../artifacts/maintenance/bot-rise-rl-phases-20261130/seller-formal-entry/plan.json)
+现代艺术仅卖方改选的候选在 32 个开发开局提高 **7.81 个百分点**，96 个独立归因开局提高 **7.29**（95% 区间 **+3.65 至 +10.94**）。两组均使用已通过强度验收的四人一次报价学习模型作为基线。[正式入口复算](../../artifacts/maintenance/bot-rise-rl-phases-20261130/seller-formal-entry/entry-audit.json) · [冻结计划](../../artifacts/maintenance/bot-rise-rl-phases-20261130/seller-formal-entry/plan.json)
 
 宝可梦原版在单次决策内缓存对同一授权牌面和同一剩余牌分布的重复估值。种子 61831 的 205 步完整对局在缓存前后逐动作摘要一致。并行训练期间原 2–6 人整场测试首次超时；加入有界缓存后按原断言复验通过，含 32 MiB Worker 及两秒决策门槛。[首次矩阵](../../artifacts/maintenance/test-history/runs/a92427ca-aaa8-4a84-9e1e-0bba6ae7b88f/results.json) · [完整原版复验](../../artifacts/maintenance/test-history/runs/1b8806f3-16bf-4fb0-9084-8d1b985362c2/results.json) · [缓存前](../../artifacts/maintenance/bot-rise-rl-phases-20261130/pokemon-original-before.json) · [缓存后](../../artifacts/maintenance/bot-rise-rl-phases-20261130/pokemon-original-after.json)
 
@@ -598,6 +598,12 @@ Agent 已验证训练授权、UNO 的 B 候选对齐、阿瓦隆保护动作及�
 正式首批 **120 个开局、720 个换座配对**，全桌胜率提高 **3.06 个百分点**（97.5% 配对区间 **+1.25 至 +4.86**），通过 +3 门槛，未启用备用开局。善方提高 **2.92 个百分点**（95% 区间 **+1.04 至 +4.79**），邪方提高 **3.33 个百分点**（**+0.83 至 +6.25**），未见队友组合也通过阵营退步检查。所有保护角色与零增量对照均逐场核对动作链。[正式报告](../../artifacts/maintenance/bot-rise-rl-avalon-qualification-20261130/result.json) · [正式复算](../../artifacts/maintenance/bot-rise-rl-avalon-qualification-20261130/audit.json)
 
 正常源码入口 **avalon-local@1.2.0** 仅给六人 configured 的绝悟启用登记模型，历史 classic、court 的策略仍为 **1.0.0**。模型数据 15,288 字节，登记封装 15,813 字节，符合 16 KiB 模型登记上限。使用同一冻结权重复现了含有利、不利和无改选的对局。梅林提名及刺客终局两个真实 Worker 场景分别完成模型登记、新局绑定、提交、回退、停用后的 SQLite 恢复与重放。已验收范围为源码与隔离配置，签名安装器和发行推广待单独验证。[模型](../../artifacts/maintenance/bot-rise-rl-avalon-qualification-20261130/model.json) · [整场动作复现](../../artifacts/maintenance/bot-rise-rl-avalon-qualification-20261130/production-parity.json) · [梅林恢复](../../artifacts/maintenance/bot-rise-rl-avalon-qualification-20261130/production-binding-team.json) · [刺客恢复](../../artifacts/maintenance/bot-rise-rl-avalon-qualification-20261130/production-binding-assassinate.json)
+
+### 现代艺术卖方决策正式验收
+
+四人绝悟仅在本人为拍卖师时改变定价、竞价或过牌。定价时计算无人购买后的自购代价，密封竞价用公开信息估计最高对手报价及同价顺序。候选选择和实际推理均使用半精度权重，其他席位与阶段复现已验收的一次报价策略。正式入选权重来自单动作分支拟合阶段。416 个冻结开局、1664 个换座配对中，胜率提高 **7.69 个百分点**（97.5% 配对区间 **+5.41 至 +9.92**）。独立复算核对全部正式种子、对手池、零增量动作一致性和胜负，首批达到原门槛。[正式报告](../../artifacts/maintenance/bot-rise-rl-art-qualification-20261130/result.json) · [统计复算](../../artifacts/maintenance/bot-rise-rl-art-qualification-20261130/audit.json)
+
+正常源码策略 **modern-art-local@1.2.0** 同时支持旧一次报价模型和新卖方模型。新模型含旧参考权重，数据为 **11,754 字节**，登记封装 **12,267 字节**。源码入口复现有利改选、不利改选和胜负相同三个开发开局。使用真实 32 MiB Worker 验证登记、新局绑定、提交、回退、停用后的 SQLite 读档及重放，首次实测约 241 毫秒。结论适用于四人绝悟和本次冻结权重，新的签名完整安装器待发行验收。[模型](../../artifacts/maintenance/bot-rise-rl-art-qualification-20261130/model.json) · [整场复现](../../artifacts/maintenance/bot-rise-rl-art-qualification-20261130/production-parity.json) · [Worker 与存档恢复](../../artifacts/maintenance/bot-rise-rl-art-qualification-20261130/production-binding.json)
 
 ### 马尼拉正式强度验收
 

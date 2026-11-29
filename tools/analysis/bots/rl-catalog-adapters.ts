@@ -3,11 +3,9 @@ import type {
   GameRules,
   JsonValue,
 } from '../../../packages/game-sdk/src/index';
+import { artEncode } from '../../../games/modern-art/bot/seller-model';
 import { bot as artBot, rules as artRules } from '../../../games/modern-art';
-import type {
-  Action as ArtAction,
-  ModernArtView,
-} from '../../../games/modern-art/ui/view';
+import type { ModernArtView } from '../../../games/modern-art/ui/view';
 import { bot as manilaBot, rules as manilaRules } from '../../../games/manila';
 import {
   manilaEncode,
@@ -64,69 +62,6 @@ function anchored(
       );
     },
   };
-}
-
-const auctionTypes = ['open', 'once', 'sealed', 'fixed', 'double'];
-function artEncode(input: Input) {
-  const v = input.view as ModernArtView,
-    self = v.self!;
-  if (self.seatId !== input.decision.seatId)
-    throw Error('Modern Art seat mismatch');
-  const observation = [
-    v.round / 4,
-    scale(self.cash, 300),
-    scale(self.hand.length, 20),
-    ...hot(auctionTypes, v.auction?.kind),
-    Number(v.auction?.seller === self.seatId),
-    scale(v.auction?.currentBid ?? 0, 100),
-    ...v.artists.flatMap((a) => [
-      a.playedCount / 5,
-      scale(a.currentValue, 100),
-      scale(self.hand.filter((c) => c.artistId === a.id).length, 8),
-    ]),
-  ];
-  const features = (input.actions as readonly ArtAction[]).map((a) => {
-    const cards =
-      'cardId' in a
-        ? self.hand.filter((c) => c.id === a.cardId)
-        : (v.auction?.cards ?? []);
-    const charge =
-      'amount' in a
-        ? a.amount
-        : a.type === 'buy'
-          ? (v.auction?.fixedPrice ?? 0)
-          : 0;
-    return [
-      ...hot(
-        [
-          'offer',
-          'add-double',
-          'bid',
-          'sealed-bid',
-          'set-price',
-          'decline-double',
-          'pass',
-          'buy',
-        ],
-        a.type,
-      ),
-      scale(charge, self.cash || 1),
-      scale(charge, 120),
-      cards.length / 2,
-      ...hot(auctionTypes, cards[0]?.auctionKind),
-      ...v.artists.map((x) => cards.filter((c) => c.artistId === x.id).length),
-      scale(
-        cards.reduce(
-          (sum, c) =>
-            sum +
-            (v.artists.find((x) => x.id === c.artistId)?.currentValue ?? 0),
-          0,
-        ),
-        120,
-      ),
-    ];
-  });
-  return { observation, features, ...individual };
 }
 
 // Both variants preserve the distinction between known card values and empty
