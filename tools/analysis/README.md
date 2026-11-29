@@ -89,7 +89,11 @@ python -B tools/analysis/bots/train-rl.py avalon tmp/<任务ID> --campaign 0 --w
 
 现代艺术的 `--art-node offer|price` 可把增量改选限于选画及双重拍卖补牌，或拍卖阶段的定价、竞价和买入。每场记录分阶段改选次数，开发与正式对照继续打完整四轮。
 
+现代艺术也可指定 `--art-node fixed|sealed` 单独训练固定价或密封竞价。使用 `--art-demand --decision-context` 时，估计输入包括公开持牌张数、画家供应量和己方可见的出价；按可能持牌与估价差异计算无人接受价格时的风险。
+
 太阳神的 `--decision-context` 依据公开盘面和剩余竞价顺序估计各候选的中标机会与价值，训练与运行入口共用[竞价预测与推理](../../games/ra/bot/rl-model.ts)。阿瓦隆的 `--vote-likelihood` 从刺客可见的历史投票与提名估计各个可能的梅林目标。`--assassin-fit` 可将刺客与冻结梅林策略组合后以 `--evaluation-precision i8` 独立复验，未涉及的角色继续逐场核对原动作。
+
+冻结候选复验可用 `--candidate-run` 事先指定训练种子序号。其余训练种子仍可作为未见同伴对照，指定种子写入正式计划的来源记录。
 
 ## UNO 校准与配对试点
 

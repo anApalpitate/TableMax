@@ -197,6 +197,11 @@ def evaluate(
     )
     cache = {}
     for r, (training_run, training_stage) in enumerate(fitted):
+        if (
+            getattr(args, "candidate_run", None) is not None
+            and training_run != args.candidate_run
+        ):
+            continue
         for arm in arms:
             blocks = play_blocks(f"dev-{r}-{arm}", 40, 0, args.blocks, r, arm, cache)
             summary.append(

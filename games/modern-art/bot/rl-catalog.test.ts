@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { RandomSource } from '../../../packages/platform-core/src/random';
 import { catalogRlPilots } from '../../../tools/analysis/bots/rl-catalog-adapters';
 import { decisionContext } from '../../../tools/analysis/bots/rl-context';
+import { artDemand } from '../../../tools/analysis/bots/art-demand';
 import { episode, type Policy } from '../../../tools/analysis/bots/rl-rollout';
 import { rules } from '../rules';
 import type { State } from '../rules/state';
@@ -39,6 +40,16 @@ it('bounds sealed bidding around an exact legal anchor without seeing another bi
     const choice = { ...input, actions: picked, view };
     return decisionContext['modern-art'](choice, encode(choice));
   };
+  const demand = (view: typeof input.view) =>
+    artDemand({ ...input, view, actions: picked }, rich(view));
+  const projected = rules.project(changed, {
+    role: 'player',
+    seatId: decision.seatId,
+  });
+  expect(demand(projected)).toEqual(demand(input.view));
+  expect(
+    new Set(demand(input.view).features.map((row) => row.at(-6))).size,
+  ).toBeGreaterThan(1);
   expect(
     rich(rules.project(changed, { role: 'player', seatId: decision.seatId })),
   ).toEqual(rich(input.view));

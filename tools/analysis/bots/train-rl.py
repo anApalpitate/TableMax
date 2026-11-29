@@ -73,6 +73,7 @@ def source_id(game):
         HERE / "rl-catalog-adapters.ts",
         HERE / "rl-context.ts",
         HERE / "avalon-role-evidence.ts",
+        HERE / "art-demand.ts",
         HERE / "rl-catalog-anchors.json",
         HERE / "rl-rollout.ts",
         HERE / "rl-worker.ts",
@@ -108,6 +109,7 @@ class Workers:
         learned_phase=None,
         art_node=None,
         vote_likelihood=False,
+        art_demand=False,
     ):
         self.pool = ThreadPoolExecutor(count)
         self.local = threading.local()
@@ -120,6 +122,7 @@ class Workers:
         self.learned_phase = learned_phase
         self.art_node = art_node
         self.vote_likelihood = vote_likelihood
+        self.art_demand = art_demand
 
     def play(self, req):
         if not hasattr(self.local, "node"):
@@ -148,6 +151,8 @@ class Workers:
             packet = dict(packet, artNode=self.art_node)
         if self.vote_likelihood:
             packet = dict(packet, voteLikelihood=True)
+        if self.art_demand:
+            packet = dict(packet, artDemand=True)
         node.stdin.write(json.dumps(packet, separators=(",", ":")) + "\n")
         node.stdin.flush()
         result = json.loads(node.stdout.readline())
@@ -583,12 +588,14 @@ def main():
     parser.add_argument("--counterfactuals", type=int, choices=range(1, 9))
     parser.add_argument("--decision-context", action="store_true")
     parser.add_argument("--frozen-fit", type=Path)
+    parser.add_argument("--candidate-run", type=int)
     parser.add_argument("--evaluation-precision", choices=["f16", "i8"])
     parser.add_argument("--assassin-fit", type=Path)
     parser.add_argument("--learned-role", choices=["merlin", "assassin"])
     parser.add_argument("--sample-role", action="store_true")
     parser.add_argument("--learned-phase", choices=["team", "vote", "assassinate"])
-    parser.add_argument("--art-node", choices=["offer", "price"])
+    parser.add_argument("--art-node", choices=["offer", "price", "fixed", "sealed"])
+    parser.add_argument("--art-demand", action="store_true")
     parser.add_argument("--vote-likelihood", action="store_true")
     parser.add_argument("--expansion-work", choices=["balanced"])
     parser.add_argument("--attribution-blocks", type=int, default=None)
@@ -632,6 +639,10 @@ def main():
         parser.error("Assassin-only assessment must target the assassination decision")
     if args.sample_role and not args.learned_role:
         parser.error("Role sampling requires an Avalon learned role")
+    if args.candidate_run is not None and (
+        not args.frozen_fit or not 0 <= args.candidate_run < args.runs
+    ):
+        parser.error("Preselected candidate must belong to a frozen fit")
     if args.assassin_fit and not (
         args.frozen_fit
         and args.learned_role == "merlin"
@@ -644,6 +655,8 @@ def main():
         )
     if args.art_node and (args.game != "modern-art" or args.residual_margin is None):
         parser.error("Art node selection requires a Modern Art residual policy")
+    if args.art_demand and not (args.game == "modern-art" and args.decision_context):
+        parser.error("Art demand requires Modern Art decision context")
     if args.vote_likelihood and args.learned_role != "assassin":
         parser.error("Public vote likelihood requires the assassin policy")
     if args.frozen_fit and (args.residual_margin is None or args.counterfactuals):
@@ -678,6 +691,8 @@ def frozen_fit(args):
         prior["campaign"] == args.campaign
         or prior["runs"] < args.runs
         or bool(prior.get("decisionContext")) != args.decision_context
+        or bool(prior.get("artDemand")) != args.art_demand
+        or bool(prior.get("voteLikelihood")) != args.vote_likelihood
         or prior.get("expansionWork") != args.expansion_work
     ):
         raise ValueError(
@@ -756,6 +771,8 @@ def run_campaign(args, folder):
         plan["learnedPhase"] = args.learned_phase
     if args.art_node:
         plan["artNode"] = args.art_node
+    if args.art_demand:
+        plan["artDemand"] = True
     if args.vote_likelihood:
         plan["voteLikelihood"] = True
     if args.expansion_work:
@@ -765,6 +782,8 @@ def run_campaign(args, folder):
     receipt, files = frozen_fit(args)
     if receipt:
         plan["frozenFit"] = receipt
+    if args.candidate_run is not None:
+        plan["selectedTrainingRun"] = args.candidate_run
     role_pairs = None
     if args.assassin_fit:
         report = read(args.assassin_fit / "result.json")
@@ -816,6 +835,7 @@ def run_campaign(args, folder):
         args.learned_phase,
         args.art_node,
         args.vote_likelihood,
+        args.art_demand,
     )
     try:
         if receipt:

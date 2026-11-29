@@ -14,6 +14,7 @@ import { catalogRlPilots, type RlPilot } from './rl-catalog-adapters';
 import { gridChoices, rackChoices } from './rl-adapters';
 import { RandomSource } from '../../../packages/platform-core/src/random';
 import { assassinContext, decisionContext } from './rl-context';
+import { artDemand } from './art-demand';
 import { createFixedWorkExpansionBot } from '../../../games/pokemon-encounters/expansion/bot/evaluation';
 import type { AvalonView } from '../../../games/avalon/types';
 import {
@@ -86,7 +87,8 @@ type Request = {
   learnedRole?: 'merlin' | 'assassin';
   learnedPhase?: 'team' | 'vote' | 'assassinate';
   expansionWork?: 'balanced';
-  artNode?: 'offer' | 'price';
+  artNode?: 'offer' | 'price' | 'fixed' | 'sealed';
+  artDemand?: boolean;
   voteLikelihood?: boolean;
 };
 const balancedExpansionBot = createFixedWorkExpansionBot('balanced');
@@ -136,7 +138,8 @@ export async function episode(req: Request) {
     : rlPilots[req.game];
   if (
     req.artNode &&
-    (req.game !== 'modern-art' || !['offer', 'price'].includes(req.artNode))
+    (req.game !== 'modern-art' ||
+      !['offer', 'price', 'fixed', 'sealed'].includes(req.artNode))
   )
     throw Error('Unsupported Modern Art decision scope');
   const extra = Object.hasOwn(decisionContext, req.game)
@@ -162,6 +165,11 @@ export async function episode(req: Request) {
   const encode = (input: Parameters<BotStrategy['decide']>[0]) => {
     const base = pilot.encode(input);
     const withContext = req.decisionContext ? extra!(input, base) : base;
+    if (req.artDemand) {
+      if (req.game !== 'modern-art')
+        throw Error('Demand projection requires Modern Art');
+      return artDemand(input, withContext);
+    }
     return req.learnedRole === 'assassin'
       ? assassinContext(input, withContext, req.voteLikelihood)
       : withContext;
@@ -237,6 +245,8 @@ export async function episode(req: Request) {
                     ...(req.learnedRole ? [req.learnedRole] : []),
                     ...(req.learnedPhase ? [req.learnedPhase] : []),
                     ...(req.artNode ? [req.artNode] : []),
+                    ...(req.artDemand ? ['art-demand'] : []),
+                    ...(req.voteLikelihood ? ['vote-likelihood'] : []),
                   ]
                 : model,
             ),
@@ -496,9 +506,11 @@ export async function episode(req: Request) {
         ).includes((a as { type: string }).type),
       );
     const artNode = req.artNode
-      ? (input.view as { phase: string }).phase === 'auction'
-        ? 'price'
-        : 'offer'
+      ? req.artNode === 'fixed' || req.artNode === 'sealed'
+        ? (input.view as { auction?: { kind: string } }).auction?.kind
+        : (input.view as { phase: string }).phase === 'auction'
+          ? 'price'
+          : 'offer'
       : undefined;
     if (
       actions.length < 2 ||
