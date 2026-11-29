@@ -198,7 +198,7 @@ it('Manila Mischief saves a counterbid and resumes the same SQLite decision', as
     const view = task.view as ManilaView;
     expect(task.data).toMatchObject({
       difficulty: 'mischief',
-      version: '1.1.0',
+      version: '1.2.0',
     });
     expect(room.view().game?.botDifficulties).toContain('mischief');
     expect(view.players[view.auction.highBidder!]!.revealedShares).toEqual([]);

@@ -7,7 +7,7 @@
 - Agent 源码验收：9 个玩法的 35 个混合席位组合已通过，覆盖入座、合法决策、权限检查和 SQLite 重开恢复。[混合席位源码复验](../../artifacts/maintenance/bot-rise-mixed-source-catalog-20261127/report.json)
 - 学习评分：UNO 绝悟首轮已结案。B 组有界搜索排序命中 94.03%，正式整场胜率较 A 提高 4.28 个百分点。C 组学习修正较 B 低 0.28 个百分点，未达晋级门槛。其余 8 个玩法已完成首批训练与整场对照。太阳神四人赛通过独立确认和 Agent 源码验收，其余 7 个玩法沿用启发式。[首轮独立复算](../../artifacts/maintenance/bot-rise-uno-qualification-08-pending-extension-c-campaign-20261127/acceptance/comparison-audit.json) · [扩展批次](#剩余玩法的决策评分学习)
 - 二轮学习复验：现代艺术达标并通过 Agent 源码验收。其余玩法沿用现行策略。宝可梦扩展的固定工作量结果保留为离线证据。[二轮结果](#第二轮未达标玩法复验)
-- 整场学习：9 个玩法均已接入训练入口。马尼拉四人绝悟的增量 PPO、太阳神四人非公开计分的竞价分支拟合均已通过正式胜率门槛及源码 Worker、模型绑定和存档验证。其余七个玩法继续按原门槛复验。[整场训练、结果与接续](#绝悟整场强化学习)
+- 整场学习：9 个玩法均已接入训练入口。马尼拉四人绝悟的增量 PPO、太阳神四人非公开计分的竞价分支拟合、阿瓦隆六人经典配置的梅林与刺客组合均已通过正式胜率门槛及源码 Worker、模型绑定和存档验证。其余六个玩法继续按原门槛复验。[整场训练、结果与接续](#绝悟整场强化学习)
 - 发行依据：[当前已验收交付](../reference/acceptance.md#当前源码与本地交付)。当前实施证据按源码与实际交付分别记录。
 - 所属范围：游戏SDK、人机运行与验证工具、各游戏策略及必要的配置／展示／恢复适配；规则、计分和秘密边界不因策略升级改变。
 - 签名发行验收：太阳神学习模型与完整安装器 **1.0.9.2** 已通过 Agent 验收，EXE 为 **49,927,090 字节**。本地 `current` 仍指向 1.0.9.1。[本次签名发行验收](#太阳神绝悟签名发行验收)
@@ -578,6 +578,14 @@ Agent 已验证训练授权、UNO 的 B 候选对齐、阿瓦隆保护动作及�
 在已验收的圆盘学习模型上，按公开圆盘、桌面持有物及出价次序模拟后续竞价响应。预测使用均匀随机、浅层估值及详细估值三种响应的混合，候选只可变更本席出价与过牌。开发对照中，两个种子分别比较单动作分支拟合和继续 PPO 的权重。选中的半精度权重来自第二个种子的分支拟合阶段。独立归因 96 个开局提高 **8.07 个胜率百分点**（95% 配对区间 **+4.17 至 +11.98**）。正式首批 256 个新开局、1024 个换座配对，提高 **6.84 个百分点**（97.5% 配对区间 **+3.91 至 +9.67**）。零增量逐场复现旧学习基线，首批通过。[正式结果与阶段选择](../../artifacts/maintenance/bot-rise-rl-ra-qualification-20261130/result.json) · [正式复算](../../artifacts/maintenance/bot-rise-rl-ra-qualification-20261130/audit.json)
 
 正常源码策略入口 **ra-strategy@1.2.0** 可读取原登记格式或新的竞价增量模型；新模型仅适用于四人非公开计分的绝悟。三个开发开局在正常入口逐动作复现。登记、新局绑定、回退、停用后恢复原引用及重新提交在真实 32 MiB Worker 与隔离 SQLite 上通过。模型 9454 字节，登记封装 9944 字节。历史安装包 1.0.9.2 中验收的是上一代圆盘模型，新权重待后续签名发行及完整安装器体积验收。[冻结权重](../../artifacts/maintenance/bot-rise-rl-ra-qualification-20261130/model.json) · [正常入口复现](../../artifacts/maintenance/bot-rise-rl-ra-qualification-20261130/production-parity.json) · [模型绑定和恢复](../../artifacts/maintenance/bot-rise-rl-ra-qualification-20261130/production-binding.json)
+
+### 阿瓦隆双角色正式验收
+
+六人经典配置中，梅林在提名和组队投票时使用授权队伍风险与增量 PPO，刺客在终局从已揭晓提名和投票推断目标，并使用单动作分支拟合权重。两套模型按本席角色选择，均用 8 位量化后的实际权重验收。开发固定 128 个开局，全桌胜率提高 **3.39 个百分点**；独立归因固定 256 个开局，提高 **2.99 个百分点**（95% 配对区间 **+1.89 至 +4.10**）。独立归因下界大于 0，候选进入正式验收。
+
+正式首批 **120 个开局、720 个换座配对**，全桌胜率提高 **3.06 个百分点**（97.5% 配对区间 **+1.25 至 +4.86**），通过 +3 门槛，未启用备用开局。善方提高 **2.92 个百分点**（95% 区间 **+1.04 至 +4.79**），邪方提高 **3.33 个百分点**（**+0.83 至 +6.25**），未见队友组合也通过阵营退步检查。所有保护角色与零增量对照均逐场核对动作链。[正式报告](../../artifacts/maintenance/bot-rise-rl-avalon-qualification-20261130/result.json) · [正式复算](../../artifacts/maintenance/bot-rise-rl-avalon-qualification-20261130/audit.json)
+
+正常源码入口 **avalon-local@1.2.0** 仅给六人 configured 的绝悟启用登记模型，历史 classic、court 的策略仍为 **1.0.0**。模型数据 15,288 字节，登记封装 15,813 字节，符合 16 KiB 模型登记上限。使用同一冻结权重复现了含有利、不利和无改选的对局。梅林提名及刺客终局两个真实 Worker 场景分别完成模型登记、新局绑定、提交、回退、停用后的 SQLite 恢复与重放。已验收范围为源码与隔离配置，签名安装器和发行推广待单独验证。[模型](../../artifacts/maintenance/bot-rise-rl-avalon-qualification-20261130/model.json) · [整场动作复现](../../artifacts/maintenance/bot-rise-rl-avalon-qualification-20261130/production-parity.json) · [梅林恢复](../../artifacts/maintenance/bot-rise-rl-avalon-qualification-20261130/production-binding-team.json) · [刺客恢复](../../artifacts/maintenance/bot-rise-rl-avalon-qualification-20261130/production-binding-assassinate.json)
 
 ### 马尼拉正式强度验收
 

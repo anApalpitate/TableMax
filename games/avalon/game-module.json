@@ -35,7 +35,7 @@
     "rulesVersion": "classic-2012-configured-1",
     "stateVersion": 1,
     "gameVersion": "1.0.0",
-    "strategyVersion": "1.1.0"
+    "strategyVersion": "1.2.0"
   },
   "entries": {
     "rules": "games/avalon/rules/index.ts",
@@ -105,7 +105,7 @@
         "rulesVersion": "classic-2012-configured-1",
         "stateVersion": 1,
         "gameVersion": "1.0.0",
-        "strategyVersion": "1.1.0"
+        "strategyVersion": "1.2.0"
       }
     }
   ],

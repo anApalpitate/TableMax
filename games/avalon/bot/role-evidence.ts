@@ -1,11 +1,6 @@
-import { chooseAction } from '../../../games/avalon/bot';
-import type {
-  Action,
-  AvalonView,
-  ProposalResult,
-  Role,
-} from '../../../games/avalon/types';
-import type { BotDifficulty } from '../../../packages/game-sdk/src/index';
+import { chooseAction } from './reasoning';
+import type { Action, AvalonView, ProposalResult, Role } from '../types';
+import type { BotDifficulty } from '@tablemax/game-sdk';
 
 /** Infer role probabilities from votes already revealed to a six-player assassin.
  * The only private inputs are the assassin's own seat and known accomplice. */

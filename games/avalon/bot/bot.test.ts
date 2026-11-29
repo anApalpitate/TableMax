@@ -263,7 +263,7 @@ describe('Avalon configured Mischief', () => {
 
   it('only exposes Mischief on the current configured rules and leaves old strategies intact', () => {
     expect(botsByVariant.configured).toMatchObject({
-      version: '1.1.0',
+      version: '1.2.0',
       difficulties: ['default', 'doubao', 'juewu', 'mischief'],
     });
     for (const old of [botsByVariant.classic, botsByVariant.court])

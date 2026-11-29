@@ -3,7 +3,7 @@ import { RandomSource } from '../../../packages/platform-core/src/random';
 import { rlPilots } from '../../../tools/analysis/bots/rl-pilots';
 import { episode, type Policy } from '../../../tools/analysis/bots/rl-rollout';
 import { decisionContext } from '../../../tools/analysis/bots/rl-context';
-import { merlinVoteLikelihood } from '../../../tools/analysis/bots/avalon-role-evidence';
+import { merlinVoteLikelihood } from './role-evidence';
 import type { AvalonView } from '../types';
 import { rules, type State } from '../rules';
 

@@ -257,7 +257,7 @@ it('persists a configured Mischief nomination and replays it with a real Worker 
     expect(room.view().game?.botDifficulties).toContain('mischief');
     expect(task.data).toMatchObject({
       difficulty: 'mischief',
-      version: '1.1.0',
+      version: '1.2.0',
     });
     const view = task.view as AvalonView;
     expect(view.questNumber).toBe(4);

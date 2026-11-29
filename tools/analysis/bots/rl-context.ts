@@ -1,9 +1,6 @@
 import type { BotStrategy } from '../../../packages/game-sdk/src/index';
-import type {
-  Action as AvalonAction,
-  AvalonView,
-} from '../../../games/avalon/types';
-import { cleanProbability, hypotheses } from '../../../games/avalon/bot';
+import { avalonDecisionContext } from '../../../games/avalon/bot/rl-model';
+export { assassinContext } from '../../../games/avalon/bot/rl-model';
 import type {
   Action as ArtAction,
   ModernArtView,
@@ -16,7 +13,6 @@ import {
   onceAuctionEncoder,
 } from '../../../games/modern-art/bot/learning';
 import type { RlPilot } from './rl-catalog-adapters';
-import { merlinVoteLikelihood } from './avalon-role-evidence';
 import { raAuctionContext } from '../../../games/ra/bot/rl-model';
 export { raAuctionContext } from '../../../games/ra/bot/rl-model';
 import { observe as observeUno } from '../../../games/uno/bot';
@@ -40,63 +36,6 @@ type Input = Parameters<BotStrategy['decide']>[0];
 type Encoded = ReturnType<RlPilot['encode']>;
 const scale = (n: number, limit: number) =>
   Math.max(-1, Math.min(1, n / limit));
-
-function avalon(input: Input, base: Encoded) {
-  const view = input.view as AvalonView,
-    own = view.self!;
-  const beliefs = hypotheses(view, 'juewu');
-  const threshold = view.questFailThresholds[view.questNumber - 1]!;
-  const sign = own.alignment === 'good' ? 1 : -1;
-  const clean = (team: string[]) => cleanProbability(team, beliefs, threshold);
-  const rotation = view.seatOrder.indexOf(own.seatId);
-  const seats = view.seatOrder.map(
-    (_, i) => view.seatOrder[(i + rotation) % view.seatOrder.length]!,
-  );
-  const currentRisk = view.team.length ? 1 - clean(view.team) : 0;
-  const observation = [
-    ...base.observation,
-    currentRisk,
-    threshold / 3,
-    Number(view.rejectedTeams === 4),
-    Number(view.successCount === 2),
-    Number(view.failCount === 2),
-    ...seats.flatMap((seat) => [
-      beliefs.reduce(
-        (total, h) => total + (h.evil.includes(seat) ? h.weight : 0),
-        0,
-      ),
-      scale(
-        view.history.filter((p) => p.leader === seat && p.approved).length,
-        5,
-      ),
-    ]),
-  ];
-  const features = (input.actions as readonly AvalonAction[]).map(
-    (action, i) => {
-      const team = action.type === 'propose-team' ? action.team : view.team;
-      const decision =
-        action.type === 'propose-team' || action.type === 'vote-team';
-      const reject = action.type === 'vote-team' && action.vote === 'reject';
-      const risk = team.length ? 1 - clean(team) : 0;
-      const continuity = view.quests
-        .filter((q) => q.succeeded)
-        .reduce(
-          (n, q) => n + q.team.filter((seat) => team.includes(seat)).length,
-          0,
-        );
-      return [
-        ...base.features[i]!,
-        risk,
-        sign * (0.5 - risk),
-        Number(team.includes(own.seatId)),
-        scale(continuity, 12),
-        decision ? (reject ? -1 : 1) * sign * (0.5 - risk) : 0,
-        reject && view.rejectedTeams === 4 ? -sign : 0,
-      ];
-    },
-  );
-  return { ...base, observation, features };
-}
 
 function art(input: Input, base: Encoded) {
   const view = input.view as ModernArtView,
@@ -158,68 +97,6 @@ function art(input: Input, base: Encoded) {
     ];
   });
   return { ...base, observation, features };
-}
-
-/** An assassin can compare past public proposals with the evil seats they know. */
-export function assassinContext(
-  input: Input,
-  base: Encoded,
-  voteLikelihood = false,
-): Encoded {
-  const view = input.view as AvalonView;
-  const self = view.self!;
-  const evil = new Set([self.seatId, ...self.knowledge.evilSeats]);
-  const early = view.history.filter((p) => p.proposalNumber < 5);
-  const probabilities = voteLikelihood
-    ? merlinVoteLikelihood(view, input.signal)
-    : undefined;
-  const tainted = (team: readonly string[]) =>
-    team.some((seat) => evil.has(seat));
-  const dirty = early.filter((p) => tainted(p.team));
-  const clean = early.filter((p) => !tainted(p.team));
-  const features = (input.actions as readonly AvalonAction[]).map(
-    (action, i) => {
-      if (action.type !== 'assassinate' || self.role !== 'assassin')
-        return [
-          ...base.features[i]!,
-          ...Array(voteLikelihood ? 12 : 10).fill(0),
-        ];
-      const seat = action.target;
-      const leads = early.filter((p) => p.leader === seat);
-      const informedRejects = dirty.filter(
-        (p) => p.votes[seat] === 'reject',
-      ).length;
-      const informedApprovals = clean.filter(
-        (p) => p.votes[seat] === 'approve',
-      ).length;
-      return [
-        ...base.features[i]!,
-        Number(evil.has(seat)),
-        scale(informedRejects, 12),
-        scale(informedApprovals, 12),
-        informedRejects / Math.max(1, dirty.length),
-        informedApprovals / Math.max(1, clean.length),
-        scale(leads.length, 6),
-        scale(leads.filter((p) => tainted(p.team)).length, 6),
-        scale(leads.filter((p) => !p.team.includes(seat)).length, 6),
-        scale(
-          early.filter(
-            (p) => p.team.includes(seat) && p.votes[seat] === 'reject',
-          ).length,
-          6,
-        ),
-        scale(early.length - informedRejects - informedApprovals, 12),
-        ...(probabilities
-          ? [
-              probabilities.get(seat) ?? 0,
-              (probabilities.get(seat) ?? 0) -
-                Math.max(0, ...probabilities.values()),
-            ]
-          : []),
-      ];
-    },
-  );
-  return { ...base, features };
 }
 
 function grid(input: Input, base: Encoded) {
@@ -294,7 +171,7 @@ function grid(input: Input, base: Encoded) {
 // identities and pending hidden choices are never inputs.
 
 export const decisionContext = {
-  avalon,
+  avalon: avalonDecisionContext,
   ra: raAuctionContext,
   'modern-art': art,
   'power-grid': grid,

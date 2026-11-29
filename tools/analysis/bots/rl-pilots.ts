@@ -11,11 +11,7 @@ import {
 } from '../../../games/uno/types';
 import type { Memory } from '../../../games/uno/bot';
 import { bot as avalonBot, rules as avalonRules } from '../../../games/avalon';
-import {
-  ROLES,
-  type Action as AvalonAction,
-  type AvalonView,
-} from '../../../games/avalon/types';
+import { avalonEncode } from '../../../games/avalon/bot/rl-model';
 import { catalogRlPilots, type RlPilot } from './rl-catalog-adapters';
 import { extraRlPilots } from './rl-adapters';
 
@@ -90,86 +86,6 @@ function uno(input: Input) {
   return { observation, features, role: 'individual', faction: 'individual' };
 }
 
-function avalon(input: Input) {
-  const view = input.view as AvalonView;
-  const self = view.self!;
-  if (self.seatId !== input.decision.seatId)
-    throw Error('Avalon seat mismatch');
-  const rotation = view.seatOrder.indexOf(self.seatId);
-  const seats = view.seatOrder.map(
-    (_, i) => view.seatOrder[(i + rotation) % view.seatOrder.length]!,
-  );
-  // Sealed submissions, submission order and the latest event never enter either head.
-  const observation = [
-    ...hot(ROLES, self.role),
-    Number(self.alignment === 'evil'),
-    view.questNumber / 5,
-    view.rejectedTeams / 5,
-    view.successCount / 3,
-    view.failCount / 3,
-    ...hot(
-      ['team', 'vote', 'quest', 'assassinate', 'discussion', 'reveal'],
-      view.phase,
-    ),
-    ...seats.flatMap((id) => [
-      Number(id === view.leader),
-      Number(view.team.includes(id)),
-      Number(self.knowledge.evilSeats.includes(id)),
-      Number(self.knowledge.merlinCandidates.includes(id)),
-      count(
-        view.quests.filter((q) => q.team.includes(id) && !q.succeeded).length,
-        3,
-      ),
-      count(
-        view.quests.filter((q) => q.team.includes(id) && q.succeeded).length,
-        3,
-      ),
-      count(view.history.filter((p) => p.votes[id] === 'reject').length, 12),
-    ]),
-  ];
-  const features = (input.actions as AvalonAction[]).map((a) => {
-    const team =
-      a.type === 'propose-team'
-        ? a.team
-        : 'target' in a
-          ? [a.target]
-          : view.team;
-    return [
-      ...hot(
-        [
-          'acknowledge',
-          'finish-discussion',
-          'skip-discussion',
-          'propose-team',
-          'vote-team',
-          'quest-card',
-          'assassinate',
-        ],
-        a.type,
-      ),
-      Number(a.type === 'vote-team' && a.vote === 'approve'),
-      Number(a.type === 'quest-card' && a.card === 'fail'),
-      ...seats.map((id) => Number(team.includes(id))),
-      count(
-        team.filter((id) => self.knowledge.evilSeats.includes(id)).length,
-        3,
-      ),
-      count(
-        team.filter((id) => self.knowledge.merlinCandidates.includes(id))
-          .length,
-        2,
-      ),
-      count(
-        view.quests.filter(
-          (q) => !q.succeeded && q.team.every((id) => team.includes(id)),
-        ).length,
-        3,
-      ),
-    ];
-  });
-  return { observation, features, role: self.role, faction: self.alignment };
-}
-
 export const rlPilots = {
   ...catalogRlPilots,
   ...extraRlPilots,
@@ -185,7 +101,7 @@ export const rlPilots = {
     bot: avalonBot,
     seats: 6,
     setup: undefined,
-    encode: avalon,
+    encode: avalonEncode,
   },
 } satisfies Record<string, RlPilot>;
 export type RlGame = keyof typeof rlPilots;

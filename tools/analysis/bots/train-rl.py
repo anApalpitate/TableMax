@@ -72,7 +72,6 @@ def source_id(game):
         HERE / "rl-adapters.ts",
         HERE / "rl-catalog-adapters.ts",
         HERE / "rl-context.ts",
-        HERE / "avalon-role-evidence.ts",
         HERE / "art-demand.ts",
         HERE / "rl-catalog-anchors.json",
         HERE / "rl-rollout.ts",
