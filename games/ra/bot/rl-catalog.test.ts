@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { RandomSource } from '../../../packages/platform-core/src/random';
 import { catalogRlPilots } from '../../../tools/analysis/bots/rl-catalog-adapters';
 import { rules } from '../rules';
+import { tile } from '../rules/data';
 import { episode, type Policy } from '../../../tools/analysis/bots/rl-rollout';
 
 it('learns bid and pass without changing the reference draw / invoke choice', () => {
@@ -40,6 +41,21 @@ it('learns bid and pass without changing the reference draw / invoke choice', ()
   expect(catalogRlPilots.ra.shortlist(auctionInput, bid)).toEqual(
     auctionInput.actions.filter((a) => a.type === 'bid' || a.type === 'pass'),
   );
+  const withHeld = structuredClone(auctionInput.view);
+  withHeld.players.find((p) => p.seat === auctionInput.decision.seatId)!.held =
+    [tile('art-1'), tile('writing-1')];
+  const encodeLot = (id: string) =>
+    catalogRlPilots.ra.encode({
+      ...auctionInput,
+      view: {
+        ...withHeld,
+        lot: withHeld.lot.map((_, i) => (i === 0 ? tile(id) : null)),
+      },
+    });
+  const repeated = encodeLot('art-2');
+  const set = encodeLot('religion-1');
+  expect(repeated.observation).toEqual(set.observation);
+  expect(repeated.features).not.toEqual(set.features);
 });
 
 it('preserves the whole reference action trace with an exact imitation anchor', async () => {

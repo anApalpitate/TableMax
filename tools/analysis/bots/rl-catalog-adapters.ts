@@ -15,6 +15,11 @@ import type {
 } from '../../../games/manila/rules/view';
 import { bot as raBot, rules as raRules } from '../../../games/ra';
 import type { Action as RaAction, RaView } from '../../../games/ra/rules';
+import { evaluateRa } from '../../../games/ra/bot/valuation';
+import {
+  auctionDiskEncoder,
+  encodeAuctionDisk,
+} from '../../../games/ra/bot/learning';
 import { botsByVariant as pokemonBots } from '../../../games/pokemon-encounters/bot';
 import {
   rulesByVariant as pokemonRules,
@@ -222,6 +227,13 @@ function raEncode(input: Input) {
   const v = input.view as RaView,
     self = v.players.find((p) => p.seat === input.decision.seatId)!;
   if (!self.private) throw Error('Ra seat mismatch');
+  const value = v.auction
+    ? evaluateRa(v, self, 'juewu', input.signal)
+    : undefined;
+  const alreadyActed = new Set(v.auction?.bids.map((bid) => bid.seat));
+  const later = v.players.filter(
+    (p) => p.seat !== self.seat && !alreadyActed.has(p.seat),
+  );
   const kinds = [
     'god',
     'gold',
@@ -242,6 +254,12 @@ function raEncode(input: Input) {
       scale(v.lot.filter((t) => t?.kind === kind).length, 8),
     ]),
     ...Array.from({ length: 4 }, (_, i) => scale(self.disks[i] ?? 0, 16)),
+    scale(
+      Math.max(0, ...(v.auction?.bids.map((bid) => bid.disk ?? 0) ?? [])),
+      16,
+    ),
+    Number(v.auction?.caller === self.seat),
+    scale(later.filter((p) => p.disks.length > 0).length, 3),
   ];
   const features = (input.actions as readonly RaAction[]).map((a) => {
     const selected = a.type === 'spendGod' ? v.lot[a.slot] : undefined;
@@ -259,6 +277,15 @@ function raEncode(input: Input) {
       ...kinds.map(
         (kind) => discarded.filter((t) => t.kind === kind).length / 2,
       ),
+      scale(value?.(a) ?? 0, 20),
+      ...(encodeAuctionDisk(v, a, self.seat) ??
+        Array(auctionDiskEncoder.width).fill(0)),
+      a.type === 'bid'
+        ? scale(
+            later.filter((p) => p.disks.some((disk) => disk > a.disk)).length,
+            3,
+          )
+        : 0,
     ];
   });
   return { observation, features, ...individual };
