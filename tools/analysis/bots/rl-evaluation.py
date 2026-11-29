@@ -44,7 +44,7 @@ def interval(blocks, field, faction=None):
     )
 
 
-def evaluate(args, workers, folder, seed_for, save, read):
+def evaluate(args, workers, folder, seed_for, save, read, policy_transform=None):
     seats = args.seats
     margin = getattr(args, "residual_margin", None)
     compare_fork_stage = bool(
@@ -59,6 +59,11 @@ def evaluate(args, workers, folder, seed_for, save, read):
         [read(folder / f"seed-{run}-stage-{i}.json")["policy"] for i in (0, stage)]
         for run, stage in fitted
     ]
+    if policy_transform is not None:
+        policies = [
+            [policy_transform(weights) for weights in pair] for pair in policies
+        ]
+        save(folder / "evaluation-weights.json", policies)
 
     def digest(obj):
         return hashlib.sha256(json.dumps(obj, sort_keys=True).encode()).hexdigest()
@@ -128,6 +133,13 @@ def evaluate(args, workers, folder, seed_for, save, read):
                     or bc["won"] != base[j]["won"]
                 ):
                     raise ValueError("Zero correction changed the reference trajectory")
+                permitted_role = getattr(args, "learned_role", None)
+                if (
+                    permitted_role
+                    and rl["role"] != permitted_role
+                    and rl["actionTrace"] != base[j]["actionTrace"]
+                ):
+                    raise ValueError("Role-scoped policy changed a protected seat")
                 records.append(
                     dict(
                         baseline=base[j]["won"],

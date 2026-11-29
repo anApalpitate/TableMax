@@ -74,6 +74,7 @@ type Request = {
   residualMargin?: number;
   branchSamples?: number;
   decisionContext?: boolean;
+  learnedRole?: 'merlin';
 };
 export async function episode(req: Request) {
   const budget = req.branchSamples ?? 0;
@@ -122,6 +123,13 @@ export async function episode(req: Request) {
           : undefined;
   if (req.decisionContext && !extra)
     throw Error('Unsupported decision context');
+  if (
+    req.learnedRole &&
+    (req.game !== 'avalon' ||
+      req.learnedRole !== 'merlin' ||
+      req.profile !== 'tuned')
+  )
+    throw Error('Unsupported role-scoped correction');
   const encode = (input: Parameters<BotStrategy['decide']>[0]) => {
     const base = pilot.encode(input);
     return req.decisionContext ? extra!(input, base) : base;
@@ -175,6 +183,7 @@ export async function episode(req: Request) {
                     model,
                     focus ? req.anchor : req.opponentAnchor,
                     req.residualMargin,
+                    ...(req.learnedRole ? [req.learnedRole] : []),
                   ]
                 : model,
             ),
@@ -393,7 +402,12 @@ export async function episode(req: Request) {
       input.actions.some((a) =>
         ['quest-card', 'assassinate'].includes((a as { type: string }).type),
       );
-    if (actions.length < 2 || protectedEvil || (aligned && !search))
+    if (
+      actions.length < 2 ||
+      protectedEvil ||
+      (aligned && !search) ||
+      (req.learnedRole && encoded.role !== req.learnedRole)
+    )
       return reference;
     const ref = actions.findIndex((a) =>
       isDeepStrictEqual(a, reference.action),

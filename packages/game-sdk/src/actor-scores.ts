@@ -1,11 +1,12 @@
 import type { JsonValue } from './index';
 
-/** A compact, data-only actor. Arrays contain little-endian row-major float32s. */
+/** A compact, data-only actor. Arrays contain little-endian row-major weights. */
 export type ActorWeights = {
   schema: 1;
   obs: number;
   act: number;
   hidden: number;
+  precision?: 'f16';
   state: string;
   action: string;
   bias: string;
@@ -13,24 +14,40 @@ export type ActorWeights = {
 };
 
 export function policyScores(model: ActorWeights) {
+  const stride = model.precision === 'f16' ? 2 : 4;
+  function half(bits: number) {
+    const exponent = (bits >> 10) & 31;
+    const fraction = bits & 1023;
+    const sign = bits & 0x8000 ? -1 : 1;
+    if (exponent === 31) return NaN;
+    return (
+      sign *
+      (exponent === 0
+        ? fraction * 2 ** -24
+        : (1024 + fraction) * 2 ** (exponent - 25))
+    );
+  }
   function unpack(encoded: string, size: number) {
     if (
       typeof encoded !== 'string' ||
-      encoded.length > Math.ceil((size * 4) / 3) * 4
+      encoded.length > Math.ceil((size * stride) / 3) * 4
     )
       throw Error('Bad policy dimensions');
     const binary = atob(encoded);
-    if (binary.length !== size * 4) throw Error('Bad policy dimensions');
+    if (binary.length !== size * stride) throw Error('Bad policy dimensions');
     const bytes = Uint8Array.from(binary, (byte) => byte.charCodeAt(0));
     const view = new DataView(bytes.buffer);
     const data = Float32Array.from({ length: size }, (_, i) =>
-      view.getFloat32(i * 4, true),
+      stride === 4
+        ? view.getFloat32(i * 4, true)
+        : half(view.getUint16(i * 2, true)),
     );
     if (!data.every(Number.isFinite)) throw Error('Nonfinite policy');
     return data;
   }
   if (
     model.schema !== 1 ||
+    (model.precision !== undefined && model.precision !== 'f16') ||
     ![model.obs, model.act, model.hidden].every(
       (count) => Number.isInteger(count) && count > 0 && count <= 256,
     )

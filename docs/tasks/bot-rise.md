@@ -7,7 +7,7 @@
 - Agent 源码验收：9 个玩法的 35 个混合席位组合已通过，覆盖入座、合法决策、权限检查和 SQLite 重开恢复。[混合席位源码复验](../../artifacts/maintenance/bot-rise-mixed-source-catalog-20261127/report.json)
 - 学习评分：UNO 绝悟首轮已结案。B 组有界搜索排序命中 94.03%，正式整场胜率较 A 提高 4.28 个百分点。C 组学习修正较 B 低 0.28 个百分点，未达晋级门槛。其余 8 个玩法已完成首批训练与整场对照。太阳神四人赛通过独立确认和 Agent 源码验收，其余 7 个玩法沿用启发式。[首轮独立复算](../../artifacts/maintenance/bot-rise-uno-qualification-08-pending-extension-c-campaign-20261127/acceptance/comparison-audit.json) · [扩展批次](#剩余玩法的决策评分学习)
 - 二轮学习复验：现代艺术达标并通过 Agent 源码验收。其余玩法沿用现行策略。宝可梦扩展的固定工作量结果保留为离线证据。[二轮结果](#第二轮未达标玩法复验)
-- 整场强化学习：9 个玩法均已接入离线训练入口。马尼拉已通过独立归因并启动正式胜率验收，隔离源码的 Worker 与存档验证通过。暂无候选通过正式胜率验收。[整场训练、结果与接续](#绝悟整场强化学习)
+- 整场强化学习：9 个玩法均已接入离线训练入口。马尼拉四人绝悟候选已达到正式胜率门槛并通过源码 Worker、模型绑定和存档验证。其他玩法仍待复验或继续训练。[整场训练、结果与接续](#绝悟整场强化学习)
 - 发行依据：[当前已验收交付](../reference/acceptance.md#当前源码与本地交付)。当前实施证据按源码与实际交付分别记录。
 - 所属范围：游戏SDK、人机运行与验证工具、各游戏策略及必要的配置／展示／恢复适配；规则、计分和秘密边界不因策略升级改变。
 - 签名发行验收：太阳神学习模型与完整安装器 **1.0.9.2** 已通过 Agent 验收，EXE 为 **49,927,090 字节**。本地 `current` 仍指向 1.0.9.1。[本次签名发行验收](#太阳神绝悟签名发行验收)
@@ -553,13 +553,19 @@ Agent 已验证训练授权、UNO 的 B 候选对齐、阿瓦隆保护动作及�
 
 扩展训练开局编号的分区，保留两套马尼拉正式计划的原种子。已复算 15,600 个新旧分区的完整范围，训练、开发、独立归因与正式开局保持隔离。[种子分区核验](../../artifacts/maintenance/bot-rise-rl-context-20261129/seed-audit.json)
 
+阿瓦隆带队伍风险的候选在开发集提高 **4.17 个百分点**，96 个独立开局提高 **1.39**（95% 配对区间 **−1.22 至 +3.99**）。逐角色复算中，梅林 96 场净增 23 胜，其余角色合计净减 15 胜。该结果只用于选下一批做法。冻结同批权重并仅在梅林席启用后，独立归因提高 **3.13 个百分点**，正式首批提高 **2.95**，扩至上限 144 个开局后提高 **2.55**（97.5% 区间 **+1.04 至 +4.05**），低于整场 +3 门槛。144 个开局的非梅林席逐场复现现行策略。后续按梅林决策训练，继续完整换座和分阵营验收，直接评估拟部署的半精度权重。原候选模拟封装从 27,440 字节缩至 14,164 字节，低于现行 16 KiB 上限。[逐角色诊断](../../artifacts/maintenance/bot-rise-rl-context-20261129/avalon-role-diagnostic.json) · [梅林正式对照](../../artifacts/maintenance/bot-rise-rl-context-20261129/merlin/avalon/result.json) · [体积核验](../../artifacts/maintenance/bot-rise-rl-context-20261129/avalon-precision-size-audit.json) · [精度和策略定向测试](../../artifacts/maintenance/test-history/runs/df56040f-85fb-494b-95aa-e21ffcd49f90/results.json)
+
+新训练的梅林半精度候选开发提高 **2.08**，144 个独立开局提高 **0.69 个百分点**（95% 区间 **−0.35 至 +1.74**），邪方保持持平。另用更早的冻结权重、较低改选门槛和新开局复验半精度版本。现代艺术加局面特征后开发提高 **4.17**，独立归因提高 **0.78 个百分点**（95% 区间 **−5.47 至 +7.03**），未达晋级门槛。[两批结束结果复算](../../artifacts/maintenance/bot-rise-rl-context-20261129/precision-and-art-audit.json)
+
 ### 马尼拉正式强度验收
 
-冻结的四人绝悟增量候选在 24 个开发开局提高 **36.46 个胜率百分点**。在 64 个独立归因开局提高 **32.42 个百分点**（95% 配对区间 **+25.00 至 +39.45**）。零增量对照逐场复现现行策略。正式计划锁定首批 **1144** 个开局种子块、最多 **1716** 个，沿用两次查看的 97.5% 配对区间和整场 +3 个百分点门槛。当前正式批次仍在进行。[归因复算与冻结计划](../../artifacts/maintenance/bot-rise-rl-branches-20261129/manila-formal-entry.json)
+冻结的四人绝悟增量候选在 24 个开发开局提高 **36.46 个胜率百分点**。在 64 个独立归因开局提高 **32.42 个百分点**（95% 配对区间 **+25.00 至 +39.45**）。零增量对照逐场复现现行策略。正式计划锁定首批 **1144** 个开局种子块、最多 **1716** 个，沿用两次查看的 97.5% 配对区间和整场 +3 个百分点门槛。首批正式完成 **4576 个换座配对**，整场胜率提高 **33.37 个百分点**（97.5% 配对区间 **+31.34 至 +35.42**），通过原门槛，未使用备用开局。[归因与冻结计划](../../artifacts/maintenance/bot-rise-rl-branches-20261129/manila-formal-entry.json) · [正式报告](../../artifacts/maintenance/bot-rise-rl-qualification-20261129/manila-residual/result.json) · [正式复算](../../artifacts/maintenance/bot-rise-rl-qualification-20261129/manila-residual/audit.json)
 
 同一冻结权重已在隔离源码环境通过真实 Worker、模型登记、新局绑定、回退、停用后的 SQLite 读档和动作重放。开发样本中的胜、负、胜负相同三个开局均逐动作复现。模型数据 13,604 字节，含绑定与验收摘要的封装 14,116 字节。出货前仍需正式强度结论及对应发行验收，现行版本未登记该候选。[同权重整场复现](../../artifacts/maintenance/bot-rise-rl-branches-20261129/manila-trial-parity.json) · [隔离绑定与恢复](../../artifacts/maintenance/bot-rise-rl-branches-20261129/manila-trial-binding.json)
 
-第二套候选先做单动作分支拟合再用 PPO。它在开发开局提高 **11.46 个百分点**，在另外 64 个独立归因开局提高 **13.67 个百分点**（95% 配对区间 **+4.30 至 +23.05**）。正式首批分别冻结为 **896** 个开局，最多 **1344** 个。第二套冻结权重也通过隔离 Worker、绑定与恢复以及三个开发开局的逐动作复现。两套计划使用各自独立的正式种子分区，均待完整查看点判定。[第二套冻结计划](../../artifacts/maintenance/bot-rise-rl-branches-20261129/manila-branch-formal-entry.json) · [第二套整场复现](../../artifacts/maintenance/bot-rise-rl-branches-20261129/manila-branch-trial-parity.json) · [第二套隔离绑定](../../artifacts/maintenance/bot-rise-rl-branches-20261129/manila-branch-trial-binding.json)
+第二套候选先做单动作分支拟合再用 PPO。它在开发开局提高 **11.46 个百分点**，在另外 64 个独立归因开局提高 **13.67 个百分点**（95% 配对区间 **+4.30 至 +23.05**）。首批正式 **896** 个开局、**3584** 个换座配对，提高 **8.12 个百分点**（97.5% 配对区间 **+5.55 至 +10.71**），通过原门槛，未使用备用开局。第二套冻结权重也通过隔离 Worker、绑定与恢复以及三个开发开局的逐动作复现。两套计划使用各自独立的正式种子分区。另冻结 64 个共同新开局直接比较两套过线权重，按四座轮换。[第二套冻结计划](../../artifacts/maintenance/bot-rise-rl-branches-20261129/manila-branch-formal-entry.json) · [第二套正式复算](../../artifacts/maintenance/bot-rise-rl-qualification-20261129/manila-branches/audit.json) · [第二套隔离绑定](../../artifacts/maintenance/bot-rise-rl-branches-20261129/manila-branch-trial-binding.json)
+
+第一套过线权重已接入马尼拉正常策略入口 **1.2.0**，适用四人绝悟新局。用该入口在隔离源码环境复验了整场动作摘要、真实 Worker 登记、新局绑定、回退、停用后的 SQLite 读档与重放。模型文件 13,604 字节，封装 14,101 字节。当前签名发行未登记新模型，新整包的 50 MB 验收待发行阶段。[正式模型](../../artifacts/maintenance/bot-rise-rl-qualification-20261129/manila-residual/model.json) · [正常入口动作复现](../../artifacts/maintenance/bot-rise-rl-qualification-20261129/manila-residual/production-parity.json) · [正常入口绑定与恢复](../../artifacts/maintenance/bot-rise-rl-qualification-20261129/manila-residual/production-binding.json)
 
 ## 自学习决策智能体
 

@@ -126,11 +126,14 @@ function readModel(input: unknown): Model {
   return m;
 }
 
-/** Trial registration remains isolated until whole-match acceptance is complete. */
-export function createManilaResidualTrial(incumbent: BotStrategy): BotStrategy {
+/** The learned correction is bound to four-player Juewu at match creation. */
+export function createManilaResidualStrategy(
+  incumbent: BotStrategy,
+  version: string,
+): BotStrategy {
   return {
     ...incumbent,
-    version: incumbent.version + '/residual-trial',
+    version,
     model: {
       difficulties: ['juewu'],
       supportsMatch: (seatCount) => seatCount === 4,
@@ -141,9 +144,9 @@ export function createManilaResidualTrial(incumbent: BotStrategy): BotStrategy {
         return m as unknown as JsonValue;
       },
     },
-    async decide(input) {
+    async decide({ model, ...input }) {
       const reference = await incumbent.decide(input);
-      if (input.model === undefined) return reference;
+      if (model === undefined) return reference;
       if (
         input.difficulty !== 'juewu' ||
         (input.view as ManilaView).seatOrder.length !== 4
@@ -156,7 +159,7 @@ export function createManilaResidualTrial(incumbent: BotStrategy): BotStrategy {
         (a) => JSON.stringify(a) === JSON.stringify(reference.action),
       );
       if (ref < 0) throw Error('Reference action outside training candidates');
-      const m = readModel(input.model);
+      const m = readModel(model);
       const { observation, features } = manilaEncode({ ...input, actions });
       const anchor = policyScores(m.anchor)(observation, features);
       const scores = policyScores(m.actor)(observation, features).map(

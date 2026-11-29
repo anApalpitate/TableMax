@@ -12,6 +12,7 @@ import hashlib
 import json
 from pathlib import Path
 import subprocess
+import struct
 import sys
 import threading
 import time
@@ -95,13 +96,16 @@ def source_id(game):
 
 
 class Workers:
-    def __init__(self, count, profile, greedy=False, decision_context=False):
+    def __init__(
+        self, count, profile, greedy=False, decision_context=False, learned_role=None
+    ):
         self.pool = ThreadPoolExecutor(count)
         self.local = threading.local()
         self.processes = []
         self.profile = profile
         self.greedy = greedy
         self.decision_context = decision_context
+        self.learned_role = learned_role
 
     def play(self, req):
         if not hasattr(self.local, "node"):
@@ -120,6 +124,8 @@ class Workers:
             packet = dict(packet, greedy=True)
         if self.decision_context:
             packet = dict(packet, decisionContext=True)
+        if self.learned_role:
+            packet = dict(packet, learnedRole=self.learned_role)
         node.stdin.write(json.dumps(packet, separators=(",", ":")) + "\n")
         node.stdin.flush()
         result = json.loads(node.stdout.readline())
@@ -554,6 +560,9 @@ def main():
     parser.add_argument("--residual-margin", type=float)
     parser.add_argument("--counterfactuals", type=int, choices=range(1, 9))
     parser.add_argument("--decision-context", action="store_true")
+    parser.add_argument("--frozen-fit", type=Path)
+    parser.add_argument("--evaluation-precision", choices=["f16"])
+    parser.add_argument("--learned-role", choices=["merlin"])
     parser.add_argument("--attribution-blocks", type=int, default=None)
     args = parser.parse_args()
     if args.decisions < 2 or args.workers < 1 or args.blocks < 8 or args.blocks % 4:
@@ -583,6 +592,14 @@ def main():
         parser.error(
             "Decision context is available for Avalon, Modern Art and Power Grid"
         )
+    if args.learned_role and not (
+        args.game == "avalon" and args.tuned and args.residual_margin is not None
+    ):
+        parser.error("Learned role selection requires Avalon tuned residual evaluation")
+    if args.frozen_fit and (args.residual_margin is None or args.counterfactuals):
+        parser.error(
+            "Frozen fit evaluation requires a residual anchor and final-stage weights"
+        )
     if args.attribution_blocks < 8 or args.attribution_blocks % 4:
         parser.error("Attribution requires 8+ blocks in multiples of four")
     args.seats = GAMES[args.game]
@@ -590,6 +607,55 @@ def main():
     folder.mkdir(parents=True, exist_ok=True)
     with campaign_lock(folder):
         run_campaign(args, folder)
+
+
+def frozen_fit(args):
+    if not args.frozen_fit:
+        return None, {}
+    origin = args.frozen_fit.resolve()
+    plan_file = origin / "plan.json"
+    prior = read(plan_file)
+    expected = dict(
+        game=args.game,
+        decisions=args.decisions,
+        updates=args.updates,
+        tuned=args.tuned,
+        teacherPrior=args.teacher_prior,
+    )
+    if any(prior[k] != value for k, value in expected.items()) or (
+        prior["campaign"] == args.campaign
+        or prior["runs"] < args.runs
+        or bool(prior.get("decisionContext")) != args.decision_context
+    ):
+        raise ValueError(
+            "Frozen fit has incompatible training inputs or reused opening partition"
+        )
+    files = {
+        name: (origin / name).read_bytes()
+        for name in (
+            f"seed-{run}-stage-{stage}.json"
+            for run in range(args.runs)
+            for stage in (0, args.updates)
+        )
+    }
+    receipt = dict(
+        source=hashlib.sha256(plan_file.read_bytes()).hexdigest(),
+        files={name: hashlib.sha256(data).hexdigest() for name, data in files.items()},
+    )
+    return receipt, files
+
+
+def compact_actor(weights):
+    if weights.get("precision") is not None:
+        raise ValueError("Expected float32 original weights")
+    result = dict(weights, precision="f16")
+    for field in ("state", "action", "bias", "output"):
+        binary = base64.b64decode(weights[field], validate=True)
+        values = (x for (x,) in struct.iter_unpack("<f", binary))
+        result[field] = base64.b64encode(
+            b"".join(struct.pack("<e", x) for x in values)
+        ).decode("ascii")
+    return result
 
 
 def run_campaign(args, folder):
@@ -621,15 +687,34 @@ def run_campaign(args, folder):
         plan["counterfactuals"] = args.counterfactuals
     if args.decision_context:
         plan["decisionContext"] = True
+    if args.learned_role:
+        plan["learnedRole"] = args.learned_role
+    if args.evaluation_precision:
+        plan["evaluationPrecision"] = args.evaluation_precision
+    receipt, files = frozen_fit(args)
+    if receipt:
+        plan["frozenFit"] = receipt
     manifest = folder / "plan.json"
     if manifest.exists() and read(manifest) != plan:
         raise ValueError("Existing campaign has different inputs")
     if not manifest.exists():
         save(manifest, plan)
     torch.set_num_threads(1)
-    workers = Workers(args.workers, args.tuned, args.greedy, args.decision_context)
+    workers = Workers(
+        args.workers, args.tuned, args.greedy, args.decision_context, args.learned_role
+    )
     try:
-        train(args, workers, folder)
+        if receipt:
+            for name, data in files.items():
+                target = folder / name
+                if target.exists() and target.read_bytes() != data:
+                    raise ValueError("Frozen weight file changed")
+                if not target.exists():
+                    tmp = target.with_suffix(".part")
+                    tmp.write_bytes(data)
+                    tmp.replace(target)
+        else:
+            train(args, workers, folder)
         spec = spec_from_file_location("rl_evaluation", HERE / "rl-evaluation.py")
         evaluation = module_from_spec(spec)
         spec.loader.exec_module(evaluation)
@@ -642,6 +727,7 @@ def run_campaign(args, folder):
             ),
             save,
             read,
+            compact_actor if args.evaluation_precision else None,
         )
     finally:
         workers.close()

@@ -61,6 +61,34 @@ it('rejects incompatible model dimensions and nonfinite weights', () => {
   );
 });
 
+it('scores half-precision deployment weights with the same signed and subnormal values', () => {
+  const pack = (bits: number) => {
+    const b = Buffer.alloc(2);
+    b.writeUInt16LE(bits);
+    return b.toString('base64');
+  };
+  const model: Policy = {
+    schema: 1,
+    game: 'uno',
+    obs: 1,
+    act: 1,
+    hidden: 1,
+    precision: 'f16',
+    state: pack(0x0001),
+    action: pack(0xbc00),
+    bias: pack(0),
+    output: pack(0x4000),
+  };
+  const score = policyScores(model);
+  expect(score([1], [[0], [1]])).toEqual([
+    2 * Math.tanh(2 ** -24),
+    2 * Math.tanh(2 ** -24 - 1),
+  ]);
+  expect(() => policyScores({ ...model, bias: pack(0x7c00) })).toThrow(
+    'Nonfinite',
+  );
+});
+
 it('replays an entire seeded demonstration with terminal credit for the focus seat', async () => {
   const req = {
     game: 'uno',

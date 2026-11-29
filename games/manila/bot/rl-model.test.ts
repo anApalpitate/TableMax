@@ -6,7 +6,7 @@ import type { JsonValue } from '@tablemax/game-sdk';
 import { WorkerBotExecutor } from '../../../apps/server/src/bot-executor';
 import { RandomSource } from '../../../packages/platform-core/src/random';
 import { rules, bot } from '..';
-import { createManilaResidualTrial, manilaEncode } from './rl-model';
+import { manilaEncode } from './rl-model';
 import { competitiveAuction } from './test-fixtures';
 
 function packed(values: number[]) {
@@ -31,15 +31,7 @@ it('validates and uses the same Manila residual model in the real limited Worker
     logLevel: 'silent',
   });
   await build({
-    stdin: {
-      contents: `
-      import { bot as baseline } from './games/manila/bot/index';
-      import { createManilaResidualTrial } from './games/manila/bot/rl-model';
-      export const bot=createManilaResidualTrial(baseline);
-    `,
-      resolveDir: resolve('.'),
-      loader: 'ts',
-    },
+    entryPoints: ['games/manila/bot/index.ts'],
     outfile: candidatePath,
     bundle: true,
     platform: 'node',
@@ -84,7 +76,7 @@ it('validates and uses the same Manila residual model in the real limited Worker
     actor: { ...anchor, output: packed([1]) },
     margin: 0.075,
   };
-  const trial = createManilaResidualTrial(bot);
+  const trial = bot;
   expect(trial.model?.supportsMatch?.(3, undefined)).toBe(false);
   expect(() =>
     trial.model?.validate({ ...model, anchor: { ...anchor, game: 'ra' } }),
