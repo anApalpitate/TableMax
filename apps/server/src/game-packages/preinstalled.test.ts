@@ -289,6 +289,19 @@ it('preserves existing exact selections and refs, repairs indexed missing files,
   );
   expect(store.resolveModule(oldClassic.releaseId)).toBeDefined();
   const uno = envelope.payload.releases.find((r) => r.gameId === 'uno')!;
+  const unoRulesPath = join(
+    f.options.root,
+    uno.gameId,
+    'blobs',
+    uno.code,
+    uno.module.entries.rules,
+  );
+  const originalRules = readFileSync(unoRulesPath);
+  const damagedRules = Buffer.from(originalRules);
+  damagedRules[0] = damagedRules[0]! ^ 0xff;
+  writeFileSync(unoRulesPath, damagedRules);
+  await new PackageStore(f.options).importPreinstalled(f.source);
+  expect(readFileSync(unoRulesPath)).toEqual(originalRules);
   rmSync(join(f.options.root, uno.gameId, 'blobs', uno.code), {
     recursive: true,
   });

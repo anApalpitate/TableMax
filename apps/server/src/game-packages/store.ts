@@ -13,6 +13,7 @@ import {
   closeSync,
   fsyncSync,
 } from 'node:fs';
+import { lstat, readFile } from 'node:fs/promises';
 import { join, resolve, dirname } from 'node:path';
 import { randomUUID, type KeyLike } from 'node:crypto';
 import type {
@@ -443,6 +444,7 @@ export class PackageStore {
       progress?.();
     }
     if (this.catalog.releases.length === 0) this.setCatalog(envelope);
+    await this.verifyInstalledCodeAtStartup(releases, catalog);
     for (const release of releases) {
       if (!this.resolveModule(release.releaseId))
         await this.run(
@@ -482,6 +484,58 @@ export class PackageStore {
       this.retainedResourceIds.delete(id);
     }
     return releases.map((release) => release.releaseId);
+  }
+
+  private async verifyInstalledCodeAtStartup(
+    releases: GameRelease[],
+    catalog: PackageCatalog,
+  ): Promise<void> {
+    const unique = new Map<string, PackageBlob>();
+    for (const release of releases) {
+      if (!this.index.releases[release.releaseId]) continue;
+      const directory = join(this.root, release.gameId, 'blobs', release.code);
+      if (this.verifiedDirectories.has(directory)) continue;
+      const code = catalog.blobs.find((blob) => blob.id === release.code)!;
+      unique.set(directory, code);
+    }
+    const checks = [...unique];
+    // Bound both disk concurrency and the number of member buffers in memory.
+    for (let offset = 0; offset < checks.length; offset += 4) {
+      await Promise.all(
+        checks.slice(offset, offset + 4).map(async ([directory, code]) => {
+          try {
+            this.verifyInstalledInventory(directory, code);
+            for (const file of code.files) {
+              const path = join(directory, file.path);
+              const bytes = await this.readInstalledMember(path, file.size);
+              if (bytes.length !== file.size || sha256(bytes) !== file.sha256)
+                throw new Error('installed-package-corrupt');
+            }
+            this.verifiedDirectories.add(directory);
+          } catch {
+            // Resolve and repair damaged or absent directories through the
+            // existing signed installation path.
+            this.verifiedDirectories.delete(directory);
+          }
+        }),
+      );
+    }
+  }
+
+  private async readInstalledMember(
+    path: string,
+    size: number,
+  ): Promise<Buffer> {
+    const absolute = this.storePath(path);
+    const file = await lstat(absolute);
+    if (!file.isFile() || file.isSymbolicLink() || file.size !== size)
+      throw new Error('installed-package-corrupt');
+    for (let cursor = dirname(absolute); ; cursor = dirname(cursor)) {
+      if ((await lstat(cursor)).isSymbolicLink())
+        throw new Error('store-link-rejected');
+      if (dirname(cursor) === cursor) break;
+    }
+    return readFile(absolute);
   }
   cancel(releaseId: string): void {
     this.cancelled.add(releaseId);
@@ -943,7 +997,7 @@ export class PackageStore {
       rmSync(stage, { recursive: true, force: true });
     }
   }
-  private verifyInstalled(path: string, blob: PackageBlob): void {
+  private verifyInstalledInventory(path: string, blob: PackageBlob): void {
     const actual: string[] = [];
     const visit = (directory: string, prefix: string): void => {
       this.assertSafe(directory);
@@ -961,6 +1015,10 @@ export class PackageStore {
       actual.some((relative) => !blob.files.some((f) => f.path === relative))
     )
       throw new Error('extra-installed-file');
+  }
+
+  private verifyInstalled(path: string, blob: PackageBlob): void {
+    this.verifyInstalledInventory(path, blob);
     for (const file of blob.files) {
       const bytes = this.readSafe(join(path, file.path));
       if (bytes.length !== file.size || sha256(bytes) !== file.sha256)
@@ -1047,14 +1105,17 @@ export class PackageStore {
     mkdirSync(path, { recursive: true });
     this.assertSafe(path);
   }
-  private assertSafe(path: string): void {
+  private storePath(path: string): string {
     const absolute = resolve(path);
     if (
       absolute !== this.root &&
       !absolute.startsWith(this.root + requireSeparator())
     )
       throw new Error('store-path-escape');
-    let cursor = absolute;
+    return absolute;
+  }
+  private assertSafe(path: string): void {
+    let cursor = this.storePath(path);
     for (;;) {
       try {
         if (lstatSync(cursor).isSymbolicLink())
