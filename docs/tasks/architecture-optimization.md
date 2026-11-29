@@ -5,7 +5,7 @@
 - 目标是用一套桌面接口兼容 Windows 和 macOS，同时优化完整交付体积、启动、长局保存与多人同步。架构方案覆盖开发、运行、恢复和发行。
 - 用户倾向使用 Tauri 2 做原型。已核验 Windows 交付体积，实现长局决策点增量写入、共享运行目录、Apple Silicon 签名游戏装配和慢轮询快照合并。桌面桥接已接上 WebView2 与 WKWebView。Windows 基础宿主和桥接已实跑，macOS 原生链接及双端实机验收待执行。
 - 本轮交付实施计划。本地运行阶段沿用已取证的完整签名载荷，Windows 现行交付继续使用 WinForms。[macOS 服务端运行包](macos-adaptation.md)按其独立范围接续，现有工程实现见[架构](../reference/architecture.md)。
-- [下一批执行单](#下一批执行单)已核对两端运行目录与 Windows 启动输入，精简壳联机标记的全新配置／重启 p95 为 2.836／1.844 秒，重启仍高于目标。后续先细分重启慢样本；有 Apple Silicon 设备时并行执行原生冒烟。Windows 候选包体积、Mac 真机和实体对局仍待验收。
+- [下一批执行单](#下一批执行单)已核对两端运行目录和 Windows 启动输入。精简壳多配置重启的联机 p95 为 1.844 秒。分段复测已定位服务预装校验的主要开销，后续优先做同壳、同签名载荷的校验路径对照。有 Apple Silicon 设备时并行执行原生冒烟。Windows 候选包体积、Mac 真机和实体对局仍待验收。
 
 ## 产品需求与架构约束
 
@@ -135,6 +135,7 @@ Windows 完整安装 EXE 的现行上限是 **50,000,000 字节**。仓库记录
 - **已安装代码并行校验**：启动前对已登记的随包代码去重，每批最多并行 4 个目录。成员清单、路径和祖先链接检查、大小及 SHA-256 全部保留，校验结果仅在本次服务进程使用。发现缺损仍按原签名安装路径修复。同一签名样本的三次源码重启中，串行代码验证阶段为 248–289 ms，并行批次耗时为 117–228 ms。同长度代码损坏修复、预装与真实包内 Worker、旧发行恢复等 26 个定向用例通过。[改前分段耗时](../../artifacts/maintenance/architecture-optimization-20261129/startup/before-metadata.json) · [改后分段耗时](../../artifacts/maintenance/architecture-optimization-20261129/startup/parallel-installed.json) · [回归记录](../../artifacts/maintenance/test-history/runs/e231fb9a-c846-44a5-ba1d-bc40d2b8e747/results.json)
 - **并行校验原型复验**：使用上一轮同一个 Tauri 二进制及相同签名载荷与网页，交替配对 40 次，全部联机并排空。全新配置的联机 p95 为 3.43 → 2.85 秒，重启的服务就绪 p95 为 1.47 → 1.34 秒。重启联机 p95 为 1.97 → 1.86 秒，仍高于 1.5 秒目标；中位数均约 1.27 秒。这是同机保留系统缓存的隐藏 WebView2 测量。新版服务的 UNO 与现代艺术签名对局复验保持原发行、排空与重启恢复，Apple Silicon 已重组对应运行目录，原生启动尚待 Mac 真机。[启动原始样本](../../artifacts/maintenance/architecture-optimization-20261129/startup/tauri-parallel-ab.json) · [对局复验](../../artifacts/maintenance/architecture-optimization-20261129/startup/windows-signed-games-after-parallel-installed.json) · [Apple Silicon 装配](../../artifacts/maintenance/architecture-optimization-20261129/startup/apple-silicon-parallel-runtime.json)
 - **精简 Release 壳启动复测**：两种 Tauri Release 壳复用阶段 7 原配对测量的二进制与服务哈希，交替执行，每种壳各 12 次全新配置和 12 次同配置重启，保留系统缓存、使用隐藏 WebView2 与回环。48 次均联机、排空并释放端口。最近秩 p95 以壳开始计时至页面联机标记衡量，默认优化壳全新配置／重启为 2.712／1.851 秒，精简壳为 2.836／1.844 秒。两种壳在后半轮的服务就绪与窗口创建都出现更慢样本，保留原始顺序，原因待定位。重启联机 p95 超出 1.5 秒目标；最终安装首启和普通窗口实际操作另验。[48 次原始样本](../../artifacts/maintenance/architecture-optimization-20261129/tauri/windows-release-startup-retest.json) · [复测环境及分段成绩](../../artifacts/maintenance/architecture-optimization-20261129/runtime/desktop-retest-inputs.json)
+- **重启慢样本分段**：上述多配置重启的前后半轮中，服务就绪中位数从 902 增至 1,329 毫秒，窗口完成创建从 513 增至 702 毫秒，管理页加载完成到联机标记从 197 增至 286 毫秒。补做 12 对同一配置的交替重启，固定已测精简壳、包内 Node 和载荷。Node 单独启动在 11 对中更早返回就绪，p95 为 808 毫秒，伴随 WebView2 启动时服务就绪 p95 为 888 毫秒，两种模式的计时起点有少量差异。此轮壳联机 p95 为 1,205 毫秒，25 次含预热均排空并释放端口。独立源码探针的三次重启中，预装入口占服务就绪时间的约 85%–86%，其中已安装代码校验耗时 186–208 毫秒。后续优先量测预装归档与已安装代码校验的调度，保留签名、逐成员校验、损坏修复和原发行映射。多配置的慢样本根因及正式重启门槛仍待复验。[分段汇总与原始证据索引](../../artifacts/maintenance/architecture-optimization-20261129/startup/windows-restart-bottleneck.json)
 
 ### 阶段 4　验证长局存档的增量写入
 
