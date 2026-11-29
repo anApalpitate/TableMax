@@ -70,6 +70,7 @@ def source_id(game):
     paths = [
         HERE / "rl-pilots.ts",
         HERE / "rl-adapters.ts",
+        HERE / "rl-rack-frontier.ts",
         HERE / "rl-catalog-adapters.ts",
         HERE / "rl-context.ts",
         HERE / "art-demand.ts",
@@ -110,6 +111,7 @@ class Workers:
         vote_likelihood=False,
         art_demand=False,
         paired_leaves=False,
+        rack_frontier=False,
     ):
         self.pool = ThreadPoolExecutor(count)
         self.local = threading.local()
@@ -124,6 +126,7 @@ class Workers:
         self.vote_likelihood = vote_likelihood
         self.art_demand = art_demand
         self.paired_leaves = paired_leaves
+        self.rack_frontier = rack_frontier
 
     def play(self, req):
         if not hasattr(self.local, "node"):
@@ -156,6 +159,8 @@ class Workers:
             packet = dict(packet, artDemand=True)
         if self.paired_leaves:
             packet = dict(packet, pairedLeafFeatures=True)
+        if self.rack_frontier:
+            packet = dict(packet, rackFrontier=True)
         node.stdin.write(json.dumps(packet, separators=(",", ":")) + "\n")
         node.stdin.flush()
         result = json.loads(node.stdout.readline())
@@ -602,6 +607,7 @@ def main():
     )
     parser.add_argument("--art-demand", action="store_true")
     parser.add_argument("--paired-leaves", action="store_true")
+    parser.add_argument("--rack-frontier", action="store_true")
     parser.add_argument("--vote-likelihood", action="store_true")
     parser.add_argument("--expansion-work", choices=["balanced"])
     parser.add_argument("--attribution-blocks", type=int, default=None)
@@ -677,6 +683,8 @@ def main():
     if args.expansion_work and args.game != "pokemon-expansion":
         parser.error("Expansion work profiles require Pokémon expansion")
     args.seats = GAMES[args.game]
+    if args.rack_frontier and args.game != "rummikub":
+        parser.error("Rack extensions require Rummikub")
     folder = args.directory.resolve() / args.game
     folder.mkdir(parents=True, exist_ok=True)
     with campaign_lock(folder):
@@ -702,6 +710,7 @@ def frozen_fit(args):
         or bool(prior.get("decisionContext")) != args.decision_context
         or bool(prior.get("artDemand")) != args.art_demand
         or bool(prior.get("pairedLeaves")) != args.paired_leaves
+        or bool(prior.get("rackFrontier")) != args.rack_frontier
         or bool(prior.get("voteLikelihood")) != args.vote_likelihood
         or prior.get("expansionWork") != args.expansion_work
     ):
@@ -785,6 +794,8 @@ def run_campaign(args, folder):
         plan["artDemand"] = True
     if args.paired_leaves:
         plan["pairedLeaves"] = True
+    if args.rack_frontier:
+        plan["rackFrontier"] = True
     if args.vote_likelihood:
         plan["voteLikelihood"] = True
     if args.expansion_work:
@@ -849,6 +860,7 @@ def run_campaign(args, folder):
         args.vote_likelihood,
         args.art_demand,
         args.paired_leaves,
+        args.rack_frontier,
     )
     try:
         if receipt:

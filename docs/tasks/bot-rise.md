@@ -579,6 +579,8 @@ Agent 已验证训练授权、UNO 的 B 候选对齐、阿瓦隆保护动作及�
 
 宝可梦原版在单次决策内缓存对同一授权牌面和同一剩余牌分布的重复估值。种子 61831 的 205 步完整对局在缓存前后逐动作摘要一致。并行训练期间原 2–6 人整场测试首次超时；加入有界缓存后按原断言复验通过，含 32 MiB Worker 及两秒决策门槛。[首次矩阵](../../artifacts/maintenance/test-history/runs/a92427ca-aaa8-4a84-9e1e-0bba6ae7b88f/results.json) · [完整原版复验](../../artifacts/maintenance/test-history/runs/1b8806f3-16bf-4fb0-9084-8d1b985362c2/results.json) · [缓存前](../../artifacts/maintenance/bot-rise-rl-phases-20261130/pokemon-original-before.json) · [缓存后](../../artifacts/maintenance/bot-rise-rl-phases-20261130/pokemon-original-after.json)
 
+拉密仅在已经破冰且现行布局剩余至多 8 张牌时追加有界局部搜索。用顺子续接、同面实体牌拆顺、释放长组中的自然牌后二次组牌等方式生成完整桌面，原动作始终作为对照，可直接清空的首选固定。每个新增布局由现行整回合规则验证，候选改选另结合剩余牌架的相邻牌、同数牌和重复面值。种子 781923 的 163 步完整对局中，模仿策略复现现行轨迹，16 个多选决策中有 13 个可比较多个合法布局。独立胜率待本批完整对照。[对局复现](../../artifacts/maintenance/bot-rise-rl-phases-20261130/rack-extension-replay.json) · [候选合法性复验](../../artifacts/maintenance/test-history/runs/3c725cba-4464-496d-9f11-95dc52f38853/results.json)
+
 阿瓦隆刺客用公开投票似然训练后，128 个独立开局的全桌胜率差为 **+1.04 个百分点**（95% 区间 **+0.39 至 +1.82**），邪方 **+3.13**（**+1.17 至 +5.47**），但开发集点估计为 0。该单角色候选按原开发门槛止步。下一批仅组合事先选定的梅林权重与新刺客权重，开发、独立归因、未见队友及正式开局均使用新分区，按完整六席对照。[刺客结果](../../artifacts/maintenance/bot-rise-rl-phases-20261130/vote-inference/result.json) · [独立复算](../../artifacts/maintenance/bot-rise-rl-phases-20261130/vote-inference/audit.json)
 
 ### 太阳神竞价预测正式验收

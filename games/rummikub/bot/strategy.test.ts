@@ -8,6 +8,10 @@ import { inspectTurn } from '../shared/turn';
 import type { Action, Meld, PlayAction, RummikubView } from '../types';
 import { SEARCH_LIMITS, TABLE_PRESSURE_LIMITS, bot, planTurn } from './index';
 import { rackChoices } from '../../../tools/analysis/bots/rl-adapters';
+import {
+  rackFrontier,
+  rackOutlook,
+} from '../../../tools/analysis/bots/rl-rack-frontier';
 
 const id = (color: string, value: number, copy = 'a') =>
   `${color}-${String(value).padStart(2, '0')}-${copy}`;
@@ -72,6 +76,31 @@ const choose = (
   });
 
 describe('Rummikub bounded authorized local strategies', () => {
+  it('splits a visible run around a duplicate and validates a follow-up empty rack', () => {
+    const view = fixture(
+      [id('red', 4, 'b'), id('black', 10)],
+      [run('red', 2, 6), group(10, ['red', 'orange', 'blue'])],
+    );
+    const draw: Action = { type: 'draw' };
+    const candidates = rackFrontier(
+      view,
+      draw,
+      [draw],
+      new AbortController().signal,
+    ) as Action[];
+    expect(candidates).toContainEqual(draw);
+    const submits = candidates.filter(
+      (a): a is PlayAction => a.type === 'submit-turn',
+    );
+    expect(submits.some((a) => placed(view, a) === 2)).toBe(true);
+    expect(
+      submits.every((a) => rackOutlook(view, a).every(Number.isFinite)),
+    ).toBe(true);
+    const win = submits.find((a) => placed(view, a) === 2)!;
+    expect(
+      rackFrontier(view, win, [draw, win], new AbortController().signal),
+    ).toEqual([win]);
+  });
   it('offers several rule-checked layouts to the learner and keeps the reference turn', async () => {
     const view = fixture([
       'red-02-a',

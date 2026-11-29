@@ -12,6 +12,11 @@ import { evaluateBotMatch, type EvaluationCheckpoint } from './evaluate';
 import { rlPilots, type RlGame } from './rl-pilots';
 import { catalogRlPilots, type RlPilot } from './rl-catalog-adapters';
 import { gridChoices, rackChoices } from './rl-adapters';
+import { rackFrontier, rackOutlook } from './rl-rack-frontier';
+import type {
+  RummikubView,
+  Action as RackAction,
+} from '../../../games/rummikub/types';
 import { RandomSource } from '../../../packages/platform-core/src/random';
 import { assassinContext, decisionContext } from './rl-context';
 import { artDemand, sealedDemandChoices, sellerChoices } from './art-demand';
@@ -92,6 +97,7 @@ type Request = {
   artNode?: 'offer' | 'price' | 'fixed' | 'sealed' | 'seller';
   artDemand?: boolean;
   pairedLeafFeatures?: boolean;
+  rackFrontier?: boolean;
   voteLikelihood?: boolean;
 };
 const balancedExpansionBot = createFixedWorkExpansionBot('balanced');
@@ -139,6 +145,8 @@ export async function episode(req: Request) {
   const pilot: RlPilot = req.expansionWork
     ? { ...rlPilots['pokemon-expansion'], bot: balancedExpansionBot }
     : rlPilots[req.game];
+  if (req.rackFrontier && req.game !== 'rummikub')
+    throw Error('Unexpected rack frontier');
   if (
     req.artNode &&
     (req.game !== 'modern-art' ||
@@ -430,9 +438,20 @@ export async function episode(req: Request) {
     latestSearch = undefined;
     const rack =
       req.game === 'rummikub' &&
-      (req.phase !== 'compare' || infer || (collecting && focus))
+      (req.phase !== 'compare' ||
+        infer ||
+        ((collecting || req.evidence) && focus))
         ? rackChoices(input)
         : undefined;
+    const rackActions =
+      req.rackFrontier && rack
+        ? rackFrontier(
+            input.view as RummikubView,
+            rack.teacher as RackAction,
+            rack.actions as RackAction[],
+            input.signal,
+          )
+        : rack?.actions;
     const reference = rack
       ? { action: rack.teacher, memory: input.memory }
       : await teacher.decide(input);
@@ -458,11 +477,14 @@ export async function episode(req: Request) {
           focus,
         );
       } else if (req.evidence) {
-        const encoded = encode(input);
+        const visible = rackActions
+          ? { ...input, actions: rackActions }
+          : input;
+        const encoded = encode(visible);
         recordDecision(
-          input,
+          visible,
           encoded,
-          input.actions.findIndex((a) =>
+          visible.actions.findIndex((a) =>
             isDeepStrictEqual(a, reference.action),
           ),
           focus,
@@ -483,17 +505,22 @@ export async function episode(req: Request) {
                 0.04,
           )
           .map((c) => c.action)
-      : req.game === 'power-grid'
-        ? gridChoices(input, reference.action)
-        : req.artNode === 'seller'
-          ? sellerChoices(input, reference.action)
-          : req.artDemand && req.artNode === 'sealed'
-            ? sealedDemandChoices(input, reference.action)
-            : (rack?.actions ??
-              pilot.shortlist?.(input, reference.action) ??
-              input.actions);
+      : rackActions
+        ? rackActions
+        : req.game === 'power-grid'
+          ? gridChoices(input, reference.action)
+          : req.artNode === 'seller'
+            ? sellerChoices(input, reference.action)
+            : req.artDemand && req.artNode === 'sealed'
+              ? sealedDemandChoices(input, reference.action)
+              : (pilot.shortlist?.(input, reference.action) ?? input.actions);
     const choice = { ...input, actions };
     const encoded = encode(choice);
+    if (req.rackFrontier)
+      encoded.features = encoded.features.map((row, i) => [
+        ...row,
+        ...rackOutlook(input.view as RummikubView, actions[i] as RackAction),
+      ]);
     if (req.pairedLeafFeatures && search?.candidates.length) {
       const rows = search.candidates;
       const best = rows.reduce((a, b) =>
@@ -673,13 +700,15 @@ export async function episode(req: Request) {
         });
     }
     // Checkpoint keys use the original authorized view and action format for both arms.
-    if (req.evidence)
+    if (req.evidence) {
+      const visible = rackActions ? { ...input, actions: rackActions } : input;
       recordDecision(
-        input,
-        encode(input),
-        input.actions.findIndex((a) => isDeepStrictEqual(a, actions[pick])),
+        visible,
+        encode(visible),
+        visible.actions.findIndex((a) => isDeepStrictEqual(a, actions[pick])),
         focus,
       );
+    }
     return { action: actions[pick]!, memory: reference.memory };
   }
   function recordDecision(
