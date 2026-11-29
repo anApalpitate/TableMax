@@ -6,6 +6,8 @@
 
 使用 Rust 1.95.0 和平台开发工具，从仓库根目录构建。Cargo 依赖由 `Cargo.lock` 锁定，二进制输出写入 Git 忽略的构建目录。[Tauri 平台前置条件](https://v2.tauri.app/start/prerequisites/)
 
+`--release` 使用体积优先的 `opt-level = "z"` 和单代码生成单元，保留 Thin LTO 与符号剥离。当前体积和启动对照来自 Windows；macOS Release 产物待真机测量。[Cargo 编译配置](https://doc.rust-lang.org/cargo/reference/profiles.html#opt-level)
+
 ```text
 cargo build --locked --manifest-path apps/desktop/tauri-prototype/Cargo.toml --target-dir build/tauri-prototype
 ```

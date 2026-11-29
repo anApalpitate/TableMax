@@ -5,6 +5,8 @@ edition = "2021"
 publish = false
 
 [profile.release]
+opt-level = "z"
+codegen-units = 1
 strip = true
 lto = "thin"
 
