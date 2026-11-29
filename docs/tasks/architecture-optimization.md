@@ -159,6 +159,7 @@ Windows 完整安装 EXE 的现行上限是 **50,000,000 字节**。仓库记录
 - **已复现积压**：用完整签名载荷选择 UNO，两个正常 WebSocket 玩家在线，第二名玩家的另一条 Engine.IO polling 连接在每轮 24 次合法准备状态提交期间停止轮询。恢复轮询时，两轮均一次收到 24 份视图，分别为 53,352 与 53,363 字节，最后的 revision 与动作回执一致。正常连接的提交确认 p95 分别为 2.60、1.99 ms。这证明指定慢连接会积累过时的大厅视图，后续可验证仅合并可替换快照；真实 LAN、对局声画与权限边界仍须独立验收。[原始传输样本](../../artifacts/maintenance/architecture-optimization-20261129/runtime/slow-transport.json)
 - **已实现轮询合并**：仅在 Engine.IO polling 不可写时按连接保留一份最新的可替换授权视图。窗口内的保存反馈仍随对应视图即时入队；身份、授权能力、分支、局面阶段和发行切换产生新视图，撤权断开后清除暂存。恢复轮询时重新核验身份，WebSocket 正常路径保持原有发送方式。实际混合连接回归覆盖反馈顺序、两名玩家与管理员的不同投影、回退后视图、设备撤权与重连，12 项同步和投影测试通过。[定向验证](../../artifacts/maintenance/test-history/runs/02d313d6-e732-4335-8d09-20b29155285e/results.json)
 - **同载荷 A/B**：除服务入口和压缩服务代码外，98 个文件和九个签名发行 ID 逐项一致。两轮分别从 24 个包、53,352／53,363 字节降到 1 个包、2,223 字节，收到的最终 revision 与保存回执一致。正常 WebSocket 玩家每侧 48 次提交确认，p95 为 2.08 → 1.92 ms；这里测的是回环确认，真实 LAN 与页面显示延迟仍按阶段 6 取证。[原始对照](../../artifacts/maintenance/architecture-optimization-20261129/runtime/slow-transport-before-polling.json) · [合并样本](../../artifacts/maintenance/architecture-optimization-20261129/runtime/slow-transport-after-polling.json)
+- **签名对局慢轮询复验**：包内 Node 运行 1.0.9.2 签名 UNO，三席走正常 WebSocket，第二席另接一条暂缓拉取的 polling 连接。推进 12 个合法动作后恢复轮询，一次收到 12 份授权视图和 12 条保存反馈，共 53,884 字节。每条反馈紧随同修订的视图，顺序与正常连接一致，私有手牌只投影给对应座位。正常提交回执 p95 为 5.25 毫秒。回退后慢连接收到新分支的暂停盘面。批准换机后旧轮询未收到待发视图，原凭证的 HTTP 请求返回 401，新设备恢复原座位及同一份私有视图。此结果验证回环传输与权限，真实 LAN 和实体手机仍待验收。[签名对局轮询样本](../../artifacts/maintenance/architecture-optimization-20261129/runtime/windows-signed-uno-slow-polling.json)
 
 ### 阶段 6　集成验证与真实对局
 
