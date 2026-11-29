@@ -188,6 +188,8 @@ Windows 完整安装 EXE 的现行上限是 **50,000,000 字节**。仓库记录
 2. **再接健康确认**。Windows 宿主消费同用户私有管道的健康参数，启动子服务前从其继承环境移除令牌。管理窗口初始化且服务映射核验一致后，向现有 helper 回报四位构建号、安装实例、数据目录、载荷与映射哈希及两个进程身份，由 helper 复核并确认。优先验证正确输入和错版本、错发行映射、错进程三类拒绝用例。[健康确认协议](../../apps/desktop/native/InstallationSession.cs) · [helper 验证](../../apps/desktop/installation-runtime/UpdateHelper.cs)
 3. **最后接更新交接**。保留可信管理窗口的更新权限和启动器唤起既有窗口的行为。复用服务端无进行中对局检查、拒收新动作和排空确认。宿主正常退出后再由现有 helper 提交升级。源码夹具先验证成功及拒绝分支，再进入同一完整候选 EXE 的实际安装和更新验收。[运行与更新契约](../reference/build-and-run.md#windows-安装与整个程序更新)
 
+**可复用的服务证据。** 1.0.9.2 签名 UNO 对局进行中，私有管道的 `inspect` 报告更新不可用，`prepare-update` 拒绝准备，服务继续接收并保存游戏动作。结束对局后，`prepare-update` 返回 `drained`，新连接和重复准备均被拒绝。此时 Node 进程仍在，收到单独的 `stop` 后才返回停止确认并以状态 0 退出。重开后原对局、发行、修订、历史和两席私有视图一致。Tauri 接入时须分别等待准备排空和进程退出，现有安装器的健康确认与更新事务沿阶段 7 验收。[签名载荷的双阶段关闭证据](../../artifacts/maintenance/architecture-optimization-20261129/integration/windows-service-update-barrier.json)
+
 #### 容量证据
 
 - **体积诊断**：1.0.9.1 原安装器复算为 49,906,647 字节，余量 93,353 字节。使用其 108 个冻结运行文件，按同序在内存中用 liblzma 的原始 LZMA2（64 MiB 字典）量测，只换入已测的 Tauri Release 壳。压缩字节从 47,969,694 增至 49,677,121，差额 1,707,427 字节，显示换壳有明显超限风险。正式体积结论取完整 Inno EXE 的实测值。当前交付仍为原已验收 WinForms 完整 EXE，候选正式导出须获明确授权。[压缩诊断与产物绑定](../../artifacts/maintenance/architecture-optimization-20261129/integration/shell-size-diagnostic.json)
