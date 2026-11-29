@@ -12,63 +12,18 @@ import { evaluateBotMatch, type EvaluationCheckpoint } from './evaluate';
 import { rlPilots, type RlGame } from './rl-pilots';
 import { catalogRlPilots, type RlPilot } from './rl-catalog-adapters';
 import { gridChoices, rackChoices } from './rl-adapters';
+import {
+  policyScores,
+  type ActorWeights,
+} from '../../../packages/game-sdk/src/actor-scores';
+export { policyScores } from '../../../packages/game-sdk/src/actor-scores';
 
-export interface Policy {
+export interface Policy extends ActorWeights {
   game: RlGame;
-  schema: 1;
-  obs: number;
-  act: number;
-  hidden: number;
-  // Row-major float32 matrices exported directly from the trained actor.
-  state: string;
-  action: string;
-  bias: string;
-  output: string;
   teacherPrior?: number;
 }
 const hash = (x: string | Buffer) =>
   createHash('sha256').update(x).digest('hex');
-export function policyScores(model: Policy) {
-  function unpack(encoded: string, size: number) {
-    const bytes = Buffer.from(encoded, 'base64');
-    if (bytes.length !== size * 4) throw Error('Bad policy dimensions');
-    const data = Float32Array.from({ length: size }, (_, i) =>
-      bytes.readFloatLE(i * 4),
-    );
-    if (!data.every(Number.isFinite)) throw Error('Nonfinite policy');
-    return data;
-  }
-  if (
-    model.schema !== 1 ||
-    !Number.isInteger(model.hidden) ||
-    model.hidden < 1 ||
-    model.hidden > 256
-  )
-    throw Error('Unknown policy schema');
-  const w = unpack(model.state, model.obs * model.hidden),
-    a = unpack(model.action, model.act * model.hidden);
-  const b = unpack(model.bias, model.hidden),
-    out = unpack(model.output, model.hidden);
-  return (obs: number[], actions: number[][]) => {
-    if (obs.length !== model.obs) throw Error('Observation schema changed');
-    const base = Array.from(b, (bias, h) => {
-      for (let j = 0; j < obs.length; j++)
-        bias += obs[j]! * w[h * model.obs + j]!;
-      return bias;
-    });
-    return actions.map((features) => {
-      if (features.length !== model.act) throw Error('Action schema changed');
-      let score = 0;
-      for (let h = 0; h < base.length; h++) {
-        let value = base[h]!;
-        for (let j = 0; j < features.length; j++)
-          value += features[j]! * a[h * model.act + j]!;
-        score += Math.tanh(value) * out[h]!;
-      }
-      return score;
-    });
-  };
-}
 
 function qualifiedSearch(
   callback?: Parameters<typeof createUnoSearchStrategy>[4],

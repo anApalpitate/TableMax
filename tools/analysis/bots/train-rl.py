@@ -77,6 +77,7 @@ def source_id(game):
         HERE / "uno-rl-baseline.json",
         Path(__file__),
         HERE / "evaluate.ts",
+        ROOT / "packages/game-sdk/src/actor-scores.ts",
         *[
             ROOT / "packages/platform-core/src" / p
             for p in ("random.ts", "bot-scheduler.ts", "game-actions.ts")
