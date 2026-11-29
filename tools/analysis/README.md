@@ -73,6 +73,8 @@ python -B tools/analysis/bots/train-rl.py avalon tmp/<任务ID> --campaign 0 --w
 
 后续优化批次用 `--tuned` 对齐 UNO 的搜索训练与比较，或启用阿瓦隆邪方的保护节点和分阵营优化。同一候选可用 `--attribution-blocks` 冻结独立归因开局数。此模式即使开发未达晋级条件也运行独立归因，以区分开发波动与训练效果。电力公司（`power-grid`）和拉密（`rummikub`）从 `--campaign 2` 起支持，[适配器](bots/rl-adapters.ts) 负责各自的候选和特征。兼容验证可以通过 `--runs` 和 `--decisions` 调整开发预算，正式胜率门槛随原协议。
 
+[其余五个玩法的适配器](bots/rl-catalog-adapters.ts) 提供 `pokemon-original`、`pokemon-expansion`、`modern-art`、`ra` 和 `manila`。太阳神和现代艺术的绝悟对照使用已验收的评分权重。宝可梦扩展使用固定工作量对照，结果仅作为离线开发证据。加入 `--fixed-opponents --paired-reward` 后，强化轨迹与同开局、同受测席和同对手的现行策略轨迹配对，训练回报为两条轨迹的终局胜负差。修正后用新活动目录和新 `--campaign`，续跑旧断点须恢复和原清单一致的源码。
+
 ## UNO 校准与配对试点
 
 下面的入口使用合成种子和真实规则，输出 JSON 报告到标准输出，进度写入标准错误。保留报告时由调用者明确选择项目维护路径。正式报告的 `pilot` 记录四人、开启补牌传递、500 毫秒抓漏延迟以及游戏、规则、状态和策略版本。已有报告缺少该字段或配置不一致时，仅可用于开发对照。

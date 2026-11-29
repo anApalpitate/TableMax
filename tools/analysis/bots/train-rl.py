@@ -23,7 +23,17 @@ from torch.nn.utils.rnn import pad_sequence
 
 ROOT = Path(__file__).resolve().parents[3]
 HERE = Path(__file__).resolve().parent
-GAMES = {"uno": 4, "avalon": 6, "power-grid": 4, "rummikub": 4}
+GAMES = {
+    "uno": 4,
+    "avalon": 6,
+    "power-grid": 4,
+    "rummikub": 4,
+    "pokemon-original": 4,
+    "pokemon-expansion": 4,
+    "modern-art": 4,
+    "ra": 4,
+    "manila": 4,
+}
 
 
 def save(path, data):
@@ -54,9 +64,12 @@ def campaign_lock(folder):
 
 
 def source_id(game):
+    module = "pokemon-encounters" if game.startswith("pokemon-") else game
     paths = [
         HERE / "rl-pilots.ts",
         HERE / "rl-adapters.ts",
+        HERE / "rl-catalog-adapters.ts",
+        HERE / "rl-catalog-anchors.json",
         HERE / "rl-rollout.ts",
         HERE / "rl-worker.ts",
         HERE / "rl-evaluation.py",
@@ -67,7 +80,7 @@ def source_id(game):
             ROOT / "packages/platform-core/src" / p
             for p in ("random.ts", "bot-scheduler.ts", "game-actions.ts")
         ],
-        *sorted((ROOT / "games" / game).rglob("*.ts")),
+        *sorted((ROOT / "games" / module).rglob("*.ts")),
     ]
     return hashlib.sha256(
         b"".join(
@@ -79,11 +92,12 @@ def source_id(game):
 
 
 class Workers:
-    def __init__(self, count, profile):
+    def __init__(self, count, profile, greedy=False):
         self.pool = ThreadPoolExecutor(count)
         self.local = threading.local()
         self.processes = []
         self.profile = profile
+        self.greedy = greedy
 
     def play(self, req):
         if not hasattr(self.local, "node"):
@@ -98,6 +112,8 @@ class Workers:
             self.processes.append(self.local.node)
         node = self.local.node
         packet = dict(req, profile="tuned") if self.profile else req
+        if self.greedy:
+            packet = dict(packet, greedy=True)
         node.stdin.write(json.dumps(packet, separators=(",", ":")) + "\n")
         node.stdin.flush()
         result = json.loads(node.stdout.readline())
@@ -156,11 +172,27 @@ def seed_for(game, partition, index, campaign=0):
     if not 0 <= index < 1_000_000:
         raise ValueError("Seed partition exhausted")
     # An odd multiplier permutes uint32. Disjoint input ranges stay disjoint.
-    offset = list(GAMES).index(game) * 100
-    if campaign < 2 and offset >= 200:
-        raise ValueError("New game partitions require campaign >= 2")
-    n = (campaign * 200 if campaign < 2 else (campaign - 1) * 400) + offset + partition
-    seed = ((n * 1_000_000 + index) * 2654435761 + 318711) & 0xFFFFFFFF
+    game_index = list(GAMES).index(game)
+    if game_index < 4:
+        offset = game_index * 100
+        if campaign < 2 and offset >= 200:
+            raise ValueError("This game requires campaign >= 2")
+        n = (
+            (campaign * 200 if campaign < 2 else (campaign - 1) * 400)
+            + offset
+            + partition
+        )
+        sequence = n * 1_000_000 + index
+    else:
+        if not (0 <= partition < 60 and index < 80_000 and 0 <= campaign <= 10):
+            raise ValueError("Catalog seed partition exhausted")
+        sequence = (
+            4_000_000_000
+            + ((game_index - 4) * 11 + campaign) * 5_000_000
+            + partition * 80_000
+            + index
+        )
+    seed = (sequence * 2654435761 + 318711) & 0xFFFFFFFF
     if seed == 0:
         raise ValueError("Reserved zero rule seed")
     return seed
@@ -170,6 +202,7 @@ def collect(workers, args, run, stage, history):
     seats = GAMES[args.game]
     rows, rewards, counts = [], [], Counter()
     games = wins = 0
+    reference_wins = 0
     factions = Counter()
     start = time.monotonic()
     while len(rows) < args.decisions:
@@ -186,22 +219,55 @@ def collect(workers, args, run, stage, history):
             )
             if stage:
                 req["model"] = history[-1]
-                if slot >= 2 and not (args.tuned and args.game == "uno"):
+                if (
+                    slot >= 2
+                    and not args.fixed_opponents
+                    and not (args.tuned and args.game == "uno")
+                ):
                     req["opponent"] = (
                         history[-1]
                         if slot == 4
                         else history[(i // 5 + slot) % len(history)]
                     )
             requests.append(req)
-        for result in workers.many(requests):
+        results = workers.many(requests)
+        reference = (
+            workers.many(
+                [
+                    dict(
+                        game=req["game"],
+                        phase="compare",
+                        seed=req["seed"],
+                        seat=req["seat"],
+                        pool=req["pool"],
+                        block=req["block"],
+                        arm="baseline",
+                    )
+                    for req in requests
+                ]
+            )
+            if stage and args.paired_reward
+            else None
+        )
+        for index, result in enumerate(results):
             wins += result["won"]
+            reward = result["won"]
+            if reference is not None:
+                control = reference[index]
+                if control["role"] != result["role"]:
+                    raise ValueError("Paired reward opening role mismatch")
+                reference_wins += control["won"]
+                reward -= control["won"]
+            elif args.paired_reward:
+                # The imitation trajectory is the reference policy itself.
+                reward = 0
             factions[result["faction"]] += len(result["rows"])
             counts.update(result["nodes"])
             if args.tuned and args.game == "avalon":
                 for row in result["rows"]:
                     row["evil"] = result["faction"] == "evil"
             rows.extend(result["rows"])
-            rewards.extend([float(result["won"])] * len(result["rows"]))
+            rewards.extend([float(reward)] * len(result["rows"]))
         games += len(requests)
     return (
         rows,
@@ -209,6 +275,11 @@ def collect(workers, args, run, stage, history):
         dict(
             games=games,
             wins=wins,
+            **(
+                {"referenceWins": reference_wins if stage else wins}
+                if args.paired_reward
+                else {}
+            ),
             decisions=len(rows),
             nodes=counts,
             factions=factions,
@@ -356,6 +427,9 @@ def main():
     parser.add_argument("--campaign", type=int, default=0, choices=range(11))
     parser.add_argument("--runs", type=int, default=3, choices=range(1, 4))
     parser.add_argument("--tuned", action="store_true")
+    parser.add_argument("--greedy", action="store_true")
+    parser.add_argument("--fixed-opponents", action="store_true")
+    parser.add_argument("--paired-reward", action="store_true")
     parser.add_argument("--attribution-blocks", type=int, default=None)
     args = parser.parse_args()
     if args.decisions < 2 or args.workers < 1 or args.blocks < 8 or args.blocks % 4:
@@ -365,6 +439,8 @@ def main():
     if args.teacher_prior and not (0 < args.teacher_prior < 1 and args.game != "uno"):
         parser.error("Teacher prior must be in (0,1) and is unavailable for UNO")
     args.attribution_blocks = args.attribution_blocks or args.blocks
+    if args.paired_reward and not args.fixed_opponents:
+        parser.error("Paired reward requires fixed opponents in both trajectories")
     if args.attribution_blocks < 8 or args.attribution_blocks % 4:
         parser.error("Attribution requires 8+ blocks in multiples of four")
     args.seats = GAMES[args.game]
@@ -391,13 +467,19 @@ def run_campaign(args, folder):
         python=sys.version,
         node=subprocess.check_output(["node", "--version"], text=True).strip(),
     )
+    if args.greedy:
+        plan["greedy"] = True
+    if args.fixed_opponents:
+        plan["fixedOpponents"] = True
+    if args.paired_reward:
+        plan["pairedReward"] = True
     manifest = folder / "plan.json"
     if manifest.exists() and read(manifest) != plan:
         raise ValueError("Existing campaign has different inputs")
     if not manifest.exists():
         save(manifest, plan)
     torch.set_num_threads(1)
-    workers = Workers(args.workers, args.tuned)
+    workers = Workers(args.workers, args.tuned, args.greedy)
     try:
         train(args, workers, folder)
         spec = spec_from_file_location("rl_evaluation", HERE / "rl-evaluation.py")

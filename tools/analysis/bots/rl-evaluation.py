@@ -261,6 +261,10 @@ def evaluate(args, workers, folder, seed_for, save, read):
         return finish("development-below-target")
     if report["independentAttribution"]["ci95"][0] <= 0:
         return finish("learning-gain-unconfirmed")
+    # The expansion bot uses an offline deterministic work profile. An improvement
+    # here cannot authorize strength acceptance against the production strategy.
+    if args.game == "pokemon-expansion":
+        return finish("offline-fixed-work-confirmation")
     if best["gain"]["variance"] <= 0:
         return finish("insufficient-development-variance")
     first = max(16, 8 * math.ceil(2.2414**2 * best["gain"]["variance"] / 0.02**2 / 8))

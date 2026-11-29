@@ -16,6 +16,8 @@ import {
   type Action as AvalonAction,
   type AvalonView,
 } from '../../../games/avalon/types';
+import { catalogRlPilots, type RlPilot } from './rl-catalog-adapters';
+import { extraRlPilots } from './rl-adapters';
 
 type Input = Parameters<BotStrategy['decide']>[0];
 const hot = (values: readonly string[], value: unknown) =>
@@ -168,9 +170,8 @@ function avalon(input: Input) {
   return { observation, features, role: self.role, faction: self.alignment };
 }
 
-import { extraRlPilots } from './rl-adapters';
-
 export const rlPilots = {
+  ...catalogRlPilots,
   ...extraRlPilots,
   uno: {
     rules: unoRules,
@@ -186,5 +187,5 @@ export const rlPilots = {
     setup: undefined,
     encode: avalon,
   },
-};
+} satisfies Record<string, RlPilot>;
 export type RlGame = keyof typeof rlPilots;

@@ -10,6 +10,7 @@ import { createUnoSearchStrategy } from '../../../games/uno/bot/search-strategy'
 import type { UnoSearchResult } from '../../../games/uno/bot/search';
 import { evaluateBotMatch } from './evaluate';
 import { rlPilots, type RlGame } from './rl-pilots';
+import { catalogRlPilots, type RlPilot } from './rl-catalog-adapters';
 import { gridChoices, rackChoices } from './rl-adapters';
 
 export interface Policy {
@@ -110,9 +111,11 @@ type Request = {
   evidence?: boolean;
   evidenceIndex?: number;
   profile?: 'tuned';
+  greedy?: boolean;
 };
 export async function episode(req: Request) {
-  const pilot = rlPilots[req.game];
+  const pilot: RlPilot = rlPilots[req.game];
+  const catalog = Object.hasOwn(catalogRlPilots, req.game);
   const rows: Row[] = [],
     nodes: Record<string, number> = {};
   let faction = 'individual',
@@ -139,6 +142,8 @@ export async function episode(req: Request) {
       async decide(input) {
         input.signal.throwIfAborted();
         if (
+          catalog ||
+          req.greedy ||
           req.profile === 'tuned' ||
           req.game === 'power-grid' ||
           req.game === 'rummikub'
@@ -315,9 +320,17 @@ export async function episode(req: Request) {
           .map((c) => c.action)
       : req.game === 'power-grid'
         ? gridChoices(input, reference.action)
-        : (rack?.actions ?? input.actions);
+        : (rack?.actions ??
+          pilot.shortlist?.(input, reference.action) ??
+          input.actions);
     const choice = { ...input, actions };
     const encoded = pilot.encode(choice);
+    if (
+      catalog &&
+      (!encoded.observation.every(Number.isFinite) ||
+        !encoded.features.every((row) => row.every(Number.isFinite)))
+    )
+      throw Error(`Non-finite authorized feature at ${input.decision.id}`);
     if (focus) {
       role = encoded.role;
       faction = encoded.faction;
@@ -357,7 +370,8 @@ export async function episode(req: Request) {
       const max = Math.max(...scores);
       const weights = scores.map((x) => Math.exp(x - max)),
         total = weights.reduce((a, b) => a + b, 0);
-      if (req.phase === 'compare' && aligned) pick = scores.indexOf(max);
+      if (req.phase === 'compare' && (aligned || catalog || req.greedy))
+        pick = scores.indexOf(max);
       else {
         // Couple policy sampling across arms without advancing the reference strategy RNG.
         const u =
@@ -454,8 +468,14 @@ export async function episode(req: Request) {
     },
     { maxSteps: 25000 },
   );
-  const view = result.publicResult as { winners?: string[] };
-  if (result.outcome !== 'ended' || !view.winners?.length)
+  const view = result.publicResult as {
+    winners?: string[];
+    matchWinners?: string[];
+    winner?: string;
+  };
+  const outcome = view[pilot.winnerField ?? 'winners'];
+  const winners = typeof outcome === 'string' ? [outcome] : outcome;
+  if (result.outcome !== 'ended' || !winners?.length)
     throw Error('Incomplete RL match ' + req.seed);
   if ((!role || role === 'individual') && req.game === 'avalon') {
     const end = pilot.rules.project(result.checkpoint.snapshot.state, {
@@ -470,7 +490,7 @@ export async function episode(req: Request) {
     nodes,
     role,
     faction,
-    won: Number(view.winners.includes(seats[req.seat]!.id)),
+    won: Number(winners.includes(seats[req.seat]!.id)),
     trace: result.checkpoint.traceDigest,
     steps: result.checkpoint.steps,
     checkpoint,
