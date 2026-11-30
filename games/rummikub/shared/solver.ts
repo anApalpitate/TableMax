@@ -1,5 +1,6 @@
 import { getTile } from '../data/catalog';
 import { COLORS, type Meld, type Placement } from '../types';
+import { createCoverCheck } from './cover-feasibility';
 
 type Pattern = {
   kind: Meld['kind'];
@@ -109,6 +110,19 @@ export function searchSets(
   const selected: Pattern[] = [];
   const requiredSet = new Set(requiredIds);
   const memo = new Set<string>();
+  const rememberImpossible = (key: string) => {
+    // Eviction permits recomputation; it cannot turn an unfinished search into
+    // proof of a pass. Bounded hints retain their original memo and node limits.
+    if (options.maxNodes === undefined && memo.size >= 65536) memo.clear();
+    memo.add(key);
+  };
+  // After an expensive prefix, prune impossible partial covers while keeping
+  // the original candidate order and joker witnesses. Bounded hints stay exact
+  // to their original node budget.
+  const mayCover =
+    options.maxNodes === undefined && requiredIds.length >= 30
+      ? createCoverCheck(options.signal)
+      : undefined;
   let nodes = 0,
     interrupted = false;
   let answer: Meld[] | null = null;
@@ -178,6 +192,12 @@ export function searchSets(
       return true;
     const key = `${required.join(',')}|${available.join(',')}|${Math.min(optional, options.minOptional ?? 0)}|${Math.min(points, options.minPoints ?? 0)}|${optionalStart}`;
     if (memo.has(key)) return false;
+    if (
+      mayCover &&
+      nodes > 512 &&
+      !mayCover(required, available, optional < (options.minOptional ?? 0))
+    )
+      return false;
     let choices: Pattern[] = [];
     if (requiredCount) {
       let smallest = Number.POSITIVE_INFINITY;
@@ -185,7 +205,7 @@ export function searchSets(
         if (!required[f]) continue;
         const candidates = byFace[f]!.filter(fits);
         if (!candidates.length) {
-          memo.add(key);
+          rememberImpossible(key);
           return false;
         }
         if (candidates.length < smallest) {
@@ -233,7 +253,7 @@ export function searchSets(
     }
     // A custom acceptance predicate may distinguish different partitions of the
     // same counts. Do not memoize those states as impossible.
-    if (!options.accept) memo.add(key);
+    if (!options.accept) rememberImpossible(key);
     return false;
   }
   visit(0, 0);

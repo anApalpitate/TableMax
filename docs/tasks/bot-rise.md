@@ -607,6 +607,8 @@ UNO 两套直接拟合改选收益的半精度模型已完成同一批 24 个开
 
 另行启动 PPO 续训，保留旧模仿锚点、B 搜索、修正门槛与半精度推理，从上述权重及其价值头、Adam 状态继续优化。两套新训练种子各完成两轮 PPO 更新，共 144 条受训整场轨迹、9933 个决策，四次更新均改变了权重，现按 32 个新开发开局筛选。原独立结果封存。按原独立样本的开局块方差 0.02809 估计，双侧 95% 区间在真实增益为 3 个百分点时以约 80% 把握区分于零，正态近似需要 245 个开局。新模型在训练前固定 256 个独立开局（1024 对换座），仍按原置信区间与正式门槛判定。[续训来源、检查点摘要和样本量](../../artifacts/maintenance/bot-rise-rl-grid-interventions-20261130/uno-continuation-plan.json)
 
+续训后的两个 UNO 权重已完成同一批 32 个开发开局、128 对换座，分别净少赢 5 对和 4 对，均未达到开发收益门槛。按预先冻结的流程继续记录独立归因，这两套权重不会仅凭归因结果进入正式验收。[完整开发对照](../../artifacts/maintenance/bot-rise-rl-rack-liveness-20261130/completed-development.json)
+
 ### 电力公司采购改选与资金核算
 
 第一套半精度采购候选在 16 个开发开局完成 64 对换座，比基线净少赢 12 对（**−18.75 个百分点**）。其中有 1218 次改选燃料采购、293 次改选开拍选厂。分别取第一例由胜转负、胜负相同和由负转胜的受测席，重新执行基线、原候选和每席整局最多改选一次的同权重候选。种子 1835004919 的第二席由胜转负：原候选累计燃料支出从 101 增至 193，建城支出从 334 降至 255，终局供电从 17 城降至 9 城；只保留第一次改选时终局供电 14 城，仍落败。相同种子第一席只保留一次改选则由负转胜。各例都逐步复现原开发动作链，各席的经济表现分别记录。[完整首轮开发统计](../../artifacts/maintenance/bot-rise-rl-rack-opportunities-20261130/grid-first-candidate.json) · [负收益样本](../../artifacts/maintenance/bot-rise-rl-grid-interventions-20261130/trace--1.json) · [原胜负相同样本](../../artifacts/maintenance/bot-rise-rl-grid-interventions-20261130/trace-0.json) · [正收益样本](../../artifacts/maintenance/bot-rise-rl-grid-interventions-20261130/trace-1.json)
@@ -633,11 +635,17 @@ UNO 两套直接拟合改选收益的半精度模型已完成同一批 24 个开
 
 拉密小局结算批次的第一训练种子已完成 68 个开局、408 对替换。其中 374 对整场胜负相同，223 对在所干预小局的胜者或结算分上产生差异，222 对同时具有不同的评分特征。这些数字衡量训练信号覆盖，整场强度另由开发与独立对照检验。[完整首批标签覆盖](../../artifacts/maintenance/bot-rise-rl-grid-interventions-20261130/rack-training-density.json)
 
+拉密低改选门槛批次在第六个开发开局耗尽 Node 堆。按原种子 2996288876 重放，定位到第 77 步后的空牌池局面：桌面 84 张牌、两个百搭，行动席已破冰，手中仍有四张。现在按数字顺序检查每个颜色能否补全顺子，同时考虑同数组、可选手牌和百搭数量；只有连这种放宽百搭释放限制的组合都不存在时，才剪除原搜索分支。检查预算不足时继续原搜索，最终出牌仍须通过完整回合校验。原局面现在搜索 610 个节点即可给出合法出牌，行动席打出两张；同席完整对局在 285 步结算。[原始局面](../../artifacts/maintenance/bot-rise-rl-rack-liveness-20261130/slow-position.json) · [合法结果](../../artifacts/maintenance/bot-rise-rl-rack-liveness-20261130/exact-result.json)
+
+与 3000 个小局面的完整穷举逐例比较，1423 个有解、1577 个无解全部一致；另有 250 个已知可覆盖的大牌面全部通过。规则、真实 32 MiB Worker、2–4 人完整对局与保存恢复复验通过。原权重、种子、座位和门槛在新目录从头复算，已重叠开局逐席核对原动作与胜负；这项修复解决对局能否完成，强度仍以完整配对结果判定。[覆盖验证](../../artifacts/maintenance/bot-rise-rl-rack-liveness-20261130/cover-audit.json) · [重算记录](../../artifacts/maintenance/bot-rise-rl-rack-liveness-20261130/recovery.json) · [真实 Worker](../../artifacts/maintenance/test-history/runs/b9a09ee3-57ee-4428-8d7f-e6d2332f685c/results.json) · [完整对局矩阵](../../artifacts/maintenance/test-history/runs/b6ac64f4-d145-4204-a0e4-a2f577ae50cb/results.json)
+
 ### 宝可梦原版与扩展的小局收益归因
 
 原版沿用两批各 160 个开局、480 对分支，扩展沿用两批各 128 个开局、384 对分支。两款分别重新拟合单步改选对整场胜负的影响。每次拟合都按完整开局预留五分之一选择迭代次数，四套候选最终均选回零修正。用一个种子已有的 PPO 权重评分另一个种子的训练分支，原版两次分别净多赢 0 对、净少赢 2 对，扩展分别净多赢 1 对、净少赢 1 对。此项诊断仅使用训练分支。[原版交叉复算](../../artifacts/maintenance/bot-rise-rl-pokemon-policy-20261130/original-cross-seed.json) · [扩展交叉复算](../../artifacts/maintenance/bot-rise-rl-pokemon-policy-20261130/expansion-cross-seed.json)
 
 新训练按动作实际发生的小局采集公开结算。本席距三胜的进度与领先对手比较，使用规则实际发放的胜利数；牌面分取最低对手总分减本席总分。替换动作后，两分支的进度差最多修正训练标签 0.40，牌面分差最多修正 0.10。整场胜负仍是主标签。每款从两场历史训练对局重跑六个替换分支，十二对的原动作、特征、整场胜负差和轨迹摘要全部复现，其中十对整场胜负相同，现可用小局结算区分。两款已分别使用新开局训练，原版加入已验证的六格场地估值，扩展使用均衡工作量，扩展发行资格另按实际限时策略评定。[原版六对结算](../../artifacts/maintenance/bot-rise-rl-pokemon-policy-20261130/original-round-replay.json) · [扩展六对结算](../../artifacts/maintenance/bot-rise-rl-pokemon-policy-20261130/expansion-round-replay.json)
+
+宝可梦原版的基础特征批次也已结案。四套权重各完成相同的 12 个开发开局、48 对换座，分别净少赢 2、4、9、7 对，全部止于开发筛选。六格场地估值和小局结算训练分别按其新开局继续。[原版逐候选结果](../../artifacts/maintenance/bot-rise-rl-rack-liveness-20261130/completed-development.json)
 
 ### 宝可梦扩展的实际策略预算复验
 

@@ -13,6 +13,56 @@ import { validateState } from './state';
 const ids = (color: string, ...values: number[]) =>
   values.map((value) => `${color}-${String(value).padStart(2, '0')}-a`);
 const context = () => ({ seats: ['a', 'b'], random: new RandomSource(73) });
+it('finds a rule-validated play on the depleted four-seat double-joker training table', () => {
+  const table = [
+    'black-03-a blue-03-a orange-03-b',
+    'black-04-a blue-04-a red-04-a',
+    'black-11-b black-12-a black-13-b',
+    'black-06-a blue-06-a red-06-a',
+    'black-08-b blue-08-a red-08-a',
+    'black-09-b blue-09-a orange-09-b',
+    'blue-01-b blue-02-a blue-03-b',
+    'blue-13-a orange-13-a red-13-a',
+    'red-11-a red-12-a red-13-b',
+    'red-04-b red-05-a red-06-b red-07-b',
+    'blue-05-b blue-06-b blue-07-a',
+    'red-07-a red-08-b red-09-a red-10-a red-11-b',
+    'blue-09-b blue-10-a blue-11-b blue-12-b',
+    'orange-10-b orange-11-a joker-a orange-13-b',
+    'black-12-b blue-12-a orange-12-a',
+    'black-01-a blue-01-a orange-01-a red-01-b',
+    'orange-07-b orange-08-b orange-09-a joker-b orange-11-b',
+    'orange-05-b orange-06-b orange-07-a',
+    'black-08-a blue-08-b orange-08-a',
+    'black-03-b orange-03-a red-03-a',
+    'orange-04-a orange-05-a orange-06-a',
+    'red-01-a red-02-b red-03-b',
+    'black-05-a black-06-b black-07-a',
+    'black-05-b blue-05-a red-05-b',
+    'black-10-a blue-10-b orange-10-a red-10-b',
+  ].map((line) =>
+    parseMeld(line.split(' '), {
+      'joker-a': { color: 'orange', value: 12 },
+      'joker-b': { color: 'orange', value: 10 },
+    })!,
+  );
+  const state = fixture(
+    ['black-01-b', 'orange-02-a', 'red-02-a', 'orange-02-b'],
+    table,
+    true,
+  );
+  const ctx = { rack: state.racks.a!, table, opened: true };
+  expect(findLegalPlay(ctx, { maxNodes: 100 })).toMatchObject({
+    complete: false,
+    action: null,
+  });
+  const result = findLegalPlay(ctx);
+  expect(result.complete).toBe(true);
+  expect(result.nodes).toBeLessThan(3000);
+  expect(result.action).not.toBeNull();
+  expect(isLegalAction(state, result.action, 'a')).toBe(true);
+  expect(isLegalAction(state, { type: 'pass' }, 'a')).toBe(false);
+});
 function fixture(rack: string[], table: Meld[] = [], emptyPool = false) {
   const s = initialize(context());
   const used = [...rack, ...table.flatMap((m) => m.tiles.map((p) => p.tileId))];
