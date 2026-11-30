@@ -518,7 +518,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: stretch;
-  gap: 12px;
+  gap: var(--box-gap-medium);
 }
 
 .room-table.room-table--expanded[data-layout='grid'] .room-table__seat {

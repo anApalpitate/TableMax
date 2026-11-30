@@ -5,7 +5,19 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
-export const SYSTEM_TAR = 'C:/Windows/System32/tar.exe';
+// Resolve the Windows loader's system directory independently of PATH and environment overrides.
+function systemTar() {
+  const kernel = process.report
+    .getReport()
+    .sharedObjects.find(
+      (file) =>
+        path.win32.basename(file).toLowerCase() === 'kernel32.dll' &&
+        path.win32.isAbsolute(file),
+    );
+  if (!kernel) throw new Error('Cannot locate the Windows system directory.');
+  return path.join(path.dirname(kernel), 'tar.exe');
+}
+export const SYSTEM_TAR = process.platform === 'win32' ? systemTar() : null;
 const digest = (data) => createHash('sha256').update(data).digest('hex');
 export async function hashFile(file) {
   const hash = createHash('sha256');

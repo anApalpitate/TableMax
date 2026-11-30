@@ -13,7 +13,7 @@
 .avatar-picker__grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
-  gap: 12px;
+  gap: var(--box-gap-medium);
 }
 .avatar-choice {
   display: flex;
@@ -129,7 +129,7 @@
 .game-overview__goal {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--box-gap-medium);
   margin: 18px 0 0;
   padding: 14px 18px;
   border-radius: 16px;
@@ -199,7 +199,7 @@
 @media (max-width: 600px) {
   .avatar-picker__grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
+    gap: var(--box-gap-small);
   }
   .avatar-choice {
     font-size: 16px;
@@ -215,7 +215,7 @@
     font-size: 14px;
   }
   .game-overview__heading {
-    gap: 12px;
+    gap: var(--box-gap-medium);
   }
   .game-overview__heading img {
     width: 64px;
@@ -262,7 +262,7 @@
   }
   .game-overview__goal {
     font-size: 17px;
-    gap: 8px;
+    gap: var(--box-gap-small);
     padding: 12px;
   }
 }

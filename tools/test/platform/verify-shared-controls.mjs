@@ -10,6 +10,8 @@ import { assertWorkspaceRoot } from '../../shared/workspace-root.mjs';
 assertWorkspaceRoot();
 const arg = (n) =>
   process.argv.find((v) => v.startsWith('--' + n + '='))?.slice(n.length + 3);
+const browserName = arg('browser') ?? 'msedge';
+assert.ok(['msedge', 'chromium'].includes(browserName));
 const task = resolve(
   arg('task') ?? 'tmp/all-games-rollout-20261029/platform/shared-controls',
 );
@@ -29,6 +31,7 @@ process.env.TEMP = process.env.TMP = join(task, 'browser-temp');
 const hash = (b) => createHash('sha256').update(b).digest('hex');
 const report = {
   result: 'running',
+  browser: browserName,
   checks: [],
   inputs: [],
   boundary:
@@ -43,7 +46,7 @@ try {
     const source = (p) => JSON.stringify(resolve(p).replaceAll('\\', '/'));
     await writeFile(
       entry,
-      `import React from 'react';import{createRoot}from'react-dom/client';import{useGuidancePreference as oldGuidance}from${source('apps/web/src/session/useGuidancePreference.ts')};import{useGuidancePreference as newGuidance,HostedGame,SessionFeedback,RoomManagement,PlayModeControl,CountdownSettings,WEB_HOST_VERSION}from'@tablemax/web-host';import{RulesGuide}from${source('apps/web/src/components/RulesGuide.tsx')};import{DecisionCountdown}from${source('apps/web/src/components/DecisionCountdown.tsx')};import{PlayModeBadge}from${source('apps/web/src/components/PlayModeBadge.tsx')};import{useDecisionClock}from${source('apps/web/src/components/useDecisionClock.ts')};const legacySession={role:'player',view:null,motion:[],command:()=>{}};function LegacyConsumer({session}){return <section id="legacy-slots"><SessionFeedback session={session}/><RoomManagement session={session}/><PlayModeControl session={session}/><CountdownSettings session={session}/><output id="abi">{WEB_HOST_VERSION}</output></section>}const legacySlots={feedback:options=><span id="legacy-feedback">{options===undefined?'all-default':'unexpected'}</span>,management:options=><span id="legacy-management">{Object.keys(options).length}</span>,playMode:()=> <span id="legacy-play-mode">old-slot</span>,countdown:options=><span id="legacy-countdown">{Object.keys(options).length}</span>};const legacyClient={Screen:LegacyConsumer};const clock={id:'fixture-clock',remainingMs:15000,running:false,serverTime:1};function Pref({kind}){const[value,set]= (kind==='legacy'?oldGuidance:newGuidance)('verification');return <button id={kind} onClick={()=>set(!value)}>{kind+':'+value}</button>}function Fixture(){const remaining=useDecisionClock(clock);return <main><h1>公共控件兼容入口验证</h1><HostedGame session={legacySession} client={legacyClient} presentation={legacySlots}/><Pref kind="legacy"/><Pref kind="public"/><output id="clock-value">{remaining}</output><DecisionCountdown view={{decisionClock:clock,countdownSeconds:30}}/><PlayModeBadge mode="test"/><RulesGuide className="fixture-guide" summary="真实公共规则控件" chapters={[{id:'first',label:'第一章',title:'第一章标题',content:<p>内容一</p>},{id:'second',label:'第二章',title:'第二章标题',content:<p>内容二</p>}]} source="验证夹具"/></main>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
+      `import ${source('apps/web/src/styles.css')};import React from 'react';import{createRoot}from'react-dom/client';import{useGuidancePreference as oldGuidance}from${source('apps/web/src/session/useGuidancePreference.ts')};import{useGuidancePreference as newGuidance,HostedGame,SessionFeedback,RoomManagement,PlayModeControl,CountdownSettings,BeginnerGuidanceSetting,WEB_HOST_VERSION}from'@tablemax/web-host';import{RulesGuide}from${source('apps/web/src/components/RulesGuide.tsx')};import{DecisionCountdown}from${source('apps/web/src/components/DecisionCountdown.tsx')};import{PlayModeBadge}from${source('apps/web/src/components/PlayModeBadge.tsx')};import{useDecisionClock}from${source('apps/web/src/components/useDecisionClock.ts')};const legacySession={role:'player',view:null,motion:[],command:()=>{}};function LegacyConsumer({session}){return <section id="legacy-slots"><SessionFeedback session={session}/><RoomManagement session={session}/><PlayModeControl session={session}/><CountdownSettings session={session}/><output id="abi">{WEB_HOST_VERSION}</output></section>}const legacySlots={feedback:options=><span id="legacy-feedback">{options===undefined?'all-default':'unexpected'}</span>,management:options=><span id="legacy-management">{Object.keys(options).length}</span>,playMode:()=> <span id="legacy-play-mode">old-slot</span>,countdown:options=><span id="legacy-countdown">{Object.keys(options).length}</span>};const legacyClient={Screen:LegacyConsumer};const clock={id:'fixture-clock',remainingMs:15000,running:false,serverTime:1};function Pref({kind}){const[value,set]= (kind==='legacy'?oldGuidance:newGuidance)('verification');return <button id={kind} onClick={()=>set(!value)}>{kind+':'+value}</button>}function Fixture(){const remaining=useDecisionClock(clock);return <main><h1>公共控件兼容入口验证</h1><HostedGame session={legacySession} client={legacyClient} presentation={legacySlots}/><BeginnerGuidanceSetting gameId="verification"/><Pref kind="legacy"/><Pref kind="public"/><output id="clock-value">{remaining}</output><DecisionCountdown view={{decisionClock:clock,countdownSeconds:30}}/><PlayModeBadge mode="test"/><RulesGuide className="fixture-guide" summary="真实公共规则控件" chapters={[{id:'first',label:'第一章',title:'第一章标题',content:<p>内容一</p>},{id:'second',label:'第二章',title:'第二章标题',content:<p>内容二</p>}]} source="验证夹具"/></main>}createRoot(document.getElementById('root')).render(<Fixture/>);`,
     );
     const result = await build({
       entryPoints: [entry],
@@ -80,7 +83,10 @@ try {
       }
     });
     await new Promise((r) => server.listen(0, '127.0.0.1', r));
-    browser = await launchTestBrowser({ channel: 'msedge', headless: true });
+    browser = await launchTestBrowser({
+      channel: browserName === 'msedge' ? 'msedge' : undefined,
+      headless: true,
+    });
     for (const storage of ['normal', 'blocked']) {
       const context = await browser.newContext({
         viewport: { width: 1280, height: 720 },
@@ -100,8 +106,31 @@ try {
         });
       const page = await context.newPage(),
         errors = [];
+      page.setDefaultTimeout(10000);
       page.on('pageerror', (e) => errors.push(e.message));
       await page.goto('http://127.0.0.1:' + server.address().port + '/');
+      await page.keyboard.press('Tab');
+      await page.locator('#legacy').focus();
+      const outline = await page.locator('#legacy').evaluate((node) => {
+        const style = getComputedStyle(node);
+        return [style.outlineStyle, style.outlineWidth, style.outlineColor];
+      });
+      assert.deepEqual(outline, ['solid', '3px', 'rgb(189, 123, 48)']);
+      report.checks.push(storage + '-keyboard-focus-outline');
+      const guidance = page.getByRole('switch', { name: '本机新手引导' });
+      await page.getByRole('button', { name: '本机新手引导' }).click();
+      assert.match(
+        await page.getByRole('tooltip').innerText(),
+        /设置仅对本设备生效/,
+      );
+      await guidance.click();
+      assert.equal(await guidance.getAttribute('aria-checked'), 'true');
+      assert.equal(await page.locator('#legacy').textContent(), 'legacy:true');
+      await guidance.click();
+      assert.equal(await guidance.getAttribute('aria-checked'), 'false');
+      report.checks.push(
+        storage + '-shared-guidance-help-switch-and-preference',
+      );
       assert.equal(await page.locator('#abi').textContent(), '1');
       assert.equal(
         await page.locator('#legacy-feedback').textContent(),
@@ -131,16 +160,21 @@ try {
         'false',
       );
       report.checks.push(storage + '-paused-countdown-and-legacy-hook');
+      const focusedHeading = (title) =>
+        page.waitForFunction(
+          (expected) =>
+            document.activeElement?.tagName === 'H3' &&
+            document.activeElement.textContent === expected,
+          title,
+        );
       await page.getByRole('button', { name: '第二章', exact: true }).click();
-      assert.equal(
-        await page.evaluate(() => document.activeElement?.textContent),
-        '第二章标题',
-      );
+      await focusedHeading('第二章标题');
+      await page
+        .getByRole('button', { name: '来源与采用说明', exact: true })
+        .click();
+      await focusedHeading('来源与采用说明');
       await page.getByRole('button', { name: '回到章节', exact: true }).click();
-      assert.equal(
-        await page.evaluate(() => document.activeElement?.textContent),
-        '第一章',
-      );
+      await focusedHeading('第一章标题');
       report.checks.push(storage + '-rules-navigation-focus');
       assert.equal(
         await page.locator('[data-mode=test]').textContent(),
@@ -304,7 +338,10 @@ async function verifyHistoricalBytes() {
     }
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  browser = await launchTestBrowser({ channel: 'msedge', headless: true });
+  browser = await launchTestBrowser({
+    channel: browserName === 'msedge' ? 'msedge' : undefined,
+    headless: true,
+  });
   for (const [index, item] of records.entries()) {
     const context = await browser.newContext({
       viewport:

@@ -1,6 +1,10 @@
 :root {
+  --box-ink: #173b32;
+  --control-focus-outline: 3px solid #bd7b30;
+  --box-gap-small: 8px;
+  --box-gap-medium: 12px;
   font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
-  color: #173b32;
+  color: var(--box-ink);
   background: #f4f3ed;
   font-synthesis: none;
   line-height: 1.6;
@@ -40,7 +44,7 @@ a:focus-visible,
 button:focus-visible,
 input:focus-visible,
 select:focus-visible {
-  outline: 3px solid #bd7b30;
+  outline: var(--control-focus-outline);
   outline-offset: 4px;
 }
 .shell {
@@ -218,7 +222,7 @@ h2 {
 }
 .row {
   display: flex;
-  gap: 8px;
+  gap: var(--box-gap-small);
   margin: 12px 0;
 }
 .row button {
@@ -250,7 +254,7 @@ h2 {
 .player-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--box-gap-medium);
   margin-top: 24px;
 }
 .player-actions button {
@@ -319,7 +323,7 @@ select {
   padding: 11px 12px;
   border: 1px solid #c9d4c8;
   border-radius: 8px;
-  color: #173b32;
+  color: var(--box-ink);
   background: white;
   min-width: 0;
 }
@@ -338,7 +342,7 @@ select {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--box-gap-small);
   line-height: 1.35;
 }
 .icon-label-control svg {
@@ -347,7 +351,7 @@ select {
 }
 .owner-control {
   display: grid;
-  gap: 8px;
+  gap: var(--box-gap-small);
   margin-bottom: 16px;
 }
 .owner-control label {
@@ -422,7 +426,7 @@ select {
 }
 .echo-row {
   display: flex;
-  gap: 12px;
+  gap: var(--box-gap-medium);
 }
 .echo-row button {
   flex-shrink: 0;
@@ -474,7 +478,7 @@ footer {
   }
   .hero {
     padding: 16px;
-    gap: 12px;
+    gap: var(--box-gap-medium);
     margin-top: 24px;
   }
   .hero > img {

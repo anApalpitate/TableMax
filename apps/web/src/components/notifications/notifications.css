@@ -16,12 +16,12 @@
 .tablemax-notice {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--box-gap-medium);
   padding: 12px;
   border: 1px solid #a0c4b8;
   border-radius: 18px;
   background: #fffdf7;
-  color: #173b32;
+  color: var(--box-ink);
   box-shadow: 0 8px 30px #173b3233;
   pointer-events: auto;
   animation: tablemax-notice-enter 180ms ease-out both;

@@ -32,7 +32,7 @@ import { AvatarPicker } from '../components/AvatarPicker';
 import { AvatarUpload } from '../components/AvatarUpload';
 import { GameIntroduction } from '../components/GameIntroduction';
 import { Settings } from '../components/CountdownSettings';
-import { BeginnerGuidanceSetting } from '../components/BeginnerGuidanceSetting';
+import { BeginnerGuidanceSetting } from '@tablemax/web-host';
 import { LobbyReadiness } from '../components/LobbyReadiness';
 import { BotInformation } from '../components/BotInformation';
 import { GameplaySelector } from '../components/GameplaySelector';

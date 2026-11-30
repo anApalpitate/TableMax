@@ -2,7 +2,7 @@
   display: grid;
   grid-template-columns: 56px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
+  gap: var(--box-gap-medium);
   padding: 14px;
   background: #fffef8;
   border: 1px solid #d8e1d2;
@@ -138,7 +138,7 @@
 @media (max-width: 640px) {
   .dialog-surface .seat-manager__row.seat-settings-row {
     grid-template-columns: 48px minmax(0, 1fr);
-    gap: 8px;
+    gap: var(--box-gap-small);
     padding: 12px;
   }
   .seat-settings-actions {
@@ -161,7 +161,7 @@
 }
 .seat-difficulty-help dl {
   display: grid;
-  gap: 12px;
+  gap: var(--box-gap-medium);
   margin: 12px;
   font-size: 16px;
   line-height: 1.5;

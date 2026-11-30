@@ -1,4 +1,4 @@
-import type { RuleContext } from '@tablemax/game-sdk';
+import { shuffleInPlace, type RuleContext } from '@tablemax/game-sdk';
 import type { Action, Alignment, Variant } from '../types';
 import {
   alignment,
@@ -20,10 +20,7 @@ export function initialize(
   )
     throw new Error('阿瓦隆需要 5–10 位玩家。');
   const deck = roleDeck(seats.length, variant);
-  for (let i = deck.length - 1; i > 0; i--) {
-    const j = Math.floor(context.random.next() * (i + 1));
-    [deck[i], deck[j]] = [deck[j]!, deck[i]!];
-  }
+  shuffleInPlace(deck, context.random);
   const leader = seats[Math.floor(context.random.next() * seats.length)]!;
   return {
     variant,

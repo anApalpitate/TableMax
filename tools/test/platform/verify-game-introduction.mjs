@@ -153,7 +153,7 @@ try {
   // Exercise that real production cascade rather than the fixture import order.
   await page.addStyleTag({
     content: await readFile(
-      'apps/web/src/components/overlay-panel.css',
+      'packages/web-host/src/components/overlay-panel.css',
       'utf8',
     ),
   });

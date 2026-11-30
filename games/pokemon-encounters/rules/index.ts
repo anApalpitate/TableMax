@@ -1,3 +1,4 @@
+import { shuffled as shuffle } from '@tablemax/game-sdk';
 import { original } from '../variants/original';
 import { topology } from '../shared/topology';
 import type { GameRules, JsonValue, RuleContext } from '@tablemax/game-sdk';
@@ -22,17 +23,7 @@ export type Action =
   | { type: 'swap'; a: number; b: number }
   | { type: 'discard-held' | 'decline-ability' | 'close-peek' | 'next-round' };
 const slots = topology(original.layout).slots;
-export function shuffle(
-  cards: readonly string[],
-  random: RuleContext['random'],
-) {
-  const result = [...cards];
-  for (let i = result.length - 1; i > 0; i--) {
-    const j = Math.floor(random.next() * (i + 1));
-    [result[i], result[j]] = [result[j]!, result[i]!];
-  }
-  return result;
-}
+export { shuffle };
 function round(
   context: RuleContext,
   starter: string,

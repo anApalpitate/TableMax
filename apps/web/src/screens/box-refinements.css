@@ -52,7 +52,7 @@
   grid-area: settings;
   min-width: 0;
   max-width: 100%;
-  gap: 8px;
+  gap: var(--box-gap-small);
 }
 .box-screen > header .header-status > .icon-label-control {
   flex: 0 0 auto;
@@ -163,7 +163,7 @@
 .box-screen .room-heading .room-capacity {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--box-gap-small);
   padding: 3px 10px;
   border-radius: 10px;
   color: #3e5d51;
@@ -175,7 +175,7 @@
 .box-screen .room-heading .room-capacity > .room-status {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--box-gap-small);
   padding: 0;
   border: 0;
   background: transparent;
@@ -190,7 +190,7 @@
 .box-screen .room-heading .owner-badge {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: var(--box-gap-small);
   margin: 0;
   min-width: 0;
   max-width: 100%;
@@ -353,7 +353,7 @@
     display: grid;
     grid-template-columns: 44px minmax(0, 1fr) 44px 44px;
     align-items: center;
-    gap: 8px;
+    gap: var(--box-gap-small);
     margin-block: 12px;
     padding: 12px;
     border-radius: 18px;
@@ -463,7 +463,7 @@
   .dialog-surface .game-library__item {
     grid-template-columns: minmax(0, 1fr);
     align-items: start;
-    gap: 12px;
+    gap: var(--box-gap-medium);
   }
   .dialog-surface .game-library__item img,
   .dialog-surface .game-library__placeholder {
@@ -504,7 +504,7 @@
   .box-screen.player .room-table {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
+    gap: var(--box-gap-medium);
     padding: 12px;
     min-height: 0;
   }

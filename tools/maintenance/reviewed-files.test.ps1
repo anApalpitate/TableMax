@@ -220,7 +220,7 @@ try {
     $isolated=File 'tmp/solid-fixture/candidate/data/app/program.bin' 'isolated application program bytes'
     $archiveRelative='artifacts/maintenance/preserved-fixture.tar.xz'
     $archivePath=Join-Path $workspace $archiveRelative
-    $tar='C:/Windows/System32/tar.exe'
+    $tar=Join-Path ([Environment]::SystemDirectory) 'tar.exe'
     & $tar -cJf $archivePath --format=ustar -C $workspace $old.path $isolated.path
     if ($LASTEXITCODE -ne 0) { throw 'Could not create isolated solid archive fixture.' }
     $archiveRef=[PSCustomObject]@{path=$archiveRelative;sha256=(Get-FileHash -LiteralPath $archivePath).Hash.ToLowerInvariant()}

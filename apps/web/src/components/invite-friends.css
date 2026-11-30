@@ -47,7 +47,7 @@
   box-shadow: 0 1px 0 #143b31;
 }
 .box-screen .controls .invite-friends .invite-friends__open:focus-visible {
-  outline: 3px solid #bd7b30;
+  outline: var(--control-focus-outline);
   outline-offset: 4px;
 }
 .invite-friends .invite-friends__empty {
@@ -60,7 +60,7 @@
 
 .connection-help {
   display: grid;
-  gap: 8px;
+  gap: var(--box-gap-small);
   min-width: 0;
   color: #254e42;
   font-size: 18px;
@@ -165,7 +165,7 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 8px;
+  gap: var(--box-gap-small);
   grid-column: 1 / -1;
 }
 .connection-help__external-actions button {
@@ -196,7 +196,7 @@
 }
 .connection-help__steps {
   display: grid;
-  gap: 8px;
+  gap: var(--box-gap-small);
   padding-top: 8px;
 }
 .connection-help__steps ol {
@@ -211,7 +211,7 @@
   padding: 4px 0;
 }
 .connection-help__troubleshooting summary:focus-visible {
-  outline: 3px solid #bd7b30;
+  outline: var(--control-focus-outline);
   outline-offset: 2px;
   border-radius: 4px;
 }

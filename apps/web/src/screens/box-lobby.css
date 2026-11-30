@@ -284,7 +284,7 @@
 .box-screen .stage .player-actions {
   display: grid;
   grid-template-columns: 56px minmax(0, 1fr);
-  gap: 12px;
+  gap: var(--box-gap-medium);
 }
 .box-screen .stage .player-profile {
   padding: 0;
@@ -327,7 +327,7 @@
   .box-screen:not(.player) .stage {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: var(--box-gap-medium);
   }
   .box-screen:not(.player) .room-heading {
     margin: 0;
@@ -362,7 +362,7 @@
     grid-row: 2;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: var(--box-gap-medium);
   }
 }
 .box-screen .stage .join-table,
@@ -411,7 +411,7 @@
   }
   .box-screen .stage .room-table--expanded .room-table__seats {
     inset: auto;
-    gap: 12px;
+    gap: var(--box-gap-medium);
   }
 }
 @media (max-width: 959px) {
@@ -454,7 +454,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-rows: none;
     grid-auto-rows: var(--seat-height);
-    gap: 12px;
+    gap: var(--box-gap-medium);
   }
   .box-screen .stage .room-table__seat {
     grid-template-rows: 52px 48px 24px 24px;
@@ -511,7 +511,7 @@
 .box-screen .room-heading .box-table-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--box-gap-small);
   padding: 0;
   margin: 0;
   border: 0;
@@ -535,7 +535,7 @@
 }
 @media (max-width: 959px) {
   .box-screen .stage > .room-heading {
-    gap: 8px;
+    gap: var(--box-gap-small);
   }
   .box-screen .room-heading .room-heading__meta {
     order: 0;
@@ -548,7 +548,7 @@
   width: auto;
   max-width: 100%;
   flex: 0 1 auto;
-  gap: 8px;
+  gap: var(--box-gap-small);
 }
 
 @media (min-width: 960px) {
@@ -577,7 +577,7 @@
 }
 .box-screen .stage .join-table__row {
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px;
+  gap: var(--box-gap-small);
 }
 .box-screen .stage .join-table__row > button {
   width: auto;
@@ -587,7 +587,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--box-gap-small);
   margin: 0;
 }
 .box-screen .stage .player-ready.is-ready {
@@ -600,7 +600,7 @@
   .box-screen .stage .room-heading .room-heading__actions {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
+    gap: var(--box-gap-small);
     width: 100%;
     flex-basis: 100%;
   }
@@ -638,14 +638,14 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     align-items: center;
-    gap: 8px;
+    gap: var(--box-gap-small);
     width: 100%;
   }
   .box-screen .stage .bot-invite > div {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) 44px;
     align-items: center;
-    gap: 8px;
+    gap: var(--box-gap-small);
     width: 100%;
   }
   .box-screen .stage .bot-invite label {
@@ -681,7 +681,7 @@
   .box-screen .stage .lobby-readiness {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    gap: var(--box-gap-small);
     width: 100%;
   }
   .box-screen .stage .lobby-readiness__item {

@@ -21,6 +21,8 @@
 
 ## 维护与追溯
 
+[公共实现与现行文档专项治理](reports/project-governance-2026-12-01.md)记录本次端口、同步、控件、洗牌、兼容分支和文档迁移的改动及验证。
+
 - [参考主题](reference/README.md)、[待办与接续](tasks/README.md)、[重要决策](decisions/README.md)、[协作职责](subagent/README.md)。
 - [维护、来源与迁移规则](reference/maintenance.md)、[历史归档](archive/README.md)、[历史证据可用性核查](archive/historical-evidence-audit-2026-10-23.md)。
 - [已导入资源](../assets/README.md)、[原始素材工作区](reference/project-structure.md#外部美术素材工作区)、[用户偏好原话](reference/art-preferences-sources.md)。

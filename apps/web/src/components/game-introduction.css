@@ -32,7 +32,7 @@
   text-wrap: pretty;
 }
 .game-overview .game-overview__steps {
-  gap: 12px;
+  gap: var(--box-gap-medium);
 }
 .game-overview .game-overview__steps article {
   min-width: 0;
@@ -104,7 +104,7 @@
     height: 70px;
   }
   .game-overview .game-overview__heading {
-    gap: 12px;
+    gap: var(--box-gap-medium);
   }
   .game-overview .game-overview__heading h3 {
     font-size: 22px;

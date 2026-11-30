@@ -1,4 +1,4 @@
-import type { RuleContext } from '@tablemax/game-sdk';
+import { shuffled, type RuleContext } from '@tablemax/game-sdk';
 import {
   CARD_IDS,
   cardLabel,
@@ -11,12 +11,7 @@ import { scoreRound, unoWinningScore } from './scoring';
 import type { State } from './state';
 import { unoSetupDefaults, validateUnoSetup, unoSetupFor } from '../config';
 export function shuffle<T>(values: readonly T[], context: RuleContext): T[] {
-  const shuffled = [...values];
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(context.random.next() * (i + 1));
-    [shuffled[i], shuffled[j]] = [shuffled[j]!, shuffled[i]!];
-  }
-  return shuffled;
+  return shuffled(values, context.random);
 }
 export function nextSeat(s: State, seat: string, steps = 1): string {
   return s.seats[

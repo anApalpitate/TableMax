@@ -1,3 +1,4 @@
+import { shuffled, shuffleInPlace } from '@tablemax/game-sdk';
 import type { BotDifficulty } from '@tablemax/game-sdk';
 import { card, category, instancesForSeats } from '../cards';
 import { trickRoomMap, type Weather } from '../events';
@@ -120,10 +121,7 @@ function sample(view: View, memory: Memory, random: Random): Model {
     boards[entry.seat]![entry.slot] = id;
     cardDefinitions[id] = category(entry.role, profile);
   }
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = Math.floor(random.next() * (i + 1));
-    [pool[i], pool[j]] = [pool[j]!, pool[i]!];
-  }
+  shuffleInPlace(pool, random);
   for (const seat of view.seatOrder)
     for (let i = 0; i < 9; i++)
       if (!boards[seat]![i]) {
@@ -472,12 +470,7 @@ export function choose(
     const sums = actions.map(() => 0),
       pool = instancesForSeats(view.seatOrder.length, profile);
     for (let n = 0; n < count; n++) {
-      const shuffled = [...pool];
-      for (let i = shuffled.length - 1; i > 0; i--) {
-        const j = Math.floor(random.next() * (i + 1));
-        [shuffled[i], shuffled[j]] = [shuffled[j]!, shuffled[i]!];
-      }
-      const board = shuffled.slice(0, 9);
+      const board = shuffled(pool, random).slice(0, 9);
       actions.forEach((a, i) => {
         if (a.type === 'vote-research') {
           const result = scoreBoard(

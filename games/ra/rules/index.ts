@@ -1,4 +1,5 @@
-import type { GameRules, RuleContext } from '@tablemax/game-sdk';
+import { shuffled as shuffle } from '@tablemax/game-sdk';
+import type { GameRules } from '@tablemax/game-sdk';
 import {
   auctionSlots,
   limits,
@@ -10,15 +11,6 @@ import {
 import { legal, play, type Action } from './round';
 import { highestSeat, total } from './scoring';
 import { playerCount, validateState, type State } from './state';
-
-function shuffle<T>(input: readonly T[], random: RuleContext['random']): T[] {
-  const result = [...input];
-  for (let index = result.length - 1; index > 0; index--) {
-    const swap = Math.floor(random.next() * (index + 1));
-    [result[index], result[swap]] = [result[swap]!, result[index]!];
-  }
-  return result;
-}
 
 function validateAction(input: unknown): Action {
   if (!input || typeof input !== 'object' || Array.isArray(input))

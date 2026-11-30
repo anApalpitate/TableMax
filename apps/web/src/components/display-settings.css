@@ -19,7 +19,7 @@
 .display-settings-fields {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
+  gap: var(--box-gap-small);
 }
 .display-settings-fields select,
 .window-mode-setting select {
@@ -35,7 +35,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
+  gap: var(--box-gap-medium);
   padding: 8px 12px;
   border: 1px solid #d3e2cf;
   border-radius: 12px;

@@ -1,5 +1,5 @@
 import { sameRoomStamp, type RoomStamp } from '@tablemax/protocol';
-export type { RoomStamp } from '@tablemax/protocol';
+export { sameRoomStamp, type RoomStamp };
 export const ROOM_SYNC_TIMEOUT = 5000;
 export const ROOM_SYNC_INTERVAL = 15000;
 export const ACTION_CONFIRM_DELAY = 800;

@@ -1,29 +1,22 @@
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
-import type { InteractionEvent } from '@tablemax/protocol';
+import type { RoomSession } from '../session/useRoomSession';
 import {
   InteractionPlaybackController,
   type InteractionPlaybackAudio,
   type LiveInteractionShot,
 } from './playback-controller';
 
-interface InteractionFeed {
-  subscribeInteractions(
-    listener: (event: InteractionEvent, receivedAt: number) => void,
-  ): () => void;
-  subscribeInteractionResets?(listener: () => void): () => void;
-  interactionResetKey: unknown;
-}
-/** Session gates delivery; render-late connected/resetKey values never retire new work. */
+type InteractionFeed = Pick<
+  RoomSession,
+  'subscribeInteractions' | 'subscribeInteractionResets'
+>;
+/** The session synchronously retires playback before it delivers events from a new context. */
 export function useInteractionPlayback(
   session: InteractionFeed,
   blocked: boolean,
   audio: InteractionPlaybackAudio,
 ) {
-  const {
-    subscribeInteractions,
-    subscribeInteractionResets,
-    interactionResetKey,
-  } = session;
+  const { subscribeInteractions, subscribeInteractionResets } = session;
   const [shots, setShots] = useState<LiveInteractionShot[]>([]);
   const [controller] = useState(
     () =>
@@ -54,21 +47,9 @@ export function useInteractionPlayback(
     [subscribeInteractions, controller],
   );
   useEffect(
-    () => subscribeInteractionResets?.(() => controller.clear()),
+    () => subscribeInteractionResets(() => controller.clear()),
     [subscribeInteractionResets, controller],
   );
-  useLayoutEffect(() => {
-    // Older fixtures without the synchronous reset feed retain the legacy fallback.
-    if (subscribeInteractionResets) return;
-    controller.clear(false);
-    let mounted = true;
-    queueMicrotask(() => {
-      if (mounted) controller.publish();
-    });
-    return () => {
-      mounted = false;
-    };
-  }, [subscribeInteractionResets, interactionResetKey, controller]);
   useEffect(() => {
     const hide = () => {
       if (document.visibilityState === 'hidden') controller.clear();

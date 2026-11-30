@@ -4,7 +4,7 @@
   z-index: 2147483000;
   pointer-events: none;
   font-size: 16px;
-  color: #173b32;
+  color: var(--box-ink);
 }
 .interaction-layer button {
   pointer-events: auto;
@@ -131,7 +131,7 @@
   bottom: max(24px, env(safe-area-inset-bottom));
   transform: translateX(-50%);
   display: flex;
-  gap: 12px;
+  gap: var(--box-gap-medium);
   align-items: center;
   padding: 8px 10px 8px 16px;
   border-radius: 22px;
@@ -201,7 +201,7 @@
   font-weight: 500;
   border-color: #ffffffb8;
   background: #ffffff70;
-  color: #173b32;
+  color: var(--box-ink);
 }
 .interaction-voice-dialog .interaction-orb {
   visibility: hidden;
@@ -209,7 +209,7 @@
 .interaction-phrases {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
+  gap: var(--box-gap-small);
 }
 .interaction-phrase {
   --phrase-accent: #306f61;
@@ -217,7 +217,7 @@
 .dialog-surface .interaction-phrases .interaction-phrase {
   display: grid;
   grid-template-columns: 38px minmax(0, 1fr) 24px;
-  gap: 12px;
+  gap: var(--box-gap-medium);
   align-items: center;
   width: 100%;
   min-height: 64px;
@@ -229,7 +229,7 @@
   box-shadow:
     0 2px 6px #24483d08,
     inset 0 1px #ffffffa6;
-  color: #173b32;
+  color: var(--box-ink);
   font-size: 18px;
   line-height: 1.5;
   text-align: left;

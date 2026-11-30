@@ -18,7 +18,7 @@
 
 历史机器报告或冻结快照需要保留完整内容时，文件可带 `preservedArchive`（永久maintenance ZIP的`path`／`sha256`，与原文件路径完全相同的`entryPath`）。ZIP必须同时登记为 `references`，工具逐成员解压核验原字节及SHA，删除期间持续绑定归档哈希。`build/snapshots`只接受64位SHA命名的历史JSON及assembly JSON，且必须提供此完整归档证明；latest、当前引用快照、未知名称及未列文件保留。历史ID复查前按原路径还原相应归档成员，当前启动和旧局恢复无需还原；临时副本仍直接退役，不为待删文件创建备份。
 
-大批相同程序副本或历史载荷可选择完整字节保全的 solid 归档：`preservedArchive` 增加 `format: "ustar-xz-v1"`、永久maintenance内的 `.tar.xz` 路径、归档SHA及固定系统 `C:/Windows/System32/tar.exe` 的 `tarSha256`；`entryPath`仍须为精确原路径。固定Node22.14.0调用[只读验证器](verify-preserved-tar.mjs)，流式核对每个普通成员的原路径、字节与SHA，拒绝链接、重复／越界／Windows别名、损坏数据或解码警告；不向磁盘提取或执行归档成员。归档、工具及全部引用保持SHA绑定，适用来源只限已审生成副本或隔离测试。未知格式、缓存退役以及原资料、正式存档、当前交付与活动消费者保护不变。
+大批相同程序副本或历史载荷可选择完整字节保全的 solid 归档：`preservedArchive` 增加 `format: "ustar-xz-v1"`、永久maintenance内的 `.tar.xz` 路径、归档SHA及Windows 系统目录中 `tar.exe` 的 `tarSha256`；`entryPath`仍须为精确原路径。固定Node22.14.0调用[只读验证器](verify-preserved-tar.mjs)，流式核对每个普通成员的原路径、字节与SHA，拒绝链接、重复／越界／Windows别名、损坏数据或解码警告；不向磁盘提取或执行归档成员。归档、工具及全部引用保持SHA绑定，适用来源只限已审生成副本或隔离测试。未知格式、缓存退役以及原资料、正式存档、当前交付与活动消费者保护不变。
 
 生产编译副本 `tmp/installation-package-<六位字母数字>/candidate/data/app/` 按 `generated-copy` 记录；仅已完整归档的静态程序成员允许附 `frozenProgram`（原位 `.tablemax-release.json` 的 `manifestPath`／`manifestSha256`、精确 `memberPath`）。manifest 必须列入 `references` 并原位保留，其唯一成员的路径、字节及 SHA 必须匹配。缺 manifest 时只允许 `node.exe` 附 `canonicalProgram`，绑定固定 `.cache/node/22.14.0/runtime/node.exe` 的路径与 SHA，并核对实际字节；固定源也必须列入 `references`。该窄入口仍拒绝嵌套 data、秘密、资料和数据库，继续执行 current、保护范围及其他全部门禁。
 

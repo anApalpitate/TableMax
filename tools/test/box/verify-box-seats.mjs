@@ -21,6 +21,8 @@ const argument = (name) =>
   process.argv
     .find((value) => value.startsWith(`--${name}=`))
     ?.slice(name.length + 3);
+const browserName = argument('browser') ?? 'msedge';
+assert.ok(['msedge', 'chromium'].includes(browserName));
 const run = argument('run') ?? `run-${Date.now()}`;
 assert.match(run, /^[A-Za-z0-9_-]+$/);
 const section = argument('section') ?? 'all';
@@ -44,7 +46,11 @@ assert.ok(!sizeFilter || sizes.some(([w, h]) => `${w}x${h}` === sizeFilter));
 const output = verificationOutput('box-seats', run);
 await mkdir(output, { recursive: true });
 await mkdir('tmp', { recursive: true });
-const work = await mkdtemp(resolve('tmp/box-layout-'));
+const task = argument('task');
+if (task && !/^tmp\/[a-z0-9-]+$/.test(task))
+  throw new Error('Invalid task directory');
+if (task) await mkdir(resolve(task), { recursive: true });
+const work = await mkdtemp(resolve(task ?? 'tmp', 'box-layout-'));
 const report = {
   status: 'running',
   startedAt: new Date().toISOString(),
@@ -53,9 +59,10 @@ const report = {
   capacityFilter,
   sizeFilter,
   scope:
-    'Compiled production BoxScreen components with synthetic session/catalog inputs in hidden muted Edge, loopback only. Synthetic UNO capacity 12 checks layout compatibility; released games retain their actual catalog limits. Captured replay is a component intent assertion, not a simulated server or persistence test. CSS viewport checks do not certify physical devices, Windows DPI, native lifecycle or portable delivery.',
+    'Compiled production BoxScreen components with synthetic session/catalog inputs in a hidden muted browser, loopback only. Synthetic UNO capacity 12 checks layout compatibility; released games retain their actual catalog limits. Captured replay is a component intent assertion, not a simulated server or persistence test. CSS viewport checks do not certify physical devices, Windows DPI, native lifecycle or portable delivery.',
   work,
   bundle: join(work, 'bundle'),
+  browser: browserName,
   checks: [],
   layouts: [],
   screenshots: [],
@@ -65,13 +72,16 @@ const report = {
 };
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
 for (const file of [
+  'apps/web/src/styles.css',
+  'apps/web/src/screens/box-lobby.css',
+  'apps/web/src/components/countdown.css',
   'apps/web/src/components/RoomTable.tsx',
   'apps/web/src/components/room-table.css',
   'apps/web/src/components/RoomManagement.tsx',
   'apps/web/src/components/SeatSettings.tsx',
   'apps/web/src/components/seat-settings.css',
   'apps/web/src/components/settings-panel.css',
-  'apps/web/src/components/overlay-panel.css',
+  'packages/web-host/src/components/overlay-panel.css',
   'apps/web/src/components/GameLibrary.tsx',
   'apps/web/src/screens/BoxScreen.tsx',
   'apps/web/src/screens/box-refinements.css',
@@ -100,7 +110,7 @@ import {BoxScreen} from ${JSON.stringify(resolve('apps/web/src/screens/BoxScreen
 import {moduleCatalog} from ${JSON.stringify(resolve('apps/web/src/catalog.ts'))};
 import ${JSON.stringify(resolve('apps/web/src/styles.css'))};
 import ${JSON.stringify(resolve('apps/web/src/screens/box-screen.css'))};
-import ${JSON.stringify(resolve('apps/web/src/components/overlay-panel.css'))};
+import ${JSON.stringify(resolve('packages/web-host/src/components/overlay-panel.css'))};
 const normalCatalog=moduleCatalog.filter(m=>!m.internal).map(m=>m.catalog);
 const uno=normalCatalog.find(game=>game.id==='uno');
 window.commands=[];
@@ -449,6 +459,11 @@ async function verifySettings() {
             });
         }
         return {
+          slotWidth: parseFloat(
+            getComputedStyle(node.parentElement).gridTemplateColumns.split(
+              ' ',
+            )[0],
+          ),
           width: box.width,
           height: box.height,
           left: box.left,
@@ -461,8 +476,12 @@ async function verifySettings() {
         };
       });
       assert.ok(
-        entryMetrics.width < 130 && entryMetrics.height >= 44,
-        label + ' natural compact entry width and 44px height',
+        entryMetrics.height >= 44 &&
+          (size[0] <= 720
+            ? Math.abs(entryMetrics.width - entryMetrics.slotWidth) < 1
+            : entryMetrics.width < 130),
+        label +
+          ' portrait action fills its equal-width slot; wide entry remains compact and at least 44px tall',
       );
       assert.equal(
         entryMetrics.clipped,
@@ -485,7 +504,9 @@ async function verifySettings() {
           .locator('.player-actions')
           .evaluate((root) => {
             const nodes = [
-              ...root.querySelectorAll('.player-profile strong,button'),
+              ...root.querySelectorAll(
+                '.player-profile strong,button,.profile-avatar img,.profile-avatar > span',
+              ),
             ];
             return nodes.map((node) => {
               const box = node.getBoundingClientRect();
@@ -513,8 +534,15 @@ async function verifySettings() {
                 right: box.right,
                 clippedBy,
                 textClipped:
-                  node.scrollWidth > node.clientWidth + 1 ||
-                  node.scrollHeight > node.clientHeight + 1,
+                  Boolean(node.textContent.trim()) &&
+                  (node.scrollWidth > node.clientWidth + 1 ||
+                    node.scrollHeight > node.clientHeight + 1),
+                artworkVisible:
+                  !node.matches('.profile-avatar img,.profile-avatar > span') ||
+                  (box.width > 0 &&
+                    box.height > 0 &&
+                    (!(node instanceof HTMLImageElement) ||
+                      (node.complete && node.naturalWidth > 0))),
                 isButton: node.tagName === 'BUTTON',
               };
             });
@@ -524,6 +552,7 @@ async function verifySettings() {
         assert.ok(
           profileMetrics.every(
             (node) =>
+              node.artworkVisible &&
               !node.textClipped &&
               !node.clippedBy.length &&
               node.left >= 0 &&
@@ -612,8 +641,8 @@ async function verifySettings() {
             ),
           grids: rows.map((row) => ({
             columns: getComputedStyle(row).gridTemplateColumns,
-            menuRight: row
-              .querySelector('.seat-settings-menu')
+            actionsRight: row
+              .querySelector('.seat-settings-actions')
               .getBoundingClientRect().right,
             rowRight: row.getBoundingClientRect().right,
             nameFont: parseFloat(
@@ -645,12 +674,12 @@ async function verifySettings() {
       assert.ok(
         metrics.grids.every(
           (row) =>
-            row.columns.split(' ').length === 3 &&
-            row.menuRight <= row.rowRight &&
+            row.columns.split(' ').length === (size[0] <= 640 ? 2 : 3) &&
+            row.actionsRight <= row.rowRight &&
             row.nameFont >= 18,
         ),
         label +
-          ' exact three columns, right menu and 18px name with late overlay CSS',
+          ' responsive seat grid, action group and 18px name with late overlay CSS',
       );
       assert.ok(
         metrics.endGap <= 48,
@@ -660,17 +689,31 @@ async function verifySettings() {
         await outer().locator('select').count(),
         role === 'host' ? 1 : 0,
       );
+      const botRow = outer().locator(
+        '.seat-settings-row[data-seat-id="seat-3"]',
+      );
       assert.equal(
-        await outer().getByRole('button', { name: /前移/ }).count(),
-        0,
-        'order belongs to secondary menu',
+        await outer().getByRole('button', { name: /前移$/ }).count(),
+        3,
+      );
+      assert.equal(
+        await botRow.locator('.seat-settings-up').isEnabled(),
+        role === 'host',
+      );
+      assert.equal(
+        await outer().locator('.seat-settings-up').first().isDisabled(),
+        true,
+      );
+      assert.equal(
+        await botRow.locator('.seat-settings-down').isDisabled(),
+        true,
       );
       await capture('settings-' + label);
-      const botMenu = outer().locator(
-        '[data-seat-id="seat-3"] .seat-settings-menu',
-      );
-      await botMenu.click();
-      const nested = page.locator('dialog[open]').last();
+      await botRow.locator('.seat-settings-rename').click();
+      const nested = page.getByRole('dialog', {
+        name: '修改名称',
+        exact: true,
+      });
       const nestedMetrics = await nested.evaluate((dialog) => {
         const b = dialog.getBoundingClientRect();
         return {
@@ -702,16 +745,10 @@ async function verifySettings() {
         nestedMetrics.fonts.every((font) => font >= 16),
         label + ' nested 16px',
       );
-      if (role === 'host')
-        assert.equal(
-          await nested.getByRole('button', { name: /前移/ }).count(),
-          1,
-        );
-      else
-        assert.equal(
-          await nested.getByRole('button', { name: /前移/ }).count(),
-          0,
-        );
+      assert.equal(
+        await nested.getByRole('textbox', { name: '玩家名称' }).count(),
+        1,
+      );
       await capture('operations-' + label);
       await page.keyboard.press('Escape');
       assert.equal(
@@ -720,7 +757,7 @@ async function verifySettings() {
         'Escape closes only secondary dialog',
       );
       await page.waitForFunction(() =>
-        document.activeElement?.classList.contains('seat-settings-menu'),
+        document.activeElement?.classList.contains('seat-settings-rename'),
       );
       await page.keyboard.press('Escape');
       assert.equal(await page.locator('dialog[open]').count(), 0);
@@ -747,31 +784,21 @@ async function verifySettings() {
         { type: 'set-bot-difficulty', seatId: 'seat-3', difficulty: 'juewu' },
       ]);
       await outer()
-        .locator('[data-seat-id="seat-3"] .seat-settings-menu')
-        .click();
-      await page
-        .locator('dialog[open]')
-        .last()
-        .getByRole('button', { name: /前移/ })
+        .locator('[data-seat-id="seat-3"] .seat-settings-up')
         .click();
       assert.deepEqual(await page.evaluate(() => window.commands.splice(0)), [
         { type: 'order', seats: ['seat-1', 'seat-3', 'seat-2'] },
       ]);
     }
     await outer()
-      .locator('[data-seat-id="seat-3"] .seat-settings-menu')
+      .locator('[data-seat-id="seat-3"] .seat-settings-rename')
       .click();
     await page
-      .locator('dialog[open]')
-      .last()
-      .getByRole('button', { name: '修改人机名称', exact: true })
-      .click();
-    await page
-      .getByRole('textbox', { name: '人机名称', exact: true })
+      .getByRole('textbox', { name: '玩家名称', exact: true })
       .fill('  新名字  ');
     await page.getByRole('button', { name: '保存名称', exact: true }).click();
     assert.deepEqual(await page.evaluate(() => window.commands.splice(0)), [
-      { type: 'set-bot-name', seatId: 'seat-3', name: '新名字' },
+      { type: 'set-seat-name', seatId: 'seat-3', name: '新名字' },
     ]);
     await closeAll();
     await configure(
@@ -788,29 +815,32 @@ async function verifySettings() {
     await page.getByRole('button', { name: '座位设置', exact: true }).click();
     assert.equal(await outer().locator('select').count(), 0);
     await outer()
-      .locator('[data-seat-id="seat-3"] .seat-settings-menu')
+      .locator('[data-seat-id="seat-3"] .seat-settings-rename')
       .click();
     await page
-      .locator('dialog[open]')
-      .last()
-      .getByRole('button', { name: '修改人机名称', exact: true })
-      .click();
+      .getByRole('textbox', { name: '玩家名称', exact: true })
+      .fill('局中改名');
+    await page.getByRole('button', { name: '保存名称', exact: true }).click();
+    assert.deepEqual(await page.evaluate(() => window.commands.splice(0)), [
+      { type: 'set-seat-name', seatId: 'seat-3', name: '局中改名' },
+    ]);
     assert.equal(
-      await page
-        .getByRole('textbox', { name: '人机名称', exact: true })
-        .count(),
-      0,
+      await outer()
+        .locator('[data-seat-id="seat-3"] .seat-settings-remove')
+        .isDisabled(),
+      true,
     );
-    await page
-      .locator('dialog[open]')
-      .last()
-      .getByRole('button', { name: '移除人机', exact: true })
-      .click();
+    assert.equal(
+      await outer()
+        .locator('[data-seat-id="seat-3"] .seat-settings-up')
+        .isDisabled(),
+      true,
+    );
     assert.deepEqual(await page.evaluate(() => window.commands), []);
     await capture(`playing-guard-${role}${owner ? '-owner' : ''}`);
     await closeAll();
     checked(
-      `${role}/owner=${owner}: exact difficulty/order/trimmed rename intents; playing refuses rename/removal`,
+      `${role}/owner=${owner}: exact difficulty/order/trimmed rename intents; playing permits rename and disables removal/order`,
     );
   }
 }
@@ -836,7 +866,10 @@ try {
   });
   report.buildMs = Math.round(performance.now() - started);
   server = await serveFixture(join(work, 'bundle'));
-  browser = await launchTestBrowser({ channel: 'msedge', headless: true });
+  browser = await launchTestBrowser({
+    channel: browserName === 'msedge' ? 'msedge' : undefined,
+    headless: true,
+  });
   const context = await browser.newContext({
     viewport: { width: 1280, height: 720 },
   });
@@ -1084,7 +1117,8 @@ try {
   await registerArtifacts({
     output,
     reportPath: join(output, 'report.json'),
-    work,
+    // A task-owned work tree is retired through its own exact-file manifest.
+    work: task ? undefined : work,
     passed: report.status === 'passed',
   });
   console.log('Evidence: ' + output);

@@ -125,7 +125,7 @@ import{BoxScreen}from ${JSON.stringify(resolve('apps/web/src/screens/BoxScreen.t
 import{moduleCatalog}from ${JSON.stringify(resolve('apps/web/src/catalog.ts'))};
 import ${JSON.stringify(resolve('apps/web/src/styles.css'))};
 import ${JSON.stringify(resolve('apps/web/src/screens/box-screen.css'))};
-import ${JSON.stringify(resolve('apps/web/src/components/overlay-panel.css'))};
+import ${JSON.stringify(resolve('packages/web-host/src/components/overlay-panel.css'))};
 const catalog=moduleCatalog.filter(m=>!m.internal).map(m=>m.catalog),avalon=catalog.find(g=>g.id==='avalon'),uno=catalog.find(g=>g.id==='uno');
 if(avalon?.max!==10||uno?.max!==6)throw new Error('Unexpected normal catalog capacities');
 const names=['中文昵称八字齐全','ABCDEFGHIJKLMNOP','朋友三号来入座啦','FriendFour123456','小伙伴五号来入座','FriendSix1234567','朋友七号来入座啦','FriendEight12345','朋友九号来入座啦','FriendTen1234567','朋友十一号来入座','Twelve1234567890'];

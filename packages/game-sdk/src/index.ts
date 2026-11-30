@@ -28,6 +28,27 @@ export interface RuleContext {
   setup?: JsonValue;
 }
 
+export function shuffleInPlace<T>(
+  items: T[],
+  random: RuleContext['random'],
+): T[] {
+  for (let index = items.length - 1; index > 0; index--) {
+    const roll = random.next();
+    if (!Number.isFinite(roll) || roll < 0 || roll >= 1)
+      throw new Error('随机源无效。');
+    const other = Math.floor(roll * (index + 1));
+    [items[index], items[other]] = [items[other]!, items[index]!];
+  }
+  return items;
+}
+
+export function shuffled<T>(
+  items: readonly T[],
+  random: RuleContext['random'],
+): T[] {
+  return shuffleInPlace([...items], random);
+}
+
 export interface DecisionBoundary {
   label: string;
   revealedInformation: boolean;

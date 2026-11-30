@@ -29,7 +29,7 @@
 .gameplay-selector-card__heading {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--box-gap-medium);
   flex-wrap: wrap;
 }
 .gameplay-selector-card__heading h3 {

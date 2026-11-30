@@ -1,19 +1,10 @@
+import { shuffled as shuffle } from '@tablemax/game-sdk';
 import type { RuleContext } from '@tablemax/game-sdk';
 import { RESOURCES } from '../data/catalog';
 import { replenishment, TOTAL_RESOURCES } from '../data/economy';
 import type { State } from './model';
 
-export function shuffle<T>(
-  values: readonly T[],
-  random: RuleContext['random'],
-): T[] {
-  const result = [...values];
-  for (let i = result.length - 1; i > 0; i--) {
-    const j = Math.floor(random.next() * (i + 1));
-    [result[i], result[j]] = [result[j]!, result[i]!];
-  }
-  return result;
-}
+export { shuffle };
 const rank = (id: number) => (id === 0 ? Infinity : id);
 export class MarketFlow {
   constructor(

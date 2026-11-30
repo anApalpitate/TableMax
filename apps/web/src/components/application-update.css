@@ -24,7 +24,7 @@
 .application-update__progress {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
+  gap: var(--box-gap-small);
   margin-block: 16px;
   color: #152a24;
   font-size: 18px;
@@ -39,7 +39,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: var(--box-gap-medium);
 }
 .application-update__actions > * {
   min-width: 0;

@@ -11,7 +11,7 @@
 }
 .device-transfer__field {
   display: grid;
-  gap: 8px;
+  gap: var(--box-gap-small);
   min-width: 0;
 }
 .device-transfer__field label {
@@ -25,7 +25,7 @@
 .device-transfer__code {
   display: grid;
   justify-items: center;
-  gap: 8px;
+  gap: var(--box-gap-small);
   padding: 20px;
   background: #e6f4ee;
   border-radius: 16px;
@@ -45,7 +45,7 @@
 .device-transfer__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--box-gap-small);
 }
 .device-transfer .device-transfer__actions button,
 .dialog-surface .management .device-transfer__actions button {
@@ -57,7 +57,7 @@
 }
 .device-transfer-requests {
   display: grid;
-  gap: 12px;
+  gap: var(--box-gap-medium);
 }
 .device-transfer-requests__heading {
   display: flex;
@@ -83,7 +83,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--box-gap-medium);
   padding: 12px;
   background: #f1f8f4;
   border-radius: 12px;
@@ -99,7 +99,7 @@
 .device-transfer-request__verification {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: var(--box-gap-small);
 }
 .device-transfer-request__verification span {
   color: #577065;

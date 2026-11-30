@@ -10,16 +10,6 @@
   background: #f1f7ef;
   color: #214f45;
 }
-.beginner-guidance-setting h3 {
-  margin: 0;
-  font-size: 20px;
-}
-.beginner-guidance-setting p {
-  grid-column: 1 / -1;
-  margin: 0;
-  font-size: 16px;
-  line-height: 1.5;
-}
 .beginner-guidance-setting .guidance-toggle {
   display: inline-flex;
   flex: 0 0 auto;

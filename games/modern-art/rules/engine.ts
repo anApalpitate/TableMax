@@ -1,4 +1,4 @@
-import type { RuleContext } from '@tablemax/game-sdk';
+import { shuffled, type RuleContext } from '@tablemax/game-sdk';
 import { ARTISTS, CARD_IDS, getCard, getArtist } from '../data/catalog';
 import type { Action, ArtistId, ModernArtLog } from '../ui/view';
 import { actingSeats, clockwise, RULES_VERSION, type State } from './state';
@@ -54,14 +54,7 @@ export function initialize(context: RuleContext): State {
     new Set(context.seats).size !== context.seats.length
   )
     throw new Error('现代艺术需要 3–5 位玩家。');
-  const deck = [...CARD_IDS];
-  for (let index = deck.length - 1; index > 0; index--) {
-    const roll = context.random.next();
-    if (!Number.isFinite(roll) || roll < 0 || roll >= 1)
-      throw new Error('随机源无效。');
-    const swap = Math.floor(roll * (index + 1));
-    [deck[index], deck[swap]] = [deck[swap]!, deck[index]!];
-  }
+  const deck = shuffled(CARD_IDS, context.random);
   const state: State = {
     gameId: 'modern-art',
     rulesVersion: RULES_VERSION,

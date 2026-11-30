@@ -130,7 +130,7 @@
 }
 .settings-panel--preferences .box-overlay-panel__content {
   display: grid;
-  gap: 8px;
+  gap: var(--box-gap-small);
   align-content: start;
 }
 .settings-panel--preferences .setting-help__label {
@@ -166,7 +166,7 @@
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) 44px;
   align-items: center;
-  gap: 8px;
+  gap: var(--box-gap-small);
   padding: 4px 0 10px;
   margin: 0 0 4px;
   border: 0;
@@ -312,7 +312,7 @@
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr) max-content;
   align-items: center;
-  gap: 8px;
+  gap: var(--box-gap-small);
 }
 .settings-volume-row input {
   width: 100%;

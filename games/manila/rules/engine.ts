@@ -1,4 +1,4 @@
-import type { RuleContext } from '@tablemax/game-sdk';
+import { shuffleInPlace, type RuleContext } from '@tablemax/game-sdk';
 import { CARGOS, CARGO, MARKET, BERTH_PAYOUTS, emptySpaces } from './catalog';
 import { boardTargets, credit } from './actions';
 import { occupant, workerCount, type State } from './state';
@@ -22,10 +22,7 @@ export function initialize(context: RuleContext): State {
       revealed: false,
     })),
   );
-  for (let i = deck.length - 1; i > 0; i--) {
-    const j = Math.floor(context.random.next() * (i + 1));
-    [deck[i], deck[j]] = [deck[j]!, deck[i]!];
-  }
+  shuffleInPlace(deck, context.random);
   const players = Object.fromEntries(
     context.seats.map((seat) => [
       seat,

@@ -254,10 +254,17 @@ it('V13/V18 publishes public feedback only after commit and never on duplicate, 
   expect(feedback).toHaveLength(1);
   expect(JSON.stringify(feedback)).not.toContain('#');
   expect(room.view(a.token).self.role).toBe('player');
+  expect(room.view(a.token).ownerSeatId).toBe(room.view(a.token).self.seatId);
+  expect(
+    (await room.command(b.token, envelope(room, b.token, { type: 'resume' })))
+      .ok,
+  ).toBe(false);
+  expect(room.view().paused).toBe(true);
   expect(
     (await room.command(a.token, envelope(room, a.token, { type: 'resume' })))
       .ok,
-  ).toBe(false);
+  ).toBe(true);
+  expect(room.view().paused).toBe(false);
 });
 
 it('V14/V19/V22 mixed human/bot full match uses only projected actions and never advances a waiting human', async () => {

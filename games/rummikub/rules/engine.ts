@@ -1,4 +1,4 @@
-import type { RuleContext } from '@tablemax/game-sdk';
+import { shuffled, type RuleContext } from '@tablemax/game-sdk';
 import { getTile, RULES_VERSION, TILE_IDS } from '../data/catalog';
 import { normalizeTable } from '../shared/melds';
 import { findLegalPlay, inspectTurn } from '../shared/turn';
@@ -7,15 +7,7 @@ import { matchWinners, scoreGame } from './scoring';
 import type { State } from './state';
 
 function shuffle(ids: readonly string[], context: RuleContext): string[] {
-  const shuffled = [...ids];
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const random = context.random.next();
-    if (!Number.isFinite(random) || random < 0 || random >= 1)
-      throw new Error('随机源无效。');
-    const other = Math.floor(random * (i + 1));
-    [shuffled[i], shuffled[other]] = [shuffled[other]!, shuffled[i]!];
-  }
-  return shuffled;
+  return shuffled(ids, context.random);
 }
 function selectStarter(context: RuleContext): string {
   let tied = [...context.seats];

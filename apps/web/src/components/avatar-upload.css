@@ -67,7 +67,7 @@
   cursor: pointer;
 }
 .avatar-upload__choose:focus-within .avatar-upload__button {
-  outline: 3px solid #bd7b30;
+  outline: var(--control-focus-outline);
   outline-offset: 3px;
 }
 .avatar-upload__choose:not([data-disabled='true']):hover
@@ -85,7 +85,7 @@
 .avatar-upload__editor {
   display: grid;
   justify-items: center;
-  gap: 8px;
+  gap: var(--box-gap-small);
   padding-top: 0;
 }
 .avatar-upload__frame {
@@ -118,7 +118,7 @@
 .avatar-upload__zoom {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 12px;
+  gap: var(--box-gap-medium);
   align-items: center;
   width: min(100%, 360px);
   font-size: 18px;
@@ -153,7 +153,7 @@
     margin-bottom: 14px;
   }
   .avatar-upload__choose {
-    gap: 8px;
+    gap: var(--box-gap-small);
   }
   .avatar-upload__choose strong {
     font-size: 18px;

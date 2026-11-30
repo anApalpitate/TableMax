@@ -22,12 +22,12 @@ button.room-management-control {
   width: min(520px, calc(100vw - 32px));
 }
 .room-management-panel .management {
-  gap: 12px;
+  gap: var(--box-gap-medium);
 }
 .room-management-panel
   :is(.room-management-action-group, .room-management-section) {
   display: grid;
-  gap: 8px;
+  gap: var(--box-gap-small);
   padding: 12px;
   border: 1px solid #d1dfd2;
   border-radius: 16px;
@@ -41,7 +41,7 @@ button.room-management-control {
 .room-management-action-buttons {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
-  gap: 8px;
+  gap: var(--box-gap-small);
 }
 .dialog-surface .room-management-action-buttons button {
   width: 100%;
@@ -62,7 +62,7 @@ button.room-management-control {
 }
 .dialog-surface .management.room-management-details {
   display: grid;
-  gap: 8px;
+  gap: var(--box-gap-small);
   min-width: 0;
   color: #254e42;
   font-size: 18px;
@@ -74,7 +74,7 @@ button.room-management-control {
   display: grid;
   grid-template-columns: minmax(max-content, 1fr) minmax(0, 1.2fr);
   align-items: center;
-  gap: 8px;
+  gap: var(--box-gap-small);
   min-width: 0;
   padding: 8px 12px;
   margin: 0;
@@ -120,7 +120,7 @@ button.room-management-control {
   overflow-wrap: anywhere;
 }
 .room-management-details .device-transfer-requests {
-  gap: 8px;
+  gap: var(--box-gap-small);
 }
 .room-management-details
   .device-transfer-requests__heading
