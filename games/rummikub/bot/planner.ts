@@ -199,6 +199,18 @@ export function searchRackTurn(
       );
   }
 
+  const rackMasksByPool = new WeakMap<CandidatePool, Int32Array[]>();
+  const compactRackMasks = (pool: CandidatePool) => {
+    if (self.rack.length > 30) return undefined;
+    let masks = rackMasksByPool.get(pool);
+    if (!masks) {
+      masks = pool.rackByTile.map((row) =>
+        Int32Array.from(row, (candidate) => Number(candidate.rackMask)),
+      );
+      rackMasksByPool.set(pool, masks);
+    }
+    return masks;
+  };
   const packRack = (
     pool: CandidatePool,
     unavailable: bigint,
@@ -206,7 +218,10 @@ export function searchRackTurn(
     nodeStop: number = budget.limits.nodes,
   ) => {
     const selected: Candidate[] = [];
-    const seen = new Set<string>();
+    const seen = new Set<bigint>();
+    const rackMasks = compactRackMasks(pool);
+    // Both masks fit in the pool width. The opening point cap fits in five bits.
+    const maskShift = BigInt(pool.tiles.length) + 5n;
     const visit = (used: bigint, skipped: bigint, points: number) => {
       if (budget.stats.nodes >= nodeStop) {
         budget.stats.truncated = true;
@@ -215,10 +230,15 @@ export function searchRackTurn(
       if (!budget.visit()) return;
       // Before opening, joker assignments can alter the thirty-point threshold.
       // Afterwards the chosen rack instances fully determine the evaluation.
-      const memo = `${used}:${skipped}:${self.opened ? 0 : Math.min(30, points)}`;
+      const memo =
+        (used << maskShift) |
+        (skipped << 5n) |
+        BigInt(self.opened ? 0 : Math.min(30, points));
       if (seen.has(memo)) return;
       seen.add(memo);
-      const remaining = pool.rackMask & ~(used | skipped);
+      const forbidden = used | skipped;
+      const forbiddenRack = rackMasks ? Number(forbidden & pool.rackMask) : 0;
+      const remaining = pool.rackMask & ~forbidden;
       if (!remaining) {
         consider(
           [...base, ...selected.map((candidate) => candidate.meld)],
@@ -230,9 +250,17 @@ export function searchRackTurn(
       let options: Candidate[] = [];
       for (let i = 0; i < self.rack.length; i++) {
         if (!(remaining & pool.bits[i]!)) continue;
-        const choices = pool.rackByTile[i]!.filter(
-          (candidate) => !(candidate.mask & (used | skipped)),
-        );
+        const choices: Candidate[] = [];
+        const row = pool.rackByTile[i]!;
+        const masks = rackMasks?.[i];
+        for (let j = 0; j < row.length; j++) {
+          const candidate = row[j]!;
+          if (masks ? masks[j]! & forbiddenRack : candidate.mask & forbidden)
+            continue;
+          choices.push(candidate);
+          // A tied pivot keeps the earlier tile and its original candidate order.
+          if (pivot >= 0 && choices.length === options.length) break;
+        }
         if (pivot < 0 || choices.length < options.length) {
           pivot = i;
           options = choices;
