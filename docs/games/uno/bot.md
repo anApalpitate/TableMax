@@ -25,7 +25,7 @@
 | 绝悟 | 48／96 | 431.22 |
 | 捣蛋王 | 60／96 | 444.23 |
 
-豆包相对默认的配对胜率增加 19.79 个百分点，95% 区间为 14.58–25.00；绝悟相对豆包增加 23.96 个百分点，区间为 15.63–33.33。捣蛋王单列风格指标。与绝悟相比，32 个席位对的动作链相同，其余 64 对的首次改选均提高对同一可信领先者的启发式干扰。在这 64 对中，领先者由赢转输 18 对、由输转赢 6 对。该批使用固定人机对手池，真人混合体验待独立验收。[换座报告](../../../artifacts/maintenance/bot-rise-uno-heuristic-rotation-20261126/report.json) · [冻结计划](../../../artifacts/maintenance/bot-rise-uno-heuristic-rotation-20261126/frozen-plan.json)
+豆包相对默认的配对胜率增加 19.79 个百分点，95% 区间为 14.58–25.00；绝悟相对豆包增加 23.96 个百分点，区间为 15.63–33.33。捣蛋王单列风格指标。与绝悟相比，32 个席位对的动作链相同，其余 64 对的首次改选均提高对同一可信领先者的启发式干扰。在这 64 对中，领先者由赢转输 18 对、由输转赢 6 对。该批使用固定人机对手池，混合席位的 Agent 集成验收见[项目验收](../../tasks/bot-rise.md#强度风格与体验)。[换座报告](../../../artifacts/maintenance/bot-rise-uno-heuristic-rotation-20261126/report.json) · [冻结计划](../../../artifacts/maintenance/bot-rise-uno-heuristic-rotation-20261126/frozen-plan.json)
 
 ## 逐节点覆盖
 
