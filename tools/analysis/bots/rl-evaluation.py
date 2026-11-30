@@ -156,6 +156,15 @@ def evaluate(
                     or bc["correctionPhases"]
                 ):
                     raise ValueError("Phase-scoped policy changed a protected decision")
+                grid_cap = getattr(args, "grid_max_changes", None)
+                if grid_cap is not None and sum(rl["correctionPhases"].values()) > grid_cap:
+                    raise ValueError("Grid policy exceeded its frozen intervention limit")
+                if getattr(args, "grid_opening_fuel", False) and (
+                    set(rl["correctionPhases"]) - {"resources"} or bc["changedFuelRounds"]
+                    or len(set(rl["changedFuelRounds"])) != len(rl["changedFuelRounds"])
+                    or len(rl["changedFuelRounds"]) != rl["correctionPhases"].get("resources", 0)
+                ):
+                    raise ValueError("Fuel policy changed a protected round or decision")
                 if (
                     permitted_role
                     and rl["role"] != permitted_role
@@ -172,6 +181,7 @@ def evaluate(
                         attribution=rl["won"] - bc["won"],
                         faction=rl["faction"],
                         role=rl["role"],
+                        **({"changedFuelRounds": rl["changedFuelRounds"]} if getattr(args,"grid_opening_fuel",False) else {}),
                         **(
                             {"productionTiming": [v["clockReceipt"] for v in (base[j], bc, rl)]}
                             if getattr(args, "expansion_production", False)

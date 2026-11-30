@@ -73,6 +73,7 @@ def source_id(game):
         HERE / "rl-adapters.ts",
         HERE / "rl-rack-frontier.ts",
         HERE / "rl-rack-outs.ts",
+        HERE / "rl-grid-economy.ts",
         HERE / "rl-rack-plan-cache.ts",
         HERE / "rl-catalog-adapters.ts",
         HERE / "rl-context.ts",
@@ -119,6 +120,8 @@ class Workers:
         rack_frontier=False,
         grid_procurement=False,
         rack_outs=False,
+        grid_max_changes=None,
+        grid_opening_fuel=False,
     ):
         self.pool = ThreadPoolExecutor(count)
         self.local = threading.local()
@@ -136,6 +139,8 @@ class Workers:
         self.rack_frontier = rack_frontier
         self.grid_procurement = grid_procurement
         self.rack_outs = rack_outs
+        self.grid_max_changes = grid_max_changes
+        self.grid_opening_fuel = grid_opening_fuel
 
     def play(self, req):
         if not hasattr(self.local, "node"):
@@ -174,6 +179,10 @@ class Workers:
             packet = dict(packet, rackOuts=True)
         if self.grid_procurement:
             packet = dict(packet, gridProcurement=True)
+        if self.grid_max_changes is not None:
+            packet = dict(packet, gridMaxChanges=self.grid_max_changes)
+        if self.grid_opening_fuel:
+            packet = dict(packet, gridOpeningFuel=True)
         node.stdin.write(json.dumps(packet, separators=(",", ":")) + "\n")
         node.stdin.flush()
         result = json.loads(node.stdout.readline())
@@ -660,6 +669,8 @@ def main():
     parser.add_argument("--rack-round-credit", action="store_true")
     parser.add_argument("--pokemon-round-credit", action="store_true")
     parser.add_argument("--grid-procurement", action="store_true")
+    parser.add_argument("--grid-max-changes", type=int)
+    parser.add_argument("--grid-opening-fuel", action="store_true")
     parser.add_argument("--vote-likelihood", action="store_true")
     parser.add_argument("--expansion-work", choices=["balanced"])
     parser.add_argument("--expansion-production", action="store_true")
@@ -759,6 +770,12 @@ def main():
         args.game == "power-grid" and args.decision_context and args.residual_margin is not None
     ):
         parser.error("Procurement requires a context-enabled Power Grid residual policy")
+    if args.grid_max_changes is not None and not (
+        args.grid_procurement and args.frozen_fit and args.grid_max_changes >= 1
+    ):
+        parser.error("Intervention caps require a positive limit and frozen procurement weights")
+    if args.grid_opening_fuel and not args.grid_procurement:
+        parser.error("Opening fuel scoring requires Power Grid procurement")
     if args.rack_round_credit and not (
         args.rack_frontier and (args.counterfactuals or args.frozen_fit)
     ):
@@ -796,6 +813,7 @@ def frozen_fit(args):
         or bool(prior.get("rackRoundCredit")) != args.rack_round_credit
         or bool(prior.get("pokemonRoundCredit")) != args.pokemon_round_credit
         or (prior.get("gridProcurement") and not args.grid_procurement)
+        or bool(prior.get("gridOpeningFuel")) != args.grid_opening_fuel
         or bool(prior.get("voteLikelihood")) != args.vote_likelihood
         or (not args.expansion_production and prior.get("expansionWork") != args.expansion_work)
     ):
@@ -893,6 +911,10 @@ def run_campaign(args, folder):
         plan["pokemonRoundCredit"] = True
     if args.grid_procurement:
         plan["gridProcurement"] = True
+    if args.grid_max_changes is not None:
+        plan["gridMaxChanges"] = args.grid_max_changes
+    if args.grid_opening_fuel:
+        plan["gridOpeningFuel"] = True
     if args.vote_likelihood:
         plan["voteLikelihood"] = True
     if args.expansion_work:
@@ -962,6 +984,8 @@ def run_campaign(args, folder):
         args.rack_frontier,
         args.grid_procurement,
         args.rack_outs,
+        args.grid_max_changes,
+        args.grid_opening_fuel,
     )
     try:
         if receipt:

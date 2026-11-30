@@ -25,6 +25,7 @@ import type {
 } from '../../../games/power-grid/types';
 import { getPlant, RESOURCES } from '../../../games/power-grid/data/catalog';
 import { forecast } from '../../../games/power-grid/bot/planner';
+import { purchaseEstimator } from './rl-grid-economy';
 import {
   planProduction,
   pooledResources,
@@ -35,7 +36,7 @@ type Encoded = ReturnType<RlPilot['encode']>;
 const scale = (n: number, limit: number) =>
   Math.max(-1, Math.min(1, n / limit));
 
-function grid(input: Input, base: Encoded) {
+function grid(input: Input, base: Encoded, openingFuel = false) {
   const view = input.view as PowerGridView,
     self = view.self!;
   const own = view.players[self.seatId]!;
@@ -44,6 +45,7 @@ function grid(input: Input, base: Encoded) {
     ? forecast(view, own.plants, self.cash, 1, input.signal, 128)
     : undefined;
   const stored = planProduction(own.plants, view.endThreshold, stock).output;
+  const estimate = openingFuel ? purchaseEstimator(view) : undefined;
   const observation = [
     ...base.observation,
     scale(stored, view.endThreshold),
@@ -52,7 +54,12 @@ function grid(input: Input, base: Encoded) {
     scale(plan?.score ?? 0, 200),
     scale(plan?.cities.length ?? 0, view.endThreshold),
     ...RESOURCES.map((r) =>
-      scale(Math.max(0, (plan?.demand[r] ?? 0) - stock[r]), 8),
+      scale(
+        openingFuel
+          ? (plan?.demand[r] ?? 0)
+          : Math.max(0, (plan?.demand[r] ?? 0) - stock[r]),
+        8,
+      ),
     ),
   ];
   const features = (input.actions as readonly GridAction[]).map((action, i) => {
@@ -67,18 +74,20 @@ function grid(input: Input, base: Encoded) {
           ? action.plantId
           : undefined;
     const plant = id === undefined ? undefined : getPlant(id);
+    const purchase = estimate?.(action);
     const after =
-      action.type === 'buy-resource'
+      purchase?.output ??
+      (action.type === 'buy-resource'
         ? planProduction(own.plants, view.endThreshold, {
             ...stock,
             [action.resource]: stock[action.resource] + (action.quantity ?? 1),
           }).output
-        : stored;
+        : stored);
     const remaining = city
       ? self.cash - city.cost
       : 'amount' in action
         ? self.cash - action.amount
-        : self.cash;
+        : (purchase?.cash ?? self.cash);
     return [
       ...base.features[i]!,
       scale(after - stored, 8),
@@ -98,10 +107,28 @@ function grid(input: Input, base: Encoded) {
       scale(remaining, 150),
       scale(plant?.output ?? 0, 8),
       Number(plant !== undefined && plant.input === 0),
+      ...(purchase
+        ? [
+            Number(purchase.cheapest !== null),
+            Number(purchase.affordableCity),
+            scale(purchase.cash - (purchase.cheapest ?? 0), 120),
+            scale(purchase.poweredNow, view.endThreshold),
+            scale(purchase.poweredWithCity, view.endThreshold),
+            action.type === 'buy-resource'
+              ? scale(
+                  (action.quantity ?? 1) - (plan?.demand[action.resource] ?? 0),
+                  8,
+                )
+              : 0,
+          ]
+        : []),
     ];
   });
   return { ...base, observation, features };
 }
+
+export const gridOpeningFuelContext = (input: Input, base: Encoded) =>
+  grid(input, base, true);
 
 // Each encoder receives the same seat projection used by the incumbent. Opponent
 // identities and pending hidden choices are never inputs.

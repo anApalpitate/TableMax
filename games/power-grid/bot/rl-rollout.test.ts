@@ -2,7 +2,17 @@ import { expect, it } from 'vitest';
 import { RandomSource } from '../../../packages/platform-core/src/random';
 import { gridChoices } from '../../../tools/analysis/bots/rl-adapters';
 import { rlPilots } from '../../../tools/analysis/bots/rl-pilots';
-import { decisionContext } from '../../../tools/analysis/bots/rl-context';
+import {
+  decisionContext,
+  gridOpeningFuelContext,
+} from '../../../tools/analysis/bots/rl-context';
+import {
+  purchaseEstimator,
+  isOpeningFuelDecision,
+} from '../../../tools/analysis/bots/rl-grid-economy';
+import type { Action, PowerGridView } from '../types';
+import { RESOURCES } from '../data/catalog';
+import { forecast } from './planner';
 import { rules } from '../rules';
 import { pressureAuction } from './test-fixtures';
 
@@ -53,4 +63,70 @@ it('retains the exact legal recommendation and parameter features in all trainab
     if (phase === 'auction')
       expect(choices.length).toBeLessThan(actions.length);
   }
+});
+
+it('prices a fuel batch against the rules and keeps later purchases in the same round on the reference', () => {
+  const ctx = { seats: ['S1', 'S2', 'S3'], random: new RandomSource(11) };
+  const state = pressureAuction(ctx, 4);
+  state.phase = 'resources';
+  state.auction = null;
+  const seat = state.actor!;
+  const view = rules.project(state, {
+    role: 'player',
+    seatId: seat,
+  }) as PowerGridView;
+  const actions = rules.legalActions(state, seat) as Action[];
+  const batch = actions.find(
+    (a) => a.type === 'buy-resource' && (a.quantity ?? 1) > 1,
+  )!;
+  expect(batch).toBeDefined();
+  const after = rules.apply(state, batch, seat, ctx).state;
+  const next = rules.project(after, {
+    role: 'player',
+    seatId: seat,
+  }) as PowerGridView;
+  const evaluate = purchaseEstimator(view);
+  const buy = evaluate(batch);
+  expect(buy.expense).toBeGreaterThan(0);
+  expect(buy.cash).toBe(next.self!.cash);
+  expect(buy.output).toBe(purchaseEstimator(next)({ type: 'finish' }).output);
+  expect(isOpeningFuelDecision(view)).toBe(true);
+  expect(isOpeningFuelDecision(next)).toBe(false);
+  expect(
+    isOpeningFuelDecision({
+      ...next,
+      latest: { ...next.latest!, verb: 'transfer' },
+    }),
+  ).toBe(false);
+  expect(
+    isOpeningFuelDecision({
+      ...next,
+      latest: { ...next.latest!, actor: ctx.seats.find((s) => s !== seat)! },
+    }),
+  ).toBe(true);
+  expect(evaluate({ type: 'finish' }).cash).toBe(view.self!.cash);
+  const input = {
+    view,
+    actions: [batch],
+    decision: { id: 'purchase', seatId: seat },
+    memory: null,
+    random: new RandomSource(31),
+    signal: new AbortController().signal,
+  };
+  const base = rlPilots['power-grid'].encode(input);
+  const encoded = gridOpeningFuelContext(input, base);
+  expect(encoded.features[0]![base.features[0]!.length + 5]).toBe(
+    Math.min(1, next.self!.cash / 150),
+  );
+  const budget = forecast(
+    view,
+    view.players[seat]!.plants,
+    view.self!.cash,
+    1,
+    input.signal,
+    128,
+  );
+  expect(encoded.observation.slice(-4)).toEqual(
+    RESOURCES.map((r) => Math.min(1, budget.demand[r] / 8)),
+  );
 });

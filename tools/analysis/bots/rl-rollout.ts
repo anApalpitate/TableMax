@@ -13,7 +13,15 @@ import { rlPilots, type RlGame } from './rl-pilots';
 import { catalogRlPilots, type RlPilot } from './rl-catalog-adapters';
 import { gridChoices, rackChoices } from './rl-adapters';
 import { trackPokemonRounds } from './rl-pokemon-round';
-import type { PowerGridView } from '../../../games/power-grid/types';
+import type {
+  Action as GridAction,
+  PowerGridView,
+} from '../../../games/power-grid/types';
+import {
+  gridDecisionRecord,
+  purchaseEstimator,
+  isOpeningFuelDecision,
+} from './rl-grid-economy';
 import { rackFrontier, rackOutlook } from './rl-rack-frontier';
 import { distinctRackAlternatives, rackOuts } from './rl-rack-outs';
 import { rackBranchPlanner } from './rl-rack-plan-cache';
@@ -23,7 +31,11 @@ import type {
   Action as RackAction,
 } from '../../../games/rummikub/types';
 import { RandomSource } from '../../../packages/platform-core/src/random';
-import { assassinContext, decisionContext } from './rl-context';
+import {
+  assassinContext,
+  decisionContext,
+  gridOpeningFuelContext,
+} from './rl-context';
 import {
   artDemand,
   sealedDemandChoices,
@@ -117,6 +129,9 @@ type Request = {
   rackRoundCredit?: boolean;
   pokemonRoundCredit?: boolean;
   gridProcurement?: boolean;
+  gridMaxChanges?: number;
+  gridTrace?: boolean;
+  gridOpeningFuel?: boolean;
   voteLikelihood?: boolean;
 };
 const balancedExpansionBot = createFixedWorkExpansionBot('balanced');
@@ -202,6 +217,8 @@ export async function episode(req: Request) {
     (req.game !== 'power-grid' || !req.decisionContext)
   )
     throw Error('Procurement scope requires Power Grid decision context');
+  if (req.gridOpeningFuel && !req.gridProcurement)
+    throw Error('Opening fuel learning requires the procurement reference');
   if (req.rackRoundCredit && (!req.rackFrontier || !budget))
     throw Error('Round credit requires paired Rummikub layout rollouts');
   if (
@@ -215,9 +232,11 @@ export async function episode(req: Request) {
       !['offer', 'price', 'fixed', 'sealed', 'seller'].includes(req.artNode))
   )
     throw Error('Unsupported Modern Art decision scope');
-  const extra = Object.hasOwn(decisionContext, req.game)
-    ? decisionContext[req.game as keyof typeof decisionContext]
-    : undefined;
+  const extra = req.gridOpeningFuel
+    ? gridOpeningFuelContext
+    : Object.hasOwn(decisionContext, req.game)
+      ? decisionContext[req.game as keyof typeof decisionContext]
+      : undefined;
   if (req.decisionContext && !extra)
     throw Error('Unsupported decision context');
   if (
@@ -265,6 +284,19 @@ export async function episode(req: Request) {
   const rows: Row[] = [],
     nodes: Record<string, number> = {};
   const correctionPhases: Record<string, number> = {};
+  const gridAudit: ReturnType<typeof gridDecisionRecord>[] = [];
+  const gridChanges = new Map<string, number>();
+  const changedFuelRounds: number[] = [];
+  if (
+    (req.gridTrace || req.gridMaxChanges !== undefined) &&
+    (!req.gridProcurement || req.phase !== 'compare' || budget)
+  )
+    throw Error('Grid intervention audit requires a procurement comparison');
+  if (
+    req.gridMaxChanges !== undefined &&
+    (!Number.isSafeInteger(req.gridMaxChanges) || req.gridMaxChanges < 1)
+  )
+    throw Error('Invalid grid intervention limit');
   let faction = 'individual',
     role = 'individual';
   let checkpoint: unknown = null;
@@ -532,7 +564,25 @@ export async function episode(req: Request) {
     const gridPhase = req.gridProcurement
       ? (input.view as PowerGridView).phase
       : undefined;
+    const entry =
+      req.gridTrace && focus
+        ? gridDecisionRecord(
+            input.view as PowerGridView,
+            reference.action as GridAction,
+          )
+        : undefined;
+    if (entry) gridAudit.push(entry);
     if (gridPhase && gridPhase !== 'offer' && gridPhase !== 'resources')
+      return reference;
+    if (
+      req.gridOpeningFuel &&
+      !isOpeningFuelDecision(input.view as PowerGridView)
+    )
+      return reference;
+    if (
+      req.gridMaxChanges !== undefined &&
+      (gridChanges.get(input.decision.seatId) ?? 0) >= req.gridMaxChanges
+    )
       return reference;
     if (focus && forcing && !applied && input.decision.id === forcing.id) {
       if (!isDeepStrictEqual(reference.action, forcing.baseline))
@@ -767,6 +817,20 @@ export async function episode(req: Request) {
       }
       logp = Math.log(weights[pick]! / total);
     }
+    if (gridPhase && pick !== ref) {
+      if (req.gridMaxChanges !== undefined)
+        gridChanges.set(
+          input.decision.seatId,
+          (gridChanges.get(input.decision.seatId) ?? 0) + 1,
+        );
+      if (entry) {
+        entry.selected = actions[pick] as GridAction;
+        if (gridPhase === 'resources')
+          entry.purchase = purchaseEstimator(input.view as PowerGridView)(
+            entry.selected,
+          );
+      }
+    }
     if (focus) {
       if (req.learnedPhase && pick !== ref) {
         const phase = (input.view as AvalonView).phase;
@@ -776,6 +840,8 @@ export async function episode(req: Request) {
         correctionPhases[artNode] = (correctionPhases[artNode] ?? 0) + 1;
       if (gridPhase && pick !== ref)
         correctionPhases[gridPhase] = (correctionPhases[gridPhase] ?? 0) + 1;
+      if (req.gridOpeningFuel && pick !== ref)
+        changedFuelRounds.push((input.view as PowerGridView).round);
       const node = (actions[pick] as { type: string }).type;
       nodes[node] = (nodes[node] ?? 0) + 1;
       if (req.phase !== 'compare')
@@ -982,6 +1048,15 @@ export async function episode(req: Request) {
     faction,
     won: baselineWin,
     focusSeat,
+    ...(req.gridOpeningFuel ? { changedFuelRounds } : {}),
+    ...(req.gridTrace
+      ? {
+          gridAudit,
+          gridFinal: (result.publicResult as PowerGridView).finalResults.find(
+            (r) => r.seatId === seats[focusSeat]!.id,
+          ),
+        }
+      : {}),
     ...(measured ? { expansionTiming: measured.finish() } : {}),
     ...(req.learnedPhase || req.artNode || req.gridProcurement
       ? { correctionPhases }
