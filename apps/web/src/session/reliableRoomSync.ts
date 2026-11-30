@@ -1,3 +1,5 @@
+import { sameRoomStamp, type RoomStamp } from '@tablemax/protocol';
+export type { RoomStamp } from '@tablemax/protocol';
 export const ROOM_SYNC_TIMEOUT = 5000;
 export const ROOM_SYNC_INTERVAL = 15000;
 export const ACTION_CONFIRM_DELAY = 800;
@@ -7,12 +9,6 @@ export type RoomVersion = {
   instanceId: string;
   revision: number;
   branch: number;
-};
-export type RoomStamp = {
-  serverSessionId: string;
-  instanceId: string;
-  branch: number;
-  viewSeq: number;
 };
 export type RoomProjection<View> = {
   stamp: RoomStamp;
@@ -56,14 +52,6 @@ type Options<View> = {
   now?(): number;
   random?(): number;
 };
-export function sameRoomStamp(a: RoomStamp, b: RoomStamp) {
-  return (
-    a.serverSessionId === b.serverSessionId &&
-    a.instanceId === b.instanceId &&
-    a.branch === b.branch &&
-    a.viewSeq === b.viewSeq
-  );
-}
 
 /** One credential and transport generation owns all state-confirming requests. */
 export class ReliableRoomSync<View extends RoomVersion> {

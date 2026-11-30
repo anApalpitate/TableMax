@@ -1,5 +1,5 @@
 import { createService } from './service';
-import { ServiceConfigSchema } from '@tablemax/protocol';
+import { DEFAULT_SERVICE_PORT, ServiceConfigSchema } from '@tablemax/protocol';
 import type { ServiceConfig } from '@tablemax/protocol';
 import { join } from 'node:path';
 import { writeSync } from 'node:fs';
@@ -187,7 +187,7 @@ if (privatePipe) {
     begin(
       ServiceConfigSchema.parse({
         host: process.env.TABLEMAX_HOST ?? '127.0.0.1',
-        port: Number(process.env.TABLEMAX_PORT ?? 38473),
+        port: Number(process.env.TABLEMAX_PORT ?? DEFAULT_SERVICE_PORT),
         dataDir: process.env.TABLEMAX_DATA_DIR,
         webDir: process.env.TABLEMAX_WEB_DIR,
         playMode: process.env.TABLEMAX_PLAY_MODE,

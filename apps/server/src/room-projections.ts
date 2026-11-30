@@ -4,7 +4,7 @@ import {
   RoomProbeRequestSchema,
   type RoomProbeReply,
   type RoomProjection,
-  type RoomStamp,
+  sameRoomStamp,
   type RoomSyncMetadata,
   type RoomView,
   type SyncHint,
@@ -102,7 +102,7 @@ export class RoomProjectionState {
     const parsed = RoomProbeRequestSchema.safeParse(input);
     if (!parsed.success) return { ok: false, reason: 'invalid-message' };
     const metadata = this.metadata();
-    if (sameStamp(parsed.data.stamp, metadata.stamp)) {
+    if (sameRoomStamp(parsed.data.stamp, metadata.stamp)) {
       this.diagnostics.record('probeUnchanged', performance.now() - startedAt);
       return { ok: true, unchanged: true, ...metadata };
     }
@@ -118,13 +118,4 @@ export class RoomProjectionState {
     if (this.expiryTimer) clearTimeout(this.expiryTimer);
     this.expiryTimer = null;
   }
-}
-
-function sameStamp(a: RoomStamp, b: RoomStamp) {
-  return (
-    a.serverSessionId === b.serverSessionId &&
-    a.instanceId === b.instanceId &&
-    a.branch === b.branch &&
-    a.viewSeq === b.viewSeq
-  );
 }

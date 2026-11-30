@@ -106,7 +106,7 @@ namespace TableMax.Desktop
             }
             else
             {
-                var port = 38473;
+                var port = Program.DefaultServicePort;
                 var configuredPort = System.Environment.GetEnvironmentVariable("TABLEMAX_PORT");
                 if (configuredPort != null && (!int.TryParse(configuredPort, out port) || port < 0 || port > 65535)) throw new ArgumentException("Invalid TABLEMAX_PORT.");
                 service = new ServiceProcess(Log);

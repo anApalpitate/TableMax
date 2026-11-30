@@ -284,6 +284,7 @@ const verificationScopes = {
   ],
   'packages/game-sdk/src/metadata.test.mjs': ['box', 'shared', 'tooling'],
   'tools/build/lean-catalog.test.mjs': ['box', 'shared', 'tooling'],
+  'tools/build/service-proxy.test.mjs': ['box', 'shared', 'tooling'],
   'tools/build/introduction-resources.test.mjs': ['box', 'shared', 'tooling'],
   'tools/test/platform/verify-package-crash.mjs': ['shared', 'tooling'],
   'tools/test/platform/verify-legacy-game-migration.mjs': [

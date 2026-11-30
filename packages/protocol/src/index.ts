@@ -1,4 +1,5 @@
 import { z } from 'zod';
+export { default as DEFAULT_SERVICE_PORT } from './default-service-port.json';
 import { playerNameError, PLAYER_NAME_INPUT_LIMIT } from './names';
 export * from './interactions';
 export {
@@ -626,6 +627,14 @@ export const RoomStampSchema = z
   })
   .strict();
 export type RoomStamp = z.infer<typeof RoomStampSchema>;
+export function sameRoomStamp(a: RoomStamp, b: RoomStamp) {
+  return (
+    a.serverSessionId === b.serverSessionId &&
+    a.instanceId === b.instanceId &&
+    a.branch === b.branch &&
+    a.viewSeq === b.viewSeq
+  );
+}
 export const SyncHintSchema = z.enum(['active', 'idle']);
 export type SyncHint = z.infer<typeof SyncHintSchema>;
 const projectionFields = {

@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import {
   RoomProjectionSchema,
   RoomProbeReplySchema,
+  sameRoomStamp,
   type Command,
 } from '@tablemax/protocol';
 import {
@@ -12,6 +13,23 @@ import {
 } from '@tablemax/platform-core';
 import { rules, bot } from '@tablemax/game-template';
 import { RoomProjectionState } from './room-projections';
+
+it('requires every room stamp field to match on both sides of a probe', () => {
+  const stamp = {
+    serverSessionId: randomUUID(),
+    instanceId: randomUUID(),
+    branch: 1,
+    viewSeq: 2,
+  };
+  expect(sameRoomStamp(stamp, { ...stamp })).toBe(true);
+  for (const delta of [
+    { serverSessionId: randomUUID() },
+    { instanceId: randomUUID() },
+    { branch: 2 },
+    { viewSeq: 3 },
+  ])
+    expect(sameRoomStamp(stamp, { ...stamp, ...delta })).toBe(false);
+});
 
 const states: RoomProjectionState[] = [];
 afterEach(() => {

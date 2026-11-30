@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import {
+  DEFAULT_SERVICE_PORT,
   RoomProjectionSchema,
   RoomSyncReplySchema,
   RoomProbeReplySchema,
@@ -70,7 +71,7 @@ export function useRoomSession(role: ScreenRole) {
   const saveExternalJoinUrlRef = useRef<
     ((value: string | null) => Promise<boolean>) | null
   >(null);
-  const [port, setPort] = useState(38473);
+  const [port, setPort] = useState(DEFAULT_SERVICE_PORT);
   const [feedback, setFeedback] = useState<RoomFeedback | null>(null);
   const [interaction, setInteraction] = useState<InteractionEvent | null>(null);
   const [interactionResetKey, setInteractionResetKey] = useState(0);

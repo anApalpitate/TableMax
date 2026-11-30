@@ -13,6 +13,12 @@ namespace TableMax.Desktop
     internal static class Program
     {
         internal static int ExitCode;
+        internal static readonly int DefaultServicePort = ReadDefaultServicePort();
+        private static int ReadDefaultServicePort()
+        {
+            using (var reader = new StreamReader(typeof(Program).Assembly.GetManifestResourceStream("TableMax.DefaultServicePort")))
+                return int.Parse(reader.ReadToEnd(), System.Globalization.CultureInfo.InvariantCulture);
+        }
         [STAThread]
         private static int Main(string[] arguments)
         {
@@ -105,7 +111,7 @@ namespace TableMax.Desktop
             var message = cause.Message;
             var reason = "本地服务无法启动。";
             var remedy = "请查看日志中的具体原因，然后重新启动。";
-            if (message.Contains("EADDRINUSE")) { reason = "端口 " + (Environment.GetEnvironmentVariable("TABLEMAX_PORT") ?? "38473") + " 已被其他程序占用。"; remedy = "请关闭重复运行的 TableMax 或占用该端口的程序，再启动；不要删除存档。"; }
+            if (message.Contains("EADDRINUSE")) { reason = "端口 " + (Environment.GetEnvironmentVariable("TABLEMAX_PORT") ?? Program.DefaultServicePort.ToString(System.Globalization.CultureInfo.InvariantCulture)) + " 已被其他程序占用。"; remedy = "请关闭重复运行的 TableMax 或占用该端口的程序，再启动；不要删除存档。"; }
             else if (message.Contains("data-directory-in-use")) { reason = "数据目录正被另一个 TableMax 使用。"; remedy = "请关闭使用同一数据目录的原程序（包括其他 Windows 会话中的程序），再重新启动；原存档已保留。"; }
             else if (message.Contains("incompatible")) { reason = "存档版本与当前程序或电脑策略不兼容。"; remedy = "请使用兼容版本打开，或先备份完整数据目录后排查；原存档已保留。"; }
             else if (new[] { "damaged", "SQLITE_CORRUPT", "malformed", "not a database" }.Any(message.Contains)) { reason = "存档损坏或无法通过校验。"; remedy = "请备份整个数据目录（包括 WAL／SHM）后检查；不要删除原存档。"; }

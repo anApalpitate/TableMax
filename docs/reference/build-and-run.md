@@ -134,7 +134,7 @@ VS Code 工作区启用保存时格式化，使用 `esbenp.prettier-vscode`；�
 | 跨层验证临时数据     | 仓库 `tmp/desktop-verify-*`、`tmp/portable-extracted-*` 及命令入口验证目录，使用显式测试数据目录覆盖；不会读写用户默认存档             |
 | 单元测试数据库样本   | 系统临时目录 `tablemax-*`，与正式数据分离                                                                                              |
 
-仅支持开发／验证覆盖的环境变量：`TABLEMAX_DATA_DIR` 指定数据位置，`TABLEMAX_HOST` 指定监听地址，`TABLEMAX_PORT` 指定端口（0 仅用于验证临时端口）。`TABLEMAX_WEB_DEV_URL` 只用于仓库中的已标记开发构建，便携包忽略它。原生壳清除继承的 WebView2 调试／缓存覆盖以及 Node 加载覆盖，正式程序不开放 CDP。不要将含秘密的本地配置纳入 Git。
+仅支持开发／验证覆盖的环境变量：`TABLEMAX_DATA_DIR` 指定数据位置，`TABLEMAX_HOST` 指定监听地址，`TABLEMAX_PORT` 指定端口（0 仅用于服务申请临时端口）。单独启动 Vite 开发代理时，用该变量传入服务实际监听的端口；HTTP 和 WebSocket 共用目标，未指定时使用[默认服务端口](../../packages/protocol/src/default-service-port.json)。`TABLEMAX_WEB_DEV_URL` 只用于仓库中的已标记开发构建，便携包忽略它。原生壳清除继承的 WebView2 调试／缓存覆盖以及 Node 加载覆盖，正式程序不开放 CDP。不要将含秘密的本地配置纳入 Git。
 
 不兼容的旧模板存档保留原文件；需要新开时先备份，再在 PowerShell 用 `$env:TABLEMAX_DATA_DIR` 指定明确的新隔离目录，普通运行使用盒子配置指定目录；单EXE默认 `TableMax/` 专属目录，ZIP版默认解压目录。不通过覆盖旧存档来消除错误。
 

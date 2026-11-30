@@ -30,6 +30,7 @@
     <Reference Include="System.Net.Http" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net48" Version="1.0.3" PrivateAssets="all" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4258.31" GeneratePathProperty="true" />
+    <EmbeddedResource Include="../../../packages/protocol/src/default-service-port.json" LogicalName="TableMax.DefaultServicePort" />
     <EmbeddedResource Include="Bridge.js" />
     <EmbeddedResource Include="ApplicationUpdateKeys.json" />
     <Compile Include="../installation-runtime/InstallationCore.cs" Link="InstallationCore.cs" />

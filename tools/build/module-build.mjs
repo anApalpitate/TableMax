@@ -916,6 +916,7 @@ export async function unitsFor(
       kind: 'native',
       inputs: [
         'apps/desktop/native/TableMax.csproj',
+        'packages/protocol/src/default-service-port.json',
         'build-version.json',
         'tools/shared/application-version.mjs',
       ],
