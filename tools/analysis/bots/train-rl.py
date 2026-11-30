@@ -8,6 +8,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from importlib.util import module_from_spec, spec_from_file_location
+import gzip
 import hashlib
 import json
 import math
@@ -49,6 +50,52 @@ def save(path, data):
 
 def read(path):
     return json.loads(path.read_bytes())
+
+
+class OpeningJournal:
+    """Keep completed headless openings when collection stops before fitting."""
+
+    def __init__(self, folder, label, workers):
+        self.directory = folder / "opening-journal" / label
+        self.plan = hashlib.sha256((folder / "plan.json").read_bytes()).hexdigest()
+        self.workers = workers
+        self.simulated = 0
+        self.reused = 0
+
+    def many(self, channel, requests):
+        directory = self.directory / channel
+        directory.mkdir(parents=True, exist_ok=True)
+
+        def play(request):
+            path = directory / f"opening-{request['block']}.json.gz"
+            binding = hashlib.sha256(json.dumps(
+                [self.plan, self.directory.name, channel, request],
+                sort_keys=True, separators=(",", ":"), allow_nan=False,
+            ).encode()).hexdigest()
+            if path.is_file():
+                header, _, payload = gzip.decompress(path.read_bytes()).partition(b"\n")
+                receipt = json.loads(header)
+                if receipt != {"binding": binding, "sha256": hashlib.sha256(payload).hexdigest()}:
+                    raise ValueError(f"Training opening checkpoint mismatch: {path}")
+                return json.loads(payload), True
+
+            result = self.workers.play(request)
+            payload = json.dumps(result, separators=(",", ":"), allow_nan=False).encode()
+            header = json.dumps({"binding": binding, "sha256": hashlib.sha256(payload).hexdigest()}).encode()
+            temp = path.with_suffix(".part")
+            temp.write_bytes(gzip.compress(header + b"\n" + payload, compresslevel=1, mtime=0))
+            temp.replace(path)
+            return result, False
+
+        collected = []
+        for result, reused in self.workers.pool.map(play, requests):
+            collected.append(result)
+            self.reused += int(reused)
+            self.simulated += int(not reused)
+        return collected
+
+    def stats(self):
+        return dict(simulatedOpenings=self.simulated, reusedOpenings=self.reused)
 
 
 @contextmanager
@@ -320,7 +367,7 @@ def seed_for(game, partition, index, campaign=0):
     return seed
 
 
-def collect(workers, args, run, stage, history):
+def collect(args, run, stage, history, journal):
     seats = GAMES[args.game]
     rows, rewards, counts = [], [], Counter()
     games = wins = 0
@@ -356,9 +403,10 @@ def collect(workers, args, run, stage, history):
                         else history[(i // 5 + slot) % len(history)]
                     )
             requests.append(req)
-        results = workers.many(requests)
+        results = journal.many("policy", requests)
         reference = (
-            workers.many(
+            journal.many(
+                "reference",
                 [
                     dict(
                         game=req["game"],
@@ -419,6 +467,7 @@ def collect(workers, args, run, stage, history):
             ),
             nodes=counts,
             factions=factions,
+            **journal.stats(),
             seconds=round(time.monotonic() - start, 2),
         ),
     )
@@ -511,7 +560,7 @@ def update(model, opt, rows, rewards, imitate, epochs, teacher_prior):
             opt.step()
 
 
-def collect_counterfactuals(workers, args, run):
+def collect_counterfactuals(args, run, journal):
     rows, seen = [], []
     games = wins = 0
     start = time.monotonic()
@@ -534,7 +583,7 @@ def collect_counterfactuals(workers, args, run):
                     **({"unoPairedReturns": True} if args.uno_paired_returns else {}),
                 )
             )
-        for req, result in zip(requests, workers.many(requests), strict=True):
+        for req, result in zip(requests, journal.many("counterfactuals", requests), strict=True):
             items = result["counterfactuals"]
             rows.extend(items)
             wins += result["won"]
@@ -557,6 +606,7 @@ def collect_counterfactuals(workers, args, run):
             wins=wins,
             decisions=len(rows),
             targets=Counter(x["gain"] for x in rows),
+            **journal.stats(),
             seconds=round(time.monotonic() - start, 2),
         ),
     )
@@ -636,16 +686,17 @@ def train(args, workers, folder):
                 rows = None
                 obs, act = data["policy"]["obs"], data["policy"]["act"]
             else:
+                journal = OpeningJournal(folder, label, workers)
                 if fork_stage:
                     data_path = folder / f"fork-seed-{run}.json"
                     if data_path.exists():
                         data = read(data_path)
                         rows, stats = data["rows"], data["stats"]
                     else:
-                        rows, seen, stats = collect_counterfactuals(workers, args, run)
+                        rows, seen, stats = collect_counterfactuals(args, run, journal)
                         save(data_path, dict(rows=rows, games=seen, stats=stats))
                 else:
-                    rows, rewards, stats = collect(workers, args, run, stage, history)
+                    rows, rewards, stats = collect(args, run, stage, history, journal)
                 obs, act = len(rows[0]["obs"]), len(rows[0]["actions"][0])
             if model is None:
                 model = ActorCritic(obs, act)

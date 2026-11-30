@@ -41,6 +41,8 @@
 
 宝可梦原版六格估值批次 31 随后找回了冻结计划对应的源码。107 份断点文件与暂停副本字节一致，复演一个既有开局的四席三组，共 12 场、3,179 步，动作与胜负逐场相符。该批在隔离目录接续原定的 48 个独立开局。新源码下的重复复算已停止，两份已落盘证据均留存。[恢复及复演](../../artifacts/maintenance/bot-rise-resume-20261201/original-exact-source/continuation-evidence.json) · [停止重复计算](../../artifacts/maintenance/bot-rise-resume-20261201/original-exact-source/duplicate-closed.json)
 
+训练器现可保存拟合阶段内的完整开局结果。真实 Node Worker 的中断复验中，模仿、配对 PPO 和单动作分支分别复用了 1、3、1 个完整结果，恢复得到的样本和回报与连续运行相同。篡改压缩记录后，恢复入口按摘要拒绝该记录。随后用实际训练入口完成两阶段拟合并重载权重与优化器。旧批次保留与各自计划相符的冻结源码。[中断与篡改复验](../../artifacts/maintenance/bot-rise-training-journal-20261201/resumption-smoke.json) · [拟合和重载](../../artifacts/maintenance/bot-rise-training-journal-20261201/trainer-entry.json) · [旧批次源码](../../artifacts/maintenance/bot-rise-training-journal-20261201/legacy-source.json)
+
 拉密的两个训练种子交叉复算时，四套半精度评分器给替换动作的最高相对修正仅为 0.0034–0.0286，均低于原改选阈值 0.035。将阈值降至零后，四套在另一训练种子的单步分支上净胜差分别为 −2、−2、0、0，继续降低阈值缺乏收益依据。破冰草稿改为比较合法首出组合和留下的手牌，保留已找到的清架动作；三场回放共核对六个替换分支。[跨种子评分](../../artifacts/maintenance/bot-rise-rl-rack-opening-20261130/endgame-cross-seed.json) · [定向测试](../../artifacts/maintenance/test-history/runs/6c06ce7b-90d9-4299-be2e-4f2b4d4606c6/results.json) · [草稿补丁](../../artifacts/maintenance/bot-rise-pause-20261130/opening-draft.patch)
 
 **模拟速率已完成基准验收。** 九个玩法在相同的 64 个固定开局、每组 14,128 步上，CPU 用时由 158.75 秒降至 114.75 秒，吞吐为原来的 **1.38 倍**；电力公司四个固定开局为 **3.13 倍**。座位投影生成策略使用的数据，全程无需启动渲染器。后文保留首轮评分、二轮学习与整场 RL 的原始过程，带有“下一批”“正在”的记录均按对应批次发生时理解。[速度、覆盖与限制](#纯逻辑整场模拟的速率)
