@@ -45,7 +45,8 @@ def interval(blocks, field, faction=None):
 
 
 def evaluate(
-    args, workers, folder, seed_for, save, read, policy_transform=None, role_pairs=None
+    args, workers, folder, seed_for, save, read, policy_transform=None, role_pairs=None,
+    candidate_step_limit=(),
 ):
     seats = args.seats
     margin = getattr(args, "residual_margin", None)
@@ -214,6 +215,7 @@ def evaluate(
         return output
 
     summary = []
+    incomplete = []
     arms = (
         (["search"] if args.tuned else ["pure", "search"])
         if args.game == "uno"
@@ -227,7 +229,30 @@ def evaluate(
         ):
             continue
         for arm in arms:
-            blocks = play_blocks(f"dev-{r}-{arm}", 40, 0, args.blocks, r, arm, cache)
+            failure_file = folder / f"dev-{r}-{arm}" / "incomplete-candidate.json"
+            binding = digest([read(folder / "plan.json"), r, arm, policies[r]])
+            if failure_file.exists():
+                previous = read(failure_file)
+                failure = previous["failure"]
+                if (
+                    previous.get("identity") != binding or failure["game"] != args.game
+                    or failure["arm"] != arm or failure["actorSHA256"] != digest(policies[r][1])
+                    or not 0 <= failure["seat"] < seats or not 0 <= failure["block"] < args.blocks
+                    or failure["seed"] != seed_for(args.game, 40, failure["block"])
+                    or failure["pool"] != [0, 1, 1, 2][failure["block"] % 4]
+                    or failure["steps"] < 1
+                ):
+                    raise ValueError("Incomplete candidate receipt belongs to different inputs")
+                incomplete.append(previous)
+                continue
+            try:
+                blocks = play_blocks(f"dev-{r}-{arm}", 40, 0, args.blocks, r, arm, cache)
+            except candidate_step_limit as failure:
+                rejected = dict(identity=binding, run=r, arm=arm, trainingRun=training_run,
+                                trainingStage=training_stage, failure=failure.details)
+                incomplete.append(rejected)
+                save(failure_file, rejected)
+                continue
             summary.append(
                 dict(
                     run=r,
@@ -241,6 +266,10 @@ def evaluate(
                     attribution=interval(blocks, "attribution"),
                 )
             )
+    if not summary:
+        save(folder / "result.json", dict(game=args.game, source=read(folder / "plan.json"),
+             status="incomplete-development", formalBlocks=0, development=[], incomplete=incomplete))
+        return
     eligible = [
         c
         for c in summary
@@ -255,6 +284,7 @@ def evaluate(
         game=args.game,
         source=read(folder / "plan.json"),
         development=summary,
+        **({"incomplete": incomplete} if incomplete else {}),
         selected=best,
         actorSHA256=digest(policies[run][1]),
         formalBlocks=0,

@@ -74,6 +74,9 @@ def source_id(game):
         HERE / "rl-rack-frontier.ts",
         HERE / "rl-rack-outs.ts",
         HERE / "rl-grid-economy.ts",
+        HERE / "rl-uno-paired-credit.ts",
+        HERE / "uno-samples.ts",
+        HERE / "uno-shared-reference.ts",
         HERE / "rl-rack-plan-cache.ts",
         HERE / "rl-catalog-adapters.ts",
         HERE / "rl-context.ts",
@@ -101,6 +104,18 @@ def source_id(game):
             if "node_modules" not in p.parts and ".test." not in p.name
         )
     ).hexdigest()
+
+
+class CandidateStepLimit(RuntimeError):
+    def __init__(self, request, result):
+        super().__init__(result["error"])
+        self.details = {
+            k: request[k] for k in ("game", "seed", "seat", "pool", "block", "arm")
+        }
+        self.details["steps"] = result["stepLimit"]["steps"]
+        self.details["actorSHA256"] = hashlib.sha256(
+            json.dumps(request["model"], sort_keys=True).encode()
+        ).hexdigest()
 
 
 class Workers:
@@ -187,6 +202,14 @@ class Workers:
         node.stdin.flush()
         result = json.loads(node.stdout.readline())
         if "error" in result:
+            if (
+                result.get("stepLimit", {}).get("seed") == req["seed"]
+                and req["phase"] == "compare" and req.get("arm") != "baseline"
+                and req.get("model") is not None and req.get("anchor") is not None
+                and req["model"] != req["anchor"]
+                and not req.get("opponent")
+            ):
+                raise CandidateStepLimit(req, result)
             raise RuntimeError(f"{req['game']} {req['seed']}: {result['stack']}")
         return result
 
@@ -486,6 +509,7 @@ def collect_counterfactuals(workers, args, run):
                     **({"rackRoundCredit": True} if args.rack_round_credit else {}),
                     **({"rackPlanningCache": True} if args.rack_planning_cache else {}),
                     **({"pokemonRoundCredit": True} if args.pokemon_round_credit else {}),
+                    **({"unoPairedReturns": True} if args.uno_paired_returns else {}),
                 )
             )
         for req, result in zip(requests, workers.many(requests), strict=True):
@@ -516,7 +540,16 @@ def collect_counterfactuals(workers, args, run):
     )
 
 
-def branch_target(row, rack_round_credit, pokemon_round_credit=False):
+def branch_target(row, rack_round_credit, pokemon_round_credit=False, uno_paired_returns=False):
+    if uno_paired_returns:
+        credit = row["unoCredit"]
+        gap = row["actions"][1][-7] - row["actions"][0][-7]
+        if not math.isclose(credit["gap"], gap, abs_tol=1e-8):
+            raise ValueError("UNO residual label disagrees with the paired search features")
+        differences = [b - a for a, b in credit["pairs"] if a is not None and b is not None]
+        # Each completed shared world contributes 1/32, up to one quarter of the label.
+        # The deployed actor adds its correction to B, so fit only the remaining advantage.
+        return (1 - len(differences)/32) * row["gain"] + sum(differences)/32 - gap
     if pokemon_round_credit:
         credit = row["pokemonCredit"]
         before, after = credit["baseline"], credit["alternative"]
@@ -539,12 +572,13 @@ def branch_target(row, rack_round_credit, pokemon_round_credit=False):
 
 
 def update_counterfactual(
-    model, anchor, opt, rows, search, rack_round_credit=False, pokemon_round_credit=False
+    model, anchor, opt, rows, search, rack_round_credit=False, pokemon_round_credit=False,
+    uno_paired_returns=False,
 ):
     states = torch.tensor([row["obs"] for row in rows], dtype=torch.float32)
     actions = torch.tensor([row["actions"] for row in rows], dtype=torch.float32)
     gain = torch.tensor(
-        [branch_target(row, rack_round_credit, pokemon_round_credit) for row in rows],
+        [branch_target(row, rack_round_credit, pokemon_round_credit, uno_paired_returns) for row in rows],
         dtype=torch.float32,
     )
     with torch.no_grad():
@@ -606,6 +640,7 @@ def train(args, workers, folder):
                     update_counterfactual(
                         model, anchor, opt, rows, args.game == "uno",
                         args.rack_round_credit, args.pokemon_round_credit,
+                        args.uno_paired_returns,
                     )
                 else:
                     update(model, opt, rows, rewards, stage == 0, 4, args.teacher_prior)
@@ -651,6 +686,7 @@ def main():
     parser.add_argument("--counterfactuals", type=int, choices=range(1, 9))
     parser.add_argument("--decision-context", action="store_true")
     parser.add_argument("--frozen-fit", type=Path)
+    parser.add_argument("--continue-fit", type=Path)
     parser.add_argument("--frozen-stage", type=int, choices=range(1, 10))
     parser.add_argument("--candidate-run", type=int)
     parser.add_argument("--evaluation-precision", choices=["f16", "i8"])
@@ -663,6 +699,7 @@ def main():
     )
     parser.add_argument("--art-demand", action="store_true")
     parser.add_argument("--paired-leaves", action="store_true")
+    parser.add_argument("--uno-paired-returns", action="store_true")
     parser.add_argument("--rack-frontier", action="store_true")
     parser.add_argument("--rack-outs", action="store_true")
     parser.add_argument("--rack-planning-cache", action=argparse.BooleanOptionalAction, default=None)
@@ -738,6 +775,10 @@ def main():
         parser.error("Art demand requires Modern Art decision context")
     if args.paired_leaves and not (args.game == "uno" and args.tuned):
         parser.error("Paired leaf features require the frozen UNO search")
+    if args.uno_paired_returns and not (
+        args.paired_leaves and args.decision_context and (args.counterfactuals or args.frozen_fit)
+    ):
+        parser.error("UNO paired terminal returns require context-enabled paired search branches")
     if args.vote_likelihood and args.learned_role != "assassin":
         parser.error("Public vote likelihood requires the assassin policy")
     if args.frozen_fit and (args.residual_margin is None or args.counterfactuals):
@@ -746,6 +787,11 @@ def main():
         )
     if args.frozen_stage is not None and (not args.frozen_fit or args.frozen_stage != args.updates):
         parser.error("A selected frozen stage must match --updates and belong to a frozen fit")
+    if args.continue_fit and (
+        args.frozen_fit or args.counterfactuals or not args.paired_reward
+        or args.residual_margin is None or args.updates < 2
+    ):
+        parser.error("PPO continuation requires a paired residual policy and at least one new update")
     if args.attribution_blocks < 8 or args.attribution_blocks % 4:
         parser.error("Attribution requires 8+ blocks in multiples of four")
     if args.expansion_work and args.game != "pokemon-expansion":
@@ -808,6 +854,7 @@ def frozen_fit(args):
         or bool(prior.get("decisionContext")) != args.decision_context
         or bool(prior.get("artDemand")) != args.art_demand
         or bool(prior.get("pairedLeaves")) != args.paired_leaves
+        or bool(prior.get("unoPairedReturns")) != args.uno_paired_returns
         or bool(prior.get("rackFrontier")) != args.rack_frontier
         or bool(prior.get("rackOuts")) != args.rack_outs
         or bool(prior.get("rackRoundCredit")) != args.rack_round_credit
@@ -835,6 +882,63 @@ def frozen_fit(args):
     if args.frozen_stage is not None:
         receipt["trainingStage"] = args.frozen_stage
     return receipt, files
+
+
+def continued_fit(args, plan):
+    origin = args.continue_fit
+    plan_bytes = (origin / "plan.json").read_bytes()
+    report_bytes = (origin / "result.json").read_bytes()
+    source, report = json.loads(plan_bytes), json.loads(report_bytes)
+    semantics = (
+        "game", "teacherPrior", "tuned", "greedy", "fixedOpponents", "pairedReward",
+        "decisionContext", "pairedLeaves", "residualMargin", "learnedRole", "learnedPhase",
+        "voteLikelihood", "artNode", "artDemand", "expansionWork", "rackFrontier", "rackOuts",
+        "gridProcurement", "gridOpeningFuel", "gridMaxChanges", "evaluationPrecision",
+    )
+    if (
+        report["source"] != source or source["campaign"] == args.campaign
+        or source.get("assassinFit") or source.get("expansionProduction")
+        or any(source.get(k) != plan.get(k) for k in semantics)
+    ):
+        raise ValueError("Incompatible PPO continuation or reused opening partition")
+    selected = report.get("selected")
+    if not isinstance(selected, dict) or not report.get("actorSHA256"):
+        raise ValueError("No evaluated actor was selected in the source fit")
+    run = selected.get("trainingRun", selected["run"])
+    stage = selected.get("trainingStage", source["updates"])
+    if not (isinstance(run, int) and 0 <= run < source["runs"]
+            and isinstance(stage, int) and 1 <= stage <= source["updates"]):
+        raise ValueError("Continuation source points outside the training plan")
+    inputs, files = {}, {}
+    for target_stage, source_stage in enumerate((0, stage)):
+        prefix = f"seed-{run}-stage-{source_stage}"
+        record_bytes = (origin / (prefix + ".json")).read_bytes()
+        record = json.loads(record_bytes)
+        checkpoint = (origin / (prefix + ".pt")).read_bytes()
+        inputs[prefix + ".pt"] = hashlib.sha256(checkpoint).hexdigest()
+        inputs[prefix + ".json"] = hashlib.sha256(record_bytes).hexdigest()
+        if target_stage:
+            actor = record["policy"]
+            if source.get("evaluationPrecision"):
+                actor = compact_actor(actor, source["evaluationPrecision"])
+            identity = hashlib.sha256(json.dumps(actor, sort_keys=True).encode()).hexdigest()
+            if identity != report["actorSHA256"]:
+                raise ValueError("Source checkpoint is not the evaluated actor")
+        for new_run in range(args.runs):
+            name = f"seed-{new_run}-stage-{target_stage}"
+            inherited = dict(
+                policy=record["policy"], run=new_run, stage=target_stage,
+                stats=dict(sourceRun=run, sourceStage=source_stage),
+            )
+            files[name + ".pt"] = checkpoint
+            files[name + ".json"] = json.dumps(
+                inherited, separators=(",", ":"), allow_nan=False
+            ).encode()
+    return dict(
+        sourcePlan=hashlib.sha256(plan_bytes).hexdigest(),
+        result=hashlib.sha256(report_bytes).hexdigest(),
+        actorSHA256=report["actorSHA256"], sourceRun=run, sourceStage=stage, files=inputs,
+    ), files
 
 
 def compact_actor(weights, precision="f16"):
@@ -899,6 +1003,8 @@ def run_campaign(args, folder):
         plan["artDemand"] = True
     if args.paired_leaves:
         plan["pairedLeaves"] = True
+    if args.uno_paired_returns:
+        plan["unoPairedReturns"] = True
     if args.rack_frontier:
         plan["rackFrontier"] = True
     if args.rack_outs:
@@ -926,6 +1032,9 @@ def run_campaign(args, folder):
     receipt, files = frozen_fit(args)
     if receipt:
         plan["frozenFit"] = receipt
+    if args.continue_fit:
+        provenance, files = continued_fit(args, plan)
+        plan["continuedFit"] = provenance
     if args.candidate_run is not None:
         plan["selectedTrainingRun"] = args.candidate_run
     role_pairs = None
@@ -988,7 +1097,7 @@ def run_campaign(args, folder):
         args.grid_opening_fuel,
     )
     try:
-        if receipt:
+        if files:
             for name, data in files.items():
                 target = folder / name
                 if target.exists() and target.read_bytes() != data:
@@ -997,7 +1106,7 @@ def run_campaign(args, folder):
                     tmp = target.with_suffix(".part")
                     tmp.write_bytes(data)
                     tmp.replace(target)
-        else:
+        if not receipt:
             train(args, workers, folder)
         spec = spec_from_file_location("rl_evaluation", HERE / "rl-evaluation.py")
         evaluation = module_from_spec(spec)
@@ -1023,7 +1132,11 @@ def run_campaign(args, folder):
                 else None
             ),
             role_pairs,
+            CandidateStepLimit,
         )
+    except CandidateStepLimit as failure:
+        save(folder / "incomplete-candidate.json", failure.details)
+        raise
     finally:
         workers.close()
 

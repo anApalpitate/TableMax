@@ -262,7 +262,12 @@ it('shares up to 32 complete short worlds while labeling the same frozen eight-w
     actions: legalActions(state, 'a'),
     memory,
   };
-  const options = { continuations: 1, maxSteps: 2, seed: 41 };
+  const options = {
+    continuations: 1,
+    maxSteps: 2,
+    seed: 41,
+    pairedScores: true,
+  } as const;
   const original = sampleUnoContinuations(
     root,
     { ...options, hypotheses: 8 },
@@ -280,6 +285,12 @@ it('shares up to 32 complete short worlds while labeling the same frozen eight-w
     original.short.candidates.map(({ action }) => action),
   );
   expect(adaptive.outcomes).toEqual(original.outcomes);
+  adaptive.short.candidates.forEach((candidate, i) => {
+    expect(candidate.paired).toHaveLength(32);
+    expect(candidate.paired!.slice(0, 8)).toEqual(
+      original.short.candidates[i]!.paired,
+    );
+  });
   expect(adaptive.leaves).toEqual(original.leaves);
   expect(
     readUnoRuntimeModel({

@@ -8,11 +8,16 @@ import type {
 } from '../../../packages/game-sdk/src/index';
 import { createUnoSearchStrategy } from '../../../games/uno/bot/search-strategy';
 import type { UnoSearchResult } from '../../../games/uno/bot/search';
-import { evaluateBotMatch, type EvaluationCheckpoint } from './evaluate';
+import {
+  evaluateBotMatch,
+  type EvaluationCheckpoint,
+  type EvaluationOptions,
+} from './evaluate';
 import { rlPilots, type RlGame } from './rl-pilots';
 import { catalogRlPilots, type RlPilot } from './rl-catalog-adapters';
 import { gridChoices, rackChoices } from './rl-adapters';
 import { trackPokemonRounds } from './rl-pokemon-round';
+import { prepareUnoReturnPair } from './rl-uno-paired-credit';
 import type {
   Action as GridAction,
   PowerGridView,
@@ -52,6 +57,15 @@ import {
   type ActorWeights,
 } from '../../../packages/game-sdk/src/actor-scores';
 export { policyScores } from '../../../packages/game-sdk/src/actor-scores';
+
+export class MatchStepLimit extends Error {
+  constructor(
+    readonly seed: number,
+    readonly steps: number,
+  ) {
+    super(`Incomplete RL match ${seed}: step-limit after ${steps} steps`);
+  }
+}
 
 export interface Policy extends ActorWeights {
   game: RlGame;
@@ -123,6 +137,7 @@ type Request = {
   artNode?: 'offer' | 'price' | 'fixed' | 'sealed' | 'seller';
   artDemand?: boolean;
   pairedLeafFeatures?: boolean;
+  unoPairedReturns?: boolean;
   rackFrontier?: boolean;
   rackOuts?: boolean;
   rackPlanningCache?: boolean;
@@ -135,7 +150,10 @@ type Request = {
   voteLikelihood?: boolean;
 };
 const balancedExpansionBot = createFixedWorkExpansionBot('balanced');
-export async function episode(req: Request) {
+export async function episode(
+  req: Request,
+  onStep?: EvaluationOptions['onStep'],
+) {
   const budget = req.branchSamples ?? 0;
   if (
     !Number.isInteger(budget) ||
@@ -312,6 +330,7 @@ export async function episode(req: Request) {
     pair: [number[], number[]];
     rackGame?: number;
     pokemonRound?: number;
+    unoPair?: ReturnType<typeof prepareUnoReturnPair>;
   };
   const branches: Branch[] = [];
   let capture: (() => EvaluationCheckpoint) | undefined;
@@ -321,6 +340,8 @@ export async function episode(req: Request) {
   const aligned = req.game === 'uno' && req.profile === 'tuned';
   if (req.pairedLeafFeatures && !aligned)
     throw Error('Paired leaf features require the frozen UNO search');
+  if (req.unoPairedReturns && (!budget || !req.pairedLeafFeatures))
+    throw Error('Terminal world labels require paired UNO counterfactuals');
   const baseline =
     req.game === 'uno' &&
     (aligned || (req.phase === 'compare' && req.arm !== 'pure'))
@@ -542,6 +563,13 @@ export async function episode(req: Request) {
     focus: boolean,
   ) {
     latestSearch = undefined;
+    const unoRandom =
+      req.unoPairedReturns &&
+      collecting &&
+      focus &&
+      input.random instanceof RandomSource
+        ? input.random.state
+        : undefined;
     const rack =
       req.game === 'rummikub' &&
       (req.phase !== 'compare' ||
@@ -742,6 +770,18 @@ export async function episode(req: Request) {
           action: actions[other]!,
           obs: encoded.observation,
           pair: [encoded.features[ref]!, encoded.features[other]!],
+          ...(req.unoPairedReturns
+            ? {
+                unoPair: prepareUnoReturnPair(
+                  input,
+                  req.seed,
+                  unoRandom,
+                  search,
+                  reference.action,
+                  actions[other]!,
+                ),
+              }
+            : {}),
           ...(req.rackRoundCredit
             ? { rackGame: (input.view as RummikubView).gameNumber }
             : {}),
@@ -953,10 +993,11 @@ export async function episode(req: Request) {
           },
         }
       : {}),
-    ...(actionDigest
+    ...(actionDigest || onStep
       ? {
-          onStep(event) {
-            actionDigest.update(JSON.stringify(event)).update('\n');
+          onStep(event, snapshot) {
+            actionDigest?.update(JSON.stringify(event)).update('\n');
+            onStep?.(event, snapshot);
           },
         }
       : {}),
@@ -969,8 +1010,13 @@ export async function episode(req: Request) {
     };
     const value = view[pilot.winnerField ?? 'winners'];
     const winners = typeof value === 'string' ? [value] : value;
-    if (outcome.outcome !== 'ended' || !winners?.length)
-      throw Error('Incomplete RL match ' + req.seed);
+    if (outcome.outcome === 'step-limit')
+      throw new MatchStepLimit(req.seed, outcome.checkpoint.steps);
+    if (outcome.outcome !== 'ended')
+      throw Error(
+        `Incomplete RL match ${req.seed}: ${outcome.outcome} after ${outcome.checkpoint.steps} steps`,
+      );
+    if (!winners?.length) throw Error('Missing terminal RL winner ' + req.seed);
     return Number(winners.includes(seats[focusSeat]!.id));
   }
   const baselineWin = won(result);
@@ -1025,6 +1071,7 @@ export async function episode(req: Request) {
       obs: branch.obs,
       actions: branch.pair,
       gain: won(alternative) - baselineWin,
+      ...(branch.unoPair ? { unoCredit: await branch.unoPair() } : {}),
       ...(roundCredit ? { roundCredit } : {}),
       ...(pokemonCredit ? { pokemonCredit } : {}),
       decisionId: branch.id,
