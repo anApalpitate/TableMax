@@ -105,6 +105,7 @@ await writeFile(
   `
 import React,{useState} from 'react';
 import {createRoot} from 'react-dom/client';
+import {flushSync} from 'react-dom';
 import {AVATAR_PRESETS} from ${JSON.stringify(resolve('packages/protocol/src/index.ts'))};
 import {BoxScreen} from ${JSON.stringify(resolve('apps/web/src/screens/BoxScreen.tsx'))};
 import {moduleCatalog} from ${JSON.stringify(resolve('apps/web/src/catalog.ts'))};
@@ -119,7 +120,7 @@ const names=['中文昵称完整可见','ABCDEFGHIJKLMNOP','默认策略朋友',
 const ringNames=['朋友一','朋友二','默认队友','豆包队友','绝悟队友','朋友六'];
 function App(){
  const [options,setOptions]=useState({role:'host',capacity:6,occupied:5}),[name,setName]=useState('朋友');
- window.configureBox=(next)=>{window.commands=[];setOptions(next)};
+ window.configureBox=(next)=>{window.commands=[];flushSync(()=>setOptions(next))};
  const capacity=options.capacity??6,occupied=options.occupied??capacity,role=options.role??'host';
  const seats=Array.from({length:occupied},(_,i)=>({id:'seat-'+(i+1),name:(options.longNames?names[i]:capacity<=6?ringNames[i]:names[i])??('朋友'+(i+1)),avatarId:AVATAR_PRESETS[i%AVATAR_PRESETS.length].id,controller:i>=2&&i<=4?'bot':'human',botDifficulty:i===2?'default':i===3?'doubao':i===4?'juewu':undefined,online:i!==1&&i!==5,ready:i!==0&&i!==5}));
  const self=role==='player'?(seats[capacity===12?11:0]??null):null;
