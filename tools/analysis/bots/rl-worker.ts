@@ -1,10 +1,17 @@
 import { createInterface } from 'node:readline';
 import { episode, MatchStepLimit } from './rl-rollout';
 import { rackBranchPlanner } from './rl-rack-plan-cache';
+import { originalOpeningSearch } from './rl-original-search-cache';
+import { unoOpeningSearch } from './rl-uno-search-cache';
 
 // A private offline pipe transports authorized feature vectors and terminal rewards.
 let opening: number | undefined;
 let planner: ReturnType<typeof rackBranchPlanner> | undefined;
+const shareComparisonSearch = process.argv.includes(
+  '--comparison-search-cache',
+);
+let comparisonKey: string | undefined;
+let comparisonCache: Parameters<typeof episode>[3];
 for await (const line of createInterface({
   input: process.stdin,
   crlfDelay: Infinity,
@@ -18,7 +25,27 @@ for await (const line of createInterface({
       opening = undefined;
       planner = undefined;
     }
-    console.log(JSON.stringify(await episode(request, undefined, planner)));
+    if (shareComparisonSearch) {
+      const key = JSON.stringify([
+        request.game,
+        request.seed,
+        request.pool,
+        request.block,
+      ]);
+      if (key !== comparisonKey) {
+        if (request.game === 'uno')
+          comparisonCache = { uno: unoOpeningSearch() };
+        else if (request.game === 'pokemon-original')
+          comparisonCache = { original: originalOpeningSearch() };
+        else throw Error('Unsupported comparison cache game');
+        comparisonKey = key;
+      }
+    }
+    console.log(
+      JSON.stringify(
+        await episode(request, undefined, planner, comparisonCache),
+      ),
+    );
   } catch (error) {
     console.log(
       JSON.stringify({

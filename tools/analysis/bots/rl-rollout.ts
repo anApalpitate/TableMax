@@ -31,6 +31,8 @@ import { rackFrontier, rackOutlook } from './rl-rack-frontier';
 import { endgameChoices } from './rl-rack-endgame';
 import { openingLayouts, openingFollowup } from './rl-rack-opening';
 import { originalScoredChoice, horizonFeatures } from './rl-original-horizon';
+import type { originalOpeningSearch } from './rl-original-search-cache';
+import type { unoOpeningSearch } from './rl-uno-search-cache';
 import { distinctRackAlternatives, rackOuts } from './rl-rack-outs';
 import { rackBranchPlanner } from './rl-rack-plan-cache';
 import { decideRackAction } from '../../../games/rummikub/bot';
@@ -87,6 +89,7 @@ const hash = (x: string | Buffer) =>
 function qualifiedSearch(
   callback?: Parameters<typeof createUnoSearchStrategy>[4],
   pairedScores = false,
+  cache?: ReturnType<typeof unoOpeningSearch>,
 ) {
   if (
     qualifiedUno.reportSha256 !==
@@ -103,6 +106,7 @@ function qualifiedSearch(
     undefined,
     callback,
     pairedScores,
+    cache?.forCalibration(qualifiedUno.calibrationDigest),
   );
 }
 type Row = {
@@ -165,6 +169,10 @@ export async function episode(
   req: Request,
   onStep?: EvaluationOptions['onStep'],
   sharedRackPlanner?: ReturnType<typeof rackBranchPlanner>,
+  sharedSearch?: {
+    uno?: ReturnType<typeof unoOpeningSearch>;
+    original?: ReturnType<typeof originalOpeningSearch>;
+  },
 ) {
   const budget = req.branchSamples ?? 0;
   if (
@@ -232,6 +240,16 @@ export async function episode(
     );
   const measured =
     req.expansionTiming && timedExpansionPolicy(req.expansionTiming);
+  const sharedOriginal = sharedSearch?.original;
+  const sharedUno = sharedSearch?.uno;
+  if (
+    (sharedOriginal || sharedUno) &&
+    (req.phase !== 'compare' ||
+      budget ||
+      (sharedOriginal && req.game !== 'pokemon-original') ||
+      (sharedUno && (req.game !== 'uno' || req.profile !== 'tuned')))
+  )
+    throw Error('Opening search sharing requires a deterministic comparison');
   if (req.rackPlanningCache && (req.game !== 'rummikub' || !budget))
     throw Error(
       'Shared rack planning requires a single counterfactual training opening',
@@ -253,19 +271,21 @@ export async function episode(
       : undefined;
   const pilot: RlPilot = measured
     ? { ...rlPilots['pokemon-expansion'], bot: measured.strategy }
-    : req.expansionWork
-      ? { ...rlPilots['pokemon-expansion'], bot: balancedExpansionBot }
-      : rackPlanner
-        ? {
-            ...rlPilots.rummikub,
-            bot: {
-              ...rlPilots.rummikub.bot,
-              decide(input) {
-                return decideRackAction(input, rackPlanner.plan);
+    : sharedOriginal
+      ? { ...rlPilots['pokemon-original'], bot: sharedOriginal.strategy }
+      : req.expansionWork
+        ? { ...rlPilots['pokemon-expansion'], bot: balancedExpansionBot }
+        : rackPlanner
+          ? {
+              ...rlPilots.rummikub,
+              bot: {
+                ...rlPilots.rummikub.bot,
+                decide(input) {
+                  return decideRackAction(input, rackPlanner.plan);
+                },
               },
-            },
-          }
-        : rlPilots[req.game];
+            }
+          : rlPilots[req.game];
   if (req.rackFrontier && req.game !== 'rummikub')
     throw Error('Unexpected rack frontier');
   if (req.rackOuts && !req.rackFrontier)
@@ -396,9 +416,13 @@ export async function episode(
   const baseline =
     req.game === 'uno' &&
     (aligned || (req.phase === 'compare' && req.arm !== 'pure'))
-      ? qualifiedSearch((result) => {
-          latestSearch = result;
-        }, req.pairedLeafFeatures)
+      ? qualifiedSearch(
+          (result) => {
+            latestSearch = result;
+          },
+          req.pairedLeafFeatures,
+          sharedUno,
+        )
       : pilot.bot;
   function policy(model: Policy | undefined, focus: boolean): BotStrategy {
     if (model && model.game !== req.game) throw Error('Policy game mismatch');
@@ -663,7 +687,9 @@ export async function episode(
         : undefined;
     const rackActions = opening ?? endgame?.actions ?? frontier;
     const original = req.originalHorizon
-      ? await originalScoredChoice(input)
+      ? await (sharedOriginal
+          ? sharedOriginal.ranked(input)
+          : originalScoredChoice(input))
       : undefined;
     const reference =
       original?.reference ??
@@ -1248,6 +1274,8 @@ export async function episode(
       : {}),
     ...(budget ? { counterfactuals } : {}),
     ...(rackPlanner ? { rackPlanning: rackPlanner.stats() } : {}),
+    ...(sharedOriginal ? { originalPlanning: sharedOriginal.stats() } : {}),
+    ...(sharedUno ? { unoPlanning: sharedUno.stats() } : {}),
     trace: result.checkpoint.traceDigest,
     ...(result.actionTrace ? { actionTrace: result.actionTrace } : {}),
     steps: result.checkpoint.steps,

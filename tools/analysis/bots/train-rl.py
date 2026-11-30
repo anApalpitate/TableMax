@@ -122,6 +122,8 @@ def source_id(game):
         HERE / "rl-rack-endgame.ts",
         HERE / "rl-rack-opening.ts",
         HERE / "rl-original-horizon.ts",
+        HERE / "rl-original-search-cache.ts",
+        HERE / "rl-uno-search-cache.ts",
         HERE / "rl-rack-outs.ts",
         HERE / "rl-grid-economy.ts",
         HERE / "rl-uno-paired-credit.ts",
@@ -192,6 +194,8 @@ class Workers:
         rack_opening_layouts=False,
     ):
         self.pool = ThreadPoolExecutor(count)
+        self.comparison_lanes = []
+        self.count = count
         self.local = threading.local()
         self.processes = []
         self.profile = profile
@@ -215,8 +219,11 @@ class Workers:
 
     def play(self, req):
         if not hasattr(self.local, "node"):
+            command = ["node", "--import", "tsx", str(HERE / "rl-worker.ts")]
+            if self.comparison_lanes:
+                command.append("--comparison-search-cache")
             self.local.node = subprocess.Popen(
-                ["node", "--import", "tsx", str(HERE / "rl-worker.ts")],
+                command,
                 cwd=ROOT,
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
@@ -276,13 +283,35 @@ class Workers:
         return result
 
     def many(self, reqs):
+        if self.comparison_lanes:
+            # Baseline and both candidates for one seat use the same worker.
+            matches = [
+                self.comparison_lanes[req["seat"] % self.count].submit(self.play, req)
+                for req in reqs
+            ]
+            try:
+                return [match.result() for match in matches]
+            finally:
+                for match in matches:
+                    match.cancel()
         return list(self.pool.map(self.play, reqs))
+
+    def enable_comparison_cache(self):
+        self.pool.shutdown()
+        self._close_nodes()
+        self.comparison_lanes = [ThreadPoolExecutor(1) for _ in range(self.count)]
 
     def close(self):
         self.pool.shutdown()
+        for lane in self.comparison_lanes:
+            lane.shutdown()
+        self._close_nodes()
+
+    def _close_nodes(self):
         for node in self.processes:
             node.stdin.close()
             node.wait()
+        self.processes.clear()
 
 
 class ActorCritic(nn.Module):
@@ -779,6 +808,7 @@ def main():
     parser.add_argument("--rack-endgame", action="store_true")
     parser.add_argument("--rack-opening-layouts", action="store_true")
     parser.add_argument("--original-horizon", action="store_true")
+    parser.add_argument("--comparison-search-cache", action="store_true")
     parser.add_argument("--rack-planning-cache", action=argparse.BooleanOptionalAction, default=None)
     parser.add_argument("--rack-round-credit", action="store_true")
     parser.add_argument("--pokemon-round-credit", action="store_true")
@@ -894,6 +924,10 @@ def main():
         parser.error("Opening layout learning requires the stronger endgame reference")
     if args.original_horizon and not (args.game=="pokemon-original" and args.decision_context and args.residual_margin is not None):
         parser.error("Original horizon scoring requires a residual original Pokémon policy with decision context")
+    if args.comparison_search_cache and not (
+        args.game == "pokemon-original" or (args.game == "uno" and args.tuned)
+    ):
+        parser.error("Comparison search caching requires original Pokémon or tuned UNO")
     if args.rack_planning_cache and not (args.game == "rummikub" and args.counterfactuals):
         parser.error("Shared rack planning requires Rummikub counterfactual training")
     if args.pokemon_round_credit and not (
@@ -1108,6 +1142,8 @@ def run_campaign(args, folder):
         plan["rackOpeningLayouts"] = True
     if args.original_horizon:
         plan["originalHorizon"] = True
+    if args.comparison_search_cache:
+        plan["comparisonSearchCache"] = True
     if args.rack_planning_cache:
         plan["rackPlanningCache"] = True
     if args.rack_round_credit:
@@ -1212,6 +1248,8 @@ def run_campaign(args, folder):
                     tmp.replace(target)
         if not receipt:
             train(args, workers, folder)
+        if args.comparison_search_cache:
+            workers.enable_comparison_cache()
         spec = spec_from_file_location("rl_evaluation", HERE / "rl-evaluation.py")
         evaluation = module_from_spec(spec)
         spec.loader.exec_module(evaluation)

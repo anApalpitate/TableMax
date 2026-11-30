@@ -22,6 +22,7 @@ export function createUnoSearchStrategy(
     selected: Action,
   ) => void,
   pairedScores = false,
+  search: typeof searchUnoPlays = searchUnoPlays,
 ): BotStrategy {
   if (!/^[a-f0-9]{64}$/.test(calibrationDigest))
     throw new Error('UNO search needs a frozen calibration digest');
@@ -44,7 +45,7 @@ export function createUnoSearchStrategy(
     async decide(input) {
       const baseline = await bot.decide(input);
       if (input.difficulty !== 'juewu') return baseline;
-      const result = searchUnoPlays(
+      const result = search(
         input.view as UnoView,
         input.actions as Action[],
         baseline.memory as Memory,

@@ -12,6 +12,8 @@
 
 跨对照组复用固定计算量的搜索时，先绑定开局、席位、授权投影、合法动作序列、策略记忆、随机状态和搜索配置。缓存命中后核对策略随机源的推进和完整对局摘要。缩短布局搜索的内部筛选时，逐决策另外比较备选次序、生成计数、搜索节点和截断标记。提速试验与正式强度批次各自绑定源码版本。[UNO 复用实例](../../artifacts/maintenance/bot-rise-uno-cache-20261201/cache-contract.json) · [拉密搜索实例](../../artifacts/maintenance/bot-rise-rack-search-speed-20261201/search-invariants.json)
 
+训练器的 `--comparison-search-cache` 用于 UNO 有界搜索和宝可梦原版的完整对照。训练阶段完成后，比较阶段将同一席位的各组分发到同一个 Worker。缓存随开局切换而释放。两款游戏各完成 12 场四席三组的轨迹复验，模型胜负和动作摘要与参考一致。[主训练器复验](../../artifacts/maintenance/bot-rise-comparison-cache-20261201/verified.json)
+
 ## 用对照分清收益来源
 
 | 要回答的问题 | 采用的对照 | 判读 |
