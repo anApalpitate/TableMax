@@ -2,7 +2,7 @@
 
 入口：[bot/index.ts](../../../games/uno/bot/index.ts)。策略 ID `uno-local`，源码策略版本 `1.1.0`，适配 `classic-108-g7942-1`。支持 `default`／`doubao`／`juewu` 三档及 `mischief` 捣蛋王风格。旧发行继续使用原策略版本。
 
-整场学习的独立归因与首轮 B 搜索校准分别留证。查阅当前资格、冻结模型和暂停断点，请见[UNO 阶段结论](../../tasks/bot-rise.md#五个待达标玩法)及[独立复算](../../tasks/bot-rise.md#uno拉密和电力公司的独立复验)。
+首轮 B 搜索已通过 70% 排序门槛。整场学习另验模型带来的胜局收益，配对叶 PPO 的独立区间下界为零，仍待通过。当前候选、冻结开局与复算进度见[UNO 阶段结论](../../tasks/bot-rise.md#五个待达标玩法)及[独立复算](../../tasks/bot-rise.md#uno拉密和电力公司的独立复验)。
 
 ## 实际差异
 
