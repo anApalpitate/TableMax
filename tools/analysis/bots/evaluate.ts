@@ -46,6 +46,8 @@ export interface EvaluationOptions {
   maxSteps: number;
   checkpoint?: EvaluationCheckpoint;
   signal?: AbortSignal;
+  /** Hash committed actions without allocating an event snapshot for a listener. */
+  recordActions?: boolean;
   /** Snapshot access stays inside the synthetic evaluator and is copied only when requested. */
   onStep?: (step: EvaluationStep, snapshot: () => Snapshot) => void;
   /** Private fork point before strategy or game randomness advances. */
@@ -108,6 +110,7 @@ export async function evaluateBotMatch(
   outcome: 'ended' | 'step-limit' | 'cancelled';
   checkpoint: EvaluationCheckpoint;
   publicResult: JsonValue;
+  actionTrace?: string;
 }> {
   const { rules } = match;
   const { seats, setup, identity } = matchContext(match);
@@ -119,6 +122,13 @@ export async function evaluateBotMatch(
   let steps = previous?.steps ?? 0;
   let traceDigest = previous?.traceDigest ?? identity;
   let snapshot: Snapshot;
+  const keepSnapshots = !!(options.onDecision || options.onStep);
+  const actionsHash = options.recordActions ? createHash('sha256') : undefined;
+  let decisionsForStep: readonly PendingDecision[] | undefined;
+  let decisionView: { seatId: string; view: JsonValue } | undefined;
+  const hasObservers = match.seats.some(
+    ({ strategy }) => strategy.observe !== undefined,
+  );
   if (previous) {
     if (
       previous.version !== 1 ||
@@ -158,7 +168,7 @@ export async function evaluateBotMatch(
       seats,
     );
     snapshot = {
-      state,
+      state: keepSnapshots ? state : structuredClone(state),
       random: random.state,
       bots: Object.fromEntries(
         match.seats.map(({ id, strategy, difficulty }) => [
@@ -177,13 +187,11 @@ export async function evaluateBotMatch(
   }
 
   const signal = options.signal ?? new AbortController().signal;
-  while (
-    !rules.ended(snapshot.state) &&
-    steps < options.maxSteps &&
-    !signal.aborted
-  ) {
+  let ended = rules.ended(snapshot.state);
+  while (!ended && steps < options.maxSteps && !signal.aborted) {
     const before = snapshot;
-    const decisions = rules.decisions(before.state);
+    const decisions = decisionsForStep ?? rules.decisions(before.state);
+    decisionsForStep = undefined;
     const automatic = rules.automaticAction?.(before.state);
     if (automatic && decisions.length)
       throw new Error(
@@ -193,7 +201,7 @@ export async function evaluateBotMatch(
     // Model declared reaction races without wall-clock waits. Other choices
     // commit in declared order. Live concurrent saves are tested separately.
     let decision = decisions[0] ?? null;
-    if (decision) {
+    if (decisions.length > 1) {
       let earliest = Infinity;
       for (const candidate of decisions) {
         const data = before.bots[candidate.seatId];
@@ -221,7 +229,11 @@ export async function evaluateBotMatch(
 
     const random = new RandomSource(before.random);
     const context = { seats, random };
-    const state = structuredClone(before.state);
+    // Only callbacks can retain an earlier snapshot. Otherwise this match
+    // exclusively owns its state, including on resume from a copied checkpoint.
+    const state = keepSnapshots ? structuredClone(before.state) : before.state;
+    const eventDecision =
+      !keepSnapshots && decision ? structuredClone(decision) : decision;
     const bots = { ...before.bots };
     let action: JsonValue;
     let source: EvaluationStep['source'];
@@ -241,7 +253,9 @@ export async function evaluateBotMatch(
         }));
       }
       const { seatId } = decision;
-      const configured = strategies.get(seatId)!;
+      const configured = strategies.get(seatId);
+      if (!configured)
+        throw new Error('Evaluation decision belongs to an unknown seat');
       const entry = before.bots[seatId]!;
       const choices = rules.legalActions(before.state, seatId);
       if (!choices.length)
@@ -249,9 +263,12 @@ export async function evaluateBotMatch(
       const strategyRandom = new RandomSource(entry.random);
       const result = await configured.strategy
         .decide({
-          view: structuredClone(
-            rules.project(before.state, { role: 'player', seatId }),
-          ),
+          view:
+            decisionView?.seatId === seatId
+              ? decisionView.view
+              : structuredClone(
+                  rules.project(before.state, { role: 'player', seatId }),
+                ),
           actions: structuredClone(choices),
           decision: structuredClone(decision),
           memory: structuredClone(entry.memory),
@@ -271,7 +288,13 @@ export async function evaluateBotMatch(
           cause,
         });
       }
-      if (!allowsGameAction(rules, before.state, action, seatId))
+      const actionKey = rules.isLegalAction
+        ? undefined
+        : JSON.stringify(action);
+      const permitted = rules.isLegalAction
+        ? allowsGameAction(rules, before.state, action, seatId)
+        : choices.some((choice) => JSON.stringify(choice) === actionKey);
+      if (!permitted)
         throw new Error(`Illegal evaluation action at ${decision.id}`);
       nextState = rules.apply(state, action, seatId, context).state;
       bots[seatId] = {
@@ -281,9 +304,12 @@ export async function evaluateBotMatch(
       };
     } else if (automatic && rules.applyAutomatic) {
       source = 'automatic';
-      action = automatic.action;
+      action = keepSnapshots
+        ? automatic.action
+        : structuredClone(automatic.action);
+      const previousKey = automatic.key;
       nextState = rules.applyAutomatic(state, action, context).state;
-      if (rules.automaticAction?.(nextState)?.key === automatic.key)
+      if (rules.automaticAction?.(nextState)?.key === previousKey)
         throw new Error(
           'Evaluation automatic action did not advance its deadline',
         );
@@ -292,17 +318,29 @@ export async function evaluateBotMatch(
       const lifecycle = rules.lifecycleActions(before.state);
       if (automatic || lifecycle.length !== 1)
         throw new Error('Evaluation requires an unambiguous lifecycle action');
-      action = lifecycle[0]!;
+      action = keepSnapshots ? lifecycle[0]! : structuredClone(lifecycle[0]!);
       nextState = rules.applyLifecycle(state, action, context).state;
     }
 
     nextState = rules.validateState(nextState, seats);
-    if (source !== 'automatic') {
+    ended = rules.ended(nextState);
+    decisionView = undefined;
+    if (source !== 'automatic' && hasObservers) {
+      if (!ended && steps + 1 < options.maxSteps && !signal.aborted)
+        decisionsForStep = rules.decisions(nextState);
+      const nextSeat =
+        decisionsForStep?.length === 1
+          ? decisionsForStep[0]!.seatId
+          : undefined;
       for (const { id, strategy, difficulty } of match.seats) {
-        const observed = strategy.observe?.({
-          view: structuredClone(
-            rules.project(nextState, { role: 'player', seatId: id }),
-          ),
+        if (!strategy.observe) continue;
+        const view = rules.project(nextState, { role: 'player', seatId: id });
+        // The observer and the next decision each get a private copy, even
+        // when a rules adapter reuses its projection buffer for another seat.
+        if (id === nextSeat)
+          decisionView = { seatId: id, view: structuredClone(view) };
+        const observed = strategy.observe({
+          view: structuredClone(view),
           memory: structuredClone(bots[id]!.memory),
           seatId: id,
           difficulty,
@@ -316,8 +354,12 @@ export async function evaluateBotMatch(
     }
 
     snapshot = { state: nextState, random: random.state, bots };
-    const event = { number: ++steps, source, decision, action };
-    traceDigest = digest([traceDigest, event]);
+    const event = { number: ++steps, source, decision: eventDecision, action };
+    const eventJson = JSON.stringify(event);
+    traceDigest = createHash('sha256')
+      .update(`["${traceDigest}",${eventJson}]`)
+      .digest('hex');
+    actionsHash?.update(eventJson).update('\n');
     if (options.onStep) {
       const observed = snapshot;
       options.onStep(structuredClone(event), () => structuredClone(observed));
@@ -325,12 +367,9 @@ export async function evaluateBotMatch(
   }
 
   return {
-    outcome: rules.ended(snapshot.state)
-      ? 'ended'
-      : signal.aborted
-        ? 'cancelled'
-        : 'step-limit',
+    outcome: ended ? 'ended' : signal.aborted ? 'cancelled' : 'step-limit',
     checkpoint: { version: 1, match: identity, steps, snapshot, traceDigest },
     publicResult: rules.project(snapshot.state, { role: 'public' }),
+    ...(actionsHash ? { actionTrace: actionsHash.digest('hex') } : {}),
   };
 }

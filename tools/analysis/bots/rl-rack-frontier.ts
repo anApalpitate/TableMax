@@ -12,7 +12,7 @@ import type {
   Tile,
 } from '../../../games/rummikub/types';
 
-function left(rack: readonly Tile[], table: readonly Meld[]) {
+export function remainingRack(rack: readonly Tile[], table: readonly Meld[]) {
   const ids = new Set(table.flatMap((m) => m.tiles.map((t) => t.tileId)));
   return rack.filter((t) => !ids.has(t.id));
 }
@@ -27,13 +27,13 @@ export function rackFrontier(
   const self = view.self!;
   if (!self.opened) return [...previous];
   const initial = teacher.type === 'submit-turn' ? teacher.table : view.table;
-  const remaining = left(self.rack, initial);
+  const remaining = remainingRack(self.rack, initial);
   if (!remaining.length) return [teacher];
   const choices = new Map<string, Action>([[JSON.stringify(teacher), teacher]]);
   for (const a of previous) {
     if (
       a.type === 'submit-turn' &&
-      left(self.rack, a.table).length <= remaining.length + 1
+      remainingRack(self.rack, a.table).length <= remaining.length + 1
     )
       choices.set(JSON.stringify(a), a);
   }
@@ -63,7 +63,7 @@ export function rackFrontier(
       choices.set(key, candidate);
       frontier.push({
         table: candidate.table,
-        rack: left(rack, candidate.table),
+        rack: remainingRack(rack, candidate.table),
       });
     };
     for (const [index, meld] of table.entries()) {
@@ -129,7 +129,7 @@ export function rackFrontier(
 export function rackOutlook(view: RummikubView, action: Action): number[] {
   const self = view.self!;
   const table = action.type === 'submit-turn' ? action.table : view.table;
-  const rest = left(self.rack, table);
+  const rest = remainingRack(self.rack, table);
   const naturals = rest.filter((t) => !t.joker);
   let connected = 0,
     doubles = 0;

@@ -12,6 +12,7 @@ import {
   distinctRackAlternatives,
   rackOuts,
 } from '../../../tools/analysis/bots/rl-rack-outs';
+import { endgameChoices } from '../../../tools/analysis/bots/rl-rack-endgame';
 import {
   rackFrontier,
   rackOutlook,
@@ -80,6 +81,37 @@ const choose = (
   });
 
 describe('Rummikub bounded authorized local strategies', () => {
+  it('offers a rule-proved rack clearance to both the reference and the model', () => {
+    const view = fixture(
+      [id('red', 4, 'b'), id('black', 10)],
+      [run('red', 2, 6), group(10)],
+    );
+    const draw: Action = { type: 'draw' },
+      signal = new AbortController().signal;
+    const result = endgameChoices(view, draw, [draw], signal);
+    expect(result.reference.type).toBe('submit-turn');
+    if (result.reference.type !== 'submit-turn')
+      throw Error('Missing complete rack');
+    expect(
+      inspectTurn(
+        {
+          rack: view.self!.rack.map((t) => t.id),
+          opened: true,
+          table: view.table,
+        },
+        result.reference,
+      ).placedTileIds,
+    ).toHaveLength(2);
+    expect(result.actions).toEqual([result.reference]);
+    expect(
+      endgameChoices(
+        { ...view, self: { ...view.self!, opened: false } },
+        draw,
+        [draw],
+        signal,
+      ),
+    ).toEqual({ reference: draw, actions: [draw] });
+  });
   it('counts unseen physical copies for private melds and public table extensions', () => {
     const view = fixture([id('red', 4), id('red', 5)], [group(10)]);
     const draw: Action = { type: 'draw' };

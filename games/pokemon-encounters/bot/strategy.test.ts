@@ -17,6 +17,10 @@ import { Worker } from 'node:worker_threads';
 import { build } from 'esbuild';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { basicAction } from './strategy';
+import {
+  originalScoredChoice,
+  horizonFeatures,
+} from '../../../tools/analysis/bots/rl-original-horizon';
 
 type CardSpec = string | { id: string; hidden: true };
 const hidden = (id: string): CardSpec => ({ id, hidden: true });
@@ -99,6 +103,40 @@ function apply(state: State, action: Action) {
 }
 
 describe('Three local bot difficulty levels', () => {
+  it('exposes only near-top ordinary placements and preserves the normal choice and memory', async () => {
+    const state = position(
+      'place',
+      [
+        'ordinary-8',
+        'ordinary-9',
+        hidden('ordinary-3'),
+        'ordinary-5',
+        'ordinary-6',
+        hidden('ordinary-7'),
+      ],
+      { held: 'ordinary-1' },
+    );
+    const decision = rules.decisions(state).find((d) => d.seatId === 'S1')!;
+    const input = {
+      view: rules.project(state, { role: 'player', seatId: 'S1' }),
+      actions: rules.legalActions(state, 'S1'),
+      decision,
+      difficulty: 'juewu' as const,
+      memory: null,
+      random: new RandomSource(9),
+      signal: new AbortController().signal,
+    };
+    const { reference, roots } = await originalScoredChoice(input);
+    expect(reference).toEqual(await choose(state, 'juewu'));
+    expect(roots.length).toBeGreaterThan(0);
+    expect(roots.length).toBeLessThanOrEqual(3);
+    expect(roots[0]!.action).toEqual(reference.action);
+    for (const [i, root] of roots.entries()) {
+      expect(root.value - roots[0]!.value).toBeLessThanOrEqual(2);
+      expect(horizonFeatures(roots, i).every(Number.isFinite)).toBe(true);
+      expect(input.actions).toContainEqual(root.action);
+    }
+  });
   it('uses the previous public winner to break an otherwise equal default-level Mew choice', async () => {
     const opponent = [
       'ordinary--2',

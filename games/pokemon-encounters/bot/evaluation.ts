@@ -92,6 +92,14 @@ function swap(world: World, seat: string, a: number, b: number) {
   return next;
 }
 
+export type OriginalRootScore = {
+  action: Action;
+  initial: number;
+  value: number;
+  refined: boolean;
+  nodes: number;
+};
+
 export class PositionEvaluator {
   private known: Record<string, BeliefBoard>;
   private distribution: ReturnType<typeof numericDistribution>;
@@ -779,6 +787,7 @@ export class PositionEvaluator {
   choose(
     actions: readonly Action[],
     futureTurns = this.difficulty === 'doubao' ? 1 : 2,
+    onRanking?: (roots: OriginalRootScore[]) => void,
   ) {
     if (this.view.phase === 'initial-flip')
       return (
@@ -848,15 +857,39 @@ export class PositionEvaluator {
     // Every root has a complete baseline. Only the three best receive a bounded
     // horizon; an exhausted search retains its completed baseline evaluations.
     this.depth = futureTurns;
-    if (!futureTurns) return ranked[0]!.action;
-    for (const candidate of ranked.slice(0, 3)) {
-      if (this.nodes >= this.budget) break;
-      this.nodeLimit = Math.min(
-        this.budget,
-        this.nodes + Math.floor(this.budget / 3),
+    const contenders = ranked.slice(0, 3);
+    const details =
+      onRanking &&
+      new Map(
+        contenders.map((candidate) => [
+          candidate,
+          {
+            action: candidate.action,
+            initial: candidate.value,
+            value: candidate.value,
+            refined: false,
+            nodes: 0,
+          },
+        ]),
       );
-      candidate.value = evaluate(candidate.action);
-    }
-    return ranked.slice(0, 3).sort((a, b) => a.value - b.value)[0]!.action;
+    if (futureTurns)
+      for (const candidate of contenders) {
+        if (this.nodes >= this.budget) break;
+        this.nodeLimit = Math.min(
+          this.budget,
+          this.nodes + Math.floor(this.budget / 3),
+        );
+        const before = this.nodes;
+        candidate.value = evaluate(candidate.action);
+        if (details) {
+          const detail = details.get(candidate)!;
+          detail.value = candidate.value;
+          detail.refined = true;
+          detail.nodes = this.nodes - before;
+        }
+      }
+    contenders.sort((a, b) => a.value - b.value);
+    if (onRanking && details) onRanking(contenders.map((c) => details.get(c)!));
+    return contenders[0]!.action;
   }
 }

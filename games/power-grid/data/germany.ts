@@ -235,18 +235,27 @@ export function isConnectedRegions(regions: readonly string[]): boolean {
   }
   return seen.size === regions.length;
 }
-/** Dijkstra on the selected playing zone. Occupied cities remain traversable. */
-export function shortestConnection(
+type Connection = { cost: number; path: string[] };
+const routeCache = new Map<string, Map<string, Connection>>();
+const neighbors = new Map(
+  CITIES.map((city) => [city.id, [] as { id: string; cost: number }[]]),
+);
+for (const edge of EDGES) {
+  neighbors.get(edge.from)!.push({ id: edge.to, cost: edge.cost });
+  neighbors.get(edge.to)!.push({ id: edge.from, cost: edge.cost });
+}
+
+/** All destinations share the same public network and multi-source shortest-path traversal. */
+function networkConnections(
   owned: readonly string[],
-  target: string,
   regions: readonly string[],
-): { cost: number; path: string[] } | null {
-  if (!cityIndex.has(target) || !regions.includes(getCity(target).region))
-    return null;
-  if (!owned.length) return { cost: 0, path: [target] };
+): Map<string, Connection> {
   const available = CITIES.filter((city) => regions.includes(city.region)).map(
     (city) => city.id,
   );
+  if (!owned.length)
+    return new Map(available.map((id) => [id, { cost: 0, path: [id] }]));
+  const routes = new Map<string, Connection>();
   const distance = new Map<string, number>();
   const paths = new Map<string, string[]>();
   for (const id of owned)
@@ -256,22 +265,22 @@ export function shortestConnection(
     }
   const remaining = new Set(available);
   while (remaining.size) {
-    const current = [...remaining].sort(
-      (a, b) => (distance.get(a) ?? Infinity) - (distance.get(b) ?? Infinity),
-    )[0]!;
-    const currentDistance = distance.get(current) ?? Infinity;
-    if (!Number.isFinite(currentDistance)) return null;
-    if (current === target)
-      return { cost: currentDistance, path: paths.get(current)! };
+    let current: string | undefined;
+    let currentDistance = Infinity;
+    // Strict comparisons preserve the board's original tie order, including zero-cost edges.
+    for (const id of remaining) {
+      const candidate = distance.get(id);
+      if (candidate !== undefined && candidate < currentDistance) {
+        current = id;
+        currentDistance = candidate;
+      }
+    }
+    if (current === undefined) break;
+    routes.set(current, { cost: currentDistance, path: paths.get(current)! });
     remaining.delete(current);
-    for (const edge of EDGES) {
-      const next =
-        edge.from === current
-          ? edge.to
-          : edge.to === current
-            ? edge.from
-            : null;
-      if (!next || !remaining.has(next)) continue;
+    for (const edge of neighbors.get(current)!) {
+      const next = edge.id;
+      if (!remaining.has(next)) continue;
       const candidate = currentDistance + edge.cost;
       if (candidate < (distance.get(next) ?? Infinity)) {
         distance.set(next, candidate);
@@ -279,5 +288,31 @@ export function shortestConnection(
       }
     }
   }
-  return null;
+  return routes;
+}
+
+export function connectionsFrom(
+  owned: readonly string[],
+  regions: readonly string[],
+) {
+  const key = JSON.stringify([owned, regions]);
+  let routes = routeCache.get(key);
+  if (!routes) {
+    routes = networkConnections(owned, regions);
+    if (routeCache.size >= 32)
+      routeCache.delete(routeCache.keys().next().value!);
+    routeCache.set(key, routes);
+  }
+  return (target: string): Connection | null => {
+    const route = routes.get(target);
+    return route ? { cost: route.cost, path: [...route.path] } : null;
+  };
+}
+
+export function shortestConnection(
+  owned: readonly string[],
+  target: string,
+  regions: readonly string[],
+) {
+  return connectionsFrom(owned, regions)(target);
 }

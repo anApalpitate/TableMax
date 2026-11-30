@@ -15,7 +15,7 @@ import {
   settingsFor,
   TOTAL_RESOURCES,
 } from '../data/economy';
-import { CITIES, getCity, shortestConnection } from '../data/germany';
+import { CITIES, getCity, connectionsFrom } from '../data/germany';
 import type { Action, CityOption, PowerGridLog, Resource } from '../types';
 import { MarketFlow, shuffle } from './market';
 import type { State } from './model';
@@ -100,6 +100,7 @@ export function playerOrder(s: State): string[] {
 export function buildOptions(s: State, seat: string): CityOption[] {
   const player = s.players[seat];
   if (!player) return [];
+  const routeTo = connectionsFrom(player.cities, s.regions);
   return CITIES.filter(
     (city) =>
       s.regions.includes(city.region) && !player.cities.includes(city.id),
@@ -108,7 +109,7 @@ export function buildOptions(s: State, seat: string): CityOption[] {
       p.cities.includes(city.id),
     ).length;
     if (occupied >= s.step) return [];
-    const route = shortestConnection(player.cities, city.id, s.regions);
+    const route = routeTo(city.id);
     if (!route) return [];
     const buildingCost = [10, 15, 20][occupied]!,
       cost = route.cost + buildingCost;

@@ -72,6 +72,8 @@ def source_id(game):
         HERE / "rl-pilots.ts",
         HERE / "rl-adapters.ts",
         HERE / "rl-rack-frontier.ts",
+        HERE / "rl-rack-endgame.ts",
+        HERE / "rl-original-horizon.ts",
         HERE / "rl-rack-outs.ts",
         HERE / "rl-grid-economy.ts",
         HERE / "rl-uno-paired-credit.ts",
@@ -137,6 +139,8 @@ class Workers:
         rack_outs=False,
         grid_max_changes=None,
         grid_opening_fuel=False,
+        rack_endgame=False,
+        original_horizon=False,
     ):
         self.pool = ThreadPoolExecutor(count)
         self.local = threading.local()
@@ -156,6 +160,8 @@ class Workers:
         self.rack_outs = rack_outs
         self.grid_max_changes = grid_max_changes
         self.grid_opening_fuel = grid_opening_fuel
+        self.rack_endgame = rack_endgame
+        self.original_horizon = original_horizon
 
     def play(self, req):
         if not hasattr(self.local, "node"):
@@ -192,6 +198,10 @@ class Workers:
             packet = dict(packet, rackFrontier=True)
         if self.rack_outs:
             packet = dict(packet, rackOuts=True)
+        if self.rack_endgame:
+            packet = dict(packet, rackEndgame=True)
+        if self.original_horizon:
+            packet = dict(packet, originalHorizon=True)
         if self.grid_procurement:
             packet = dict(packet, gridProcurement=True)
         if self.grid_max_changes is not None:
@@ -326,6 +336,8 @@ def collect(workers, args, run, stage, history):
             )
             if stage:
                 req["model"] = history[-1]
+                if args.rollout_greedy_prior is not None:
+                    req["rolloutGreedyPrior"] = args.rollout_greedy_prior
                 if args.residual_margin is not None:
                     req.update(anchor=history[0], residualMargin=args.residual_margin)
                 if (
@@ -395,6 +407,11 @@ def collect(workers, args, run, stage, history):
                 else {}
             ),
             decisions=len(rows),
+            **(
+                {"deployedChoiceMatches": sum(r["pick"] == r["greedyPick"] for r in rows),
+                 "minimumDeployedProbability": min(r["greedyProbability"] for r in rows)}
+                if stage and args.rollout_greedy_prior is not None else {}
+            ),
             nodes=counts,
             factions=factions,
             seconds=round(time.monotonic() - start, 2),
@@ -676,6 +693,7 @@ def main():
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--blocks", type=int, default=16)
     parser.add_argument("--teacher-prior", type=float, default=0)
+    parser.add_argument("--rollout-greedy-prior", type=float)
     parser.add_argument("--campaign", type=int, default=0, choices=range(33))
     parser.add_argument("--runs", type=int, default=3, choices=range(1, 4))
     parser.add_argument("--tuned", action="store_true")
@@ -702,6 +720,8 @@ def main():
     parser.add_argument("--uno-paired-returns", action="store_true")
     parser.add_argument("--rack-frontier", action="store_true")
     parser.add_argument("--rack-outs", action="store_true")
+    parser.add_argument("--rack-endgame", action="store_true")
+    parser.add_argument("--original-horizon", action="store_true")
     parser.add_argument("--rack-planning-cache", action=argparse.BooleanOptionalAction, default=None)
     parser.add_argument("--rack-round-credit", action="store_true")
     parser.add_argument("--pokemon-round-credit", action="store_true")
@@ -713,6 +733,11 @@ def main():
     parser.add_argument("--expansion-production", action="store_true")
     parser.add_argument("--attribution-blocks", type=int, default=None)
     args = parser.parse_args()
+    if args.rollout_greedy_prior is not None and not (
+        0.5 <= args.rollout_greedy_prior < 1 and args.paired_reward and args.fixed_opponents
+        and args.residual_margin is not None and not args.frozen_fit
+    ):
+        parser.error("Deployment-guided PPO needs paired residual training and a prior in [0.5, 1)")
     if args.rack_planning_cache is None:
         args.rack_planning_cache = args.game == "rummikub" and bool(args.counterfactuals)
     if args.decisions < 2 or args.workers < 1 or args.blocks < 8 or args.blocks % 4:
@@ -806,6 +831,10 @@ def main():
         parser.error("Rack extensions require Rummikub")
     if args.rack_outs and not args.rack_frontier:
         parser.error("Rack opportunity features require the legal layout frontier")
+    if args.rack_endgame and not args.rack_outs:
+        parser.error("Rack endgame training requires the opportunity features")
+    if args.original_horizon and not (args.game=="pokemon-original" and args.decision_context and args.residual_margin is not None):
+        parser.error("Original horizon scoring requires a residual original Pokémon policy with decision context")
     if args.rack_planning_cache and not (args.game == "rummikub" and args.counterfactuals):
         parser.error("Shared rack planning requires Rummikub counterfactual training")
     if args.pokemon_round_credit and not (
@@ -857,6 +886,8 @@ def frozen_fit(args):
         or bool(prior.get("unoPairedReturns")) != args.uno_paired_returns
         or bool(prior.get("rackFrontier")) != args.rack_frontier
         or bool(prior.get("rackOuts")) != args.rack_outs
+        or bool(prior.get("rackEndgame")) != args.rack_endgame
+        or bool(prior.get("originalHorizon")) != args.original_horizon
         or bool(prior.get("rackRoundCredit")) != args.rack_round_credit
         or bool(prior.get("pokemonRoundCredit")) != args.pokemon_round_credit
         or (prior.get("gridProcurement") and not args.grid_procurement)
@@ -893,7 +924,7 @@ def continued_fit(args, plan):
         "game", "teacherPrior", "tuned", "greedy", "fixedOpponents", "pairedReward",
         "decisionContext", "pairedLeaves", "residualMargin", "learnedRole", "learnedPhase",
         "voteLikelihood", "artNode", "artDemand", "expansionWork", "rackFrontier", "rackOuts",
-        "gridProcurement", "gridOpeningFuel", "gridMaxChanges", "evaluationPrecision",
+        "gridProcurement", "gridOpeningFuel", "gridMaxChanges", "evaluationPrecision", "rackEndgame", "originalHorizon",
     )
     if (
         report["source"] != source or source["campaign"] == args.campaign
@@ -1007,8 +1038,14 @@ def run_campaign(args, folder):
         plan["unoPairedReturns"] = True
     if args.rack_frontier:
         plan["rackFrontier"] = True
+    if args.game=="rummikub":
+        plan["sharedDevelopmentPlanning"] = True
     if args.rack_outs:
         plan["rackOuts"] = True
+    if args.rack_endgame:
+        plan["rackEndgame"] = True
+    if args.original_horizon:
+        plan["originalHorizon"] = True
     if args.rack_planning_cache:
         plan["rackPlanningCache"] = True
     if args.rack_round_credit:
@@ -1029,6 +1066,8 @@ def run_campaign(args, folder):
         plan["expansionProduction"] = True
     if args.evaluation_precision:
         plan["evaluationPrecision"] = args.evaluation_precision
+    if args.rollout_greedy_prior is not None:
+        plan["rolloutGreedyPrior"] = args.rollout_greedy_prior
     receipt, files = frozen_fit(args)
     if receipt:
         plan["frozenFit"] = receipt
@@ -1095,6 +1134,8 @@ def run_campaign(args, folder):
         args.rack_outs,
         args.grid_max_changes,
         args.grid_opening_fuel,
+        args.rack_endgame,
+        args.original_horizon,
     )
     try:
         if files:

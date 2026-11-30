@@ -49,6 +49,7 @@ def evaluate(
     candidate_step_limit=(),
 ):
     seats = args.seats
+    shared_rack_search = args.game == "rummikub" and read(folder / "plan.json").get("sharedDevelopmentPlanning", False)
     margin = getattr(args, "residual_margin", None)
     compare_fork_stage = bool(
         getattr(args, "counterfactuals", None) and args.updates > 1
@@ -87,6 +88,8 @@ def evaluate(
             pool = [0, 1, 1, 2][i % 4]
             seed = seed_for(args.game, part, i)
             cfg = dict(game=args.game, phase="compare", seed=seed, pool=pool, block=i)
+            if part == 40 and shared_rack_search:
+                cfg["sharedRackPlanning"] = True
             if margin is not None:
                 cfg["residualMargin"] = margin
             # Challenger tables use frozen foreign training runs instead of training partners.
@@ -152,6 +155,10 @@ def evaluate(
                     if getattr(args, "grid_procurement", False)
                     else {permitted_phase} if permitted_phase else set()
                 )
+                if getattr(args, "original_horizon", False):
+                    permitted_phases = {"draw", "place"}
+                if getattr(args, "rack_endgame", False):
+                    permitted_phases = {"endgame-layout"}
                 if permitted_phases and (
                     set(rl["correctionPhases"]) - permitted_phases
                     or bc["correctionPhases"]

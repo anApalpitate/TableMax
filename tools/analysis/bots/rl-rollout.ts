@@ -28,6 +28,8 @@ import {
   isOpeningFuelDecision,
 } from './rl-grid-economy';
 import { rackFrontier, rackOutlook } from './rl-rack-frontier';
+import { endgameChoices } from './rl-rack-endgame';
+import { originalScoredChoice, horizonFeatures } from './rl-original-horizon';
 import { distinctRackAlternatives, rackOuts } from './rl-rack-outs';
 import { rackBranchPlanner } from './rl-rack-plan-cache';
 import { decideRackAction } from '../../../games/rummikub/bot';
@@ -106,6 +108,8 @@ type Row = {
   actions: number[][];
   pick: number;
   logp: number;
+  greedyPick?: number;
+  greedyProbability?: number;
   priorPick?: number;
   offsets?: number[];
   anchorLogits?: number[];
@@ -128,6 +132,7 @@ type Request = {
   anchor?: Policy;
   opponentAnchor?: Policy;
   residualMargin?: number;
+  rolloutGreedyPrior?: number;
   branchSamples?: number;
   decisionContext?: boolean;
   learnedRole?: 'merlin' | 'assassin';
@@ -140,7 +145,10 @@ type Request = {
   unoPairedReturns?: boolean;
   rackFrontier?: boolean;
   rackOuts?: boolean;
+  rackEndgame?: boolean;
+  originalHorizon?: boolean;
   rackPlanningCache?: boolean;
+  sharedRackPlanning?: boolean;
   rackRoundCredit?: boolean;
   pokemonRoundCredit?: boolean;
   gridProcurement?: boolean;
@@ -153,6 +161,7 @@ const balancedExpansionBot = createFixedWorkExpansionBot('balanced');
 export async function episode(
   req: Request,
   onStep?: EvaluationOptions['onStep'],
+  sharedRackPlanner?: ReturnType<typeof rackBranchPlanner>,
 ) {
   const budget = req.branchSamples ?? 0;
   if (
@@ -190,6 +199,20 @@ export async function episode(
   if (req.model && req.residualMargin !== undefined && !req.anchor)
     throw Error('Residual comparison requires an imitation anchor');
   if (
+    req.rolloutGreedyPrior !== undefined &&
+    (!Number.isFinite(req.rolloutGreedyPrior) ||
+      req.rolloutGreedyPrior < 0.5 ||
+      req.rolloutGreedyPrior >= 1 ||
+      req.phase !== 'collect' ||
+      !req.anchor ||
+      !req.model ||
+      req.residualMargin === undefined ||
+      req.opponent)
+  )
+    throw Error(
+      'Deployment-guided sampling requires a paired residual collection policy',
+    );
+  if (
     req.expansionWork &&
     (req.game !== 'pokemon-expansion' || req.expansionWork !== 'balanced')
   )
@@ -210,7 +233,21 @@ export async function episode(
     throw Error(
       'Shared rack planning requires a single counterfactual training opening',
     );
-  const rackPlanner = req.rackPlanningCache ? rackBranchPlanner() : undefined;
+  if (
+    req.sharedRackPlanning &&
+    (req.game !== 'rummikub' ||
+      req.phase !== 'compare' ||
+      budget ||
+      !sharedRackPlanner)
+  )
+    throw Error(
+      'Shared opening search requires one Rummikub comparison worker',
+    );
+  const rackPlanner = req.sharedRackPlanning
+    ? sharedRackPlanner
+    : req.rackPlanningCache
+      ? rackBranchPlanner()
+      : undefined;
   const pilot: RlPilot = measured
     ? { ...rlPilots['pokemon-expansion'], bot: measured.strategy }
     : req.expansionWork
@@ -230,6 +267,15 @@ export async function episode(
     throw Error('Unexpected rack frontier');
   if (req.rackOuts && !req.rackFrontier)
     throw Error('Rack opportunities require the legal layout frontier');
+  if (req.rackEndgame && !req.rackOuts)
+    throw Error(
+      'Endgame scoring requires the legal rack frontier and unseen-tile features',
+    );
+  if (
+    req.originalHorizon &&
+    (req.game !== 'pokemon-original' || !req.decisionContext)
+  )
+    throw Error('Original Pokémon horizon requires the original board context');
   if (
     req.gridProcurement &&
     (req.game !== 'power-grid' || !req.decisionContext)
@@ -297,8 +343,6 @@ export async function episode(
   const catalog = Object.hasOwn(catalogRlPilots, req.game);
   const anchor = req.anchor && policyScores(req.anchor);
   const opponentAnchor = req.opponentAnchor && policyScores(req.opponentAnchor);
-  const actionDigest =
-    req.residualMargin === undefined ? undefined : createHash('sha256');
   const rows: Row[] = [],
     nodes: Record<string, number> = {};
   const correctionPhases: Record<string, number> = {};
@@ -574,10 +618,10 @@ export async function episode(
       req.game === 'rummikub' &&
       (req.phase !== 'compare' ||
         infer ||
-        ((collecting || req.evidence) && focus))
+        ((collecting || req.evidence || req.rackEndgame) && focus))
         ? rackChoices(input, rackPlanner?.plan)
         : undefined;
-    const rackActions =
+    const frontier =
       req.rackFrontier && rack
         ? rackFrontier(
             input.view as RummikubView,
@@ -586,9 +630,25 @@ export async function episode(
             input.signal,
           )
         : rack?.actions;
-    const reference = rack
-      ? { action: rack.teacher, memory: input.memory }
-      : await teacher.decide(input);
+    const endgame =
+      req.rackEndgame && rack && frontier
+        ? endgameChoices(
+            input.view as RummikubView,
+            rack.teacher as RackAction,
+            frontier as RackAction[],
+            input.signal,
+          )
+        : undefined;
+    const rackActions = endgame?.actions ?? frontier;
+    const original = req.originalHorizon
+      ? await originalScoredChoice(input)
+      : undefined;
+    const reference =
+      original?.reference ??
+      (rack
+        ? { action: endgame?.reference ?? rack.teacher, memory: input.memory }
+        : await teacher.decide(input));
+    if (original && original.roots.length < 2) return reference;
     const gridPhase = req.gridProcurement
       ? (input.view as PowerGridView).phase
       : undefined;
@@ -662,17 +722,24 @@ export async function episode(
                 0.04,
           )
           .map((c) => c.action)
-      : rackActions
-        ? rackActions
-        : req.game === 'power-grid'
-          ? gridChoices(input, reference.action)
-          : req.artNode === 'seller'
-            ? sellerChoices(input, reference.action)
-            : req.artDemand && req.artNode === 'sealed'
-              ? sealedDemandChoices(input, reference.action)
-              : (pilot.shortlist?.(input, reference.action) ?? input.actions);
+      : original
+        ? original.roots.map((r) => r.action)
+        : rackActions
+          ? rackActions
+          : req.game === 'power-grid'
+            ? gridChoices(input, reference.action)
+            : req.artNode === 'seller'
+              ? sellerChoices(input, reference.action)
+              : req.artDemand && req.artNode === 'sealed'
+                ? sealedDemandChoices(input, reference.action)
+                : (pilot.shortlist?.(input, reference.action) ?? input.actions);
     const choice = { ...input, actions };
     const encoded = encode(choice);
+    if (original)
+      encoded.features = encoded.features.map((row, i) => [
+        ...row,
+        ...horizonFeatures(original.roots, i),
+      ]);
     if (req.pairedLeafFeatures && search?.candidates.length) {
       const rows = search.candidates;
       const best = rows.reduce((a, b) =>
@@ -807,14 +874,26 @@ export async function episode(
             search.candidates.find((c) => isDeepStrictEqual(a, c.action))!
               .winProbability / 0.018,
         )
-      : actions.map((_, i) => {
-          if (i !== ref) return 0;
-          if (correction && req.phase === 'compare') return req.residualMargin!;
-          const prior = model?.teacherPrior;
-          return prior
-            ? Math.log((prior * (actions.length - 1)) / (1 - prior))
-            : 0;
-        });
+      : original
+        ? original.roots.map(
+            (root, i) =>
+              (i === ref ? (req.residualMargin ?? 0) : 0) -
+              0.02 * (root.value - original.roots[0]!.value),
+          )
+        : actions.map((_, i) => {
+            if (i !== ref) return 0;
+            if (
+              correction &&
+              (req.phase === 'compare' || req.rolloutGreedyPrior !== undefined)
+            )
+              return req.residualMargin!;
+            const prior = model?.teacherPrior;
+            return prior
+              ? Math.log((prior * (actions.length - 1)) / (1 - prior))
+              : 0;
+          });
+    if (req.rolloutGreedyPrior !== undefined && search)
+      offsets[ref]! += req.residualMargin!;
     const scores = infer?.(encoded.observation, encoded.features).map(
       (score, i) => {
         const delta = score - (correction?.[i] ?? 0);
@@ -829,7 +908,18 @@ export async function episode(
     );
     let pick = ref,
       logp = 0;
+    let greedyPick: number | undefined, greedyProbability: number | undefined;
     if (scores) {
+      if (req.rolloutGreedyPrior !== undefined) {
+        const best = Math.max(...scores);
+        greedyPick = scores[ref] === best ? ref : scores.indexOf(best);
+        // Freeze this preference for the collected sample. PPO reconstructs
+        // precisely this distribution from its recorded offsets and old logp.
+        const prior = req.rolloutGreedyPrior;
+        const bonus = Math.log((prior * (scores.length - 1)) / (1 - prior));
+        offsets[greedyPick]! += bonus;
+        scores[greedyPick]! += bonus;
+      }
       const max = Math.max(...scores);
       const weights = scores.map((x) => Math.exp(x - max)),
         total = weights.reduce((a, b) => a + b, 0);
@@ -856,6 +946,8 @@ export async function episode(
         if (pick < 0) pick = weights.length - 1;
       }
       logp = Math.log(weights[pick]! / total);
+      if (greedyPick !== undefined)
+        greedyProbability = weights[greedyPick]! / total;
     }
     if (gridPhase && pick !== ref) {
       if (req.gridMaxChanges !== undefined)
@@ -880,6 +972,13 @@ export async function episode(
         correctionPhases[artNode] = (correctionPhases[artNode] ?? 0) + 1;
       if (gridPhase && pick !== ref)
         correctionPhases[gridPhase] = (correctionPhases[gridPhase] ?? 0) + 1;
+      if (original && pick !== ref) {
+        const phase = (input.view as { phase: string }).phase;
+        correctionPhases[phase] = (correctionPhases[phase] ?? 0) + 1;
+      }
+      if (endgame && pick !== ref)
+        correctionPhases['endgame-layout'] =
+          (correctionPhases['endgame-layout'] ?? 0) + 1;
       if (req.gridOpeningFuel && pick !== ref)
         changedFuelRounds.push((input.view as PowerGridView).round);
       const node = (actions[pick] as { type: string }).type;
@@ -891,6 +990,13 @@ export async function episode(
           pick,
           logp,
           offsets,
+          ...(greedyPick === undefined
+            ? {}
+            : {
+                priorPick: ref,
+                greedyPick,
+                greedyProbability: greedyProbability!,
+              }),
           ...(correction ? { anchorLogits: correction } : {}),
           search: !!search,
         });
@@ -993,14 +1099,8 @@ export async function episode(
           },
         }
       : {}),
-    ...(actionDigest || onStep
-      ? {
-          onStep(event, snapshot) {
-            actionDigest?.update(JSON.stringify(event)).update('\n');
-            onStep?.(event, snapshot);
-          },
-        }
-      : {}),
+    recordActions: req.residualMargin !== undefined,
+    ...(onStep ? { onStep } : {}),
   });
   function won(outcome: Awaited<ReturnType<typeof evaluateBotMatch>>) {
     const view = outcome.publicResult as {
@@ -1105,13 +1205,17 @@ export async function episode(
         }
       : {}),
     ...(measured ? { expansionTiming: measured.finish() } : {}),
-    ...(req.learnedPhase || req.artNode || req.gridProcurement
+    ...(req.learnedPhase ||
+    req.artNode ||
+    req.gridProcurement ||
+    req.originalHorizon ||
+    req.rackEndgame
       ? { correctionPhases }
       : {}),
     ...(budget ? { counterfactuals } : {}),
     ...(rackPlanner ? { rackPlanning: rackPlanner.stats() } : {}),
     trace: result.checkpoint.traceDigest,
-    ...(actionDigest ? { actionTrace: actionDigest.digest('hex') } : {}),
+    ...(result.actionTrace ? { actionTrace: result.actionTrace } : {}),
     steps: result.checkpoint.steps,
     checkpoint,
     decisions,

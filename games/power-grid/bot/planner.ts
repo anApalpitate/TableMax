@@ -242,7 +242,16 @@ export function forecast(
     );
   };
   const results: Position[][] = [];
-  const firstKey = (p: Position) => JSON.stringify(p.first);
+  const firstKeys = new WeakMap<NonNullable<Position['first']>, string>();
+  const firstKey = (p: Position) => {
+    if (!p.first) return 'null';
+    let key = firstKeys.get(p.first);
+    if (key === undefined) {
+      key = JSON.stringify(p.first);
+      firstKeys.set(p.first, key);
+    }
+    return key;
+  };
   for (const scenario of level === 2 ? ['base', 'fuel', 'city'] : ['base']) {
     const initialStock = stored(plants, original, values),
       supply = { ...view.supply };
@@ -502,20 +511,27 @@ export function forecast(
         }
       }
       if (!next.length) break;
-      frontier = next
+      const sorted = next
+        .map((position) => ({ position, score: rank(position) }))
         .sort(
           (a, b) =>
-            rank(b) - rank(a) ||
-            b.powered - a.powered ||
-            a.cities.join(',').localeCompare(b.cities.join(',')),
-        )
-        .filter(
-          (position, index, sorted) =>
-            round === 0 ||
-            sorted.findIndex((p) => firstKey(p) === firstKey(position)) ===
-              index,
-        )
-        .slice(0, width);
+            b.score - a.score ||
+            b.position.powered - a.position.powered ||
+            a.position.cities
+              .join(',')
+              .localeCompare(b.position.cities.join(',')),
+        );
+      frontier = [];
+      const seen = new Set<string>();
+      for (const { position } of sorted) {
+        if (round !== 0) {
+          const key = firstKey(position);
+          if (seen.has(key)) continue;
+          seen.add(key);
+        }
+        frontier.push(position);
+        if (frontier.length === width) break;
+      }
     }
     if (frontier.length) results.push(frontier.filter((p) => p.first));
   }
