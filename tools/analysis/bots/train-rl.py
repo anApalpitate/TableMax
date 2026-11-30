@@ -72,6 +72,8 @@ def source_id(game):
         HERE / "rl-pilots.ts",
         HERE / "rl-adapters.ts",
         HERE / "rl-rack-frontier.ts",
+        HERE / "rl-rack-outs.ts",
+        HERE / "rl-rack-plan-cache.ts",
         HERE / "rl-catalog-adapters.ts",
         HERE / "rl-context.ts",
         HERE / "rl-catalog-anchors.json",
@@ -116,6 +118,7 @@ class Workers:
         paired_leaves=False,
         rack_frontier=False,
         grid_procurement=False,
+        rack_outs=False,
     ):
         self.pool = ThreadPoolExecutor(count)
         self.local = threading.local()
@@ -132,6 +135,7 @@ class Workers:
         self.paired_leaves = paired_leaves
         self.rack_frontier = rack_frontier
         self.grid_procurement = grid_procurement
+        self.rack_outs = rack_outs
 
     def play(self, req):
         if not hasattr(self.local, "node"):
@@ -166,6 +170,8 @@ class Workers:
             packet = dict(packet, pairedLeafFeatures=True)
         if self.rack_frontier:
             packet = dict(packet, rackFrontier=True)
+        if self.rack_outs:
+            packet = dict(packet, rackOuts=True)
         if self.grid_procurement:
             packet = dict(packet, gridProcurement=True)
         node.stdin.write(json.dumps(packet, separators=(",", ":")) + "\n")
@@ -469,6 +475,7 @@ def collect_counterfactuals(workers, args, run):
                     block=i,
                     branchSamples=args.counterfactuals,
                     **({"rackRoundCredit": True} if args.rack_round_credit else {}),
+                    **({"rackPlanningCache": True} if args.rack_planning_cache else {}),
                     **({"pokemonRoundCredit": True} if args.pokemon_round_credit else {}),
                 )
             )
@@ -635,6 +642,7 @@ def main():
     parser.add_argument("--counterfactuals", type=int, choices=range(1, 9))
     parser.add_argument("--decision-context", action="store_true")
     parser.add_argument("--frozen-fit", type=Path)
+    parser.add_argument("--frozen-stage", type=int, choices=range(1, 10))
     parser.add_argument("--candidate-run", type=int)
     parser.add_argument("--evaluation-precision", choices=["f16", "i8"])
     parser.add_argument("--assassin-fit", type=Path)
@@ -647,6 +655,8 @@ def main():
     parser.add_argument("--art-demand", action="store_true")
     parser.add_argument("--paired-leaves", action="store_true")
     parser.add_argument("--rack-frontier", action="store_true")
+    parser.add_argument("--rack-outs", action="store_true")
+    parser.add_argument("--rack-planning-cache", action=argparse.BooleanOptionalAction, default=None)
     parser.add_argument("--rack-round-credit", action="store_true")
     parser.add_argument("--pokemon-round-credit", action="store_true")
     parser.add_argument("--grid-procurement", action="store_true")
@@ -655,6 +665,8 @@ def main():
     parser.add_argument("--expansion-production", action="store_true")
     parser.add_argument("--attribution-blocks", type=int, default=None)
     args = parser.parse_args()
+    if args.rack_planning_cache is None:
+        args.rack_planning_cache = args.game == "rummikub" and bool(args.counterfactuals)
     if args.decisions < 2 or args.workers < 1 or args.blocks < 8 or args.blocks % 4:
         parser.error(
             "Positive workers, at least two decisions and 8+ blocks in multiples of four required"
@@ -721,6 +733,8 @@ def main():
         parser.error(
             "Frozen fit evaluation requires a residual anchor and final-stage weights"
         )
+    if args.frozen_stage is not None and (not args.frozen_fit or args.frozen_stage != args.updates):
+        parser.error("A selected frozen stage must match --updates and belong to a frozen fit")
     if args.attribution_blocks < 8 or args.attribution_blocks % 4:
         parser.error("Attribution requires 8+ blocks in multiples of four")
     if args.expansion_work and args.game != "pokemon-expansion":
@@ -733,6 +747,10 @@ def main():
     args.seats = GAMES[args.game]
     if args.rack_frontier and args.game != "rummikub":
         parser.error("Rack extensions require Rummikub")
+    if args.rack_outs and not args.rack_frontier:
+        parser.error("Rack opportunity features require the legal layout frontier")
+    if args.rack_planning_cache and not (args.game == "rummikub" and args.counterfactuals):
+        parser.error("Shared rack planning requires Rummikub counterfactual training")
     if args.pokemon_round_credit and not (
         args.game in ("pokemon-original", "pokemon-expansion") and (args.counterfactuals or args.frozen_fit)
     ):
@@ -760,10 +778,13 @@ def frozen_fit(args):
     expected = dict(
         game=args.game,
         decisions=args.decisions,
-        updates=args.updates,
         tuned=args.tuned,
         teacherPrior=args.teacher_prior,
     )
+    if args.frozen_stage is None:
+        expected["updates"] = args.updates
+    elif args.frozen_stage > prior["updates"]:
+        raise ValueError("Selected frozen stage exceeds the source training plan")
     if any(prior[k] != value for k, value in expected.items()) or (
         prior["campaign"] == args.campaign
         or prior["runs"] < args.runs
@@ -771,6 +792,7 @@ def frozen_fit(args):
         or bool(prior.get("artDemand")) != args.art_demand
         or bool(prior.get("pairedLeaves")) != args.paired_leaves
         or bool(prior.get("rackFrontier")) != args.rack_frontier
+        or bool(prior.get("rackOuts")) != args.rack_outs
         or bool(prior.get("rackRoundCredit")) != args.rack_round_credit
         or bool(prior.get("pokemonRoundCredit")) != args.pokemon_round_credit
         or (prior.get("gridProcurement") and not args.grid_procurement)
@@ -792,6 +814,8 @@ def frozen_fit(args):
         source=hashlib.sha256(plan_file.read_bytes()).hexdigest(),
         files={name: hashlib.sha256(data).hexdigest() for name, data in files.items()},
     )
+    if args.frozen_stage is not None:
+        receipt["trainingStage"] = args.frozen_stage
     return receipt, files
 
 
@@ -859,6 +883,10 @@ def run_campaign(args, folder):
         plan["pairedLeaves"] = True
     if args.rack_frontier:
         plan["rackFrontier"] = True
+    if args.rack_outs:
+        plan["rackOuts"] = True
+    if args.rack_planning_cache:
+        plan["rackPlanningCache"] = True
     if args.rack_round_credit:
         plan["rackRoundCredit"] = True
     if args.pokemon_round_credit:
@@ -933,6 +961,7 @@ def run_campaign(args, folder):
         args.paired_leaves,
         args.rack_frontier,
         args.grid_procurement,
+        args.rack_outs,
     )
     try:
         if receipt:

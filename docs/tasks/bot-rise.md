@@ -595,6 +595,18 @@ UNO 的两个训练种子各有 200 个开局、800 个单动作配对。新候�
 
 UNO 两套直接拟合改选收益的半精度模型已完成同一批 24 个开发开局。四席换座共 96 对，第一套净多赢 4 对（**+4.17 个百分点**），第二套净少赢 2 对（**−2.08 个百分点**）。两个零修正对照都复现整批基线的动作和胜负。第一套进入预定的 96 个独立归因开局；开发胜率单独记录。[完整开发批复算](../../artifacts/maintenance/bot-rise-rl-pokemon-policy-20261130/uno-development.json)
 
+另一批 UNO 候选直接使用同一组未知牌假设的叶评分特征，并比较分支拟合与继续 PPO 的权重。四套候选在各自相同的 24 个开发开局、96 个换座配对上分别净多赢 0、6、0、−1 对。第一训练种子的 PPO 权重提高 **6.25 个百分点**，进入本批预定的 96 个独立归因开局。该批与上一批配对策略各自使用独立种子分区，正式结果按各自冻结计划判定。[配对叶评分开发复算](../../artifacts/maintenance/bot-rise-rl-rack-opportunities-20261130/uno-paired-leaf-development.json)
+
+### 拉密的布局区分与未见牌机会
+
+扩展合法布局后的第一批 80 个训练开局产生 320 对单步替换。替换后整场结果净多赢 16 对（29 胜、13 负），其中 68 对在原评分器上特征完全相同，全部得到相同的整场胜负。新批次对同一决策的相同特征只保留首个可改选布局，跳过与原动作特征相同的替换，规则仍验证每个候选的完整桌面。种子 3847417079 的 222 步参考对局逐步复现；相同的四次分支预算中，可区分的替换由两对增至四对。[原标签和同开局新抽样](../../artifacts/maintenance/bot-rise-rl-rack-opportunities-20261130/layout-sampling.json)
+
+新特征从两份实体数字牌和两张百搭中扣除本人牌架与公开桌面的已知牌，计算未见牌能与手中两张牌组成牌组的比例、能续接公开桌面的比例，以及两者的交集。另计本人余牌可续接的比例和桌面长组可释放的自然牌。该统计刻画基本成组和续接机会，实际合法改选仍由完整回合规则决定。[计数及合法布局测试](../../artifacts/maintenance/test-history/runs/8949ef02-d44c-4653-9cb9-b631a87d0710/results.json)
+
+另一项对照冻结第一阶段的原半精度评分器。把改选所需的模型评分差从 0.02 调至 0.005，在同一训练语料上改选由 17 对增至 64 对，净多赢由 4 对增至 10 对。两项实验各自冻结了 16 个新开发开局和 64 个独立归因开局；整场胜率通过门槛保持 +3 个百分点。[训练集阈值复算](../../artifacts/maintenance/bot-rise-rl-rack-opportunities-20261130/margin-diagnostic.json) · [独立对照计划](../../artifacts/maintenance/bot-rise-rl-rack-opportunities-20261130/training-plans.json)
+
+后续拉密单步替换训练默认在同一开局内复用布局搜索。复用键包含难度、阶段、行动席、本人牌架和公开桌面，终局取胜判定、动作合法性和模型选择仍逐步执行。两个开局各做四次替换，第二个开局反转计时顺序；两次的全部返回数据摘要均一致。CPU 用时分别由 72.30 秒降至 38.25 秒、108.19 秒降至 65.31 秒。缓存限制为 1024 项及 8 MiB 序列化内容，随开局释放。该加速仅用于训练分支。并行训练期间完整对局矩阵首次有九项超过原两秒限制；提高定向测试进程的调度优先级后按原限制通过，真实 32 MiB Worker 专项也通过。[反转顺序的完整对局计量](../../artifacts/maintenance/bot-rise-rl-rack-opportunities-20261130/search-work.json) · [首次矩阵](../../artifacts/maintenance/test-history/runs/f3f268e5-86f4-4b6f-9212-4edce5d3bfa7/results.json) · [完整矩阵复验](../../artifacts/maintenance/test-history/runs/d271a7d4-526d-42dc-8166-7063060b105d/results.json) · [Worker 复验](../../artifacts/maintenance/test-history/runs/c8505d33-c014-4b9c-8551-d242737cf9c0/results.json)
+
 ### 宝可梦原版与扩展的小局收益归因
 
 原版沿用两批各 160 个开局、480 对分支，扩展沿用两批各 128 个开局、384 对分支。两款分别重新拟合单步改选对整场胜负的影响。每次拟合都按完整开局预留五分之一选择迭代次数，四套候选最终均选回零修正。用一个种子已有的 PPO 权重评分另一个种子的训练分支，原版两次分别净多赢 0 对、净少赢 2 对，扩展分别净多赢 1 对、净少赢 1 对。此项诊断仅使用训练分支。[原版交叉复算](../../artifacts/maintenance/bot-rise-rl-pokemon-policy-20261130/original-cross-seed.json) · [扩展交叉复算](../../artifacts/maintenance/bot-rise-rl-pokemon-policy-20261130/expansion-cross-seed.json)

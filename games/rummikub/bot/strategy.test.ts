@@ -9,6 +9,10 @@ import type { Action, Meld, PlayAction, RummikubView } from '../types';
 import { SEARCH_LIMITS, TABLE_PRESSURE_LIMITS, bot, planTurn } from './index';
 import { rackChoices } from '../../../tools/analysis/bots/rl-adapters';
 import {
+  distinctRackAlternatives,
+  rackOuts,
+} from '../../../tools/analysis/bots/rl-rack-outs';
+import {
   rackFrontier,
   rackOutlook,
 } from '../../../tools/analysis/bots/rl-rack-frontier';
@@ -76,6 +80,31 @@ const choose = (
   });
 
 describe('Rummikub bounded authorized local strategies', () => {
+  it('counts unseen physical copies for private melds and public table extensions', () => {
+    const view = fixture([id('red', 4), id('red', 5)], [group(10)]);
+    const draw: Action = { type: 'draw' };
+    // Two copies each of red 3 and 6 complete the rack, black 10 extends the
+    // group, and both unknown jokers can do either. Five tiles are visible.
+    expect(rackOuts(view, [draw])).toEqual([[6 / 101, 4 / 101, 2 / 101, 0, 0]]);
+    const withJoker = structuredClone(view);
+    withJoker.table[0]!.tiles.find((t) => t.color === 'orange')!.tileId =
+      'joker-a';
+    expect(rackOuts(withJoker, [draw])).toEqual([
+      [5 / 101, 3 / 101, 1 / 101, 0, 0],
+    ]);
+    expect(
+      distinctRackAlternatives(
+        [
+          [1, 0],
+          [1, 0],
+          [2, 0],
+          [2, 0],
+          [0, 1],
+        ],
+        1,
+      ),
+    ).toEqual([2, 4]);
+  });
   it('splits a visible run around a duplicate and validates a follow-up empty rack', () => {
     const view = fixture(
       [id('red', 4, 'b'), id('black', 10)],

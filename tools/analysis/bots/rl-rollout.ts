@@ -15,6 +15,9 @@ import { gridChoices, rackChoices } from './rl-adapters';
 import { trackPokemonRounds } from './rl-pokemon-round';
 import type { PowerGridView } from '../../../games/power-grid/types';
 import { rackFrontier, rackOutlook } from './rl-rack-frontier';
+import { distinctRackAlternatives, rackOuts } from './rl-rack-outs';
+import { rackBranchPlanner } from './rl-rack-plan-cache';
+import { decideRackAction } from '../../../games/rummikub/bot';
 import type {
   RummikubView,
   Action as RackAction,
@@ -109,6 +112,8 @@ type Request = {
   artDemand?: boolean;
   pairedLeafFeatures?: boolean;
   rackFrontier?: boolean;
+  rackOuts?: boolean;
+  rackPlanningCache?: boolean;
   rackRoundCredit?: boolean;
   pokemonRoundCredit?: boolean;
   gridProcurement?: boolean;
@@ -168,13 +173,30 @@ export async function episode(req: Request) {
     );
   const measured =
     req.expansionTiming && timedExpansionPolicy(req.expansionTiming);
+  if (req.rackPlanningCache && (req.game !== 'rummikub' || !budget))
+    throw Error(
+      'Shared rack planning requires a single counterfactual training opening',
+    );
+  const rackPlanner = req.rackPlanningCache ? rackBranchPlanner() : undefined;
   const pilot: RlPilot = measured
     ? { ...rlPilots['pokemon-expansion'], bot: measured.strategy }
     : req.expansionWork
       ? { ...rlPilots['pokemon-expansion'], bot: balancedExpansionBot }
-      : rlPilots[req.game];
+      : rackPlanner
+        ? {
+            ...rlPilots.rummikub,
+            bot: {
+              ...rlPilots.rummikub.bot,
+              decide(input) {
+                return decideRackAction(input, rackPlanner.plan);
+              },
+            },
+          }
+        : rlPilots[req.game];
   if (req.rackFrontier && req.game !== 'rummikub')
     throw Error('Unexpected rack frontier');
+  if (req.rackOuts && !req.rackFrontier)
+    throw Error('Rack opportunities require the legal layout frontier');
   if (
     req.gridProcurement &&
     (req.game !== 'power-grid' || !req.decisionContext)
@@ -215,6 +237,16 @@ export async function episode(req: Request) {
     throw Error('Unsupported phase-scoped correction');
   const encode = (input: Parameters<BotStrategy['decide']>[0]) => {
     const base = pilot.encode(input);
+    if (req.rackFrontier) {
+      const view = input.view as RummikubView;
+      const actions = input.actions as RackAction[];
+      const outs = req.rackOuts ? rackOuts(view, actions) : undefined;
+      base.features = base.features.map((row, i) => [
+        ...row,
+        ...rackOutlook(view, actions[i]!),
+        ...(outs?.[i] ?? []),
+      ]);
+    }
     const withContext = req.decisionContext ? extra!(input, base) : base;
     if (req.artDemand) {
       if (req.game !== 'modern-art')
@@ -483,7 +515,7 @@ export async function episode(req: Request) {
       (req.phase !== 'compare' ||
         infer ||
         ((collecting || req.evidence) && focus))
-        ? rackChoices(input)
+        ? rackChoices(input, rackPlanner?.plan)
         : undefined;
     const rackActions =
       req.rackFrontier && rack
@@ -563,11 +595,6 @@ export async function episode(req: Request) {
               : (pilot.shortlist?.(input, reference.action) ?? input.actions);
     const choice = { ...input, actions };
     const encoded = encode(choice);
-    if (req.rackFrontier)
-      encoded.features = encoded.features.map((row, i) => [
-        ...row,
-        ...rackOutlook(input.view as RummikubView, actions[i] as RackAction),
-      ]);
     if (req.pairedLeafFeatures && search?.candidates.length) {
       const rows = search.candidates;
       const best = rows.reduce((a, b) =>
@@ -642,14 +669,19 @@ export async function episode(req: Request) {
     );
     if (ref < 0) throw Error('Reference action outside training candidates');
     if (collecting && focus) {
+      const distinct = req.rackOuts
+        ? distinctRackAlternatives(encoded.features, ref)
+        : undefined;
+      if (distinct && !distinct.length) return reference;
       const marker = hash(
         JSON.stringify([req.seed, input.decision.id, 'counterfactual']),
       );
       const priority = Number.parseInt(marker.slice(0, 8), 16);
       if (branches.length < budget || priority < branches.at(-1)!.priority) {
         const j =
-          Number.parseInt(marker.slice(8, 16), 16) % (actions.length - 1);
-        const other = j >= ref ? j + 1 : j;
+          Number.parseInt(marker.slice(8, 16), 16) %
+          (distinct?.length ?? actions.length - 1);
+        const other = distinct ? distinct[j]! : j >= ref ? j + 1 : j;
         if (!capture)
           throw Error('Counterfactual lacks a pre-decision checkpoint');
         branches.push({
@@ -955,6 +987,7 @@ export async function episode(req: Request) {
       ? { correctionPhases }
       : {}),
     ...(budget ? { counterfactuals } : {}),
+    ...(rackPlanner ? { rackPlanning: rackPlanner.stats() } : {}),
     trace: result.checkpoint.traceDigest,
     ...(actionDigest ? { actionTrace: actionDigest.digest('hex') } : {}),
     steps: result.checkpoint.steps,

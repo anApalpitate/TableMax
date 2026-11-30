@@ -65,8 +65,8 @@ function actionScore(
 }
 
 /** Complete-turn search uses only the supplied public table and private rack. */
-function searchTurn(
-  view: RummikubView,
+export function searchRackTurn(
+  view: Pick<RummikubView, 'phase' | 'turnSeat' | 'self' | 'table'>,
   difficulty: BotStrength,
   signal?: AbortSignal,
   onImprovement?: (action: PlayAction) => void,
@@ -421,8 +421,9 @@ export function planTurn(
   difficulty: BotDifficulty,
   signal?: AbortSignal,
   onImprovement?: (action: PlayAction) => void,
+  search: typeof searchRackTurn = searchRackTurn,
 ): TurnPlan {
-  const baseline = searchTurn(
+  const baseline = search(
     view,
     difficulty === 'mischief' ? 'juewu' : difficulty,
     signal,

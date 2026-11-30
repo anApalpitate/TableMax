@@ -118,11 +118,11 @@ function grid(input: Input) {
   return { observation, features, ...individual };
 }
 
-export function rackChoices(input: Input) {
+export function rackChoices(input: Input, planner = planTurn) {
   const v = input.view as RummikubView,
     self = v.self!;
   const alternatives: PlayAction[] = [];
-  const { action } = planTurn(v, 'juewu', input.signal, (candidate) => {
+  const { action } = planner(v, 'juewu', input.signal, (candidate) => {
     alternatives.push(candidate);
     if (alternatives.length > 4) alternatives.shift();
   });
