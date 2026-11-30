@@ -29,6 +29,7 @@ import {
 } from './rl-grid-economy';
 import { rackFrontier, rackOutlook } from './rl-rack-frontier';
 import { endgameChoices } from './rl-rack-endgame';
+import { openingLayouts, openingFollowup } from './rl-rack-opening';
 import { originalScoredChoice, horizonFeatures } from './rl-original-horizon';
 import { distinctRackAlternatives, rackOuts } from './rl-rack-outs';
 import { rackBranchPlanner } from './rl-rack-plan-cache';
@@ -36,6 +37,7 @@ import { decideRackAction } from '../../../games/rummikub/bot';
 import type {
   RummikubView,
   Action as RackAction,
+  PlayAction as RackPlay,
 } from '../../../games/rummikub/types';
 import { RandomSource } from '../../../packages/platform-core/src/random';
 import {
@@ -146,6 +148,7 @@ type Request = {
   rackFrontier?: boolean;
   rackOuts?: boolean;
   rackEndgame?: boolean;
+  rackOpeningLayouts?: boolean;
   originalHorizon?: boolean;
   rackPlanningCache?: boolean;
   sharedRackPlanning?: boolean;
@@ -270,6 +273,10 @@ export async function episode(
   if (req.rackEndgame && !req.rackOuts)
     throw Error(
       'Endgame scoring requires the legal rack frontier and unseen-tile features',
+    );
+  if (req.rackOpeningLayouts && !req.rackEndgame)
+    throw Error(
+      'Opening layout learning requires the frozen endgame reference',
     );
   if (
     req.originalHorizon &&
@@ -639,7 +646,22 @@ export async function episode(
             input.signal,
           )
         : undefined;
-    const rackActions = endgame?.actions ?? frontier;
+    const needsOpeningChoices =
+      infer ||
+      req.phase !== 'compare' ||
+      collecting ||
+      req.evidence ||
+      (forcing && !applied && input.decision.id === forcing.id);
+    const opening =
+      req.rackOpeningLayouts && rack && needsOpeningChoices
+        ? openingLayouts(
+            input.view as RummikubView,
+            rack.teacher as RackAction,
+            rack.actions as RackAction[],
+            input.signal,
+          )
+        : undefined;
+    const rackActions = opening ?? endgame?.actions ?? frontier;
     const original = req.originalHorizon
       ? await originalScoredChoice(input)
       : undefined;
@@ -649,6 +671,8 @@ export async function episode(
         ? { action: endgame?.reference ?? rack.teacher, memory: input.memory }
         : await teacher.decide(input));
     if (original && original.roots.length < 2) return reference;
+    if (req.rackOpeningLayouts && (!opening || opening.length < 2))
+      return reference;
     const gridPhase = req.gridProcurement
       ? (input.view as PowerGridView).phase
       : undefined;
@@ -735,6 +759,15 @@ export async function episode(
                 : (pilot.shortlist?.(input, reference.action) ?? input.actions);
     const choice = { ...input, actions };
     const encoded = encode(choice);
+    if (opening)
+      encoded.features = encoded.features.map((row, i) => [
+        ...row,
+        ...openingFollowup(
+          input.view as RummikubView,
+          opening[i] as RackPlay,
+          input.signal,
+        ),
+      ]);
     if (original)
       encoded.features = encoded.features.map((row, i) => [
         ...row,
@@ -976,9 +1009,10 @@ export async function episode(
         const phase = (input.view as { phase: string }).phase;
         correctionPhases[phase] = (correctionPhases[phase] ?? 0) + 1;
       }
-      if (endgame && pick !== ref)
-        correctionPhases['endgame-layout'] =
-          (correctionPhases['endgame-layout'] ?? 0) + 1;
+      if (endgame && pick !== ref) {
+        const phase = opening ? 'opening-layout' : 'endgame-layout';
+        correctionPhases[phase] = (correctionPhases[phase] ?? 0) + 1;
+      }
       if (req.gridOpeningFuel && pick !== ref)
         changedFuelRounds.push((input.view as PowerGridView).round);
       const node = (actions[pick] as { type: string }).type;

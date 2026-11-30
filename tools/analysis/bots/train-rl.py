@@ -73,6 +73,7 @@ def source_id(game):
         HERE / "rl-adapters.ts",
         HERE / "rl-rack-frontier.ts",
         HERE / "rl-rack-endgame.ts",
+        HERE / "rl-rack-opening.ts",
         HERE / "rl-original-horizon.ts",
         HERE / "rl-rack-outs.ts",
         HERE / "rl-grid-economy.ts",
@@ -141,6 +142,7 @@ class Workers:
         grid_opening_fuel=False,
         rack_endgame=False,
         original_horizon=False,
+        rack_opening_layouts=False,
     ):
         self.pool = ThreadPoolExecutor(count)
         self.local = threading.local()
@@ -162,6 +164,7 @@ class Workers:
         self.grid_opening_fuel = grid_opening_fuel
         self.rack_endgame = rack_endgame
         self.original_horizon = original_horizon
+        self.rack_opening_layouts = rack_opening_layouts
 
     def play(self, req):
         if not hasattr(self.local, "node"):
@@ -200,6 +203,8 @@ class Workers:
             packet = dict(packet, rackOuts=True)
         if self.rack_endgame:
             packet = dict(packet, rackEndgame=True)
+        if self.rack_opening_layouts:
+            packet = dict(packet, rackOpeningLayouts=True)
         if self.original_horizon:
             packet = dict(packet, originalHorizon=True)
         if self.grid_procurement:
@@ -721,6 +726,7 @@ def main():
     parser.add_argument("--rack-frontier", action="store_true")
     parser.add_argument("--rack-outs", action="store_true")
     parser.add_argument("--rack-endgame", action="store_true")
+    parser.add_argument("--rack-opening-layouts", action="store_true")
     parser.add_argument("--original-horizon", action="store_true")
     parser.add_argument("--rack-planning-cache", action=argparse.BooleanOptionalAction, default=None)
     parser.add_argument("--rack-round-credit", action="store_true")
@@ -833,6 +839,8 @@ def main():
         parser.error("Rack opportunity features require the legal layout frontier")
     if args.rack_endgame and not args.rack_outs:
         parser.error("Rack endgame training requires the opportunity features")
+    if args.rack_opening_layouts and not args.rack_endgame:
+        parser.error("Opening layout learning requires the stronger endgame reference")
     if args.original_horizon and not (args.game=="pokemon-original" and args.decision_context and args.residual_margin is not None):
         parser.error("Original horizon scoring requires a residual original Pokémon policy with decision context")
     if args.rack_planning_cache and not (args.game == "rummikub" and args.counterfactuals):
@@ -887,6 +895,7 @@ def frozen_fit(args):
         or bool(prior.get("rackFrontier")) != args.rack_frontier
         or bool(prior.get("rackOuts")) != args.rack_outs
         or bool(prior.get("rackEndgame")) != args.rack_endgame
+        or bool(prior.get("rackOpeningLayouts")) != args.rack_opening_layouts
         or bool(prior.get("originalHorizon")) != args.original_horizon
         or bool(prior.get("rackRoundCredit")) != args.rack_round_credit
         or bool(prior.get("pokemonRoundCredit")) != args.pokemon_round_credit
@@ -924,7 +933,7 @@ def continued_fit(args, plan):
         "game", "teacherPrior", "tuned", "greedy", "fixedOpponents", "pairedReward",
         "decisionContext", "pairedLeaves", "residualMargin", "learnedRole", "learnedPhase",
         "voteLikelihood", "artNode", "artDemand", "expansionWork", "rackFrontier", "rackOuts",
-        "gridProcurement", "gridOpeningFuel", "gridMaxChanges", "evaluationPrecision", "rackEndgame", "originalHorizon",
+        "gridProcurement", "gridOpeningFuel", "gridMaxChanges", "evaluationPrecision", "rackEndgame", "originalHorizon", "rackOpeningLayouts",
     )
     if (
         report["source"] != source or source["campaign"] == args.campaign
@@ -1044,6 +1053,8 @@ def run_campaign(args, folder):
         plan["rackOuts"] = True
     if args.rack_endgame:
         plan["rackEndgame"] = True
+    if args.rack_opening_layouts:
+        plan["rackOpeningLayouts"] = True
     if args.original_horizon:
         plan["originalHorizon"] = True
     if args.rack_planning_cache:
@@ -1136,6 +1147,7 @@ def run_campaign(args, folder):
         args.grid_opening_fuel,
         args.rack_endgame,
         args.original_horizon,
+        args.rack_opening_layouts,
     )
     try:
         if files:

@@ -14,6 +14,10 @@ import {
 } from '../../../tools/analysis/bots/rl-rack-outs';
 import { endgameChoices } from '../../../tools/analysis/bots/rl-rack-endgame';
 import {
+  openingLayouts,
+  openingFollowup,
+} from '../../../tools/analysis/bots/rl-rack-opening';
+import {
   rackFrontier,
   rackOutlook,
 } from '../../../tools/analysis/bots/rl-rack-frontier';
@@ -81,6 +85,42 @@ const choose = (
   });
 
 describe('Rummikub bounded authorized local strategies', () => {
+  it('compares different thirty-point openings while protecting the table and the choice to open', () => {
+    const rack = [
+      'red-10-a',
+      'red-11-a',
+      'red-12-a',
+      'blue-10-a',
+      'blue-11-a',
+      'blue-12-a',
+      'orange-10-a',
+      'black-10-a',
+      'orange-02-a',
+    ];
+    const view = fixture(rack, [run('black', 1, 3)], false),
+      signal = new AbortController().signal;
+    const reference: PlayAction = {
+      type: 'submit-turn',
+      table: [...view.table, run('red', 10, 12)],
+    };
+    const draw: Action = { type: 'draw' };
+    const choices = openingLayouts(view, reference, [draw, reference], signal);
+    expect(choices[0]).toEqual(reference);
+    expect(choices.length).toBeGreaterThan(1);
+    expect(choices.length).toBeLessThanOrEqual(5);
+    for (const action of choices) {
+      if (action.type !== 'submit-turn') throw Error('Opening was deferred');
+      expect(
+        inspectTurn({ rack, table: view.table, opened: false }, action).points,
+      ).toBeGreaterThanOrEqual(30);
+      expect(openingFollowup(view, action, signal).every(Number.isFinite)).toBe(
+        true,
+      );
+    }
+    expect(openingLayouts(view, draw, [reference, draw], signal)).toEqual([
+      draw,
+    ]);
+  });
   it('offers a rule-proved rack clearance to both the reference and the model', () => {
     const view = fixture(
       [id('red', 4, 'b'), id('black', 10)],

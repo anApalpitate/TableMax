@@ -158,7 +158,7 @@ def evaluate(
                 if getattr(args, "original_horizon", False):
                     permitted_phases = {"draw", "place"}
                 if getattr(args, "rack_endgame", False):
-                    permitted_phases = {"endgame-layout"}
+                    permitted_phases = {"opening-layout"} if getattr(args,"rack_opening_layouts",False) else {"endgame-layout"}
                 if permitted_phases and (
                     set(rl["correctionPhases"]) - permitted_phases
                     or bc["correctionPhases"]
