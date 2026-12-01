@@ -192,6 +192,7 @@ class Workers:
         rack_endgame=False,
         original_horizon=False,
         rack_opening_layouts=False,
+        expansion_ranking=False,
     ):
         self.pool = ThreadPoolExecutor(count)
         self.comparison_lanes = []
@@ -216,6 +217,7 @@ class Workers:
         self.rack_endgame = rack_endgame
         self.original_horizon = original_horizon
         self.rack_opening_layouts = rack_opening_layouts
+        self.expansion_ranking = expansion_ranking
 
     def play(self, req):
         if not hasattr(self.local, "node"):
@@ -241,6 +243,8 @@ class Workers:
             packet = dict(packet, learnedRole=self.learned_role)
         if self.expansion_work:
             packet = dict(packet, expansionWork=self.expansion_work)
+        if self.expansion_ranking:
+            packet = dict(packet, expansionRanking=True)
         if self.learned_phase:
             packet = dict(packet, learnedPhase=self.learned_phase)
         if self.art_node:
@@ -282,11 +286,11 @@ class Workers:
             raise RuntimeError(f"{req['game']} {req['seed']}: {result['stack']}")
         return result
 
-    def many(self, reqs):
+    def map_requests(self, play, reqs):
         if self.comparison_lanes:
             # Baseline and both candidates for one seat use the same worker.
             matches = [
-                self.comparison_lanes[req["seat"] % self.count].submit(self.play, req)
+                self.comparison_lanes[req["seat"] % self.count].submit(play, req)
                 for req in reqs
             ]
             try:
@@ -294,7 +298,10 @@ class Workers:
             finally:
                 for match in matches:
                     match.cancel()
-        return list(self.pool.map(self.play, reqs))
+        return list(self.pool.map(play, reqs))
+
+    def many(self, reqs):
+        return self.map_requests(self.play, reqs)
 
     def enable_comparison_cache(self):
         self.pool.shutdown()
@@ -817,6 +824,7 @@ def main():
     parser.add_argument("--grid-opening-fuel", action="store_true")
     parser.add_argument("--vote-likelihood", action="store_true")
     parser.add_argument("--expansion-work", choices=["balanced"])
+    parser.add_argument("--expansion-ranking", action="store_true")
     parser.add_argument("--expansion-production", action="store_true")
     parser.add_argument("--attribution-blocks", type=int, default=None)
     args = parser.parse_args()
@@ -908,6 +916,12 @@ def main():
         parser.error("Attribution requires 8+ blocks in multiples of four")
     if args.expansion_work and args.game != "pokemon-expansion":
         parser.error("Expansion work profiles require Pokémon expansion")
+    if args.expansion_ranking and not (
+        args.game == "pokemon-expansion"
+        and (args.expansion_work or args.expansion_production)
+        and args.residual_margin is not None
+    ):
+        parser.error("Expansion ranking requires bounded or timed residual comparisons")
     if args.expansion_production and not (
         args.game == "pokemon-expansion" and args.frozen_fit
         and not args.expansion_work and args.fixed_opponents and args.evaluation_precision
@@ -926,8 +940,9 @@ def main():
         parser.error("Original horizon scoring requires a residual original Pokémon policy with decision context")
     if args.comparison_search_cache and not (
         args.game == "pokemon-original" or (args.game == "uno" and args.tuned)
+        or args.expansion_production
     ):
-        parser.error("Comparison search caching requires original Pokémon or tuned UNO")
+        parser.error("Comparison caching requires original Pokémon, tuned UNO, or timed expansion")
     if args.rack_planning_cache and not (args.game == "rummikub" and args.counterfactuals):
         parser.error("Shared rack planning requires Rummikub counterfactual training")
     if args.pokemon_round_credit and not (
@@ -982,6 +997,7 @@ def frozen_fit(args):
         or bool(prior.get("rackEndgame")) != args.rack_endgame
         or bool(prior.get("rackOpeningLayouts")) != args.rack_opening_layouts
         or bool(prior.get("originalHorizon")) != args.original_horizon
+        or bool(prior.get("expansionRanking")) != args.expansion_ranking
         or bool(prior.get("rackRoundCredit")) != args.rack_round_credit
         or bool(prior.get("pokemonRoundCredit")) != args.pokemon_round_credit
         or (prior.get("gridProcurement") and not args.grid_procurement)
@@ -1017,7 +1033,7 @@ def continued_fit(args, plan):
     semantics = (
         "game", "teacherPrior", "tuned", "greedy", "fixedOpponents", "pairedReward",
         "decisionContext", "pairedLeaves", "residualMargin", "learnedRole", "learnedPhase",
-        "voteLikelihood", "artNode", "artDemand", "expansionWork", "rackFrontier", "rackOuts",
+        "voteLikelihood", "artNode", "artDemand", "expansionWork", "expansionRanking", "rackFrontier", "rackOuts",
         "gridProcurement", "gridOpeningFuel", "gridMaxChanges", "evaluationPrecision", "rackEndgame", "originalHorizon", "rackOpeningLayouts",
     )
     if (
@@ -1160,6 +1176,8 @@ def run_campaign(args, folder):
         plan["voteLikelihood"] = True
     if args.expansion_work:
         plan["expansionWork"] = args.expansion_work
+    if args.expansion_ranking:
+        plan["expansionRanking"] = True
     if args.expansion_production:
         plan["expansionProduction"] = True
     if args.evaluation_precision:
@@ -1235,6 +1253,7 @@ def run_campaign(args, folder):
         args.rack_endgame,
         args.original_horizon,
         args.rack_opening_layouts,
+        args.expansion_ranking,
     )
     try:
         if files:

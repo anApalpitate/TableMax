@@ -40,6 +40,7 @@ class ProductionExpansionWorkers:
             timing["decisions"] = json.loads(gzip.decompress(data))
         result = self.workers.play(dict(req, expansionTiming=timing))
         clock = result.pop("expansionTiming")
+        memo = result.pop("expansionReplayCache", None)
         count = len(clock["decisions"])
         if not count or (mode == "replay" and clock["reused"] != count):
             raise ValueError("Incomplete expansion budget replay")
@@ -55,10 +56,12 @@ class ProductionExpansionWorkers:
             file=target.name, sha256=hashlib.sha256(data).hexdigest(),
             mode=mode, decisions=count, reused=clock["reused"],
         )
+        if memo is not None:
+            result["clockReceipt"]["memoHits"] = memo["hits"]
         return result
 
     def many(self, requests):
-        return list(self.workers.pool.map(self.play, requests))
+        return self.workers.map_requests(self.play, requests)
 
     def check_block(self, block):
         for seat in block["seats"]:

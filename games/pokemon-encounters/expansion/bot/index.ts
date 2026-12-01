@@ -20,6 +20,7 @@ export async function decideExpansion(
   }: Parameters<BotStrategy['decide']>[0],
   fixedWork?: true | ExpansionWorkProfile,
   clock?: ExpansionClock,
+  onRanking?: Parameters<typeof choose>[8],
 ) {
   if (signal.aborted) throw new Error('Aborted');
   const view = raw as View;
@@ -33,6 +34,7 @@ export async function decideExpansion(
     signal,
     fixedWork,
     clock,
+    onRanking,
   );
   return { action, memory: observed };
 }

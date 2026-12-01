@@ -14,7 +14,7 @@
 
 训练器的 `--comparison-search-cache` 用于 UNO 有界搜索和宝可梦原版的完整对照。训练阶段完成后，比较阶段将同一席位的各组分发到同一个 Worker。缓存随开局切换而释放。两款游戏各完成 12 场四席三组的轨迹复验，模型胜负和动作摘要与参考一致。[主训练器复验](../../artifacts/maintenance/bot-rise-comparison-cache-20261201/verified.json)
 
-实际限时搜索可先记录预算检查点，再在同一授权输入上无偏移地逐次重放。严格重放核对完时钟、动作、记忆和随机状态后，后续相同输入才可复用已验证的结果，并保留候选顺序和搜索计数。出现新局面时，用实际时钟重新执行。宝可梦扩展的隔离原型已通过排序、随机状态与取消检查，也在真实 Worker 中拒绝了被改动的时钟记录。报告区分冷执行、同开局热复用和正式强度结果。[时钟与排序验证](../../artifacts/maintenance/bot-rise-expansion-replay-share-20261201/rank-contract.json) · [Worker 与计时](../tasks/bot-rise.md#宝可梦扩展的实际策略预算复验)
+实际限时搜索可先记录预算检查点，再在同一授权输入上无偏移地逐次重放。严格重放核对完时钟、动作、记忆和随机状态后，后续相同输入才可复用已验证的结果，并保留候选顺序和搜索计数。出现新局面时，用实际时钟重新执行。宝可梦扩展在冻结权重的真实限时评估中，可同时使用 `--expansion-production`、`--expansion-ranking` 和 `--comparison-search-cache`。正常训练器的实际 Worker 已复现六场计时对照。隔离验证还覆盖排序、随机状态、取消和篡改时钟拒绝。报告区分冷执行、同开局热复用和正式强度结果。[时钟与排序验证](../../artifacts/maintenance/bot-rise-expansion-replay-share-20261201/rank-contract.json) · [Worker 与计时](../tasks/bot-rise.md#宝可梦扩展的实际策略预算复验)
 
 对真实 Worker 的限时结论要记录宿主机负载。拉密主源码回归与离线训练并行时触发两秒上限，降低离线确定性任务的调度优先级后，失败项按原测试和两秒上限通过，随后恢复优先级。保存初跑和复验结果。[拉密实测](../../artifacts/maintenance/bot-rise-rack-main-adoption-20261201/adoption-summary.json)
 

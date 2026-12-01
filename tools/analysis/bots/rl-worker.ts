@@ -3,6 +3,7 @@ import { episode, MatchStepLimit } from './rl-rollout';
 import { rackBranchPlanner } from './rl-rack-plan-cache';
 import { originalOpeningSearch } from './rl-original-search-cache';
 import { unoOpeningSearch } from './rl-uno-search-cache';
+import { expansionReplayMemo } from './rl-expansion-clock';
 
 // A private offline pipe transports authorized feature vectors and terminal rewards.
 let opening: number | undefined;
@@ -37,6 +38,11 @@ for await (const line of createInterface({
           comparisonCache = { uno: unoOpeningSearch() };
         else if (request.game === 'pokemon-original')
           comparisonCache = { original: originalOpeningSearch() };
+        else if (
+          request.game === 'pokemon-expansion' &&
+          request.expansionTiming
+        )
+          comparisonCache = { expansion: expansionReplayMemo() };
         else throw Error('Unsupported comparison cache game');
         comparisonKey = key;
       }

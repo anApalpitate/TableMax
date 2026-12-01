@@ -55,6 +55,7 @@ import {
 import { createFixedWorkExpansionBot } from '../../../games/pokemon-encounters/expansion/bot/evaluation';
 import {
   timedExpansionPolicy,
+  type expansionReplayMemo,
   type ExpansionTimingMode,
 } from './rl-expansion-clock';
 import type { AvalonView } from '../../../games/avalon/types';
@@ -144,6 +145,7 @@ type Request = {
   learnedRole?: 'merlin' | 'assassin';
   learnedPhase?: 'team' | 'vote' | 'assassinate';
   expansionWork?: 'balanced';
+  expansionRanking?: boolean;
   expansionTiming?: ExpansionTimingMode;
   artNode?: 'offer' | 'price' | 'fixed' | 'sealed' | 'seller';
   artDemand?: boolean;
@@ -172,6 +174,7 @@ export async function episode(
   sharedSearch?: {
     uno?: ReturnType<typeof unoOpeningSearch>;
     original?: ReturnType<typeof originalOpeningSearch>;
+    expansion?: ReturnType<typeof expansionReplayMemo>;
   },
 ) {
   const budget = req.branchSamples ?? 0;
@@ -238,8 +241,29 @@ export async function episode(
     throw Error(
       'Timed expansion comparison requires the live strategy and complete matches',
     );
+  if (
+    req.expansionRanking &&
+    (req.game !== 'pokemon-expansion' ||
+      (!req.expansionTiming && !req.expansionWork))
+  )
+    throw Error(
+      'Expansion ranking requires the measured or balanced expansion strategy',
+    );
+  type ExpansionRoot = { action: JsonValue; value: number };
+  let rankedExpansion: readonly ExpansionRoot[] = [];
+  let rootSamples = 0;
+  const observeRanking = req.expansionRanking
+    ? (rows: readonly ExpansionRoot[], samples: number) => {
+        rankedExpansion = rows;
+        rootSamples = samples;
+      }
+    : undefined;
+  const expansionMemo = sharedSearch?.expansion;
+  if (expansionMemo && !req.expansionTiming)
+    throw Error('Expansion replay sharing requires recorded clocks');
   const measured =
-    req.expansionTiming && timedExpansionPolicy(req.expansionTiming);
+    req.expansionTiming &&
+    timedExpansionPolicy(req.expansionTiming, observeRanking, expansionMemo);
   const sharedOriginal = sharedSearch?.original;
   const sharedUno = sharedSearch?.uno;
   if (
@@ -274,7 +298,12 @@ export async function episode(
     : sharedOriginal
       ? { ...rlPilots['pokemon-original'], bot: sharedOriginal.strategy }
       : req.expansionWork
-        ? { ...rlPilots['pokemon-expansion'], bot: balancedExpansionBot }
+        ? {
+            ...rlPilots['pokemon-expansion'],
+            bot: observeRanking
+              ? createFixedWorkExpansionBot('balanced', observeRanking)
+              : balancedExpansionBot,
+          }
         : rackPlanner
           ? {
               ...rlPilots.rummikub,
@@ -691,12 +720,28 @@ export async function episode(
           ? sharedOriginal.ranked(input)
           : originalScoredChoice(input))
       : undefined;
+    rankedExpansion = [];
     const reference =
       original?.reference ??
       (rack
         ? { action: endgame?.reference ?? rack.teacher, memory: input.memory }
         : await teacher.decide(input));
     if (original && original.roots.length < 2) return reference;
+    let expansion: readonly ExpansionRoot[] | undefined;
+    if (req.expansionRanking) {
+      const phase = (input.view as { phase: string }).phase;
+      if (phase !== 'draw' && phase !== 'place') return reference;
+      const roots = rankedExpansion as readonly ExpansionRoot[];
+      if (!roots.length) return reference;
+      if (!isDeepStrictEqual(roots[0]!.action, reference.action))
+        throw Error(
+          'Expansion ranking does not reproduce the actual reference action',
+        );
+      expansion = roots
+        .slice(0, 3)
+        .filter((root) => root.value - roots[0]!.value <= 2);
+      if (expansion.length < 2) return reference;
+    }
     if (req.rackOpeningLayouts && (!opening || opening.length < 2))
       return reference;
     const gridPhase = req.gridProcurement
@@ -763,6 +808,7 @@ export async function episode(
       focus && aligned
         ? (latestSearch as UnoSearchResult | undefined)
         : undefined;
+    const rankedRoots = expansion ?? original?.roots;
     const actions = search
       ? search.candidates
           .filter(
@@ -772,8 +818,8 @@ export async function episode(
                 0.04,
           )
           .map((c) => c.action)
-      : original
-        ? original.roots.map((r) => r.action)
+      : rankedRoots
+        ? rankedRoots.map((r) => r.action)
         : rackActions
           ? rackActions
           : req.game === 'power-grid'
@@ -785,6 +831,17 @@ export async function episode(
                 : (pilot.shortlist?.(input, reference.action) ?? input.actions);
     const choice = { ...input, actions };
     const encoded = encode(choice);
+    if (expansion) {
+      const best = expansion[0]!.value;
+      encoded.features.forEach((features, index) => {
+        features.push(
+          (expansion![index]!.value - best) / 2,
+          index / 2,
+          rootSamples / 32,
+          Number((input.view as { phase: string }).phase === 'place'),
+        );
+      });
+    }
     if (opening)
       encoded.features = encoded.features.map((row, i) => [
         ...row,
@@ -933,11 +990,11 @@ export async function episode(
             search.candidates.find((c) => isDeepStrictEqual(a, c.action))!
               .winProbability / 0.018,
         )
-      : original
-        ? original.roots.map(
+      : rankedRoots
+        ? rankedRoots.map(
             (root, i) =>
               (i === ref ? (req.residualMargin ?? 0) : 0) -
-              0.02 * (root.value - original.roots[0]!.value),
+              0.02 * (root.value - rankedRoots[0]!.value),
           )
         : actions.map((_, i) => {
             if (i !== ref) return 0;
@@ -1031,7 +1088,7 @@ export async function episode(
         correctionPhases[artNode] = (correctionPhases[artNode] ?? 0) + 1;
       if (gridPhase && pick !== ref)
         correctionPhases[gridPhase] = (correctionPhases[gridPhase] ?? 0) + 1;
-      if (original && pick !== ref) {
+      if (rankedRoots && pick !== ref) {
         const phase = (input.view as { phase: string }).phase;
         correctionPhases[phase] = (correctionPhases[phase] ?? 0) + 1;
       }
@@ -1265,10 +1322,12 @@ export async function episode(
         }
       : {}),
     ...(measured ? { expansionTiming: measured.finish() } : {}),
+    ...(expansionMemo ? { expansionReplayCache: expansionMemo.stats() } : {}),
     ...(req.learnedPhase ||
     req.artNode ||
     req.gridProcurement ||
     req.originalHorizon ||
+    req.expansionRanking ||
     req.rackEndgame
       ? { correctionPhases }
       : {}),

@@ -11,6 +11,7 @@ export const balancedExpansionWork: ExpansionWorkProfile = {
 /** An offline profile with bounded work, for reproducible paired comparisons. */
 export function createFixedWorkExpansionBot(
   mode: 'legacy' | 'balanced' = 'legacy',
+  onRanking?: Parameters<typeof decideExpansion>[3],
 ): BotStrategy {
   const work = mode === 'legacy' ? true : balancedExpansionWork;
   return {
@@ -20,7 +21,7 @@ export function createFixedWorkExpansionBot(
       (mode === 'legacy' ? '/fixed-work-1-2-4' : '/fixed-work-balanced'),
     decide(input) {
       input.signal.throwIfAborted();
-      return decideExpansion(input, work);
+      return decideExpansion(input, work, undefined, onRanking);
     },
   };
 }

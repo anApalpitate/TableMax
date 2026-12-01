@@ -155,7 +155,9 @@ def evaluate(
                     if getattr(args, "grid_procurement", False)
                     else {permitted_phase} if permitted_phase else set()
                 )
-                if getattr(args, "original_horizon", False):
+                if getattr(args, "original_horizon", False) or getattr(
+                    args, "expansion_ranking", False
+                ):
                     permitted_phases = {"draw", "place"}
                 if getattr(args, "rack_endgame", False):
                     permitted_phases = {"opening-layout"} if getattr(args,"rack_opening_layouts",False) else {"endgame-layout"}

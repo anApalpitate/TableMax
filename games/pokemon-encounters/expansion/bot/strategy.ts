@@ -414,6 +414,7 @@ export function choose(
   signal: AbortSignal,
   fixedWork?: true | ExpansionWorkProfile,
   clock: ExpansionClock = realClock,
+  onRanking?: (ranked: readonly Candidate[], samples: number) => void,
 ): Action {
   if (!actions.length) throw new Error('No legal expansion action');
   if (actions.length === 1) return actions[0]!;
@@ -978,13 +979,14 @@ export function choose(
     .sort((a, b) => a.value - b.value);
   if (pressure) return pressureChoice(ordered, pressure, samples);
   // Bounded own-turn lookahead averages the same authorized hypotheses as immediate evaluation.
+  let ranked = ordered;
   if (
     difficulty !== 'default' &&
     hypotheses.length &&
     view.phase === 'draw' &&
     (deadline === null || clock('draw') < deadline)
   ) {
-    return refineForecast(
+    ranked = refineForecast(
       ordered,
       fixedWork
         ? hypotheses.slice(
@@ -996,7 +998,8 @@ export function choose(
       difficulty === 'juewu' ? 2 : 1,
       () =>
         !signal.aborted && (deadline === null || clock('forecast') < deadline),
-    )[0]!.action;
+    );
   }
-  return ordered[0]!.action;
+  onRanking?.(ranked, samples);
+  return ranked[0]!.action;
 }
