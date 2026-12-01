@@ -15,6 +15,7 @@ export type Candidate = {
   rackMask: bigint;
   rackCount: number;
   rackPoints: number;
+  tableMaskIndex?: number;
 };
 export type CandidatePool = {
   tiles: Tile[];

@@ -200,6 +200,33 @@ export function searchRackTurn(
   }
 
   const rackMasksByPool = new WeakMap<CandidatePool, Int32Array[]>();
+  const tableMasksByPool = new WeakMap<CandidatePool, Uint32Array>();
+  const wordMask = 0xffff_ffffn;
+  const compactTableMasks = (pool: CandidatePool) => {
+    if (
+      pool.tiles.length <= 32 ||
+      pool.tiles.length > 128 ||
+      pool.candidates.length < 256
+    )
+      return undefined;
+    let words = tableMasksByPool.get(pool);
+    if (!words) {
+      budget.check();
+      words = new Uint32Array(4 * pool.candidates.length);
+      for (let i = 0; i < pool.candidates.length; i++) {
+        const candidate = pool.candidates[i]!;
+        const offset = i * 4;
+        candidate.tableMaskIndex = offset;
+        let mask = candidate.mask;
+        for (let word = 0; word < 4; word++) {
+          words[offset + word] = Number(mask & wordMask);
+          mask >>= 32n;
+        }
+      }
+      tableMasksByPool.set(pool, words);
+    }
+    return words;
+  };
   const compactRackMasks = (pool: CandidatePool) => {
     if (self.rack.length > 30) return undefined;
     let masks = rackMasksByPool.get(pool);
@@ -303,6 +330,7 @@ export function searchRackTurn(
   ) => {
     if (budget.stats.nodes >= nodeStop || !budget.visit()) return;
     const selected: Candidate[] = [];
+    const maskWords = compactTableMasks(pool);
     const requiredOrder = pool.tiles
       .map((_, i) => i)
       .filter((i) => i >= self.rack.length && !(alreadyPlaced & pool.bits[i]!))
@@ -328,8 +356,21 @@ export function searchRackTurn(
         return;
       }
       const pivot = requiredOrder.find((i) => remaining & pool.bits[i]!)!;
+      const low = maskWords ? Number(used & wordMask) : 0;
+      const lowerMiddle = maskWords ? Number((used >> 32n) & wordMask) : 0;
+      const upperMiddle = maskWords ? Number((used >> 64n) & wordMask) : 0;
+      const high = maskWords ? Number((used >> 96n) & wordMask) : 0;
       for (const candidate of pool.byTile[pivot]!) {
-        if (candidate.mask & used) continue;
+        if (maskWords) {
+          const i = candidate.tableMaskIndex!;
+          if (
+            maskWords[i]! & low ||
+            maskWords[i + 1]! & lowerMiddle ||
+            maskWords[i + 2]! & upperMiddle ||
+            maskWords[i + 3]! & high
+          )
+            continue;
+        } else if (candidate.mask & used) continue;
         selected.push(candidate);
         visit(used | candidate.mask);
         selected.pop();
