@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { RandomSource } from '../../../packages/platform-core/src/random';
 import { gridChoices } from '../../../tools/analysis/bots/rl-adapters';
 import { rlPilots } from '../../../tools/analysis/bots/rl-pilots';
+import { withGridTerminalProgress } from '../../../tools/analysis/bots/rl-grid-terminal-progress';
 import {
   decisionContext,
   gridOpeningFuelContext,
@@ -11,7 +12,8 @@ import {
   isOpeningFuelDecision,
 } from '../../../tools/analysis/bots/rl-grid-economy';
 import type { Action, PowerGridView } from '../types';
-import { RESOURCES } from '../data/catalog';
+import { emptyStock, RESOURCES } from '../data/catalog';
+import { CITIES } from '../data/germany';
 import { forecast } from './planner';
 import { rules } from '../rules';
 import { pressureAuction } from './test-fixtures';
@@ -129,4 +131,59 @@ it('prices a fuel batch against the rules and keeps later purchases in the same 
   expect(encoded.observation.slice(-4)).toEqual(
     RESOURCES.map((r) => Math.min(1, budget.demand[r] / 8)),
   );
+});
+
+it('requires a funded winning terminal route before overriding a stop', async () => {
+  const context = { seats: ['S1', 'S2', 'S3'], random: new RandomSource(11) };
+  const state = pressureAuction(context, 4);
+  const seatId = context.seats[0]!;
+  state.phase = 'building';
+  state.step = 3;
+  state.market = [];
+  state.actor = seatId;
+  const opening = rules.project(state, {
+    role: 'player',
+    seatId,
+  }) as PowerGridView;
+  state.players[seatId]!.cities = CITIES.filter(({ region }) =>
+    state.regions.includes(region),
+  )
+    .slice(0, opening.endThreshold - 2)
+    .map(({ id }) => id);
+  for (const [index, id] of [33, 13, 18].entries()) {
+    state.players[context.seats[index]!]!.plants = [
+      { id, resources: emptyStock() },
+    ];
+  }
+  const strategy = withGridTerminalProgress({
+    ...rlPilots['power-grid'].bot,
+    decide: async () => ({ action: { type: 'finish' }, memory: null }),
+  });
+  const decide = () =>
+    strategy.decide({
+      view: rules.project(state, { role: 'player', seatId }),
+      actions: rules.legalActions(state, seatId),
+      decision: { id: 'building', seatId },
+      memory: null,
+      random: new RandomSource(11),
+      signal: new AbortController().signal,
+    });
+
+  const decision = decide();
+  expect(decision).toBeInstanceOf(Promise);
+  const result = await decision;
+  expect(result.action).toMatchObject({ type: 'build' });
+  expect(rules.legalActions(state, seatId)).toContainEqual(result.action);
+  const view = rules.project(state, {
+    role: 'player',
+    seatId,
+  }) as PowerGridView;
+  const first = view.buildOptions.find(
+    ({ cityId }) => cityId === (result.action as { cityId: string }).cityId,
+  )!;
+  state.players[seatId]!.cash = first.cost;
+  expect((await decide()).action).toEqual({ type: 'finish' });
+  state.players[seatId]!.cash = 100;
+  state.players.S2!.plants = [{ id: 37, resources: emptyStock() }];
+  expect((await decide()).action).toEqual({ type: 'finish' });
 });

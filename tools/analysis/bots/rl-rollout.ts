@@ -27,6 +27,7 @@ import {
   purchaseEstimator,
   isOpeningFuelDecision,
 } from './rl-grid-economy';
+import { withGridTerminalProgress } from './rl-grid-terminal-progress';
 import { rackFrontier, rackOutlook } from './rl-rack-frontier';
 import { endgameChoices } from './rl-rack-endgame';
 import { openingLayouts, openingFollowup } from './rl-rack-opening';
@@ -164,6 +165,7 @@ type Request = {
   gridMaxChanges?: number;
   gridTrace?: boolean;
   gridOpeningFuel?: boolean;
+  gridTerminalProgress?: boolean;
   voteLikelihood?: boolean;
 };
 const balancedExpansionBot = createFixedWorkExpansionBot('balanced');
@@ -178,6 +180,8 @@ export async function episode(
   },
 ) {
   const budget = req.branchSamples ?? 0;
+  if (req.gridTerminalProgress && req.game !== 'power-grid')
+    throw Error('Terminal build protection requires Power Grid');
   if (
     !Number.isInteger(budget) ||
     budget < 0 ||
@@ -1189,12 +1193,13 @@ export async function episode(
     throw Error('Invalid RL focus seat');
   const seats = Array.from({ length: pilot.seats }, (_, i) => {
     const offset = (i - focusSeat + pilot.seats) % pilot.seats;
+    const strategy =
+      offset === 0 ? (roundTracker?.strategy ?? learner) : (rival ?? pilot.bot);
     return {
       id: 'seat-' + (i + 1),
-      strategy:
-        offset === 0
-          ? (roundTracker?.strategy ?? learner)
-          : (rival ?? pilot.bot),
+      strategy: req.gridTerminalProgress
+        ? withGridTerminalProgress(strategy)
+        : strategy,
       difficulty:
         offset === 0 || rival
           ? ('juewu' as const)
