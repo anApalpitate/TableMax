@@ -372,15 +372,25 @@ def seed_for(game, partition, index, campaign=0):
         # Historical small-game buckets use only their first 60 million
         # indices. Keep every legacy seed and allocate from the unused tail.
         bucket, slot = divmod((campaign - 11) * len(GAMES) + game_index, 5)
-        if not (bucket < 40 and 0 <= partition < 50 and index < 160_000):
+        if not 0 <= partition < 50:
             raise ValueError("Additional campaign seed partition exhausted")
-        sequence = (
-            bucket * 100_000_000
-            + 60_000_000
-            + slot * 8_000_000
-            + partition * 160_000
-            + index
-        )
+        if bucket < 40:
+            if index >= 160_000:
+                raise ValueError("Additional campaign seed partition exhausted")
+            sequence = (
+                bucket * 100_000_000
+                + 60_000_000
+                + slot * 8_000_000
+                + partition * 160_000
+                + index
+            )
+        else:
+            # The legacy catalog ends below 4,275,000,000. Use the last
+            # complete 500,000-index ranges without wrapping past uint32.
+            overflow_slot = (bucket - 40) * 5 + slot
+            if overflow_slot >= 39 or index >= 10_000:
+                raise ValueError("Additional campaign seed partition exhausted")
+            sequence = 4_275_000_000 + overflow_slot * 500_000 + partition * 10_000 + index
     elif game_index < 4:
         if not (0 <= campaign <= 10 and 0 <= partition < 60):
             raise ValueError("Legacy campaign seed partition exhausted")
@@ -791,7 +801,7 @@ def main():
     parser.add_argument("--blocks", type=int, default=16)
     parser.add_argument("--teacher-prior", type=float, default=0)
     parser.add_argument("--rollout-greedy-prior", type=float)
-    parser.add_argument("--campaign", type=int, default=0, choices=range(33))
+    parser.add_argument("--campaign", type=int, default=0, choices=range(37))
     parser.add_argument("--runs", type=int, default=3, choices=range(1, 4))
     parser.add_argument("--tuned", action="store_true")
     parser.add_argument("--greedy", action="store_true")
