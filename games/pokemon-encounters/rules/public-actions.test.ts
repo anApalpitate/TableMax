@@ -184,6 +184,34 @@ it('keeps Charizard peek position and private card out of every public event and
   ).toBeNull();
 });
 
+it('detaches updated boards, history and optional JSON fields from the input state', () => {
+  const state = draw('V08').next;
+  const marker = { nested: ['saved'] };
+  const saved = { ...state, extension: marker, secondReference: marker };
+  const action = rules.legalActions(saved, saved.turnSeat)[0]!;
+  const updated = rules.apply(saved, action, saved.turnSeat, {
+    seats: saved.seatOrder,
+    random: new RandomSource(1),
+  }).state as typeof saved;
+  expect(updated.extension).toBe(updated.secondReference);
+  expect(updated.events[0]).not.toBe(saved.events[0]);
+  expect(updated.boards.S1![0]).not.toBe(saved.boards.S1![0]);
+  updated.extension.nested[0] = 'changed';
+  expect(saved.extension.nested).toEqual(['saved']);
+
+  expect(() =>
+    rules.validateState({ ...saved, extra: () => 0 }, saved.seatOrder),
+  ).toThrow();
+  const restored = rules.validateState(saved, saved.seatOrder) as typeof saved;
+  expect(restored.extension).not.toBe(marker);
+  expect(restored.extension).toBe(restored.secondReference);
+  const extra = Object.assign([1, 2], { slice: 'metadata' });
+  expect(rules.validateState({ ...saved, extra }, saved.seatOrder)).toEqual({
+    ...saved,
+    extra,
+  });
+});
+
 it('validates optional action metadata, rejects secret-shaped extensions and keeps legacy events compatible', () => {
   const state = draw('V08').next;
   const original = state.events.at(-1)!.action!;

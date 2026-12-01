@@ -17,35 +17,26 @@ export function modelCardDefinitions(
   definitions?: ResolvedCardDefinitions,
   weather: Weather | null = null,
 ): ResolvedCardDefinitions {
-  return Object.fromEntries(
-    board.map((id) => {
-      const printed: Card = definitions?.[id] ?? card(id, profile);
-      return [
-        id,
-        {
-          ...printed,
-          value:
-            printed.value === null
-              ? null
-              : printed.value + weatherDelta(printed, weather),
-        },
-      ];
-    }),
-  );
+  const result: Record<string, Card> = Object.create(null);
+  for (const id of board) {
+    const printed = definitions?.[id] ?? card(id, profile);
+    const adjusted = { ...printed };
+    if (weather && adjusted.value !== null)
+      adjusted.value += weatherDelta(printed, weather);
+    result[id] = adjusted;
+  }
+  return result;
 }
 export const abilityAvailable = (model: AbilityKnowledge, id: string) =>
   !model.usedAbilityIds?.includes(id);
 
 /** Copies hypothetical fields without changing identities, orientations or inputs. */
 export function copyTableFields(fields: TableFields): TableFields {
-  return {
-    boards: Object.fromEntries(
-      Object.entries(fields.boards).map(([id, board]) => [id, [...board]]),
-    ),
-    up: Object.fromEntries(
-      Object.entries(fields.up).map(([id, faces]) => [id, [...faces]]),
-    ),
-  };
+  const boards = { ...fields.boards },
+    up = { ...fields.up };
+  for (const id of Object.keys(boards)) boards[id] = boards[id]!.slice();
+  for (const id of Object.keys(up)) up[id] = up[id]!.slice();
+  return { boards, up };
 }
 import { card, type Card } from '../cards';
 import type { RulesProfile } from '../config/types';

@@ -3,12 +3,14 @@ import { topology } from '../shared/topology';
 const grid = topology(original.layout);
 import { instances } from './cards';
 import { scoreBoard, type Score } from './scoring';
-import type { PublicAction } from '@tablemax/game-sdk';
+import type { JsonValue, PublicAction } from '@tablemax/game-sdk';
 import { validPublicAction } from './public-actions';
 import {
   validDiscardSources,
   type DiscardEffect,
 } from '../shared/discard-trails';
+
+const validInstances = new Set(instances);
 
 export const phases = [
   'initial-flip',
@@ -67,6 +69,46 @@ export function actor(s: State): string {
 export function decisionId(s: State, seat: string) {
   if (s.phase === 'initial-flip') return `r${s.roundNumber}-initial-${seat}`;
   return `r${s.roundNumber}-d${s.step}-${s.phase}-${seat}`;
+}
+
+// Copy the ordinary JSON graph without serializing the entire event history.
+// Delegate non-JSON extensions to the native serializer rather than flattening them.
+export function copyState(state: State): State {
+  const copies = new Map<object, JsonValue>();
+  let needsNativeClone = false;
+  function copy(value: JsonValue): JsonValue {
+    if (typeof value === 'function' || typeof value === 'symbol')
+      needsNativeClone = true;
+    if (value === null || typeof value !== 'object' || needsNativeClone)
+      return value;
+    const known = copies.get(value);
+    if (known !== undefined) return known;
+    const array = Array.isArray(value);
+    const prototype = Object.getPrototypeOf(value);
+    if (
+      array
+        ? prototype !== Array.prototype
+        : prototype !== Object.prototype && prototype !== null
+    ) {
+      needsNativeClone = true;
+      return value;
+    }
+    // Allocate the array directly: unknown caller metadata can shadow array methods.
+    const result = array ? new Array<JsonValue>(value.length) : {};
+    copies.set(value, result);
+    const source = value as Record<string, JsonValue>;
+    const fields = result as Record<string, JsonValue>;
+    for (const key of Object.keys(value)) {
+      if (key === '__proto__') {
+        needsNativeClone = true;
+        break;
+      }
+      fields[key] = copy(source[key]!);
+    }
+    return result;
+  }
+  const result = copy(state) as State;
+  return needsNativeClone ? structuredClone(state) : result;
 }
 
 export function validateState(input: unknown, seats: readonly string[]): State {
@@ -128,7 +170,7 @@ export function validateState(input: unknown, seats: readonly string[]): State {
   if (
     all.length !== instances.length ||
     new Set(all).size !== instances.length ||
-    all.some((id) => !instances.includes(id))
+    all.some((id) => !validInstances.has(id))
   )
     return fail();
   if (
@@ -266,5 +308,5 @@ export function validateState(input: unknown, seats: readonly string[]): State {
     )
   )
     return fail();
-  return structuredClone(s);
+  return copyState(s);
 }

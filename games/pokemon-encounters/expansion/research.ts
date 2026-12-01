@@ -275,11 +275,29 @@ export function matchesTask(
   profile: RulesProfile = 'research-buffer-v2',
   resolvedDefinitions?: ResolvedCardDefinitions,
 ): boolean {
+  return matchesResolvedTask(
+    id,
+    score,
+    preReveal,
+    profile,
+    board.map(
+      (instance) => resolvedDefinitions?.[instance] ?? card(instance, profile),
+    ),
+  );
+}
+
+export function matchesResolvedTask(
+  id: string,
+  score: Score,
+  preReveal: readonly boolean[],
+  profile: RulesProfile,
+  categories: Category[],
+) {
   const { condition } = researchDefinition(id, profile);
   return evaluateCondition(condition, {
     values: score.values,
     matched: score.matchedLines,
-    categories: board.map((i) => resolvedDefinitions?.[i] ?? card(i, profile)),
+    categories,
     score,
     preReveal,
   });

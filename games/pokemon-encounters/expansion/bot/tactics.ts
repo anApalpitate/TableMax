@@ -25,20 +25,22 @@ export type TacticalModel = TableFields &
 type Value = (model: TacticalModel) => number;
 type Score = (board: string[], up: boolean[]) => number;
 
-const copy = (model: TacticalModel): TacticalModel => ({
-  ...model,
-  ...copyTableFields(model),
-  pool: [...model.pool],
-  discards: [...model.discards],
-  ...(model.buffers ? { buffers: { ...model.buffers } } : {}),
-});
+// A placement or swap changes one field. Other seats and the residual pool
+// remain read-only across sibling trials in this hypothesis.
+function copySeat(model: TacticalModel, seat: string): TacticalModel {
+  return {
+    ...model,
+    boards: { ...model.boards, [seat]: model.boards[seat]!.slice() },
+    up: { ...model.up, [seat]: model.up[seat]!.slice() },
+  };
+}
 function place(
   model: TacticalModel,
   seat: string,
   slot: number,
   incoming: string,
 ) {
-  const result = copy(model);
+  const result = copySeat(model, seat);
   const outgoing = result.boards[seat]![slot]!;
   result.boards[seat]![slot] = incoming;
   result.up[seat]![slot] = true;
@@ -80,7 +82,7 @@ export function createTactics(
     );
     if (allowDiscard)
       outcomes.push({
-        ...copy(model),
+        ...model,
         held: null,
         discards: [incoming, ...model.discards].slice(
           0,
@@ -89,14 +91,14 @@ export function createTactics(
       });
     if (allowDiscard && model.buffers?.[seat] === null)
       outcomes.push({
-        ...copy(model),
+        ...model,
         held: null,
         buffers: { ...model.buffers, [seat]: incoming },
       });
     return Math.min(...outcomes.map(value));
   };
   const arceus = (model: TacticalModel) => {
-    const trial = copy(model);
+    const trial = { ...model, up: { ...model.up } };
     // Candidates share one legal chance scenario and never consume rule RNG.
     view.seatOrder.forEach((id, i) => {
       trial.up[id] = Array<boolean>(9).fill(false);
@@ -104,15 +106,19 @@ export function createTactics(
     });
     return value(trial);
   };
-  const afterPlacement = (model: TacticalModel, incoming: string): number => {
+  const afterPlacement = (
+    model: TacticalModel,
+    incoming: string,
+    declineValue = value(model),
+  ): number => {
     const ability = abilityAvailable(model, incoming)
       ? card(incoming).ability
       : null;
-    let best = value(model); // Declining a post-placement ability completes the turn.
+    let best = declineValue; // Declining a post-placement ability completes the turn.
     if (ability === 'snorlax') {
       for (let a = 0; a < 9; a++)
         for (let b = a + 1; b < 9; b++) {
-          const trial = copy(model);
+          const trial = copySeat(model, seat);
           [trial.boards[seat]![a], trial.boards[seat]![b]] = [
             trial.boards[seat]![b]!,
             trial.boards[seat]![a]!,
@@ -132,7 +138,7 @@ export function createTactics(
       const row =
         grid.rows[ability === 'groudon' ? 2 : ability === 'kyogre' ? 1 : 0]!;
       for (const target of view.seatOrder.filter((id) => id !== seat)) {
-        const trial = copy(model);
+        const trial = { ...model, ...copyTableFields(model) };
         for (const i of row) {
           [trial.boards[seat]![i], trial.boards[target]![i]] = [
             trial.boards[target]![i]!,
@@ -159,7 +165,7 @@ export function createTactics(
           for (let b = a + 1; b < 9; b++) pairs.push({ a, b });
         const ranked = pairs
           .map(({ a, b }) => {
-            const trial = copy(model);
+            const trial = copySeat(model, target);
             trial.up[target]![a] = false;
             trial.up[target]![b] = false;
             return { a, b, trial, value: value(trial) };
@@ -167,7 +173,7 @@ export function createTactics(
           .sort((a, b) => a.value - b.value);
         for (const item of ranked.slice(0, 2)) {
           contenders.push(item.trial);
-          const swapped = copy(item.trial);
+          const swapped = copySeat(item.trial, target);
           [swapped.boards[target]![item.a], swapped.boards[target]![item.b]] = [
             swapped.boards[target]![item.b]!,
             swapped.boards[target]![item.a]!,
@@ -177,7 +183,7 @@ export function createTactics(
         // Score-improving swaps need not share the best cover-only positions.
         const swaps = pairs
           .map(({ a, b }) => {
-            const trial = copy(model);
+            const trial = copySeat(model, target);
             trial.up[target]![a] = false;
             trial.up[target]![b] = false;
             [trial.boards[target]![a], trial.boards[target]![b]] = [
@@ -211,7 +217,7 @@ export function createTactics(
               sum +
               ordinary(
                 {
-                  ...copy(model),
+                  ...model,
                   pool: model.pool.filter((_, i) => i !== index),
                 },
                 model.pool[index]!,
@@ -232,27 +238,34 @@ export function createTactics(
     allowDiscard: boolean,
     active: boolean,
   ) => {
-    const placements = grid.slots.map((slot) => ({
-      model: place(model, seat, slot, incoming),
-      slot,
-    }));
-    // All cheap optional chains are expanded for every placement. Greninja's
-    // multiplayer pair choices use a bounded placement beam instead.
-    const ranked = placements
-      .map((item) => ({ ...item, value: value(item.model) }))
-      .sort((a, b) => a.value - b.value);
-    const expanded =
-      card(incoming).ability === 'greninja' ? ranked.slice(0, 2) : ranked;
-    let best = active
-      ? Math.min(
-          ...expanded.map((item) => afterPlacement(item.model, incoming)),
-        )
-      : ranked[0]!.value;
+    let best = Infinity;
+    if (active && card(incoming).ability === 'greninja') {
+      // Only Greninja uses a two-placement beam; retain slot order on ties.
+      const ranked = grid.slots
+        .map((slot) => {
+          const trial = place(model, seat, slot, incoming);
+          return { trial, value: value(trial) };
+        })
+        .sort((a, b) => a.value - b.value);
+      for (const candidate of ranked.slice(0, 2))
+        best = Math.min(
+          best,
+          afterPlacement(candidate.trial, incoming, candidate.value),
+        );
+    } else {
+      for (const slot of grid.slots) {
+        const trial = place(model, seat, slot, incoming);
+        best = Math.min(
+          best,
+          active ? afterPlacement(trial, incoming) : value(trial),
+        );
+      }
+    }
     if (allowDiscard)
       best = Math.min(
         best,
         value({
-          ...copy(model),
+          ...model,
           held: null,
           discards: [incoming, ...model.discards].slice(
             0,
@@ -264,7 +277,7 @@ export function createTactics(
       best = Math.min(
         best,
         value({
-          ...copy(model),
+          ...model,
           held: null,
           buffers: { ...model.buffers, [seat]: incoming },
         }) + 0.4,
@@ -284,7 +297,7 @@ export function createTactics(
         const exchanged = place(model, owner, slot, incoming);
         const acquired = model.boards[owner]![slot]!;
         // The exchanged card is temporarily held, never also in a discard pile.
-        exchanged.discards = [...model.discards];
+        exchanged.discards = model.discards;
         best = Math.min(best, replacement(exchanged, acquired, false, false));
       }
     return best;
@@ -300,10 +313,14 @@ export function createTactics(
           ? original.pool.at(-1)
           : original.discards[action.discardIndex];
     if (!incoming) return null;
-    const model = copy(original);
-    if (action.type === 'draw-buffer') model.buffers![seat] = null;
-    else if (action.source === 'deck') model.pool.pop();
-    else model.discards.splice(action.discardIndex, 1);
+    const model = { ...original };
+    if (action.type === 'draw-buffer')
+      model.buffers = { ...original.buffers, [seat]: null };
+    else if (action.source === 'deck') model.pool = original.pool.slice(0, -1);
+    else {
+      model.discards = original.discards.slice();
+      model.discards.splice(action.discardIndex, 1);
+    }
     const fromDeck = action.type === 'draw' && action.source === 'deck';
     const fromDiscard = action.type === 'draw' && action.source === 'discard';
     const ability = abilityAvailable(model, incoming)
@@ -430,20 +447,23 @@ export function nextActorRisk(
     model.buffers?.[next] ?? undefined,
     model.pool.at(-1),
   ].filter((id): id is string => id !== undefined);
+  const own = score(model.boards[seat]!, model.up[seat]!);
+  let otherMinimum = own;
+  for (const owner of view.seatOrder)
+    if (owner !== seat && owner !== next)
+      otherMinimum = Math.min(
+        otherMinimum,
+        score(model.boards[owner]!, model.up[owner]!),
+      );
   let risk = 0;
   for (const id of incoming) {
     // These ordinary/suppressed endings are exact. Active abilities have a
     // separate full-chain model and are not falsely treated as forced closure.
     if (card(id).ability !== null && abilityAvailable(model, id)) continue;
     const trial = place(model, next, dark, id);
-    const own = score(trial.boards[seat]!, trial.up[seat]!);
     const opponent = score(trial.boards[next]!, trial.up[next]!);
-    const minimum = Math.min(
-      ...view.seatOrder.map((owner) =>
-        score(trial.boards[owner]!, trial.up[owner]!),
-      ),
-    );
-    if (opponent !== minimum) continue;
+    if (opponent > otherMinimum) continue;
+    const minimum = opponent;
     if (view.rulesProfile) {
       const taskIds = view.activeResearch.map((t) => t.id);
       const nextAward = victoryAward(
@@ -483,7 +503,7 @@ export function nextActorRisk(
         view.winsBySeat[next]! + nextAward >= 3 &&
         view.winsBySeat[seat]! + ownAward < 3
       )
-        risk = Math.max(risk, 96);
+        return 96;
       else if (own !== minimum && nextAward > 0) risk = Math.max(risk, 12);
       continue;
     }
@@ -491,7 +511,7 @@ export function nextActorRisk(
       view.winsBySeat[next]! >= 2 &&
       !(own === minimum && view.winsBySeat[seat]! >= 2)
     )
-      risk = Math.max(risk, 96);
+      return 96;
     else if (own !== minimum) risk = Math.max(risk, 12);
   }
   return risk;

@@ -8,6 +8,7 @@ import {
   actor,
   decisionId,
   validateState,
+  copyState,
   type State,
   type Phase,
 } from './state';
@@ -345,7 +346,7 @@ export const rules: GameRules = {
         .some((legal) => JSON.stringify(legal) === JSON.stringify(a))
     )
       throw new Error('Illegal action');
-    const s = structuredClone(input) as State;
+    const s = copyState(input as State);
     const before = s.phase;
     let discardSources: DiscardSource[] | undefined;
     s.step++;

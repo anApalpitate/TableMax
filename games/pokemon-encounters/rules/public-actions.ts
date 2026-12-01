@@ -21,6 +21,13 @@ const verbs: PublicAction['verb'][] = [
   'deal',
   'round-result',
 ];
+const cardCategories = new Set<string | null>([
+  null,
+  ...categories.map((c) => c.categoryId),
+]);
+const abilities = new Set(
+  [...cardCategories].filter((id) => id === null || id.startsWith('special-')),
+);
 export function validPublicAction(input: unknown, seats: readonly string[]) {
   const action = input as PublicAction;
   if (!action || typeof action !== 'object' || Array.isArray(action))
@@ -34,15 +41,8 @@ export function validPublicAction(input: unknown, seats: readonly string[]) {
   if (
     !verbs.includes(action.verb) ||
     (action.actor !== null && !seats.includes(action.actor)) ||
-    ![null, ...categories.map((category) => category.categoryId)].includes(
-      action.cardCategory,
-    ) ||
-    ![
-      null,
-      ...categories
-        .filter((category) => category.categoryId.startsWith('special-'))
-        .map((category) => category.categoryId),
-    ].includes(action.ability)
+    !cardCategories.has(action.cardCategory) ||
+    !abilities.has(action.ability)
   )
     return false;
   if (

@@ -186,8 +186,8 @@ export function preliminaryEvaluation(
   const own = boards[seatId]!;
   const distribution = numericDistribution(unseenCounts(view, boards));
   const faceUp = view.boards[seatId]!.map((slot) => slot.faceUp);
-  const otherBaseline = (seat: string) =>
-    preliminaryScore(boards[seat]!, distribution);
+  const boardScore = (board: BeliefBoard) =>
+    preliminaryScore(board, distribution);
   const opponents = view.seatOrder.filter((seat) => seat !== seatId);
   const lastRound = memory.version === 2 ? memory.summaries.at(-1) : undefined;
   const pace = lastRound
@@ -196,7 +196,16 @@ export function preliminaryEvaluation(
   const threatWeight = (seat: string) =>
     (view.winsBySeat[seat] === 2 ? 0.5 : 0.18) +
     (lastRound?.winners.includes(seat) ? 0.04 : 0);
-  const opponentScore = Math.min(...opponents.map(otherBaseline));
+  const otherScores = new Map(
+    opponents.map((seat) => [seat, boardScore(boards[seat]!)]),
+  );
+  const opponentScore = Math.min(...otherScores.values());
+  const criticalScore = Math.min(
+    ...opponents
+      .filter((seat) => view.winsBySeat[seat] === 2)
+      .map((seat) => otherScores.get(seat)!),
+  );
+  const oneHidden = faceUp.filter(Boolean).length === 5;
   const endingRisk = Math.max(
     ...opponents.map((seat) => {
       const hidden = view.boards[seat]!.filter((slot) => !slot.faceUp).length;
@@ -218,15 +227,13 @@ export function preliminaryEvaluation(
   );
   const positionCost = (score: number) =>
     score + Math.max(0, score - opponentScore) * endingRisk * 0.5;
-  const baseline = positionCost(preliminaryScore(own, distribution));
+  const baseline = positionCost(boardScore(own));
   const scorePlacement = (slot: number, incoming: CardId | null) => {
     const next = [...own];
     next[slot] = incoming;
-    const ownScore = preliminaryScore(next, distribution);
-    const closes = faceUp.filter(Boolean).length === 5 && !faceUp[slot];
-    const criticalRival = opponents.some(
-      (seat) => view.winsBySeat[seat] === 2 && otherBaseline(seat) < ownScore,
-    );
+    const ownScore = boardScore(next);
+    const closes = oneHidden && !faceUp[slot];
+    const criticalRival = criticalScore < ownScore;
     return (
       positionCost(ownScore) +
       (closes
@@ -245,8 +252,7 @@ export function preliminaryEvaluation(
         const board = [...boards[other]!];
         board[action.slot] = null;
         result -=
-          threatWeight(other) *
-          (preliminaryScore(board, distribution) - otherBaseline(other));
+          threatWeight(other) * (boardScore(board) - otherScores.get(other)!);
       }
       return result;
     }
@@ -255,7 +261,7 @@ export function preliminaryEvaluation(
     if (action.type === 'swap') {
       const next = [...own];
       [next[action.a], next[action.b]] = [next[action.b]!, next[action.a]!];
-      return positionCost(preliminaryScore(next, distribution)) + 0.05;
+      return positionCost(boardScore(next)) + 0.05;
     }
     if (action.type === 'mew-target') {
       const next = [...boards[action.seat]!];
@@ -263,10 +269,16 @@ export function preliminaryEvaluation(
       next[action.slot] = 'special-mew';
       return (
         positionCost(
-          bestPreliminaryPlacement(own, incoming, distribution, faceUp).score,
+          bestPreliminaryPlacement(
+            own,
+            incoming,
+            distribution,
+            faceUp,
+            boardScore,
+          ).score,
         ) -
         threatWeight(action.seat) *
-          (preliminaryScore(next, distribution) - otherBaseline(action.seat))
+          (boardScore(next) - otherScores.get(action.seat)!)
       );
     }
     if (action.type === 'draw') {
@@ -310,9 +322,13 @@ export function preliminaryAction(
   seatId: string,
   memory: StrategyMemory,
 ) {
-  const { score } = preliminaryEvaluation(view, seatId, memory);
-  if (view.phase === 'initial-flip' || view.phase === 'charizard-view')
+  if (
+    actions.length === 1 ||
+    view.phase === 'initial-flip' ||
+    view.phase === 'charizard-view'
+  )
     return actions[0]!;
+  const { score } = preliminaryEvaluation(view, seatId, memory);
   let best = actions[0]!;
   let bestScore = score(best);
   for (const candidate of actions.slice(1)) {

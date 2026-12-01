@@ -8,6 +8,7 @@ import {
 import type {
   Ability,
   CategoryPresentation,
+  DeckProfile,
   RulesProfile,
   PokemonType,
 } from './config/types';
@@ -114,6 +115,7 @@ export function categoryPresentation(
   return { ...found };
 }
 
+const decksByProfile = new WeakMap<DeckProfile, readonly string[]>();
 export const instancesForSeats = (
   seats: number,
   rulesProfile: RulesProfile = 'research-buffer-v2',
@@ -127,12 +129,17 @@ export const instancesForSeats = (
         ? legacyDeckProfiles
         : deckProfiles
   ).find((p) => seats >= p.minSeats && seats <= p.maxSeats)!;
-  return categories.flatMap((c) =>
-    Array.from(
-      { length: profile.counts[c.categoryId]! },
-      (_, i) => `${c.categoryId}#${String(i + 1).padStart(2, '0')}`,
-    ),
-  );
+  let deck = decksByProfile.get(profile);
+  if (!deck) {
+    deck = categories.flatMap((c) =>
+      Array.from(
+        { length: profile.counts[c.categoryId]! },
+        (_, i) => `${c.categoryId}#${String(i + 1).padStart(2, '0')}`,
+      ),
+    );
+    decksByProfile.set(profile, deck);
+  }
+  return deck.slice();
 };
 const instances = new Set([
   ...instancesForSeats(2),
@@ -163,12 +170,26 @@ export function category(
   if (!found) throw new Error('Invalid expansion category');
   return found;
 }
+// Instance IDs are permanent. Resolve the two definition tables once, including
+// the union of IDs accepted by historical and current scoring calls.
+const printedCards = new Map(
+  [...instances].map((id) => [id, category(id.split('#')[0]!)]),
+);
+const eventCards = new Map(
+  [...instances].map((id) => [
+    id,
+    category(id.split('#')[0]!, 'events-research-v3'),
+  ]),
+);
 export function card(
   instance: string,
   profile: RulesProfile = 'research-buffer-v2',
 ): Category {
-  if (!instances.has(instance)) throw new Error('Invalid expansion card');
-  return category(instance.split('#')[0]!, profile);
+  const found = (
+    profile === 'events-research-v3' ? eventCards : printedCards
+  ).get(instance);
+  if (!found) throw new Error('Invalid expansion card');
+  return found;
 }
 export const numeric = (instance: string) => card(instance).value;
 export const abilityText: Record<Ability, string> = Object.fromEntries(

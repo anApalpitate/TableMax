@@ -1,5 +1,5 @@
 import { card, validProfileInstance, type Card } from './cards';
-import { grid, lines, matchesTask, task } from './research';
+import { grid, lines, matchesResolvedTask, task } from './research';
 import type { RulesProfile, VictoryPolicy } from './config/types';
 import {
   researchReward,
@@ -30,6 +30,10 @@ export type Score = {
   }[];
 };
 export type ResolvedCardDefinitions = Readonly<Record<string, Card>>;
+const lineMasks = lines.map((line) =>
+  line.reduce((mask, slot) => mask | (1 << slot), 0),
+);
+
 export function scoreBoard(
   board: readonly string[],
   taskIds: readonly string[] = [],
@@ -48,8 +52,8 @@ export function scoreBoard(
   const cards = board.map(
       (id) => resolvedDefinitions?.[id] ?? card(id, profile),
     ),
-    fixed = cards.map((c) => c.value),
-    copySlots = grid.slots.filter((i) => fixed[i] === null);
+    fixed = cards.map((c) => c.value ?? 0),
+    copySlots = grid.slots.filter((i) => cards[i]!.value === null);
   if (copySlots.length > 4) throw new Error('Too many expansion copies');
   const candidates: Score[] = [];
   function enumerate(index: number, choices: Record<number, number>) {
@@ -61,28 +65,49 @@ export function scoreBoard(
         enumerate(index + 1, { ...choices, [slot]: to });
       return;
     }
-    const resolve = (
-      slot: number,
-      path: number[] = [],
-    ): { value: number; path: number[] } | null => {
-      if (path.includes(slot)) return null;
-      const next = [...path, slot];
-      if (fixed[slot] !== null) return { value: fixed[slot]!, path: next };
-      return resolve(choices[slot]!, next);
-    };
-    const resolved = grid.slots.map((i) => resolve(i));
-    if (resolved.some((r) => r === null)) return;
-    const values = resolved.map((r) => r!.value),
-      matchedLines = lines.flatMap((l, i) =>
-        l.every((n) => values[n] === values[l[0]!]) ? [i] : [],
-      ),
-      zeroSlots = [...new Set(matchedLines.flatMap((i) => lines[i]!))].sort(
-        (a, b) => a - b,
-      );
-    const base = values.reduce(
-      (n, v, i) => n + (zeroSlots.includes(i) ? 0 : v),
-      0,
-    );
+    // Only copy cards need a path. Ordinary cards already have their final value.
+    const values = copySlots.length ? fixed.slice() : fixed;
+    const copies: Score['copies'] = [];
+    for (const slot of copySlots) {
+      const path = [slot];
+      let anchor = slot;
+      while (cards[anchor]!.value === null) {
+        anchor = choices[anchor]!;
+        if (path.includes(anchor)) return;
+        path.push(anchor);
+      }
+      const value = fixed[anchor]!;
+      values[slot] = value;
+      const next = choices[slot]!;
+      copies.push({
+        slot,
+        direction:
+          next === slot - 3
+            ? 'up'
+            : next === slot + 3
+              ? 'down'
+              : next < slot
+                ? 'left'
+                : 'right',
+        path,
+        value,
+      });
+    }
+    const matchedLines: number[] = [];
+    let zeroMask = 0;
+    for (let i = 0; i < lines.length; i++) {
+      const [a, b, c] = lines[i]!;
+      if (values[a!] === values[b!] && values[b!] === values[c!]) {
+        matchedLines.push(i);
+        zeroMask |= lineMasks[i]!;
+      }
+    }
+    const zeroSlots: number[] = [];
+    let base = 0;
+    for (let i = 0; i < values.length; i++) {
+      if (zeroMask & (1 << i)) zeroSlots.push(i);
+      else base += values[i]!;
+    }
     const score: Score = {
       values,
       matchedLines,
@@ -91,28 +116,15 @@ export function scoreBoard(
       research: [],
       deduction: 0,
       total: base,
-      copies: copySlots.map((slot) => ({
-        slot,
-        direction:
-          choices[slot] === slot - 3
-            ? 'up'
-            : choices[slot] === slot + 3
-              ? 'down'
-              : choices[slot]! < slot
-                ? 'left'
-                : 'right',
-        path: resolved[slot]!.path,
-        value: values[slot]!,
-      })),
+      copies,
     };
     score.research = taskIds.map((taskId) => {
-      const achieved = matchesTask(
+      const achieved = matchesResolvedTask(
         taskId,
-        board,
         score,
         preReveal,
         profile,
-        resolvedDefinitions,
+        cards,
       );
       if (profile !== 'legacy')
         return {
