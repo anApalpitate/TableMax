@@ -456,6 +456,8 @@ UNO 两套直接拟合改选收益的半精度模型已完成同一批 24 个开
 
 前 68 个训练开局的请求及结果摘要已逐一复核，保留 112 个配对标签。补采从同一训练分区的下一个开局接续，原失败开局单独留证，开发和独立归因继续使用原计划。[补采计划](../../artifacts/maintenance/bot-rise-grid-powering-20261201/powering-recovery-plan.json)
 
+补采到 144 个标签时，种子 `3652154910` 的基线已结算，随后有替换分支达到 25,000 步上限。该开局单独保留失败记录。续跑前逐一复核已完成的 86 个开局，补采从同一训练分区的下一开局开始。两个达到步数上限的开局均未进入拟合语料。[替换分支失败记录](../../artifacts/maintenance/bot-rise-grid-powering-20261201/powering-recovery-failure-87.json) · [接续计划](../../artifacts/maintenance/bot-rise-grid-powering-20261201/powering-recovery-after-87-plan.json)
+
 同一开局的燃料复演显示，第 13 至 21 轮中建了 16 城的一席只有 11 城可实际供电。第 13 轮建城起点，第三席已有燃料可供 14 城，其余三席的库存供电上界为 11 城。复演逐步核对了相同的前 573 步，从第三席的同一决策点分支。原策略在 850 步诊断上限仍未结束，规则候选用 68 电币合法再建三城，并在第 580 步触发规则自动结算，以 **14 城供电**获胜。此例用来验证供电证明和建城执行，基线保留未结算状态。[各席实际库存与供电估值](../../artifacts/maintenance/bot-rise-grid-powering-20261201/powering-stall-fuel-profile.json) · [同断点终局复演](../../artifacts/maintenance/bot-rise-grid-powering-20261201/certified-ending-replay.json)
 
 已有终局建城批次 32 的两份训练语料共 644 对分支。原动作停建且替换建城触发当轮终局的只有三对，整场胜负均持平。后续采样可先定位基线停建且本席具备库存供电优势的决策，再记录所有候选完成后三项终局排序指标。实际未结束的分支保留为未结算。[停建改建的训练样本覆盖](../../artifacts/maintenance/bot-rise-grid-powering-20261201/terminal-label-coverage.json)
