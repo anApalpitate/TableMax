@@ -454,6 +454,10 @@ UNO 两套直接拟合改选收益的半精度模型已完成同一批 24 个开
 
 另用与上述选色语料隔离的开局，从小局实际赢家及得分还原四席结算比分，拟合整场胜率。每个训练开局等权。在两折分别留出的 119、97 个开局上，比分估计的 Brier 分数为 0.150、0.143，常数预测为 0.216、0.201。把该估值差加到整场胜负持平的配对上，两折完整候选的改选数和净胜数均与仅用整场标签相同。[比分估值与开局隔离](../../artifacts/maintenance/bot-rise-uno-wild-colors-20261202/color-fit-standings.json) · [实际权重改选复算](../../artifacts/maintenance/bot-rise-uno-wild-colors-20261202/color-held-complete-standings.json)
 
+另一组训练只允许将 B 选中的数字牌换成同色、不同点数的另一张合法数字牌。两折分别有 389、430 对整场分支，共 349 个互异开局。按原搜索逐开局复演，恢复具体实体牌、UNO 声明、本人同点数余牌以及此前公开的弃牌。两折各抽查一条替换，均复现了原替换分支的整场摘要。用这些特征拟合相对 B 的回报，再以 SDK 的半精度评分和原改选门槛检验。对侧两折分别净少赢 3 对、净多赢 5 对。分别估计「是否翻转胜负」和「翻转时高点数一方是否获胜」，对应净胜为 −7、+8 对。两种方法都未形成稳定整场候选。[开局及动作分区](../../artifacts/maintenance/bot-rise-uno-number-20261202/plan.json) · [第一折分支复演](../../artifacts/maintenance/bot-rise-uno-number-20261202/first-0.json) · [第二折分支复演](../../artifacts/maintenance/bot-rise-uno-number-20261202/first-1.json) · [半精度回报评分](../../artifacts/maintenance/bot-rise-uno-number-20261202/held-history.json) · [胜负翻转分解](../../artifacts/maintenance/bot-rise-uno-number-20261202/flip-history.json)
+
+用对手配置和四席小局结算比分估计整场胜率，在两折各 180 个留出开局上，Brier 分别从 0.216、0.218 降至 0.126、0.123。对手配置只用于离线标注。仅用该估值差作为回报时，两折实际改选分别净少赢 5、2 对。下一项对照直接从两种动作各自的真实小局结算处续推，在双方共用的四组新规则与策略随机起点上重测整场胜负差，以检验标签对后续发牌的敏感性。[比分估值与实际改选](../../artifacts/maintenance/bot-rise-uno-number-20261202/lineup-value-held.json) · [共用后续发牌的复验计划](../../artifacts/maintenance/bot-rise-uno-number-20261202/common-futures-plan.json)
+
 同一排序方案亦在拉密破冰、宝可梦原版闪电鸟和电力公司建城路线的旧训练语料上交叉复算。拉密加入小局信号的排序方案净胜差为 +4、+1 对，与平方损失相同。宝可梦原版的排序方案在两折仍净少赢。电力公司只用整场标签的排序净胜差为 +1、−6 对，加入结算信号后为 0、−8 对，平方损失为 +3、−1 对。以上玩法继续按已冻结的整场批次评估。[拉密与宝可梦原版](../../artifacts/maintenance/bot-rise-policy-ranking-20261201/paired-ranking-cross-fit.json) · [电力公司建城路线](../../artifacts/maintenance/bot-rise-policy-ranking-20261201/grid-ranking-cross-fit.json)
 
 ### 纯逻辑整场模拟的速率
@@ -636,11 +640,15 @@ UNO 两套直接拟合改选收益的半精度模型已完成同一批 24 个开
 
 纯残局搜索正式首批已完成并通过独立复算。608 个独立开局、2,432 对换座中，基线 1,128 胜、增强搜索 1,945 胜，852 对转胜、35 对转负，整场胜率提高 **33.59 个百分点**，两次查看方案的 97.5% 配对区间为 **+31.33 至 +35.90**。三个对手池的净增胜数分别为 96、477、244。首批即通过，无须使用备用开局。两组均未加载学习权重。后续学习候选以这套增强搜索为对照，单独检验模型能否增加胜局。[纯搜索正式首批复算](../../artifacts/maintenance/bot-rise-rack-search-speed-20261201/formal-complete-audit.json)
 
+破冰批次 31 第一套分支拟合权重完成 24 个开发开局、96 对换座，基线与学习组均为 76 胜，模型未实际改选。另用两份训练语料的 1,412 条破冰分支，按结算后的局数、领先对手的胜场差和同胜场时的积分差估计整场胜率。在两折的 138、137 个留出开局上，Brier 分别从 0.127、0.118 降至 0.112、0.090。配对拟合加入该估值后，两折合并两份留出语料分别净多赢 2、1 对。在完整候选之间改选时，另一训练折的 38 个既有断点净少赢 1 对，改变对手续局的 26 个断点持平。另冻结 32 个按开局摘要选择的完整断点复核候选间的竞争。[批次 31 第一套开发复算](../../artifacts/maintenance/bot-rise-rack-opening-frontier-20261201/candidate-0-development.json) · [配对拟合与量化](../../artifacts/maintenance/bot-rise-rack-opening-frontier-20261201/opening-standing-value-held.json) · [完整候选与对手续局](../../artifacts/maintenance/bot-rise-rack-opening-frontier-20261201/standing-slates-held-archived.json) · [新增完整断点](../../artifacts/maintenance/bot-rise-rack-opening-frontier-20261201/standing-slate-plan.json)
+
 在已结案的两套中盘对照中，全部 4 个胜负翻转都发生在混合对手池。逐席复演并核对整场动作链，3 局只改选一次，另 1 局只保留首次改选仍由胜转负。有一局下家已破冰且只剩两张，学习布局与基线均留下 10 张自家牌。扣除本席手牌和公开桌面后，43 张未知实体牌可组成 903 种两张牌组合。按原规则逐一验证，在保持旧牌组与百搭绑定、只向桌面接牌的范围内，能直接清架的组合从 49 种增至 113 种。该计数刻画给下家留下的机会，无法据此还原下家实际暗牌。另外两个败例的相同假设计数反而下降，后续训练应结合下家是否破冰及真实手牌数。[全部翻转与首次改选复演](../../artifacts/maintenance/bot-rise-rack-midgame-20261201/midgame-flip-replay.json) · [同一未知牌集合的合法清架计数](../../artifacts/maintenance/bot-rise-rack-midgame-20261201/midgame-direct-extension-risk.json)
 
 在上述 5 个决策的 10 种布局上，按牌面合并计数与逐个实体手牌通过规则验证的数量完全相同。随后抽取 48 个新训练开局，只在下家已破冰且剩一至两张时，比较本席余牌数相差至多一张、对下家直接清架机会影响最大的布局。24 个实测分支中，0 对转胜、3 对转负、21 对持平。对其中八个基线败局的全部十个入选决策，保留原替换并补齐近似余牌数的其他布局，22 条替换轨迹全部结算，仍无转胜。这批证据支持把直接接挂机会作为防守诊断，目前不足以训练出提高整场胜率的改选规则。[计数一致性](../../artifacts/maintenance/bot-rise-rack-midgame-20261201/threat-counter-proof.json) · [完整训练样本](../../artifacts/maintenance/bot-rise-rack-midgame-20261201/threat-training-result.json) · [败局补充候选复算](../../artifacts/maintenance/bot-rise-rack-midgame-20261201/threat-slate-results.json)
 
 在 24 个原断点上再比较“立即出牌”和“保留桌面、合法摸一张”。24 处均允许摸牌，1 对转胜、1 对转负、22 对持平。摸牌转胜的局面，下家直接清架机会估计从 34.6% 降至 25.6%，本人下次行动可清架。另一局虽然也降低了下家的估计机会，最终仍由胜转负。此试验同时覆盖原基线的胜局和败局，判定时保留两种方向。[摸牌动作与整场标签](../../artifacts/maintenance/bot-rise-rack-midgame-20261201/hold-results.json)
+
+固定桌面再看本人下一次行动。对 24 个断点合计枚举 1,185 个假设摸牌结果，逐个区分可证明清架、可排除和预算内未定，分别为 **112、930、143** 个。由负转胜的局面有 26/36 张可证明清架，其余 10 张未定。由胜转负的局面 69 张全部可排除。另有两个断点在基线出牌后的桌面上已经可以用余牌清架。将两步方案合回原桌面、原手牌，以原规则重新核验，两处都能当回合合法清架。原顺序用 512 个覆盖搜索节点都未找到解，提高到 2,048 个后分别用 550、1,581 个节点找到解。真正从原断点打出后，两局小局均由负转胜，其中一局整场转胜，另一局整场胜负持平。该证据目前属于搜索诊断。[授权未知牌与逐局证明](../../artifacts/maintenance/bot-rise-rack-midgame-20261201/own-outs-summary.json) · [当回合清架合法性与整场复演](../../artifacts/maintenance/bot-rise-rack-midgame-20261201/clearance-replay.json)
 
 新破冰候选按牌组层数做有界组合搜索。每个替换仍满足 30 分规则、保留原牌桌并通过完整回合校验。三场旧局的零修正与纯搜索逐场相符，11 个决策中有 3 种剩余牌面组合是新增的。以固定桌面证明下一次可以清架的特征在这批均未判定，当前模型沿用原推理特征。改为用规则实际提交的本人下一次行动标注余牌数。六对分支中有两对整场胜负相同、本席下一次行动后的余牌数不同。只有两边都实际再次行动时才加入最多 0.10 的有界修正。批次 31 已启动两套种子训练，冻结每套 24 个开发开局及 96 个独立归因开局。[实际行动复演](../../artifacts/maintenance/bot-rise-rack-opening-frontier-20261201/opening-return-replay.json) · [冻结计划](../../artifacts/maintenance/bot-rise-rack-opening-frontier-20261201/training-plan.json)
 
