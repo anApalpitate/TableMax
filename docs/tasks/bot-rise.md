@@ -23,15 +23,15 @@
 
 ### 五个待达标玩法
 
-进度取自 **12 月 1 日 22:25（北京时间）** 的落盘快照。评估按开局块计数，每块包含全部换座。并行开局计入落盘总数，并保留连续区间。训练语料单独计数。各评估批达到原定查看点后，按冻结的源码、权重、对手和种子复算胜率。[当前落盘快照](../../artifacts/maintenance/bot-rise-uno-continuation-slates-20261201/progress-snapshot.json) · [21:46 阶段收束](../../artifacts/maintenance/bot-rise-stage-closeout-20261201-evening/stage-snapshot.json)
+进度取自 **12 月 1 日 22:53（北京时间）** 的落盘快照。评估按开局块计数，每块包含全部换座。并行开局计入落盘总数，并保留连续区间。训练语料单独计数。各评估批达到原定查看点后，按冻结的源码、权重、对手和种子复算胜率。[当前落盘快照](../../artifacts/maintenance/bot-rise-pokemon-receiving-slates-20261201/progress-snapshot-final.json) · [21:46 阶段收束](../../artifacts/maintenance/bot-rise-stage-closeout-20261201-evening/stage-snapshot.json)
 
-| 玩法                                          | 已确认的结论                                                                                                  | 接续与下一次判定                                                                   |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| [UNO](#uno拉密和电力公司的独立复验)           | 首轮 B 校准通过，排序命中 63/67，保留 70% 门槛。首轮 C 未晋级。已复演到同一改选在两种对手续局中产生相反胜负。 | 独立诊断批次 23、24 分别落盘 349/384、235/384。两种续局配对的训练断点已完成 5/24。 |
-| [拉密](#拉密的布局区分与未见牌机会)           | 纯残局搜索独立提高 **33.98 个百分点**。同批模型改选 0 次。破冰时机的初次半精度交叉验证无净收益。              | 纯搜索正式首批 442/608。破冰按公开压力分层补采，训练开局 14/32。                   |
-| [电力公司](#电力公司采购改选与资金核算)       | 修正建城范围后，批次 24 首套的 24 个开局全部结算，三次改选均合规，整场持平。                                  | 建城第二套开发 4/24。供电批次 34 首套新开发 10/24。旧保现金独立档停在 77/96。      |
-| [宝可梦原版](#宝可梦原版与扩展的小局收益归因) | 接牌专用批次 22 开发提高 **6.25 个百分点**。主动换入批次 32 的两套均止于开发。                                | 接牌独立归因 50/96，其中连续 18 块。双阶段批次 28 独立归因 88/96。                 |
-| [宝可梦扩展](#宝可梦扩展的实际策略预算复验)   | 批次 31 两套真实限时开发分别提高 **7.81、3.13 个百分点**。取牌专用批次 26 首套 **−6.25 个百分点**。           | 批次 31 首套独立归因 29/64。批次 26 第二套真实限时开发 1/16。                      |
+| 玩法                                          | 已确认的结论                                                                                                             | 接续与下一次判定                                                     |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| [UNO](#uno拉密和电力公司的独立复验)           | 首轮 B 校准通过，保留 70% 排序门槛。首轮 C 未晋级。两套续局的 24 个断点已全部核对，输出层与全参数拟合均无稳定净收益。    | 独立诊断批次 23、24 分别落盘 373/384、271/384。各按原定样本量复算。  |
+| [拉密](#拉密的布局区分与未见牌机会)           | 纯残局搜索独立提高 **33.98 个百分点**，同批模型改选 0 次。破冰按公开压力分层补采的 32 个训练开局已收齐。                 | 纯搜索正式首批 452/608。破冰分层训练的半精度留出净胜为零。           |
+| [电力公司](#电力公司采购改选与资金核算)       | 建城批次 24 的前两套开发均持平。供电批次 34 首套开发提高 **3.125 个百分点**。                                            | 建城第三套开发 3/24，供电第二套开发 1/24。各批在全部候选齐备后筛选。 |
+| [宝可梦原版](#宝可梦原版与扩展的小局收益归因) | 双阶段批次 28 的 96 个独立开局提高 **2.34 个百分点**，区间下界为 −1.04，未过线。接牌批次 22 开发提高 **6.25 个百分点**。 | 接牌独立归因 54/96，其中连续 22 块。完整选位训练开局 8/24。          |
+| [宝可梦扩展](#宝可梦扩展的实际策略预算复验)   | 批次 31 两套真实限时开发分别提高 **7.81、3.13 个百分点**。取牌专用批次 26 首套 **−6.25 个百分点**。                      | 批次 31 首套独立归因 30/64。批次 26 第二套真实限时开发 3/16。        |
 
 接续时先读完达到预定查看点的批次，再按独立归因决定是否冻结正式候选。卡在合法性、范围或结算的批次从失败开局复演，用修正后的执行范围开启新分区。四个已通过玩法的签名整包是独立待验项。
 
@@ -424,7 +424,11 @@ UNO 两套直接拟合改选收益的半精度模型已完成同一批 24 个开
 
 新增的 24 个开局已取得 62 个逐次改选标签。原 12 个开局的两折划分保持固定，各自并入对应的 12 个新开局训练。用实际半精度解码在新增的两折留出中复算，旧输出层相对原 C19 的保留收益变化为 0、−1 对，扩大训练后的输出层为 +1、−1 对。收益方向仍不一致，本批留在已记录动作的训练诊断阶段。[完整新增语料](../../artifacts/maintenance/bot-rise-uno-control-slates-20261201/continuation-credit-expansion-result.json) · [扩充训练的半精度留出复算](../../artifacts/maintenance/bot-rise-uno-control-slates-20261201/expansion-credit-held-f16.json)
 
-另取已封存的 24 个完整候选训练断点，对每个断点同时保留原对手配置和另一套续局配置。第二套仅在断点后切换混合池与强对手池，沿用共同的规则状态、牌序、随机起点和授权候选。每套续局都对参考动作和全部替换分别结算。首个归档局的原基线与两条替换逐项复现。已核对的前 5 个训练断点共 17 个替换，其中 2 个从原续局的负转胜变成另一续局的胜转负，另 1 个的胜负收益消失。全批完成后按开局和原分折检查平均收益与两边都可接受的改选，整场晋级仍用独立开局和原门槛。[冻结续局计划](../../artifacts/maintenance/bot-rise-uno-continuation-slates-20261201/plan.json) · [原对照复演](../../artifacts/maintenance/bot-rise-uno-continuation-slates-20261201/control.json) · [前五个训练断点复算](../../artifacts/maintenance/bot-rise-uno-continuation-slates-20261201/training-prefix-5.json)
+24 个完整候选训练断点均已复演两套对手配置。第二套只在断点后互换混合池和强对手池，沿用共同的规则状态、牌序、随机起点与授权候选。两套都让参考动作和全部替换走到整场结算。68 个替换中有 4 个从负转胜变为胜转负、15 个从负转胜变为持平、1 个在两套配置下均负转胜。控制断点的原基线和两条替换轨迹逐项复现。整场晋级沿用独立开局与原门槛。[冻结续局计划](../../artifacts/maintenance/bot-rise-uno-continuation-slates-20261201/plan.json) · [原对照复演](../../artifacts/maintenance/bot-rise-uno-continuation-slates-20261201/control.json) · [完整配对语料](../../artifacts/maintenance/bot-rise-uno-continuation-slates-20261201/complete.json)
+
+用原续局、两套平均和两边都可接受三种目标训练输出层，实际半精度权重在两份留出开局作出了相同改选。每折改选两次，合计只有一次在原续局转胜且另一续局持平。24 个断点中有 10 个存在至少一套续局转胜且另一套不转败的替换，三个评分器在两折合计只有 4 个断点将这类替换排为最高备选。把 0.015 改选阈值降到零的诊断也未增加改选，后续优先检查排序。[完整输出层留出复算](../../artifacts/maintenance/bot-rise-uno-continuation-slates-20261201/continuation-held-f16-24.json) · [排序与改选阈值诊断](../../artifacts/maintenance/bot-rise-uno-continuation-slates-20261201/continuation-margin-diagnostic.json)
+
+同一批数据另比较全参数拟合，保持网络尺寸、半精度解码及部署阈值。一折三种目标均持平。另一折采用原续局、两套平均和两边都可接受的目标时，分别改选 3、4、4 次，原续局和替换续局的净胜差均为 −1 对。本批保留为训练诊断，未冻结整场候选。[全参数评分留出复算](../../artifacts/maintenance/bot-rise-uno-continuation-slates-20261201/continuation-held-f16-24-full.json)
 
 同一排序方案亦在拉密破冰、宝可梦原版闪电鸟和电力公司建城路线的旧训练语料上交叉复算。拉密加入小局信号的排序方案净胜差为 +4、+1 对，与平方损失相同。宝可梦原版的排序方案在两折仍净少赢。电力公司只用整场标签的排序净胜差为 +1、−6 对，加入结算信号后为 0、−8 对，平方损失为 +3、−1 对。以上玩法继续按已冻结的整场批次评估。[拉密与宝可梦原版](../../artifacts/maintenance/bot-rise-policy-ranking-20261201/paired-ranking-cross-fit.json) · [电力公司建城路线](../../artifacts/maintenance/bot-rise-policy-ranking-20261201/grid-ranking-cross-fit.json)
 
@@ -482,6 +486,8 @@ UNO 两套直接拟合改选收益的半精度模型已完成同一批 24 个开
 
 首个种子的两套预计算候选均在种子 `682172919` 的第二席达到 25,000 步上限，保留未结算记录。用原权重在全桌共用合法终局规则的条件下，两套候选均在 569 步结算，只在第 9、10 轮各改选一次供电。四席基线完全复现旧动作轨迹，零修正与新基线相同，两套候选的全部换座均结算。供电批次 34 沿用这两套冻结权重和 0.025 改选阈值，冻结 24 个新开发开局与 96 个独立归因开局。其余训练批次保留各自的规则、种子和结果。[原计划预计算结果](../../artifacts/maintenance/bot-rise-grid-powering-20261201/first-seed-development-precompute-result.json) · [四席完整复演](../../artifacts/maintenance/bot-rise-grid-powering-terminal-20261201/replay-audit.json) · [新开发计划与权重摘要](../../artifacts/maintenance/bot-rise-grid-powering-terminal-20261201/launch-v2.json)
 
+供电批次 34 的首套已完成 24 个新开发开局、96 对换座。基线赢 20 对，候选赢 23 对，提高 **3.125 个百分点**，达到开发点估计门槛，95% 配对区间 **−3.125 至 +9.375**。候选改选 65 次，均在供电阶段且每轮最多一次。零修正逐场复现基线。第二套开发齐备后由原评估入口筛选，获选权重须再通过独立归因。[首套供电完整开发审计](../../artifacts/maintenance/bot-rise-grid-powering-terminal-20261201/development-first-complete-audit.json)
+
 共享训练入口已接入可选终局规则。两个已记录的停滞开局从相同前缀分别在第 580 步和第 609 步合法结束，获胜席的实际供电为 14 城和 15 城。常规对照的 554 步动作轨迹也逐步一致。新开的首笔燃料批次 21 把该规则用作所有席位、各对照组的共同条件。首个种子的模仿阶段用 20 个开局、236 个决策完成，接续训练使用 24 个开发开局和 96 个独立归因开局。早期保现金与供电训练的批次各自对应冻结源码。[训练入口](../../tools/analysis/README.md#绝悟整场强化学习) · [真实执行入口复验](../../artifacts/maintenance/bot-rise-grid-shared-terminal-20261201/registered-worker-replay.json) · [新增批次启动清单](../../artifacts/maintenance/bot-rise-grid-shared-terminal-20261201/fuel-training-launch.json)
 
 同一开局的燃料复演显示，第 13 至 21 轮中建了 16 城的一席只有 11 城可实际供电。第 13 轮建城起点，第三席已有燃料可供 14 城，其余三席的库存供电上界为 11 城。复演逐步核对了相同的前 573 步，从第三席的同一决策点分支。原策略在 850 步诊断上限仍未结束，规则候选用 68 电币合法再建三城，并在第 580 步触发规则自动结算，以 **14 城供电**获胜。此例用来验证供电证明和建城执行，基线保留未结算状态。[各席实际库存与供电估值](../../artifacts/maintenance/bot-rise-grid-powering-20261201/powering-stall-fuel-profile.json) · [同断点终局复演](../../artifacts/maintenance/bot-rise-grid-powering-20261201/certified-ending-replay.json)
@@ -528,6 +534,8 @@ UNO 两套直接拟合改选收益的半精度模型已完成同一批 24 个开
 
 新建城批次 24 的首套候选已完成 24 个开发开局、96 对换座。基线与候选各赢 25 对，净增益为零，三次建城改选都符合每轮一次限制。零修正逐场复现基线。其余三套仍使用共同的开发开局，由原评估入口在全部齐备后筛选。[首套完整开发审计](../../artifacts/maintenance/bot-rise-grid-construction-round-guard-20261201/first-complete-development-audit.json)
 
+同一训练种子继续 PPO 后的第二套候选也完成相同的 24 个开局、96 对换座，基线和候选仍各赢 25 对，三次建城改选均满足每轮一次约束。全部零修正逐场复现基线。另一个训练种子的两套权重仍待完成开发。[第二套完整开发审计](../../artifacts/maintenance/bot-rise-grid-construction-round-guard-20261201/development-audit-1.json)
+
 ### 拉密的布局区分与未见牌机会
 
 破冰批次 29 的四套权重各完成 16 个开发开局、64 对换座，胜率全部持平。256 对零修正逐场与参考一致，非零权重共改变一条动作链。复算另一训练种子的分支时，两套 PPO 在 0.012 门槛下合计只改选一次。调至零后分别改选 169 对和 153 对，两者均净多赢 6 个单步分支。批次 32 因此保留已保存的两套 PPO 权重，只在已限定的合法破冰布局比较中使用零门槛，整场通过条件沿用原标准。正常训练入口在两场旧局中复现六个原对照，并核对新增零阈值对照的允许改选阶段。已按新分区启动开发 24 个开局、独立归因 96 个开局。[旧开发结果与阈值诊断](../../artifacts/maintenance/bot-rise-rl-rack-opening-20261130/opening-development-audit.json) · [实际策略复演](../../artifacts/maintenance/bot-rise-rack-opening-zero-margin-20261201/scope-replay.json) · [冻结计划](../../artifacts/maintenance/bot-rise-rack-opening-zero-margin-20261201/evaluation-plan.json)
@@ -559,6 +567,8 @@ UNO 两套直接拟合改选收益的半精度模型已完成同一批 24 个开
 16 个开局的 32 对标签已逐开局复核。延后破冰的分支有 3 对由负转胜、1 对由胜转负、28 对整场持平。在这 28 对中，小局胜负有 12 对改善、15 对退步、1 对持平。隔离执行器用特制评分器复演了一个旧开局，零修正与原残局搜索逐步一致，并验证每位玩家每小局最多延后一次。语料和执行范围已核对，拟合效果与整场收益待独立评估。[完整语料复算](../../artifacts/maintenance/bot-rise-rack-opening-slates-20261201/opening-decision-complete-audit.json) · [执行范围复演](../../artifacts/maintenance/bot-rise-rack-opening-slates-20261201/opening-decision-policy-control.json)
 
 仅用整场胜负的模型与给持平分支加入小局辅助信号的模型，在另一训练折均表现为一折全改选且净少赢 1 对，另一折零改选。两种目标均止于留出诊断。下一批采样保留实际合法破冰与摸牌对照，按公开牌池剩余不超过 30 张，或已有对手破冰且最少手牌数不超过 10 张来划分高压场景。高压和其余局面各保留至多两对，32 个新训练开局按三类对手池和座位配平，排除纯搜索正式开局和已用训练开局。从旧开局复演确认基线动作及重叠分支一致后，已开始新增采样。[两折半精度结果](../../artifacts/maintenance/bot-rise-rack-opening-slates-20261201/opening-decision-held-f16.json) · [分层训练计划](../../artifacts/maintenance/bot-rise-rack-opening-pressure-20261201/plan.json) · [旧局重叠复演](../../artifacts/maintenance/bot-rise-rack-opening-pressure-20261201/overlap.json)
+
+分层补采的 32 个开局取得 97 个配对，按完整开局隔离为 49、48 对。合并先前语料拟合后，实际半精度排序器在新留出中的其中一折改选 42 对，转胜和转败各 1 对，另一折零改选。加重转败样本、对持平倾向保留基线的两种拟合在两折均未改选。新权重止于训练留出，纯搜索的正式对照沿用原计划。[完整分层语料](../../artifacts/maintenance/bot-rise-rack-opening-pressure-20261201/collection-result.json) · [半精度留出结果](../../artifacts/maintenance/bot-rise-rack-opening-pressure-20261201/pressure-held-f16.json)
 
 新破冰候选按牌组层数做有界组合搜索。每个替换仍满足 30 分规则、保留原牌桌并通过完整回合校验。三场旧局的零修正与纯搜索逐场相符，11 个决策中有 3 种剩余牌面组合是新增的。以固定桌面证明下一次可以清架的特征在这批均未判定，当前模型沿用原推理特征。改为用规则实际提交的本人下一次行动标注余牌数。六对分支中有两对整场胜负相同、本席下一次行动后的余牌数不同。只有两边都实际再次行动时才加入最多 0.10 的有界修正。批次 31 已启动两套种子训练，冻结每套 24 个开发开局及 96 个独立归因开局。[实际行动复演](../../artifacts/maintenance/bot-rise-rack-opening-frontier-20261201/opening-return-replay.json) · [冻结计划](../../artifacts/maintenance/bot-rise-rack-opening-frontier-20261201/training-plan.json)
 
@@ -618,6 +628,10 @@ UNO 两套直接拟合改选收益的半精度模型已完成同一批 24 个开
 
 接牌专用批次 22 的开发对照已完成。24 个开局、96 对换座中，基线赢 25 对、候选赢 31 对，提升 **6.25 个百分点**，95% 配对区间 **+1.04 至 +12.50**。弱、混合、强对手池分别净多赢 1、3、2 对。候选改变了 52 对动作轨迹，共 75 次实际接牌改选。零修正逐席复现基线，所有改选均在接牌阶段。该候选通过开发筛选，下一次强度判断仍用原定 96 个独立归因开局。[完整开发复算](../../artifacts/maintenance/bot-rise-pokemon-zapdos-phase-ablation-20261201/receiving-complete-development-audit.json)
 
+另用双阶段批次的封存训练轨迹单独拟合接牌。只比较搜索估值差至多 32 分的合法替换，两折分别得到 193、204 对，以冻结模仿权重和实际半精度解码复核。仅整场标签的两份留出净胜差为 0、−8 对。加小局辅助信号后为 0、−7 对，加强保留参考动作后为 −1、+1 对。现有接牌归因批保留原权重。[接牌拟合及开局隔离](../../artifacts/maintenance/bot-rise-pokemon-zapdos-phase-ablation-20261201/receiving-dedicated-fits.json) · [实际半精度留出复算](../../artifacts/maintenance/bot-rise-pokemon-zapdos-phase-ablation-20261201/receiving-dedicated-held-f16.json)
+
+完整选位训练固定 24 个封存接牌断点，按两份语料、对手池和已标注的胜负差分组，排除已登记的开发和独立归因开局。首两个断点各有 6 个合法选位，基线及旧替换的特征、整场胜负和小局结算均精确复现。一处的五个替换中四个转胜，另一处的五个替换都转负。全批训练用于检验候选排序与保留参考动作的判定。[完整选位训练计划](../../artifacts/maintenance/bot-rise-pokemon-receiving-slates-20261201/plan.json) · [首两组复演审计](../../artifacts/maintenance/bot-rise-pokemon-receiving-slates-20261201/first-two-audit.json)
+
 归因计划末尾的 16 个开局采用相同评估源码、权重、对手和换座并行计算。另用并行入口复演一个已完成的开发开局，四席三个对照组的完整收据均逐字段复现。首个完成的归因开局块（索引 80）通过身份核对，已写入登记目录的对应位置。正式归因仍在原定 96 个开局齐备后统一复算。[归因并行计算计划](../../artifacts/maintenance/bot-rise-pokemon-zapdos-phase-ablation-20261201/receiving-attribution-tail-plan.json) · [已归档开局复演](../../artifacts/maintenance/bot-rise-pokemon-zapdos-phase-ablation-20261201/receiving-attribution-tail-overlap.json) · [归因收据导入](../../artifacts/maintenance/bot-rise-pokemon-zapdos-phase-ablation-20261201/receiving-attribution-tail-published.json)
 
 用两个 Worker 并行处理不同席位后，同一个已归档开局仍逐字段复现四席三个对照组。该入口处理原归因分区的索引 64–79，首个开局块已按原身份写入登记目录。原入口从索引 0 记录，末尾入口从索引 80 记录。每个开局块内的开局、座位、权重和对手保持原样。归因仍在全部 96 个开局块齐备后判定。[双 Worker 冻结计划](../../artifacts/maintenance/bot-rise-pokemon-zapdos-phase-ablation-20261201/receiving-attribution-middle-plan.json) · [实际复验](../../artifacts/maintenance/bot-rise-pokemon-zapdos-phase-ablation-20261201/receiving-attribution-middle-overlap.json)
@@ -627,6 +641,8 @@ UNO 两套直接拟合改选收益的半精度模型已完成同一批 24 个开
 闪电鸟训练用实际半精度评分器交叉复核另一种子的单动作分支。两套分支拟合权重在接牌选位均净减少胜局，分别少 2 对和 1 对。主动换入的对应净差各为 −1 和 +1。继续 PPO 后两折的胜负翻转数相同。当前四套完整策略继续使用原冻结开发对照。[按阶段交叉复算](../../artifacts/maintenance/bot-rise-pokemon-ability-20261201/cross-phase-training.json)
 
 闪电鸟批次 28 的四套权重已各完成 24 个开局、96 对换座。四套的基线均为 32 胜，候选分别为 33、36、33、33 胜。第二套增益 **+4.17 个百分点**，95% 配对区间为 **−5.21 至 +13.54**，达到开发筛选线。384 对零修正复现基线动作与胜负。第二套包含 18 次主动换入改选及 66 次接牌选位改选，只有这两类决策发生学习改选。该批按原计划使用另行冻结的 96 个独立开局验证归因。[完整开发对照与复算](../../artifacts/maintenance/bot-rise-pokemon-ability-20261201/complete-development-audit.json)
+
+双阶段批次 28 完成全部 96 个独立归因开局、384 对换座。基线赢 112 对，候选赢 121 对，提高 **2.34 个百分点**，95% 配对区间 **−1.04 至 +5.73**。由负转胜 38 对、由胜转负 29 对。零修正逐场复现基线，实际改选 298 次接牌和 44 次主动换入。区间下界未大于零，按原计划结案，正式开局数为零。接牌专用候选继续原独立批次。[完整独立归因审计](../../artifacts/maintenance/bot-rise-pokemon-ability-20261201/independent-audit.json)
 
 原版近分候选批次 26 完成 24 个新开发开局和 96 对换座，候选比绑定基线多赢 3 对，95% 配对区间为 **−2.08 至 +8.33 个百分点**。零修正组逐场复现基线。候选共改选 30 次普通放牌、1 次普通取牌，开发增益和学习归因点估计均为 **+3.125 个百分点**。按原计划进入 96 个独立归因开局，正式资格待该批结果。[开发对照复算](../../artifacts/maintenance/bot-rise-pokemon-search-share-20261201/early-candidate-dev-summary.json)
 
