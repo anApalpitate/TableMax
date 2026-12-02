@@ -3,6 +3,8 @@ import { RULES_VERSION } from '../data/catalog';
 import { inspectTurn } from '../shared/turn';
 import type { Action, RummikubView } from '../types';
 import { planTurn } from './planner';
+import { decodeRackModel, validateRackModel } from './branch-model';
+import { rankedRackDecision } from './ranked-endgame';
 
 export { planTurn } from './planner';
 export { SEARCH_LIMITS } from './budget';
@@ -10,7 +12,7 @@ export { TABLE_PRESSURE_LIMITS } from './mischief';
 
 export const bot: BotStrategy = {
   id: 'rummikub-local',
-  version: '1.1.2',
+  version: '1.2.0',
   gameId: 'rummikub',
   rulesVersion: RULES_VERSION,
   difficulties: ['default', 'doubao', 'juewu', 'mischief'],
@@ -18,7 +20,22 @@ export const bot: BotStrategy = {
     if (input !== null) throw new Error('拉密策略记忆无效。');
     return null;
   },
-  decide: decideRackAction,
+  model: {
+    difficulties: ['juewu'],
+    supportsMatch: (count, setup) =>
+      count === 4 &&
+      (setup === undefined ||
+        (setup !== null &&
+          typeof setup === 'object' &&
+          !Array.isArray(setup) &&
+          setup.roundCount === 1)),
+    validate: validateRackModel,
+  },
+  async decide(input) {
+    if (input.model === undefined) return decideRackAction(input);
+    bot.validateMemory(input.memory);
+    return rankedRackDecision(input, decodeRackModel(input.model));
+  },
 };
 
 export async function decideRackAction(

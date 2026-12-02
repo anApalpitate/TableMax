@@ -2,13 +2,17 @@ import { getTile } from '../data/catalog';
 import { COLORS, type Meld, type Placement } from '../types';
 import { createCoverCheck } from './cover-feasibility';
 
-type Pattern = {
+export type MeldPattern = {
   kind: Meld['kind'];
   natural: number[];
   joker: number[];
   points: number;
 };
 export type SearchOptions = {
+  scoreBranches?: (
+    choices: readonly MeldPattern[],
+    available: readonly number[],
+  ) => ReadonlyMap<MeldPattern, number>;
   minOptional?: number;
   minPoints?: number;
   maxNodes?: number;
@@ -46,7 +50,7 @@ export function searchSets(
   for (const id of availableIds) available[indexOf(id)]!++;
   for (const id of requiredIds) required[indexOf(id)]!++;
   const jokerLimit = available[52]!;
-  const patterns: Pattern[] = [];
+  const patterns: MeldPattern[] = [];
   const addPattern = (kind: Meld['kind'], faces: number[]) => {
     const natural: number[] = [],
       joker: number[] = [];
@@ -99,17 +103,17 @@ export function searchSets(
       b.natural.length + b.joker.length - (a.natural.length + a.joker.length) ||
       b.points - a.points,
   );
-  const byFace: Pattern[][] = Array.from({ length: 53 }, () => []);
+  const byFace: MeldPattern[][] = Array.from({ length: 53 }, () => []);
   for (const p of patterns) {
     for (const f of p.natural) byFace[f]!.push(p);
     if (p.joker.length) byFace[52]!.push(p);
   }
-  const fits = (p: Pattern) => {
+  const fits = (p: MeldPattern) => {
     if (available[52]! < p.joker.length) return false;
     for (const f of p.natural) if (available[f]! <= 0) return false;
     return true;
   };
-  const selected: Pattern[] = [];
+  const selected: MeldPattern[] = [];
   const requiredSet = new Set(requiredIds);
   const memo = new Set<string>();
   const rememberImpossible = (key: string) => {
@@ -200,12 +204,12 @@ export function searchSets(
       !mayCover(required, available, optional < (options.minOptional ?? 0))
     )
       return false;
-    let choices: Pattern[] = [];
+    let choices: MeldPattern[] = [];
     if (requiredCount) {
       let smallest = Number.POSITIVE_INFINITY;
       for (let f = 0; f < 53; f++) {
         if (!required[f]) continue;
-        const candidates: Pattern[] = [];
+        const candidates: MeldPattern[] = [];
         for (const pattern of byFace[f]!) {
           if (!fits(pattern)) continue;
           candidates.push(pattern);
@@ -231,6 +235,12 @@ export function searchSets(
         Math.max(0, b.joker.length - required[52]!);
       return optionalB - optionalA || b.points - a.points;
     });
+    if (options.scoreBranches && choices.length > 1) {
+      const scores = options.scoreBranches(choices, available);
+      if (choices.some((p) => !Number.isFinite(scores.get(p))))
+        throw Error('Incomplete branch scores');
+      choices.sort((a, b) => scores.get(b)! - scores.get(a)!);
+    }
     for (const p of choices) {
       const consumedRequired: number[] = [];
       let extra = 0;

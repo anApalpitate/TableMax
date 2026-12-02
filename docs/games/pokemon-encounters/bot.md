@@ -1,8 +1,8 @@
 # 宝可梦奇遇人机逐决策规格
 
-本页首先维护当前扩展配置，下方原版规格及按日期记载的扩展测量保留各自源码边界。扩展策略采用独立入口 [expansion/bot/index.ts](../../../games/pokemon-encounters/expansion/bot/index.ts)、[记忆](../../../games/pokemon-encounters/expansion/bot/memory.ts)和[评估](../../../games/pokemon-encounters/expansion/bot/strategy.ts)；当前应用为 v1.0.6，本地四位构建与实际验收见[验收入口](../../reference/acceptance.md#当前源码与本地交付)。规则和策略身份仍按各玩法的精确发行恢复，历史结果不作为新配置的强度或同包证明。
+本页首先维护当前扩展配置，下方原版规格及按日期记载的扩展测量保留各自源码边界。扩展策略采用独立入口 [expansion/bot/index.ts](../../../games/pokemon-encounters/expansion/bot/index.ts)、[记忆](../../../games/pokemon-encounters/expansion/bot/memory.ts)和[评估](../../../games/pokemon-encounters/expansion/bot/strategy.ts)；当前安装器版本、四位构建与实际验收见[验收入口](../../reference/acceptance.md#当前源码与本地交付)。规则和策略身份仍按各玩法的精确发行恢复，历史结果不作为新配置的强度或同包证明。
 
-原版六格与扩展版九格分别冻结候选、权重和评估开局。两个玩法均已接入整场训练，学习模型仍待通过正式强度验收。扩展版的候选晋级按实际限时生产策略复验。[原版与扩展的收益归因](../../tasks/bot-rise.md#宝可梦原版与扩展的小局收益归因) · [扩展版实际限时复验](../../tasks/bot-rise.md#宝可梦扩展的实际策略预算复验)
+原版六格与扩展版九格分别冻结候选、权重和评估开局。两个玩法均已接入整场训练，学习模型仍待通过正式强度验收。原版已验证四席比分能改善整场概率预测，取牌改选的收益另验。扩展版按实际限时策略复验。[原版梦幻取牌与比分估值](../../tasks/bot-rise.md#宝可梦原版的查看暗牌与赛点决策) · [扩展版整场策略选择](../../tasks/bot-rise.md#宝可梦扩展的整场策略选择) · [原版与扩展的收益归因](../../tasks/bot-rise.md#宝可梦原版与扩展的小局收益归因) · [扩展版实际限时复验](../../tasks/bot-rise.md#宝可梦扩展的实际策略预算复验)
 
 ## 事件与17项研究策略（2026-10-12）
 
