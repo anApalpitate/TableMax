@@ -26,14 +26,14 @@
 
 ### 待达标玩法
 
-截至 **2026-12-02 21:22（北京时间）**，四个玩法待通过正式强度。同一发牌种子的全部换座共同构成一个统计块。[21:22 回执及校验摘要](../../artifacts/maintenance/bot-rise-stage-closeout-20261202/resumed-pairs-20261202-212245.json)
+截至 **2026-12-02 21:58（北京时间）**，四个玩法待通过正式强度。同一发牌种子的全部换座共同构成一个统计块。[21:58 回执及校验摘要](../../artifacts/maintenance/bot-rise-stage-closeout-20261202/resumed-pairs-20261202-215808.json)
 
-| 玩法                                          | 已核实的结果                                                                                                                 | 接续位置                                                                                    |
-| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| [UNO](#uno-的记忆恢复与独立归因)              | 后段 +2 在相同未知牌下改用实际对手档位，有 19 个断点的模拟收益方向反转。加入这些标签的模型在两个留出折多赢 2 场、少赢 1 场。 | 后段 199 个候选的评分仍低于 B。训练用 B 排序近似已采集 79/112 个开局，正式对照沿用实际 B。  |
-| [电力公司](#电力公司的选址与开拍)             | 32 个新开局中，原策略和固定预留 8 电币各赢 35 对，预留 16 和 24 各赢 25 对。学习现金额度也未超过原策略。                     | 中盘拍卖的 48 个训练开局已结算，学习两折分别多赢 1 场、少赢 3 场，未晋级。                  |
-| [宝可梦原版](#宝可梦原版的查看暗牌与赛点决策) | 64 个赛点普通取牌开局已结算，54 个有候选。改选有 11 次改变整场胜负，仅 1 次转胜，两折的训练均未增加胜局。                    | 卡比兽可选换位用 32 个共有假设比较合法动作，再按实际规则打完各分支，完成 48/64 个训练开局。 |
-| [宝可梦扩展](#宝可梦扩展的整场策略选择)       | 从第二小局开始的普通取牌，分折模型比原策略多赢 1 对。                                                                        | 模型已冻结，用未参与拟合的另外 12 个开局补算真实限时分支，完成 5 个完整开局。               |
+| 玩法                                          | 已核实的结果                                                                                                      | 接续位置                                                                           |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| [UNO](#uno-的记忆恢复与独立归因)              | 手牌结构增强了离线 B 近似。由其续局标签选出的后段 +2 权重，在 32 个新开发开局与 B、固定规则同为 81 胜。           | 近期公开行动可以改善对手档位预测，所得续局标签仍未提供稳定胜局收益。该候选未晋级。 |
+| [电力公司](#电力公司的选址与开拍)             | 参拍扩至 160 个训练开局，公开交易特征未带来稳定整场增益。                                                         | 改测中盘同价建城怎样影响对手的实际扩建，在 64 个训练开局完成 24 个。               |
+| [宝可梦原版](#宝可梦原版的查看暗牌与赛点决策) | 卡比兽换位的两种比分估值权重在两折均持平。火箭队皮卡丘同位补牌在两个留出折分别多赢 1 场、持平，尚未达到独立强度。 | 火箭队皮卡丘补牌另采 128 个训练开局，已完成 79 个。                                |
+| [宝可梦扩展](#宝可梦扩展的整场策略选择)       | 第二小局起的取牌评分在 12 个此前未参与拟合的开局中赢 29/48，基线和固定评分各赢 27 对。                            | 已复演两场真实限时转胜，新开发对照完成 2/24 个开局。                               |
 
 独立归因要求 95% 配对区间下界严格大于零。正式首批和条件扩样均要求整场胜率至少提高 3 个百分点且 97.5% 配对区间下界严格大于零。五套已过线权重共用一项签名整包待验。[验收口径](../reference/bot-training.md#冻结与判定) · [签名交付待验](#签名交付待验)
 
@@ -72,6 +72,10 @@
 为后续模型接入另做了隔离验证：候选只依赖游戏与 SDK，把分支排序权重显式传给唯一一份配组求解器。与原隔离实现相比，编译后的候选代码由 73,162 字节降为 63,445 字节，权重仍为 118 字节。三个开发席位的原策略与学习组共六场复现整条动作链和胜负；真实 Worker 的六次冷启动也均与预期动作相同，耗时 269–353 毫秒。这项隔离复演之后，正式强度与源码登记恢复已通过，签名整包待验。[正式验收](#拉密学习排序正式验收) · [依赖与字节数](../../artifacts/maintenance/bot-rise-rack-midgame-20261201/portable-game-bundle.json) · [六场整局复演](../../artifacts/maintenance/bot-rise-rack-midgame-20261201/portable-game-matches.json) · [Worker 冷启动](../../artifacts/maintenance/bot-rise-rack-midgame-20261201/portable-game-worker.json)
 
 ### UNO 的记忆恢复与独立归因
+
+**B 排序近似的强度复验。** 112 个归档训练开局采得 2,012 个合法选择组、5,802 个动作。新增手牌结构后，十二单元半精度近似的首选一致率由 47.5% 升至 50.0%，距 B 首选 1 个百分点以内的比例由 90.2% 升至 91.4%。SDK 解码逐项复现。只有离线续局使用近似，正式对照保留 B。由近似生成的后段罚牌标签在两折各多赢 1 场，权重在两场真实整局复现转胜。32 个新开发开局中，学习、原 B 和固定规则均为 81 胜。混合池多赢 2 对、强池少赢 2 对，未晋级。[近似排序复算](../../artifacts/maintenance/bot-rise-uno-number-20261202/late-teacher-structure-sdk.json) · [续局标签留出](../../artifacts/maintenance/bot-rise-uno-number-20261202/late-draw-two-approx-held.json) · [真实新开局](../../artifacts/maintenance/bot-rise-uno-number-20261202/draw-two-approx-development-result.json)
+
+根据补牌、罚牌和公开出牌频次预测档位，两折分别从只用先验的 54/126、61/135 提高到 65/126、85/135。实际档位只用于离线监督。将预测结果直接加入动作评分，两折整场均持平；用它抽样对手续局，再和真实胜负混合拟合，两折为 +2、−2。公开行为预测的提升尚未变成稳定的整场收益。[档位预测及实际胜负](../../artifacts/maintenance/bot-rise-uno-number-20261202/late-draw-two-public-tendencies-held.json) · [由公开行为抽样的对手续局](../../artifacts/maintenance/bot-rise-uno-number-20261202/late-draw-two-public-lineup-held.json)
 
 后段多牌型比较已收齐 112 个开局，111 个出现合格决策，共 199 个替换动作。41 个局面中候选会改变整场胜负，18 个存在胜过原动作的替换。配对拟合在两个留出折各少赢 3、4 场，直接优化回报各少赢 1、3 场。为扩大后续学习语料，按开局从真实 B 对局采集授权局面、完整候选和评分，用于验证便宜的模拟续局近似。正式对照继续使用原有 B 与预算。[完整候选留出结果](../../artifacts/maintenance/bot-rise-uno-number-20261202/uno-late-alternatives-held.json) · [训练用排序近似采样](../../artifacts/maintenance/bot-rise-uno-number-20261202/late-teacher-slates-plan.json)
 
@@ -113,6 +117,8 @@
 
 ### 电力公司的选址与开拍
 
+参与或退出拍卖新增近期公开交易汇总后，在原 48 个开局留出折的净胜由 +1、−3 变为 +1、−1。扩大到 160 个与首批隔离的训练开局，404 个候选全部结算。三套模型两折均退步。下一批只比较中盘合法的近价建城，按公开路线分别提名本席便宜扩张和限制后续对手扩张的候选，后续购料、建城及供电仍按原策略结算。[原批交易特征对照](../../artifacts/maintenance/bot-rise-grid-first-city-20261202/invest-public-flow-held.json) · [扩样留出](../../artifacts/maintenance/bot-rise-grid-first-city-20261202/invest-or-pass-wide-held.json) · [同价建城方案](../../artifacts/maintenance/bot-rise-grid-first-city-20261202/build-contest-plan.json)
+
 中盘 48 个整轮参拍或退出断点已结算，共 77 个替换。13 个断点存在相对原策略的获胜替换，其中仅 2 场因整轮退出而转胜、4 场转负。配对拟合在两个留出折相对原策略分别多赢 1 场、少赢 3 场，加入终局供电及现金顺位后为 +1、−4 胜，止于训练。[整轮参拍的配对回报与留出结果](../../artifacts/maintenance/bot-rise-grid-first-city-20261202/invest-or-pass-held.json)
 
 **中盘固定现金预留未通过新开局开发。** 32 个新开局、128 对换座，原策略和预留 8 电币各赢 35 对，预留 16 和 24 电币各赢 25 对。固定 16 相对原策略低 **7.81 个百分点**，95% 配对区间为 −16.41 至 +0.78。原训练批模型迁移到新批落后 8 至 10 胜；两批合训后按开局留出，最好的两种拟合均沿用原策略，未取得学习增量。下一批改为比较中盘整轮退出拍卖、原决策及不同底价提名，在其他行为冻结时复演实际购买、现金与整场胜负。[新开局强度复算](../../artifacts/maintenance/bot-rise-grid-first-city-20261202/cash-reserve16-development-result.json) · [跨批迁移](../../artifacts/maintenance/bot-rise-grid-first-city-20261202/cash-reserve-transfer-held.json) · [整轮退出与提名采样](../../artifacts/maintenance/bot-rise-grid-first-city-20261202/invest-or-pass-plan.json)
@@ -151,6 +157,8 @@
 
 ### 宝可梦原版的查看暗牌与赛点决策
 
+卡比兽换位完成 64 个开局、138 个合法替换。44 个有能力决策，其中 4 个存在胜过原动作的替换。只用整场胜负拟合在两折少赢 1 场、持平；两种加入比分估值的权重均为持平。火箭队皮卡丘同位补牌在另 64 个训练开局产出 140 个替换，共有 28 个断点、7 个存在能转胜的改选。以整场比分估值作标签，两折多赢 1 场、持平。已另分配 128 个训练开局扩大对多席原子补牌的候选覆盖。[卡比兽换位复算](../../artifacts/maintenance/bot-rise-pokemon-two-dark-20261202/original-snorlax-held.json) · [同位补牌首批](../../artifacts/maintenance/bot-rise-pokemon-two-dark-20261202/original-rocket-held.json) · [128 个新训练开局](../../artifacts/maintenance/bot-rise-pokemon-two-dark-20261202/original-rocket-wide-plan.json)
+
 赛点普通取牌的 64 个训练开局全部结算。54 个可比断点中，替换使整场 1 场转胜、10 场转负。用整场回报或整场混合比分估值训练，两折均与原策略持平，未晋级。卡比兽换位另比较原动作、不发动、原分最高的合法排布，以及 32 个共同未知牌假设下估值最高的排布。每个入选动作保留实际小局赢家组合与整场胜负。[普通取牌复算](../../artifacts/maintenance/bot-rise-pokemon-two-dark-20261202/original-match-point-draw-held.json) · [卡比兽换位采样](../../artifacts/maintenance/bot-rise-pokemon-two-dark-20261202/original-snorlax-plan.json)
 
 梦幻换入的新开发 24 个开局、96 对换座已结算。原策略、固定估值和学习权重分别赢 31、30、29 对。学习相对原策略为 **−2.08 个百分点**，95% 配对区间 −8.33 至 +3.13，未晋级。后续固定有对手已赢两小局时本席第一次合格普通取牌，逐局复现原动作和另一取牌来源，留存实际小局赢家和整场结果。[新开局验收](../../artifacts/maintenance/bot-rise-pokemon-two-dark-20261202/mew-credit-development-summary.json) · [赛点普通取牌训练语料](../../artifacts/maintenance/bot-rise-pokemon-two-dark-20261202/original-match-point-draw-plan.json)
@@ -172,6 +180,8 @@
 查看信息的整批对照现已完成。在 35 个有合格目标的开局中，对 101 个选格各执行两次真实续局，唯一干预为本席能否记住刚看见的牌。记忆使 80 对的后续动作改变、28 对的小局赢家状态改变；整场 11 对转胜、15 对转负。同一开局内的多个选格只用于动作归因。用信息收益或整场回报训练后，两个留出折仍分别净少赢 2、1 对。赛点小局的 64 个开局也已结算：7 个存在比原策略好的完整小局选项，14 个存在更差的选项；直接学习整局选项在两折分别净少赢 2、4 场。后续改为在真实分歧时分别决定是否继续选项，另采样梦幻取牌到强制换入的两步链；第二步只在所得牌已经揭示后选位。[记忆因果对照](../../artifacts/maintenance/bot-rise-pokemon-two-dark-20261202/peek-memory-held.json) · [赛点选项留出结果](../../artifacts/maintenance/bot-rise-pokemon-two-dark-20261202/match-point-option-held.json) · [真实分歧的完整树](../../artifacts/maintenance/bot-rise-pokemon-two-dark-20261202/tempo-tree-plan.json) · [梦幻两步链采样](../../artifacts/maintenance/bot-rise-pokemon-two-dark-20261202/mew-target-plan.json)
 
 ### 宝可梦扩展的整场策略选择
+
+未参与拟合的追加 12 个开局已完成，冻结取牌评分在 48 对真实限时续局中赢 29 对，原策略和固定估值各赢 27 对。11 次改选带来 2 对转胜、零转负。该成绩只用于挑选下一批候选。两条完整转胜轨迹已按记录时钟逐一复现，另冻结 24 个未使用过的开局，在真实限时下比较原策略、零修正、固定估值及学习，同时保留 96 个独立归因开局。[未参与拟合的 12 个开局](../../artifacts/maintenance/bot-rise-expansion-draw-corpus-20261201/draw-forks-complement-held.json) · [两场真实时钟复演](../../artifacts/maintenance/bot-rise-expansion-draw-corpus-20261201/draw-forks-prospective-witness.json) · [新开发与独立归因冻结](../../artifacts/maintenance/bot-rise-expansion-draw-corpus-20261201/draw-forks-prospective-plan.json)
 
 从第二小局的普通取牌共获得 47 对真实限时替换，另有 1 对没有合格决策。按整个开局分为三折，学习相对基线分别净胜 0、0、+1。固定表现最好的一折权重后，用此前未参与拟合的另外 12 个开局补齐同一取牌断点的全部真实续局，检验样本迁移。已用过的 24 个开局均不用于正式强度。[取牌分折留出结果](../../artifacts/maintenance/bot-rise-expansion-draw-corpus-20261201/fresh-draw-forks-held.json) · [新留出与冻结权重](../../artifacts/maintenance/bot-rise-expansion-draw-corpus-20261201/draw-forks-complement-plan.json)
 
