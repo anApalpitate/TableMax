@@ -93,6 +93,53 @@ test('same-titled sections remain separately addressable using bound read parame
   );
 });
 
+test('task terms stay within one section and may use a parent title to qualify a matching heading', (t) => {
+  const input = fixture(t, {
+    'docs/a.md': '# 工作流\n## 旧凭证\n批准换机后失效。\n## 设备\n审计细节。',
+    'docs/b.md':
+      '# 换机授权\n父节的私有线索。\n## 撤销旧凭证\n核对座位。\n## 保留记录\n审计细节。',
+    'docs/c.md': '# 身份\n## 日志\n换机后要撤销旧凭证。\n## 换机\n无交集。',
+    'docs/d.md': '# 变更\n## 换机\n批准时登记。\n## 旧凭证\n单独维护。',
+  });
+  const options = { ...input, query: '换机 旧凭证' };
+  const full = findDocuments(options);
+  assert.deepEqual(
+    full.results.map((item) => [item.heading, item.match]),
+    [
+      ['旧凭证', 'section-terms'],
+      ['撤销旧凭证', 'heading-context'],
+      ['日志', 'section-terms'],
+    ],
+  );
+  assert.equal(findDocuments({ ...options, literal: true }).totalMatches, 0);
+  assert.equal(
+    findDocuments({ ...input, query: '私有线索 保留' }).totalMatches,
+    0,
+  );
+  assert.deepEqual(
+    findDocuments({ ...options, compact: true }).results,
+    full.results,
+  );
+  const compact = findDocuments({ ...options, compact: true, limit: 1 });
+  assert.ok(Buffer.byteLength(compact.text) < Buffer.byteLength(full.text));
+  assert.match(compact.text, /CONTEXT: partial/);
+  assert.match(compact.text, /omitted by limit 2/);
+  assert.match(compact.text, new RegExp(full.results[0].sha256));
+});
+
+test('Git narrowing treats pathspec metacharacters literally and keeps mixed-case Markdown', (t) => {
+  const input = fixture(t, {
+    'docs/[v1]/Notes.MD':
+      '# First\n## Child\nbody\n### Leaf\n## Sibling\n# Next',
+    'docs/v/Notes.MD': '# First',
+  });
+  const result = findDocuments({ ...input, query: 'First', path: 'docs/[v1]' });
+  assert.equal(result.documents, 1);
+  assert.equal(result.results[0].path, 'docs/[v1]/Notes.MD');
+  assert.deepEqual(result.results[0].range, { start: 1, end: 5 });
+  assert.equal(findDocuments({ ...input, query: 'First' }).documents, 2);
+});
+
 test('default discovery excludes history and generated content without requiring YAML', (t) => {
   const input = fixture(t, {
     'docs/plain.md': '# 当前\n关键词',

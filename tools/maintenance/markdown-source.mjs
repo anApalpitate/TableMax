@@ -206,13 +206,11 @@ export function documentSections(source) {
   const { lines, headings } = documentHeadings(source);
   const stack = [];
   const sections = headings.map((heading, index) => {
-    while (stack.length && stack.at(-1).level >= heading.level) stack.pop();
+    while (stack.length && stack.at(-1).level >= heading.level)
+      stack.pop().end = heading.line - 1;
     const section = {
       ...heading,
-      end:
-        headings.find(
-          (item) => item.line > heading.line && item.level <= heading.level,
-        )?.line - 1 || lines.length,
+      end: lines.length,
       leadEnd: (headings[index + 1]?.line ?? lines.length + 1) - 1,
       parents: [...stack],
       titles: [...stack.map((item) => item.title), heading.title],
@@ -260,7 +258,14 @@ export function listMarkdownSources(
   try {
     inventory = execFileSync(
       'git',
-      ['ls-files', '-z', '-co', '--exclude-standard'],
+      [
+        'ls-files',
+        '-z',
+        '-co',
+        '--exclude-standard',
+        '--',
+        filter ? ':(literal)' + filter : ':(icase)*.md',
+      ],
       {
         cwd: realRoot,
         encoding: 'utf8',

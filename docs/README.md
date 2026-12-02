@@ -17,7 +17,7 @@
 
 ## 定向查询
 
-已知章节用 docs:read 直读，未知时先按所属目录搜索。查找结果只作定位，补读适用范围、例外和状态；续读使用原 SHA 对应的游标。命令与参数见[文档工具](../tools/maintenance/README.md#定向markdown读取与迁移审计)。
+已知章节用 `docs:read` 直读。只有任务线索时，先选范围（平台共性 `docs/reference`、单游戏 `docs/games/<id>`、在办工作 `docs/tasks`），用空格连接主题与区别条件。例如 `node tools/maintenance/find-doc.mjs "换机 旧凭证" --path=docs/reference --compact`。按结果中的文件、标题行和 SHA 读正文，核对适用范围、例外和状态。若没有命中，先用一个有辨识度的词核对项目用语，再决定是否扩大范围。续读用原 SHA 对应的游标。[命令与参数](../tools/maintenance/README.md#定向markdown读取与迁移审计)
 
 ## 维护与追溯
 
