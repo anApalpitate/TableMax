@@ -62,6 +62,8 @@ UNO 可传 `--uno-calibration=<JSON 路径>` 启用离线 B 组，`--uno-samples
 
 [train-rl.py](bots/train-rl.py) 使用本机 Python、PyTorch 及 Node 项目依赖。它把确定性开局交给 [规则对局执行器](bots/evaluate.ts)，由 [试点编码](bots/rl-pilots.ts) 提取受测席授权投影、记忆和合法动作。训练一次模仿和若干次 PPO，保存三个独立训练种子的模型、优化器状态和随机状态。离线 [策略推理](bots/rl-rollout.ts) 直接执行导出的权重，并以相同开局换座比较现行绝悟、只模仿和强化版。
 
+在完整分支对照里，按位掩码顺序将每种策略实际打到终局的回报保存为 JSON 数组，再运行 `python -B tools/analysis/bots/tree_credit.py returns.json`。最低位对应第一次可介入机会。输出的 Shapley 值把全部启用相对全部放弃的收益分配给各次机会。附加 `--slot 1 --prefix 1 --continuation-probability 0.5` 可比较已启用第一次机会时，第二次选择的配对收益。输入 `[0,0,0,1]` 时，两次机会各分得 0.5，附加参数得到的条件收益为 1。调用者需先核对真实共同前缀与提前终局的等价叶。[通用归因工具](bots/tree_credit.py) · [训练方法与使用边界](../../docs/reference/bot-training.md#在同一局面比较完整候选)
+
 ```powershell
 python -B tools/analysis/bots/train-rl.py uno tmp/<任务ID> --campaign 0 --workers 5
 python -B tools/analysis/bots/train-rl.py avalon tmp/<任务ID> --campaign 0 --workers 5
