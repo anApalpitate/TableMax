@@ -104,9 +104,11 @@ export function searchSets(
     for (const f of p.natural) byFace[f]!.push(p);
     if (p.joker.length) byFace[52]!.push(p);
   }
-  const fits = (p: Pattern) =>
-    available[52]! >= p.joker.length &&
-    p.natural.every((f) => available[f]! > 0);
+  const fits = (p: Pattern) => {
+    if (available[52]! < p.joker.length) return false;
+    for (const f of p.natural) if (available[f]! <= 0) return false;
+    return true;
+  };
   const selected: Pattern[] = [];
   const requiredSet = new Set(requiredIds);
   const memo = new Set<string>();
@@ -203,7 +205,13 @@ export function searchSets(
       let smallest = Number.POSITIVE_INFINITY;
       for (let f = 0; f < 53; f++) {
         if (!required[f]) continue;
-        const candidates = byFace[f]!.filter(fits);
+        const candidates: Pattern[] = [];
+        for (const pattern of byFace[f]!) {
+          if (!fits(pattern)) continue;
+          candidates.push(pattern);
+          // Once this face ties the incumbent pivot, later matches cannot replace it.
+          if (candidates.length >= smallest) break;
+        }
         if (!candidates.length) {
           rememberImpossible(key);
           return false;

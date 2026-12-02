@@ -339,14 +339,36 @@ export function searchRackTurn(
     const hasTableJoker = moving.some((meld) =>
       meld.tiles.some((placement) => getTile(placement.tileId).joker),
     );
-    const visit = (used: bigint) => {
+    const visit = (
+      used: bigint,
+      nextRequired: number,
+      low: number,
+      lowerMiddle: number,
+      upperMiddle: number,
+      high: number,
+    ) => {
       if (budget.stats.nodes >= nodeStop || !budget.visit()) return;
       if (!hasTableJoker) {
         if (covered.has(used)) return;
         covered.add(used);
       }
-      const remaining = pool.requiredMask & ~used;
-      if (!remaining) {
+      // Every child covers its parent pivot and retains all earlier tiles.
+      while (nextRequired < requiredOrder.length) {
+        const tile = requiredOrder[nextRequired]!;
+        if (maskWords) {
+          const word =
+            tile < 32
+              ? low
+              : tile < 64
+                ? lowerMiddle
+                : tile < 96
+                  ? upperMiddle
+                  : high;
+          if ((word & (1 << (tile & 31))) === 0) break;
+        } else if ((used & pool.bits[tile]!) === 0n) break;
+        nextRequired++;
+      }
+      if (nextRequired === requiredOrder.length) {
         const base = [
           ...stationary,
           ...selected.map((candidate) => candidate.meld),
@@ -355,30 +377,42 @@ export function searchRackTurn(
         packRack(pool, used, base, nodeStop);
         return;
       }
-      const pivot = requiredOrder.find((i) => remaining & pool.bits[i]!)!;
-      const low = maskWords ? Number(used & wordMask) : 0;
-      const lowerMiddle = maskWords ? Number((used >> 32n) & wordMask) : 0;
-      const upperMiddle = maskWords ? Number((used >> 64n) & wordMask) : 0;
-      const high = maskWords ? Number((used >> 96n) & wordMask) : 0;
+      const pivot = requiredOrder[nextRequired]!;
       for (const candidate of pool.byTile[pivot]!) {
+        const offset = candidate.tableMaskIndex!;
         if (maskWords) {
-          const i = candidate.tableMaskIndex!;
           if (
-            maskWords[i]! & low ||
-            maskWords[i + 1]! & lowerMiddle ||
-            maskWords[i + 2]! & upperMiddle ||
-            maskWords[i + 3]! & high
+            maskWords[offset]! & low ||
+            maskWords[offset + 1]! & lowerMiddle ||
+            maskWords[offset + 2]! & upperMiddle ||
+            maskWords[offset + 3]! & high
           )
             continue;
         } else if (candidate.mask & used) continue;
         selected.push(candidate);
-        visit(used | candidate.mask);
+        if (maskWords) {
+          visit(
+            used | candidate.mask,
+            nextRequired + 1,
+            low | maskWords[offset]!,
+            lowerMiddle | maskWords[offset + 1]!,
+            upperMiddle | maskWords[offset + 2]!,
+            high | maskWords[offset + 3]!,
+          );
+        } else visit(used | candidate.mask, nextRequired + 1, 0, 0, 0, 0);
         selected.pop();
         if (bestScore >= 1_000_000_000 || budget.stats.nodes >= nodeStop)
           return;
       }
     };
-    visit(alreadyPlaced);
+    visit(
+      alreadyPlaced,
+      0,
+      Number(alreadyPlaced & wordMask),
+      Number((alreadyPlaced >> 32n) & wordMask),
+      Number((alreadyPlaced >> 64n) & wordMask),
+      Number((alreadyPlaced >> 96n) & wordMask),
+    );
   };
   if (level === 1) {
     for (const [index, meld] of view.table.entries()) {
