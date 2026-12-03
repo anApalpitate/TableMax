@@ -214,6 +214,8 @@ Agent 按已封存的 **32 个开局、128 对换座**核对采样入口。68 �
 
 供电批次 **19** 已用训练入口的 `--plan-only` 冻结。安排两套训练种子，各用 768 个决策为采样目标，比较阶段使用半精度权重，开发与独立归因分别冻结 **32、96 个开局**。Agent 核对了九个种子分区彼此独立，且避开已登记的 440 个旧开局。用相同参数重复冻结逐字节保留计划，改动参数时拒绝继续。当前目录只有计划及锁文件，数据采样和权重拟合均待启动。[训练入口生成的计划](../../artifacts/maintenance/bot-rise-grid-supply-campaign-20261203/campaign/power-grid/plan.json) · [种子隔离与冻结检查](../../artifacts/maintenance/bot-rise-grid-supply-campaign-20261203/verification.json)
 
+本机默认 Python 中有 NumPy 1.26.4 和 2.2.3 的两份版本记录，PyTorch 的 NumPy 桥接复现了加载失败。按本机 Conda 缓存的原文件清单核对 808 个文件后，在临时任务目录加载一致的 NumPy 1.26.4，双向张量转换、CPU 张量和 CUDA 张量检查均通过。用这套进程环境重跑批次 19 的 `--plan-only`，冻结计划逐字节一致，目录仍只有计划和锁文件。保留该隔离运行目录供经授权后的拟合使用。[运行环境复验](../../artifacts/maintenance/bot-rise-grid-runtime-preflight-20261203/runtime.json) · [原计划复验](../../artifacts/maintenance/bot-rise-grid-runtime-preflight-20261203/frozen-launch.json)
+
 连续建城的 64 个训练开局、76 条替换均结算。相对一次改选，只有 9 条轨迹产生后续改选，1 场转胜。训练评分两折相对原策略为持平、多赢 1 场，合计与固定路线估值持平；相对单次改选没有额外胜局。[连续建城的配对复算](../../artifacts/maintenance/bot-rise-grid-first-city-20261202/build-phase-contest-held.json)
 
 整场配对 PPO 批次 35 让策略在多个合法节点上共同优化，使用同一开局、对手与座次下的整场胜负差作回报。种子 0 的模仿采集 72 场、8,436 个决策，三轮更新分别采集 100、164、168 场及 8,219、8,340、8,235 个决策。三轮带探索的训练轨迹均为零胜，配对参考各赢 26、37、54 场，约八成采集决策与当时的部署选择相同。该信号用于定位分歧节点和连续探索的影响。候选强度由半精度权重在新开局的正常推理对照测得。[冻结训练参数](../../tmp/bot-rise-grid-guided-ppo-20261202/power-grid/plan.json) · [第一轮训练](../../tmp/bot-rise-grid-guided-ppo-20261202/power-grid/seed-0-stage-1.json) · [第二轮训练](../../tmp/bot-rise-grid-guided-ppo-20261202/power-grid/seed-0-stage-2.json) · [第三轮训练](../../tmp/bot-rise-grid-guided-ppo-20261202/power-grid/seed-0-stage-3.json)
