@@ -375,6 +375,13 @@ export class RoomCoordinator {
   get playMode(): PlayMode {
     return this.data.playMode ?? 'play';
   }
+  private loadCurrentGame(game: LoadedGame) {
+    const gameId = game.rules.manifest.id;
+    const entry = this.registry.catalog().find((item) => item.id === gameId);
+    requireThat(entry, 'game-not-in-current-executable');
+    const variant = entry.variants?.find((item) => item.id === game.variantId);
+    return this.registry.load(gameId, variant?.id);
+  }
   private fresh(game = this.game): Save {
     const manifest = game?.rules.manifest;
     return {
@@ -1386,13 +1393,7 @@ export class RoomCoordinator {
         lobby();
         requireThat(this.game, 'game-not-selected');
         if (this.game.restoreOnly) {
-          requireThat(
-            this.registry
-              .catalog()
-              .some((item) => item.id === this.rules.manifest.id),
-            'game-not-in-current-executable',
-          );
-          committedGame = await this.registry.load(this.rules.manifest.id);
+          committedGame = await this.loadCurrentGame(this.game);
           if (committedGame.rules.setup)
             next.gameSetup = structuredClone(
               committedGame.rules.setup.defaults,
@@ -1552,13 +1553,7 @@ export class RoomCoordinator {
             c.type === 'replay' ? this.lobbyWithSeats() : this.fresh();
           let nextGame = this.game;
           if (nextGame?.restoreOnly) {
-            requireThat(
-              this.registry
-                .catalog()
-                .some((item) => item.id === nextGame!.rules.manifest.id),
-              'game-not-in-current-executable',
-            );
-            nextGame = await this.registry.load(nextGame.rules.manifest.id);
+            nextGame = await this.loadCurrentGame(nextGame);
             if (nextGame.rules.setup)
               fresh.gameSetup = structuredClone(nextGame.rules.setup.defaults);
             else delete fresh.gameSetup;

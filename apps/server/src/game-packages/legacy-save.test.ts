@@ -149,6 +149,7 @@ async function fixture(
     };
     module.styles = [];
     module.compatibility.gameVersion = 'legacy-fixture-1';
+    module.compatibility.strategyVersion = bot.version;
     if (mismatch)
       module.compatibility = {
         ...module.compatibility,
