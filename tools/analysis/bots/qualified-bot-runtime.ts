@@ -58,8 +58,10 @@ async function addSeats(room: RoomCoordinator, seatCount: number) {
 }
 
 async function rejectUnregisteredJuewu(room: RoomCoordinator) {
-  assert.equal(room.view().game?.botDifficulties.includes('juewu'), false);
-  const seat = room.view().seats[0]!;
+  const view = room.view();
+  assert.ok(view.game?.botDifficulties);
+  assert.equal(view.game.botDifficulties.includes('juewu'), false);
+  const seat = view.seats[0]!;
   assert.deepEqual(
     await command(room, {
       type: 'set-bot-difficulty',

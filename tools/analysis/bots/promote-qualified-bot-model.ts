@@ -26,6 +26,8 @@ import {
   type BotModelBinding,
 } from '../../../packages/platform-core/src/bot-model';
 import type { LoadedGame } from '../../../packages/platform-core/src/game-registry';
+import { MAXIMUM_INSTALLER_BYTES } from '../../release/package-limits.mjs';
+import { readAcceptedRuntime } from './accepted-bot-runtime.mjs';
 
 const requiredChecks = [
   'registration',
@@ -53,6 +55,12 @@ export interface RuntimeProof {
   calibrationSha256: string;
   checks: Record<(typeof requiredChecks)[number], true>;
 }
+
+type SignedRuntimeProof = RuntimeProof & {
+  installerSha256: string;
+  installationProofSha256: string;
+  actionSha256: string;
+};
 
 function isSha256(value: unknown): value is string {
   return typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
@@ -194,6 +202,8 @@ function contains(parent: string, child: string) {
 async function main() {
   const { values } = parseArgs({
     options: {
+      candidate: { type: 'string' },
+      'installation-proof': { type: 'string' },
       'preinstalled-dir': { type: 'string' },
       'verification-dir': { type: 'string' },
       'data-dir': { type: 'string' },
@@ -206,7 +216,11 @@ async function main() {
   const preinstalledArg = values['preinstalled-dir'];
   const verifyArg = values['verification-dir'];
   const proofPath = values['runtime-proof'];
+  const installerPath = values.candidate;
+  const installationProofPath = values['installation-proof'];
   if (
+    !installerPath ||
+    !installationProofPath ||
     !preinstalledArg ||
     !verifyArg ||
     !proofPath ||
@@ -215,7 +229,7 @@ async function main() {
     !values.comparison
   )
     throw new Error(
-      'Specify the signed payload, verification directory, model, and three review reports',
+      'Specify --candidate, --installation-proof, the signed payload, verification directory, model, and three review reports',
     );
   const preinstalled = localDirectory(preinstalledArg);
   const verification = localDirectory(verifyArg);
@@ -236,7 +250,37 @@ async function main() {
     );
   }
   const runtime = readJson(proofPath);
-  const proof = runtimeProof(runtime.value);
+  const proof = runtimeProof(runtime.value) as SignedRuntimeProof;
+  if (
+    !isSha256(proof.installerSha256) ||
+    !isSha256(proof.installationProofSha256) ||
+    !isSha256(proof.actionSha256)
+  ) {
+    throw new Error('Expected a runtime report from an accepted installer');
+  }
+  const accepted = await readAcceptedRuntime(
+    installerPath,
+    installationProofPath,
+  );
+  if (
+    proof.installerSha256 !== accepted.installerSha256 ||
+    proof.installationProofSha256 !== accepted.installationProofSha256 ||
+    proof.preinstalledMappingSha256 !== accepted.mappingSha256 ||
+    proof.workerSha256 !== accepted.workerSha256
+  ) {
+    throw new Error('The runtime report does not match the accepted installer');
+  }
+  if (
+    [verification, ...(data ? [data] : [])].some(
+      (directory) =>
+        contains(accepted.root, directory) ||
+        contains(directory, accepted.root),
+    )
+  ) {
+    throw new Error(
+      'Keep writable directories separate from the preserved runtime',
+    );
+  }
   const candidate = readJson(values.model).value;
   const worker = join(dirname(preinstalled), 'bot-worker.cjs');
   const workerFile = lstatSync(worker);
@@ -280,6 +324,10 @@ async function main() {
       binding: envelope.binding,
       modelSha256: proof.modelSha256,
       preinstalledMappingSha256: proof.preinstalledMappingSha256,
+      installerSha256: accepted.installerSha256,
+      installerBytes: accepted.installerBytes,
+      installerBytesRemaining:
+        MAXIMUM_INSTALLER_BYTES - accepted.installerBytes,
       modelRef,
     }),
   );
