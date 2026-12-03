@@ -51,6 +51,7 @@ def evaluate(
     seats = args.seats
     shared_rack_search = args.game == "rummikub" and read(folder / "plan.json").get("sharedDevelopmentPlanning", False)
     margin = getattr(args, "residual_margin", None)
+    supply_compare = getattr(args, "grid_release_supply", False)
     compare_fork_stage = bool(
         getattr(args, "counterfactuals", None) and args.updates > 1
     )
@@ -123,6 +124,17 @@ def evaluate(
                 )
                 if baseline_cache is not None:
                     baseline_cache[base_key] = base
+            fixed = None
+            if supply_compare:
+                fixed_key = (seed, challenge, "grid-fixed-stop")
+                if baseline_cache is not None and fixed_key in baseline_cache:
+                    fixed = baseline_cache[fixed_key]
+                else:
+                    fixed = workers.many(
+                        [dict(cfg, seat=j, arm="grid-fixed-stop") for j in range(seats)]
+                    )
+                    if baseline_cache is not None:
+                        baseline_cache[fixed_key] = fixed
             matches = workers.many(
                 [
                     dict(
@@ -153,7 +165,7 @@ def evaluate(
                 permitted_phases = (
                     {"offer", "resources"}
                     if getattr(args, "grid_procurement", False)
-                    else {permitted_phase} if permitted_phase else set()
+                    else {"powering"} if supply_compare else {permitted_phase} if permitted_phase else set()
                 )
                 if getattr(args, "original_horizon", False) or getattr(
                     args, "expansion_ranking", False
@@ -169,6 +181,15 @@ def evaluate(
                 grid_cap = getattr(args, "grid_max_changes", None)
                 if grid_cap is not None and sum(rl["correctionPhases"].values()) > grid_cap:
                     raise ValueError("Grid policy exceeded its frozen intervention limit")
+                if supply_compare and (
+                    sum(rl["correctionPhases"].values()) > 1
+                    or fixed[j]["correctionPhases"] not in ({}, {"powering": 1})
+                    or (not fixed[j]["correctionPhases"] and (
+                        fixed[j]["actionTrace"] != base[j]["actionTrace"]
+                        or fixed[j]["won"] != base[j]["won"]
+                    ))
+                ):
+                    raise ValueError("Supply comparison changed a protected decision")
                 if getattr(args, "grid_opening_fuel", False) and (
                     set(rl["correctionPhases"]) - {"resources"} or bc["changedFuelRounds"]
                     or len(set(rl["changedFuelRounds"])) != len(rl["changedFuelRounds"])
@@ -189,6 +210,12 @@ def evaluate(
                         rl=rl["won"],
                         gain=rl["won"] - base[j]["won"],
                         attribution=rl["won"] - bc["won"],
+                        **({
+                            "fixedStop": fixed[j]["won"],
+                            "fixedStopAttribution": rl["won"] - fixed[j]["won"],
+                            "fixedStopActionTrace": fixed[j]["actionTrace"],
+                            "fixedStopCorrections": fixed[j]["correctionPhases"],
+                        } if supply_compare else {}),
                         faction=rl["faction"],
                         role=rl["role"],
                         **({"changedFuelRounds": rl["changedFuelRounds"]} if getattr(args,"grid_opening_fuel",False) else {}),
@@ -273,17 +300,21 @@ def evaluate(
                     ),
                     gain=interval(blocks, "gain"),
                     attribution=interval(blocks, "attribution"),
+                    **({"fixedStopAttribution": interval(blocks, "fixedStopAttribution")} if supply_compare else {}),
                 )
             )
     if not summary:
         save(folder / "result.json", dict(game=args.game, source=read(folder / "plan.json"),
              status="incomplete-development", formalBlocks=0, development=[], incomplete=incomplete))
         return
-    eligible = [
-        c
-        for c in summary
-        if c["gain"]["delta"] >= 0.03 and c["attribution"]["delta"] > 0
-    ]
+    def advances(candidate):
+        return (
+            candidate["gain"]["delta"] >= 0.03
+            and candidate["attribution"]["delta"] > 0
+            and (not supply_compare or candidate["fixedStopAttribution"]["delta"] > 0)
+        )
+
+    eligible = [c for c in summary if advances(c)]
     best = max(
         eligible or summary,
         key=lambda c: (c["gain"]["delta"], c["attribution"]["delta"]),
@@ -388,24 +419,29 @@ def evaluate(
             report["unseenTeams"] = {
                 f: interval(allies, "gain", f) for f in ["good", "evil"]
             }
-    if not args.tuned and (
-        best["gain"]["delta"] < 0.03 or best["attribution"]["delta"] <= 0
-    ):
+    if (supply_compare or not args.tuned) and not advances(best):
         return finish("development-below-target")
     attribution = play_blocks(
         "independent-attribution", 42, 0, args.attribution_blocks, run, arm
     )
     report["independentAttribution"] = interval(attribution, "attribution")
     report["independentGain"] = interval(attribution, "gain")
+    if supply_compare:
+        report["independentFixedStopAttribution"] = interval(attribution, "fixedStopAttribution")
     if args.game == "avalon":
         report["independentFactions"] = {
             f: interval(attribution, "gain", f) for f in ("good", "evil")
         }
         if any(v["ci95"][1] < 0 for v in report["independentFactions"].values()):
             return finish("faction-regression")
-    if best["gain"]["delta"] < 0.03 or best["attribution"]["delta"] <= 0:
+    if not advances(best):
         return finish("development-below-target")
-    if report["independentAttribution"]["ci95"][0] <= 0:
+    if report["independentAttribution"]["ci95"][0] <= 0 or (
+        supply_compare and (
+            report["independentGain"]["ci95"][0] <= 0
+            or report["independentFixedStopAttribution"]["ci95"][0] <= 0
+        )
+    ):
         return finish("learning-gain-unconfirmed")
     # The expansion bot uses an offline deterministic work profile. An improvement
     # here cannot authorize strength acceptance against the production strategy.
@@ -431,11 +467,15 @@ def evaluate(
         raise ValueError("Formal inputs changed")
     save(plan_file, plan)
     report["formalLooks"] = []
+    if supply_compare:
+        report["formalFixedStopLooks"] = []
     for size in (first, maximum):
         blocks = play_blocks("formal", 43, 0, size, run, arm)
         result = interval(blocks, "gain")
         report["formalBlocks"] = size
         report["formalLooks"].append(result)
+        if supply_compare:
+            report["formalFixedStopLooks"].append(interval(blocks,"fixedStopAttribution"))
         if result["delta"] >= 0.03 and result["ci975"][0] > 0:
             if args.game == "avalon":
                 report["formalFactions"] = {

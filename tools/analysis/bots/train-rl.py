@@ -1209,6 +1209,7 @@ def run_campaign(args, folder):
         plan["gridTerminalProgress"] = True
     if args.grid_release_supply:
         plan["gridReleaseSupply"] = True
+        plan["gridSupplyAttributionReference"] = "fixed-supply-stop"
     if args.vote_likelihood:
         plan["voteLikelihood"] = True
     if args.expansion_work:

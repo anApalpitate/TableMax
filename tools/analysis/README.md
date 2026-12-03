@@ -64,6 +64,8 @@ UNO 可传 `--uno-calibration=<JSON 路径>` 启用离线 B 组，`--uno-samples
 
 电力公司保燃料分支使用 `--grid-release-supply --tuned --fixed-opponents --paired-reward --residual-margin=<冻结阈值> --counterfactuals=1`。经典四人配置的焦点席使用现行豆包，其他席使用同发行的默认或豆包。每场只在终局触发前的首个合格供电断点比较现行动作与合法提前停供，保留原动作的分支与替换分支共享规则、座次、开局和决策点快照。配对整场胜负差用于标注。复验已有同口径权重时，用 `--frozen-fit=<冻结权重目录>` 取代 `--counterfactuals=1`，入口复核采样口径一致。
 
+保燃料评估会在同一开局和换座增加 `grid-fixed-stop` 对照，固定采用首个合格停供动作。开发晋级要求学习候选相对豆包至少提高 3 个百分点，且相对固定停供增益为正。独立归因要求相对两者的 95% 配对区间下界均大于零。正式报告同时记录两个对照，整场通过继续按豆包基线的两阶段门槛判定。零修正仍逐场核对动作链和胜负。
+
 在完整分支对照里，按位掩码顺序将每种策略实际打到终局的回报保存为 JSON 数组，再运行 `python -B tools/analysis/bots/tree_credit.py returns.json`。最低位对应第一次可介入机会。输出的 Shapley 值把全部启用相对全部放弃的收益分配给各次机会。附加 `--slot 1 --prefix 1 --continuation-probability 0.5` 可比较已启用第一次机会时，第二次选择的配对收益。输入 `[0,0,0,1]` 时，两次机会各分得 0.5，附加参数得到的条件收益为 1。调用者需先核对真实共同前缀与提前终局的等价叶。[通用归因工具](bots/tree_credit.py) · [训练方法与使用边界](../../docs/reference/bot-training.md#在同一局面比较完整候选)
 
 按小局轮庄、由一个赢家取得非负整数分、先到目标分即结束的玩法，可以用 `python -B tools/analysis/bots/round_race.py input.json --target 500 --paths 512 --seed 19` 估计小局结算后的整场胜率。输入的 `by_dealer[d]` 是庄家为相对座位 d 时采集的 `[赢家相对座位, 得分]` 列表。每个 `states` 项含按相对座位排列的 `scores` 和从 0 起算的 `next_dealer`，输出按原顺序给出座位 0 的胜率。同一庄家的所有候选比分共享同一批未来得分序列，零分小局照常轮庄。用与评估开局隔离的训练样本建立分布。UNO 已用 1,169 个实际小局结算状态核对命令行和原研究实现。[离线估值工具](bots/round_race.py) · [逐状态复算](../../artifacts/maintenance/bot-rise-uno-number-20261202/round-race-source-contract.json)

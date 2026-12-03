@@ -78,6 +78,16 @@ it('uses current Doubao for supply labels, zero correction and a single legal re
   };
   const noCorrection = await episode({ ...request, model: zero, anchor: zero });
   expect(noCorrection.actionTrace).toBe(archived.base.trace);
+  expect(noCorrection.correctionPhases).toEqual({});
+  const fixedStop = await episode({ ...request, arm: 'grid-fixed-stop' });
+  expect(fixedStop.actionTrace).toBe(archived.pair!.branch.trace);
+  expect(fixedStop.won).toBe(Number(archived.pair!.branch.won));
+  expect(fixedStop.correctionPhases).toEqual({ powering: 1 });
+  await expect(
+    episode({ ...request, arm: 'grid-fixed-stop', model: zero }),
+  ).rejects.toThrow(
+    'Fixed stop requires an unlearned release-supply comparison',
+  );
   const chooseFinish = { ...zero, action: encode([1, 0, 0, 0, 0, 0, 0]) };
   const changed = await episode({
     ...request,
@@ -86,6 +96,7 @@ it('uses current Doubao for supply labels, zero correction and a single legal re
   });
   expect(changed.actionTrace).toBe(archived.pair!.branch.trace);
   expect(changed.nodes).toEqual({ finish: 1 });
+  expect(changed.correctionPhases).toEqual({ powering: 1 });
 }, 15_000);
 
 it('retains the exact legal recommendation and parameter features in all trainable phases', () => {

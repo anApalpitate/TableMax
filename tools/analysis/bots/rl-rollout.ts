@@ -134,7 +134,7 @@ type Request = {
   pool: number;
   model?: Policy;
   opponent?: Policy;
-  arm?: 'baseline' | 'pure' | 'search';
+  arm?: 'baseline' | 'pure' | 'search' | 'grid-fixed-stop';
   evidence?: boolean;
   evidenceIndex?: number;
   profile?: 'tuned';
@@ -212,6 +212,15 @@ export async function episode(
   },
 ) {
   const budget = req.branchSamples ?? 0;
+  if (
+    req.arm === 'grid-fixed-stop' &&
+    (!req.gridReleaseSupply ||
+      req.phase !== 'compare' ||
+      req.model ||
+      req.anchor ||
+      budget)
+  )
+    throw Error('Fixed stop requires an unlearned release-supply comparison');
   if (
     req.gridReleaseSupply &&
     (req.game !== 'power-grid' ||
@@ -534,9 +543,12 @@ export async function episode(
     return {
       ...pilot.bot,
       ...(gridSupply ? { validateMemory: gridSupplyMemory } : {}),
-      id: model
-        ? pilot.bot.id + (gridSupply ? '/rl-supply' : '/rl')
-        : teacher.id,
+      id:
+        gridSupply && req.arm === 'grid-fixed-stop'
+          ? teacher.id + '/fixed-stop'
+          : model
+            ? pilot.bot.id + (gridSupply ? '/rl-supply' : '/rl')
+            : teacher.id,
       version: model
         ? hash(
             JSON.stringify(
@@ -572,6 +584,10 @@ export async function episode(
               checked: memory.checked || choice !== undefined,
             },
           };
+          if (choice && req.arm === 'grid-fixed-stop') {
+            correctionPhases.powering = 1;
+            return { ...reference, action: choice.action };
+          }
           return choice
             ? decideTuned(original, teacher, infer, model, focus, {
                 choice,
@@ -1165,6 +1181,7 @@ export async function episode(
       }
     }
     if (focus) {
+      if (supply && pick !== ref) correctionPhases.powering = 1;
       if (req.learnedPhase && pick !== ref) {
         const phase = (input.view as AvalonView).phase;
         correctionPhases[phase] = (correctionPhases[phase] ?? 0) + 1;
@@ -1419,6 +1436,7 @@ export async function episode(
     ...(req.learnedPhase ||
     req.artNode ||
     req.gridProcurement ||
+    req.gridReleaseSupply ||
     req.originalHorizon ||
     req.expansionRanking ||
     req.rackEndgame
