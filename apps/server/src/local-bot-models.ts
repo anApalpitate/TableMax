@@ -21,7 +21,7 @@ import type {
 } from '@tablemax/platform-core';
 
 const digest = /^[a-f0-9]{64}$/;
-const modelByteLimit = 16 * 1024;
+export const botModelEnvelopeByteLimit = 16 * 1024;
 
 export interface ModelEnvelope {
   version: 1;
@@ -60,11 +60,11 @@ export class LocalBotModels implements BotModelProvider {
     if (
       !stats.isFile() ||
       stats.isSymbolicLink() ||
-      stats.size > modelByteLimit
+      stats.size > botModelEnvelopeByteLimit
     )
       throw new Error('incompatible-bot-model');
     const bytes = readFileSync(path);
-    if (bytes.length > modelByteLimit)
+    if (bytes.length > botModelEnvelopeByteLimit)
       throw new Error('incompatible-bot-model');
     return bytes;
   }
@@ -129,7 +129,7 @@ export class LocalBotModels implements BotModelProvider {
     }
     const bytes = Buffer.from(JSON.stringify(envelope));
     if (
-      bytes.length > modelByteLimit ||
+      bytes.length > botModelEnvelopeByteLimit ||
       !digest.test(envelope.reviews.calibration) ||
       !digest.test(envelope.reviews.comparison) ||
       !digest.test(envelope.reviews.runtime)

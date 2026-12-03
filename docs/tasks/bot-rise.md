@@ -35,6 +35,8 @@ Agent 按五套历史强度验收的原件复核模型与报告摘要，并对�
 
 马尼拉旧模型保留归档。当前 `manila-local@1.3.0` 的四人新局只开放默认和豆包。新的第三档候选直接胜过豆包后，将马尼拉模型与其他合格权重纳入同一个完整安装器复验。安装器内仍包括马尼拉玩法。[马尼拉四人档位结果](#马尼拉四人档位直接复验)
 
+固定摘要模型现有统一的签名目录登记入口。它用项目公钥验证预装游戏，逐项绑定当前发行映射、已验权重、随安装目录的 Worker 和实际使用配置。Worker 的 32 MiB、两秒预算与回退、读档、停用和重放须在对应发行的验收报告中通过。默认核对，显式指定本机配置目录后才登记。四套现行权重均通过源码夹具；用已验 `1.0.9.2` 的真实签名载荷确认，旧策略缺少固定摘要声明时入口会拒绝且保留目标配置。新完整安装器及其实际签名运行仍待验收。[登记入口](../../tools/analysis/bots/promote-qualified-bot-model.ts) · [四套模型与旧载荷检查](../../artifacts/maintenance/bot-rise-signed-registration-20261203/registration-report.json)
+
 <a id="五个待达标玩法"></a>
 
 ### 待达标玩法
@@ -245,6 +247,10 @@ Agent 按五套历史强度验收的原件复核模型与报告摘要，并对�
 133 个开局的零修正和替换续局已全部结算。固定取弃牌有 24 个转胜、22 个转负，两个留出折分别净增 −5、+7 场。基于现有特征的学习评分分别为 −5、+1 场，引入平局标签下的整场胜局差后仍未改善。下一轮从同一首个取牌断点补齐可见列、弃牌能力、同列配对机会与可见分差，使用已冻结整场结果训练。[完整取牌对照与留出结果](../../artifacts/maintenance/bot-rise-stage-closeout-20261202/original-public-discard-held-20261203.json) · [公开牌面上下文采集](../../tmp/bot-rise-original-guided-ppo-20261202/public-discard-training-v2/board-context/plan.json)
 
 公开牌面采集的 133 个断点已全部落盘。新增上下文来自原断点本席的授权投影，零修正和替换的胜负继续引用原配对终局。两路回执分别保存断点编号与文件摘要。接续时首先比较固定同列配对规则与学习评分的整开局留出表现，胜负标签继续归训练分区。[偶数断点回执](../../tmp/bot-rise-original-guided-ppo-20261202/public-discard-training-v2/board-context/receipt-0.json) · [奇数断点回执](../../tmp/bot-rise-original-guided-ppo-20261202/public-discard-training-v2/board-context/receipt-1.json)
+
+Agent 复算了这 133 个既有取牌配对的固定对照。宽条件把任何一列的公开降分机会与可能配对并列使用，共命中 7 个断点，其中 1 个找不到能够直接降分成对的同一公开列。要求同一列两格均明置、弃牌可直接配对且消去正分后只命中 **6 个断点**，两个开局分折分别为 **1 场转胜、1 场转负**，另外 4 场胜负未变。六个弃牌均无能力。该结果用于判断公开信息特征的覆盖和基线价值，实际续局沿原策略放牌。这条同列窄规则未进入独立验收。[固定对照与原标签核对](../../artifacts/maintenance/bot-rise-original-four-seat-difficulties-20261203/discard-control-result.json)
+
+原版四人相邻档位另用已冻结的 **96 个独立开局**复验。三档共用开局、对手和换座，按三胜大局及共同赢家结算。该批逐场保存回执，整批收齐后才按 95% 配对区间判断新局档位。它比较现行启发式和有界前瞻的强度，学习改选仍按原归因门槛判断。[四人档位冻结计划](../../artifacts/maintenance/bot-rise-original-four-seat-difficulties-20261203/frozen-plan.json)
 
 128 个补牌训练开局全部结算，其中 62 个具有火箭队皮卡丘补牌断点，共 310 个合法替换。44 个断点的整场胜负随候选改变，25 个至少有一个可转胜动作。用整场胜负拟合时两折均与原策略持平；加入小局比分估值在一折少赢 2 场。[扩大补牌语料的留出结果](../../artifacts/maintenance/bot-rise-pokemon-two-dark-20261202/original-rocket-wide-held.json)
 
