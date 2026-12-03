@@ -17,6 +17,76 @@ import { CITIES } from '../data/germany';
 import { forecast } from './planner';
 import { rules } from '../rules';
 import { pressureAuction } from './test-fixtures';
+import { episode, type Policy } from '../../../tools/analysis/bots/rl-rollout';
+import { collectGridSupplyPair } from '../../../tools/analysis/bots/collect-grid-supply-pair';
+
+it('uses current Doubao for supply labels, zero correction and a single legal replacement', async () => {
+  // A closed development opening with an archived first-stop win change.
+  const seed = 3864804788;
+  const archived = await collectGridSupplyPair({
+    seed,
+    seat: 0,
+    opponents: ['doubao', 'doubao', 'doubao'],
+  });
+  expect(archived.pair?.gain).toBe(1);
+  const request = {
+    game: 'power-grid',
+    phase: 'compare',
+    seed,
+    block: 0,
+    seat: 0,
+    pool: 2,
+    profile: 'tuned',
+    residualMargin: 0.025,
+    gridReleaseSupply: true,
+  } as const;
+  const gathered = await episode({
+    ...request,
+    arm: 'baseline',
+    branchSamples: 1,
+  });
+  expect(gathered.actionTrace).toBe(archived.base.trace);
+  expect(gathered.counterfactuals).toHaveLength(1);
+  expect(gathered.counterfactuals![0]).toMatchObject({
+    decisionId: archived.pair!.decisionId,
+    step: archived.pair!.step,
+    gain: archived.pair!.gain,
+    baselineDigest: archived.base.digest,
+    branchDigest: archived.pair!.branch.digest,
+  });
+  const [sample] = gathered.counterfactuals!;
+  expect(sample!.obs).toHaveLength(22);
+  expect(sample!.actions.map((row) => row.length)).toEqual([7, 7]);
+  expect(
+    [...sample!.obs, ...sample!.actions.flat()].every((v) => v >= 0 && v <= 1),
+  ).toBe(true);
+  const encode = (weights: number[]) => {
+    const bytes = Buffer.alloc(weights.length * 4);
+    weights.forEach((value, i) => bytes.writeFloatLE(value, i * 4));
+    return bytes.toString('base64');
+  };
+  const zero: Policy = {
+    game: 'power-grid',
+    schema: 1,
+    obs: 22,
+    act: 7,
+    hidden: 1,
+    state: encode(Array(22).fill(0)),
+    action: encode(Array(7).fill(0)),
+    bias: encode([0]),
+    output: encode([1]),
+  };
+  const noCorrection = await episode({ ...request, model: zero, anchor: zero });
+  expect(noCorrection.actionTrace).toBe(archived.base.trace);
+  const chooseFinish = { ...zero, action: encode([1, 0, 0, 0, 0, 0, 0]) };
+  const changed = await episode({
+    ...request,
+    model: chooseFinish,
+    anchor: zero,
+  });
+  expect(changed.actionTrace).toBe(archived.pair!.branch.trace);
+  expect(changed.nodes).toEqual({ finish: 1 });
+}, 15_000);
 
 it('retains the exact legal recommendation and parameter features in all trainable phases', () => {
   const seats = ['S1', 'S2', 'S3'];

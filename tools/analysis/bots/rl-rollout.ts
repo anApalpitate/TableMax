@@ -16,6 +16,8 @@ import {
 import { rlPilots, type RlGame } from './rl-pilots';
 import { catalogRlPilots, type RlPilot } from './rl-catalog-adapters';
 import { gridChoices, rackChoices } from './rl-adapters';
+import { gridSupplyCandidate } from './grid-supply-candidate';
+import { bot as currentGridBot } from '../../../games/power-grid/bot/production';
 import { trackPokemonRounds } from './rl-pokemon-round';
 import { prepareUnoReturnPair } from './rl-uno-paired-credit';
 import type {
@@ -165,9 +167,39 @@ type Request = {
   gridMaxChanges?: number;
   gridTrace?: boolean;
   gridOpeningFuel?: boolean;
+  gridReleaseSupply?: boolean;
   gridTerminalProgress?: boolean;
   voteLikelihood?: boolean;
 };
+type SupplyDecision = {
+  choice: NonNullable<ReturnType<typeof gridSupplyCandidate>>;
+  reference: Awaited<ReturnType<BotStrategy['decide']>>;
+};
+function gridSupplyMemory(input: unknown) {
+  if (input === null) return { baseline: null, checked: false };
+  const mark = input as { baseline: unknown; checked: boolean } | null;
+  if (!mark || typeof mark.checked !== 'boolean')
+    throw Error('Invalid release supply memory');
+  return {
+    baseline: currentGridBot.validateMemory(mark.baseline),
+    checked: mark.checked,
+  };
+}
+function encodeGridSupply(choice: SupplyDecision['choice']) {
+  const limits = [
+    15, 3, 120, 17, 17, 12, 12, 12, 12, 24, 24, 24, 12, 6, 6, 6, 6, 17, 17, 17,
+    17, 3,
+  ];
+  const actionLimits = [1, 17, 150, 12, 12, 12, 12];
+  return {
+    observation: choice.obs.map((value, i) => Math.min(1, value / limits[i]!)),
+    features: choice.actions.map((action) =>
+      action.map((value, i) => Math.min(1, value / actionLimits[i]!)),
+    ),
+    role: 'individual',
+    faction: 'individual',
+  };
+}
 const balancedExpansionBot = createFixedWorkExpansionBot('balanced');
 export async function episode(
   req: Request,
@@ -180,6 +212,23 @@ export async function episode(
   },
 ) {
   const budget = req.branchSamples ?? 0;
+  if (
+    req.gridReleaseSupply &&
+    (req.game !== 'power-grid' ||
+      req.profile !== 'tuned' ||
+      budget > 1 ||
+      req.opponent ||
+      req.opponentAnchor ||
+      req.decisionContext ||
+      req.gridProcurement ||
+      req.gridOpeningFuel ||
+      req.gridTerminalProgress ||
+      req.gridTrace ||
+      req.gridMaxChanges !== undefined)
+  )
+    throw Error(
+      'Release supply requires a tuned Power Grid rollout against current fixed opponents',
+    );
   if (req.gridTerminalProgress && req.game !== 'power-grid')
     throw Error('Terminal build protection requires Power Grid');
   if (
@@ -297,28 +346,30 @@ export async function episode(
     : req.rackPlanningCache
       ? rackBranchPlanner()
       : undefined;
-  const pilot: RlPilot = measured
-    ? { ...rlPilots['pokemon-expansion'], bot: measured.strategy }
-    : sharedOriginal
-      ? { ...rlPilots['pokemon-original'], bot: sharedOriginal.strategy }
-      : req.expansionWork
-        ? {
-            ...rlPilots['pokemon-expansion'],
-            bot: observeRanking
-              ? createFixedWorkExpansionBot('balanced', observeRanking)
-              : balancedExpansionBot,
-          }
-        : rackPlanner
+  const pilot: RlPilot = req.gridReleaseSupply
+    ? { ...rlPilots['power-grid'], bot: currentGridBot }
+    : measured
+      ? { ...rlPilots['pokemon-expansion'], bot: measured.strategy }
+      : sharedOriginal
+        ? { ...rlPilots['pokemon-original'], bot: sharedOriginal.strategy }
+        : req.expansionWork
           ? {
-              ...rlPilots.rummikub,
-              bot: {
-                ...rlPilots.rummikub.bot,
-                decide(input) {
-                  return decideRackAction(input, rackPlanner.plan);
-                },
-              },
+              ...rlPilots['pokemon-expansion'],
+              bot: observeRanking
+                ? createFixedWorkExpansionBot('balanced', observeRanking)
+                : balancedExpansionBot,
             }
-          : rlPilots[req.game];
+          : rackPlanner
+            ? {
+                ...rlPilots.rummikub,
+                bot: {
+                  ...rlPilots.rummikub.bot,
+                  decide(input) {
+                    return decideRackAction(input, rackPlanner.plan);
+                  },
+                },
+              }
+            : rlPilots[req.game];
   if (req.rackFrontier && req.game !== 'rummikub')
     throw Error('Unexpected rack frontier');
   if (req.rackOuts && !req.rackFrontier)
@@ -479,9 +530,13 @@ export async function episode(
     const targetScore = assassin && policyScores(assassin.actor);
     const targetAnchor = assassin && policyScores(assassin.anchor);
     const teacher = focus ? baseline : pilot.bot;
+    const gridSupply = focus && req.gridReleaseSupply;
     return {
       ...pilot.bot,
-      id: model ? pilot.bot.id + '/rl' : teacher.id,
+      ...(gridSupply ? { validateMemory: gridSupplyMemory } : {}),
+      id: model
+        ? pilot.bot.id + (gridSupply ? '/rl-supply' : '/rl')
+        : teacher.id,
       version: model
         ? hash(
             JSON.stringify(
@@ -503,6 +558,27 @@ export async function episode(
         : teacher.version,
       async decide(input) {
         input.signal.throwIfAborted();
+        if (gridSupply) {
+          const memory = gridSupplyMemory(input.memory);
+          const original = { ...input, memory: memory.baseline };
+          const decision = await teacher.decide(original);
+          const choice = memory.checked
+            ? undefined
+            : gridSupplyCandidate(original, decision.action as GridAction);
+          const reference = {
+            ...decision,
+            memory: {
+              baseline: decision.memory,
+              checked: memory.checked || choice !== undefined,
+            },
+          };
+          return choice
+            ? decideTuned(original, teacher, infer, model, focus, {
+                choice,
+                reference,
+              })
+            : reference;
+        }
         if (
           targetScore &&
           targetAnchor &&
@@ -669,6 +745,7 @@ export async function episode(
     infer: ReturnType<typeof policyScores> | undefined,
     model: Policy | undefined,
     focus: boolean,
+    supply?: SupplyDecision,
   ) {
     latestSearch = undefined;
     const unoRandom =
@@ -726,6 +803,7 @@ export async function episode(
       : undefined;
     rankedExpansion = [];
     const reference =
+      supply?.reference ??
       original?.reference ??
       (rack
         ? { action: endgame?.reference ?? rack.teacher, memory: input.memory }
@@ -813,28 +891,31 @@ export async function episode(
         ? (latestSearch as UnoSearchResult | undefined)
         : undefined;
     const rankedRoots = expansion ?? original?.roots;
-    const actions = search
-      ? search.candidates
-          .filter(
-            (c) =>
-              c.winProbability >=
-              Math.max(...search.candidates.map((x) => x.winProbability)) -
-                0.04,
-          )
-          .map((c) => c.action)
-      : rankedRoots
-        ? rankedRoots.map((r) => r.action)
-        : rackActions
-          ? rackActions
-          : req.game === 'power-grid'
-            ? gridChoices(input, reference.action)
-            : req.artNode === 'seller'
-              ? sellerChoices(input, reference.action)
-              : req.artDemand && req.artNode === 'sealed'
-                ? sealedDemandChoices(input, reference.action)
-                : (pilot.shortlist?.(input, reference.action) ?? input.actions);
+    const actions = supply
+      ? [reference.action, supply.choice.action]
+      : search
+        ? search.candidates
+            .filter(
+              (c) =>
+                c.winProbability >=
+                Math.max(...search.candidates.map((x) => x.winProbability)) -
+                  0.04,
+            )
+            .map((c) => c.action)
+        : rankedRoots
+          ? rankedRoots.map((r) => r.action)
+          : rackActions
+            ? rackActions
+            : req.game === 'power-grid'
+              ? gridChoices(input, reference.action)
+              : req.artNode === 'seller'
+                ? sellerChoices(input, reference.action)
+                : req.artDemand && req.artNode === 'sealed'
+                  ? sealedDemandChoices(input, reference.action)
+                  : (pilot.shortlist?.(input, reference.action) ??
+                    input.actions);
     const choice = { ...input, actions };
-    const encoded = encode(choice);
+    const encoded = supply ? encodeGridSupply(supply.choice) : encode(choice);
     if (expansion) {
       const best = expansion[0]!.value;
       encoded.features.forEach((features, index) => {
@@ -1123,7 +1204,9 @@ export async function episode(
         });
     }
     // Checkpoint keys use the original authorized view and action format for both arms.
-    if (req.evidence) {
+    if (req.evidence && supply) {
+      recordDecision(choice, encoded, pick, focus);
+    } else if (req.evidence) {
       const visible = rackActions ? { ...input, actions: rackActions } : input;
       recordDecision(
         visible,
@@ -1171,6 +1254,9 @@ export async function episode(
     ['doubao', 'juewu', 'juewu'],
   ];
   const pool = pools[req.pool]!;
+  const opponents = req.gridReleaseSupply
+    ? pool.map((level) => (level === 'juewu' ? ('doubao' as const) : level))
+    : pool;
   let focusSeat = req.seat;
   if (focusSeat === -1 && req.learnedRole && req.game === 'avalon') {
     // Synthetic sampling chooses the actor before running the complete match.
@@ -1202,8 +1288,10 @@ export async function episode(
         : strategy,
       difficulty:
         offset === 0 || rival
-          ? ('juewu' as const)
-          : pool[(offset - 1 + req.block) % pool.length]!,
+          ? req.gridReleaseSupply
+            ? ('doubao' as const)
+            : ('juewu' as const)
+          : opponents[(offset - 1 + req.block) % opponents.length]!,
     };
   });
   const match = {

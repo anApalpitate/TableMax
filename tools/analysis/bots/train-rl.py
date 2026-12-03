@@ -150,6 +150,8 @@ def source_id(game):
         ],
         *sorted((ROOT / "games" / module).rglob("*.ts")),
     ]
+    if module == "power-grid":
+        paths.append(HERE / "grid-supply-candidate.ts")
     return hashlib.sha256(
         b"".join(
             str(p.relative_to(ROOT)).encode() + p.read_bytes()
@@ -195,6 +197,7 @@ class Workers:
         rack_opening_layouts=False,
         expansion_ranking=False,
         grid_terminal_progress=False,
+        grid_release_supply=False,
     ):
         self.pool = ThreadPoolExecutor(count)
         self.comparison_lanes = []
@@ -221,6 +224,7 @@ class Workers:
         self.rack_opening_layouts = rack_opening_layouts
         self.expansion_ranking = expansion_ranking
         self.grid_terminal_progress = grid_terminal_progress
+        self.grid_release_supply = grid_release_supply
 
     def play(self, req):
         if not hasattr(self.local, "node"):
@@ -276,6 +280,8 @@ class Workers:
             packet = dict(packet, gridOpeningFuel=True)
         if self.grid_terminal_progress:
             packet = dict(packet, gridTerminalProgress=True)
+        if self.grid_release_supply:
+            packet = dict(packet, gridReleaseSupply=True)
         node.stdin.write(json.dumps(packet, separators=(",", ":")) + "\n")
         node.stdin.flush()
         result = json.loads(node.stdout.readline())
@@ -838,6 +844,7 @@ def main():
     parser.add_argument("--grid-max-changes", type=int)
     parser.add_argument("--grid-opening-fuel", action="store_true")
     parser.add_argument("--grid-terminal-progress", action="store_true")
+    parser.add_argument("--grid-release-supply", action="store_true")
     parser.add_argument("--vote-likelihood", action="store_true")
     parser.add_argument("--expansion-work", choices=["balanced"])
     parser.add_argument("--expansion-ranking", action="store_true")
@@ -977,6 +984,13 @@ def main():
         parser.error("Opening fuel scoring requires Power Grid procurement")
     if args.grid_terminal_progress and args.game != "power-grid":
         parser.error("Terminal build protection requires Power Grid")
+    if args.grid_release_supply and not (
+        args.game == "power-grid" and args.tuned and args.fixed_opponents
+        and args.residual_margin is not None
+        and (args.counterfactuals == 1 or args.frozen_fit)
+        and not (args.grid_procurement or args.grid_terminal_progress or args.decision_context)
+    ):
+        parser.error("Release supply requires tuned Power Grid paired residuals, fixed opponents, and one counterfactual or a frozen fit")
     if args.rack_round_credit and not (
         args.rack_frontier and (args.counterfactuals or args.frozen_fit)
     ):
@@ -1020,6 +1034,7 @@ def frozen_fit(args):
         or bool(prior.get("pokemonRoundCredit")) != args.pokemon_round_credit
         or (prior.get("gridProcurement") and not args.grid_procurement)
         or bool(prior.get("gridOpeningFuel")) != args.grid_opening_fuel
+        or bool(prior.get("gridReleaseSupply")) != args.grid_release_supply
         or bool(prior.get("voteLikelihood")) != args.vote_likelihood
         or (not args.expansion_production and prior.get("expansionWork") != args.expansion_work)
     ):
@@ -1052,7 +1067,7 @@ def continued_fit(args, plan):
         "game", "teacherPrior", "tuned", "greedy", "fixedOpponents", "pairedReward",
         "decisionContext", "pairedLeaves", "residualMargin", "learnedRole", "learnedPhase",
         "voteLikelihood", "artNode", "artDemand", "expansionWork", "expansionRanking", "rackFrontier", "rackOuts",
-        "gridProcurement", "gridOpeningFuel", "gridMaxChanges", "gridTerminalProgress", "evaluationPrecision", "rackEndgame", "originalHorizon", "rackOpeningLayouts",
+        "gridProcurement", "gridOpeningFuel", "gridReleaseSupply", "gridMaxChanges", "gridTerminalProgress", "evaluationPrecision", "rackEndgame", "originalHorizon", "rackOpeningLayouts",
     )
     if (
         report["source"] != source or source["campaign"] == args.campaign
@@ -1192,6 +1207,8 @@ def run_campaign(args, folder):
         plan["gridOpeningFuel"] = True
     if args.grid_terminal_progress:
         plan["gridTerminalProgress"] = True
+    if args.grid_release_supply:
+        plan["gridReleaseSupply"] = True
     if args.vote_likelihood:
         plan["voteLikelihood"] = True
     if args.expansion_work:
@@ -1275,6 +1292,7 @@ def run_campaign(args, folder):
         args.rack_opening_layouts,
         args.expansion_ranking,
         grid_terminal_progress=args.grid_terminal_progress,
+        grid_release_supply=args.grid_release_supply,
     )
     try:
         if files:
