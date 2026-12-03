@@ -21,7 +21,7 @@
     "rulesVersion": "tablemax-cn-s19-v1",
     "stateVersion": 1,
     "gameVersion": "1.0.0",
-    "strategyVersion": "2"
+    "strategyVersion": "3"
   },
   "entries": {
     "rules": "games/pokemon-encounters/rules/index.ts",
@@ -86,7 +86,7 @@
         "rulesVersion": "tablemax-cn-s19-v1",
         "stateVersion": 1,
         "gameVersion": "1.0.0",
-        "strategyVersion": "2"
+        "strategyVersion": "3"
       }
     },
     {

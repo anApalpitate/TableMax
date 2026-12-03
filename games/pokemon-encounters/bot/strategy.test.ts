@@ -15,7 +15,8 @@ import type { PokemonView } from '../rules/project';
 import { scoreBoard } from '../rules/scoring';
 import { Worker } from 'node:worker_threads';
 import { build } from 'esbuild';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { basicAction } from './strategy';
 import {
   originalScoredChoice,
@@ -73,6 +74,105 @@ function position(
   if (phase === 'rocket-pikachu') state.coin = 'pikachu';
   return state;
 }
+
+const abilityBoard = [
+  'ordinary-7',
+  'ordinary-8',
+  hidden('ordinary-9'),
+  hidden('ordinary--2'),
+  hidden('special-ditto'),
+  hidden('special-charizard'),
+];
+
+function futureAbilityFixture(state: State) {
+  const view = rules.project(state, {
+    role: 'player',
+    seatId: 'S1',
+  }) as PokemonView;
+  const memory = observeMemory(null, view, 'S1', 'juewu');
+  const evaluator = new PositionEvaluator(
+    view,
+    'S1',
+    memory,
+    new AbortController().signal,
+  );
+  const category = (id: string) => id.split('#')[0]!;
+  const world = {
+    boards: Object.fromEntries(
+      state.seatOrder.map((seat) => [
+        seat,
+        state.boards[seat]!.map((cell) => category(cell.instanceId)),
+      ]),
+    ),
+    faceUp: Object.fromEntries(
+      state.seatOrder.map((seat) => [
+        seat,
+        state.boards[seat]!.map((cell) => cell.faceUp),
+      ]),
+    ),
+    future: state.deck.slice().reverse().map(category),
+    cursor: 0,
+    discard: state.discard.map(category),
+    privateCards: Array<string | null>(6).fill(null),
+    privateSeat: 'S1',
+    weight: 1,
+  };
+  return { evaluator, world, category };
+}
+
+it('preserves the discard top when a future Zapdos pass puts its last card on the bottom', () => {
+  const state = position('zapdos-self', abilityBoard, {
+    held: 'special-zapdos',
+    discard: 'ordinary-4',
+  });
+  const { evaluator, world, category } = futureAbilityFixture(state);
+  const [predicted] = evaluator['futureIncoming'](
+    [world],
+    'S1',
+    'special-zapdos',
+    false,
+  );
+  expect(predicted).toBeDefined();
+  const ownSlot = predicted!.boards.S1!.indexOf('special-zapdos');
+  expect(ownSlot).toBeGreaterThanOrEqual(0);
+  const firstOut = world.boards.S1![ownSlot]!;
+  const receiveSlot = predicted!.boards.S2!.indexOf(firstOut);
+  expect(receiveSlot).toBeGreaterThanOrEqual(0);
+  const context = { seats: state.seatOrder, random: new RandomSource(1) };
+  const passing = rules.apply(
+    state,
+    { type: 'replace', slot: ownSlot },
+    'S1',
+    context,
+  ).state as State;
+  const done = rules.apply(
+    passing,
+    { type: 'replace', slot: receiveSlot },
+    'S2',
+    context,
+  ).state as State;
+  expect(predicted!.discard).toEqual(done.discard.map(category));
+  expect(predicted!.discard.at(-1)).toBe(world.discard.at(-1));
+});
+
+it('uses the same physical bottom-discard order as the rules in Rocket forecasts', () => {
+  const state = position('rocket-pikachu', abilityBoard, {
+    held: 'special-team-rocket',
+    discard: 'ordinary-4',
+  });
+  const { evaluator, world, category } = futureAbilityFixture(state);
+  const predicted = evaluator['rocketWorld'](world, 'S1', 0);
+  const done = rules.apply(state, { type: 'replace', slot: 0 }, 'S1', {
+    seats: state.seatOrder,
+    random: new RandomSource(1),
+  }).state as State;
+  expect(predicted.discard).toEqual(done.discard.map(category));
+  for (const seat of state.seatOrder)
+    expect(predicted.boards[seat]).toEqual(
+      done.boards[seat]!.map(({ instanceId }) => category(instanceId)),
+    );
+});
+
 async function choose(
   state: State,
   difficulty: BotDifficulty,
@@ -792,11 +892,11 @@ it('all three levels finish fixed-seed 2–6-player three-win matches with legal
       'charizard-view',
     ])
       expect(phases.has(phase), `${difficulty}/${phase}`).toBe(true);
-  await mkdir('artifacts/maintenance/v1.0.3/pokemon-bot-variant-20261005', {
-    recursive: true,
-  });
+  const root = process.env.TABLEMAX_TEST_TMP_ROOT ?? 'tmp';
+  await mkdir(root, { recursive: true });
+  const output = await mkdtemp(join(root, 'pokemon-original-fixed-seeds-'));
   await writeFile(
-    'artifacts/maintenance/v1.0.3/pokemon-bot-variant-20261005/fixed-seeds.json',
+    join(output, 'fixed-seeds.json'),
     JSON.stringify(
       {
         scope:

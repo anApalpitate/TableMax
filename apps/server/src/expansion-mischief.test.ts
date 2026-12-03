@@ -21,7 +21,7 @@ it('registers Mischief independently from the original four-seat difficulty scop
   const original = await registry.load('pokemon-encounters', 'original');
   const expansion = await registry.load('pokemon-encounters', 'expansion');
   expect(original.bot).toMatchObject({
-    version: '2',
+    version: '3',
     difficulties: ['default', 'juewu'],
   });
   expect(original.bot.supportsDifficulty?.('juewu', 4, undefined)).toBe(true);

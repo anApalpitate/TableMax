@@ -336,6 +336,12 @@ Agent 复算了这 133 个既有取牌配对的固定对照。宽条件把任何
 
 查看信息的整批对照现已完成。在 35 个有合格目标的开局中，对 101 个选格各执行两次真实续局，唯一干预为本席能否记住刚看见的牌。记忆使 80 对的后续动作改变、28 对的小局赢家状态改变；整场 11 对转胜、15 对转负。同一开局内的多个选格只用于动作归因。用信息收益或整场回报训练后，两个留出折仍分别净少赢 2、1 对。赛点小局的 64 个开局也已结算：7 个存在比原策略好的完整小局选项，14 个存在更差的选项；直接学习整局选项在两折分别净少赢 2、4 场。后续改为在真实分歧时分别决定是否继续选项，另采样梦幻取牌到强制换入的两步链；第二步只在所得牌已经揭示后选位。[记忆因果对照](../../artifacts/maintenance/bot-rise-pokemon-two-dark-20261202/peek-memory-held.json) · [赛点选项留出结果](../../artifacts/maintenance/bot-rise-pokemon-two-dark-20261202/match-point-option-held.json) · [真实分歧的完整树](../../artifacts/maintenance/bot-rise-pokemon-two-dark-20261202/tempo-tree-plan.json) · [梦幻两步链采样](../../artifacts/maintenance/bot-rise-pokemon-two-dark-20261202/mew-target-plan.json)
 
+#### 原版能力前瞻的弃牌顺序
+
+原版 `pokemon-encounters/basic@3` 修正两处与正式规则的差异。闪电鸟在未来回合中走完整接力后，最后换出的牌插入弃牌堆底，保留原堆顶。火箭队皮卡丘面的前瞻先将行动者换出的牌放入堆底，再放入火箭队，随后按座序将其余同位牌逐张弃底。两项反例分别对照实际规则提交，修复后弃牌次序一致，火箭队各席的补位结果也一致。原版仍使用四人默认与绝悟、其他人数默认的开放条件，扩展走独立策略。[修复前反例](../../artifacts/maintenance/test-history/runs/1327002e-7d86-47a0-ad39-502ffb1d92ee/results.json) · [修复后反例复验](../../artifacts/maintenance/test-history/runs/40f8cea3-8e37-492d-a8a7-7d5e0db528de/results.json)
+
+真实源码 Worker 以当前生产入口处理四人火箭队断点，按规则完成弃底和补位，SQLite 回退重放复现同一动作、记忆和随机状态。原版策略、规则和服务定向回归共 **34 项通过**。固定种子测试的明细输出已改到单轮独立目录，本轮通过的固定种子明细另行封存。用已有签名 `1.0.9.2` 建立的隔离原版局继续按原发行 `basic@1` 恢复和重放。此前强度和学习归因结果保留原策略身份。[定向回归](../../artifacts/maintenance/test-history/runs/a7101a62-55d7-41c1-8f54-f48d133cde1e/results.json) · [固定种子明细](../../artifacts/maintenance/bot-rise-original-discard-order-20261203/post-fix-fixed-seeds.json) · [生产 Worker 和规则结算](../../artifacts/maintenance/bot-rise-original-discard-order-20261203/production-worker.json) · [旧签名恢复](../../artifacts/maintenance/bot-rise-original-discard-order-20261203/historical-signed-restore.json)
+
 ### 宝可梦扩展的整场策略选择
 
 扩展策略 `1.1.1` 修正了戏法空间的授权假设。有效角色有两种合法物理来源时，按各自剩余牌数抽样，优先保留已经明确的原类别；合成牌面只用于当前决策。Agent 在默认、豆包、绝悟验证两条合法来源、整副牌守恒、记忆与输入一致及动作合法。37 项定向测试通过，含捣蛋王真实 Worker 与 SQLite 恢复。已有签名 `1.0.9.2` 的隔离扩展存档仍用原 `1.1.0` Worker 重放。此前整场结果保留原策略版本；新版扩展档位复验仍以 Mega 和羁绊的独立效果定案并实现为前提。[定向测试](../../artifacts/maintenance/test-history/runs/d5e64463-7564-4174-b003-5142cffb9b24/results.json) · [旧签名恢复](../../artifacts/maintenance/bot-rise-expansion-trick-room-20261203/historical-signed-restore.json) · [扩展玩法待定项](pokemon-encounters-expansion.md#后续素材玩法与真人待验收)

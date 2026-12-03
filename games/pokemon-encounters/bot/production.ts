@@ -12,7 +12,7 @@ function supportsDifficulty(difficulty: BotDifficulty, seats: number) {
 
 export const bot: BotStrategy = {
   ...previous,
-  version: '2',
+  version: '3',
   difficulties: levels,
   supportsDifficulty,
   decide(input) {

@@ -463,7 +463,7 @@ export class PositionEvaluator {
           next.discard.pop();
           held = r.outgoing;
         }
-        next.discard.push(held);
+        next.discard.unshift(held);
         return next;
       }
       return placed.next;
@@ -668,7 +668,8 @@ export class PositionEvaluator {
         this.view.seatOrder[(start + index) % this.view.seatOrder.length]!,
     );
     let next = clone(world);
-    next.discard.unshift(next.boards[actor]![slot]!, 'special-team-rocket');
+    next.discard.unshift(next.boards[actor]![slot]!);
+    next.discard.unshift('special-team-rocket');
     for (const seat of order.slice(1))
       next.discard.unshift(next.boards[seat]![slot]!);
     for (const seat of order) {
