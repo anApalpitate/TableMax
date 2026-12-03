@@ -33,7 +33,11 @@ type Model = TableFields &
     buffers?: Record<string, string | null>;
     discardLimit?: 1 | 2;
   };
-function sample(view: View, memory: Memory, random: Random): Model {
+export function sampleExpansionWorld(
+  view: View,
+  memory: Memory,
+  random: Random,
+): Model {
   const pool = instancesForSeats(
     view.seatOrder.length,
     view.rulesProfile ?? 'legacy',
@@ -112,11 +116,22 @@ function sample(view: View, memory: Memory, random: Random): Model {
       )
     : undefined;
   for (const entry of ambiguous) {
-    const original = pool.some(
-      (id) => card(id, profile).categoryId === entry.role,
-    )
-      ? entry.role
-      : trickRoomMap[entry.role]!;
+    const mapped = trickRoomMap[entry.role]!;
+    let sameCount = 0,
+      mappedCount = 0;
+    for (const id of pool) {
+      const original = card(id, profile).categoryId;
+      if (original === entry.role) sameCount++;
+      if (original === mapped) mappedCount++;
+    }
+    // A public effective role can come from either remaining physical category.
+    // Sample by the surviving copies after reserving every exact observation.
+    const original =
+      sameCount > 0 &&
+      (mappedCount === 0 ||
+        random.next() * (sameCount + mappedCount) < sameCount)
+        ? entry.role
+        : mapped;
     const id = take(original, entry.used);
     boards[entry.seat]![entry.slot] = id;
     cardDefinitions[id] = category(entry.role, profile);
@@ -873,7 +888,7 @@ export function choose(
   for (let n = 0; n < count; n++) {
     if (signal.aborted) throw new Error('Aborted');
     if (n > 0 && deadline !== null && clock('root') > deadline) break;
-    const model = sample(view, memory, random);
+    const model = sampleExpansionWorld(view, memory, random);
     sampledDefinitions = model.cardDefinitions;
     scoreCache.clear();
     resolvedCache.clear();

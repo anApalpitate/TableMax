@@ -27,7 +27,7 @@ it('registers Mischief independently from the original four-seat difficulty scop
   expect(original.bot.supportsDifficulty?.('juewu', 4, undefined)).toBe(true);
   expect(original.bot.supportsDifficulty?.('juewu', 2, undefined)).toBe(false);
   expect(expansion.bot).toMatchObject({
-    version: '1.1.0',
+    version: '1.1.1',
     difficulties: ['default', 'doubao', 'juewu', 'mischief'],
   });
 });
@@ -110,7 +110,7 @@ it('saves a real Worker response to the two-win rival and replays it after SQLit
     expect(room.view().game?.botDifficulties).toContain('mischief');
     expect(task.data).toMatchObject({
       difficulty: 'mischief',
-      version: '1.1.0',
+      version: '1.1.1',
     });
     const view = task.view as View;
     const rival = view.seatOrder.find((seat) => view.winsBySeat[seat] === 2)!;

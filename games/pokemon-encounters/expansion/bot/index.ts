@@ -41,7 +41,7 @@ export async function decideExpansion(
 
 export const bot: BotStrategy = {
   id: 'pokemon-encounters/expansion',
-  version: '1.1.0',
+  version: '1.1.1',
   gameId: 'pokemon-encounters',
   rulesVersion: 'tablemax-cn-expansion-v1',
   difficulties: ['default', 'doubao', 'juewu', 'mischief'],
