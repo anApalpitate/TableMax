@@ -801,6 +801,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("game", choices=GAMES)
     parser.add_argument("directory", type=Path)
+    parser.add_argument("--plan-only", action="store_true", help="Freeze campaign inputs without starting workers or fitting weights")
     parser.add_argument("--decisions", type=int, default=8192)
     parser.add_argument("--updates", type=int, default=3, choices=range(1, 10))
     parser.add_argument("--workers", type=int, default=4)
@@ -1270,6 +1271,9 @@ def run_campaign(args, folder):
         raise ValueError("Existing campaign has different inputs")
     if not manifest.exists():
         save(manifest, plan)
+    if args.plan_only:
+        print(json.dumps({"status": "plan-frozen", "path": str(manifest), "source": plan["source"]}), flush=True)
+        return
     torch.set_num_threads(1)
     workers = Workers(
         args.workers,
