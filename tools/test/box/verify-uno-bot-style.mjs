@@ -67,7 +67,7 @@ if (fullCatalog) {
         });
       };
       try {
-        const scoped = entry.id === 'power-grid' && !!bot.supportsDifficulty;
+        const scoped = !!bot.supportsDifficulty;
         const count = scoped ? 4 : rules.manifest.players.min;
         let beforeFourth;
         let withFifth;
@@ -93,6 +93,13 @@ if (fullCatalog) {
           const denied = await choose('mischief');
           assert.equal(denied.ok, false);
           assert.equal(denied.reason, 'unsupported-bot-difficulty');
+        }
+        if (scoped) {
+          const denied = await choose('juewu');
+          assert.deepEqual(denied, {
+            ok: false,
+            reason: 'unsupported-bot-difficulty',
+          });
         }
         const saved = scoped ? 'doubao' : original ? 'juewu' : 'mischief';
         assert.equal((await choose(saved)).ok, true);
@@ -257,9 +264,14 @@ try {
     for (const game of playables) {
       const original =
         game.id === 'pokemon-encounters' && game.variantId === 'original';
-      const levels = game.scoped
-        ? ['default', 'doubao']
-        : ['default', 'doubao', 'juewu', ...(original ? [] : ['mischief'])];
+      const hasMischief = !original && game.id !== 'power-grid';
+      const levels = [
+        'default',
+        'doubao',
+        ...(game.scoped ? [] : ['juewu']),
+        ...(hasMischief ? ['mischief'] : []),
+      ];
+      const outsideFour = levels.filter((value) => value !== 'doubao');
       assert.deepEqual(game.levels, levels);
       const saved = game.scoped ? 'doubao' : original ? 'juewu' : 'mischief';
       const fixture = {
@@ -273,8 +285,8 @@ try {
       };
       if (game.scoped) {
         const next = game.beforeFourth;
-        assert.deepEqual(next.game.botDifficulties, ['default']);
-        assert.deepEqual(next.game.addBotDifficulties, ['default', 'doubao']);
+        assert.deepEqual(next.game.botDifficulties, outsideFour);
+        assert.deepEqual(next.game.addBotDifficulties, levels);
         await render({
           ...fixture,
           role: 'host',
@@ -332,7 +344,7 @@ try {
       await render({ ...fixture, role: 'host', status: 'lobby' });
       assert.deepEqual(
         await styleSelect.locator('option').evaluateAll(toValues),
-        game.scoped ? ['default'] : levels,
+        game.scoped ? outsideFour : levels,
       );
       if (original || game.scoped)
         assert.equal(await styleSelect.inputValue(), 'default');
@@ -352,13 +364,13 @@ try {
         await information
           .getByRole('heading', { name: '捣蛋王', exact: true })
           .count(),
-        original || game.scoped ? 0 : 1,
+        hasMischief ? 1 : 0,
       );
       assert.equal(
         await information
           .getByText('独立对局风格，倾向干扰场上领先的对手。', { exact: true })
           .count(),
-        original || game.scoped ? 0 : 1,
+        hasMischief ? 1 : 0,
       );
       await page.keyboard.press('Escape');
       await information.waitFor({ state: 'hidden' });

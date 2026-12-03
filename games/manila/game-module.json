@@ -16,16 +16,19 @@
   "compatibility": {
     "sdk": 1,
     "protocol": 8,
-    "requiredCapabilities": ["bot-play-styles"],
+    "requiredCapabilities": [
+      "bot-play-styles",
+      "match-scoped-bot-difficulties"
+    ],
     "webHost": 1,
     "rulesVersion": "manila-classic-2005-v1",
     "stateVersion": 1,
     "gameVersion": "1.0.0",
-    "strategyVersion": "1.2.0"
+    "strategyVersion": "1.3.0"
   },
   "entries": {
     "rules": "games/manila/rules/index.ts",
-    "bot": "games/manila/bot/index.ts",
+    "bot": "games/manila/bot/production.ts",
     "web": "games/manila/web/index.tsx"
   },
   "cover": "assets/games/manila/cover-v1.webp",
@@ -60,7 +63,7 @@
       "details": ["只接收本人股票和公开棋盘；与真人使用相同合法动作。"]
     },
     "doubao": {
-      "lead": "比较航运概率、股票持仓和可用资金。",
+      "lead": "四人局按航运概率、股票持仓和可用资金权衡收益。",
       "details": ["在竞拍、配船、领航和岗位选择中权衡收益与风险。"]
     },
     "juewu": {

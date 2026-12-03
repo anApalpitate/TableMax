@@ -126,7 +126,7 @@ async function fixture() {
   };
 }
 
-it('discovers Manila metadata and the matching independent rules and four bot styles', async () => {
+it('discovers Manila metadata, the scoped strength levels, and Mischief', async () => {
   const registry = createGameRegistry();
   expect(registry.catalog().find((game) => game.id === 'manila')).toMatchObject(
     {
@@ -139,12 +139,17 @@ it('discovers Manila metadata and the matching independent rules and four bot st
   const loaded = await registry.load('manila');
   expect(loaded.rules.manifest.rulesVersion).toBe(rules.manifest.rulesVersion);
   expect(loaded.bot.rulesVersion).toBe(rules.manifest.rulesVersion);
-  expect(loaded.bot.difficulties).toEqual([
-    'default',
-    'doubao',
-    'juewu',
-    'mischief',
-  ]);
+  expect(loaded.bot.difficulties).toEqual(['default', 'doubao', 'mischief']);
+  expect(loaded.bot.supportsDifficulty?.('doubao', 4, undefined)).toBe(true);
+  for (const count of [3, 5]) {
+    expect(loaded.bot.supportsDifficulty?.('doubao', count, undefined)).toBe(
+      false,
+    );
+    expect(loaded.bot.supportsDifficulty?.('mischief', count, undefined)).toBe(
+      true,
+    );
+  }
+  expect(loaded.bot.model).toBeUndefined();
 });
 
 it('Manila real Socket/SQLite saves are private, atomic, idempotent and deterministic through rollback and restart', async () => {

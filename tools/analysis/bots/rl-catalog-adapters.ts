@@ -6,7 +6,8 @@ import type {
 import { artEncode } from '../../../games/modern-art/bot/seller-model';
 import { bot as artBot, rules as artRules } from '../../../games/modern-art';
 import type { ModernArtView } from '../../../games/modern-art/ui/view';
-import { bot as manilaBot, rules as manilaRules } from '../../../games/manila';
+import { bot as manilaBot } from '../../../games/manila/bot';
+import { rules as manilaRules } from '../../../games/manila/rules';
 import {
   manilaEncode,
   manilaLearningChoices,

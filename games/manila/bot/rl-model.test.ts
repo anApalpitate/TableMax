@@ -5,7 +5,8 @@ import { join, resolve } from 'node:path';
 import type { JsonValue } from '@tablemax/game-sdk';
 import { WorkerBotExecutor } from '../../../apps/server/src/bot-executor';
 import { RandomSource } from '../../../packages/platform-core/src/random';
-import { rules, bot } from '..';
+import { rules } from '../rules';
+import { bot } from './index';
 import { manilaEncode } from './rl-model';
 import { competitiveAuction } from './test-fixtures';
 

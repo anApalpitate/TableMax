@@ -10,7 +10,7 @@
 | [UNO](uno/README.md)                                       | `uno`，采用 `classic-108-g7942-1`；经典 108 牌、2–6 人、+4 质疑、UNO 抓漏与 500 分；出版与数字适配见[来源](uno/sources.md)，实际验证见[验证场景](uno/validation-scenarios.md) |
 | [拉密](rummikub/README.md)                                 | `rummikub`，采用 `classic-2025-digital-v1`，经典 2–4 人／106 张牌；本地牌架整理与完整回合校验见[交互](rummikub/interaction.md)                                                |
 | [阿瓦隆](avalon/README.md)                                 | `avalon`，采用 `classic-2012-configured-1`，2012 经典版、5–10 人；新局唯一 `configured` 配置、角色秘密与并发密投见[规格](avalon/spec.md)                                      |
-| [马尼拉](manila/README.md)                                 | `manila`，采用 `manila-classic-2005-v1`，经典2005版3–5人；出版与再版差异见[来源](manila/sources.md)，实体设备及正式推广边界见[验证](manila/validation-scenarios.md)。         |
+| [马尼拉](manila/README.md)                                 | `manila`，采用 `manila-classic-2005-v1`，经典2005版3–5人，四人局提供默认和豆包；出版与再版差异见[来源](manila/sources.md)，实体设备及正式推广边界见[验证](manila/validation-scenarios.md)。         |
 | [太阳神](ra/README.md)                                     | `ra`，采用 `25cg-retail3-base-v1`；普通版第三印、2–5 人、拍卖与三时代结算。规则与验收入口见[规格](ra/spec.md)。                                                               |
 
 ## 模块交付与旧局恢复
