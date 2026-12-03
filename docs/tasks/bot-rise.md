@@ -41,6 +41,10 @@ Agent 按五套历史强度验收的原件复核模型与报告摘要，并对�
 
 登记入口现需提供生成运行报告时使用的同一完整候选及正式安装证明。入口复核原 EXE 的实际字节和 **50,000,000 字节**上限，再比对报告引用的 EXE、安装证明、签名发行映射和 Worker。Agent 用已验的 `1.0.9.2` 原件复验该入口，7 项拒绝场景均保留目标配置，其中覆盖源码报告、安装证明错配及旧策略缺少固定摘要声明。四款现行权重也分别通过源码 Worker、SQLite 回退和恢复复验。当前签名交付仍等待新完整 EXE 的实测和对应安装后报告。[登记门禁复验](../../artifacts/maintenance/bot-rise-registration-installation-binding-20261203/binding-report.json) · [四款源码复验](../../artifacts/maintenance/bot-rise-registration-installation-binding-20261203/source-probes.json)
 
+Agent 从已封存的 `1.0.9.2` 签名运行目录核对九个玩法，九个旧策略版本均早于当前源码。同一隔离源码配置同时登记四套已验权重，确认四个新局均保存各自的模型引用。逐套停用时，其他仍启用的模型继续开放绝悟，被停用玩法的新局隐藏绝悟。四个旧 SQLite 局均按原引用恢复，Worker 重放匹配原动作、记忆和随机状态，四份模型文件继续保留。[九玩法版本与同配置恢复](../../artifacts/maintenance/bot-rise-shared-profile-20261203/shared-profile.json)
+
+按现行构建配方单独测量策略及 Worker 文件。八个策略构建单元合计由 **158,556** 增至 **204,498 字节**，其中宝可梦两个玩法共用同一单元；加上 Worker，两类文件合计增加 **46,009 字节**。四套登记文件的 **38,644 字节**实测于本机隔离数据目录。最新既有完整候选仍为 `1.0.9.2`，其 **72,910 字节**余量对应原 EXE。新版全部载荷、完整 EXE 大小及签名运行继续等待同包验收。[逐游戏策略与 Worker 的文件计量](../../artifacts/maintenance/bot-rise-shared-profile-20261203/bot-unit-bytes.json)
+
 <a id="五个待达标玩法"></a>
 
 ### 待达标玩法
