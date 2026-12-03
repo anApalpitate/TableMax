@@ -35,7 +35,7 @@ it('discovers UNO metadata and resolves matching independent rules and strategy 
     'juewu',
     'mischief',
   ]);
-  expect(loaded.bot.version).toBe('1.1.0');
+  expect(loaded.bot.version).toBe('1.2.0');
 });
 
 const game = (view: RoomView) => view.gameView as UnoView;

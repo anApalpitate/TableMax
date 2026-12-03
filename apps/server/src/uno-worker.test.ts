@@ -21,7 +21,11 @@ import type {
 import type { Command } from '@tablemax/protocol';
 import type { BotDifficulty } from '@tablemax/game-sdk';
 import { rules, bot } from '../../../games/uno';
+import { bot as productionBot } from '../../../games/uno/bot/production';
+import qualifiedCalibration from '../../../games/uno/bot/qualified-search.json';
+import { createUnoSearchStrategy } from '../../../games/uno/bot/search-strategy';
 import { WorkerBotExecutor } from './bot-executor';
+import { SqliteSaveRepository } from './save-repository';
 
 let workerPath: string;
 beforeAll(async () => {
@@ -189,6 +193,71 @@ it('persists the UNO style and restores it in the same strategy release', async 
     ),
   ).toEqual(Array.from({ length: 4 }, () => ['mischief', '1.1.0']));
 });
+
+it('runs the reviewed four-seat search in the production Worker and replays it after SQLite recovery', async () => {
+  const output = mkdtempSync(join(dirname(workerPath), 'qualified-search-'));
+  const strategyPath = join(output, 'bot.cjs');
+  await build({
+    entryPoints: ['games/uno/bot/production.ts'],
+    outfile: strategyPath,
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    target: 'node22',
+    logLevel: 'silent',
+  });
+  const game = {
+    ...rules,
+    initialize: (context: Parameters<typeof rules.initialize>[0]) =>
+      rules.initialize({ ...context, random: new RandomSource(63) }),
+  };
+  const reference = createUnoSearchStrategy(
+    qualifiedCalibration.calibration,
+    qualifiedCalibration.calibrationDigest,
+    32,
+  );
+  const worker = new WorkerBotExecutor(workerPath, () => strategyPath);
+  let repository = new SqliteSaveRepository(output);
+  try {
+    let room = new RoomCoordinator(game, productionBot, repository);
+    for (const name of ['电脑甲', '电脑乙', '电脑丙', '电脑丁'])
+      await hostCommand(room, { type: 'add-bot', name, difficulty: 'juewu' });
+    await hostCommand(room, { type: 'start' });
+    const task = room.botTask()!;
+    expect(task.data.version).toBe('1.2.0');
+    expect(task.data.modelRef).toBeUndefined();
+    const input = {
+      view: task.view,
+      actions: task.actions,
+      decision: task.decision,
+      memory: task.data.memory,
+      difficulty: 'juewu' as const,
+      random: new RandomSource(task.data.random),
+      signal: new AbortController().signal,
+    };
+    const expected = await reference.decide(input);
+    const result = await worker.execute(task, AbortSignal.timeout(2000));
+    expect(result).toEqual({ ...expected, random: input.random.state });
+    expect(
+      (await room.submitBot(task, result.action, result.memory, result.random))
+        .ok,
+    ).toBe(true);
+    const checkpointId = room.view(room.hostToken).history[0]!.id;
+    repository.close();
+    repository = new SqliteSaveRepository(output);
+    room = new RoomCoordinator(game, productionBot, repository, room.hostToken);
+    expect(room.view()).toMatchObject({ restored: true, paused: true });
+    await hostCommand(room, { type: 'rollback', checkpointId });
+    await hostCommand(room, { type: 'resume' });
+    const replay = await worker.execute(
+      room.botTask()!,
+      AbortSignal.timeout(2000),
+    );
+    expect(replay).toEqual(result);
+  } finally {
+    repository.close();
+  }
+}, 15_000);
 
 it.each([
   { seats: 2, drawPenaltyStacking: true, catchUnoDelayMs: 500 },

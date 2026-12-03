@@ -92,6 +92,12 @@ Agent 按五套历史强度验收的原件复核模型与报告摘要，并对�
 
 ### UNO 的记忆恢复与独立归因
 
+#### UNO 四人主配置接入 B 搜索
+
+已验的 B 搜索接入 `uno-local@1.2.0`。开启补牌传递、抓漏延迟 500 毫秒的四人新局，绝悟使用发行内的校准系数和 **32 组未知牌假设**。默认、豆包、捣蛋王及其他配置的绝悟沿用原策略。旧局继续按已保存的发行及可选模型引用恢复。B 的相同系数曾在 **1,512 个正式开局**中较旧绝悟提高 **4.28 个胜率百分点**，预设两阶段判定区间为 **+2.55 至 +5.97**。该结果属于有界搜索，C 学习修正仍按独立归因和整场门槛验收。[新局入口](../../games/uno/bot/production.ts) · [正式对照独立审计](../../artifacts/maintenance/bot-rise-uno-qualification-08-pending-extension-c-campaign-20261127/acceptance/comparison-audit.json)
+
+Agent 在入门、混合、强桌各复演两场已验 B 对局。新入口的动作链、胜负、规则随机状态与各席策略记忆逐场一致，另外七场覆盖其他配置和其余三种风格的轨迹与旧策略一致。真实源码 Worker 验证新局、SQLite 重开和回退重放。已有签名 `1.0.9.2` 的 UNO 存档仍恢复 `uno-local@1.1.0`，用原 Worker 重放得到同一动作、记忆和随机状态。新签名完整安装器的验收另行执行。[整场复演](../../artifacts/maintenance/bot-rise-uno-b-production-20261203/production-parity.json) · [真实 Worker 与保存](../../artifacts/maintenance/test-history/runs/47d50bb1-beda-4051-9640-fcded6b21655/results.json) · [旧签名发行恢复](../../artifacts/maintenance/bot-rise-uno-b-production-20261203/old-signed-restore.json)
+
 **按部署选择引导配对 PPO。** 新批次 36 保留 B 的合法候选、短搜索和共享叶特征，继续用本席授权信息和半精度权重。每一步在实际部署首选上加采样先验 0.98，训练时用冻结偏移量逐条复算动作概率；整场结果仍减去同开局、同座位、同对手的 B 胜负。首个种子的两轮采集分别覆盖 4,123、4,167 个多选决策，实际偏离对应部署首选 63、67 次。采集轨迹分别赢 38/60 和 36/60，配对 B 赢 39/60 和 42/60。两套训练种子齐备后，32 个新开发开局比较 B、零修正及实际权重。另冻结 384 个独立归因开局，正式晋级沿用原门槛。[新批次训练计划](../../tmp/bot-rise-uno-guided-ppo-20261202/uno/plan.json) · [首种子第一轮](../../tmp/bot-rise-uno-guided-ppo-20261202/uno/seed-0-stage-1.json) · [首种子第二轮](../../tmp/bot-rise-uno-guided-ppo-20261202/uno/seed-0-stage-2.json)
 
 **两套新权重的开发与首次改选归因。** 32 个开局、128 对换座中，B 和零修正各赢 90 对。首套学习赢 83 对，差 **−5.47 个百分点**，95% 配对区间 **−12.50 至 +0.78**。第二套逐席复现了 B 的全部动作链与 90 胜。两套均未达到开发门槛。首套有 61 对的动作链发生变化，7 对转胜、14 对转负。从其中固定抽取 2 对转胜和 2 对转负，只替换首次分歧动作，其余走 B，四对均复现完整学习组的动作链与终局。两对转胜都是同色数字牌改为跳过，转负包括同色数字牌改为跳过以及万能牌改为跳过。后续把 61 对全部按同一方法重放，保留决策时的授权比分、手牌数、相对座次和 B 搜索分差，供单次改选评分按开局留出。[首套完整对照](../../artifacts/maintenance/bot-rise-stage-closeout-20261202/guided-development-uno-guided-0.json) · [第二套完整对照](../../artifacts/maintenance/bot-rise-stage-closeout-20261202/guided-development-uno-guided-1.json) · [四场首次改选复演](../../artifacts/maintenance/bot-rise-stage-closeout-20261202/guided-uno-first-change-verified.json)

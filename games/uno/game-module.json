@@ -23,11 +23,11 @@
     "rulesVersion": "classic-108-g7942-1",
     "stateVersion": 1,
     "gameVersion": "1.0.0",
-    "strategyVersion": "1.1.0"
+    "strategyVersion": "1.2.0"
   },
   "entries": {
     "rules": "games/uno/rules/index.ts",
-    "bot": "games/uno/bot/index.ts",
+    "bot": "games/uno/bot/production.ts",
     "web": "games/uno/web/index.tsx"
   },
   "cover": "assets/games/uno/cover-v1.webp",
