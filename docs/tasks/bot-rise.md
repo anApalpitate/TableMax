@@ -45,6 +45,8 @@ Agent 从已封存的 `1.0.9.2` 签名运行目录核对九个玩法，九个旧
 
 **模型登记中断恢复。** 新版登记和停用共用 SQLite 写入锁，进程退出后自动释放。模型和启用索引先完整写入临时文件，再原子替换各自目标。真实子进程回归确认，登记写入中会拒绝第二个写入者，已生效索引保留。终止子进程后，重试清除未提交的暂存，完成登记并仍可按原摘要读取旧模型。Agent 用四套已验权重重新验证同一配置下的登记、SQLite 恢复、停用及 Worker 回退重放，四份权重记录均保留。本批为源码运行证据。[中断与并发回归](../../artifacts/maintenance/test-history/runs/bc8fd2e3-b504-44a6-ac54-2c4017c1a855/results.json) · [四套已验权重复验](../../artifacts/maintenance/bot-rise-model-activation-20261203/shared-profile.json)
 
+**签名前置输入已集中留档。** 太阳神、现代艺术、阿瓦隆、拉密的四套原始权重与评审原件逐字节保存，清单绑定规则、策略版本、人数、玩法、配置和内容摘要。权重共 **36,614 字节**，连同评审原件共 **123,221 字节**，供内部验收使用。源码预检四套精确模型及其配置通过，12 种跨游戏错配全部被拒。批量入口以同一个完整候选和正式安装证明运行四项签名 Worker 检查。用旧签名候选 `1.0.9.2` 验证时，四项都在固定模型摘要检查处被拒，未生成签名运行报告。新版完整候选的原件和安装证明仍待验收。[冻结输入清单](../../artifacts/maintenance/bot-rise-signed-inputs-20261203/manifest.json) · [批量验收入口](../../artifacts/maintenance/bot-rise-signed-inputs-20261203/verify-bundle.mjs) · [旧候选四项拒绝证据](../../artifacts/maintenance/bot-rise-signed-inputs-20261203/historical-negative.json)
+
 按现行构建配方单独测量策略及 Worker 文件。八个策略构建单元合计由 **158,556** 增至 **204,498 字节**，其中宝可梦两个玩法共用同一单元；加上 Worker，两类文件合计增加 **46,009 字节**。四套登记文件的 **38,644 字节**实测于本机隔离数据目录。最新既有完整候选仍为 `1.0.9.2`，其 **72,910 字节**余量对应原 EXE。新版全部载荷、完整 EXE 大小及签名运行继续等待同包验收。[逐游戏策略与 Worker 的文件计量](../../artifacts/maintenance/bot-rise-shared-profile-20261203/bot-unit-bytes.json)
 
 <a id="五个待达标玩法"></a>
