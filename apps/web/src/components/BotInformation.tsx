@@ -12,7 +12,9 @@ export function BotInformation({
   game: NonNullable<RoomView['game']>;
 }) {
   const { details, error, retry } = useGameDetails(game.id, game.releaseRef);
-  const introduction = details?.botIntroduction;
+  const introduction =
+    details?.variants?.find(({ id }) => id === game.variantId)
+      ?.botIntroduction ?? details?.botIntroduction;
   const levels = new Set([
     ...availableBotDifficulties(game),
     ...availableBotDifficulties(game, true),
@@ -52,7 +54,7 @@ export function BotInformation({
         </section>
       )}
       <p className="bot-information__note">
-        人机在本机运行，只使用本席获准信息。
+        人机在本机运行，只使用本席获准信息。档位名称用于区分本地策略。
       </p>
     </div>
   );

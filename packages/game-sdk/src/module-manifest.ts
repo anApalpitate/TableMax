@@ -43,6 +43,7 @@ export interface ModuleManifest {
     description: string;
     compatibility: ModuleManifest['compatibility'];
     introduction?: ModuleManifest['introduction'];
+    botIntroduction?: ModuleManifest['botIntroduction'];
   }[];
   introduction?: {
     tagline: string;
@@ -92,7 +93,11 @@ export interface GameDetails {
   introduction?: ModuleManifest['introduction'];
   botIntroduction?: ModuleManifest['botIntroduction'];
   guidance?: boolean;
-  variants?: { id: string; introduction: ModuleManifest['introduction'] }[];
+  variants?: {
+    id: string;
+    introduction?: ModuleManifest['introduction'];
+    botIntroduction?: ModuleManifest['botIntroduction'];
+  }[];
 }
 
 /** Service/Worker descriptors retain compatibility and budgets, not detail copy. */
@@ -102,7 +107,7 @@ export type RuntimeModuleManifest = Omit<
 > & {
   variants?: Omit<
     NonNullable<ModuleManifest['variants']>[number],
-    'introduction'
+    'introduction' | 'botIntroduction'
   >[];
 };
 

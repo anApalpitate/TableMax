@@ -398,6 +398,39 @@ try {
       await information
         .getByRole('heading', { name: '默认', exact: true })
         .waitFor();
+      const labels = {
+        default: '默认',
+        doubao: '豆包',
+        juewu: '绝悟',
+        mischief: '捣蛋王',
+      };
+      assert.deepEqual(
+        (
+          await information
+            .locator('.bot-information__level h3')
+            .allTextContents()
+        ).sort(),
+        [...new Set([...levels, ...(game.scoped ? game.addLevels : [])])]
+          .map((level) => labels[level])
+          .sort(),
+      );
+      if (game.id === 'pokemon-encounters') {
+        const expansion = game.variantId === 'expansion';
+        const originalLead =
+          '比较取牌、换入、弃掉与配对，结合局势决定是否收局。';
+        const expansionLead = '按九宫格的当前牌面选择取牌、换牌或重排。';
+        await information
+          .getByText(expansion ? expansionLead : originalLead, { exact: true })
+          .waitFor();
+        assert.equal(
+          await information
+            .getByText(expansion ? originalLead : expansionLead, {
+              exact: true,
+            })
+            .count(),
+          0,
+        );
+      }
       assert.equal(
         await information
           .getByRole('heading', { name: '捣蛋王', exact: true })

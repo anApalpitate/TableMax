@@ -87,7 +87,9 @@ test('details and runtime descriptors partition source metadata without changing
   ])
     assert.equal(field in runtime, false, field);
   assert.equal(
-    runtime.variants.some((variant) => 'introduction' in variant),
+    runtime.variants.some(
+      (variant) => 'introduction' in variant || 'botIntroduction' in variant,
+    ),
     false,
   );
   assert.equal(runtime.cover, null);
@@ -99,7 +101,11 @@ test('details and runtime descriptors partition source metadata without changing
   assert.deepEqual(details.introduction, manifest.introduction);
   assert.deepEqual(details.botIntroduction, manifest.botIntroduction);
   assert.deepEqual(details.variants, [
-    { id: 'expansion', introduction: manifest.variants[1].introduction },
+    {
+      id: 'expansion',
+      introduction: manifest.variants[1].introduction,
+      botIntroduction: manifest.variants[1].botIntroduction,
+    },
   ]);
   assert.equal(details.guidance, true);
   assert.deepEqual(projectGameWeb(runtime), {

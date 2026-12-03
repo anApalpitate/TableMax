@@ -721,6 +721,8 @@ Agent 复验了真实 Worker、SQLite 回退与恢复、旧发行绑定和 390 C
 
 **2026-12-03 现行源码复验通过。** Agent 按九个玩法的 **18 个配置、52 个档位组合**逐局检查。合成玩家凭证可操作自己的席位，房主代交被拒绝，离线玩家席不会进入人机任务。每局由真实 Worker 产生动作，经生产规则校验与 SQLite 提交；回退后拒绝旧任务并复演同一动作、记忆和随机状态。重开 SQLite 后，快照、席位身份、档位和已保存的发行引用一致。太阳神、现代艺术、拉密和阿瓦隆各有一个复验组合绑定相应的已验权重。Worker 使用 32 MiB 老生代限制，本批最长一次决策为 **320.7 毫秒**。本批用于源码混合席位验收，签名交付按对应安装器单独验收。[现行结果与逐局摘要](../../artifacts/maintenance/bot-rise-current-mixed-catalog-20261203/rule-validated/result.json)
 
+九个玩法的 390 CSS 像素源码大厅复验通过。Agent 核对说明卡和当前可用档位，宝可梦原版、扩展版分别显示各自的策略说明。详情投影校验新发行的玩法说明字段，旧发行继续读取自身保存的说明。[浏览器复验](../../artifacts/maintenance/bot-rise-mischief-20261126/variant-bot-info-20261203-rendered/report.json) · [发行详情回归](../../artifacts/maintenance/test-history/runs/3115f1e6-2e18-4121-9a4a-2c802cdbddfe/results.json)
+
 **旧局续局和玩法迁移已复验。** 修复旧发行切换当前发行时把仍开放的扩展玩法切到默认玩法的问题。Agent 从签名 `1.0.9.2` 载荷为九个玩法分别建立旧大厅和旧对局，共 **18 个 SQLite 房间**。切换到现行源码构建的开发运行目录后，旧档继续使用原策略，回退后拒绝旧任务并复现原动作、记忆和随机状态；旧大厅开局及原班再玩都保留同一玩法并使用当前策略。宝可梦原版和扩展版分别复验。退役玩法迁移到当前默认玩法另有平台回归。此次使用现有签名载荷及现行开发运行目录，签名新候选仍待验收。[九个玩法的逐局证据](../../artifacts/maintenance/bot-rise-historical-variant-20261203/source-upgrade-seat-check/result.json) · [平台回归](../../artifacts/maintenance/test-history/runs/e274daf2-9f81-4486-b446-11aee23aa9d4/results.json)
 
 回归批的 58 项中，56 项首轮通过。其余两项分别使用了与实际 UNO 旧策略不符的夹具清单和缺少 Worker 证明的历史载荷路径。将自建旧清单绑定到夹具实际版本，并从同一套签名 `1.0.9.2` 原件提供目录、载荷与 Worker 后，两个受影响测试文件共 10 项全部通过。[首轮回归](../../artifacts/maintenance/test-history/runs/8e41fb77-b840-4dd8-8be6-f553e4676b81/results.json) · [签名输入与摘要](../../artifacts/maintenance/bot-rise-historical-package-input-20261203/input.json) · [定向复验](../../artifacts/maintenance/test-history/runs/0eac9497-6e0a-49a1-be67-add85a35963c/results.json)
