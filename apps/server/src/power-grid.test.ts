@@ -9,7 +9,11 @@ import type { Command, CommandReply, RoomView } from '@tablemax/protocol';
 import type { BotStrategy, JsonValue } from '@tablemax/game-sdk';
 import { rules } from '../../../games/power-grid/rules';
 import { bot as localBot } from '../../../games/power-grid/bot';
-import { pressureAuction } from '../../../games/power-grid/bot/test-fixtures';
+import {
+  pressureAuction,
+  terminalBuildingFixture,
+} from '../../../games/power-grid/bot/test-fixtures';
+import { terminalBuildingCandidate } from '../../../games/power-grid/bot/terminal-building';
 import { SqliteSaveRepository } from './save-repository';
 import { WorkerBotExecutor } from './bot-executor';
 import type { Action, PowerGridView } from '../../../games/power-grid/types';
@@ -454,6 +458,96 @@ it('runs the Power Grid Mischief counterbid through the real Worker and resumes 
     expect(
       await worker.execute(room.botTask()!, AbortSignal.timeout(2000)),
     ).toEqual(result);
+  } finally {
+    repository.close();
+  }
+}, 15000);
+
+it('preserves the terminal candidate decision and its one-use memory in the Worker and SQLite', async () => {
+  const taskRoot = resolve(
+    process.env.TABLEMAX_TEST_TMP_ROOT ??
+      'tmp/bot-rise-grid-terminal-building-20261203',
+  );
+  mkdirSync(taskRoot, { recursive: true });
+  const output = mkdtempSync(join(taskRoot, 'terminal-worker-'));
+  const workerPath = join(output, 'bot-worker.cjs');
+  const strategyPath = join(output, 'power-grid.cjs');
+  const options = {
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    target: 'node22',
+  } as const;
+  await Promise.all([
+    build({
+      ...options,
+      entryPoints: ['apps/server/src/bot-worker.ts'],
+      outfile: workerPath,
+    }),
+    build({
+      ...options,
+      stdin: {
+        contents:
+          "export { terminalBuildingCandidate as bot } from './games/power-grid/bot/terminal-building';",
+        resolveDir: process.cwd(),
+      },
+      outfile: strategyPath,
+    }),
+  ]);
+  const game = {
+    ...rules,
+    initialize: (context: Parameters<typeof rules.initialize>[0]) =>
+      terminalBuildingFixture(context, true),
+  };
+  let repository = new SqliteSaveRepository(output);
+  let room = new RoomCoordinator(game, terminalBuildingCandidate, repository);
+  const host = async (command: Command['command']) => {
+    const { instanceId, revision, branch } = room.view(room.hostToken);
+    const reply = await room.command(room.hostToken, {
+      actionId: crypto.randomUUID(),
+      instanceId,
+      revision,
+      branch,
+      command,
+    });
+    expect(reply.ok, JSON.stringify(reply)).toBe(true);
+  };
+  const worker = new WorkerBotExecutor(workerPath, () => strategyPath);
+  try {
+    for (const name of ['电网甲', '电网乙', '电网丙', '电网丁'])
+      await host({ type: 'add-bot', name, difficulty: 'default' });
+    await host({ type: 'start' });
+    const task = room.botTask()!;
+    const view = task.view as PowerGridView;
+    expect(view.playerOrder.indexOf(task.decision.seatId)).toBe(1);
+    const result = await worker.execute(task, AbortSignal.timeout(2000));
+    expect(result).toMatchObject({ action: { type: 'finish' }, memory: true });
+    expect(
+      (await room.submitBot(task, result.action, result.memory, result.random))
+        .ok,
+    ).toBe(true);
+    const checkpointId = room.view(room.hostToken).history[0]!.id;
+    repository.close();
+    repository = new SqliteSaveRepository(output);
+    room = new RoomCoordinator(
+      game,
+      terminalBuildingCandidate,
+      repository,
+      room.hostToken,
+    );
+    expect(
+      (repository.load() as Save).snapshot?.bots[task.decision.seatId]?.memory,
+    ).toBe(true);
+    await host({ type: 'rollback', checkpointId });
+    expect(
+      (repository.load() as Save).snapshot?.bots[task.decision.seatId]?.memory,
+    ).toBeNull();
+    await host({ type: 'resume' });
+    const replay = await worker.execute(
+      room.botTask()!,
+      AbortSignal.timeout(2000),
+    );
+    expect(replay).toEqual(result);
   } finally {
     repository.close();
   }

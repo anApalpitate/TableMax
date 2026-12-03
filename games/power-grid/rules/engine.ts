@@ -97,7 +97,12 @@ export function playerOrder(s: State): string[] {
         Math.max(0, ...s.players[a]!.plants.map((p) => p.id)),
   );
 }
-export function buildOptions(s: State, seat: string): CityOption[] {
+export function buildOptions(
+  s: Pick<State, 'regions' | 'step'> & {
+    players: Readonly<Record<string, { cities: readonly string[] }>>;
+  },
+  seat: string,
+): CityOption[] {
   const player = s.players[seat];
   if (!player) return [];
   const routeTo = connectionsFrom(player.cities, s.regions);
