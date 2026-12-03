@@ -37,6 +37,8 @@ Agent 按五套历史强度验收的原件复核模型与报告摘要，并对�
 
 固定摘要模型现有统一的签名目录登记入口。它用项目公钥验证预装游戏，逐项绑定当前发行映射、已验权重、随安装目录的 Worker 和实际使用配置。Worker 的 32 MiB、两秒预算与回退、读档、停用和重放须在对应发行的验收报告中通过。默认核对，显式指定本机配置目录后才登记。四套现行权重均通过源码夹具；用已验 `1.0.9.2` 的真实签名载荷确认，旧策略缺少固定摘要声明时入口会拒绝且保留目标配置。新完整安装器及其实际签名运行仍待验收。[登记入口](../../tools/analysis/bots/promote-qualified-bot-model.ts) · [四套模型与旧载荷检查](../../artifacts/maintenance/bot-rise-signed-registration-20261203/registration-report.json)
 
+签名运行报告可由独立验收命令从封存的安装证据生成。命令复核原 EXE、载荷摘要、签名发行映射和已安装 Worker 字节，在隔离 SQLite 房间写入首次真实 Worker 动作，回退后停用模型，读回旧局再提交同一动作，并确认停用后新房间隐藏绝悟。候选 1.0.9.2 的封存证据通过读取复核，旧策略在固定摘要门槛被拒绝并未生成验收报告。四款现行策略及其原始权重用实际源码 Worker 和 SQLite 跑通同一验收链路，生成的夹具报告已由登记入口读取。新签名候选完成系统安装验收后，再用该候选的 Worker 生成正式报告。[签名运行验收入口](../../tools/analysis/bots/verify-qualified-bot-runtime.mjs) · [真实旧载荷及四款源码复验](../../artifacts/maintenance/bot-rise-signed-registration-20261203/runtime-verifier-report.json)
+
 <a id="五个待达标玩法"></a>
 
 ### 待达标玩法

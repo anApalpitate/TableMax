@@ -37,7 +37,7 @@ const requiredChecks = [
   'deactivation',
 ] as const;
 
-interface RuntimeProof {
+export interface RuntimeProof {
   version: 1;
   type: 'qualified-bot-signed-runtime';
   result: 'passed';
@@ -108,40 +108,22 @@ export function qualifiedModelEnvelope(
   },
 ): ModelEnvelope {
   const proof = runtimeProof(reports.proof);
-  const binding = botModelBinding(game, 'juewu');
   if (
     proof.preinstalledMappingSha256 !== mappingSha256 ||
-    !isDeepStrictEqual(proof.binding, binding)
+    !isDeepStrictEqual(proof.binding, botModelBinding(game, 'juewu'))
   ) {
     throw new Error('Runtime proof does not match the current signed release');
   }
-  const { bot, rules } = game;
-  const metadata = bot.model;
-  const approved = requiredBotModelDigest(bot, 'juewu');
-  const candidateSha256 = botModelDigest(candidate);
-  if (
-    !binding ||
-    !metadata ||
-    approved !== candidateSha256 ||
-    proof.modelSha256 !== candidateSha256
-  )
-    throw new Error('Signed strategy does not admit this exact model');
-  const declaredSetup = rules.setup
-    ? rules.setup.validate(proof.setup ?? rules.setup.defaults)
-    : undefined;
-  if (
-    !isDeepStrictEqual(proof.setup, declaredSetup) ||
-    proof.seatCount < rules.manifest.players.min ||
-    proof.seatCount > rules.manifest.players.max ||
-    metadata.supportsMatch?.(proof.seatCount, declaredSetup) !== true ||
-    !botDifficultiesForMatch(bot, proof.seatCount, declaredSetup).includes(
-      'juewu',
-    )
-  ) {
-    throw new Error(
-      'The runtime proof uses an unsupported match configuration',
-    );
-  }
+  const { binding, setup, modelSha256 } = qualifiedModelTarget(
+    game,
+    candidate,
+    proof.seatCount,
+    proof.setup,
+  );
+  if (proof.modelSha256 !== modelSha256)
+    throw new Error('Runtime proof does not match this model');
+  if (!isDeepStrictEqual(proof.setup, setup))
+    throw new Error('Runtime proof does not describe the exact match setup');
   if (
     proof.comparisonSha256 !== reports.comparison ||
     proof.calibrationSha256 !== reports.calibration ||
@@ -150,7 +132,6 @@ export function qualifiedModelEnvelope(
   ) {
     throw new Error('The reviewed input reports have changed');
   }
-  metadata.validate(candidate);
   const envelope: ModelEnvelope = {
     version: 1,
     binding,
@@ -164,6 +145,38 @@ export function qualifiedModelEnvelope(
   if (Buffer.byteLength(JSON.stringify(envelope)) > botModelEnvelopeByteLimit)
     throw new Error('The reviewed model exceeds the model store limit');
   return envelope;
+}
+
+export function qualifiedModelTarget(
+  game: LoadedGame,
+  candidate: JsonValue,
+  seatCount: number,
+  requestedSetup?: JsonValue,
+) {
+  const { bot, rules } = game;
+  const binding = botModelBinding(game, 'juewu');
+  const model = bot.model;
+  const modelSha256 = botModelDigest(candidate);
+  if (
+    !binding ||
+    !model ||
+    requiredBotModelDigest(bot, 'juewu') !== modelSha256
+  )
+    throw new Error('Signed strategy does not admit this exact model');
+  const setup = rules.setup?.validate(requestedSetup ?? rules.setup.defaults);
+  if (
+    (!rules.setup && requestedSetup !== undefined) ||
+    !Number.isInteger(seatCount) ||
+    seatCount < rules.manifest.players.min ||
+    seatCount > rules.manifest.players.max ||
+    model.supportsMatch?.(seatCount, setup) !== true ||
+    !botDifficultiesForMatch(bot, seatCount, setup).includes('juewu')
+  )
+    throw new Error(
+      'The runtime proof uses an unsupported match configuration',
+    );
+  model.validate(candidate);
+  return { binding, setup, modelSha256 };
 }
 
 function localDirectory(input: string): string {
