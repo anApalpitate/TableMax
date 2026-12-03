@@ -1,14 +1,14 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import {
   lstatSync,
   readFileSync,
   mkdirSync,
-  rmdirSync,
   writeFileSync,
   renameSync,
   unlinkSync,
 } from 'node:fs';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { isDeepStrictEqual } from 'node:util';
 import {
   assertLearningBudget,
@@ -38,6 +38,7 @@ export interface ModelEnvelope {
 export class LocalBotModels implements BotModelProvider {
   private readonly learningDir: string;
   private readonly modelsDir: string;
+  private readonly stagingPath: string;
 
   constructor(
     private readonly dataDir: string,
@@ -45,6 +46,7 @@ export class LocalBotModels implements BotModelProvider {
   ) {
     this.learningDir = join(dataDir, 'learning');
     this.modelsDir = join(this.learningDir, 'models');
+    this.stagingPath = join(this.modelsDir, '.activation-staging.json');
   }
 
   private readFile(name: string) {
@@ -122,9 +124,9 @@ export class LocalBotModels implements BotModelProvider {
     if (!parent?.isDirectory() || parent.isSymbolicLink())
       throw new Error('incompatible-bot-model');
     for (const directory of [this.learningDir, this.modelsDir]) {
-      const existing = lstatSync(directory, { throwIfNoEntry: false });
-      if (!existing) mkdirSync(directory);
-      else if (!existing.isDirectory() || existing.isSymbolicLink())
+      mkdirSync(directory, { recursive: true });
+      const existing = lstatSync(directory);
+      if (!existing.isDirectory() || existing.isSymbolicLink())
         throw new Error('incompatible-bot-model');
     }
     const bytes = Buffer.from(JSON.stringify(envelope));
@@ -138,17 +140,9 @@ export class LocalBotModels implements BotModelProvider {
     const ref = createHash('sha256').update(bytes).digest('hex');
     const path = join(this.modelsDir, ref + '.json');
     this.mutateIndex(() => {
-      try {
-        if (!lstatSync(path, { throwIfNoEntry: false }))
-          assertLearningBudget(this.modelsDir, bytes.length, this.byteLimit);
-        writeFileSync(path, bytes, { flag: 'wx', flush: true });
-      } catch (error) {
-        if (
-          !(error instanceof Error) ||
-          !('code' in error) ||
-          error.code !== 'EEXIST'
-        )
-          throw error;
+      if (!lstatSync(path, { throwIfNoEntry: false })) {
+        assertLearningBudget(this.modelsDir, bytes.length, this.byteLimit);
+        this.publish(path, bytes);
       }
       this.load(envelope.binding, ref);
       const existing = this.activeRefs().filter((activeRef) => {
@@ -177,26 +171,50 @@ export class LocalBotModels implements BotModelProvider {
   }
 
   private mutateIndex(operation: () => void) {
-    const lock = join(this.modelsDir, '.activation-lock');
-    mkdirSync(lock);
+    // An empty database provides an OS-backed writer lock for the existing JSON store.
+    // SQLite drops it when the process exits, including an interrupted registration.
+    const path = join(this.learningDir, 'model-activation.sqlite');
+    const lock = lstatSync(path, { throwIfNoEntry: false });
+    if (lock && (!lock.isFile() || lock.size !== 0))
+      throw new Error('incompatible-bot-model');
+    const database = new DatabaseSync(path);
     try {
+      try {
+        database.exec('BEGIN IMMEDIATE');
+      } catch (error) {
+        const errno = (error as { errcode?: unknown }).errcode;
+        if (typeof errno === 'number' && [5, 6].includes(errno & 255))
+          throw new Error('bot-model-activation-busy', { cause: error });
+        throw error;
+      }
+      const leftover = lstatSync(this.stagingPath, { throwIfNoEntry: false });
+      if (leftover) {
+        if (!leftover.isFile()) throw new Error('incompatible-bot-model');
+        unlinkSync(this.stagingPath);
+      }
       operation();
     } finally {
-      rmdirSync(lock);
+      database.close();
     }
   }
 
   private updateActive(refs: string[]) {
     if (refs.length > 32) throw new Error('model-activation-limit');
-    const next = join(this.modelsDir, '.active-' + randomUUID() + '.json');
-    writeFileSync(next, JSON.stringify({ version: 1, refs }), {
+    this.publish(
+      join(this.modelsDir, 'active.json'),
+      JSON.stringify({ version: 1, refs }),
+    );
+  }
+
+  private publish(path: string, bytes: Buffer | string) {
+    writeFileSync(this.stagingPath, bytes, {
       flag: 'wx',
       flush: true,
     });
     try {
-      renameSync(next, join(this.modelsDir, 'active.json'));
+      renameSync(this.stagingPath, path);
     } catch (error) {
-      unlinkSync(next);
+      unlinkSync(this.stagingPath);
       throw error;
     }
   }

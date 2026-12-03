@@ -1,4 +1,6 @@
 import { beforeAll, expect, it } from 'vitest';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
@@ -11,7 +13,7 @@ import {
   unoLeafFeatureNamesFor,
   type UnoLeafFeatureVersion,
 } from '../../../games/uno/bot/calibration';
-import { LocalBotModels } from './local-bot-models';
+import { LocalBotModels, type ModelEnvelope } from './local-bot-models';
 import { LocalBotLearning } from './local-bot-learning';
 import { RandomSource } from '@tablemax/platform-core/random';
 import type {
@@ -316,6 +318,77 @@ it.each([
     ).toBe(true);
   },
 );
+
+it('can register a replacement after an abandoned activation and load the pinned model', async () => {
+  const directory = mkdtempSync(join(dirname(workerPath), 'model-activation-'));
+  const models = new LocalBotModels(directory);
+  const envelope: ModelEnvelope = {
+    version: 1,
+    binding: {
+      gameId: 'uno',
+      releaseRef: '6'.repeat(64),
+      rulesVersion: bot.rulesVersion,
+      strategyId: bot.id,
+      strategyVersion: bot.version,
+      difficulty: 'juewu',
+    },
+    reviews: {
+      calibration: 'a'.repeat(64),
+      comparison: 'b'.repeat(64),
+      runtime: 'c'.repeat(64),
+    },
+    model: { fixture: 'original' },
+  };
+  const pinned = models.promote(envelope);
+  const modelDir = join(directory, 'learning', 'models');
+  mkdirSync(join(modelDir, '.activation-lock'));
+  const staging = join(modelDir, '.activation-staging.json');
+  const lock = join(directory, 'learning', 'model-activation.sqlite');
+  const activeIndex = join(modelDir, 'active.json');
+  const originalIndex = readFileSync(activeIndex);
+  const replacement = { ...envelope, model: { fixture: 'replacement' } };
+  const writer = spawn(
+    process.execPath,
+    [
+      '-e',
+      `
+    const {DatabaseSync}=require('node:sqlite');
+    const {writeFileSync}=require('node:fs');
+    const db=new DatabaseSync(process.argv[1]);
+    db.exec('BEGIN IMMEDIATE');
+    writeFileSync(process.argv[2],'{',{flag:'wx',flush:true});
+    console.log('locked');
+    setInterval(()=>{},1000);
+  `,
+      lock,
+      staging,
+    ],
+    { windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'] },
+  );
+  const exited = once(writer, 'exit');
+  try {
+    const signal = AbortSignal.timeout(5000);
+    const ready = await Promise.race([
+      once(writer.stdout, 'data', { signal }),
+      exited,
+    ]);
+    expect(String(ready[0]).trim()).toBe('locked');
+    expect(() => models.promote(replacement)).toThrow(
+      'bot-model-activation-busy',
+    );
+    expect(readFileSync(activeIndex)).toEqual(originalIndex);
+    expect(readFileSync(staging, 'utf8')).toBe('{');
+  } finally {
+    writer.kill('SIGKILL');
+    await exited;
+  }
+  const active = models.promote(replacement);
+  expect(models.active(envelope.binding)).toBe(active);
+  expect(models.load(envelope.binding, pinned)).toEqual(envelope.model);
+  models.deactivate(active);
+  expect(models.active(envelope.binding)).toBeUndefined();
+  expect(models.load(envelope.binding, active)).toEqual(replacement.model);
+});
 
 it('pins the validated local model through the real Worker, rollback, and recovery', async () => {
   const releaseRef = '6'.repeat(64);
