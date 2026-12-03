@@ -252,7 +252,11 @@ Agent 按五套历史强度验收的原件复核模型与报告摘要，并对�
 
 Agent 复算了这 133 个既有取牌配对的固定对照。宽条件把任何一列的公开降分机会与可能配对并列使用，共命中 7 个断点，其中 1 个找不到能够直接降分成对的同一公开列。要求同一列两格均明置、弃牌可直接配对且消去正分后只命中 **6 个断点**，两个开局分折分别为 **1 场转胜、1 场转负**，另外 4 场胜负未变。六个弃牌均无能力。该结果用于判断公开信息特征的覆盖和基线价值，实际续局沿原策略放牌。这条同列窄规则未进入独立验收。[固定对照与原标签核对](../../artifacts/maintenance/bot-rise-original-four-seat-difficulties-20261203/discard-control-result.json)
 
-原版四人相邻档位另用已冻结的 **96 个独立开局**复验。三档共用开局、对手和换座，按三胜大局及共同赢家结算。该批逐场保存回执，整批收齐后才按 95% 配对区间判断新局档位。它比较现行启发式和有界前瞻的强度，学习改选仍按原归因门槛判断。[四人档位冻结计划](../../artifacts/maintenance/bot-rise-original-four-seat-difficulties-20261203/frozen-plan.json)
+原版四人相邻档位已完成 **96 个独立开局、384 对换座、1,152 场**。三档共用开局、对手和焦点席位，按三胜大局及共同赢家结算。默认、豆包和绝悟分别赢 **81、96、146 对**。豆包比默认高 **3.91 个百分点**（95% 配对区间 **−2.08 至 +9.90**），绝悟比豆包高 **13.02 个百分点**（**+7.03 至 +19.01**）。入门、混合、强桌的绝悟相对豆包分别提高 **10.42、10.42、20.83 个百分点**。按两个相邻区间下界均大于零的冻结门槛，三档未通过。备用入口逐字段复现一组 12 场强桌回执，正式回执均由原入口生成。[冻结计划](../../artifacts/maintenance/bot-rise-original-four-seat-difficulties-20261203/formal/plan.json) · [正式结果](../../artifacts/maintenance/bot-rise-original-four-seat-difficulties-20261203/formal/result.json) · [独立复算](../../artifacts/maintenance/bot-rise-original-four-seat-difficulties-20261203/recount.json) · [备用入口核对](../../artifacts/maintenance/bot-rise-original-four-seat-difficulties-20261203/parallel-tail/parity.json)
+
+绝悟相对默认在这批探索性复算中高 **16.93 个百分点**。为判断是否开放默认和绝悟两档，另冻结全新开局的直接对照，首批 **32 个开局**，最多 **48 个**。沿用原版四人三胜、同开局换座和入门／混合／强桌 25%／50%／25% 配重。按开局块方差 **0.0744**，用 **+15 个百分点**估计检出收益的样本量。两次查看均用 97.5% 配对区间，下界大于零即通过，只有首批区间含零且上界仍为正时才扩样。该批评估现行策略强度和档位，学习改选继续沿用原归因门槛。[两档直接确认计划](../../artifacts/maintenance/bot-rise-original-four-seat-difficulties-20261203/two-level-plan.json)
+
+Agent 对原版旧局恢复做了先行检查。用保全的 1.0.9.2 签名发行创建两人绝悟局，关库后按原发行读档，用该发行的 Worker 继续提交动作。原班再玩切换到预备源码入口时，原绝悟草稿仍保留，调回符合两人配置的默认档后可开始新局。预备源码也复验了四人取牌决策的 Worker 回退重放及扩展版策略导出一致。[旧签名局恢复](../../artifacts/maintenance/bot-rise-original-four-seat-difficulties-20261203/signed-original-recovery.json) · [预备源码夹具](../../artifacts/maintenance/bot-rise-original-four-seat-difficulties-20261203/draft-runtime-report.json)
 
 128 个补牌训练开局全部结算，其中 62 个具有火箭队皮卡丘补牌断点，共 310 个合法替换。44 个断点的整场胜负随候选改变，25 个至少有一个可转胜动作。用整场胜负拟合时两折均与原策略持平；加入小局比分估值在一折少赢 2 场。[扩大补牌语料的留出结果](../../artifacts/maintenance/bot-rise-pokemon-two-dark-20261202/original-rocket-wide-held.json)
 
@@ -484,7 +488,7 @@ R1／R2 可与[游戏开发接口](../reference/game-development.md#模块与契
 | 太阳神           | **四人非公开计分默认、豆包，登记已验竞价模型后开放绝悟**。其他配置为默认强度。 | 豆包比默认高 18.92 个百分点，绑定绝悟比豆包高 30.38 个百分点。正常新局通过 Agent 源码验收。[四人相邻档位复验](#太阳神与现代艺术四人相邻档位复验) · [新局入口](#太阳神与现代艺术已验模型的新局入口) |
 | 马尼拉           | **四人默认和豆包，三人和五人仅默认强度**。                           | 豆包比默认高 14.10 个百分点，第三档未通过。两档已通过源码新局验收，捣蛋王独立开放。[四人两档接入](#马尼拉四人两档接入)                                                                                                                                                          |
 | 阿瓦隆           | **六人可凭已验模型开放三档，七人两档，其他人数为默认强度**。           | 六人豆包较默认提高 5.44 个百分点，绑定绝悟较豆包提高 6.83 个百分点，绑定绝悟在善邪两方均领先豆包。七人保留原对照的两档结论。捣蛋王作为独立风格开放。[六人相邻档位与新局入口](#阿瓦隆六人相邻档位与新局入口) · [七人分阵营对照](../games/avalon/bot.md#捣蛋王) |
-| 宝可梦奇遇原版   | **一档，默认**。六格原版，现有 2–6 人范围。                          | 三档有不同的记忆与前瞻。历史原版整场样本混合了座位、人数和种子，支持技术覆盖。豆包先在固定配置下与默认配对复验。[等级能力](../games/pokemon-encounters/bot.md#等级能力与边界) · [历史对局](../archive/acceptance-2026-10-05-to-08.md#103宝可梦人机能力演出与版本复用2026-10-05) |
+| 宝可梦奇遇原版   | **建议先开放默认。四人配置待独立确认默认、绝悟两档**。                | 四人三胜对照中豆包相对默认的 95% 区间跨零，绝悟比豆包高 13.02 个百分点。两档方案另用全新开局直接验证绝悟相对默认的强度。其他人数继续列入默认强度建议。[四人正式结果](../../artifacts/maintenance/bot-rise-original-four-seat-difficulties-20261203/formal/result.json) · [两档直接确认计划](../../artifacts/maintenance/bot-rise-original-four-seat-difficulties-20261203/two-level-plan.json) |
 | 宝可梦奇遇扩展版 | **当前开放规则沿用三档**。已有强度证据为四人配置。                   | 四人对照支持相邻两档逐级增强。先完成 Mega、羁绊等机制和对应的合法决策覆盖，再按新版规则、人数和配置复验相邻档位。历史结果保留原版本范围。[四人对照](../games/pokemon-encounters/bot.md#扩展版捣蛋王) · [扩展待完成项](pokemon-encounters-expansion.md#后续素材玩法与真人待验收) |
 
 ##### 电力公司进阶档复验
