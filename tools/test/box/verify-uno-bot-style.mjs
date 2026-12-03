@@ -22,6 +22,7 @@ const work = await mkdtemp(join(taskRoot, 'fixture-'));
 const report = { checks: [], screenshots: [], errors: [] };
 const fullCatalog = process.argv.includes('--catalog');
 const playables = [];
+const scopedOriginalLevels = ['default', 'juewu'];
 if (fullCatalog) {
   const { createGameRegistry } = await tsImport(
     '../../../apps/server/src/game-registry.ts',
@@ -92,6 +93,13 @@ if (fullCatalog) {
         const first = room.view(room.hostToken).seats[0];
         const original =
           entry.id === 'pokemon-encounters' && variantId === 'original';
+        const saved = original
+          ? scoped
+            ? scopedOriginalLevels.at(-1)
+            : 'juewu'
+          : scoped
+            ? 'doubao'
+            : 'mischief';
         const choose = (difficulty) =>
           send({ type: 'set-bot-difficulty', seatId: first.id, difficulty });
         if (original) {
@@ -100,16 +108,24 @@ if (fullCatalog) {
           assert.equal(denied.reason, 'unsupported-bot-difficulty');
         }
         if (scoped) {
-          const denied = await choose('juewu');
-          assert.deepEqual(denied, {
-            ok: false,
-            reason: 'unsupported-bot-difficulty',
-          });
+          const hidden = original
+            ? ['doubao', 'juewu'].filter(
+                (level) => !scopedOriginalLevels.includes(level),
+              )
+            : ['juewu'];
+          for (const level of hidden)
+            assert.deepEqual(await choose(level), {
+              ok: false,
+              reason: 'unsupported-bot-difficulty',
+            });
         }
-        const saved = scoped ? 'doubao' : original ? 'juewu' : 'mischief';
         assert.equal((await choose(saved)).ok, true);
         const lobby = room.view(room.hostToken);
-        if (scoped && count < rules.manifest.players.max) {
+        if (
+          scoped &&
+          saved !== 'default' &&
+          count < rules.manifest.players.max
+        ) {
           assert.equal(
             (await send({ type: 'add-bot', name: '暂加一席' })).ok,
             true,
@@ -152,6 +168,7 @@ if (fullCatalog) {
           capacity: lobby.game.max,
           strategy: bot.version,
           scoped,
+          saved,
           levels: lobby.game.botDifficulties,
           addLevels:
             lobby.game.addBotDifficulties ?? lobby.game.botDifficulties,
@@ -274,17 +291,20 @@ try {
       const original =
         game.id === 'pokemon-encounters' && game.variantId === 'original';
       const hasMischief = !original && game.id !== 'power-grid';
-      const levels = [
-        'default',
-        'doubao',
-        ...(game.scoped ? [] : ['juewu']),
-        ...(hasMischief ? ['mischief'] : []),
-      ];
+      const levels =
+        original && game.scoped
+          ? scopedOriginalLevels
+          : [
+              'default',
+              'doubao',
+              ...(game.scoped ? [] : ['juewu']),
+              ...(hasMischief ? ['mischief'] : []),
+            ];
       const outsideSupportedLevels = levels.filter(
-        (value) => value !== 'doubao',
+        (value) => value !== (original ? 'juewu' : 'doubao'),
       );
       assert.deepEqual(game.levels, levels);
-      const saved = game.scoped ? 'doubao' : original ? 'juewu' : 'mischief';
+      const { saved } = game;
       const fixture = {
         game: game.id,
         gameName: game.name,
@@ -315,11 +335,11 @@ try {
           await styleSelect.locator('option').evaluateAll(toValues),
           levels,
         );
-        await styleSelect.selectOption('doubao');
+        await styleSelect.selectOption(saved);
         await page.getByRole('button', { name: '添加人机' }).click();
         assert.equal(
           (await page.evaluate(() => window.commands.at(-1))).difficulty,
-          'doubao',
+          saved,
         );
         const invalid = game.outsideSupportedCount;
         if (invalid) {
@@ -345,9 +365,9 @@ try {
             exact: true,
           });
           const savedLevel = draft.locator('select.seat-difficulty').first();
-          assert.equal(await savedLevel.inputValue(), 'doubao');
+          assert.equal(await savedLevel.inputValue(), saved);
           assert.equal(
-            await savedLevel.locator('option[value="doubao"]').isDisabled(),
+            await savedLevel.locator(`option[value="${saved}"]`).isDisabled(),
             true,
           );
           await savedLevel.selectOption('default');
@@ -405,12 +425,14 @@ try {
         levels,
       );
       const nextLevel = game.scoped ? 'default' : 'doubao';
-      await difficulty.selectOption(nextLevel);
-      assert.deepEqual(await page.evaluate(() => window.commands.at(-1)), {
-        type: 'set-bot-difficulty',
-        seatId: game.seatId,
-        difficulty: nextLevel,
-      });
+      if (nextLevel !== saved) {
+        await difficulty.selectOption(nextLevel);
+        assert.deepEqual(await page.evaluate(() => window.commands.at(-1)), {
+          type: 'set-bot-difficulty',
+          seatId: game.seatId,
+          difficulty: nextLevel,
+        });
+      }
       await render({
         ...fixture,
         status: 'playing',

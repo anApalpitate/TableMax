@@ -4,6 +4,8 @@
 
 原版六格与扩展版九格分别冻结候选、权重和评估开局。两个玩法均已接入整场训练，学习模型仍待通过正式强度验收。原版已验证四席比分能改善整场概率预测，取牌改选的收益另验。扩展版按实际限时策略复验。[原版梦幻取牌与比分估值](../../tasks/bot-rise.md#宝可梦原版的查看暗牌与赛点决策) · [扩展版整场策略选择](../../tasks/bot-rise.md#宝可梦扩展的整场策略选择) · [原版与扩展的收益归因](../../tasks/bot-rise.md#宝可梦原版与扩展的小局收益归因) · [扩展版实际限时复验](../../tasks/bot-rise.md#宝可梦扩展的实际策略预算复验)
 
+原版当前源码策略 `pokemon-encounters/basic@2` 在四人新局开放默认和绝悟，两人、三人、五人和六人开放默认。四人三胜直接对照的 48 个独立开局中，绝悟比默认高 16.67 个百分点，97.5% 配对区间为 +7.81 至 +25.52。已保存的旧局沿用原发行中的档位和策略，扩展版继续使用独立入口。[原版生产入口](../../../games/pokemon-encounters/bot/production.ts) · [两档验收与旧局恢复](../../tasks/bot-rise.md#原版四人两档的独立验收与接入)
+
 ## 事件与17项研究策略（2026-10-12）
 
 当前源码新局采用 `events-research-v3`，三档从本人投影及合法动作评价2–6人统一144张牌、17项研究、单格超梦、天气和戏法空间。研究评价使用有效角色、属性及有效分值；巨金怪印刷5分，R23将基础分直接除以2并保留正负半分，R24按结算揭牌前整行暗置状态逐牌取 `floor(贡献/2)`，既有零分牌仍贡献0。本配置不加研究额外胜局或未达成罚分，旧30项研究继续按旧profile的条件和奖励解释，详见[扩展设计](expansion-design.md)。
@@ -16,7 +18,7 @@
 
 源码扩展策略 `pokemon-encounters/expansion@1.1.0` 在事件研究 v3 中提供捣蛋王。只在公开胜局显示唯一一名对手已拿两胜时，对忍蛙盖回／交换和指定行交换增加干扰评分。评分来自相同已完成的授权假设，比较领先者在能力前后的场地得分和明牌数。暗牌仍是采样假设，未写入策略记忆。
 
-先以绝悟原评分选动作。改选的候选平均评分至多差 1.5，额外干扰加分最多 2，且每组假设都须保住绝悟原动作的整场胜负等级。研究票、普通换牌及其余能力继续使用绝悟的估值和记忆。原版策略 `1` 保持三档。
+先以绝悟原评分选动作。改选的候选平均评分至多差 1.5，额外干扰加分最多 2，且每组假设都须保住绝悟原动作的整场胜负等级。研究票、普通换牌及其余能力继续使用绝悟的估值和记忆。当时发行的原版策略 `1` 提供三档，随旧发行恢复。
 
 固定局面验证了完整合法动作集合中的忍蛙改选、行交换、研究密投、未知信息等价和整场胜负约束。隔离真实 Worker 已验证回退与 SQLite 重开后复现忍蛙决策。历史签名的原版与扩展版分别通过原策略和原 Worker 的恢复。2～6 人固定种子三胜矩阵已通过。四人首轮一小局触到 700 动作门槛，诊断重放在 563 步结束，随后按原两秒与 700 动作断言复验通过。固定评价时钟的两人换座共 4 个配对，未观察到动作差异。原版 22 项接口回归通过。[扩展版首轮整局矩阵](../../../artifacts/maintenance/test-history/runs/dc6a2a5c-8957-44ed-a301-ad62c3a2e8d8/results.json) · [四人定向复验](../../../artifacts/maintenance/test-history/runs/55ce35ea-7463-4868-96b9-c3ad1da7fb0f/results.json) · [四人诊断](../../../artifacts/maintenance/pokemon-expansion-bot-rise-20261126/four-player-diagnostic.json) · [固定时钟换座](../../../artifacts/maintenance/pokemon-expansion-bot-rise-20261126/rotation-report.json) · [原版接口](../../../artifacts/maintenance/test-history/runs/f6dbcdb2-019a-4a0c-8d7d-f6ae2e2f2654/results.json) · [固定局面](../../../artifacts/maintenance/test-history/runs/cea7ba47-3036-4bb5-9d7b-3f3111b19355/results.json) · [真实 Worker 复验](../../../artifacts/maintenance/test-history/runs/113ff125-c7fc-4999-9dfb-21de1bddcfeb/results.json) · [历史签名恢复](../../../artifacts/maintenance/pokemon-expansion-bot-rise-20261126/old-signed-recovery.json)
 

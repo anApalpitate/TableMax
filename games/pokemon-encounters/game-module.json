@@ -21,11 +21,11 @@
     "rulesVersion": "tablemax-cn-s19-v1",
     "stateVersion": 1,
     "gameVersion": "1.0.0",
-    "strategyVersion": "1"
+    "strategyVersion": "2"
   },
   "entries": {
     "rules": "games/pokemon-encounters/rules/index.ts",
-    "bot": "games/pokemon-encounters/bot/index.ts",
+    "bot": "games/pokemon-encounters/bot/production.ts",
     "web": "games/pokemon-encounters/web/index.tsx"
   },
   "cover": "assets/games/pokemon-encounters/cover-catalog-v2.webp",
@@ -80,12 +80,13 @@
       "description": "2×3，16类56张，三胜。",
       "compatibility": {
         "sdk": 1,
-        "protocol": 7,
+        "protocol": 8,
+        "requiredCapabilities": ["match-scoped-bot-difficulties"],
         "webHost": 1,
         "rulesVersion": "tablemax-cn-s19-v1",
         "stateVersion": 1,
         "gameVersion": "1.0.0",
-        "strategyVersion": "1"
+        "strategyVersion": "2"
       }
     },
     {
