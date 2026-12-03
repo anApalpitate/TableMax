@@ -174,6 +174,12 @@ Agent 按五套历史强度验收的原件复核模型与报告摘要，并对�
 
 在 **32 个新开局、128 对换座、256 场**验证固定对照。保持终局触发前、旧候选组已满足燃料成本限制、整场至多一次三个条件。固定规则赢 30 对，豆包基线赢 33 对；60 对实际改选，4 对转胜、7 对转负。整场差 **−2.34 个百分点**，95% 配对区间 **−5.47 至 +0.78**，按原开发门槛结案。三条已经复验的转胜可保留为成对标签，后续从同断点区分当轮收入、留存燃料及下一轮可供电量。[新开局冻结计划](../../artifacts/maintenance/bot-rise-grid-supply-slates-20261203/fixed-stop/plan.json) · [固定对照完整结果](../../artifacts/maintenance/bot-rise-grid-supply-slates-20261203/fixed-stop/result.json) · [独立复算](../../artifacts/maintenance/bot-rise-grid-supply-slates-20261203/fixed-stop/recount.json)
 
+#### 保燃料后两轮的实际回报
+
+固定对照的 **60 对实际改选**均复现原动作链、胜负和首次分歧动作。提前结束供电当轮少收 **6～14 电币**，中位数 **11**。两边都完成下一轮供电的 **55 对**中，**29 对**少买了至少一种留下的燃料，**43 对**的燃料总支出下降。其中 **26 对**到下一轮供电结算时现金仍低于豆包。按实际采购差额计算，**6 对**补回了当轮放弃的供电收入。两边都完成第二个后续轮次供电的共有 **51 对**，其中 **19 对**在该轮的燃料支出较低。[逐对轨迹复演](../../artifacts/maintenance/bot-rise-grid-fuel-followup-20261203/result.json) · [独立计数](../../artifacts/maintenance/bot-rise-grid-fuel-followup-20261203/recount.json) · [现金分项核算](../../artifacts/maintenance/bot-rise-grid-fuel-followup-20261203/cash-accounting.json)
+
+按改选前的公开市场价格估算，55 对中有 **14 对**的预计节省可补回当轮收入。该估计在 **45 对**高于实际下一轮的支出差额。旧估值的公开补购均值为 **8.78 电币**，实际下一轮采购差额均值为 **4.71 电币**。后续拟合以现行豆包作锚点，将当轮收入、后续实际燃料支出、现金、建城和供电分别留作标签，再检验哪些信息能改善独立开局的整场胜负。[公开价格估计与实际采购差额](../../artifacts/maintenance/bot-rise-grid-fuel-followup-20261203/proxy-result.json)
+
 连续建城的 64 个训练开局、76 条替换均结算。相对一次改选，只有 9 条轨迹产生后续改选，1 场转胜。训练评分两折相对原策略为持平、多赢 1 场，合计与固定路线估值持平；相对单次改选没有额外胜局。[连续建城的配对复算](../../artifacts/maintenance/bot-rise-grid-first-city-20261202/build-phase-contest-held.json)
 
 整场配对 PPO 批次 35 让策略在多个合法节点上共同优化，使用同一开局、对手与座次下的整场胜负差作回报。种子 0 的模仿采集 72 场、8,436 个决策，三轮更新分别采集 100、164、168 场及 8,219、8,340、8,235 个决策。三轮带探索的训练轨迹均为零胜，配对参考各赢 26、37、54 场，约八成采集决策与当时的部署选择相同。该信号用于定位分歧节点和连续探索的影响。候选强度由半精度权重在新开局的正常推理对照测得。[冻结训练参数](../../tmp/bot-rise-grid-guided-ppo-20261202/power-grid/plan.json) · [第一轮训练](../../tmp/bot-rise-grid-guided-ppo-20261202/power-grid/seed-0-stage-1.json) · [第二轮训练](../../tmp/bot-rise-grid-guided-ppo-20261202/power-grid/seed-0-stage-2.json) · [第三轮训练](../../tmp/bot-rise-grid-guided-ppo-20261202/power-grid/seed-0-stage-3.json)
