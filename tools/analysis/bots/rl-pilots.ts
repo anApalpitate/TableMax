@@ -10,7 +10,8 @@ import {
   type UnoView,
 } from '../../../games/uno/types';
 import type { Memory } from '../../../games/uno/bot';
-import { bot as avalonBot, rules as avalonRules } from '../../../games/avalon';
+import { bot as avalonBot } from '../../../games/avalon/bot';
+import { rules as avalonRules } from '../../../games/avalon/rules';
 import { avalonEncode } from '../../../games/avalon/bot/rl-model';
 import { catalogRlPilots, type RlPilot } from './rl-catalog-adapters';
 import { extraRlPilots } from './rl-adapters';

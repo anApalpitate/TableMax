@@ -29,17 +29,19 @@
       "concurrent-secret-actions",
       "saved-release-restore",
       "retired-variants",
-      "bot-play-styles"
+      "bot-play-styles",
+      "match-scoped-bot-difficulties",
+      "qualified-model-bot-difficulties"
     ],
     "webHost": 1,
     "rulesVersion": "classic-2012-configured-1",
     "stateVersion": 1,
     "gameVersion": "1.0.0",
-    "strategyVersion": "1.2.0"
+    "strategyVersion": "1.3.0"
   },
   "entries": {
     "rules": "games/avalon/rules/index.ts",
-    "bot": "games/avalon/bot/index.ts",
+    "bot": "games/avalon/bot/production.ts",
     "web": "games/avalon/web/index.tsx"
   },
   "cover": "assets/games/avalon/cover.webp",
@@ -99,13 +101,15 @@
           "concurrent-secret-actions",
           "saved-release-restore",
           "retired-variants",
-          "bot-play-styles"
+          "bot-play-styles",
+          "match-scoped-bot-difficulties",
+          "qualified-model-bot-difficulties"
         ],
         "webHost": 1,
         "rulesVersion": "classic-2012-configured-1",
         "stateVersion": 1,
         "gameVersion": "1.0.0",
-        "strategyVersion": "1.2.0"
+        "strategyVersion": "1.3.0"
       }
     }
   ],

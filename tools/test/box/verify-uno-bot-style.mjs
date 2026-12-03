@@ -68,11 +68,16 @@ if (fullCatalog) {
       };
       try {
         const scoped = !!bot.supportsDifficulty;
-        const count = scoped ? 4 : rules.manifest.players.min;
-        let beforeFourth;
-        let withFifth;
+        const count = scoped
+          ? entry.id === 'avalon'
+            ? 7
+            : 4
+          : rules.manifest.players.min;
+        let beforeSupportedCount;
+        let outsideSupportedCount;
         for (let index = 0; index < count; index++) {
-          if (scoped && index === 3) beforeFourth = room.view(room.hostToken);
+          if (scoped && index === count - 1)
+            beforeSupportedCount = room.view(room.hostToken);
           assert.equal(
             (
               await send({
@@ -106,18 +111,22 @@ if (fullCatalog) {
         const lobby = room.view(room.hostToken);
         if (scoped) {
           assert.equal(
-            (await send({ type: 'add-bot', name: '暂加第五席' })).ok,
+            (await send({ type: 'add-bot', name: '暂加一席' })).ok,
             true,
           );
-          withFifth = room.view(room.hostToken);
+          outsideSupportedCount = room.view(room.hostToken);
           const denied = await send({ type: 'start' });
           assert.deepEqual(denied, {
             ok: false,
             reason: 'unsupported-bot-difficulty',
           });
           assert.equal(
-            (await send({ type: 'remove-seat', seatId: withFifth.seats[4].id }))
-              .ok,
+            (
+              await send({
+                type: 'remove-seat',
+                seatId: outsideSupportedCount.seats[count].id,
+              })
+            ).ok,
             true,
           );
         }
@@ -149,8 +158,8 @@ if (fullCatalog) {
           lobbySeats: lobby.seats,
           restoredSeats: restored.seats,
           seatId: first.id,
-          beforeFourth,
-          withFifth,
+          beforeSupportedCount,
+          outsideSupportedCount,
         });
       } finally {
         repository.close();
@@ -271,7 +280,9 @@ try {
         ...(game.scoped ? [] : ['juewu']),
         ...(hasMischief ? ['mischief'] : []),
       ];
-      const outsideFour = levels.filter((value) => value !== 'doubao');
+      const outsideSupportedLevels = levels.filter(
+        (value) => value !== 'doubao',
+      );
       assert.deepEqual(game.levels, levels);
       const saved = game.scoped ? 'doubao' : original ? 'juewu' : 'mischief';
       const fixture = {
@@ -284,8 +295,11 @@ try {
         sourceSeats: game.lobbySeats,
       };
       if (game.scoped) {
-        const next = game.beforeFourth;
-        assert.deepEqual(next.game.botDifficulties, outsideFour);
+        const next = game.beforeSupportedCount;
+        assert.deepEqual(
+          next.game.botDifficulties,
+          game.id === 'avalon' ? levels : outsideSupportedLevels,
+        );
         assert.deepEqual(next.game.addBotDifficulties, levels);
         await render({
           ...fixture,
@@ -305,7 +319,7 @@ try {
           (await page.evaluate(() => window.commands.at(-1))).difficulty,
           'doubao',
         );
-        const invalid = game.withFifth;
+        const invalid = game.outsideSupportedCount;
         await render({
           ...fixture,
           role: 'host',
@@ -344,7 +358,7 @@ try {
       await render({ ...fixture, role: 'host', status: 'lobby' });
       assert.deepEqual(
         await styleSelect.locator('option').evaluateAll(toValues),
-        game.scoped ? outsideFour : levels,
+        game.scoped ? outsideSupportedLevels : levels,
       );
       if (original || game.scoped)
         assert.equal(await styleSelect.inputValue(), 'default');
