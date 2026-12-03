@@ -168,6 +168,8 @@ export interface BotStrategy {
   /** Optional, data-only model accepted by this exact strategy release. */
   model?: {
     difficulties: readonly BotDifficulty[];
+    /** Required canonical JSON SHA-256 for these levels in new and saved matches. */
+    requiredDigest?: string;
     /** Applies at the start of a new match. Existing model pins stay immutable. */
     supportsMatch?(seatCount: number, setup: JsonValue | undefined): boolean;
     validate(input: unknown): JsonValue;

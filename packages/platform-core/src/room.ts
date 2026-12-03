@@ -40,12 +40,12 @@ import {
   transferState,
 } from './device-transfer';
 import { Rejection, requireThat } from './errors';
-import { botDifficultiesForMatch } from './bot-difficulty';
 import { allowsGameAction } from './game-actions';
 import { GameRegistry, type LoadedGame } from './game-registry';
 import type { BotData, Save, SaveExtras, SaveRepository } from './model';
 import {
   botModelBinding,
+  botOptionsForNewMatch,
   resolveBotModel,
   type BotModelProvider,
 } from './bot-model';
@@ -830,6 +830,7 @@ export class RoomCoordinator {
       missingRelease: this.missingRelease,
       restorationReason: this.restorationReason,
       transientBotError: this.transientBotError,
+      botModels: this.botModels,
     });
     return identity.role === 'host' && this.learning
       ? { ...projection, botLearning: this.learning.status() }
@@ -1211,8 +1212,9 @@ export class RoomCoordinator {
           game.releaseRef === next.releaseRef
         )
           break;
-        const levels = botDifficultiesForMatch(
-          game.bot,
+        const { levels } = botOptionsForNewMatch(
+          game,
+          this.botModels,
           next.seats.length,
           game.rules.setup?.defaults,
         );
@@ -1291,12 +1293,14 @@ export class RoomCoordinator {
       case 'add-bot':
         host();
         lobby();
+        requireThat(this.game, 'game-not-selected');
         requireThat(
-          botDifficultiesForMatch(
-            this.strategy,
+          botOptionsForNewMatch(
+            this.game,
+            this.botModels,
             next.seats.length + 1,
             next.gameSetup ?? this.rules.setup?.defaults,
-          ).includes(c.difficulty ?? 'default'),
+          ).levels.includes(c.difficulty ?? 'default'),
           'unsupported-bot-difficulty',
         );
         requireThat(
@@ -1320,12 +1324,14 @@ export class RoomCoordinator {
           (s) => s.id === c.seatId && s.controller === 'bot',
         );
         requireThat(seat, 'invalid-seat');
+        requireThat(this.game, 'game-not-selected');
         requireThat(
-          botDifficultiesForMatch(
-            this.strategy,
+          botOptionsForNewMatch(
+            this.game,
+            this.botModels,
             next.seats.length,
             next.gameSetup ?? this.rules.setup?.defaults,
-          ).includes(c.difficulty),
+          ).levels.includes(c.difficulty),
           'unsupported-bot-difficulty',
         );
         seat.botDifficulty = c.difficulty;
@@ -1410,8 +1416,9 @@ export class RoomCoordinator {
         const setup = activeRules.setup?.validate(
           next.gameSetup ?? activeRules.setup.defaults,
         );
-        const levels = botDifficultiesForMatch(
-          activeStrategy,
+        const { levels, requiredRefs } = botOptionsForNewMatch(
+          activeGame,
+          this.botModels,
           next.seats.length,
           setup,
         );
@@ -1436,7 +1443,7 @@ export class RoomCoordinator {
         const selectedModels = new Map<
           NonNullable<BotData['difficulty']>,
           string | undefined
-        >();
+        >(requiredRefs);
         const supportsModel =
           activeStrategy.model?.supportsMatch?.(next.seats.length, setup) ??
           true;

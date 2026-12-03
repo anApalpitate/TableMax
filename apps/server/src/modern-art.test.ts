@@ -12,7 +12,8 @@ import {
   type CommandReply,
   type RoomView,
 } from '@tablemax/protocol';
-import { rules, bot } from '../../../games/modern-art';
+import { rules } from '../../../games/modern-art/rules';
+import { bot } from '../../../games/modern-art/bot';
 import type { ModernArtView } from '../../../games/modern-art/ui/view';
 import { pressureOffer } from '../../../games/modern-art/bot/test-fixtures';
 import { createService } from './service';

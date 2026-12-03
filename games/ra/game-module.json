@@ -11,16 +11,20 @@
   "compatibility": {
     "sdk": 1,
     "protocol": 8,
-    "requiredCapabilities": ["bot-play-styles"],
+    "requiredCapabilities": [
+      "bot-play-styles",
+      "match-scoped-bot-difficulties",
+      "qualified-model-bot-difficulties"
+    ],
     "webHost": 1,
     "rulesVersion": "25cg-retail3-base-v1",
     "stateVersion": 1,
     "gameVersion": "1.0.0",
-    "strategyVersion": "1.2.0"
+    "strategyVersion": "1.3.0"
   },
   "entries": {
     "rules": "games/ra/rules/index.ts",
-    "bot": "games/ra/bot/index.ts",
+    "bot": "games/ra/bot/production.ts",
     "web": "games/ra/web/index.tsx"
   },
   "cover": "assets/games/ra/cover-v1.webp",

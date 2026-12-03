@@ -4,7 +4,8 @@ import type {
   JsonValue,
 } from '../../../packages/game-sdk/src/index';
 import { artEncode } from '../../../games/modern-art/bot/seller-model';
-import { bot as artBot, rules as artRules } from '../../../games/modern-art';
+import { bot as artBot } from '../../../games/modern-art/bot';
+import { rules as artRules } from '../../../games/modern-art/rules';
 import type { ModernArtView } from '../../../games/modern-art/ui/view';
 import { bot as manilaBot } from '../../../games/manila/bot';
 import { rules as manilaRules } from '../../../games/manila/rules';
@@ -13,7 +14,8 @@ import {
   manilaLearningChoices,
 } from '../../../games/manila/bot/rl-model';
 import { boundedAmountChoices } from '../../../packages/game-sdk/src/actor-scores';
-import { bot as raBot, rules as raRules } from '../../../games/ra';
+import { bot as raBot } from '../../../games/ra/bot';
+import { rules as raRules } from '../../../games/ra/rules';
 import { raEncode, raLearningChoices } from '../../../games/ra/bot/rl-model';
 import { botsByVariant as pokemonBots } from '../../../games/pokemon-encounters/bot';
 import {

@@ -14,6 +14,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { pendingActionTimings } from './action-timing';
 import { validateAutomaticClock } from './automatic-timing';
 import { botDifficultiesForMatch } from './bot-difficulty';
+import { requiredBotModelDigest } from './bot-model';
 export function validateSave(
   input: unknown,
   rules: GameRules | null,
@@ -273,6 +274,8 @@ export function validateSave(
           'incompatible-bot-model',
         );
       }
+      if (requiredBotModelDigest(strategy, b.difficulty))
+        requireThat(b.modelRef !== undefined, 'missing-bot-model');
       requireThat(
         b.modelRef === d.snapshot?.bots[seat.id]?.modelRef,
         'incompatible-bot-model',

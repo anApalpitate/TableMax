@@ -4,6 +4,8 @@ import type { Command } from '@tablemax/protocol';
 import { rules, bot } from '../../../games/template';
 import { RoomCoordinator } from './room';
 import { BotScheduler } from './bot-scheduler';
+import { botModelDigest, type BotModelProvider } from './bot-model';
+import { GameRegistry } from './game-registry';
 import type { Save, SaveRepository } from './model';
 
 class Repository implements SaveRepository {
@@ -136,6 +138,114 @@ it('rejects unavailable levels and malformed wire values without creating seats'
     reason: 'invalid-message',
   });
   expect(room.view().seats[0]!.botDifficulty).toBe('default');
+});
+
+it('only opens the reviewed model level for a new game and keeps the saved model pinned', async () => {
+  const approved = { anchor: { x: 1, y: 2 }, scores: [1, 3] };
+  const reordered = { scores: [1, 3], anchor: { y: 2, x: 1 } };
+  const other = { scores: [3, 1], anchor: { y: 2, x: 1 } };
+  expect(botModelDigest(reordered)).toBe(botModelDigest(approved));
+  expect(botModelDigest(other)).not.toBe(botModelDigest(approved));
+  const release = 'a'.repeat(64);
+  const correct = 'b'.repeat(64);
+  const changed = 'c'.repeat(64);
+  let activeRef: string | undefined = changed;
+  const provider: BotModelProvider = {
+    active(binding) {
+      expect(binding).toMatchObject({
+        releaseRef: release,
+        difficulty: 'juewu',
+        strategyVersion: strategy.version,
+      });
+      return activeRef;
+    },
+    load(binding, ref) {
+      expect(binding.releaseRef).toBe(release);
+      return ref === correct ? reordered : other;
+    },
+  };
+  const reviewed: BotStrategy = {
+    ...strategy,
+    model: {
+      difficulties: ['juewu'],
+      requiredDigest: botModelDigest(approved),
+      supportsMatch: (seats) => seats === 2,
+      validate: (model) => model as typeof approved,
+    },
+  };
+  const registry = new GameRegistry([
+    {
+      catalog: {
+        id: rules.manifest.id,
+        name: rules.manifest.name,
+        ...rules.manifest.players,
+      },
+      async load() {
+        return { rules, bot: reviewed, releaseRef: release };
+      },
+    },
+  ]);
+  const repository = new Repository();
+  let room = await RoomCoordinator.open(
+    registry,
+    repository,
+    undefined,
+    'test',
+    rules.manifest.id,
+    provider,
+  );
+  const first = await add(room, 'default');
+  expect(room.view().game?.addBotDifficulties).toEqual(['default', 'doubao']);
+  expect(
+    await command(room, {
+      type: 'add-bot',
+      name: '未验模型',
+      difficulty: 'juewu',
+    }),
+  ).toEqual({ ok: false, reason: 'unsupported-bot-difficulty' });
+  activeRef = correct;
+  expect(room.view().game?.botDifficulties).toEqual(['default', 'doubao']);
+  expect(room.view().game?.addBotDifficulties).toEqual([
+    'default',
+    'doubao',
+    'juewu',
+  ]);
+  const second = await add(room, 'juewu');
+  expect(room.view().game?.botDifficulties).toEqual([
+    'default',
+    'doubao',
+    'juewu',
+  ]);
+  activeRef = undefined;
+  const initial = repository.value;
+  expect(await command(room, { type: 'start' })).toEqual({
+    ok: false,
+    reason: 'unsupported-bot-difficulty',
+  });
+  expect(repository.value).toEqual(initial);
+  activeRef = correct;
+  expect((await command(room, { type: 'start' })).ok).toBe(true);
+  expect(repository.value?.snapshot?.bots).toMatchObject({
+    [first]: { difficulty: 'default' },
+    [second]: { difficulty: 'juewu', modelRef: correct },
+  });
+  activeRef = changed;
+  room = await RoomCoordinator.open(
+    registry,
+    repository,
+    room.hostToken,
+    'test',
+    rules.manifest.id,
+    provider,
+  );
+  expect(room.view()).toMatchObject({
+    restored: true,
+    paused: true,
+    game: { botDifficulties: ['default', 'doubao', 'juewu'] },
+  });
+  const pinned = repository.value!.snapshot!.bots[second]!;
+  expect(room.botModelData(pinned)).toEqual(approved);
+  expect(() => room.botModelData({ ...pinned, modelRef: changed })).toThrow();
 });
 
 it('passes each saved level to scheduling and preserves it through rollback, restart and replay', async () => {

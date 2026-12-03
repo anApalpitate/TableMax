@@ -7,6 +7,7 @@ export const PLATFORM_CAPABILITIES = Object.freeze([
   'bot-play-styles',
   'match-scoped-bot-difficulties',
   'pinned-local-bot-models',
+  'qualified-model-bot-difficulties',
 ]);
 export function moduleCompatibilityIssue(
   value,
