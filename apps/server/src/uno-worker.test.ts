@@ -28,6 +28,7 @@ import { WorkerBotExecutor } from './bot-executor';
 import { SqliteSaveRepository } from './save-repository';
 
 let workerPath: string;
+let productionPath: string;
 beforeAll(async () => {
   const temporaryRoot = resolve(process.env.TABLEMAX_TEST_TMP_ROOT ?? 'tmp');
   mkdirSync(temporaryRoot, { recursive: true });
@@ -53,6 +54,16 @@ beforeAll(async () => {
   await build({
     entryPoints: ['games/uno/bot/index.ts'],
     outfile: join(output, 'bots/uno.cjs'),
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    target: 'node22',
+    logLevel: 'silent',
+  });
+  productionPath = join(output, 'bots', 'uno-production.cjs');
+  await build({
+    entryPoints: ['games/uno/bot/production.ts'],
+    outfile: productionPath,
     bundle: true,
     platform: 'node',
     format: 'cjs',
@@ -196,16 +207,6 @@ it('persists the UNO style and restores it in the same strategy release', async 
 
 it('runs the reviewed four-seat search in the production Worker and replays it after SQLite recovery', async () => {
   const output = mkdtempSync(join(dirname(workerPath), 'qualified-search-'));
-  const strategyPath = join(output, 'bot.cjs');
-  await build({
-    entryPoints: ['games/uno/bot/production.ts'],
-    outfile: strategyPath,
-    bundle: true,
-    platform: 'node',
-    format: 'cjs',
-    target: 'node22',
-    logLevel: 'silent',
-  });
   const game = {
     ...rules,
     initialize: (context: Parameters<typeof rules.initialize>[0]) =>
@@ -216,7 +217,7 @@ it('runs the reviewed four-seat search in the production Worker and replays it a
     qualifiedCalibration.calibrationDigest,
     32,
   );
-  const worker = new WorkerBotExecutor(workerPath, () => strategyPath);
+  const worker = new WorkerBotExecutor(workerPath, () => productionPath);
   let repository = new SqliteSaveRepository(output);
   try {
     let room = new RoomCoordinator(game, productionBot, repository);
@@ -446,15 +447,18 @@ it('pins the validated local model through the real Worker, rollback, and recove
 async function verifyWorkerCorrection(
   samples: 8 | 32,
   featureVersion: UnoLeafFeatureVersion = 1,
+  checkBuiltInBaseline = false,
 ) {
   const features = unoLeafFeatureNamesFor(featureVersion);
-  const calibration = {
-    version: featureVersion,
-    features: [...features],
-    coefficients: features.map((name) =>
-      name === 'rival-score-over-hand-size' ? 0.25 : 0,
-    ),
-  };
+  const calibration = checkBuiltInBaseline
+    ? qualifiedCalibration.calibration
+    : {
+        version: featureVersion,
+        features: [...features],
+        coefficients: features.map((name) =>
+          name === 'rival-score-over-hand-size' ? 0.25 : 0,
+        ),
+      };
   const calibrationDigest = createHash('sha256')
     .update(JSON.stringify(calibration))
     .digest('hex');
@@ -465,12 +469,19 @@ async function verifyWorkerCorrection(
     calibration,
   };
   const evidence = await verifyUnoWorker({
-    game: { bot, rules, releaseRef: '6'.repeat(64) },
+    game: {
+      bot: checkBuiltInBaseline ? productionBot : bot,
+      rules,
+      releaseRef: '6'.repeat(64),
+    },
     workerPath,
-    botEntry: join(dirname(workerPath), 'bots', 'uno.cjs'),
+    botEntry: checkBuiltInBaseline
+      ? productionPath
+      : join(dirname(workerPath), 'bots', 'uno.cjs'),
     scratch: dirname(workerPath),
     calibrationDigest,
     comparisonDigest: 'b'.repeat(64),
+    checkBuiltInBaseline,
     baseline,
     candidate: {
       ...baseline,
@@ -493,8 +504,12 @@ async function verifyWorkerCorrection(
     persistence: 'passed',
     cancellation: 'passed',
     tamper: 'passed',
-    timing: { B: { decisions: 6 }, C: { decisions: 7 } },
+    timing: {
+      B: { decisions: checkBuiltInBaseline ? 12 : 6 },
+      C: { decisions: 7 },
+    },
   });
+  if (checkBuiltInBaseline) expect(evidence.builtInBaseline).toBe('passed');
 }
 
 it.each([8, 32] as const)(
@@ -506,5 +521,11 @@ it.each([8, 32] as const)(
 it(
   'keeps version 2 calibration bound across real Workers and SQLite recovery',
   () => verifyWorkerCorrection(32, 2),
+  15000,
+);
+
+it(
+  'compares the installed-style built-in B to the frozen B when reviewing a correction',
+  () => verifyWorkerCorrection(32, 2, true),
   15000,
 );

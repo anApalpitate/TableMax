@@ -100,6 +100,7 @@ export async function verifyUnoWorker(input: {
   candidate: JsonValue;
   calibrationDigest: string;
   comparisonDigest: string;
+  checkBuiltInBaseline?: boolean;
 }) {
   const binding = botModelBinding(input.game, 'juewu');
   assert.ok(binding && input.game.bot.model);
@@ -260,6 +261,15 @@ export async function verifyUnoWorker(input: {
       }
       const bTask = { ...task, data: { ...task.data, modelRef: bRef } };
       const b = await run('B', bTask);
+      if (input.checkBuiltInBaseline) {
+        const released = { ...task, data: { ...task.data } };
+        delete released.data.modelRef;
+        assert.deepEqual(
+          await run('B', released),
+          b,
+          'Built-in B differs from the frozen B reference',
+        );
+      }
       const c = await run('C', task);
       const fixed = name === 'forced-finish' || name === 'opening-wild';
       if (fixed) {
@@ -438,6 +448,9 @@ export async function verifyUnoWorker(input: {
     },
     positions,
     keyPositions: 'passed' as const,
+    ...(input.checkBuiltInBaseline
+      ? { builtInBaseline: 'passed' as const }
+      : {}),
     failures: 0,
     ...recovery,
   };

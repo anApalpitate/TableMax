@@ -1,21 +1,17 @@
-import { isUnoSearchSamples } from '../../../games/uno/bot/search-budget';
-import { createHash } from 'node:crypto';
-import { lstatSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
-import { isAbsolute, relative, sep } from 'node:path';
 import { parseArgs, isDeepStrictEqual } from 'node:util';
-import { createGameRegistry } from '../../../apps/server/src/game-registry';
-import { PackageStore } from '../../../apps/server/src/game-packages/store';
-import { PROJECT_GAME_PUBLIC_KEY } from '../../../apps/server/src/game-packages/project-public-key';
 import { LocalBotModels } from '../../../apps/server/src/local-bot-models';
-import { botModelBinding } from '../../../packages/platform-core/src/bot-model';
-import { isCurrentUnoPilot, unoPilotEvidence } from './uno-pilot';
-import { unoComparisonPasses } from './uno-comparison-plan';
-import { matchesUnoCorrectionCalibration } from './uno-correction-provenance';
+import {
+  loadUnoCorrectionRelease,
+  readUnoReview,
+  reviewUnoCorrection,
+} from './uno-correction-release';
+import { isCurrentUnoPilot } from './uno-pilot';
 
 const { values } = parseArgs({
   options: {
     'data-dir': { type: 'string' },
-    'preinstalled-dir': { type: 'string' },
+    candidate: { type: 'string' },
+    'installation-proof': { type: 'string' },
     'verification-dir': { type: 'string' },
     calibration: { type: 'string' },
     correction: { type: 'string' },
@@ -24,160 +20,97 @@ const { values } = parseArgs({
     deactivate: { type: 'string' },
   },
 });
-if (!values['data-dir'])
-  throw new Error('Specify the intended local application data directory');
-const models = new LocalBotModels(values['data-dir']);
+
+function required(name: keyof typeof values) {
+  const path = values[name];
+  if (!path) throw new Error('Provide --' + name);
+  return path;
+}
+
 if (values.deactivate) {
-  models.deactivate(values.deactivate);
+  new LocalBotModels(required('data-dir')).deactivate(values.deactivate);
   console.log(JSON.stringify({ deactivated: values.deactivate }));
 } else {
-  if (!values['preinstalled-dir'] || !values['verification-dir'])
-    throw new Error(
-      'Specify the preinstalled-games payload from the intended executable and an empty verification directory',
-    );
-  const sha = (bytes: string | Buffer) =>
-    createHash('sha256').update(bytes).digest('hex');
-  function report(path: string | undefined) {
-    if (!path)
-      throw new Error(
-        'Supply the calibration, correction, comparison and Worker reports',
-      );
-    const bytes = readFileSync(path);
-    return { value: JSON.parse(bytes.toString('utf8')), sha256: sha(bytes) };
-  }
-  const calibration = report(values.calibration);
-  const correction = report(values.correction);
-  const comparison = report(values.comparison);
-  const runtime = report(values['runtime-proof']);
-  const leafDigest = sha(JSON.stringify(calibration.value.calibration));
-  const candidateDigest = sha(JSON.stringify(correction.value.model));
-  const samples = calibration.value.options?.hypotheses;
-  if (
-    ![calibration, correction, comparison, runtime].every(({ value }) =>
-      isCurrentUnoPilot(value?.pilot),
-    ) ||
-    calibration.value.type !== 'uno-calibration-development' ||
-    calibration.value.evaluation !== 'meets-measured-gates' ||
-    calibration.value.calibrationDigest !== leafDigest ||
-    !isUnoSearchSamples(samples) ||
-    !matchesUnoCorrectionCalibration(
-      correction.value,
-      calibration.value,
-      calibration.sha256,
-    ) ||
-    !(correction.value.model?.weight > 0) ||
-    comparison.value.calibrationDigest !== leafDigest ||
-    comparison.value.candidateDigest !== candidateDigest ||
-    !unoComparisonPasses(
-      comparison.value,
-      calibration.sha256,
-      correction.sha256,
-    )
-  )
-    throw new Error(
-      'The UNO calibration and paired comparison do not approve this model',
-    );
-
-  const proof = runtime.value;
+  const review = await reviewUnoCorrection({
+    calibration: required('calibration'),
+    correction: required('correction'),
+    comparison: required('comparison'),
+  });
+  const { value: proof, sha256 } = await readUnoReview(
+    required('runtime-proof'),
+  );
   if (
     proof?.type !== 'uno-model-worker-acceptance' ||
     proof.result !== 'passed' ||
-    proof.calibrationDigest !== leafDigest ||
-    proof.calibrationReportSha256 !== calibration.sha256 ||
-    proof.candidateDigest !== candidateDigest ||
-    proof.candidateReportSha256 !== correction.sha256 ||
-    proof.comparisonDigest !== comparison.sha256 ||
-    !/^[a-f0-9]{64}$/.test(proof.workerSha256) ||
-    !/^[a-f0-9]{64}$/.test(proof.applicationManifestSha256) ||
+    !isCurrentUnoPilot(proof.pilot) ||
+    Object.entries(review.digests).some(
+      ([key, digest]) => proof[key] !== digest,
+    ) ||
+    [
+      'installerSha256',
+      'installationProofSha256',
+      'workerSha256',
+      'preinstalledMappingSha256',
+    ].some(
+      (key) =>
+        typeof proof[key] !== 'string' || !/^[a-f0-9]{64}$/.test(proof[key]),
+    ) ||
     proof.workerOldGenerationMiB !== 32 ||
     !Number.isFinite(proof.maxDecisionMs) ||
     proof.maxDecisionMs <= 0 ||
     proof.maxDecisionMs >= 2000 ||
     proof.failures !== 0 ||
-    proof.restart !== 'passed' ||
-    proof.rollback !== 'passed' ||
-    proof.persistence !== 'passed' ||
-    proof.cancellation !== 'passed' ||
-    proof.tamper !== 'passed' ||
-    proof.keyPositions !== 'passed' ||
-    !/^[a-f0-9]{64}$/.test(proof.preinstalledMappingSha256)
-  )
+    [
+      'restart',
+      'rollback',
+      'persistence',
+      'cancellation',
+      'tamper',
+      'keyPositions',
+      'builtInBaseline',
+    ].some((key) => proof[key] !== 'passed')
+  ) {
     throw new Error(
-      'The Worker, recovery and key-position evidence did not pass',
+      'The signed Worker, recovery and built-in B evidence did not pass',
     );
-
-  const dataDir = realpathSync(values['data-dir']);
-  const preinstalled = realpathSync(values['preinstalled-dir']);
-  const scratch = realpathSync(values['verification-dir']);
-  const contains = (parent: string, child: string) => {
-    const path = relative(parent, child);
-    return (
-      path === '' ||
-      (!isAbsolute(path) && path !== '..' && !path.startsWith('..' + sep))
-    );
-  };
-  if (
-    lstatSync(values['verification-dir']).isSymbolicLink() ||
-    [dataDir, preinstalled].some(
-      (directory) =>
-        contains(directory, scratch) || contains(scratch, directory),
-    ) ||
-    readdirSync(scratch).length
-  )
-    throw new Error('The verification directory must be empty and isolated');
-  const packages = new PackageStore({
-    root: scratch,
-    publicKey: PROJECT_GAME_PUBLIC_KEY,
-    protectedReleaseIds: () => [],
+  }
+  const release = await loadUnoCorrectionRelease({
+    candidate: required('candidate'),
+    installationProof: required('installation-proof'),
+    verificationDir: required('verification-dir'),
+    dataDir: required('data-dir'),
   });
-  await packages.importPreinstalled(preinstalled);
-  const installed = packages.current('uno');
-  if (!installed || !packages.resolveModule(installed.releaseId))
-    throw new Error('The current signed UNO release is not available');
-  const game = await createGameRegistry(false, packages).load(
-    'uno',
-    undefined,
-    installed.releaseId,
-  );
-  const binding = botModelBinding(game, 'juewu');
   if (
-    !binding ||
-    binding.rulesVersion !== unoPilotEvidence.rulesVersion ||
-    binding.strategyId !== unoPilotEvidence.strategyId ||
-    binding.strategyVersion !== unoPilotEvidence.strategyVersion ||
-    game.rules.manifest.gameVersion !== unoPilotEvidence.gameVersion ||
-    game.rules.manifest.stateVersion !== unoPilotEvidence.stateVersion ||
-    !game.bot.model?.supportsMatch?.(
-      unoPilotEvidence.seatCount,
-      unoPilotEvidence.setup,
-    )
-  )
+    !isDeepStrictEqual(proof.binding, release.binding) ||
+    proof.preinstalledMappingSha256 !== release.runtime.mappingSha256 ||
+    proof.installerSha256 !== release.runtime.installerSha256 ||
+    proof.installationProofSha256 !== release.runtime.installationProofSha256 ||
+    proof.workerSha256 !== release.runtime.workerSha256
+  ) {
     throw new Error(
-      'The current signed UNO release does not match the reviewed pilot',
+      'The UNO Worker review does not match the accepted installer and strategy',
     );
-  if (
-    !isDeepStrictEqual(proof.binding, binding) ||
-    proof.preinstalledMappingSha256 !== packages.currentMappingSha256
-  )
-    throw new Error(
-      'The Worker, recovery and key-position evidence does not approve this binding',
-    );
-  const model = game.bot.model.validate({
-    version: 1,
-    samples,
-    calibration: calibration.value.calibration,
-    calibrationDigest: leafDigest,
-    correction: correction.value.model,
+  }
+  const model = release.game.bot.model!.validate({
+    ...review.baseline,
+    correction: review.correction,
   });
-  const modelRef = models.promote({
+  const modelRef = new LocalBotModels(release.data!).promote({
     version: 1,
-    binding,
+    binding: release.binding,
     reviews: {
-      calibration: calibration.sha256,
-      comparison: comparison.sha256,
-      runtime: runtime.sha256,
+      calibration: review.digests.calibrationReportSha256,
+      comparison: review.digests.comparisonDigest,
+      runtime: sha256,
     },
     model,
   });
-  console.log(JSON.stringify({ modelRef, binding }));
+  console.log(
+    JSON.stringify({
+      modelRef,
+      binding: release.binding,
+      installerSha256: release.runtime.installerSha256,
+      installerBytes: release.runtime.installerBytes,
+    }),
+  );
 }
