@@ -10,7 +10,8 @@ import type {
   Save,
   SaveRepository,
 } from '../../../packages/platform-core/src/model';
-import { rules, bot } from '../../../games/rummikub';
+import { bot } from '../../../games/rummikub/bot';
+import { rules } from '../../../games/rummikub/rules';
 import type { State } from '../../../games/rummikub/rules';
 import type { PlayAction } from '../../../games/rummikub/types';
 import { pressureTable } from '../../../games/rummikub/bot/test-fixtures';

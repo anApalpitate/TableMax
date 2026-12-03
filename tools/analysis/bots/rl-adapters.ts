@@ -10,8 +10,8 @@ import type {
   Action as GridAction,
   PowerGridView,
 } from '../../../games/power-grid/types';
-import { bot as rackBot, rules as rackRules } from '../../../games/rummikub';
-import { planTurn } from '../../../games/rummikub/bot/planner';
+import { bot as rackBot, planTurn } from '../../../games/rummikub/bot';
+import { rules as rackRules } from '../../../games/rummikub/rules';
 import { inspectTurn } from '../../../games/rummikub/shared/turn';
 import type {
   Action as RackAction,

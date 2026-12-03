@@ -109,7 +109,7 @@ if (fullCatalog) {
         const saved = scoped ? 'doubao' : original ? 'juewu' : 'mischief';
         assert.equal((await choose(saved)).ok, true);
         const lobby = room.view(room.hostToken);
-        if (scoped) {
+        if (scoped && count < rules.manifest.players.max) {
           assert.equal(
             (await send({ type: 'add-bot', name: '暂加一席' })).ok,
             true,
@@ -298,7 +298,9 @@ try {
         const next = game.beforeSupportedCount;
         assert.deepEqual(
           next.game.botDifficulties,
-          game.id === 'avalon' ? levels : outsideSupportedLevels,
+          game.id === 'avalon' || game.id === 'rummikub'
+            ? levels
+            : outsideSupportedLevels,
         );
         assert.deepEqual(next.game.addBotDifficulties, levels);
         await render({
@@ -320,40 +322,42 @@ try {
           'doubao',
         );
         const invalid = game.outsideSupportedCount;
-        await render({
-          ...fixture,
-          role: 'host',
-          status: 'lobby',
-          sourceSeats: invalid.seats,
-          botLevels: invalid.game.botDifficulties,
-          addBotLevels: invalid.game.addBotDifficulties,
-        });
-        assert.equal(
+        if (invalid) {
+          await render({
+            ...fixture,
+            role: 'host',
+            status: 'lobby',
+            sourceSeats: invalid.seats,
+            botLevels: invalid.game.botDifficulties,
+            addBotLevels: invalid.game.addBotDifficulties,
+          });
+          assert.equal(
+            await page
+              .getByRole('button', { name: '人机等级不适用' })
+              .isDisabled(),
+            true,
+          );
           await page
-            .getByRole('button', { name: '人机等级不适用' })
-            .isDisabled(),
-          true,
-        );
-        await page
-          .getByRole('button', { name: '座位设置', exact: true })
-          .click();
-        const draft = page.getByRole('dialog', {
-          name: '座位设置',
-          exact: true,
-        });
-        const savedLevel = draft.locator('select.seat-difficulty').first();
-        assert.equal(await savedLevel.inputValue(), 'doubao');
-        assert.equal(
-          await savedLevel.locator('option[value="doubao"]').isDisabled(),
-          true,
-        );
-        await savedLevel.selectOption('default');
-        assert.equal(
-          (await page.evaluate(() => window.commands.at(-1))).difficulty,
-          'default',
-        );
-        await page.keyboard.press('Escape');
-        await draft.waitFor({ state: 'hidden' });
+            .getByRole('button', { name: '座位设置', exact: true })
+            .click();
+          const draft = page.getByRole('dialog', {
+            name: '座位设置',
+            exact: true,
+          });
+          const savedLevel = draft.locator('select.seat-difficulty').first();
+          assert.equal(await savedLevel.inputValue(), 'doubao');
+          assert.equal(
+            await savedLevel.locator('option[value="doubao"]').isDisabled(),
+            true,
+          );
+          await savedLevel.selectOption('default');
+          assert.equal(
+            (await page.evaluate(() => window.commands.at(-1))).difficulty,
+            'default',
+          );
+          await page.keyboard.press('Escape');
+          await draft.waitFor({ state: 'hidden' });
+        }
       }
       await render({ ...fixture, role: 'host', status: 'lobby' });
       assert.deepEqual(
