@@ -17,16 +17,16 @@
   "compatibility": {
     "sdk": 1,
     "protocol": 8,
-    "requiredCapabilities": ["bot-play-styles"],
+    "requiredCapabilities": ["match-scoped-bot-difficulties"],
     "webHost": 1,
     "rulesVersion": "classic-germany-2009-project-1",
     "stateVersion": 1,
     "gameVersion": "1.0.1",
-    "strategyVersion": "1.1.5"
+    "strategyVersion": "1.2.0"
   },
   "entries": {
     "rules": "games/power-grid/rules/index.ts",
-    "bot": "games/power-grid/bot/index.ts",
+    "bot": "games/power-grid/bot/production.ts",
     "web": "games/power-grid/web/index.tsx"
   },
   "cover": "assets/games/power-grid/cover-v1.webp",
@@ -61,8 +61,8 @@
       "details": ["通常预备一次运行，选择便宜的起点与连接。"]
     },
     "doubao": {
-      "lead": "权衡升级效率、燃料成本与扩城预算。",
-      "details": ["按实际可发电产能扩城，避免明显不利的提前终局。"]
+      "lead": "四人局的终局建城进阶。",
+      "details": ["终局触发后，比较继续连城和停建保留现金的收益。"]
     },
     "juewu": {
       "lead": "结合公开对手产能、城市拥挤与终局节奏规划。",

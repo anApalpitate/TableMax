@@ -91,7 +91,13 @@ function BoxScreenContent({ session }: { session: RoomSession }) {
   } = session;
   const nameError = playerNameError(name);
   const game = view?.game;
-  const levels = availableBotDifficulties(game);
+  const levels = availableBotDifficulties(game, true);
+  const currentLevels = availableBotDifficulties(game);
+  const hasUnsupportedLevel = view?.seats.some(
+    (seat) =>
+      seat.controller === 'bot' &&
+      !currentLevels.includes(seat.botDifficulty ?? 'default'),
+  );
   const selectedDifficulty = levels.includes(difficulty)
     ? difficulty
     : levels[0]!;
@@ -572,11 +578,17 @@ function BoxScreenContent({ session }: { session: RoomSession }) {
                         locked ||
                         !game ||
                         view.seats.length < game.min ||
-                        !everyoneReady
+                        !everyoneReady ||
+                        hasUnsupportedLevel
+                      }
+                      title={
+                        hasUnsupportedLevel
+                          ? '请在座位设置调整人机等级'
+                          : undefined
                       }
                       onClick={() => command({ type: 'start' })}
                     >
-                      开始游戏
+                      {hasUnsupportedLevel ? '人机等级不适用' : '开始游戏'}
                     </button>
                   </div>
                 </div>

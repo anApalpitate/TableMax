@@ -15,6 +15,8 @@ const legacyDifficulties: readonly BotDifficulty[] = [
 
 export function availableBotDifficulties(
   game: RoomView['game'] | undefined,
+  adding = false,
 ): readonly BotDifficulty[] {
+  if (adding && game?.addBotDifficulties) return game.addBotDifficulties;
   return game?.botDifficulties ?? legacyDifficulties;
 }

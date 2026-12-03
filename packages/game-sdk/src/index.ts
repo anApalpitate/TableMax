@@ -150,6 +150,12 @@ export interface BotStrategy {
   gameId: string;
   rulesVersion: string;
   difficulties?: readonly BotDifficulty[];
+  /** Refines selectable levels for a new match. Default remains available. */
+  supportsDifficulty?(
+    difficulty: BotDifficulty,
+    seatCount: number,
+    setup: JsonValue | undefined,
+  ): boolean;
   /** Action types that need no presentation/thinking wait when they are the
    * only authorized choices. Strategy execution and authoritative saving still
    * apply; this declaration never acts for a human seat.

@@ -2,7 +2,8 @@ import type {
   BotStrategy,
   JsonValue,
 } from '../../../packages/game-sdk/src/index';
-import { bot as gridBot, rules as gridRules } from '../../../games/power-grid';
+import { rules as gridRules } from '../../../games/power-grid/rules';
+import { bot as gridBot } from '../../../games/power-grid/bot';
 import { getPlant, RESOURCES } from '../../../games/power-grid/data/catalog';
 import { resourcePurchaseCost } from '../../../games/power-grid/rules/resource-purchase';
 import type {

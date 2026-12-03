@@ -7,6 +7,7 @@ import { projectDecisionClock } from './countdown';
 import { projectAutomaticTiming } from './automatic-timing';
 import { projectActionTimings } from './action-timing';
 import { pendingTransfers } from './device-transfer';
+import { botDifficultiesForMatch } from './bot-difficulty';
 type ProjectionContext = {
   game: LoadedGame | null;
   catalog: RoomView['catalog'];
@@ -60,7 +61,24 @@ export function projectRoomView(
           name: rules!.manifest.name,
           ...rules!.manifest.players,
           decisionTimer: rules!.manifest.decisionTimer !== false,
-          botDifficulties: [...(context.game.bot.difficulties ?? ['default'])],
+          botDifficulties: [
+            ...botDifficultiesForMatch(
+              context.game.bot,
+              d.seats.length,
+              d.gameSetup ?? rules!.setup?.defaults,
+            ),
+          ],
+          ...(d.status === 'lobby' && context.game.bot.supportsDifficulty
+            ? {
+                addBotDifficulties: [
+                  ...botDifficultiesForMatch(
+                    context.game.bot,
+                    d.seats.length + 1,
+                    d.gameSetup ?? rules!.setup?.defaults,
+                  ),
+                ],
+              }
+            : {}),
           ...(d.variantId === undefined ? {} : { variantId: d.variantId }),
           ...(d.releaseRef === undefined ? {} : { releaseRef: d.releaseRef }),
           ...(context.game.restoreOnly ? { restoreOnly: true } : {}),

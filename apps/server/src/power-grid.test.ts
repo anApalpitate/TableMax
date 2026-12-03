@@ -2,18 +2,27 @@ import { expect, it, vi } from 'vitest';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { build } from 'esbuild';
-import { RoomCoordinator, type Save } from '@tablemax/platform-core';
+import {
+  GameRegistry,
+  RoomCoordinator,
+  type Save,
+} from '@tablemax/platform-core';
 import { io, type Socket } from 'socket.io-client';
 import { RandomSource } from '@tablemax/platform-core/random';
-import type { Command, CommandReply, RoomView } from '@tablemax/protocol';
+import {
+  RoomViewSchema,
+  type Command,
+  type CommandReply,
+  type RoomView,
+} from '@tablemax/protocol';
 import type { BotStrategy, JsonValue } from '@tablemax/game-sdk';
 import { rules } from '../../../games/power-grid/rules';
 import { bot as localBot } from '../../../games/power-grid/bot';
+import { bot as productionBot } from '../../../games/power-grid/bot/production';
 import {
   pressureAuction,
   terminalBuildingFixture,
 } from '../../../games/power-grid/bot/test-fixtures';
-import { terminalBuildingCandidate } from '../../../games/power-grid/bot/terminal-building';
 import { SqliteSaveRepository } from './save-repository';
 import { WorkerBotExecutor } from './bot-executor';
 import type { Action, PowerGridView } from '../../../games/power-grid/types';
@@ -463,10 +472,10 @@ it('runs the Power Grid Mischief counterbid through the real Worker and resumes 
   }
 }, 15000);
 
-it('preserves the terminal candidate decision and its one-use memory in the Worker and SQLite', async () => {
+it('offers the terminal level for four seats and restores its one-use memory through the production Worker', async () => {
   const taskRoot = resolve(
     process.env.TABLEMAX_TEST_TMP_ROOT ??
-      'tmp/bot-rise-grid-terminal-building-20261203',
+      'tmp/bot-rise-grid-four-seat-lobby-20261203',
   );
   mkdirSync(taskRoot, { recursive: true });
   const output = mkdtempSync(join(taskRoot, 'terminal-worker-'));
@@ -486,11 +495,7 @@ it('preserves the terminal candidate decision and its one-use memory in the Work
     }),
     build({
       ...options,
-      stdin: {
-        contents:
-          "export { terminalBuildingCandidate as bot } from './games/power-grid/bot/terminal-building';",
-        resolveDir: process.cwd(),
-      },
+      entryPoints: ['games/power-grid/bot/production.ts'],
       outfile: strategyPath,
     }),
   ]);
@@ -500,26 +505,73 @@ it('preserves the terminal candidate decision and its one-use memory in the Work
       terminalBuildingFixture(context, true),
   };
   let repository = new SqliteSaveRepository(output);
-  let room = new RoomCoordinator(game, terminalBuildingCandidate, repository);
-  const host = async (command: Command['command']) => {
+  let room = new RoomCoordinator(game, productionBot, repository);
+  const send = async (command: Command['command']) => {
     const { instanceId, revision, branch } = room.view(room.hostToken);
-    const reply = await room.command(room.hostToken, {
+    return room.command(room.hostToken, {
       actionId: crypto.randomUUID(),
       instanceId,
       revision,
       branch,
       command,
     });
+  };
+  const host = async (command: Command['command']) => {
+    const reply = await send(command);
     expect(reply.ok, JSON.stringify(reply)).toBe(true);
   };
   const worker = new WorkerBotExecutor(workerPath, () => strategyPath);
   try {
-    for (const name of ['电网甲', '电网乙', '电网丙', '电网丁'])
+    const levels = () => RoomViewSchema.parse(room.view(room.hostToken)).game;
+    expect(levels()).toMatchObject({
+      botDifficulties: ['default'],
+      addBotDifficulties: ['default'],
+    });
+    expect(
+      await send({ type: 'add-bot', name: '非法进阶', difficulty: 'doubao' }),
+    ).toEqual({ ok: false, reason: 'unsupported-bot-difficulty' });
+    for (const name of ['电网甲', '电网乙', '电网丙'])
       await host({ type: 'add-bot', name, difficulty: 'default' });
+    expect(levels()).toMatchObject({
+      botDifficulties: ['default'],
+      addBotDifficulties: ['default', 'doubao'],
+    });
+    await host({ type: 'add-bot', name: '电网丁', difficulty: 'doubao' });
+    expect(levels()).toMatchObject({
+      botDifficulties: ['default', 'doubao'],
+      addBotDifficulties: ['default'],
+    });
+    const actor = room.view().seats[0]!.id;
+    await host({
+      type: 'set-bot-difficulty',
+      seatId: actor,
+      difficulty: 'doubao',
+    });
+    await host({ type: 'add-bot', name: '电网戊' });
+    const fifth = room.view().seats[4]!.id;
+    expect(levels()).toMatchObject({
+      botDifficulties: ['default'],
+      addBotDifficulties: ['default'],
+    });
+    expect(await send({ type: 'start' })).toEqual({
+      ok: false,
+      reason: 'unsupported-bot-difficulty',
+    });
+    repository.close();
+    repository = new SqliteSaveRepository(output);
+    room = new RoomCoordinator(game, productionBot, repository, room.hostToken);
+    expect(room.view().seats[0]?.botDifficulty).toBe('doubao');
+    await host({ type: 'remove-seat', seatId: fifth });
+    expect(levels()?.botDifficulties).toEqual(['default', 'doubao']);
     await host({ type: 'start' });
     const task = room.botTask()!;
     const view = task.view as PowerGridView;
     expect(view.playerOrder.indexOf(task.decision.seatId)).toBe(1);
+    expect(task.data).toMatchObject({
+      id: productionBot.id,
+      version: '1.2.0',
+      difficulty: 'doubao',
+    });
     const result = await worker.execute(task, AbortSignal.timeout(2000));
     expect(result).toMatchObject({ action: { type: 'finish' }, memory: true });
     expect(
@@ -529,12 +581,7 @@ it('preserves the terminal candidate decision and its one-use memory in the Work
     const checkpointId = room.view(room.hostToken).history[0]!.id;
     repository.close();
     repository = new SqliteSaveRepository(output);
-    room = new RoomCoordinator(
-      game,
-      terminalBuildingCandidate,
-      repository,
-      room.hostToken,
-    );
+    room = new RoomCoordinator(game, productionBot, repository, room.hostToken);
     expect(
       (repository.load() as Save).snapshot?.bots[task.decision.seatId]?.memory,
     ).toBe(true);
@@ -552,3 +599,102 @@ it('preserves the terminal candidate decision and its one-use memory in the Work
     repository.close();
   }
 }, 15000);
+
+it('restores the prior pinned Power Grid strategy and allows explicit draft repair on replay', async () => {
+  const taskRoot = resolve(
+    process.env.TABLEMAX_TEST_TMP_ROOT ??
+      'tmp/bot-rise-grid-four-seat-lobby-20261203',
+  );
+  mkdirSync(taskRoot, { recursive: true });
+  const output = mkdtempSync(join(taskRoot, 'previous-release-'));
+  const oldRef = 'a'.repeat(64);
+  const newRef = 'b'.repeat(64);
+  let current = oldRef;
+  const registry = new GameRegistry([
+    {
+      catalog: {
+        id: 'power-grid',
+        name: rules.manifest.name,
+        ...rules.manifest.players,
+      },
+      async load(_variant, ref = current) {
+        return {
+          rules,
+          bot: ref === oldRef ? localBot : productionBot,
+          releaseRef: ref,
+          restoreOnly: ref !== current,
+        };
+      },
+    },
+  ]);
+  let repository = new SqliteSaveRepository(output);
+  let room = await RoomCoordinator.open(
+    registry,
+    repository,
+    undefined,
+    'test',
+    'power-grid',
+  );
+  const send = (command: Command['command']) => {
+    const { instanceId, revision, branch } = room.view(room.hostToken);
+    return room.command(room.hostToken, {
+      instanceId,
+      revision,
+      branch,
+      command,
+      actionId: crypto.randomUUID(),
+    });
+  };
+  try {
+    for (const name of ['电网甲', '电网乙', '电网丙'])
+      expect(
+        (await send({ type: 'add-bot', name, difficulty: 'juewu' })).ok,
+      ).toBe(true);
+    expect((await send({ type: 'start' })).ok).toBe(true);
+    current = newRef;
+    repository.close();
+    repository = new SqliteSaveRepository(output);
+    room = await RoomCoordinator.open(registry, repository, room.hostToken);
+    expect(room.view().game).toMatchObject({
+      releaseRef: oldRef,
+      restoreOnly: true,
+    });
+    expect(
+      room.botTask()?.data ??
+        (repository.load() as Save).snapshot?.bots[room.view().seats[0]!.id],
+    ).toMatchObject({ version: localBot.version, difficulty: 'juewu' });
+    expect((await send({ type: 'end' })).ok).toBe(true);
+    expect((await send({ type: 'replay' })).ok).toBe(true);
+    repository.close();
+    repository = new SqliteSaveRepository(output);
+    room = await RoomCoordinator.open(registry, repository, room.hostToken);
+    expect(room.view().game).toMatchObject({
+      releaseRef: newRef,
+      botDifficulties: ['default'],
+    });
+    expect(
+      room.view().seats.every((seat) => seat.botDifficulty === 'juewu'),
+    ).toBe(true);
+    expect(await send({ type: 'start' })).toEqual({
+      ok: false,
+      reason: 'unsupported-bot-difficulty',
+    });
+    for (const seat of room.view().seats)
+      expect(
+        (
+          await send({
+            type: 'set-bot-difficulty',
+            seatId: seat.id,
+            difficulty: 'default',
+          })
+        ).ok,
+      ).toBe(true);
+    expect((await send({ type: 'start' })).ok).toBe(true);
+    expect(room.botTask()?.data).toMatchObject({
+      version: productionBot.version,
+      difficulty: 'default',
+    });
+  } finally {
+    repository.close();
+  }
+}, 10000);

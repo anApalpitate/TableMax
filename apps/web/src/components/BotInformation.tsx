@@ -13,7 +13,10 @@ export function BotInformation({
 }) {
   const { details, error, retry } = useGameDetails(game.id, game.releaseRef);
   const introduction = details?.botIntroduction;
-  const levels = availableBotDifficulties(game);
+  const levels = new Set([
+    ...availableBotDifficulties(game),
+    ...availableBotDifficulties(game, true),
+  ]);
   return (
     <div className="bot-information">
       <p className="bot-information__game">{game.name}</p>
@@ -24,7 +27,7 @@ export function BotInformation({
         </button>
       )}
       {introduction &&
-        levels
+        [...levels]
           .filter((level) => level !== 'mischief')
           .map((level, index) => (
             <section className="bot-information__level" key={level}>
@@ -40,7 +43,7 @@ export function BotInformation({
               </div>
             </section>
           ))}
-      {levels.includes('mischief') && (
+      {levels.has('mischief') && (
         <section className="bot-information__level">
           <div>
             <h3>{botDifficultyNames.mischief}</h3>

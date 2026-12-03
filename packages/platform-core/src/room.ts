@@ -40,6 +40,7 @@ import {
   transferState,
 } from './device-transfer';
 import { Rejection, requireThat } from './errors';
+import { botDifficultiesForMatch } from './bot-difficulty';
 import { allowsGameAction } from './game-actions';
 import { GameRegistry, type LoadedGame } from './game-registry';
 import type { BotData, Save, SaveExtras, SaveRepository } from './model';
@@ -1210,13 +1211,16 @@ export class RoomCoordinator {
           game.releaseRef === next.releaseRef
         )
           break;
+        const levels = botDifficultiesForMatch(
+          game.bot,
+          next.seats.length,
+          game.rules.setup?.defaults,
+        );
         requireThat(
           next.seats.every(
             (seat) =>
               seat.controller !== 'bot' ||
-              (game.bot.difficulties ?? ['default']).includes(
-                seat.botDifficulty ?? 'default',
-              ),
+              levels.includes(seat.botDifficulty ?? 'default'),
           ),
           'unsupported-bot-difficulty',
         );
@@ -1288,9 +1292,11 @@ export class RoomCoordinator {
         host();
         lobby();
         requireThat(
-          (this.strategy.difficulties ?? ['default']).includes(
-            c.difficulty ?? 'default',
-          ),
+          botDifficultiesForMatch(
+            this.strategy,
+            next.seats.length + 1,
+            next.gameSetup ?? this.rules.setup?.defaults,
+          ).includes(c.difficulty ?? 'default'),
           'unsupported-bot-difficulty',
         );
         requireThat(
@@ -1315,7 +1321,11 @@ export class RoomCoordinator {
         );
         requireThat(seat, 'invalid-seat');
         requireThat(
-          (this.strategy.difficulties ?? ['default']).includes(c.difficulty),
+          botDifficultiesForMatch(
+            this.strategy,
+            next.seats.length,
+            next.gameSetup ?? this.rules.setup?.defaults,
+          ).includes(c.difficulty),
           'unsupported-bot-difficulty',
         );
         seat.botDifficulty = c.difficulty;
@@ -1399,6 +1409,19 @@ export class RoomCoordinator {
         const random = new RandomSource(randomBytes(4).readUInt32LE() || 1);
         const setup = activeRules.setup?.validate(
           next.gameSetup ?? activeRules.setup.defaults,
+        );
+        const levels = botDifficultiesForMatch(
+          activeStrategy,
+          next.seats.length,
+          setup,
+        );
+        requireThat(
+          next.seats.every(
+            (seat) =>
+              seat.controller !== 'bot' ||
+              levels.includes(seat.botDifficulty ?? 'default'),
+          ),
+          'unsupported-bot-difficulty',
         );
         if (setup !== undefined) next.gameSetup = structuredClone(setup);
         const state = activeRules.validateState(

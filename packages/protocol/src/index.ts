@@ -399,6 +399,7 @@ export interface RoomView {
     releaseRef?: string | undefined;
     restoreOnly?: boolean | undefined;
     botDifficulties?: BotDifficulty[] | undefined;
+    addBotDifficulties?: BotDifficulty[] | undefined;
     setup?: unknown;
     nextSetup?: unknown;
   } | null;
@@ -496,6 +497,11 @@ export const RoomViewSchema = z
         decisionTimer: z.boolean().optional(),
         restoreOnly: z.boolean().optional(),
         botDifficulties: z.array(BotDifficultySchema).min(1).max(4).optional(),
+        addBotDifficulties: z
+          .array(BotDifficultySchema)
+          .min(1)
+          .max(4)
+          .optional(),
         setup: z.json().optional(),
         nextSetup: z.json().optional(),
         variantId: z.string().optional(),
