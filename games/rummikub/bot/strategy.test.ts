@@ -7,6 +7,20 @@ import { parseMeld } from '../shared/melds';
 import { inspectTurn } from '../shared/turn';
 import type { Action, Meld, PlayAction, RummikubView } from '../types';
 import { SEARCH_LIMITS, TABLE_PRESSURE_LIMITS, bot, planTurn } from './index';
+import { rackChoices } from '../../../tools/analysis/bots/rl-adapters';
+import {
+  distinctRackAlternatives,
+  rackOuts,
+} from '../../../tools/analysis/bots/rl-rack-outs';
+import { endgameChoices } from '../../../tools/analysis/bots/rl-rack-endgame';
+import {
+  openingLayouts,
+  openingFollowup,
+} from '../../../tools/analysis/bots/rl-rack-opening';
+import {
+  rackFrontier,
+  rackOutlook,
+} from '../../../tools/analysis/bots/rl-rack-frontier';
 
 const id = (color: string, value: number, copy = 'a') =>
   `${color}-${String(value).padStart(2, '0')}-${copy}`;
@@ -71,6 +85,150 @@ const choose = (
   });
 
 describe('Rummikub bounded authorized local strategies', () => {
+  it('compares different thirty-point openings while protecting the table and the choice to open', () => {
+    const rack = [
+      'red-10-a',
+      'red-11-a',
+      'red-12-a',
+      'blue-10-a',
+      'blue-11-a',
+      'blue-12-a',
+      'orange-10-a',
+      'black-10-a',
+      'orange-02-a',
+    ];
+    const view = fixture(rack, [run('black', 1, 3)], false),
+      signal = new AbortController().signal;
+    const reference: PlayAction = {
+      type: 'submit-turn',
+      table: [...view.table, run('red', 10, 12)],
+    };
+    const draw: Action = { type: 'draw' };
+    const choices = openingLayouts(view, reference, [draw, reference], signal);
+    expect(choices[0]).toEqual(reference);
+    expect(choices.length).toBeGreaterThan(1);
+    expect(choices.length).toBeLessThanOrEqual(5);
+    for (const action of choices) {
+      if (action.type !== 'submit-turn') throw Error('Opening was deferred');
+      expect(
+        inspectTurn({ rack, table: view.table, opened: false }, action).points,
+      ).toBeGreaterThanOrEqual(30);
+      expect(openingFollowup(view, action, signal).every(Number.isFinite)).toBe(
+        true,
+      );
+    }
+    expect(openingLayouts(view, draw, [reference, draw], signal)).toEqual([
+      draw,
+    ]);
+  });
+  it('offers a rule-proved rack clearance to both the reference and the model', () => {
+    const view = fixture(
+      [id('red', 4, 'b'), id('black', 10)],
+      [run('red', 2, 6), group(10)],
+    );
+    const draw: Action = { type: 'draw' },
+      signal = new AbortController().signal;
+    const result = endgameChoices(view, draw, [draw], signal);
+    expect(result.reference.type).toBe('submit-turn');
+    if (result.reference.type !== 'submit-turn')
+      throw Error('Missing complete rack');
+    expect(
+      inspectTurn(
+        {
+          rack: view.self!.rack.map((t) => t.id),
+          opened: true,
+          table: view.table,
+        },
+        result.reference,
+      ).placedTileIds,
+    ).toHaveLength(2);
+    expect(result.actions).toEqual([result.reference]);
+    expect(
+      endgameChoices(
+        { ...view, self: { ...view.self!, opened: false } },
+        draw,
+        [draw],
+        signal,
+      ),
+    ).toEqual({ reference: draw, actions: [draw] });
+  });
+  it('counts unseen physical copies for private melds and public table extensions', () => {
+    const view = fixture([id('red', 4), id('red', 5)], [group(10)]);
+    const draw: Action = { type: 'draw' };
+    // Two copies each of red 3 and 6 complete the rack, black 10 extends the
+    // group, and both unknown jokers can do either. Five tiles are visible.
+    expect(rackOuts(view, [draw])).toEqual([[6 / 101, 4 / 101, 2 / 101, 0, 0]]);
+    const withJoker = structuredClone(view);
+    withJoker.table[0]!.tiles.find((t) => t.color === 'orange')!.tileId =
+      'joker-a';
+    expect(rackOuts(withJoker, [draw])).toEqual([
+      [5 / 101, 3 / 101, 1 / 101, 0, 0],
+    ]);
+    expect(
+      distinctRackAlternatives(
+        [
+          [1, 0],
+          [1, 0],
+          [2, 0],
+          [2, 0],
+          [0, 1],
+        ],
+        1,
+      ),
+    ).toEqual([2, 4]);
+  });
+  it('splits a visible run around a duplicate and validates a follow-up empty rack', () => {
+    const view = fixture(
+      [id('red', 4, 'b'), id('black', 10)],
+      [run('red', 2, 6), group(10, ['red', 'orange', 'blue'])],
+    );
+    const draw: Action = { type: 'draw' };
+    const candidates = rackFrontier(
+      view,
+      draw,
+      [draw],
+      new AbortController().signal,
+    ) as Action[];
+    expect(candidates).toContainEqual(draw);
+    const submits = candidates.filter(
+      (a): a is PlayAction => a.type === 'submit-turn',
+    );
+    expect(submits.some((a) => placed(view, a) === 2)).toBe(true);
+    expect(
+      submits.every((a) => rackOutlook(view, a).every(Number.isFinite)),
+    ).toBe(true);
+    const win = submits.find((a) => placed(view, a) === 2)!;
+    expect(
+      rackFrontier(view, win, [draw, win], new AbortController().signal),
+    ).toEqual([win]);
+  });
+  it('offers several rule-checked layouts to the learner and keeps the reference turn', async () => {
+    const view = fixture([
+      'red-02-a',
+      'red-03-a',
+      'red-04-a',
+      'blue-02-a',
+      'orange-02-a',
+      'black-10-a',
+      'orange-12-a',
+    ]);
+    const proposals = rackChoices({
+      view,
+      actions: [{ type: 'draw' }],
+      memory: null,
+      decision: { id: 'fixture-turn', seatId: 'S1' },
+      random: new RandomSource(31),
+      signal: new AbortController().signal,
+    });
+    expect(proposals.teacher).toEqual((await choose(view, 'juewu')).action);
+    expect(
+      proposals.actions.filter((a) => (a as Action).type === 'submit-turn')
+        .length,
+    ).toBeGreaterThan(1);
+    for (const action of proposals.actions as Action[])
+      if (action.type === 'submit-turn')
+        expect(placed(view, action)).toBeGreaterThan(0);
+  });
   it('places the final natural tile on the improved table returned by Juewu', () => {
     const table = [
       'orange-07-b orange-08-a joker-b orange-10-a orange-11-a orange-12-a orange-13-a',

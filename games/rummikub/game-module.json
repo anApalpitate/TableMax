@@ -18,16 +18,20 @@
   "compatibility": {
     "sdk": 1,
     "protocol": 8,
-    "requiredCapabilities": ["bot-play-styles"],
+    "requiredCapabilities": [
+      "bot-play-styles",
+      "match-scoped-bot-difficulties",
+      "qualified-model-bot-difficulties"
+    ],
     "webHost": 1,
     "rulesVersion": "classic-2025-digital-v1",
     "stateVersion": 1,
     "gameVersion": "1.0.0",
-    "strategyVersion": "1.1.2"
+    "strategyVersion": "1.3.0"
   },
   "entries": {
     "rules": "games/rummikub/rules/index.ts",
-    "bot": "games/rummikub/bot/index.ts",
+    "bot": "games/rummikub/bot/production.ts",
     "web": "games/rummikub/web/index.tsx"
   },
   "cover": "assets/games/rummikub/cover-v1.webp",

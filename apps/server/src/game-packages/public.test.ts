@@ -277,6 +277,24 @@ it('loads new detail documents from installed inventory and falls back to old in
   ).toEqual(source.introduction);
 });
 
+it('keeps variant-specific bot introductions in the public detail document', () => {
+  const document = projectGameDetails(manifest());
+  const detail = {
+    lead: '该玩法的策略描述',
+    details: ['只使用本人授权信息。'],
+  };
+  const botIntroduction = { default: detail, doubao: detail, juewu: detail };
+  const variant = { id: 'expansion', botIntroduction };
+  const f = fixture({
+    ...document,
+    variants: [{ ...variant, runtimeOnlyExtra: 'excluded' }],
+  });
+  expect(publicReleaseDetails(f.store, f.release.releaseId)).toEqual({
+    ...document,
+    variants: [variant],
+  });
+});
+
 it('rejects detail documents with the wrong schema, game identity or field shape', () => {
   for (const document of [
     { schemaVersion: 2, id: 'uno' },
@@ -287,6 +305,11 @@ it('rejects detail documents with the wrong schema, game identity or field shape
       schemaVersion: 1,
       id: 'uno',
       variants: [{ id: 'expansion', introduction: {} }],
+    },
+    {
+      schemaVersion: 1,
+      id: 'uno',
+      variants: [{ id: 'expansion', botIntroduction: { default: {} } }],
     },
   ]) {
     const f = fixture(document);

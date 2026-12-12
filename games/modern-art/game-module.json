@@ -17,16 +17,20 @@
   "compatibility": {
     "sdk": 1,
     "protocol": 8,
-    "requiredCapabilities": ["bot-play-styles"],
+    "requiredCapabilities": [
+      "bot-play-styles",
+      "match-scoped-bot-difficulties",
+      "qualified-model-bot-difficulties"
+    ],
     "webHost": 1,
     "rulesVersion": "tablemax-modern-art-classic-v1",
     "stateVersion": 1,
     "gameVersion": "1.0.0",
-    "strategyVersion": "1.1.0"
+    "strategyVersion": "1.3.0"
   },
   "entries": {
     "rules": "games/modern-art/rules/index.ts",
-    "bot": "games/modern-art/bot/index.ts",
+    "bot": "games/modern-art/bot/production.ts",
     "web": "games/modern-art/web/index.tsx"
   },
   "cover": "assets/games/modern-art/cover-v1.webp",

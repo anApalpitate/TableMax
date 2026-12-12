@@ -45,6 +45,7 @@ import { GameRegistry, type LoadedGame } from './game-registry';
 import type { BotData, Save, SaveExtras, SaveRepository } from './model';
 import {
   botModelBinding,
+  botOptionsForNewMatch,
   resolveBotModel,
   type BotModelProvider,
 } from './bot-model';
@@ -373,6 +374,13 @@ export class RoomCoordinator {
   }
   get playMode(): PlayMode {
     return this.data.playMode ?? 'play';
+  }
+  private loadCurrentGame(game: LoadedGame) {
+    const gameId = game.rules.manifest.id;
+    const entry = this.registry.catalog().find((item) => item.id === gameId);
+    requireThat(entry, 'game-not-in-current-executable');
+    const variant = entry.variants?.find((item) => item.id === game.variantId);
+    return this.registry.load(gameId, variant?.id);
   }
   private fresh(game = this.game): Save {
     const manifest = game?.rules.manifest;
@@ -829,6 +837,7 @@ export class RoomCoordinator {
       missingRelease: this.missingRelease,
       restorationReason: this.restorationReason,
       transientBotError: this.transientBotError,
+      botModels: this.botModels,
     });
     return identity.role === 'host' && this.learning
       ? { ...projection, botLearning: this.learning.status() }
@@ -1207,13 +1216,17 @@ export class RoomCoordinator {
           game.releaseRef === next.releaseRef
         )
           break;
+        const { levels } = botOptionsForNewMatch(
+          game,
+          this.botModels,
+          next.seats.length,
+          game.rules.setup?.defaults,
+        );
         requireThat(
           next.seats.every(
             (seat) =>
               seat.controller !== 'bot' ||
-              (game.bot.difficulties ?? ['default']).includes(
-                seat.botDifficulty ?? 'default',
-              ),
+              levels.includes(seat.botDifficulty ?? 'default'),
           ),
           'unsupported-bot-difficulty',
         );
@@ -1284,10 +1297,14 @@ export class RoomCoordinator {
       case 'add-bot':
         host();
         lobby();
+        requireThat(this.game, 'game-not-selected');
         requireThat(
-          (this.strategy.difficulties ?? ['default']).includes(
-            c.difficulty ?? 'default',
-          ),
+          botOptionsForNewMatch(
+            this.game,
+            this.botModels,
+            next.seats.length + 1,
+            next.gameSetup ?? this.rules.setup?.defaults,
+          ).levels.includes(c.difficulty ?? 'default'),
           'unsupported-bot-difficulty',
         );
         requireThat(
@@ -1311,8 +1328,14 @@ export class RoomCoordinator {
           (s) => s.id === c.seatId && s.controller === 'bot',
         );
         requireThat(seat, 'invalid-seat');
+        requireThat(this.game, 'game-not-selected');
         requireThat(
-          (this.strategy.difficulties ?? ['default']).includes(c.difficulty),
+          botOptionsForNewMatch(
+            this.game,
+            this.botModels,
+            next.seats.length,
+            next.gameSetup ?? this.rules.setup?.defaults,
+          ).levels.includes(c.difficulty),
           'unsupported-bot-difficulty',
         );
         seat.botDifficulty = c.difficulty;
@@ -1367,13 +1390,7 @@ export class RoomCoordinator {
         lobby();
         requireThat(this.game, 'game-not-selected');
         if (this.game.restoreOnly) {
-          requireThat(
-            this.registry
-              .catalog()
-              .some((item) => item.id === this.rules.manifest.id),
-            'game-not-in-current-executable',
-          );
-          committedGame = await this.registry.load(this.rules.manifest.id);
+          committedGame = await this.loadCurrentGame(this.game);
           if (committedGame.rules.setup)
             next.gameSetup = structuredClone(
               committedGame.rules.setup.defaults,
@@ -1397,6 +1414,20 @@ export class RoomCoordinator {
         const setup = activeRules.setup?.validate(
           next.gameSetup ?? activeRules.setup.defaults,
         );
+        const { levels, requiredRefs } = botOptionsForNewMatch(
+          activeGame,
+          this.botModels,
+          next.seats.length,
+          setup,
+        );
+        requireThat(
+          next.seats.every(
+            (seat) =>
+              seat.controller !== 'bot' ||
+              levels.includes(seat.botDifficulty ?? 'default'),
+          ),
+          'unsupported-bot-difficulty',
+        );
         if (setup !== undefined) next.gameSetup = structuredClone(setup);
         const state = activeRules.validateState(
           activeRules.initialize({
@@ -1410,7 +1441,7 @@ export class RoomCoordinator {
         const selectedModels = new Map<
           NonNullable<BotData['difficulty']>,
           string | undefined
-        >();
+        >(requiredRefs);
         const supportsModel =
           activeStrategy.model?.supportsMatch?.(next.seats.length, setup) ??
           true;
@@ -1519,13 +1550,7 @@ export class RoomCoordinator {
             c.type === 'replay' ? this.lobbyWithSeats() : this.fresh();
           let nextGame = this.game;
           if (nextGame?.restoreOnly) {
-            requireThat(
-              this.registry
-                .catalog()
-                .some((item) => item.id === nextGame!.rules.manifest.id),
-              'game-not-in-current-executable',
-            );
-            nextGame = await this.registry.load(nextGame.rules.manifest.id);
+            nextGame = await this.loadCurrentGame(nextGame);
             if (nextGame.rules.setup)
               fresh.gameSetup = structuredClone(nextGame.rules.setup.defaults);
             else delete fresh.gameSetup;

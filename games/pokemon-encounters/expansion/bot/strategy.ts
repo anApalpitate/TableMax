@@ -32,7 +32,11 @@ type Model = TableFields &
     buffers?: Record<string, string | null>;
     discardLimit?: 1 | 2;
   };
-function sample(view: View, memory: Memory, random: Random): Model {
+export function sampleExpansionWorld(
+  view: View,
+  memory: Memory,
+  random: Random,
+): Model {
   const pool = instancesForSeats(
     view.seatOrder.length,
     view.rulesProfile ?? 'legacy',
@@ -111,11 +115,22 @@ function sample(view: View, memory: Memory, random: Random): Model {
       )
     : undefined;
   for (const entry of ambiguous) {
-    const original = pool.some(
-      (id) => card(id, profile).categoryId === entry.role,
-    )
-      ? entry.role
-      : trickRoomMap[entry.role]!;
+    const mapped = trickRoomMap[entry.role]!;
+    let sameCount = 0,
+      mappedCount = 0;
+    for (const id of pool) {
+      const original = card(id, profile).categoryId;
+      if (original === entry.role) sameCount++;
+      if (original === mapped) mappedCount++;
+    }
+    // A public effective role can come from either remaining physical category.
+    // Sample by the surviving copies after reserving every exact observation.
+    const original =
+      sameCount > 0 &&
+      (mappedCount === 0 ||
+        random.next() * (sameCount + mappedCount) < sameCount)
+        ? entry.role
+        : mapped;
     const id = take(original, entry.used);
     boards[entry.seat]![entry.slot] = id;
     cardDefinitions[id] = category(entry.role, profile);
@@ -207,6 +222,34 @@ type Forecast = AbilityKnowledge & {
   };
 };
 type Candidate = { action: Action; value: number };
+
+export type ExpansionWorkProfile = {
+  samples: Record<'default' | 'doubao' | 'juewu', number>;
+  rootBudget: number;
+  lookaheadSamples: number;
+};
+
+function allocatedSamples(
+  profile: ExpansionWorkProfile,
+  actions: readonly Action[],
+  seats: number,
+  difficulty: 'default' | 'doubao' | 'juewu',
+) {
+  const work = actions.reduce(
+    (sum, action) =>
+      sum +
+      (action.type === 'draw' ||
+      action.type === 'draw-buffer' ||
+      action.type === 'extra-draw'
+        ? grid.slots.length
+        : 1),
+    0,
+  );
+  return Math.min(
+    profile.samples[difficulty],
+    Math.max(1, Math.floor((profile.rootBudget * 4) / (work * seats))),
+  );
+}
 
 function completedMatchValue(
   seat: string,
@@ -374,6 +417,11 @@ export function refineForecast(
     });
   return result.sort((a, b) => a.value - b.value);
 }
+export type ExpansionClock = (
+  point: 'start' | 'root' | 'draw' | 'forecast',
+) => number;
+const realClock: ExpansionClock = () => performance.now();
+
 export function choose(
   view: View,
   actions: readonly Action[],
@@ -381,7 +429,9 @@ export function choose(
   difficulty: BotDifficulty,
   random: Random,
   signal: AbortSignal,
-  fixedWork?: true,
+  fixedWork?: true | ExpansionWorkProfile,
+  clock: ExpansionClock = realClock,
+  onRanking?: (ranked: readonly Candidate[], samples: number) => void,
 ): Action {
   if (!actions.length) throw new Error('No legal expansion action');
   if (actions.length === 1) return actions[0]!;
@@ -422,10 +472,18 @@ export function choose(
     })[0]!;
   const deadline = fixedWork
     ? null
-    : performance.now() + { default: 120, doubao: 400, juewu: 750 }[difficulty];
-  const count = fixedWork
-    ? { default: 1, doubao: 2, juewu: 4 }[difficulty]
-    : { default: 1, doubao: 8, juewu: 32 }[difficulty];
+    : clock('start') + { default: 120, doubao: 400, juewu: 750 }[difficulty];
+  const count =
+    fixedWork === true
+      ? { default: 1, doubao: 2, juewu: 4 }[difficulty]
+      : fixedWork
+        ? allocatedSamples(
+            fixedWork,
+            actions,
+            view.seatOrder.length,
+            difficulty,
+          )
+        : { default: 1, doubao: 8, juewu: 32 }[difficulty];
   if (view.phase === 'research-vote') {
     const sums = actions.map(() => 0),
       pool = instancesForSeats(view.seatOrder.length, profile);
@@ -836,8 +894,8 @@ export function choose(
   const hypotheses: Forecast[] = [];
   for (let n = 0; n < count; n++) {
     if (signal.aborted) throw new Error('Aborted');
-    if (n > 0 && deadline !== null && performance.now() > deadline) break;
-    const model = sample(view, memory, random);
+    if (n > 0 && deadline !== null && clock('root') > deadline) break;
+    const model = sampleExpansionWorld(view, memory, random);
     sampledDefinitions = model.cardDefinitions;
     scoreCache.clear();
     resolvedCache.clear();
@@ -943,20 +1001,27 @@ export function choose(
     .sort((a, b) => a.value - b.value);
   if (pressure) return pressureChoice(ordered, pressure, samples);
   // Bounded own-turn lookahead averages the same authorized hypotheses as immediate evaluation.
+  let ranked = ordered;
   if (
     difficulty !== 'default' &&
     hypotheses.length &&
     view.phase === 'draw' &&
-    (deadline === null || performance.now() < deadline)
+    (deadline === null || clock('draw') < deadline)
   ) {
-    return refineForecast(
+    ranked = refineForecast(
       ordered,
-      fixedWork ? hypotheses.slice(0, 2) : hypotheses,
+      fixedWork
+        ? hypotheses.slice(
+            0,
+            fixedWork === true ? 2 : fixedWork.lookaheadSamples,
+          )
+        : hypotheses,
       tasks,
       difficulty === 'juewu' ? 2 : 1,
       () =>
-        !signal.aborted && (deadline === null || performance.now() < deadline),
-    )[0]!.action;
+        !signal.aborted && (deadline === null || clock('forecast') < deadline),
+    );
   }
-  return ordered[0]!.action;
+  onRanking?.(ranked, samples);
+  return ranked[0]!.action;
 }

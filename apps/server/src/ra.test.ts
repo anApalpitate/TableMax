@@ -4,7 +4,8 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { Command } from '@tablemax/protocol';
 import { RoomCoordinator, type Save } from '@tablemax/platform-core';
-import { bot, rules } from '../../../games/ra';
+import { bot } from '../../../games/ra/bot';
+import { rules } from '../../../games/ra/rules';
 import { limits, tileIds } from '../../../games/ra/rules/data';
 import type { Action, RaView } from '../../../games/ra/rules';
 import type { State } from '../../../games/ra/rules/state';
@@ -606,7 +607,7 @@ describe('Ra strategy styles', () => {
       expect(room.view()).toMatchObject({ restored: true, paused: true });
       expect(Object.values((repository.load() as Save).snapshot!.bots)).toEqual(
         expect.arrayContaining([
-          expect.objectContaining({ difficulty: 'mischief', version: '1.1.0' }),
+          expect.objectContaining({ difficulty: 'mischief', version: '1.2.0' }),
         ]),
       );
       await host({ type: 'resume' });

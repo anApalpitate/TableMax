@@ -54,6 +54,7 @@ interface RolloutOptions {
   seed: number;
   onlyCandidates?: readonly number[];
   reference?: 'shared-rounds';
+  pairedScores?: true;
   featureVersion?: UnoLeafFeatureVersion;
 }
 
@@ -163,6 +164,7 @@ export function sampleUnoContinuations(
     {
       samples: options.hypotheses,
       maxRuleSteps: unoSearchRuleSteps(options.hypotheses),
+      ...(options.pairedScores ? { pairedScores: true } : {}),
       onHypothesis(branches) {
         if (labeledWorlds >= (options.labelHypotheses ?? options.hypotheses))
           return;

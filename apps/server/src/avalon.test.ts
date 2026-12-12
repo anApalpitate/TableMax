@@ -158,7 +158,12 @@ it('only offers the configured role combination and refuses retired new-game sel
   for (const variant of ['configured']) {
     const loaded = await registry.load('avalon', variant);
     expect(loaded.bot.rulesVersion).toBe(loaded.rules.manifest.rulesVersion);
-    expect(loaded.bot.difficulties).toEqual(['default', 'doubao', 'juewu']);
+    expect(loaded.bot.difficulties).toEqual([
+      'default',
+      'doubao',
+      'juewu',
+      'mischief',
+    ]);
   }
 });
 

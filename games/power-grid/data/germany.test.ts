@@ -6,9 +6,23 @@ import {
   getCity,
   isConnectedRegions,
   shortestConnection,
+  connectionsFrom,
 } from './germany';
 
 describe('corrected classic Germany network', () => {
+  it('keeps each returned public route separate from other destinations and later calls', () => {
+    const zone = REGIONS.map((r) => r.id);
+    const route = connectionsFrom([CITIES[0]!.id], zone);
+    const target = CITIES.at(-1)!.id;
+    const first = route(target)!;
+    const saved = [...first.path];
+    first.path.length = 0;
+    expect(route(target)!.path).toEqual(saved);
+    expect(shortestConnection([CITIES[0]!.id], target, zone)!.path).toEqual(
+      saved,
+    );
+    expect(connectionsFrom(['missing'], zone)(target)).toBeNull();
+  });
   it('has the physical 42 cities, six seven-city regions and 83 unique undirected edges', () => {
     expect(CITIES).toHaveLength(42);
     expect(EDGES).toHaveLength(83);

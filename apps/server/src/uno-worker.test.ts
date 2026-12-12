@@ -1,4 +1,6 @@
 import { beforeAll, expect, it } from 'vitest';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
@@ -11,7 +13,7 @@ import {
   unoLeafFeatureNamesFor,
   type UnoLeafFeatureVersion,
 } from '../../../games/uno/bot/calibration';
-import { LocalBotModels } from './local-bot-models';
+import { LocalBotModels, type ModelEnvelope } from './local-bot-models';
 import { LocalBotLearning } from './local-bot-learning';
 import { RandomSource } from '@tablemax/platform-core/random';
 import type {
@@ -21,9 +23,14 @@ import type {
 import type { Command } from '@tablemax/protocol';
 import type { BotDifficulty } from '@tablemax/game-sdk';
 import { rules, bot } from '../../../games/uno';
+import { bot as productionBot } from '../../../games/uno/bot/production';
+import qualifiedCalibration from '../../../games/uno/bot/qualified-search.json';
+import { createUnoSearchStrategy } from '../../../games/uno/bot/search-strategy';
 import { WorkerBotExecutor } from './bot-executor';
+import { SqliteSaveRepository } from './save-repository';
 
 let workerPath: string;
+let productionPath: string;
 beforeAll(async () => {
   const temporaryRoot = resolve(process.env.TABLEMAX_TEST_TMP_ROOT ?? 'tmp');
   mkdirSync(temporaryRoot, { recursive: true });
@@ -49,6 +56,16 @@ beforeAll(async () => {
   await build({
     entryPoints: ['games/uno/bot/index.ts'],
     outfile: join(output, 'bots/uno.cjs'),
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    target: 'node22',
+    logLevel: 'silent',
+  });
+  productionPath = join(output, 'bots', 'uno-production.cjs');
+  await build({
+    entryPoints: ['games/uno/bot/production.ts'],
+    outfile: productionPath,
     bundle: true,
     platform: 'node',
     format: 'cjs',
@@ -190,6 +207,61 @@ it('persists the UNO style and restores it in the same strategy release', async 
   ).toEqual(Array.from({ length: 4 }, () => ['mischief', '1.1.0']));
 });
 
+it('runs the reviewed four-seat search in the production Worker and replays it after SQLite recovery', async () => {
+  const output = mkdtempSync(join(dirname(workerPath), 'qualified-search-'));
+  const game = {
+    ...rules,
+    initialize: (context: Parameters<typeof rules.initialize>[0]) =>
+      rules.initialize({ ...context, random: new RandomSource(63) }),
+  };
+  const reference = createUnoSearchStrategy(
+    qualifiedCalibration.calibration,
+    qualifiedCalibration.calibrationDigest,
+    32,
+  );
+  const worker = new WorkerBotExecutor(workerPath, () => productionPath);
+  let repository = new SqliteSaveRepository(output);
+  try {
+    let room = new RoomCoordinator(game, productionBot, repository);
+    for (const name of ['电脑甲', '电脑乙', '电脑丙', '电脑丁'])
+      await hostCommand(room, { type: 'add-bot', name, difficulty: 'juewu' });
+    await hostCommand(room, { type: 'start' });
+    const task = room.botTask()!;
+    expect(task.data.version).toBe('1.2.0');
+    expect(task.data.modelRef).toBeUndefined();
+    const input = {
+      view: task.view,
+      actions: task.actions,
+      decision: task.decision,
+      memory: task.data.memory,
+      difficulty: 'juewu' as const,
+      random: new RandomSource(task.data.random),
+      signal: new AbortController().signal,
+    };
+    const expected = await reference.decide(input);
+    const result = await worker.execute(task, AbortSignal.timeout(2000));
+    expect(result).toEqual({ ...expected, random: input.random.state });
+    expect(
+      (await room.submitBot(task, result.action, result.memory, result.random))
+        .ok,
+    ).toBe(true);
+    const checkpointId = room.view(room.hostToken).history[0]!.id;
+    repository.close();
+    repository = new SqliteSaveRepository(output);
+    room = new RoomCoordinator(game, productionBot, repository, room.hostToken);
+    expect(room.view()).toMatchObject({ restored: true, paused: true });
+    await hostCommand(room, { type: 'rollback', checkpointId });
+    await hostCommand(room, { type: 'resume' });
+    const replay = await worker.execute(
+      room.botTask()!,
+      AbortSignal.timeout(2000),
+    );
+    expect(replay).toEqual(result);
+  } finally {
+    repository.close();
+  }
+}, 15_000);
+
 it.each([
   { seats: 2, drawPenaltyStacking: true, catchUnoDelayMs: 500 },
   { seats: 4, drawPenaltyStacking: false, catchUnoDelayMs: 500 },
@@ -246,6 +318,77 @@ it.each([
     ).toBe(true);
   },
 );
+
+it('can register a replacement after an abandoned activation and load the pinned model', async () => {
+  const directory = mkdtempSync(join(dirname(workerPath), 'model-activation-'));
+  const models = new LocalBotModels(directory);
+  const envelope: ModelEnvelope = {
+    version: 1,
+    binding: {
+      gameId: 'uno',
+      releaseRef: '6'.repeat(64),
+      rulesVersion: bot.rulesVersion,
+      strategyId: bot.id,
+      strategyVersion: bot.version,
+      difficulty: 'juewu',
+    },
+    reviews: {
+      calibration: 'a'.repeat(64),
+      comparison: 'b'.repeat(64),
+      runtime: 'c'.repeat(64),
+    },
+    model: { fixture: 'original' },
+  };
+  const pinned = models.promote(envelope);
+  const modelDir = join(directory, 'learning', 'models');
+  mkdirSync(join(modelDir, '.activation-lock'));
+  const staging = join(modelDir, '.activation-staging.json');
+  const lock = join(directory, 'learning', 'model-activation.sqlite');
+  const activeIndex = join(modelDir, 'active.json');
+  const originalIndex = readFileSync(activeIndex);
+  const replacement = { ...envelope, model: { fixture: 'replacement' } };
+  const writer = spawn(
+    process.execPath,
+    [
+      '-e',
+      `
+    const {DatabaseSync}=require('node:sqlite');
+    const {writeFileSync}=require('node:fs');
+    const db=new DatabaseSync(process.argv[1]);
+    db.exec('BEGIN IMMEDIATE');
+    writeFileSync(process.argv[2],'{',{flag:'wx',flush:true});
+    console.log('locked');
+    setInterval(()=>{},1000);
+  `,
+      lock,
+      staging,
+    ],
+    { windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'] },
+  );
+  const exited = once(writer, 'exit');
+  try {
+    const signal = AbortSignal.timeout(5000);
+    const ready = await Promise.race([
+      once(writer.stdout, 'data', { signal }),
+      exited,
+    ]);
+    expect(String(ready[0]).trim()).toBe('locked');
+    expect(() => models.promote(replacement)).toThrow(
+      'bot-model-activation-busy',
+    );
+    expect(readFileSync(activeIndex)).toEqual(originalIndex);
+    expect(readFileSync(staging, 'utf8')).toBe('{');
+  } finally {
+    writer.kill('SIGKILL');
+    await exited;
+  }
+  const active = models.promote(replacement);
+  expect(models.active(envelope.binding)).toBe(active);
+  expect(models.load(envelope.binding, pinned)).toEqual(envelope.model);
+  models.deactivate(active);
+  expect(models.active(envelope.binding)).toBeUndefined();
+  expect(models.load(envelope.binding, active)).toEqual(replacement.model);
+});
 
 it('pins the validated local model through the real Worker, rollback, and recovery', async () => {
   const releaseRef = '6'.repeat(64);
@@ -377,15 +520,18 @@ it('pins the validated local model through the real Worker, rollback, and recove
 async function verifyWorkerCorrection(
   samples: 8 | 32,
   featureVersion: UnoLeafFeatureVersion = 1,
+  checkBuiltInBaseline = false,
 ) {
   const features = unoLeafFeatureNamesFor(featureVersion);
-  const calibration = {
-    version: featureVersion,
-    features: [...features],
-    coefficients: features.map((name) =>
-      name === 'rival-score-over-hand-size' ? 0.25 : 0,
-    ),
-  };
+  const calibration = checkBuiltInBaseline
+    ? qualifiedCalibration.calibration
+    : {
+        version: featureVersion,
+        features: [...features],
+        coefficients: features.map((name) =>
+          name === 'rival-score-over-hand-size' ? 0.25 : 0,
+        ),
+      };
   const calibrationDigest = createHash('sha256')
     .update(JSON.stringify(calibration))
     .digest('hex');
@@ -396,12 +542,19 @@ async function verifyWorkerCorrection(
     calibration,
   };
   const evidence = await verifyUnoWorker({
-    game: { bot, rules, releaseRef: '6'.repeat(64) },
+    game: {
+      bot: checkBuiltInBaseline ? productionBot : bot,
+      rules,
+      releaseRef: '6'.repeat(64),
+    },
     workerPath,
-    botEntry: join(dirname(workerPath), 'bots', 'uno.cjs'),
+    botEntry: checkBuiltInBaseline
+      ? productionPath
+      : join(dirname(workerPath), 'bots', 'uno.cjs'),
     scratch: dirname(workerPath),
     calibrationDigest,
     comparisonDigest: 'b'.repeat(64),
+    checkBuiltInBaseline,
     baseline,
     candidate: {
       ...baseline,
@@ -424,8 +577,12 @@ async function verifyWorkerCorrection(
     persistence: 'passed',
     cancellation: 'passed',
     tamper: 'passed',
-    timing: { B: { decisions: 6 }, C: { decisions: 7 } },
+    timing: {
+      B: { decisions: checkBuiltInBaseline ? 12 : 6 },
+      C: { decisions: 7 },
+    },
   });
+  if (checkBuiltInBaseline) expect(evidence.builtInBaseline).toBe('passed');
 }
 
 it.each([8, 32] as const)(
@@ -437,5 +594,11 @@ it.each([8, 32] as const)(
 it(
   'keeps version 2 calibration bound across real Workers and SQLite recovery',
   () => verifyWorkerCorrection(32, 2),
+  15000,
+);
+
+it(
+  'compares the installed-style built-in B to the frozen B when reviewing a correction',
+  () => verifyWorkerCorrection(32, 2, true),
   15000,
 );

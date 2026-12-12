@@ -1,0 +1,139 @@
+import type { ArtistId, CardFace, ModernArtView } from '../ui/view';
+import { ARTISTS } from '../data/catalog';
+import type { RoundPlanner } from './planner';
+// The strategy only evaluates its supplied projection. It never receives State.
+export class ArtEvaluator {
+  constructor(
+    private readonly view: ModernArtView,
+    private readonly level: number,
+    private readonly planner: RoundPlanner,
+    private readonly target?: string,
+  ) {}
+  price(id: ArtistId, extra = 0, offeredArtist = id, settled = false): number {
+    const ranked = this.view.artists
+      .map((artist, order) => ({
+        artist,
+        order,
+        count: artist.playedCount + (artist.id === offeredArtist ? extra : 0),
+      }))
+      .filter((x) => x.count > 0)
+      .sort((a, b) => b.count - a.count || a.order - b.order);
+    const index = ranked.findIndex((x) => x.artist.id === id);
+    const artist = this.view.artists.find((x) => x.id === id)!;
+    const past = artist.history.reduce((a, b) => a + b, 0);
+    if (index < 0 || index > 2)
+      return !settled &&
+        this.level === 2 &&
+        this.view.self!.hand.some((card) => card.artistId === id)
+        ? (past + 10) * 0.2
+        : 0;
+    const present = 30 - index * 10 + past;
+    if (settled) return present;
+    const own = this.view.self!.hand.filter(
+      (card) => card.artistId === id,
+    ).length;
+    const confidence =
+      artist.playedCount + (id === offeredArtist ? extra : 0) >= 4
+        ? 1
+        : Math.min(
+            0.95,
+            0.45 +
+              (artist.playedCount + (id === offeredArtist ? extra : 0)) * 0.11 +
+              own * (this.level === 2 ? 0.1 : 0.04) +
+              (this.planner.unknown[id] /
+                Math.max(
+                  1,
+                  Object.values(this.planner.unknown).reduce(
+                    (a, b) => a + b,
+                    0,
+                  ),
+                )) *
+                [0.06, 0.1, 0.14][this.level]!,
+          );
+    return present * confidence;
+  }
+  lotValue(): number {
+    return this.view.auction!.cards.reduce(
+      (sum, card) => sum + this.price(card.artistId),
+      0,
+    );
+  }
+
+  available(): number {
+    return this.view.self!.cash - this.planner.cashReserve();
+  }
+
+  budget(): number {
+    const discount = [0.48, 0.69, 0.82][this.level]!;
+    return Math.max(
+      0,
+      Math.floor(Math.min(this.lotValue() * discount, this.available())),
+    );
+  }
+  offered(card: CardFace, type: 'offer' | 'add-double'): number {
+    const count = this.view.artists.find(
+      (x) => x.id === card.artistId,
+    )!.playedCount;
+    const companion =
+      type === 'offer' && card.auctionKind === 'double' && count < 4
+        ? this.view.self!.hand.find(
+            (other) =>
+              other.artistId === card.artistId &&
+              other.auctionKind !== 'double',
+          )
+        : undefined;
+    const used = companion ? [card, companion] : [card];
+    const extra = used.length;
+    const value =
+      this.price(card.artistId, extra) * (type === 'add-double' ? 2 : extra);
+    const future = this.planner.offerAdjustment(used, extra);
+    if (this.level === 0)
+      return value + (card.auctionKind === 'double' ? 4 : 0);
+    let control = 0;
+    if (count + extra >= 5) {
+      for (const artist of ARTISTS) {
+        const own = this.view.players[
+          this.view.self!.seatId
+        ]!.collection.filter((c) => c.artistId === artist.id).length;
+        const others = Object.entries(this.view.players)
+          .filter(([seat]) => seat !== this.view.self!.seatId)
+          .reduce(
+            (sum, [, player]) =>
+              sum +
+              player.collection.filter((c) => c.artistId === artist.id).length,
+            0,
+          );
+        control +=
+          (own - others / (this.view.seatOrder.length - 1)) *
+          this.price(artist.id, extra, card.artistId, true);
+      }
+      const lostIncome = (seat: string) =>
+        this.view.players[seat]!.collection.reduce(
+          (sum, held) =>
+            sum +
+            this.price(held.artistId, 0, card.artistId, true) -
+            this.price(held.artistId, extra, card.artistId, true),
+          0,
+        );
+      const pressure = this.target
+        ? Math.min(
+            6,
+            Math.max(
+              0,
+              lostIncome(this.target) -
+                Math.max(0, lostIncome(this.view.self!.seatId)),
+            ) * 0.25,
+          )
+        : 0;
+      return control + future + pressure;
+    }
+    return (
+      value +
+      future +
+      this.view.players[this.view.self!.seatId]!.collection.filter(
+        (c) => c.artistId === card.artistId,
+      ).length *
+        (this.level === 2 ? 3 : 1.5)
+    );
+  }
+}

@@ -65,10 +65,11 @@ function actionScore(
 }
 
 /** Complete-turn search uses only the supplied public table and private rack. */
-function searchTurn(
-  view: RummikubView,
+export function searchRackTurn(
+  view: Pick<RummikubView, 'phase' | 'turnSeat' | 'self' | 'table'>,
   difficulty: BotStrength,
   signal?: AbortSignal,
+  onImprovement?: (action: PlayAction) => void,
 ): TurnPlan {
   const budget = new SearchBudget(difficulty, signal);
   budget.check();
@@ -115,6 +116,7 @@ function searchTurn(
     if (!action) return;
     best = action;
     bestScore = score;
+    onImprovement?.(action);
   };
   const original = view.table.map((meld) => ({
     kind: meld.kind,
@@ -197,6 +199,45 @@ function searchTurn(
       );
   }
 
+  const rackMasksByPool = new WeakMap<CandidatePool, Int32Array[]>();
+  const tableMasksByPool = new WeakMap<CandidatePool, Uint32Array>();
+  const wordMask = 0xffff_ffffn;
+  const compactTableMasks = (pool: CandidatePool) => {
+    if (
+      pool.tiles.length <= 32 ||
+      pool.tiles.length > 128 ||
+      pool.candidates.length < 256
+    )
+      return undefined;
+    let words = tableMasksByPool.get(pool);
+    if (!words) {
+      budget.check();
+      words = new Uint32Array(4 * pool.candidates.length);
+      for (let i = 0; i < pool.candidates.length; i++) {
+        const candidate = pool.candidates[i]!;
+        const offset = i * 4;
+        candidate.tableMaskIndex = offset;
+        let mask = candidate.mask;
+        for (let word = 0; word < 4; word++) {
+          words[offset + word] = Number(mask & wordMask);
+          mask >>= 32n;
+        }
+      }
+      tableMasksByPool.set(pool, words);
+    }
+    return words;
+  };
+  const compactRackMasks = (pool: CandidatePool) => {
+    if (self.rack.length > 30) return undefined;
+    let masks = rackMasksByPool.get(pool);
+    if (!masks) {
+      masks = pool.rackByTile.map((row) =>
+        Int32Array.from(row, (candidate) => Number(candidate.rackMask)),
+      );
+      rackMasksByPool.set(pool, masks);
+    }
+    return masks;
+  };
   const packRack = (
     pool: CandidatePool,
     unavailable: bigint,
@@ -204,7 +245,10 @@ function searchTurn(
     nodeStop: number = budget.limits.nodes,
   ) => {
     const selected: Candidate[] = [];
-    const seen = new Set<string>();
+    const seen = new Set<bigint>();
+    const rackMasks = compactRackMasks(pool);
+    // Both masks fit in the pool width. The opening point cap fits in five bits.
+    const maskShift = BigInt(pool.tiles.length) + 5n;
     const visit = (used: bigint, skipped: bigint, points: number) => {
       if (budget.stats.nodes >= nodeStop) {
         budget.stats.truncated = true;
@@ -213,10 +257,15 @@ function searchTurn(
       if (!budget.visit()) return;
       // Before opening, joker assignments can alter the thirty-point threshold.
       // Afterwards the chosen rack instances fully determine the evaluation.
-      const memo = `${used}:${skipped}:${self.opened ? 0 : Math.min(30, points)}`;
+      const memo =
+        (used << maskShift) |
+        (skipped << 5n) |
+        BigInt(self.opened ? 0 : Math.min(30, points));
       if (seen.has(memo)) return;
       seen.add(memo);
-      const remaining = pool.rackMask & ~(used | skipped);
+      const forbidden = used | skipped;
+      const forbiddenRack = rackMasks ? Number(forbidden & pool.rackMask) : 0;
+      const remaining = pool.rackMask & ~forbidden;
       if (!remaining) {
         consider(
           [...base, ...selected.map((candidate) => candidate.meld)],
@@ -228,9 +277,17 @@ function searchTurn(
       let options: Candidate[] = [];
       for (let i = 0; i < self.rack.length; i++) {
         if (!(remaining & pool.bits[i]!)) continue;
-        const choices = pool.rackByTile[i]!.filter(
-          (candidate) => !(candidate.mask & (used | skipped)),
-        );
+        const choices: Candidate[] = [];
+        const row = pool.rackByTile[i]!;
+        const masks = rackMasks?.[i];
+        for (let j = 0; j < row.length; j++) {
+          const candidate = row[j]!;
+          if (masks ? masks[j]! & forbiddenRack : candidate.mask & forbidden)
+            continue;
+          choices.push(candidate);
+          // A tied pivot keeps the earlier tile and its original candidate order.
+          if (pivot >= 0 && choices.length === options.length) break;
+        }
         if (pivot < 0 || choices.length < options.length) {
           pivot = i;
           options = choices;
@@ -273,6 +330,7 @@ function searchTurn(
   ) => {
     if (budget.stats.nodes >= nodeStop || !budget.visit()) return;
     const selected: Candidate[] = [];
+    const maskWords = compactTableMasks(pool);
     const requiredOrder = pool.tiles
       .map((_, i) => i)
       .filter((i) => i >= self.rack.length && !(alreadyPlaced & pool.bits[i]!))
@@ -281,14 +339,36 @@ function searchTurn(
     const hasTableJoker = moving.some((meld) =>
       meld.tiles.some((placement) => getTile(placement.tileId).joker),
     );
-    const visit = (used: bigint) => {
+    const visit = (
+      used: bigint,
+      nextRequired: number,
+      low: number,
+      lowerMiddle: number,
+      upperMiddle: number,
+      high: number,
+    ) => {
       if (budget.stats.nodes >= nodeStop || !budget.visit()) return;
       if (!hasTableJoker) {
         if (covered.has(used)) return;
         covered.add(used);
       }
-      const remaining = pool.requiredMask & ~used;
-      if (!remaining) {
+      // Every child covers its parent pivot and retains all earlier tiles.
+      while (nextRequired < requiredOrder.length) {
+        const tile = requiredOrder[nextRequired]!;
+        if (maskWords) {
+          const word =
+            tile < 32
+              ? low
+              : tile < 64
+                ? lowerMiddle
+                : tile < 96
+                  ? upperMiddle
+                  : high;
+          if ((word & (1 << (tile & 31))) === 0) break;
+        } else if ((used & pool.bits[tile]!) === 0n) break;
+        nextRequired++;
+      }
+      if (nextRequired === requiredOrder.length) {
         const base = [
           ...stationary,
           ...selected.map((candidate) => candidate.meld),
@@ -297,17 +377,42 @@ function searchTurn(
         packRack(pool, used, base, nodeStop);
         return;
       }
-      const pivot = requiredOrder.find((i) => remaining & pool.bits[i]!)!;
+      const pivot = requiredOrder[nextRequired]!;
       for (const candidate of pool.byTile[pivot]!) {
-        if (candidate.mask & used) continue;
+        const offset = candidate.tableMaskIndex!;
+        if (maskWords) {
+          if (
+            maskWords[offset]! & low ||
+            maskWords[offset + 1]! & lowerMiddle ||
+            maskWords[offset + 2]! & upperMiddle ||
+            maskWords[offset + 3]! & high
+          )
+            continue;
+        } else if (candidate.mask & used) continue;
         selected.push(candidate);
-        visit(used | candidate.mask);
+        if (maskWords) {
+          visit(
+            used | candidate.mask,
+            nextRequired + 1,
+            low | maskWords[offset]!,
+            lowerMiddle | maskWords[offset + 1]!,
+            upperMiddle | maskWords[offset + 2]!,
+            high | maskWords[offset + 3]!,
+          );
+        } else visit(used | candidate.mask, nextRequired + 1, 0, 0, 0, 0);
         selected.pop();
         if (bestScore >= 1_000_000_000 || budget.stats.nodes >= nodeStop)
           return;
       }
     };
-    visit(alreadyPlaced);
+    visit(
+      alreadyPlaced,
+      0,
+      Number(alreadyPlaced & wordMask),
+      Number((alreadyPlaced >> 32n) & wordMask),
+      Number((alreadyPlaced >> 64n) & wordMask),
+      Number((alreadyPlaced >> 96n) & wordMask),
+    );
   };
   if (level === 1) {
     for (const [index, meld] of view.table.entries()) {
@@ -418,11 +523,14 @@ export function planTurn(
   view: RummikubView,
   difficulty: BotDifficulty,
   signal?: AbortSignal,
+  onImprovement?: (action: PlayAction) => void,
+  search: typeof searchRackTurn = searchRackTurn,
 ): TurnPlan {
-  const baseline = searchTurn(
+  const baseline = search(
     view,
     difficulty === 'mischief' ? 'juewu' : difficulty,
     signal,
+    onImprovement,
   );
   if (difficulty === 'juewu' && baseline.action)
     return { ...baseline, action: finishWinningRound(view, baseline.action) };

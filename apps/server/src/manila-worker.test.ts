@@ -2,13 +2,14 @@ import { beforeAll, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { build } from 'esbuild';
-import { RoomCoordinator } from '@tablemax/platform-core';
+import { GameRegistry, RoomCoordinator } from '@tablemax/platform-core';
 import type {
   Save,
   SaveRepository,
 } from '../../../packages/platform-core/src/model';
 import type { Command } from '@tablemax/protocol';
 import { rules, bot } from '../../../games/manila';
+import { bot as previousBot } from '../../../games/manila/bot';
 import type { ManilaView } from '../../../games/manila/rules/view';
 import { WorkerBotExecutor } from './bot-executor';
 import { SqliteSaveRepository } from './save-repository';
@@ -24,6 +25,7 @@ beforeAll(async () => {
   const module = JSON.parse(
     readFileSync('games/manila/game-module.json', 'utf8'),
   );
+  const strategyEntry: string = module.entries.bot;
   module.entries = {
     rules: 'games/manila.cjs',
     bot: 'bots/manila.cjs',
@@ -40,7 +42,7 @@ beforeAll(async () => {
     logLevel: 'silent',
   });
   await build({
-    entryPoints: ['games/manila/bot/index.ts'],
+    entryPoints: [strategyEntry],
     outfile: join(output, 'bots/manila.cjs'),
     bundle: true,
     platform: 'node',
@@ -80,16 +82,14 @@ async function fixture(count: number) {
       ).ok,
     ).toBe(true);
   };
-  const levels =
-    count === 3
-      ? (['default', 'doubao', 'mischief'] as const)
-      : bot.difficulties!;
-  for (let i = 0; i < count; i++)
+  for (let i = 0; i < count; i++) {
     await host({
       type: 'add-bot',
       name: `航商${i + 1}`,
-      difficulty: levels[i % levels.length]!,
+      difficulty:
+        count === 4 && i === 3 ? 'doubao' : i === 1 ? 'mischief' : 'default',
     });
+  }
   await host({ type: 'start' });
   return { room, host };
 }
@@ -191,14 +191,14 @@ it('Manila Mischief saves a counterbid and resumes the same SQLite decision', as
   };
   try {
     await host({ type: 'add-bot', name: '航商甲', difficulty: 'mischief' });
-    await host({ type: 'add-bot', name: '航商乙', difficulty: 'juewu' });
-    await host({ type: 'add-bot', name: '航商丙', difficulty: 'doubao' });
+    await host({ type: 'add-bot', name: '航商乙', difficulty: 'default' });
+    await host({ type: 'add-bot', name: '航商丙', difficulty: 'default' });
     await host({ type: 'start' });
     const task = room.botTask()!;
     const view = task.view as ManilaView;
     expect(task.data).toMatchObject({
       difficulty: 'mischief',
-      version: '1.1.0',
+      version: bot.version,
     });
     expect(room.view().game?.botDifficulties).toContain('mischief');
     expect(view.players[view.auction.highBidder!]!.revealedShares).toEqual([]);
@@ -232,3 +232,100 @@ it('Manila Mischief saves a counterbid and resumes the same SQLite decision', as
     repository.close();
   }
 });
+
+it('resolves a prior pinned Manila absolute bot and keeps its replay draft editable', async () => {
+  const root = resolve(process.env.TABLEMAX_TEST_TMP_ROOT ?? 'tmp');
+  mkdirSync(root, { recursive: true });
+  const dir = mkdtempSync(join(root, 'manila-previous-release-'));
+  const old = 'a'.repeat(64);
+  const latest = 'b'.repeat(64);
+  let release = old;
+  const registry = new GameRegistry([
+    {
+      catalog: {
+        id: rules.manifest.id,
+        name: rules.manifest.name,
+        ...rules.manifest.players,
+      },
+      async load(_variant, pin = release) {
+        return {
+          rules,
+          bot: pin === old ? previousBot : bot,
+          releaseRef: pin,
+          restoreOnly: release !== pin,
+        };
+      },
+    },
+  ]);
+  let repository = new SqliteSaveRepository(dir);
+  let room = await RoomCoordinator.open(
+    registry,
+    repository,
+    undefined,
+    'test',
+    'manila',
+  );
+  const send = (command: Command['command']) => {
+    const { instanceId, revision, branch } = room.view(room.hostToken);
+    return room.command(room.hostToken, {
+      actionId: crypto.randomUUID(),
+      instanceId,
+      revision,
+      branch,
+      command,
+    });
+  };
+  try {
+    for (const name of ['航商甲', '航商乙', '航商丙'])
+      expect(
+        (await send({ type: 'add-bot', name, difficulty: 'juewu' })).ok,
+      ).toBe(true);
+    expect((await send({ type: 'start' })).ok).toBe(true);
+    release = latest;
+    repository.close();
+    repository = new SqliteSaveRepository(dir);
+    room = await RoomCoordinator.open(registry, repository, room.hostToken);
+    expect(room.view().game).toMatchObject({
+      releaseRef: old,
+      restoreOnly: true,
+    });
+    expect(
+      (repository.load() as Save | null)?.snapshot?.bots[
+        room.view().seats[0]!.id
+      ],
+    ).toMatchObject({ difficulty: 'juewu', version: '1.2.0' });
+    expect((await send({ type: 'end' })).ok).toBe(true);
+    expect((await send({ type: 'replay' })).ok).toBe(true);
+    repository.close();
+    repository = new SqliteSaveRepository(dir);
+    room = await RoomCoordinator.open(registry, repository, room.hostToken);
+    expect(room.view().game).toMatchObject({
+      releaseRef: latest,
+      botDifficulties: ['default', 'mischief'],
+    });
+    expect(
+      room.view().seats.every((seat) => seat.botDifficulty === 'juewu'),
+    ).toBe(true);
+    expect(await send({ type: 'start' })).toEqual({
+      ok: false,
+      reason: 'unsupported-bot-difficulty',
+    });
+    for (const seat of room.view().seats)
+      expect(
+        (
+          await send({
+            type: 'set-bot-difficulty',
+            seatId: seat.id,
+            difficulty: 'default',
+          })
+        ).ok,
+      ).toBe(true);
+    expect((await send({ type: 'start' })).ok).toBe(true);
+    expect(room.botTask()?.data).toMatchObject({
+      version: bot.version,
+      difficulty: 'default',
+    });
+  } finally {
+    repository.close();
+  }
+}, 10000);

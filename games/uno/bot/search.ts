@@ -26,6 +26,7 @@ type Play = Extract<Action, { type: 'play' }>;
 interface SearchOptions {
   samples: UnoSearchSamples;
   maxRuleSteps: number;
+  pairedScores?: boolean;
   onHypothesis?: (leaves: readonly UnoHypothesisLeaf[]) => void;
 }
 
@@ -40,6 +41,7 @@ export interface UnoHypothesisLeaf {
 interface SearchCandidate {
   action: Play;
   winProbability: number;
+  paired?: number[];
 }
 
 export interface UnoSearchResult {
@@ -369,7 +371,7 @@ export function searchUnoPlays(
   random: RuleContext['random'],
   signal: AbortSignal,
   scoreUnfinished: (view: UnoView) => number,
-  { samples, maxRuleSteps, onHypothesis }: SearchOptions = {
+  { samples, maxRuleSteps, onHypothesis, pairedScores }: SearchOptions = {
     samples: 16,
     maxRuleSteps: unoSearchRuleStepLimit,
   },
@@ -397,6 +399,7 @@ export function searchUnoPlays(
   const roots = playCandidates(view, actions, memory, signal);
   if (roots.length < 2) return { candidates: [], samples: 0, ruleSteps: 0 };
   const totals = roots.map(() => 0);
+  const paired = pairedScores ? roots.map(() => [] as number[]) : undefined;
   let completed = 0;
   let ruleSteps = 0;
   for (let sample = 0; sample < samples; sample++) {
@@ -418,6 +421,7 @@ export function searchUnoPlays(
         signal,
       );
       totals[index]! += branch.score;
+      paired?.[index]!.push(branch.score);
       ruleSteps += branch.steps;
       leaves?.push({
         action,
@@ -434,6 +438,7 @@ export function searchUnoPlays(
       ? roots.map((action, index) => ({
           action,
           winProbability: totals[index]! / completed,
+          ...(paired ? { paired: paired[index]! } : {}),
         }))
       : [],
     samples: completed,

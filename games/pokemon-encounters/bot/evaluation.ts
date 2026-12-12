@@ -92,9 +92,29 @@ function swap(world: World, seat: string, a: number, b: number) {
   return next;
 }
 
+export type OriginalRootScore = {
+  action: Action;
+  initial: number;
+  value: number;
+  refined: boolean;
+  nodes: number;
+};
+
 export class PositionEvaluator {
   private known: Record<string, BeliefBoard>;
   private distribution: ReturnType<typeof numericDistribution>;
+  private beliefScoreCache = new Map<string, number>();
+  // Each evaluator owns one fixed distribution. Unknown slots remain empty in
+  // the key and cannot be replaced by cards sampled for an opponent.
+  private readonly beliefScore = (board: BeliefBoard) => {
+    const key = board.join('|');
+    const cached = this.beliefScoreCache.get(key);
+    if (cached !== undefined) return cached;
+    const score = preliminaryScore(board, this.distribution);
+    if (this.beliefScoreCache.size < 1024)
+      this.beliefScoreCache.set(key, score);
+    return score;
+  };
   private worlds: World[];
   private scores = new Map<string, number>();
   private nodes = 0;
@@ -338,13 +358,12 @@ export class PositionEvaluator {
               w.faceUp[seat]![i] ? id : null,
             );
             // Opponents use their public information, not their sampled hidden board.
-            const own = preliminaryScore(visible, this.distribution);
+            const own = this.beliefScore(visible);
             const others = this.view.seatOrder
               .filter((s) => s !== seat)
               .map((s) =>
-                preliminaryScore(
+                this.beliefScore(
                   w.boards[s]!.map((id, i) => (w.faceUp[s]![i] ? id : null)),
-                  this.distribution,
                 ),
               );
             return (
@@ -437,13 +456,14 @@ export class PositionEvaluator {
             held,
             this.distribution,
             next.faceUp[receiver]!,
+            this.beliefScore,
           );
           const r = replace(next, receiver, choice.slot, held);
           next = r.next;
           next.discard.pop();
           held = r.outgoing;
         }
-        next.discard.push(held);
+        next.discard.unshift(held);
         return next;
       }
       return placed.next;
@@ -513,7 +533,7 @@ export class PositionEvaluator {
               ? group[0]!.privateCards[i]!
               : null,
         );
-        const baseline = preliminaryScore(visible, this.distribution);
+        const baseline = this.beliefScore(visible);
         const history =
           this.memory.version === 2
             ? this.memory.history.filter((h) => h.actor === seat)
@@ -528,6 +548,7 @@ export class PositionEvaluator {
             top,
             this.distribution,
             group[0]!.faceUp[seat]!,
+            this.beliefScore,
           ).score <
             baseline - (1 + discardHabit);
         const draws = new Map<string, World[]>();
@@ -622,6 +643,7 @@ export class PositionEvaluator {
         held,
         this.distribution,
         next.faceUp[other]!,
+        this.beliefScore,
       );
       const result = replace(next, other, choice.slot, held);
       next = result.next;
@@ -646,7 +668,8 @@ export class PositionEvaluator {
         this.view.seatOrder[(start + index) % this.view.seatOrder.length]!,
     );
     let next = clone(world);
-    next.discard.unshift(next.boards[actor]![slot]!, 'special-team-rocket');
+    next.discard.unshift(next.boards[actor]![slot]!);
+    next.discard.unshift('special-team-rocket');
     for (const seat of order.slice(1))
       next.discard.unshift(next.boards[seat]![slot]!);
     for (const seat of order) {
@@ -765,6 +788,7 @@ export class PositionEvaluator {
   choose(
     actions: readonly Action[],
     futureTurns = this.difficulty === 'doubao' ? 1 : 2,
+    onRanking?: (roots: OriginalRootScore[]) => void,
   ) {
     if (this.view.phase === 'initial-flip')
       return (
@@ -834,15 +858,39 @@ export class PositionEvaluator {
     // Every root has a complete baseline. Only the three best receive a bounded
     // horizon; an exhausted search retains its completed baseline evaluations.
     this.depth = futureTurns;
-    if (!futureTurns) return ranked[0]!.action;
-    for (const candidate of ranked.slice(0, 3)) {
-      if (this.nodes >= this.budget) break;
-      this.nodeLimit = Math.min(
-        this.budget,
-        this.nodes + Math.floor(this.budget / 3),
+    const contenders = ranked.slice(0, 3);
+    const details =
+      onRanking &&
+      new Map(
+        contenders.map((candidate) => [
+          candidate,
+          {
+            action: candidate.action,
+            initial: candidate.value,
+            value: candidate.value,
+            refined: false,
+            nodes: 0,
+          },
+        ]),
       );
-      candidate.value = evaluate(candidate.action);
-    }
-    return ranked.slice(0, 3).sort((a, b) => a.value - b.value)[0]!.action;
+    if (futureTurns)
+      for (const candidate of contenders) {
+        if (this.nodes >= this.budget) break;
+        this.nodeLimit = Math.min(
+          this.budget,
+          this.nodes + Math.floor(this.budget / 3),
+        );
+        const before = this.nodes;
+        candidate.value = evaluate(candidate.action);
+        if (details) {
+          const detail = details.get(candidate)!;
+          detail.value = candidate.value;
+          detail.refined = true;
+          detail.nodes = this.nodes - before;
+        }
+      }
+    contenders.sort((a, b) => a.value - b.value);
+    if (onRanking && details) onRanking(contenders.map((c) => details.get(c)!));
+    return contenders[0]!.action;
   }
 }

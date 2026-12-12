@@ -21,7 +21,7 @@
 | 工程结构          | [代码与进程边界](architecture.md)：实际目录、依赖、游戏契约与适度封装。                                                                                                                          |
 | 界面复用          | [统一组织与渐进提炼](ui-composition.md)：已有宿主控件、平台装配、游戏边界、候选能力和分步验证；不表示通用实现已完成。                                                                            |
 | 安装与程序更新    | [构建与运行](build-and-run.md#windows-安装与整个程序更新)：安装目录与事务；[Release流程](release.md#完整安装器与免费应用签名2026-10-15)：应用签名、候选及推广门禁。                              |
-| 人机              | [人机规格](bot-players.md)：配置、授权输入、调度和恢复，独立策略见对应游戏。                                                                                                                     |
+| 人机              | [人机规格](bot-players.md)维护配置、授权输入、调度和恢复；[本地人机训练](bot-training.md)维护纯逻辑计量、配对归因与强度验收。                                                                                                                     |
 | 开发与维护工具    | [开发环境](development.md)：当前固定工具链、运行／验证、便携、清理、透明压缩；旧阶段与版本操作见 [历史记录](../archive/development-2026-10-01-to-04.md)。                                        |
 | 项目瘦身          | [深度瘦身方法论](deep-slimming-methodology.md)：历史高收益做法；[工作区维护](workspace-maintenance.md#容量触发与深度瘦身2026-10-15)：容量触发与保护；[瘦身记录](project-slimming.md)：实际结果。 |
 | Release发布       | [Release流程与发布约定](release.md)：本地交付、GitHub附件、源码／标签一致性、更新说明格式及发布收尾。                                                                                            |

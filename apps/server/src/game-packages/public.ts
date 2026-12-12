@@ -26,6 +26,17 @@ const introduction = (value: unknown): boolean =>
       object(step) &&
       ['icon', 'title', 'text'].every((key) => typeof step[key] === 'string'),
   );
+const botIntroduction = (value: unknown): boolean =>
+  object(value) &&
+  ['default', 'doubao', 'juewu'].every((level) => {
+    const detail = value[level];
+    return (
+      object(detail) &&
+      typeof detail.lead === 'string' &&
+      Array.isArray(detail.details) &&
+      detail.details.every((item) => typeof item === 'string')
+    );
+  });
 
 function isDetailDocument(value: unknown, id: string): value is GameDetails {
   return (
@@ -35,18 +46,7 @@ function isDetailDocument(value: unknown, id: string): value is GameDetails {
     (value.guidance === undefined || typeof value.guidance === 'boolean') &&
     (value.introduction === undefined || introduction(value.introduction)) &&
     (value.botIntroduction === undefined ||
-      (object(value.botIntroduction) &&
-        ['default', 'doubao', 'juewu'].every((level) => {
-          const detail = (value.botIntroduction as Record<string, unknown>)[
-            level
-          ];
-          return (
-            object(detail) &&
-            typeof detail.lead === 'string' &&
-            Array.isArray(detail.details) &&
-            detail.details.every((item) => typeof item === 'string')
-          );
-        }))) &&
+      botIntroduction(value.botIntroduction)) &&
     (value.variants === undefined ||
       (Array.isArray(value.variants) &&
         value.variants.every(
@@ -54,7 +54,12 @@ function isDetailDocument(value: unknown, id: string): value is GameDetails {
             object(variant) &&
             typeof variant.id === 'string' &&
             /^[a-z][a-z0-9-]*$/.test(variant.id) &&
-            introduction(variant.introduction),
+            (variant.introduction !== undefined ||
+              variant.botIntroduction !== undefined) &&
+            (variant.introduction === undefined ||
+              introduction(variant.introduction)) &&
+            (variant.botIntroduction === undefined ||
+              botIntroduction(variant.botIntroduction)),
         )))
   );
 }

@@ -4,6 +4,7 @@ import { evaluateDefault } from './default';
 import { evaluateDoubao } from './doubao';
 import { evaluateJuewu } from './juewu';
 import { leadingRival, rivalPressure } from './mischief';
+import { createManilaResidualStrategy } from './rl-model';
 
 const evaluate = {
   default: evaluateDefault,
@@ -12,7 +13,7 @@ const evaluate = {
   mischief: evaluateJuewu,
 } satisfies Record<BotDifficulty, typeof evaluateJuewu>;
 
-export const bot: BotStrategy = {
+const baseline: BotStrategy = {
   id: 'manila-local',
   version: '1.1.0',
   gameId: 'manila',
@@ -31,7 +32,7 @@ export const bot: BotStrategy = {
     random,
     signal,
   }) {
-    bot.validateMemory(memory);
+    baseline.validateMemory(memory);
     if (!Object.hasOwn(evaluate, difficulty))
       throw new Error('Invalid Manila bot configuration');
     const v = view as ManilaView;
@@ -71,3 +72,5 @@ export const bot: BotStrategy = {
     };
   },
 };
+
+export const bot = createManilaResidualStrategy(baseline, '1.2.0');

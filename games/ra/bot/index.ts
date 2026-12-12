@@ -7,6 +7,7 @@ import type { Action, RaView } from '../rules';
 import { rulesVersion } from '../rules/data';
 import { auctionDiskEncoder, encodeAuctionDisk } from './learning';
 import { evaluateRa } from './valuation';
+import { applyRaResidual, isRaResidual, validateRaResidual } from './rl-model';
 
 const baseline: BotStrategy = {
   id: 'ra-strategy',
@@ -83,6 +84,7 @@ const baseline: BotStrategy = {
 const { id: encoder, width } = auctionDiskEncoder;
 export const bot: BotStrategy = {
   ...baseline,
+  version: '1.2.0',
   model: {
     difficulties: ['juewu'],
     supportsMatch: (seatCount, setup) =>
@@ -92,7 +94,10 @@ export const bot: BotStrategy = {
           typeof setup === 'object' &&
           !Array.isArray(setup) &&
           setup.publicScoring === false)),
-    validate: (model) => readCandidateRating(model, encoder, width),
+    validate: (model) =>
+      isRaResidual(model)
+        ? validateRaResidual(model)
+        : readCandidateRating(model, encoder, width),
   },
   async decide(input) {
     const result = await baseline.decide(input);
@@ -105,18 +110,26 @@ export const bot: BotStrategy = {
     )
       throw new Error('太阳神学习评分只适用于四人非公开计分的绝悟。');
     input.signal.throwIfAborted();
-    const model = readCandidateRating(input.model, encoder, width);
+    const residual = isRaResidual(input.model) ? input.model : undefined;
+    const model = readCandidateRating(
+      residual ? residual.reference : input.model,
+      encoder,
+      width,
+    );
+    const reference = applyCandidateRating(
+      model,
+      (view, action, seat) =>
+        encodeAuctionDisk(view as RaView, action as Action, seat),
+      input.view,
+      input.actions,
+      input.decision.seatId,
+      result.action,
+    );
     return {
       ...result,
-      action: applyCandidateRating(
-        model,
-        (view, action, seat) =>
-          encodeAuctionDisk(view as RaView, action as Action, seat),
-        input.view,
-        input.actions,
-        input.decision.seatId,
-        result.action,
-      ),
+      action: residual
+        ? applyRaResidual(input, reference, residual)
+        : reference,
     };
   },
 };

@@ -7,6 +7,12 @@ import { projectDecisionClock } from './countdown';
 import { projectAutomaticTiming } from './automatic-timing';
 import { projectActionTimings } from './action-timing';
 import { pendingTransfers } from './device-transfer';
+import {
+  botOptionsForNewMatch,
+  requiredBotModelDigest,
+  type BotModelProvider,
+} from './bot-model';
+import { botDifficultiesForMatch } from './bot-difficulty';
 type ProjectionContext = {
   game: LoadedGame | null;
   catalog: RoomView['catalog'];
@@ -14,6 +20,7 @@ type ProjectionContext = {
   missingRelease: string | null;
   restorationReason: string | null;
   transientBotError: string | null;
+  botModels?: BotModelProvider | undefined;
 };
 export function controlsRoom(data: Save, identity: Identity) {
   return (
@@ -31,6 +38,13 @@ export function projectRoomView(
   const rules = context.game?.rules;
   const seatId = identity.role === 'player' ? identity.seatId : null;
   const snap = d.snapshot;
+  const setup = d.gameSetup ?? rules?.setup?.defaults;
+  const bot = context.game?.bot;
+  const pinnedLevels = new Set(
+    Object.values(snap?.bots ?? {})
+      .filter((saved) => saved.modelRef !== undefined)
+      .map((saved) => saved.difficulty),
+  );
   const pending =
     snap && seatId && context.game
       ? rules!.decisions(snap.state).find((p) => p.seatId === seatId)
@@ -60,7 +74,34 @@ export function projectRoomView(
           name: rules!.manifest.name,
           ...rules!.manifest.players,
           decisionTimer: rules!.manifest.decisionTimer !== false,
-          botDifficulties: [...(context.game.bot.difficulties ?? ['default'])],
+          botDifficulties:
+            d.status === 'lobby'
+              ? botOptionsForNewMatch(
+                  context.game,
+                  context.botModels,
+                  d.seats.length,
+                  setup,
+                ).levels
+              : botDifficultiesForMatch(
+                  context.game.bot,
+                  d.seats.length,
+                  setup,
+                ).filter(
+                  (level) =>
+                    !requiredBotModelDigest(context.game!.bot, level) ||
+                    pinnedLevels.has(level),
+                ),
+          ...(d.status === 'lobby' &&
+          (bot?.supportsDifficulty || bot?.model?.requiredDigest)
+            ? {
+                addBotDifficulties: botOptionsForNewMatch(
+                  context.game,
+                  context.botModels,
+                  d.seats.length + 1,
+                  setup,
+                ).levels,
+              }
+            : {}),
           ...(d.variantId === undefined ? {} : { variantId: d.variantId }),
           ...(d.releaseRef === undefined ? {} : { releaseRef: d.releaseRef }),
           ...(context.game.restoreOnly ? { restoreOnly: true } : {}),

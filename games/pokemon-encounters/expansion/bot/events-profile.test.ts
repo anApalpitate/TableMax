@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { pokemonExpansion as rules, createInitialState } from '../index';
-import { category, card } from '../cards';
+import { category, card, instancesForSeats } from '../cards';
 import { applyEventEffect } from '../events';
 import type { State, Action } from '../state';
 import { RandomSource } from '../../../../packages/platform-core/src/random';
 import { observeMemory, validateMemory } from './memory';
-import { choose } from './strategy';
+import { choose, sampleExpansionWorld } from './strategy';
 import { modelCardDefinitions } from './table';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
@@ -434,6 +434,31 @@ describe('events research v3 authorized bot knowledge and hypotheses', () => {
             known.originalCategory === undefined,
         ),
       ).toBe(true);
+      const before = structuredClone({ view, observed });
+      for (const [draw, original] of [
+        [0, 'ordinary-metagross'],
+        [0.999999, 'ordinary-rowlet'],
+      ] as const) {
+        const world = sampleExpansionWorld(view, observed, {
+          next: () => draw,
+        });
+        const first = world.boards[seat]![0]!;
+        expect(card(first, 'events-research-v3').categoryId).toBe(original);
+        expect(world.cardDefinitions?.[first]?.categoryId).toBe(
+          'ordinary-metagross',
+        );
+        const assigned = [
+          ...Object.values(world.boards).flat(),
+          ...world.pool,
+          ...world.discards,
+          ...Object.values(world.buffers ?? {}).filter(Boolean),
+          ...(world.held ? [world.held] : []),
+        ];
+        expect(assigned.sort()).toEqual(
+          instancesForSeats(view.seatOrder.length, 'events-research-v3').sort(),
+        );
+      }
+      expect({ view, observed }).toEqual(before);
       const actions = rules.legalActions(state, seat);
       expect(actions).toContainEqual(
         choose(

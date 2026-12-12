@@ -129,6 +129,12 @@ export interface BotStrategy {
   gameId: string;
   rulesVersion: string;
   difficulties?: readonly BotDifficulty[];
+  /** Refines selectable levels for a new match. Default remains available. */
+  supportsDifficulty?(
+    difficulty: BotDifficulty,
+    seatCount: number,
+    setup: JsonValue | undefined,
+  ): boolean;
   /** Action types that need no presentation/thinking wait when they are the
    * only authorized choices. Strategy execution and authoritative saving still
    * apply; this declaration never acts for a human seat.
@@ -141,6 +147,8 @@ export interface BotStrategy {
   /** Optional, data-only model accepted by this exact strategy release. */
   model?: {
     difficulties: readonly BotDifficulty[];
+    /** Required canonical JSON SHA-256 for these levels in new and saved matches. */
+    requiredDigest?: string;
     /** Applies at the start of a new match. Existing model pins stay immutable. */
     supportsMatch?(seatCount: number, setup: JsonValue | undefined): boolean;
     validate(input: unknown): JsonValue;

@@ -55,8 +55,19 @@ export function projectGameCatalog(module, cover = module.cover) {
 
 export function projectGameDetails(module) {
   const variants = (module.variants ?? [])
-    .filter((variant) => variant.introduction !== undefined)
-    .map(({ id, introduction }) => ({ id, introduction: clone(introduction) }));
+    .filter(
+      ({ introduction, botIntroduction }) =>
+        introduction !== undefined || botIntroduction !== undefined,
+    )
+    .map(({ id, introduction, botIntroduction }) => ({
+      id,
+      ...(introduction === undefined
+        ? {}
+        : { introduction: clone(introduction) }),
+      ...(botIntroduction === undefined
+        ? {}
+        : { botIntroduction: clone(botIntroduction) }),
+    }));
   return {
     schemaVersion: 1,
     id: module.id,

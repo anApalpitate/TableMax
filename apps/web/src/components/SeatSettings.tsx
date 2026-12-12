@@ -38,6 +38,7 @@ export function SeatSettings({
   );
   const BotDifficultyHelp = client?.BotDifficultyHelp;
   if (!canManageSeats || !view) return null;
+  const levels = availableBotDifficulties(view.game);
   const selected = view.seats.find((seat) => seat.id === selectedId);
   const playing = view.status === 'playing';
   const canOrder = isHost && view.status === 'lobby';
@@ -104,7 +105,13 @@ export function SeatSettings({
                     })
                   }
                 >
-                  {availableBotDifficulties(view.game).map((value) => (
+                  {!levels.includes(seat.botDifficulty ?? 'default') && (
+                    <option value={seat.botDifficulty ?? 'default'} disabled>
+                      {botDifficultyNames[seat.botDifficulty ?? 'default']}
+                      （当前人数不可用）
+                    </option>
+                  )}
+                  {levels.map((value) => (
                     <option value={value} key={value}>
                       {botDifficultyNames[value]}人机
                     </option>

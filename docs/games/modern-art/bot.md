@@ -1,6 +1,6 @@
 # 现代艺术独立人机策略
 
-统一入口为 [bot/index.ts](../../../games/modern-art/bot/index.ts)。源码策略 `modern-art-local@1.1.0` 提供默认、豆包、绝悟及捣蛋王。前三档沿用 2026-10-04 定案的独立启发式和原有记忆结构，捣蛋王复用绝悟的多轮估值。旧签名对局仍使用原发行，也可读取旧 `null` 记忆。
+源码入口 `modern-art-local@1.3.0` 在四人配置提供默认和豆包，当前发行登记精确匹配的已验卖方模型后开放绝悟。三人和五人提供默认强度。捣蛋王作为独立风格开放，复用绝悟的多轮估值。卖方模型只在拍卖师本人决策时追加改选，保留原模型的合法动作与记忆处理。旧签名对局按存档恢复原发行和模型。[策略入口](../../../games/modern-art/bot/production.ts) · [卖方模型验收](../../tasks/bot-rise.md#现代艺术卖方决策正式验收) · [正常新局绑定](../../tasks/bot-rise.md#太阳神与现代艺术已验模型的新局入口)
 
 ## 授权输入与记忆
 
@@ -44,6 +44,6 @@
 
 [strategy.test.ts](../../../games/modern-art/bot/strategy.test.ts) 覆盖三种人数 × 四种人机 × 三个固定种子，共 36 场完整四轮对局。每一步核验合法动作、输入不变、游戏序列化与恢复、本人记忆 JSON 往返和公开权限；另外核验隐藏现金／手牌顺序不影响选择、第五张统一排名、有限记忆不自动补回、当前场面仍可使用、公开跳价至多三次、未来轮次范围与保留高潜力画作的明确选择差异、无效记忆与取消。整局测试记录每档决策数量和实际最长计算时间，保留 1.5 秒上限检查，为平台预算留出余量。
 
-源码的 34 项检查覆盖五种拍卖、回环暗标、真实 Worker 报价和 SQLite 回退重开。历史签名 `1.0.0` 使用原 Worker 复现恢复前的决策。10 个固定种子逐座比较捣蛋王与绝悟，共 40 个配对，5 对出现实际动作差异，两种策略的焦点席各胜 4 场，捣蛋王平均多 1.95 资金。真人混合体验、强度分级和新签名发行继续待验收。[范围验证](../../../artifacts/maintenance/test-history/runs/7ecaa8ab-71d5-49ef-baad-743a9ddc6af4/results.json) · [换座对照](../../../artifacts/maintenance/modern-art-bot-rise-20261126/rotation-report.json) · [历史签名恢复](../../../artifacts/maintenance/modern-art-bot-rise-20261126/old-signed-recovery.json)
+源码的 34 项检查覆盖五种拍卖、回环暗标、真实 Worker 报价和 SQLite 回退重开。历史签名 `1.0.0` 使用原 Worker 复现恢复前的决策。10 个固定种子逐座比较捣蛋王与绝悟，共 40 个配对，5 对出现实际动作差异，两种策略的焦点席各胜 4 场，捣蛋王平均多 1.95 资金。这批证据覆盖固定开局的风格对照。新版卖方模型的强度与签名状态见[整场验收](../../tasks/bot-rise.md#现代艺术卖方决策正式验收)。[范围验证](../../../artifacts/maintenance/test-history/runs/7ecaa8ab-71d5-49ef-baad-743a9ddc6af4/results.json) · [换座对照](../../../artifacts/maintenance/modern-art-bot-rise-20261126/rotation-report.json) · [历史签名恢复](../../../artifacts/maintenance/modern-art-bot-rise-20261126/old-signed-recovery.json)
 
 新开发批次以 12 个独立开局轮换四个焦点座位，192 场全部完成四轮拍卖和结算。默认、豆包、绝悟、捣蛋王分别取得 3、20、17、15 场第一，各 48 场，按规则计入并列第一。豆包相对默认增加 35.42 个百分点，按开局配对的 95% 区间为 22.92–52.08。绝悟相对豆包低 6.25 个百分点，区间为 −29.17–10.42。捣蛋王有 11 对在同一可信领先者的局面首次改选，领先者由赢转输 1 对、由输转赢 2 对。后两项保留为待复查的开发结果。[四档换座报告](../../../artifacts/maintenance/bot-rise-auction-heuristic-rotation-20261126/modern-art-report.json)

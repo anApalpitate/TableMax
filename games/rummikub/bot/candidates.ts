@@ -15,6 +15,7 @@ export type Candidate = {
   rackMask: bigint;
   rackCount: number;
   rackPoints: number;
+  tableMaskIndex?: number;
 };
 export type CandidatePool = {
   tiles: Tile[];
@@ -90,8 +91,6 @@ export function buildCandidates(
     };
     seen.add(key);
     candidates.push(candidate);
-    for (const placement of meld.tiles)
-      byTile[index.get(placement.tileId)!]!.push(candidate);
   };
   // Always keep the actual table as a feasible exact-cover foundation.
   for (const meld of table)
@@ -101,11 +100,12 @@ export function buildCandidates(
     slots: { color: Color; value: number }[],
   ) => {
     if (candidates.length >= budget.limits.candidates) return;
-    if (
-      slots.filter((slot) => !natural.has(`${slot.color}/${slot.value}`))
-        .length > jokers.length
-    )
-      return;
+    const choices = slots.map((slot) =>
+      natural.get(`${slot.color}/${slot.value}`),
+    );
+    let missing = 0;
+    for (const tiles of choices)
+      if (!tiles && ++missing > jokers.length) return;
     let variants = 0;
     const chosen: Placement[] = [];
     const limit = table.length ? 40 : 256;
@@ -122,7 +122,7 @@ export function buildCandidates(
         return;
       }
       const slot = slots[position]!;
-      for (const tile of natural.get(`${slot.color}/${slot.value}`) ?? []) {
+      for (const tile of choices[position] ?? []) {
         chosen.push({ tileId: tile.id, ...slot });
         fill(position + 1, usedJokers);
         chosen.pop();
@@ -161,13 +161,11 @@ export function buildCandidates(
       b.rackPoints - a.rackPoints ||
       a.key.localeCompare(b.key),
   );
-  for (const list of byTile)
-    list.sort(
-      (a, b) =>
-        b.rackCount - a.rackCount ||
-        b.rackPoints - a.rackPoints ||
-        a.key.localeCompare(b.key),
-    );
+  // Filtering the globally ordered candidates preserves the same stable tie
+  // order for each tile without sorting overlapping lists again.
+  for (const candidate of candidates)
+    for (const placement of candidate.meld.tiles)
+      byTile[index.get(placement.tileId)!]!.push(candidate);
   budget.stats.candidates = Math.max(
     budget.stats.candidates,
     candidates.length,

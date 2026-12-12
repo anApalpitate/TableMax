@@ -229,6 +229,94 @@ it('marks the same-variant historical release for restoration and replays with c
   expect(room.view().game?.releaseRef).toBe(b);
   expect(room.view().game?.restoreOnly).toBeUndefined();
 });
+
+it.each([
+  ['start', false, 'expansion'],
+  ['replay', false, 'expansion'],
+  ['new-room', false, 'expansion'],
+  ['start', true, 'original'],
+  ['replay', true, 'original'],
+  ['new-room', true, 'original'],
+] as const)(
+  'moves a historical game to the current variant on %s when expansion is retired=%s',
+  async (action, retired, expectedVariant) => {
+    const original = { id: 'original', name: '原版', description: '测试原版' };
+    const expansion = {
+      id: 'expansion',
+      name: '扩展',
+      description: '测试扩展',
+    };
+    const entry = registration(a);
+    const catalog = {
+      ...entry.catalog,
+      defaultVariantId: original.id,
+      variants: [original, expansion],
+    };
+    const registry = new GameRegistry([{ ...entry, catalog }]);
+    const repository = new Repository();
+    let room = await RoomCoordinator.open(
+      registry,
+      repository,
+      undefined,
+      'test',
+      catalog.id,
+    );
+    expect(
+      (await command(room, { type: 'select-variant', variantId: expansion.id }))
+        .ok,
+    ).toBe(true);
+    for (const name of ['一', '二'])
+      expect((await command(room, { type: 'add-bot', name })).ok).toBe(true);
+    if (action !== 'start') {
+      expect((await command(room, { type: 'start' })).ok).toBe(true);
+      expect((await command(room, { type: 'end' })).ok).toBe(true);
+    }
+
+    const currentExpansion = 'c'.repeat(64);
+    registry.refresh([
+      {
+        catalog: {
+          ...catalog,
+          variants: retired ? [original] : catalog.variants,
+        },
+        load: async (variantId) => ({
+          rules,
+          bot,
+          releaseRef: variantId === expansion.id ? currentExpansion : b,
+        }),
+        loadSaved: async (save) => ({
+          rules,
+          bot,
+          variantId: expansion.id,
+          releaseRef: save.releaseRef!,
+          restoreOnly: true,
+        }),
+      },
+    ]);
+    room = await RoomCoordinator.open(registry, repository);
+    expect(room.view().game).toMatchObject({
+      variantId: expansion.id,
+      releaseRef: a,
+      restoreOnly: true,
+    });
+    const seats = room.view().seats;
+    expect((await command(room, { type: action })).ok).toBe(true);
+    const expectedRef = retired ? b : currentExpansion;
+    expect(room.view().game).toMatchObject({
+      variantId: expectedVariant,
+      releaseRef: expectedRef,
+    });
+    expect(room.view().seats.map(({ id }) => id)).toEqual(
+      action === 'new-room' ? [] : seats.map(({ id }) => id),
+    );
+    expect(repository.value).toMatchObject({
+      variantId: expectedVariant,
+      releaseRef: expectedRef,
+    });
+    if (action === 'start')
+      expect(room.botTask()?.releaseRef).toBe(expectedRef);
+  },
+);
 it('keeps unmatched legacy versions and incompatible releases read-only without writing saved data', async () => {
   const repository = new Repository();
   const first = await RoomCoordinator.open(

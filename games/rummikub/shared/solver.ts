@@ -1,13 +1,18 @@
 import { getTile } from '../data/catalog';
 import { COLORS, type Meld, type Placement } from '../types';
+import { createCoverCheck } from './cover-feasibility';
 
-type Pattern = {
+export type MeldPattern = {
   kind: Meld['kind'];
   natural: number[];
   joker: number[];
   points: number;
 };
 export type SearchOptions = {
+  scoreBranches?: (
+    choices: readonly MeldPattern[],
+    available: readonly number[],
+  ) => ReadonlyMap<MeldPattern, number>;
   minOptional?: number;
   minPoints?: number;
   maxNodes?: number;
@@ -45,7 +50,7 @@ export function searchSets(
   for (const id of availableIds) available[indexOf(id)]!++;
   for (const id of requiredIds) required[indexOf(id)]!++;
   const jokerLimit = available[52]!;
-  const patterns: Pattern[] = [];
+  const patterns: MeldPattern[] = [];
   const addPattern = (kind: Meld['kind'], faces: number[]) => {
     const natural: number[] = [],
       joker: number[] = [];
@@ -98,17 +103,32 @@ export function searchSets(
       b.natural.length + b.joker.length - (a.natural.length + a.joker.length) ||
       b.points - a.points,
   );
-  const byFace: Pattern[][] = Array.from({ length: 53 }, () => []);
+  const byFace: MeldPattern[][] = Array.from({ length: 53 }, () => []);
   for (const p of patterns) {
     for (const f of p.natural) byFace[f]!.push(p);
     if (p.joker.length) byFace[52]!.push(p);
   }
-  const fits = (p: Pattern) =>
-    available[52]! >= p.joker.length &&
-    p.natural.every((f) => available[f]! > 0);
-  const selected: Pattern[] = [];
+  const fits = (p: MeldPattern) => {
+    if (available[52]! < p.joker.length) return false;
+    for (const f of p.natural) if (available[f]! <= 0) return false;
+    return true;
+  };
+  const selected: MeldPattern[] = [];
   const requiredSet = new Set(requiredIds);
   const memo = new Set<string>();
+  const rememberImpossible = (key: string) => {
+    // Eviction permits recomputation; it cannot turn an unfinished search into
+    // proof of a pass. Bounded hints retain their original memo and node limits.
+    if (options.maxNodes === undefined && memo.size >= 65536) memo.clear();
+    memo.add(key);
+  };
+  // After an expensive prefix, prune impossible partial covers while keeping
+  // the original candidate order and joker witnesses. Bounded hints stay exact
+  // to their original node budget.
+  const mayCover =
+    options.maxNodes === undefined && requiredIds.length >= 30
+      ? createCoverCheck(options.signal)
+      : undefined;
   let nodes = 0,
     interrupted = false;
   let answer: Meld[] | null = null;
@@ -178,14 +198,26 @@ export function searchSets(
       return true;
     const key = `${required.join(',')}|${available.join(',')}|${Math.min(optional, options.minOptional ?? 0)}|${Math.min(points, options.minPoints ?? 0)}|${optionalStart}`;
     if (memo.has(key)) return false;
-    let choices: Pattern[] = [];
+    if (
+      mayCover &&
+      nodes > 512 &&
+      !mayCover(required, available, optional < (options.minOptional ?? 0))
+    )
+      return false;
+    let choices: MeldPattern[] = [];
     if (requiredCount) {
       let smallest = Number.POSITIVE_INFINITY;
       for (let f = 0; f < 53; f++) {
         if (!required[f]) continue;
-        const candidates = byFace[f]!.filter(fits);
+        const candidates: MeldPattern[] = [];
+        for (const pattern of byFace[f]!) {
+          if (!fits(pattern)) continue;
+          candidates.push(pattern);
+          // Once this face ties the incumbent pivot, later matches cannot replace it.
+          if (candidates.length >= smallest) break;
+        }
         if (!candidates.length) {
-          memo.add(key);
+          rememberImpossible(key);
           return false;
         }
         if (candidates.length < smallest) {
@@ -203,6 +235,12 @@ export function searchSets(
         Math.max(0, b.joker.length - required[52]!);
       return optionalB - optionalA || b.points - a.points;
     });
+    if (options.scoreBranches && choices.length > 1) {
+      const scores = options.scoreBranches(choices, available);
+      if (choices.some((p) => !Number.isFinite(scores.get(p))))
+        throw Error('Incomplete branch scores');
+      choices.sort((a, b) => scores.get(b)! - scores.get(a)!);
+    }
     for (const p of choices) {
       const consumedRequired: number[] = [];
       let extra = 0;
@@ -233,7 +271,7 @@ export function searchSets(
     }
     // A custom acceptance predicate may distinguish different partitions of the
     // same counts. Do not memoize those states as impossible.
-    if (!options.accept) memo.add(key);
+    if (!options.accept) rememberImpossible(key);
     return false;
   }
   visit(0, 0);

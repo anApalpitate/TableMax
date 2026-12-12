@@ -18,7 +18,7 @@ import {
   RoomViewSchema,
   RoomProjectionSchema,
 } from '@tablemax/protocol';
-import type { JsonValue } from '@tablemax/game-sdk';
+import type { BotDifficulty, JsonValue } from '@tablemax/game-sdk';
 import { createGameRegistry } from './game-registry';
 import { installedModules } from './module-loader';
 import { SqliteSaveRepository } from './save-repository';
@@ -53,6 +53,7 @@ const sourceFiles = [
   'games/pokemon-encounters/game-module.json',
   'games/pokemon-encounters/rules/index.ts',
   'games/pokemon-encounters/bot/index.ts',
+  'games/pokemon-encounters/bot/production.ts',
   'games/pokemon-encounters/expansion/index.ts',
   'games/pokemon-encounters/expansion/state.ts',
   'games/pokemon-encounters/expansion/project.ts',
@@ -197,7 +198,12 @@ async function ok(
   expect(await send(room, command, credential)).toMatchObject({ ok: true });
 }
 const saved = (repository: Repository) => repository.load() as Save;
-async function table(repository: Repository, count = 2, bots = 0) {
+async function table(
+  repository: Repository,
+  count = 2,
+  bots = 0,
+  levels: readonly BotDifficulty[] = ['default', 'doubao', 'juewu'],
+) {
   const room = await RoomCoordinator.open(createGameRegistry(), repository);
   await ok(room, { type: 'select-game', gameId: 'pokemon-encounters' });
   await ok(room, { type: 'select-variant', variantId: 'expansion' });
@@ -212,7 +218,7 @@ async function table(repository: Repository, count = 2, bots = 0) {
     await ok(room, {
       type: 'add-bot',
       name: `人机${i}`,
-      difficulty: (['default', 'doubao', 'juewu'] as const)[i % 3]!,
+      difficulty: levels[i % levels.length]!,
     });
   await ok(room, { type: 'start' });
   return { room, credentials };
@@ -551,6 +557,8 @@ describe('actual installed expansion and authoritative persistence', () => {
       let room = await RoomCoordinator.open(createGameRegistry(), repository);
       await ok(room, { type: 'select-game', gameId: 'pokemon-encounters' });
       await ok(room, { type: 'add-bot', name: '旧原版默认' });
+      await ok(room, { type: 'add-bot', name: '旧原版默认二' });
+      await ok(room, { type: 'add-bot', name: '旧原版默认三' });
       await ok(room, {
         type: 'add-bot',
         name: '旧原版绝悟',
@@ -905,7 +913,7 @@ it.each(boundaries)(
 it('compiled Worker rejects cross-version strategy identity and cancellation; old task cannot affect a switched room', async () => {
   const repository = new Repository('worker-identity');
   try {
-    const { room } = await table(repository, 2, 2),
+    const { room } = await table(repository, 2, 2, ['default']),
       task = room.botTask()!,
       executor = new WorkerBotExecutor(join(temporary, 'bot-worker.cjs'));
     const wrong = { ...task, variantId: 'original' };

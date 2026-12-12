@@ -58,6 +58,61 @@ UNO 可传 `--uno-calibration=<JSON 路径>` 启用离线 B 组，`--uno-samples
 
 [audit-decision-learning-v2.ts](bots/audit-decision-learning-v2.ts) 接受 `--evidence=<二轮证据目录>`、`--pilots=<逗号分隔的玩法>` 及可选 `--uno-development=<报告>`。复算独立拟合、调参、开发和正式对照，检查开局完整性、分池和门槛。[二轮结果](../../docs/tasks/bot-rise.md#第二轮未达标玩法复验)
 
+## 绝悟整场强化学习
+
+[train-rl.py](bots/train-rl.py) 使用本机 Python、PyTorch 及 Node 项目依赖。它把确定性开局交给 [规则对局执行器](bots/evaluate.ts)，由 [试点编码](bots/rl-pilots.ts) 提取受测席授权投影、记忆和合法动作。训练一次模仿和若干次 PPO，保存三个独立训练种子的模型、优化器状态和随机状态。离线 [策略推理](bots/rl-rollout.ts) 直接执行导出的权重，并以相同开局换座比较现行绝悟、只模仿和强化版。
+
+使用 `--plan-only` 可冻结同一份 `plan.json`，入口在启动对局 Worker 或拟合权重之前退出。重复冻结相同输入会保留原计划。修改已冻结目录的运行参数会被拒绝，待授权执行时沿用原参数与源码身份。
+
+电力公司保燃料分支使用 `--grid-release-supply --tuned --fixed-opponents --paired-reward --residual-margin=<冻结阈值> --counterfactuals=1`。经典四人配置的焦点席使用现行豆包，其他席使用同发行的默认或豆包。每场只在终局触发前的首个合格供电断点比较现行动作与合法提前停供，保留原动作的分支与替换分支共享规则、座次、开局和决策点快照。配对整场胜负差用于标注。复验已有同口径权重时，用 `--frozen-fit=<冻结权重目录>` 取代 `--counterfactuals=1`，入口复核采样口径一致。
+
+保燃料评估会在同一开局和换座增加 `grid-fixed-stop` 对照，固定采用首个合格停供动作。开发晋级要求学习候选相对豆包至少提高 3 个百分点，且相对固定停供增益为正。独立归因要求相对两者的 95% 配对区间下界均大于零。正式报告同时记录两个对照，整场通过继续按豆包基线的两阶段门槛判定。零修正仍逐场核对动作链和胜负。
+
+在完整分支对照里，按位掩码顺序将每种策略实际打到终局的回报保存为 JSON 数组，再运行 `python -B tools/analysis/bots/tree_credit.py returns.json`。最低位对应第一次可介入机会。输出的 Shapley 值把全部启用相对全部放弃的收益分配给各次机会。附加 `--slot 1 --prefix 1 --continuation-probability 0.5` 可比较已启用第一次机会时，第二次选择的配对收益。输入 `[0,0,0,1]` 时，两次机会各分得 0.5，附加参数得到的条件收益为 1。调用者需先核对真实共同前缀与提前终局的等价叶。[通用归因工具](bots/tree_credit.py) · [训练方法与使用边界](../../docs/reference/bot-training.md#在同一局面比较完整候选)
+
+按小局轮庄、由一个赢家取得非负整数分、先到目标分即结束的玩法，可以用 `python -B tools/analysis/bots/round_race.py input.json --target 500 --paths 512 --seed 19` 估计小局结算后的整场胜率。输入的 `by_dealer[d]` 是庄家为相对座位 d 时采集的 `[赢家相对座位, 得分]` 列表。每个 `states` 项含按相对座位排列的 `scores` 和从 0 起算的 `next_dealer`，输出按原顺序给出座位 0 的胜率。同一庄家的所有候选比分共享同一批未来得分序列，零分小局照常轮庄。用与评估开局隔离的训练样本建立分布。UNO 已用 1,169 个实际小局结算状态核对命令行和原研究实现。[离线估值工具](bots/round_race.py) · [逐状态复算](../../artifacts/maintenance/bot-rise-uno-number-20261202/round-race-source-contract.json)
+
+```powershell
+python -B tools/analysis/bots/train-rl.py uno tmp/<任务ID> --campaign 0 --workers 5
+python -B tools/analysis/bots/train-rl.py avalon tmp/<任务ID> --campaign 0 --workers 5
+```
+
+每种游戏写到其同名子目录。重复原命令从完整训练阶段和开局块续跑，训练输入或源码摘要改变时须使用新目录。需要独立实验种子时同时更换 `--campaign`。默认每批收满至少 8,192 个多选决策，每个训练种子一次模仿和三次 PPO。阿瓦隆可用 `--teacher-prior 0.8` 实验，在只模仿与强化两组中给现行绝悟推荐相同的概率先验。两组均由实际策略概率采样，PPO 更新前逐批核对 Python 与 TypeScript 算出的动作概率。入口使用 CPU，实际采样和搜索在本地 Node 子进程中运行。
+
+[配对评估](bots/rl-evaluation.py) 按开局块保存对局摘要及胜负，开发通过后才开启独立归因和预冻结的正式种子。结果保存在 `result.json`，其中 `checkpoints` 给出有利和不利的配对案例与改选动作，含本席可见信息。候选的权重、对手池和两个正式查看点在 `formal-plan.json` 冻结。训练目录只在研发环境使用。[实施状态与验收门槛](../../docs/tasks/bot-rise.md#绝悟整场强化学习)
+
+后续优化批次用 `--tuned` 对齐 UNO 的搜索训练与比较，或启用阿瓦隆邪方的保护节点和分阵营优化。同一候选可用 `--attribution-blocks` 冻结独立归因开局数。此模式即使开发未达晋级条件也运行独立归因，以区分开发波动与训练效果。电力公司（`power-grid`）和拉密（`rummikub`）从 `--campaign 2` 起支持，[适配器](bots/rl-adapters.ts) 负责各自的候选和特征。兼容验证可以通过 `--runs` 和 `--decisions` 调整开发预算，正式胜率门槛随原协议。
+
+[其余五个玩法的适配器](bots/rl-catalog-adapters.ts) 提供 `pokemon-original`、`pokemon-expansion`、`modern-art`、`ra` 和 `manila`。太阳神和现代艺术的绝悟对照使用已验收的评分权重。宝可梦扩展使用固定工作量对照，结果仅作为离线开发证据。加入 `--fixed-opponents --paired-reward` 后，强化轨迹与同开局、同受测席和同对手的现行策略轨迹配对，训练回报为两条轨迹的终局胜负差。修正后用新活动目录和新 `--campaign`，续跑旧断点须恢复和原清单一致的源码。
+
+配对回报训练可加 `--residual-margin`。行为采样和 PPO 计算都先减去冻结模仿模型的原始动作分，确定性评估再把增量叠加到现行策略的候选分，并给现行首选加上冻结门槛。同一开局的现行策略、零增量对照和强化候选分别保存动作摘要。零增量轨迹必须逐场和现行策略完全一致。UNO 启用这个参数时须同时使用 `--tuned`，沿用 B 组搜索。
+
+增量训练可加 `--counterfactuals`，指定每场现行策略对局最多抽查 1 至 8 个决策点。每点从决策前存档仅替换一个候选动作，保留原策略继续打到终局。第一轮更新用该动作的配对终局结果拟合分差，后续更新继续使用 PPO。开发选择同时比较第一轮分支拟合权重和最后一轮 PPO 权重，独立归因及正式门槛沿原协议。训练目录中的 `fork-seed-*.json` 含授权特征、终局差与回放摘要，不含还原对局快照。
+
+阿瓦隆、现代艺术和电力公司可加 `--decision-context` 使用游戏现行策略的局面估计，分别增强队伍风险、估价与现金储备、燃料与供电等信号。该标记进入冻结计划，编解码维度随之变化。训练入口接受活动编号 `0` 至 `36`，各玩法仍受原有的低编号适用范围约束。活动 `33` 至 `36` 中扩入新范围的种子每分区最多 10,000 个。旧分区保留原编号、索引上限和种子序列。[种子区间核验](../../artifacts/maintenance/bot-rise-grid-powering-terminal-20261201/seed-allocation-and-cli-audit.json)
+
+电力公司可加 `--grid-terminal-progress`。第 3 阶段电厂市场耗尽后，若本席能支付完整终局建城路线，且按现有燃料可供电量严格高于所有对手的上界，离线策略逐次提交该路线中的合法动作。基线、零修正组、学习候选及其他座位共同使用该规则，旗标写入新批次的冻结计划。[真实停滞开局及常规对照复验](../../docs/tasks/bot-rise.md#电力公司采购改选与资金核算)
+
+阿瓦隆可用 `--frozen-fit=<活动目录> --learned-role merlin` 在新开局评估冻结权重，仍测量所有座位，其他角色逐场核对动作摘要。新的学习试验也可只采集梅林席的决策。若指定 `--evaluation-precision f16`，开发选型、独立归因和正式验收共同使用半精度权重，写入 `evaluation-weights.json`。
+
+马尼拉的离线训练和正式源码入口共用 [动作编码和候选实现](../../games/manila/bot/rl-model.ts)。四人绝悟模型须和发行、规则、策略身份一同登记，新局按已登记的模型引用绑定。验收以正式计划冻结的模型和配对口径为准。
+
+梅林的 `--learned-phase team|vote` 可分别检验提名和投票。刺客实验配合 `--learned-role assassin --learned-phase assassinate` 评估终局选人；`--sample-role` 将训练对局的受测席设置为该角色，开发及正式席位仍由冻结的全座位计划决定。宝可梦扩展可用 `--expansion-work balanced` 运行按局面工作量分配假设数的离线试验。UNO 的 `--decision-context` 复用现行出牌特征并保持 B 组搜索预算。
+
+现代艺术的 `--art-node offer|price` 可把增量改选限于选画及双重拍卖补牌，或拍卖阶段的定价、竞价和买入。每场记录分阶段改选次数，开发与正式对照继续打完整四轮。
+
+现代艺术也可指定 `--art-node fixed|sealed` 单独训练固定价或密封竞价。使用 `--art-demand --decision-context` 时，估计输入包括公开持牌张数、画家供应量和己方可见的出价；按可能持牌与估价差异计算无人接受价格时的风险。
+
+太阳神的 `--decision-context` 依据公开盘面和剩余竞价顺序估计各候选的中标机会与价值，训练与运行入口共用[竞价预测与推理](../../games/ra/bot/rl-model.ts)。阿瓦隆的 `--vote-likelihood` 从刺客可见的历史投票与提名估计各个可能的梅林目标。`--assassin-fit` 可将刺客与冻结梅林策略组合后以 `--evaluation-precision i8` 独立复验，未涉及的角色继续逐场核对原动作。
+
+冻结候选复验可用 `--candidate-run` 事先指定训练种子序号。其余训练种子仍可作为未见同伴对照，指定种子写入正式计划的来源记录。
+
+宝可梦原版使用 `--decision-context` 时复用初步策略的六格场面估值。输入包含合法记忆中的牌位、牌值配对、收局风险和候选对各席分差的影响；训练与独立比较使用完整三胜结果。
+
+现代艺术 `--art-node seller` 仅对本席担任拍卖师时的拍卖选择学习。UNO 的 `--tuned --paired-leaves` 在原有 B 搜索中保留同一批未知牌假设的候选评分，估计相对参考动作的配对方差与方向一致性。运行时的抽样量和规则步数门槛沿用原方案。
+
+拉密 `--rack-frontier` 在原策略搜索结束后从完整合法布局生成追加候选，记录剩余牌架的配合潜力。每次最多 512 次局部尝试、12 次整桌证明、5 次布局展开。模型训练与评估使用相同候选生成器，并通过原提交校验。
+
 ## UNO 校准与配对试点
 
 下面的入口使用合成种子和真实规则，输出 JSON 报告到标准输出，进度写入标准错误。保留报告时由调用者明确选择项目维护路径。正式报告的 `pilot` 记录四人、开启补牌传递、500 毫秒抓漏延迟以及游戏、规则、状态和策略版本。已有报告缺少该字段或配置不一致时，仅可用于开发对照。
@@ -80,8 +135,10 @@ UNO 可传 `--uno-calibration=<JSON 路径>` 启用离线 B 组，`--uno-samples
 - [size-uno-comparison.ts](bots/size-uno-comparison.ts) 从 `compare-uno.ts --development` 输出的独立完整块估计各对手池的样本方差。用 `--development=<报告>`、`--looks=1|2` 和 `--half-width=0.02` 计算正态近似所需块数，再向上取整以满足各池配额。两次查看按首批的一半预留备用块。将输出中的 `developmentSeeds` 登记到正式计划，所有正式种子另选。耗时预算及最终配额在正式首批前冻结。
 - [compare-uno.ts](bots/compare-uno.ts) 接受 `--plan=<JSON>`、`--calibration=<B 报告>` 和 `--correction=<C 候选>`。计划为 `version: 1`，声明 `looks: 1|2`、`bootstrapSeed`、`maxSteps` 和 `seeds`。后者分别登记 `starter`、`mixed`、`strong` 的 `first` 与 `extra` 种子列表。用 `--development` 配合单阶段计划先估计种子块波动，输出单独的开发报告。后续候选可传 `--development-control=<首份完整开发报告>`，复用原 A／B 八场，仅运行同一开局四个座位的 C。须保持 B 报告、源码、运行时和种子方案一致。该选项仅用于开发对照。传 `--checkpoint=<现有目录中的文件>` 在种子块结束时保存。`--jobs=<数量>` 可并行跑同一种子块的各场，默认串行，最多 8 个本地进程并为系统保留处理器资源。失败配额计入执行中的场次，结果按固定座位和 A/B/C 顺序落盘。续跑可调整并发数。可设 `--steps-per-run=<完整块数>` 暂停并输出 `uno-abc-progress`，继续用同一计划和同一阶段的断点。扩样另用断点，附上第一阶段的 `--previous=<报告>`。工具复核源码、Node 版本、B/C 报告摘要、配额和首批扩样判定。累计 10 个异常即停并保留原记录。进度或配额未齐的报告不能登记模型。整场胜率门槛与生产、关键局面和真人体验验收分别认定。
 - [watch-uno-training.ts](bots/watch-uno-training.ts) 在已准备的 Windows 本机训练环境中独立启动。用 `--data-dir` 指向当前应用数据，提供 `--job`、通过测量门槛的 `--calibration`、独立的 `--train-seeds` 和 `--tune-seeds`。可选 `--include-recorded` 在首次空闲时封存当时的 UNO 样本。打开主机的空闲训练开关后开始分片。开始游玩、关闭开关或服务退出时撤销许可，未完成的单元可重跑，已保存种子和拟合断点保留。用同一任务参数恢复。产出 `learning/jobs/<job>/candidate.json` 后仍按独立验收流程处理。
-- [verify-uno-worker.ts](bots/verify-uno-worker.ts) 接受同一批 `--calibration`、`--correction`、`--comparison`，以及 `--preinstalled-dir`、`--application-manifest=<冻结 full manifest>`、`--worker=<对应的 bot-worker.cjs>`、`--verification-dir=<现有空目录>`。核对冻结文件摘要后，从签名载荷读取同一发行，用真实 Worker 对比六个固定局面的 B／C 耗时与动作，在隔离 SQLite 验证保存失败、取消、回退、正常重开和模型损坏修复。成功时将 `uno-model-worker-acceptance` 报告写到标准输出，包含文件、载荷映射和 B、C、配对报告的 SHA-256，供登记入口复核。固定局面报告与完整对局胜率、真人体验及实际安装体积分别验收。
-- [promote-uno-model.ts](bots/promote-uno-model.ts) 将通过各阶段验收的 C 模型登记到本机。传入 `--data-dir`、`--preinstalled-dir=<目标完整程序的 preinstalled-games 目录>`、`--verification-dir=<现有空目录>`、`--calibration`、`--correction`、`--comparison` 和 `--runtime-proof`。空目录须与正式数据及载荷目录分离，签名校验与加载在此进行。登记前复核独立配对门槛，确认真实 Worker、关键局面和回退／重启报告的试点配置、发行标识及 `preinstalledMappingSha256` 一致。`--data-dir=<数据目录> --deactivate=<模型SHA-256>` 仅取消新局可用性；已有对局继续绑定原模型。
+- [verify-uno-worker.ts](bots/verify-uno-worker.ts) 接受同一批 `--calibration`、`--correction`、`--comparison`，以及 `--candidate=<完整候选记录>`、`--installation-proof=<正式安装证明>` 和 `--verification-dir=<现有空目录>`。先复核配对晋级结果及发行内 B 的原始校准摘要，再从同一已验安装取签名策略与 Worker。六个固定局面核对内置 B 与冻结 B 的动作、记忆及随机状态，另验证 C 的合法动作、耗时和隔离 SQLite 保存恢复。成功时将 `uno-model-worker-acceptance` 报告写到标准输出，绑定原 EXE、正式安装证明、签名发行和输入报告的 SHA-256。
+- [promote-uno-model.ts](bots/promote-uno-model.ts) 使用同一 `--candidate`、`--installation-proof`、`--verification-dir`、`--calibration`、`--correction` 和 `--comparison`，另传入 `--runtime-proof=<Worker验收报告>` 和 `--data-dir=<独立的本机数据目录>`。登记前重验晋级结果、原 EXE 的实际大小与安装证明，并比对报告绑定的发行、Worker 和内置 B 复验。`--data-dir=<数据目录> --deactivate=<模型SHA-256>` 取消新局对 C 的绑定；四人主配置的新局绝悟使用发行内的 B，已有对局继续绑定原模型。
+- [promote-qualified-bot-model.ts](bots/promote-qualified-bot-model.ts) 核对签名策略要求固定摘要的绝悟模型。`--candidate` 与 `--installation-proof` 使用生成运行报告时的同一完整候选和正式安装证明。另传入 `--preinstalled-dir`、`--verification-dir`、`--model`、`--calibration`、`--comparison` 和 `--runtime-proof`。入口复核原 EXE 的实际字节和 50,000,000 字节门槛，然后核对运行报告绑定的 EXE、安装证明、签名发行、Worker、配置和已审模型摘要。默认核对，显式指定与安装目录及验证目录分离的 `--data-dir` 才登记。成功输出包含原 EXE 的大小和离上限剩余的字节数。
+- [verify-qualified-bot-runtime.mjs](bots/verify-qualified-bot-runtime.mjs) 生成上述 `qualified-bot-signed-runtime` 报告。以 `node --import tsx` 运行，传入 `--candidate`、`--installation-proof`、`--verification-dir`、`--game`、`--seats`、`--model`、`--calibration`、`--comparison` 和 `--out`，配置变体或规则时另传 `--variant` 或 `--setup`。入口复核原安装器及封存的安装运行目录，再从对应签名发行加载模块，在空的隔离目录中用真实 Worker 完成新局绑定、动作保存、回退、停用、SQLite 读档和重放。仅在全项通过后创建指定报告。安装器、已封存运行目录与正式配置保持只读。
 
 ## UNO 真人试跑的存档核对
 

@@ -12,7 +12,8 @@ import {
   type CommandReply,
   type RoomView,
 } from '@tablemax/protocol';
-import { rules, bot } from '../../../games/modern-art';
+import { rules } from '../../../games/modern-art/rules';
+import { bot } from '../../../games/modern-art/bot';
 import type { ModernArtView } from '../../../games/modern-art/ui/view';
 import { pressureOffer } from '../../../games/modern-art/bot/test-fixtures';
 import { createService } from './service';
@@ -301,7 +302,7 @@ it('runs the Modern Art Mischief counterbid in the real Worker and replays it af
     const seat = room.view().seats[2]!.id;
     const task = room.botTask(seat)!;
     expect(task.data).toMatchObject({
-      version: '1.1.0',
+      version: '1.2.0',
       difficulty: 'mischief',
     });
     expect(room.view().game?.botDifficulties).toContain('mischief');

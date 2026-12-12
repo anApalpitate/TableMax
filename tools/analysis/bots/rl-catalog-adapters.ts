@@ -1,0 +1,233 @@
+import type {
+  BotStrategy,
+  GameRules,
+  JsonValue,
+} from '../../../packages/game-sdk/src/index';
+import { artEncode } from '../../../games/modern-art/bot/seller-model';
+import { bot as artBot } from '../../../games/modern-art/bot';
+import { rules as artRules } from '../../../games/modern-art/rules';
+import type { ModernArtView } from '../../../games/modern-art/ui/view';
+import { bot as manilaBot } from '../../../games/manila/bot';
+import { rules as manilaRules } from '../../../games/manila/rules';
+import {
+  manilaEncode,
+  manilaLearningChoices,
+} from '../../../games/manila/bot/rl-model';
+import { boundedAmountChoices } from '../../../packages/game-sdk/src/actor-scores';
+import { bot as raBot } from '../../../games/ra/bot';
+import { rules as raRules } from '../../../games/ra/rules';
+import { raEncode, raLearningChoices } from '../../../games/ra/bot/rl-model';
+import { botsByVariant as pokemonBots } from '../../../games/pokemon-encounters/bot';
+import {
+  rulesByVariant as pokemonRules,
+  type Action as OriginalAction,
+} from '../../../games/pokemon-encounters/rules';
+import type { PokemonView } from '../../../games/pokemon-encounters/rules/project';
+import type { Action as ExpansionAction } from '../../../games/pokemon-encounters/expansion/state';
+import type { View as ExpansionView } from '../../../games/pokemon-encounters/expansion/project';
+import { createFixedWorkExpansionBot } from '../../../games/pokemon-encounters/expansion/bot/evaluation';
+import anchors from './rl-catalog-anchors.json';
+
+type Input = Parameters<BotStrategy['decide']>[0];
+export type RlPilot = {
+  rules: GameRules;
+  bot: BotStrategy;
+  seats: number;
+  setup?: JsonValue | undefined;
+  encode(input: Input): {
+    observation: number[];
+    features: number[][];
+    role: string;
+    faction: string;
+  };
+  shortlist?(input: Input, teacher: JsonValue): readonly JsonValue[];
+  winnerField?: 'winner' | 'matchWinners';
+};
+
+const hot = (values: readonly string[], key: unknown) =>
+  values.map((value) => Number(value === key));
+const scale = (value: number, limit: number) =>
+  Math.max(-1, Math.min(1, value / limit));
+const individual = { role: 'individual', faction: 'individual' };
+
+function anchored(
+  bot: BotStrategy,
+  serialized: unknown,
+  key: string,
+): BotStrategy {
+  const weights = bot.model!.validate(serialized);
+  return {
+    ...bot,
+    version: bot.version + '/' + key,
+    decide(input) {
+      return bot.decide(
+        input.difficulty === 'juewu' ? { ...input, model: weights } : input,
+      );
+    },
+  };
+}
+
+// Both variants preserve the distinction between known card values and empty
+// information. Only the expansion contributes its reserved-card and research inputs.
+function pokemonEncode(input: Input, expansion: boolean) {
+  const v = input.view as PokemonView | ExpansionView;
+  const seat = input.decision.seatId,
+    own = v.boards[seat]!;
+  const cards = (board: typeof own) =>
+    board.flatMap((slot) => (slot.card ? [slot.card] : []));
+  const expanded = expansion ? (v as ExpansionView) : undefined;
+  const observation = [
+    scale(v.roundNumber, 8),
+    scale(v.deckCount, 144),
+    scale(v.discardCount, 144),
+    scale(v.winsBySeat[seat]!, 3),
+    scale(
+      Math.max(
+        ...v.seatOrder
+          .filter((id) => id !== seat)
+          .map((id) => v.winsBySeat[id]!),
+      ),
+      3,
+    ),
+    own.filter((slot) => slot.faceUp).length / Math.max(1, own.length),
+    scale(
+      cards(own).reduce((sum, c) => sum + (c.value ?? 0), 0),
+      60,
+    ),
+    scale(v.held?.value ?? 0, 16),
+    Number(!!v.held?.ability),
+    scale(v.discardTop?.value ?? 0, 16),
+    scale(expanded?.activeResearch.length ?? 0, 2),
+    ...hot(
+      [
+        'draw',
+        'held',
+        'initial-flip',
+        'research-vote',
+        'charizard-view',
+        'mewtwo-choice',
+      ],
+      v.phase,
+    ),
+  ];
+  const features = (
+    input.actions as readonly (OriginalAction | ExpansionAction)[]
+  ).map((a) => {
+    const target = 'seat' in a ? a.seat : seat;
+    const indexes = 'slot' in a ? [a.slot] : 'a' in a ? [a.a, a.b] : [];
+    const targetCards = indexes.map((i) => v.boards[target]?.[i]?.card ?? null);
+    const fromDiscard = a.type === 'draw' && a.source === 'discard';
+    const picked =
+      fromDiscard && 'discardIndex' in a
+        ? expanded?.discardOptions[a.discardIndex]
+        : v.discardTop;
+    const task =
+      a.type === 'vote-research'
+        ? expanded?.researchCandidates.find(
+            (candidate) => candidate.id === a.taskId,
+          )
+        : undefined;
+    return [
+      ...hot(
+        [
+          'initial-flip',
+          'replace',
+          'peek',
+          'mew-target',
+          'draw',
+          'draw-buffer',
+          'store-buffer',
+          'swap',
+          'reposition',
+          'mewtwo-target',
+          'mewtwo-exchange',
+          'ninja-target',
+          'row-target',
+          'pass-direction',
+          'discard-held',
+          'decline-ability',
+          'close-peek',
+          'activate-arceus',
+          'extra-draw',
+          'vote-research',
+        ],
+        a.type,
+      ),
+      Number(fromDiscard),
+      fromDiscard ? scale(picked?.value ?? 0, 16) : 0,
+      Number(target === seat),
+      scale(v.winsBySeat[target] ?? 0, 3),
+      ...Array.from({ length: 2 }, (_, i) => [
+        Number(!!targetCards[i]),
+        scale(targetCards[i]?.value ?? 0, 16),
+        Number(!!targetCards[i]?.ability),
+        (indexes[i] ?? -1) / 8,
+      ]).flat(),
+      Number(a.type === 'ninja-target' && a.swap),
+      Number(a.type === 'pass-direction' && a.direction === 'clockwise'),
+      ...(expansion
+        ? [
+            task ? (expanded!.researchCandidates.indexOf(task) + 1) / 8 : 0,
+            scale(task?.reward ?? 0, 24),
+            scale(task?.failurePenalty ?? 0, 24),
+          ]
+        : []),
+    ];
+  });
+  return { observation, features, ...individual };
+}
+
+export const catalogRlPilots = {
+  'pokemon-original': {
+    rules: pokemonRules.original,
+    bot: pokemonBots.original,
+    seats: 4,
+    encode: (input: Input) => pokemonEncode(input, false),
+    winnerField: 'matchWinners',
+  },
+  'pokemon-expansion': {
+    rules: pokemonRules.expansion,
+    bot: createFixedWorkExpansionBot(),
+    seats: 4,
+    encode: (input: Input) => pokemonEncode(input, true),
+    winnerField: 'matchWinners',
+  },
+  'modern-art': {
+    rules: artRules,
+    bot: anchored(artBot, anchors.modernArt, 'accepted-once'),
+    seats: 4,
+    encode: artEncode,
+    shortlist(input: Input, teacher: JsonValue) {
+      const v = input.view as ModernArtView;
+      const a = v.auction;
+      const floor =
+        a?.kind === 'sealed' || a?.kind === 'fixed'
+          ? 0
+          : (a?.currentBid ?? 0) + 1;
+      const cash = v.self!.cash;
+      return boundedAmountChoices(
+        input.actions,
+        teacher,
+        cash,
+        floor,
+        Math.min(cash, floor + 40),
+      );
+    },
+  },
+  ra: {
+    rules: raRules,
+    bot: anchored(raBot, anchors.ra, 'accepted-disk'),
+    seats: 4,
+    setup: { publicScoring: false },
+    encode: raEncode,
+    winnerField: 'winner',
+    shortlist: raLearningChoices,
+  },
+  manila: {
+    rules: manilaRules,
+    bot: manilaBot,
+    seats: 4,
+    encode: (input) => ({ ...manilaEncode(input), ...individual }),
+    shortlist: manilaLearningChoices,
+  },
+} satisfies Record<string, RlPilot>;

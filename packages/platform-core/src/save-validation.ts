@@ -2,6 +2,7 @@ import type { GameRules, BotStrategy } from '@tablemax/game-sdk';
 import {
   AVATAR_PRESETS,
   AvatarIdSchema,
+  BotDifficultySchema,
   CountdownSecondsSchema,
   DEFAULT_COUNTDOWN_SECONDS,
 } from '@tablemax/protocol';
@@ -12,6 +13,8 @@ import { isSealedCredential } from './session-receipts';
 import { isDeepStrictEqual } from 'node:util';
 import { pendingActionTimings } from './action-timing';
 import { validateAutomaticClock } from './automatic-timing';
+import { botDifficultiesForMatch } from './bot-difficulty';
+import { requiredBotModelDigest } from './bot-model';
 export function validateSave(
   input: unknown,
   rules: GameRules | null,
@@ -174,9 +177,14 @@ export function validateSave(
       continue;
     }
     if (seat.botDifficulty === undefined) seat.botDifficulty = 'default';
+    const scopedLobby = d.status === 'lobby' && strategy?.supportsDifficulty;
     requireThat(
       strategy &&
-        (strategy.difficulties ?? ['default']).includes(seat.botDifficulty),
+        (scopedLobby
+          ? BotDifficultySchema.safeParse(seat.botDifficulty).success
+          : (strategy.difficulties ?? ['default']).includes(
+              seat.botDifficulty,
+            )),
       'incompatible-strategy',
     );
   }
@@ -237,6 +245,11 @@ export function validateSave(
       snap.state,
       d.seats.map((s) => s.id),
     );
+    const levels = botDifficultiesForMatch(
+      strategy,
+      d.seats.length,
+      d.gameSetup ?? rules.setup?.defaults,
+    );
     for (const seat of d.seats.filter((s) => s.controller === 'bot')) {
       const b = snap.bots[seat.id];
       requireThat(
@@ -245,8 +258,7 @@ export function validateSave(
       );
       if (b.difficulty === undefined) b.difficulty = 'default';
       requireThat(
-        (strategy.difficulties ?? ['default']).includes(b.difficulty) &&
-          b.difficulty === seat.botDifficulty,
+        levels.includes(b.difficulty) && b.difficulty === seat.botDifficulty,
         'incompatible-strategy',
       );
       requireThat(
@@ -262,6 +274,8 @@ export function validateSave(
           'incompatible-bot-model',
         );
       }
+      if (requiredBotModelDigest(strategy, b.difficulty))
+        requireThat(b.modelRef !== undefined, 'missing-bot-model');
       requireThat(
         b.modelRef === d.snapshot?.bots[seat.id]?.modelRef,
         'incompatible-bot-model',

@@ -22,6 +22,7 @@ const work = await mkdtemp(join(taskRoot, 'fixture-'));
 const report = { checks: [], screenshots: [], errors: [] };
 const fullCatalog = process.argv.includes('--catalog');
 const playables = [];
+const scopedOriginalLevels = ['default', 'juewu'];
 if (fullCatalog) {
   const { createGameRegistry } = await tsImport(
     '../../../apps/server/src/game-registry.ts',
@@ -67,7 +68,17 @@ if (fullCatalog) {
         });
       };
       try {
-        for (let index = 0; index < rules.manifest.players.min; index++) {
+        const scoped = !!bot.supportsDifficulty;
+        const count = scoped
+          ? entry.id === 'avalon'
+            ? 7
+            : 4
+          : rules.manifest.players.min;
+        let beforeSupportedCount;
+        let outsideSupportedCount;
+        for (let index = 0; index < count; index++) {
+          if (scoped && index === count - 1)
+            beforeSupportedCount = room.view(room.hostToken);
           assert.equal(
             (
               await send({
@@ -82,6 +93,13 @@ if (fullCatalog) {
         const first = room.view(room.hostToken).seats[0];
         const original =
           entry.id === 'pokemon-encounters' && variantId === 'original';
+        const saved = original
+          ? scoped
+            ? scopedOriginalLevels.at(-1)
+            : 'juewu'
+          : scoped
+            ? 'doubao'
+            : 'mischief';
         const choose = (difficulty) =>
           send({ type: 'set-bot-difficulty', seatId: first.id, difficulty });
         if (original) {
@@ -89,9 +107,45 @@ if (fullCatalog) {
           assert.equal(denied.ok, false);
           assert.equal(denied.reason, 'unsupported-bot-difficulty');
         }
-        const saved = original ? 'juewu' : 'mischief';
+        if (scoped) {
+          const hidden = original
+            ? ['doubao', 'juewu'].filter(
+                (level) => !scopedOriginalLevels.includes(level),
+              )
+            : ['juewu'];
+          for (const level of hidden)
+            assert.deepEqual(await choose(level), {
+              ok: false,
+              reason: 'unsupported-bot-difficulty',
+            });
+        }
         assert.equal((await choose(saved)).ok, true);
         const lobby = room.view(room.hostToken);
+        if (
+          scoped &&
+          saved !== 'default' &&
+          count < rules.manifest.players.max
+        ) {
+          assert.equal(
+            (await send({ type: 'add-bot', name: '暂加一席' })).ok,
+            true,
+          );
+          outsideSupportedCount = room.view(room.hostToken);
+          const denied = await send({ type: 'start' });
+          assert.deepEqual(denied, {
+            ok: false,
+            reason: 'unsupported-bot-difficulty',
+          });
+          assert.equal(
+            (
+              await send({
+                type: 'remove-seat',
+                seatId: outsideSupportedCount.seats[count].id,
+              })
+            ).ok,
+            true,
+          );
+        }
         assert.equal((await send({ type: 'start' })).ok, true);
         assert.equal(repository.load().seats[0].botDifficulty, saved);
         const hostToken = room.hostToken;
@@ -113,10 +167,16 @@ if (fullCatalog) {
           name: lobby.game.name,
           capacity: lobby.game.max,
           strategy: bot.version,
+          scoped,
+          saved,
           levels: lobby.game.botDifficulties,
+          addLevels:
+            lobby.game.addBotDifficulties ?? lobby.game.botDifficulties,
           lobbySeats: lobby.seats,
           restoredSeats: restored.seats,
           seatId: first.id,
+          beforeSupportedCount,
+          outsideSupportedCount,
         });
       } finally {
         repository.close();
@@ -143,7 +203,7 @@ let options={};
 window.renderBox=(patch={})=>{options={...options,...patch};const o=options;
 const seats=o.sourceSeats??Array.from({length:o.joining?0:(o.count??3)},(_,i)=>({id:'seat-'+i,name:o.long?(i%2?'Abcdefghijklmnop':'大家一起开心玩耍'):i===0?'小明':'朋友'+i,avatarId:AVATAR_PRESETS[i%AVATAR_PRESETS.length].id,ready:i===0?!!o.ready:true,online:i!==1,controller:i===2?'bot':'human',botDifficulty:i===2?(o.botSeatStyle??'default'):null}));
 const role=o.role??'player';
-const view={id:'fixture',name:'聚会牌桌',status:o.status??'lobby',joinOpen:!o.closed,playMode:'play',...(o.botLearning?{botLearning:o.botLearning}:{}),self:{role,seatId:role==='player'?(seats[0]?.id??null):null},seats,ownerSeatId:o.owner?'seat-0':null,paused:!!o.paused,lifecycleActions:o.status==='playing'?[{type:'next'}]:[],botError:null,gameView:o.status==='playing'||o.status==='ended'?{}:null,capabilities:{manage:false,manageSeats:false},game:{id:o.game??'uno',name:o.gameName??'UNO',variantId:o.variantId,min:2,max:o.capacity??6,...(o.botLevels?{botDifficulties:o.botLevels}:{})}};
+const view={id:'fixture',name:'聚会牌桌',status:o.status??'lobby',joinOpen:!o.closed,playMode:'play',...(o.botLearning?{botLearning:o.botLearning}:{}),self:{role,seatId:role==='player'?(seats[0]?.id??null):null},seats,ownerSeatId:o.owner?'seat-0':null,paused:!!o.paused,lifecycleActions:o.status==='playing'?[{type:'next'}]:[],botError:null,gameView:o.status==='playing'||o.status==='ended'?{}:null,capabilities:{manage:false,manageSeats:false},game:{id:o.game??'uno',name:o.gameName??'UNO',variantId:o.variantId,min:2,max:o.capacity??6,...(o.botLevels?{botDifficulties:o.botLevels}:{}),...(o.addBotLevels?{addBotDifficulties:o.addBotLevels}:{})}};
 const session={role,view,self:role!=='player'||o.joining?null:seats[0],isHost:role==='host',canControl:role==='host'||!!o.owner,canManageSeats:role==='host'||!!o.owner,locked:!!o.closed,busy:!!o.busy,connected:o.connected!==false,credential:o.joining?null:'fixture',name:'小明',message:o.message??'',messageKind:o.kind??'saved',errorId:'',admissionPending:!!o.pending,awaitingConfirmation:!!o.awaiting,admissionAvatarId:null,admissionAvatarImage:null,addresses:[],adapters:[],address:'',port:38473,networkMessage:'',externalJoinUrl:null,setAddress(){},refreshNetwork(){},async saveExternalJoinUrl(){return true},setName(){},join(){window.commands.push({type:'join'})},retry(){window.commands.push({type:'retry'})},retryAdmission(){window.commands.push({type:'retryAdmission'})},setPlayerCredential(){},command(c){window.commands.push(c)}};
 flushSync(()=>root.render(<BoxScreen session={session}/>));};window.renderBox();
 `,
@@ -230,28 +290,102 @@ try {
     for (const game of playables) {
       const original =
         game.id === 'pokemon-encounters' && game.variantId === 'original';
-      const levels = [
-        'default',
-        'doubao',
-        'juewu',
-        ...(original ? [] : ['mischief']),
-      ];
+      const hasMischief = !original && game.id !== 'power-grid';
+      const levels =
+        original && game.scoped
+          ? scopedOriginalLevels
+          : [
+              'default',
+              'doubao',
+              ...(game.scoped ? [] : ['juewu']),
+              ...(hasMischief ? ['mischief'] : []),
+            ];
+      const outsideSupportedLevels = levels.filter(
+        (value) => value !== (original ? 'juewu' : 'doubao'),
+      );
       assert.deepEqual(game.levels, levels);
-      const saved = original ? 'juewu' : 'mischief';
+      const { saved } = game;
       const fixture = {
         game: game.id,
         gameName: game.name,
         variantId: game.variantId ?? null,
         capacity: game.capacity,
         botLevels: game.levels,
+        addBotLevels: game.scoped ? game.addLevels : null,
         sourceSeats: game.lobbySeats,
       };
+      if (game.scoped) {
+        const next = game.beforeSupportedCount;
+        assert.deepEqual(
+          next.game.botDifficulties,
+          game.id === 'avalon' || game.id === 'rummikub'
+            ? levels
+            : outsideSupportedLevels,
+        );
+        assert.deepEqual(next.game.addBotDifficulties, levels);
+        await render({
+          ...fixture,
+          role: 'host',
+          status: 'lobby',
+          sourceSeats: next.seats,
+          botLevels: next.game.botDifficulties,
+          addBotLevels: next.game.addBotDifficulties,
+        });
+        assert.deepEqual(
+          await styleSelect.locator('option').evaluateAll(toValues),
+          levels,
+        );
+        await styleSelect.selectOption(saved);
+        await page.getByRole('button', { name: '添加人机' }).click();
+        assert.equal(
+          (await page.evaluate(() => window.commands.at(-1))).difficulty,
+          saved,
+        );
+        const invalid = game.outsideSupportedCount;
+        if (invalid) {
+          await render({
+            ...fixture,
+            role: 'host',
+            status: 'lobby',
+            sourceSeats: invalid.seats,
+            botLevels: invalid.game.botDifficulties,
+            addBotLevels: invalid.game.addBotDifficulties,
+          });
+          assert.equal(
+            await page
+              .getByRole('button', { name: '人机等级不适用' })
+              .isDisabled(),
+            true,
+          );
+          await page
+            .getByRole('button', { name: '座位设置', exact: true })
+            .click();
+          const draft = page.getByRole('dialog', {
+            name: '座位设置',
+            exact: true,
+          });
+          const savedLevel = draft.locator('select.seat-difficulty').first();
+          assert.equal(await savedLevel.inputValue(), saved);
+          assert.equal(
+            await savedLevel.locator(`option[value="${saved}"]`).isDisabled(),
+            true,
+          );
+          await savedLevel.selectOption('default');
+          assert.equal(
+            (await page.evaluate(() => window.commands.at(-1))).difficulty,
+            'default',
+          );
+          await page.keyboard.press('Escape');
+          await draft.waitFor({ state: 'hidden' });
+        }
+      }
       await render({ ...fixture, role: 'host', status: 'lobby' });
       assert.deepEqual(
         await styleSelect.locator('option').evaluateAll(toValues),
-        levels,
+        game.scoped ? outsideSupportedLevels : levels,
       );
-      if (original) assert.equal(await styleSelect.inputValue(), 'default');
+      if (original || game.scoped)
+        assert.equal(await styleSelect.inputValue(), 'default');
       else await styleSelect.selectOption('mischief');
 
       await page
@@ -264,17 +398,50 @@ try {
       await information
         .getByRole('heading', { name: '默认', exact: true })
         .waitFor();
+      const labels = {
+        default: '默认',
+        doubao: '豆包',
+        juewu: '绝悟',
+        mischief: '捣蛋王',
+      };
+      assert.deepEqual(
+        (
+          await information
+            .locator('.bot-information__level h3')
+            .allTextContents()
+        ).sort(),
+        [...new Set([...levels, ...(game.scoped ? game.addLevels : [])])]
+          .map((level) => labels[level])
+          .sort(),
+      );
+      if (game.id === 'pokemon-encounters') {
+        const expansion = game.variantId === 'expansion';
+        const originalLead =
+          '比较取牌、换入、弃掉与配对，结合局势决定是否收局。';
+        const expansionLead = '按九宫格的当前牌面选择取牌、换牌或重排。';
+        await information
+          .getByText(expansion ? expansionLead : originalLead, { exact: true })
+          .waitFor();
+        assert.equal(
+          await information
+            .getByText(expansion ? originalLead : expansionLead, {
+              exact: true,
+            })
+            .count(),
+          0,
+        );
+      }
       assert.equal(
         await information
           .getByRole('heading', { name: '捣蛋王', exact: true })
           .count(),
-        original ? 0 : 1,
+        hasMischief ? 1 : 0,
       );
       assert.equal(
         await information
           .getByText('独立对局风格，倾向干扰场上领先的对手。', { exact: true })
           .count(),
-        original ? 0 : 1,
+        hasMischief ? 1 : 0,
       );
       await page.keyboard.press('Escape');
       await information.waitFor({ state: 'hidden' });
@@ -290,12 +457,15 @@ try {
         await difficulty.locator('option').evaluateAll(toValues),
         levels,
       );
-      await difficulty.selectOption('doubao');
-      assert.deepEqual(await page.evaluate(() => window.commands.at(-1)), {
-        type: 'set-bot-difficulty',
-        seatId: game.seatId,
-        difficulty: 'doubao',
-      });
+      const nextLevel = game.scoped ? 'default' : 'doubao';
+      if (nextLevel !== saved) {
+        await difficulty.selectOption(nextLevel);
+        assert.deepEqual(await page.evaluate(() => window.commands.at(-1)), {
+          type: 'set-bot-difficulty',
+          seatId: game.seatId,
+          difficulty: nextLevel,
+        });
+      }
       await render({
         ...fixture,
         status: 'playing',
@@ -329,6 +499,7 @@ try {
     variantId: null,
     status: 'lobby',
     botLevels: null,
+    addBotLevels: null,
     botSeatStyle: null,
     sourceSeats: null,
   });
