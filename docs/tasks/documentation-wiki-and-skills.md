@@ -4,7 +4,7 @@
 
 - 目标：用后续5个可比实际任务观察准确度、读取量、工具往返与维护成本。
 - 启动基线：2026-10-18公开版本1.0.7，仅说明原任务起点；当前交付引用[当前验收](../reference/acceptance.md#当前源码与本地交付)。本任务只改文档及相关工具，不导出、安装、推广或发布新EXE。
-- 所属范围：现行方法见[维护规则](../reference/maintenance.md)，接口见[维护工具](../../tools/maintenance/README.md#定向markdown读取与迁移审计)，两个项目技能归仓库.agents/skills。
+- 所属范围：现行方法见[维护规则](../reference/maintenance.md)，接口见[维护工具](../../tools/maintenance/README.md#定向markdown读取与迁移审计)，本试点涉及[文档维护](../../.agents/skills/tablemax-doc-maintenance/SKILL.md)与[范围验证](../../.agents/skills/tablemax-scoped-validation/SKILL.md)两项技能。
 - 有效证据：实施、原计划和失败记录见[实施归档](../archive/documentation-optimization-2026-10-18.md)；本轮证据在artifacts/maintenance/documentation-optimization/2026-10-18/。
 - 剩余缺口：2026-10-18 的固定夹具没有达到原目标；本轮三题有改善，真实任务累计进度见[实际任务采样](development-efficiency.md#实际任务采样)。
 - 下一步：[实际任务采样](development-efficiency.md#实际任务采样)已接入范围验收和收尾，第 5 个合格样本完成时评估收益并归档。
