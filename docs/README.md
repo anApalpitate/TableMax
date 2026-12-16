@@ -2,6 +2,8 @@
 
 按任务直达正文。需求、源码实现和验收结果分别核对。
 
+[开发路线图](tasks/roadmap.md)列出优先级、当前进度和依赖。[产品品质与平台架构升级联合专项](tasks/product-upgrade.md)安排《现代艺术》和《太阳神》两轮试点，分别验收界面、桌面性能与完整安装包。
+
 ## 开始开发
 
 - **改盒子或游戏 UI**：先查[用户美术偏好](reference/art-preferences.md#agent-使用入口)和[通用视觉](reference/visual-design.md)，再查[盒子视觉](reference/box-visual-design.md)或[游戏索引](games/README.md)。复用边界见[界面复用](reference/ui-composition.md)。
