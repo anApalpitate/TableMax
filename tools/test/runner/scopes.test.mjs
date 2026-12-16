@@ -26,6 +26,34 @@ const item = (script, args = []) => ({
 });
 const plan = (...tests) => ({ version: 1, tests });
 
+test('source auction, restart and package baselines only run in their declared scopes', () => {
+  for (const [script, required] of [
+    [
+      'tools/test/games/modern-art/verify-bidding.mjs',
+      ['game:modern-art', 'shared'],
+    ],
+    [
+      'tools/analysis/desktop-upgrade/measure-tauri-restart.mjs',
+      ['shared', 'tooling'],
+    ],
+    ['tools/analysis/package-upgrade/capacity-report.mjs', ['tooling']],
+    ['tools/analysis/package-upgrade/source-capacity.mjs', ['tooling']],
+    ['tools/analysis/package-upgrade/capacity-report.test.mjs', ['tooling']],
+  ]) {
+    const selected = plan(item(script));
+    assert.doesNotThrow(() => validateBatchScope(selected, required.join(',')));
+    for (const missing of required)
+      assert.throws(
+        () =>
+          validateBatchScope(
+            selected,
+            ['box', ...required.filter((scope) => scope !== missing)].join(','),
+          ),
+        /outside/,
+      );
+  }
+});
+
 test('Pokemon layout mode is isolated without registering the legacy full polish matrix', () => {
   const script =
     'tools/test/games/pokemon-encounters/verify-pokemon-polish.mjs';

@@ -1,0 +1,358 @@
+import assert from 'node:assert/strict';
+import { spawn, execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { once } from 'node:events';
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { cpus, release } from 'node:os';
+import { basename, join, relative, resolve } from 'node:path';
+import { createInterface } from 'node:readline';
+import { setTimeout as delay } from 'node:timers/promises';
+import { parseArgs } from 'node:util';
+import { fileURLToPath } from 'node:url';
+import { assertWorkspaceRoot } from '../../shared/workspace-root.mjs';
+import { localFile } from '../../test/runner/evidence.mjs';
+import { launchDesktop } from '../../test/support/desktop-test.mjs';
+
+assertWorkspaceRoot();
+const root = process.cwd();
+const { values: options } = parseArgs({
+  options: Object.fromEntries(
+    [
+      'task',
+      'series',
+      'host',
+      'runtime',
+      'manifest',
+      'prototype',
+      'node-sha256',
+      'pairs',
+    ].map((name) => [name, { type: 'string' }]),
+  ),
+});
+const { task, series, host } = options;
+assert.match(task, /^[a-zA-Z0-9_-]+$/);
+assert.match(series, /^[a-zA-Z0-9_-]+$/);
+assert.ok(['tauri', 'winforms'].includes(host));
+const pairs = Number(options.pairs ?? 16);
+assert.ok(Number.isInteger(pairs) && pairs > 0 && pairs <= 64);
+for (const key of [
+  'TABLEMAX_TAURI_TEST_CDP_PORT',
+  'WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS',
+  'WEBVIEW2_USER_DATA_FOLDER',
+  'UV_THREADPOOL_SIZE',
+]) {
+  assert.ok(!process.env[key], 'Unset ' + key + ' for isolated measurement');
+}
+
+const work = localFile(root, 'tmp/' + task + '/desktop/' + series);
+const evidence = localFile(root, 'artifacts/maintenance/' + task + '/desktop');
+const source = localFile(root, options.runtime);
+const manifestFile = localFile(root, options.manifest);
+const csharp = fileURLToPath(new URL('./BrowserLifetime.cs', import.meta.url));
+const helper = join(work, 'BrowserLifetime.exe');
+const tauri = host === 'tauri';
+const hostFile = tauri
+  ? localFile(root, options.prototype)
+  : join(source, 'TableMax.exe');
+assert.equal(
+  basename(hostFile),
+  tauri ? 'tablemax-tauri-prototype.exe' : 'TableMax.exe',
+);
+const hash = async (file) =>
+  createHash('sha256')
+    .update(await readFile(file))
+    .digest('hex');
+const repoPath = (file) => relative(root, file).replaceAll('\\', '/');
+const record = async (file) => ({
+  path: repoPath(file),
+  sha256: await hash(file),
+});
+const manifest = JSON.parse(await readFile(manifestFile, 'utf8'));
+const shared = manifest.files.filter(
+  ({ path }) => !['node', 'node.exe'].includes(path),
+);
+for (const name of [
+  'server.cjs',
+  'server.cjs.br',
+  'web/index.html',
+  'preinstalled-games/bootstrap.json',
+]) {
+  assert.ok(
+    shared.some((file) => file.path === name),
+    'Missing ' + name,
+  );
+}
+// Reuse the exact signed archives and shared web/service assembly across hosts.
+// The cross-platform member list omits Windows Node, bound separately here.
+const node = await record(localFile(source, 'node.exe'));
+assert.equal(node.sha256, options['node-sha256']);
+const mapping = localFile(source, 'preinstalled-games/bootstrap.json');
+assert.deepEqual(
+  JSON.parse(await readFile(mapping, 'utf8')).releaseIds,
+  manifest.releaseIds,
+);
+for (const member of shared)
+  assert.equal(
+    await hash(localFile(source, member.path)),
+    member.sha256,
+    member.path,
+  );
+await mkdir(resolve(work, '..'), { recursive: true });
+await mkdir(work);
+await mkdir(evidence, { recursive: true });
+const runtime = join(work, 'runtime');
+await mkdir(runtime);
+const nativeFiles = tauri
+  ? []
+  : [
+      'TableMax.exe',
+      'TableMax.exe.config',
+      'Microsoft.Web.WebView2.Core.dll',
+      'Microsoft.Web.WebView2.WinForms.dll',
+      'WebView2Loader.dll',
+      'WebView2-LICENSE.txt',
+      'WebView2-NOTICE.txt',
+    ];
+for (const name of [
+  ...shared.map((item) => item.path),
+  'node.exe',
+  'package.json',
+  ...nativeFiles,
+]) {
+  const original = localFile(source, name);
+  const copied = localFile(runtime, name);
+  await mkdir(resolve(copied, '..'), { recursive: true });
+  await copyFile(original, copied);
+  assert.equal(await hash(copied), await hash(original), name);
+}
+const csc = join(
+  process.env.SystemRoot,
+  'Microsoft.NET/Framework64/v4.0.30319/csc.exe',
+);
+const env = {
+  ...process.env,
+  TMP: work,
+  TEMP: work,
+  TABLEMAX_AUTO_MAINTENANCE: '0',
+};
+execFileSync(
+  csc,
+  ['/nologo', '/reference:System.Management.dll', '/out:' + helper, csharp],
+  { env, windowsHide: true },
+);
+const report = {
+  source: execFileSync('git', ['rev-parse', 'HEAD'], {
+    encoding: 'utf8',
+    windowsHide: true,
+  }).trim(),
+  invocation: process.argv
+    .slice(1)
+    .map((arg) => (arg === process.argv[1] ? repoPath(arg) : arg)),
+  runner: await record(fileURLToPath(import.meta.url)),
+  probe: await record(csharp),
+  probeExe: await record(helper),
+  host: await record(hostFile),
+  node,
+  metadata: await record(join(source, 'package.json')),
+  service: await record(join(source, 'server.cjs.br')),
+  mapping: await record(mapping),
+  sharedManifest: await record(manifestFile),
+  sharedFileCount: shared.length,
+  gameBuild: manifest.sourceRelease.buildVersion,
+  compilerSha256: await hash(csc),
+  cpu: cpus()[0].model,
+  windows: release(),
+  nodeRunner: process.version,
+  shell: host,
+  startedUtc: new Date().toISOString(),
+  pairs,
+  method:
+    'Alternate 100/5000ms minimum dwell after online, exit + 500ms gap, same-profile restart. Hidden, muted, loopback. Online marker only (Tauri title / WinForms CDP); exit deltas from retained process handle timestamps.',
+  trials: [],
+  result: 'incomplete',
+};
+const now = () => Math.round(performance.now());
+async function until(predicate, reason) {
+  const end = now() + 35000;
+  while (!predicate()) {
+    assert.ok(now() < end, reason);
+    await delay(5);
+  }
+}
+
+async function run(profile, dwell, previous) {
+  const sample = {
+    start: now(),
+    previousBrowserLive:
+      previous?.sample.browserExitRelativeToHostMs == null && !!previous,
+  };
+  let child, native, page, observer;
+  const launchedAt = sample.start;
+  try {
+    if (tauri) {
+      child = spawn(
+        hostFile,
+        ['--runtime', runtime, '--data-dir', profile, '--hidden'],
+        { env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] },
+      );
+      child.stderr.resume();
+      createInterface({ input: child.stdout }).on('line', (line) => {
+        const ready = /^service-ready-ms=(\d+) port=(\d+)$/.exec(line);
+        const elapsed = /^([a-z0-9-]+)-ms=(\d+)$/.exec(line);
+        if (ready) {
+          sample.serviceMs = Number(ready[1]);
+          sample.port = Number(ready[2]);
+        }
+        if (elapsed) sample[elapsed[1] + 'Ms'] = Number(elapsed[2]);
+        if (line === 'service-stopped=drained') sample.drainedAt = now();
+        if (line.startsWith('management-online-ms=')) sample.onlineAt = now();
+      });
+      await until(
+        () => sample.onlineAt || child.exitCode !== null,
+        'Tauri readiness timeout',
+      );
+      assert.ok(sample.onlineAt, 'Tauri exited before readiness');
+    } else {
+      native = await launchDesktop({
+        executablePath: join(runtime, 'TableMax.exe'),
+        env: {
+          ...env,
+          TABLEMAX_HOST: '127.0.0.1',
+          TABLEMAX_PORT: '0',
+          TABLEMAX_BOX_DIRECTORY: profile,
+          TABLEMAX_DATA_DIR: profile,
+        },
+      });
+      child = native.process();
+      page = await native.firstWindow();
+      await page.locator('.connection.online').waitFor();
+      sample.onlineAt = now();
+      sample.port = Number(new URL(page.url()).port);
+      const [state] = await native.request('windows');
+      assert.equal(state.visible, false);
+      assert.equal(state.rendered, true);
+      assert.equal(state.audioMuted, true);
+    }
+    sample.hostPid = child.pid;
+    sample.onlineMs = sample.onlineAt - launchedAt;
+    const hostExit = once(child, 'exit').then(([code]) => {
+      sample.exitCode = code;
+      sample.exitAt = now();
+    });
+    observer = spawn(helper, [String(child.pid), String(sample.port)], {
+      env,
+      windowsHide: true,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    observer.stderr.resume();
+    const observed = once(observer, 'close');
+    createInterface({ input: observer.stdout }).on('line', (line) => {
+      const ready = /^ready (\d+) (\d+) ([\d.]+)$/.exec(line);
+      if (ready) {
+        sample.browserPid = Number(ready[1]);
+        sample.dpi = Number(ready[2]);
+        sample.webView2 = ready[3];
+      }
+      const offset = /^exitTicks (-?\d+)$/.exec(line);
+      if (offset)
+        sample.browserExitRelativeToHostMs = Number(offset[1]) / 10000;
+    });
+    await until(
+      () => sample.browserPid || observer.exitCode !== null,
+      'Could not observe browser',
+    );
+    assert.ok(
+      sample.browserPid,
+      'Browser probe failed, code ' + observer.exitCode,
+    );
+    await delay(Math.max(0, sample.onlineAt + dwell - now()));
+    sample.closeAt = now();
+    if (tauri) observer.stdin.end('close\n');
+    else await page.close();
+    await until(() => sample.exitAt, 'Host exit timeout');
+    await hostExit;
+    assert.equal(sample.exitCode, 0);
+    if (tauri) assert.ok(sample.drainedAt, 'Missing Tauri drain marker');
+    else {
+      await native.close();
+      const log = await readFile(join(profile, 'logs/desktop.log'), 'utf8');
+      assert.equal(
+        log.split('Service shutdown: drained').length - 1,
+        previous ? 2 : 1,
+      );
+    }
+    sample.drained = true;
+    await assert.rejects(
+      fetch('http://127.0.0.1:' + sample.port + '/api/foundation/health', {
+        signal: AbortSignal.timeout(800),
+      }),
+      (error) => error.cause?.code === 'ECONNREFUSED',
+    );
+    sample.portReleased = true;
+    sample.closeMs = sample.exitAt - sample.closeAt;
+    sample.dwellMs = sample.closeAt - sample.onlineAt;
+    return { sample, observed };
+  } catch (error) {
+    if (child && child.exitCode === null) child.kill();
+    if (observer && observer.exitCode === null) observer.kill();
+    throw error;
+  }
+}
+
+try {
+  for (let i = 0; i < pairs; i++) {
+    const profile = join(work, 'profile-' + i);
+    await mkdir(profile);
+    const minimumDwellMs = i % 2 ? 5000 : 100;
+    const first = await run(profile, minimumDwellMs);
+    await delay(Math.max(0, first.sample.exitAt + 500 - now()));
+    const restart = await run(profile, 100, first);
+    for (const result of [first, restart]) {
+      assert.deepEqual(await result.observed, [0, null]);
+      assert.ok(Number.isFinite(result.sample.browserExitRelativeToHostMs));
+    }
+    const gapMs = restart.sample.start - first.sample.exitAt;
+    const closeToOnlineMs = restart.sample.onlineAt - first.sample.closeAt;
+    report.trials.push({
+      index: i,
+      minimumDwellMs,
+      first: first.sample,
+      restart: restart.sample,
+      gapMs,
+      closeToOnlineMs,
+    });
+    console.log({
+      pair: i,
+      closeToOnlineMs,
+      oldBrowser: restart.sample.previousBrowserLive,
+    });
+  }
+  for (const minimumDwellMs of [100, 5000]) {
+    const group = report.trials.filter(
+      (x) => x.minimumDwellMs === minimumDwellMs,
+    );
+    if (!group.length) continue;
+    const p95 = (get) =>
+      group.map(get).sort((a, b) => a - b)[Math.ceil(group.length * 0.95) - 1];
+    (report.cohorts ??= []).push({
+      minimumDwellMs,
+      count: group.length,
+      oldBrowserAtRestart: group.filter((t) => t.restart.previousBrowserLive)
+        .length,
+      initialP95Ms: p95((t) => t.first.onlineMs),
+      restartP95Ms: p95((t) => t.restart.onlineMs),
+      closeToOnlineP95Ms: p95((t) => t.closeToOnlineMs),
+      closeP95Ms: p95((t) => t.first.closeMs),
+    });
+  }
+  report.result = 'passed';
+} finally {
+  report.finishedUtc = new Date().toISOString();
+  const content = JSON.stringify(report, null, 2) + '\n';
+  await writeFile(join(evidence, series + '.json'), content, { flag: 'wx' });
+  if (process.env.TABLEMAX_TEST_OUTPUT_DIR)
+    await writeFile(
+      join(process.env.TABLEMAX_TEST_OUTPUT_DIR, 'results.json'),
+      content,
+    );
+}

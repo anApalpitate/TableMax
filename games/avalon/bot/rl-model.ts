@@ -1,8 +1,9 @@
-import type { BotStrategy, JsonValue } from '@tablemax/game-sdk';
 import {
   policyScores,
   type ActorWeights,
-} from '../../../packages/game-sdk/src/actor-scores';
+  type BotStrategy,
+  type JsonValue,
+} from '@tablemax/game-sdk';
 import { ROLES, type Action as AvalonAction, type AvalonView } from '../types';
 import { cleanProbability, hypotheses } from './reasoning';
 import { merlinVoteLikelihood } from './role-evidence';

@@ -455,6 +455,10 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/test/installation/
 
 ## 现代艺术玩家布局与服务端拍卖几何
 
+[真实出价对照](games/modern-art/verify-bidding.mjs)使用[本机牌桌](support/source-table.mjs)构建工作区 App，通过开发版客户端加载器连接 127.0.0.1 隔离服务。用 version 2 计划选 `game:modern-art,shared`，项目根运行 `node tools/test/runner/test-scoped.mjs --scope=game:modern-art,shared --plan=<计划路径>`。计划项指定 `runtime: "node"`、`script: "tools/test/games/modern-art/verify-bidding.mjs"`、`nodeArgs: ["--import=tsx"]`，`args` 按顺序传任务 ID 和新轮次 ID。浏览器与服务使用动态输入，不缓存通过结果。临时数据在 `tmp/<任务ID>/ui/<轮次ID>`，证据在 `artifacts/maintenance/<任务ID>/ui/<轮次ID>`。
+
+固定发牌随机源，通过房间命令推进到四人公开竞价与暗标。独立 Edge 上下文分别连接管理端、电脑和模拟手机，手机提交，电脑保留草稿，检查管理端投影、各端成交及 SQLite 回读。自动点击起点与观察到修订号的时间只用于本机诊断，不能用来断言真人理解速度或原生窗口响应。
+
 本轮工作区入口支持`--phase=after --rollout --only=rollout-player,rollout-host,rollout-draft,rollout-controls`，复用合法场景和实际PlayerFrame；只选择所需组，不执行旧控件断言。任务与输出仍用`--task=tmp/<任务唯一ID>/modern-art --output=artifacts/maintenance/<任务唯一ID>/modern-art/<新轮名>`。拍卖几何入口新增`--sizes=1280x720`限制为既有尺寸子集，`--extra-only`执行额外六场景。
 
 [工作区构建入口](games/modern-art/verify-modern-art-workspace.mjs)与[按钮／滚动专项入口](games/modern-art/verify-modern-art-refinement.mjs)均登记为`game:modern-art,shared`，放入version 1独立计划后通过`node tools/test/runner/test-scoped.mjs --scope=game:modern-art,shared --plan=<计划.json>`执行；计划项字段为`runtime: node`、`script`和字符串`args`数组。

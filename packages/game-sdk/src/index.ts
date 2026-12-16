@@ -4,6 +4,11 @@ export {
   candidateRatingAlternative,
   readCandidateRating,
 } from './candidate-rating';
+export {
+  boundedAmountChoices,
+  policyScores,
+  type ActorWeights,
+} from './actor-scores';
 export type JsonValue =
   null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
 

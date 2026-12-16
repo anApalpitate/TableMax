@@ -99,6 +99,11 @@ const unitScopes = {
   'apps/server/src/pokemon-crash.test.ts': ['game:pokemon-encounters'],
   'apps/server/src/power-grid-concurrency.test.ts': ['game:power-grid'],
   'apps/server/src/power-grid.test.ts': ['game:power-grid'],
+  'apps/server/src/qualified-bot-model-promotion.test.ts': [
+    'shared',
+    'game:ra',
+    'tooling',
+  ],
   'apps/server/src/rummikub.test.ts': ['game:rummikub'],
   'apps/server/src/rummikub-worker.test.ts': ['game:rummikub'],
   'apps/server/src/uno.test.ts': ['game:uno'],
@@ -347,6 +352,10 @@ const verificationScopes = {
   'tools/test/games/modern-art/verify-modern-art-empty-gallery.mjs': [
     'game:modern-art',
   ],
+  'tools/test/games/modern-art/verify-bidding.mjs': [
+    'game:modern-art',
+    'shared',
+  ],
   'tools/test/games/modern-art/verify-modern-art-workspace.mjs': [
     'game:modern-art',
     'shared',
@@ -407,6 +416,13 @@ const verificationScopes = {
   'tools/test/desktop/verify-shutdown.mjs': ['box', 'shared', 'tooling'],
   'tools/maintenance/coordinator.test.mjs': ['tooling'],
   'tools/analysis/storage/space-analysis.test.mjs': ['tooling'],
+  'tools/analysis/desktop-upgrade/measure-tauri-restart.mjs': [
+    'shared',
+    'tooling',
+  ],
+  'tools/analysis/package-upgrade/capacity-report.mjs': ['tooling'],
+  'tools/analysis/package-upgrade/source-capacity.mjs': ['tooling'],
+  'tools/analysis/package-upgrade/capacity-report.test.mjs': ['tooling'],
   'tools/shared/migration.test.mjs': ['tooling'],
   'tools/test/runner/scopes.test.mjs': {
     scopes: ['tooling'],

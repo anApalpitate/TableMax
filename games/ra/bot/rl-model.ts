@@ -1,12 +1,10 @@
 import {
+  policyScores,
   readCandidateRating,
+  type ActorWeights,
   type BotStrategy,
   type JsonValue,
 } from '@tablemax/game-sdk';
-import {
-  policyScores,
-  type ActorWeights,
-} from '../../../packages/game-sdk/src/actor-scores';
 import type { Action as RaAction, RaView } from '../rules';
 import { auctionDiskEncoder, encodeAuctionDisk } from './learning';
 import { evaluateRa } from './valuation';

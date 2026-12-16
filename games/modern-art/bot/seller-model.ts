@@ -1,9 +1,10 @@
-import type { BotStrategy, JsonValue } from '@tablemax/game-sdk';
-import { readCandidateRating } from '@tablemax/game-sdk';
 import {
   policyScores,
+  readCandidateRating,
   type ActorWeights,
-} from '../../../packages/game-sdk/src/actor-scores';
+  type BotStrategy,
+  type JsonValue,
+} from '@tablemax/game-sdk';
 import type { Action as ArtAction, ModernArtView } from '../ui/view';
 import { ArtEvaluator } from './valuation';
 import { observeMemory } from './memory';

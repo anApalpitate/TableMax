@@ -1,10 +1,11 @@
-import type { BotStrategy, JsonValue } from '@tablemax/game-sdk';
-import type { Action as ManilaAction, ManilaView } from '../rules/view';
 import {
   boundedAmountChoices,
   policyScores,
   type ActorWeights,
-} from '../../../packages/game-sdk/src/actor-scores';
+  type BotStrategy,
+  type JsonValue,
+} from '@tablemax/game-sdk';
+import type { Action as ManilaAction, ManilaView } from '../rules/view';
 
 type Input = Parameters<BotStrategy['decide']>[0];
 const hot = (values: readonly string[], key: unknown) =>
