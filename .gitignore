@@ -3,6 +3,7 @@ node_modules/
 .pnpm-store/
 .cache/
 .vite/
+__pycache__/
 
 # Project-local skills (already tracked project skills remain tracked)
 /.agents/skills/
