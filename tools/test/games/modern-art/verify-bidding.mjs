@@ -2,7 +2,34 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import * as game from '../../../../games/modern-art/index.ts';
-import { verifyTable, withTable } from '../../support/source-table.mjs';
+import {
+  checkPhoneRotation,
+  checkViewports,
+  verifyBidding,
+  withTable,
+} from '../../support/source-table.mjs';
+
+import { assertDraft, assertStable } from '../../support/viewport-matrix.mjs';
+
+const layout = {
+  subject: '.ma-auction__paintings .ma-card__art',
+  // The sealed-bid player layout uses per-seat envelopes instead of the
+  // public participant strip. Read only who still owes a response.
+  actor:
+    '.ma-auction__participants .ma-active, .ma-theme__envelopes > span:not(.ma-theme__sealed)',
+  price: '.ma-auction__price strong',
+  action: '.ma-bid [type=submit]',
+  regions: [
+    '.ma-table',
+    '.ma-auction',
+    '.ma-auction__paintings',
+    '.ma-player__workspace',
+    '.ma-bid',
+    '.ma-auction__participants',
+  ],
+  targets:
+    '.ma-wallet strong,.ma-bid__range,.ma-bid__step,.ma-bid__submit button,.ma-private-bid,.ma-toolbar button,.ma-round',
+};
 
 const measure = (root) => {
   const rect = (e) => {
@@ -99,7 +126,7 @@ async function rejectOnce(directory, submit, phone, committed) {
   }
 }
 
-await verifyTable('modern-art', async (env) => {
+await verifyBidding('modern-art', async (env) => {
   const { report } = env;
   report.scenes = [];
   for (const scene of ['open', 'sealed']) {
@@ -115,9 +142,10 @@ await verifyTable('modern-art', async (env) => {
         host,
         view,
         committed,
-        service,
         send,
         hostToken,
+        submissions,
+        retryLast,
       }) => {
         const [seller, bidder, other, last] = tokens;
         const lot = view(seller).gameView.self.hand.find(
@@ -144,13 +172,7 @@ await verifyTable('modern-art', async (env) => {
                 'Lot and bid status must be visible',
               );
             if (label === 'start') lots.set(c, m.lot);
-            if (label === 'submitted') {
-              for (const key of ['x', 'y', 'width', 'height'])
-                assert.ok(
-                  Math.abs(lots.get(c)[key] - m.lot[key]) <= 1,
-                  'Lot moved when the price changed: ' + key,
-                );
-            }
+            if (label === 'submitted') assertStable(lots.get(c), m.lot);
           }
         };
         const amount = phone.frame.locator('#ma-bid-amount');
@@ -171,61 +193,35 @@ await verifyTable('modern-art', async (env) => {
           sizes: [],
         };
         report.scenes.push(info);
-        for (const [device, c, sizes] of [
-          [
-            'phone',
-            phone,
-            [
-              [320, 568],
-              [390, 660],
-              [390, 844],
-            ],
-          ],
-          [
-            'host',
-            admin,
-            [
-              [1920, 1080],
-              [2560, 1440],
-              [3840, 2160],
-              [2560, 1600],
-              [3440, 1440],
-              [1280, 720],
-            ],
-          ],
-          [
-            'desktop',
-            desk,
-            [
-              [1920, 1080],
-              [3840, 2160],
-              [1280, 720],
-            ],
-          ],
-        ]) {
-          for (const [width, height] of sizes) {
-            await c.page.setViewportSize({ width, height });
-            const metrics = await c.measureScreen(measure);
+        await checkViewports(env, {
+          scene,
+          clients,
+          measure,
+          layout,
+          inspect: (_, { device, width, height }, metrics) => {
             checkLayout(metrics);
             assert.ok(
               metrics.lot?.width > 0 && metrics.price?.height > 0,
               'Missing auction contents',
             );
             info.sizes.push({ device, width, height, metrics });
-          }
-        }
+          },
+        });
         await captureAll('start');
         if (sealed) assert.match(await submit.innerText(), /不投标/);
         await amount.fill('37');
-        await desk.frame.locator('#ma-bid-amount').fill('19');
+        const deskDraft = desk.frame.locator('#ma-bid-amount');
+        await deskDraft.fill('19');
+        const originalDraft = await deskDraft.inputValue();
+        assert.equal(originalDraft, '19');
         await phone.capture('draft', measure);
-        await phone.page.setViewportSize({ width: 844, height: 390 });
-        await phone.page.locator('.phone-orientation-guard[open]').waitFor();
-        assert.equal(await phone.page.locator('iframe[inert]').count(), 1);
-        await phone.page.setViewportSize({ width: 390, height: 844 });
-        await phone.page
-          .locator('.phone-orientation-guard')
-          .waitFor({ state: 'detached' });
+        info.rotation = await checkPhoneRotation(
+          env,
+          scene,
+          phone,
+          submissions,
+          () => amount.inputValue(),
+        );
         assert.equal(await amount.inputValue(), '37');
         if (!sealed) {
           const rejected = await rejectOnce(
@@ -272,13 +268,16 @@ await verifyTable('modern-art', async (env) => {
           }
         } else {
           assert.equal(host().gameView.auction.currentBid, 37);
-          assert.equal(
-            await desk.frame.locator('#ma-bid-amount').getAttribute('min'),
-            '38',
-          );
-          assert.ok(
-            await desk.frame.locator('[data-ma-action=bid]').isDisabled(),
-          );
+          info.draft = {
+            before: originalDraft,
+            after: await deskDraft.inputValue(),
+            min: Number(await deskDraft.getAttribute('min')),
+            expectedMin: 38,
+            disabled: await desk.frame
+              .locator('[data-ma-action=bid]')
+              .isDisabled(),
+          };
+          assertDraft(info.draft);
         }
         await captureAll('submitted');
         const checkpointId = host().history.at(-1).id;
@@ -289,17 +288,20 @@ await verifyTable('modern-art', async (env) => {
             : { type: 'pass' };
           if (token !== last) await act(token, action);
           else {
-            const { instanceId, revision, decisionId } = view(token);
-            const message = {
-              instanceId,
-              revision,
-              branch,
-              actionId: crypto.randomUUID(),
-              command: { type: 'game', decisionId, action },
-            };
-            assert.ok((await service.room.command(token, message)).ok);
-            // The sender retries the very same action without using its first receipt.
-            assert.ok((await service.room.command(token, message)).ok);
+            const revision = host().revision;
+            await desk.sync();
+            await desk.frame
+              .locator(
+                sealed ? '.ma-bid [type=submit]' : '[data-ma-action=pass]',
+              )
+              .click();
+            await desk.frame
+              .locator(
+                '.room-root[data-room-revision="' + (revision + 1) + '"]',
+              )
+              .waitFor();
+            // Use the exact envelope from the real player's click for the lost-ACK retry.
+            await retryLast(token, action);
             assert.equal(host().revision, revision + 1);
           }
         }
@@ -375,16 +377,25 @@ await verifyTable('modern-art', async (env) => {
       }
       const field = phone.frame.getByRole('spinbutton', { name: '你的出价' });
       assert.equal(await field.inputValue(), '100');
-      for (const [width, height] of [
-        [320, 568],
-        [390, 660],
-      ]) {
-        await phone.page.setViewportSize({ width, height });
-        const submit = phone.frame.locator('[data-ma-action=bid]');
-        await submit.scrollIntoViewIfNeeded();
-        await submit.tap({ trial: true });
-        checkLayout(await phone.capture('short-' + height, measure));
-      }
+      await checkViewports(env, {
+        scene: 'dense',
+        clients: [phone, admin, desktop],
+        measure,
+        layout,
+        include: (item) =>
+          item.kind === 'full' ||
+          (item.device === 'phone' &&
+            ['320x568', '390x660'].includes(item.width + 'x' + item.height)),
+        inspect: async (c, item, metrics) => {
+          checkLayout(metrics);
+          if (item.device === 'phone' && item.kind !== 'full') {
+            const submit = c.frame.locator('[data-ma-action=bid]');
+            await submit.scrollIntoViewIfNeeded();
+            await submit.tap({ trial: true });
+            checkLayout(await c.capture('short-' + item.height, measure));
+          }
+        },
+      });
       await field.fill('101');
       assert.equal(await field.getAttribute('aria-invalid'), 'true');
       await field.fill('100');

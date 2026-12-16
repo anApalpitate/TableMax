@@ -12,7 +12,7 @@
 
 ### 当前源码界面与离线审阅
 
-同一入口支持 `--phase=layout-baseline`，直接绑定当前源码与合法投影，按八玩法的管理1280×720、玩家390×844及电脑玩家1280×720采集基础截图；不会将无水平溢出等基础断言等同完整视觉验收。`--risk-density`限定拉密60张桌面牌与电力公司30城的合法推进夹具，`--prepare-only`仅准备该密集夹具，不产生渲染通过项。仍可用`--only`定向选取真实case-id。该模式保留正式截图，各轮独立绑定输入，历史失败或无效夹具不覆盖。
+同一入口支持 `--phase=layout-baseline`。默认按 8 个玩法分别采集管理端 1280×720、手机玩家 390×844 和电脑玩家 1280×720。用 `--only=uno-host-1920,manila-player-320,power-grid-player-390x660` 只选指定组。可按实际需求指定 `-host-960`、`-host-2560x1440`、`-host-2560x1600`、`-host-3440`、`-host-3840`、`-desktop-712x336` 或 `-desktop-844x390`。直接组件按净区渲染，横向手机在独立的外框检查中验证。加 `--risk-density` 选择拉密 60 张桌面牌与电力公司 30 城的合法推进夹具。加 `--prepare-only` 仅准备密集夹具，不产生渲染通过项。
 
 手机采用[精简竖屏验收](../../docs/reference/visual-design.md#精简竖屏验收2026-11-18)。主尺寸保持390×844；新增短屏、320px边界只在下方设置入口运行固定的共享外壳代表，不给各游戏追加完整矩阵。旧专项视口清单保留为定向诊断参数，不能据此恢复全量尺寸组合。
 
@@ -455,6 +455,23 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/test/installation/
 
 完整生产链把该补充记录绑定到execution-receipt，独立封存保留引用；本地current切换及发布预检读取其原始报告、截图、账户清理记录并重新读取原EXE安全标记，缺失、路径为副本、内容或元数据改变均拒绝。对既有已验收current补证使用`node tools/release/original-executable-acceptance.mjs --current=<当前current.json> --proof=<补充证明>`，仅原子附加证明引用，不改原系统证明、候选、EXE、版本或公开附件。
 
+## 按场景选择验证尺寸
+
+[选择原则](../../docs/reference/validation.md#日常视口与按需加测)适用于下方《太阳神》和《现代艺术》的真实竞拍，以及[直接组件基线](platform/verify-public-screen-retirement-ui.mjs)。[选单与断言](support/viewport-matrix.mjs)按设备、实测净区、布局结构和场景记录结果。真实竞拍的版本 2 计划保留原来的任务 ID 与新轮次 ID，按需在两项位置参数之后追加下列参数。
+
+| 使用情形     | 追加参数                                                     | 实际范围                                                                                                             |
+| ------------ | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 日常         | 省略或 `--matrix=core`                                       | 电脑管理与电脑玩家 1280×720，手机 390×844。1920×1080 对照构图，320×568 检查窄屏，手机 844×390 只验阻断和恢复         |
+| 定向风险     | `--risk=390x660,712x336,844x390`                             | 叠加短竖屏和两档紧凑电脑玩家。这里的 844×390 明确表示电脑                                                            |
+| 断点两侧     | `--boundary=desktop:711x336,desktop:712x336,desktop:713x336` | 只补指定外框。设备为 `host`、`desktop` 或 `phone`。禁止使用横向手机执行游戏                                          |
+| 全部既有风险 | `--matrix=risk` 或 `--risk=all`                              | 在核心组上补齐 7 种风险尺寸及独立的桌面 844×390。可单选 960×540、2560×1440、2560×1600、3440×1440 或 3840×2160 等规格 |
+| 复现旧选单   | `--matrix=legacy`                                            | 各游戏只回放旧入口实际到过的角色与尺寸，保留当前权限、回执与恢复断言                                                 |
+| 同一构建对照 | `--matrix=compare`                                           | 一次构建串行运行历史、核心、风险三组。另开新轮次追加 `--order=core-first` 可互换前两组顺序。与定向参数互斥           |
+
+无参数的原始入口仍写入 `ui/<轮次ID>/`。带上述参数时写入 `matrix/<轮次ID>/`，两者分别位于 `tmp/<任务ID>/` 和 `artifacts/maintenance/<任务ID>/`。对照报告记录轮次顺序、三组独立耗时、组合数、分支、核心组缺口和风险组新增分支。先核根报告是否通过及输入是否稳定，不能单看子组。计时只反映本机执行开销。
+
+[反例回放](platform/verify-viewport-regressions.mjs)使用 `tooling` 计划，指定 `--task=product-upgrade-20261216 --series=<新轮次> --modern=<现代艺术对照轮次> --ra=<太阳神对照轮次> --component=matrix-04`。读取该任务的历史报告、两款游戏对照和组件证据。真实失败与单项故障注入分栏，缺少记录或有漏检均不能通过。输出在任务证据目录的 `regressions/`，不会运行安装器。
+
 ## 太阳神竞拍与换盘
 
 [双端 WebView2 响应](../analysis/desktop-upgrade/measure-game-response.mjs)使用 `shared,tooling,game:modern-art,game:ra` 计划、`nodeArgs: ["--import=tsx"]`。先执行[冻结宿主准备](../../apps/desktop/tauri-prototype/README.md#windows-正常关闭与快速重启)，`--runtime` 传隔离的 WinForms 运行目录，`--baseline` 传本轮 WinForms 报告，另传 `--task` 和新的 `--series`。选择 `--scenario=ra` 或 `--scenario=modern-art`，`--before`、`--after` 用下述两份同游戏实测的轮次 ID，`--before-ref`、`--after-ref` 指对应提交或 `workspace`。冻结浏览器产物及源码输入保持不变。用 `--pairs=2 --samples=10` 按 ABBA 顺序比较，分别报告单页耗时、校时误差和次帧间隔。前台帧回调不能证明实屏已呈现。
@@ -481,13 +498,15 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/test/installation/
 
 [长局同步回归](../analysis/desktop-upgrade/verify-uno-sync.mjs)在 `shared,box,tooling,game:uno` 版本 2 计划中执行，指定 `nodeArgs: ["--import=tsx"]`、`--task=<任务ID>` 和 `--series=<新轮次>`。数据仅写任务下的 service 目录。使用回环服务、独立 SQLite、四个模拟席位和固定种子。记录 48 次大厅状态、192 次对局保存及其中 12 次迟取轮询的事件顺序，核对同编号重试、服务重开、换机撤权与回退。该脚本的仓储计时包含同步编码观测，不代表真实设备端到端耗时。
 
-本轮工作区入口支持`--phase=after --rollout --only=rollout-player,rollout-host,rollout-draft,rollout-controls`，复用合法场景和实际PlayerFrame；只选择所需组，不执行旧控件断言。任务与输出仍用`--task=tmp/<任务唯一ID>/modern-art --output=artifacts/maintenance/<任务唯一ID>/modern-art/<新轮名>`。拍卖几何入口新增`--sizes=1280x720`限制为既有尺寸子集，`--extra-only`执行额外六场景。
+## 现代艺术组件投影与拍卖几何
 
-[工作区构建入口](games/modern-art/verify-modern-art-workspace.mjs)与[按钮／滚动专项入口](games/modern-art/verify-modern-art-refinement.mjs)均登记为`game:modern-art,shared`，放入version 1独立计划后通过`node tools/test/runner/test-scoped.mjs --scope=game:modern-art,shared --plan=<计划.json>`执行；计划项字段为`runtime: node`、`script`和字符串`args`数组。
+工作区入口 `--phase=after` 默认执行 `--rollout` 的操作组、玩家布局、管理布局和草稿保持，只用两个主尺寸。可按需追加 `--rollout --only=rollout-player,rollout-host,rollout-draft,rollout-controls` 选取子集，`--risk=3840x2160` 补测桌面 4K 草稿及构图。任务与输出分别使用 `--task=tmp/<任务唯一ID>/modern-art` 和 `--output=artifacts/maintenance/<任务唯一ID>/modern-art/<新轮名>`。旧的 `--extra` 等独立入口保留历史用途。
 
-当前先以工作区入口的`--phase=before|after --build-only --task=tmp/<任务唯一ID> --output=artifacts/maintenance/<任务唯一ID>/<新构建轮名>`构建真实组件。before使用事先准备的任务下`baseline`源码，after使用当前生产现代艺术组件及PlayerFrame；构建目录为任务下`fixture-<输出目录末级名>/bundle`，运行源码与状态输入在构建前后核对SHA。合法五人投影由[内部准备器](fixtures/prepare-modern-art-workspace.ts)生成到任务下`legal-fixtures/`，也可复用逐SHA核验的既有合法快照和准备证明；before还会复制本地现代艺术资源到基线。`--build-only`仅写bundle和`result: built`报告，不启动渲染或证明界面通过。该入口原有完整after及`--extra`交互断言针对旧自动／下拉选择控件，保留其历史证明；按钮版使用下面的新专项，不将过期控件断言作为当前验收。
+[工作区构建入口](games/modern-art/verify-modern-art-workspace.mjs)与[按钮／滚动专项入口](games/modern-art/verify-modern-art-refinement.mjs)登记为 `game:modern-art,shared`。采用版本 2 计划，指定 `runtime: "node"`、`script`、`args` 和动态输入 `inputs: {"complete":false}`，用 `node tools/test/runner/test-scoped.mjs --scope=game:modern-art,shared --plan=<计划.json>` 执行。
 
-按钮／滚动专项消费已经构建的真实组件bundle，参数如下；`--phase=before|after`可单独选一阶段，省略则检查两阶段，所选阶段须提供对应bundle。before保留旧布局基线，after现检查默认竖屏、横竖按钮与同iframe草稿保持、横屏页面容纳、手牌与操作区域及旧三角色保存提示；角色矩阵待随管理兼展示迁移，实际覆盖和通过范围以本轮报告为准。
+当前先以工作区入口的`--phase=before|after --build-only --task=tmp/<任务唯一ID> --output=artifacts/maintenance/<任务唯一ID>/<新构建轮名>`构建真实组件。before使用事先准备的任务下`baseline`源码，after使用当前生产现代艺术组件及PlayerFrame；构建目录为任务下`fixture-<输出目录末级名>/bundle`，运行源码与状态输入在构建前后核对SHA。合法五人投影由[内部准备器](fixtures/prepare-modern-art-workspace.ts)生成到任务下`legal-fixtures/`，也可复用逐SHA核验的既有合法快照和准备证明；before还会复制本地现代艺术资源到基线。`--build-only`仅写bundle和`result: built`报告，不启动渲染或证明界面通过。旧自动布局、下拉选择控件和 `--extra` 断言按历史范围保留。当前入口使用按钮与滚动检查。
+
+按钮／滚动专项消费已构建的组件。可独立选 `--phase=before` 或 `--phase=after`，省略时须分别提供两套 bundle。当前版默认保留桌面 1280×720、手机比例 390×844 与三种投影的保存反馈。检查实际玩家净区、手牌可达、操作区域、竞拍、结算和回执。加 `--risk=712x336,844x390` 补紧凑电脑布局，或 `--only=auction-pair-minimum,auction-pair-844` 精确选择两项双拍裁切反例。精确子集与矩阵参数互斥。
 
 ```text
 --phase=after
@@ -497,9 +516,9 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/test/installation/
 --output=artifacts/maintenance/<任务唯一ID>/<新专项轮名>
 ```
 
-before或双阶段时另传`--before-bundle=tmp/<任务唯一ID>/fixture-<改前构建轮名>/bundle`；建议分别保留before和after的新轮报告。`--source-report`绑定对应`result: built`构建报告，并复核其中输入SHA；省略时从bundle的`fixture-<构建轮名>`推导同任务证据目录下的构建报告。before单阶段源码SHA绑定任务基线，after绑定当前八项运行源码；过期输入拒绝继续，不能把旧bundle配上新源码通过结论。两个入口均会写指定全新报告／截图目录，临时构建、状态及浏览器数据集中在任务下，浏览器`TEMP`／`TMP`为`browser-temp/`；实际浏览器检查使用隐藏静音Edge与`127.0.0.1`夹具服务，关闭子检查自动维护。合法规则投影与受控传输不证明真实Socket通信、服务器保存、物理设备或安装器。
+before或双阶段时另传`--before-bundle=tmp/<任务唯一ID>/fixture-<改前构建轮名>/bundle`；建议分别保留before和after的新轮报告。`--source-report`绑定对应`result: built`构建报告，并复核其中输入SHA；省略时从bundle的`fixture-<构建轮名>`推导同任务证据目录下的构建报告。before单阶段源码SHA绑定任务基线，after 绑定含竞价样式在内的当前运行源码；过期输入拒绝继续，不能把旧bundle配上新源码通过结论。两个入口均会写指定全新报告／截图目录，临时构建、状态及浏览器数据集中在任务下，浏览器`TEMP`／`TMP`为`browser-temp/`；实际浏览器检查使用隐藏静音Edge与`127.0.0.1`夹具服务，关闭子检查自动维护。合法规则投影与受控传输不证明真实Socket通信、服务器保存、物理设备或安装器。
 
-[拍卖几何入口](games/modern-art/verify-modern-art-auction-layout.mjs)登记为`game:modern-art`，通过version 1独立计划交给`node tools/test/runner/test-scoped.mjs --scope=game:modern-art --plan=<计划.json>`执行。计划项使用`runtime: node`、`script: tools/test/games/modern-art/verify-modern-art-auction-layout.mjs`；常规改后检查的参数数组包含：
+[拍卖几何入口](games/modern-art/verify-modern-art-auction-layout.mjs)采用相同版本 2 计划，范围为 `game:modern-art`，脚本为 `tools/test/games/modern-art/verify-modern-art-auction-layout.mjs`。常规检查使用下列参数。
 
 ```text
 --after-only
@@ -509,7 +528,7 @@ before或双阶段时另传`--before-bundle=tmp/<任务唯一ID>/fixture-<改前
 --output=artifacts/maintenance/<任务唯一ID>/server-geometry-<新轮名>
 ```
 
-入口消费已经构建的真实组件夹具，核对其bundle成员SHA，并依据`--source-report`复核现代艺术生产源码输入没有过期。当前管理窗口矩阵的常规场景覆盖五人空／有收藏、单／双画、一口价单幅和无进度条的双拍征集，在1280×720、1920×1080和960×540下核对原左右构图、16–24px内容间隔、区域／字形容纳、无重叠及无私有操作；3840×2160追加公开单幅／双幅检查。可用`--before-bundle`与`--after-bundle`明确指定任务内的已构建束；默认分别使用`fixture-before/bundle`与`fixture-after/bundle`。
+入口核对 bundle 成员 SHA，并依据 `--source-report` 复核生产源码。常规管理端在 1280×720 与 1920×1080 对照五人空／有收藏、单／双画、一口价和双拍征集。检查左右构图、区域与字形容纳、无重叠及无私有操作。加 `--risk=960x540,2560x1600,3840x2160` 补历史窗口，或 `--sizes=2560x1440,3440x1440` 精确选择两个额外宽屏。宽屏仅选适用的单／双幅。与按钮入口一样，`--matrix=legacy` 按旧选单复现，`--matrix=risk` 补该入口支持的风险组。精确尺寸与矩阵参数互斥。
 
 独立补充模式每次选择一种，均保留相同任务、输出和最新after源码报告绑定：`--extra-only`替换`--after-only`时，由[内部准备器](games/modern-art/prepare-auction-layout.ts)分别初始化合法3／4人单画、双画及一口价单幅状态，真实加入8中文／16半角字符长昵称，通过规则校验；一口价经合法定价30进入询价，不删座位或拼接手牌。`--inactive-only`检查合法暂停和受控`connected=false`时活动布局／行动提示停用，只表示夹具连接状态，不证明真实网络断线。`--fixed-comparison-only`为同一四人一口价30的单幅／双幅，当前按管理窗口1280×720矩阵生成before／after两组对照，此模式需同时提供两份bundle，且不再追加`--after-only`。默认不传这些单独模式或`--after-only`时会额外记录before；before仅作旧布局基线，不按新布局标准断言。
 

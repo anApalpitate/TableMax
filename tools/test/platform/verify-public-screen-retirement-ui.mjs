@@ -11,6 +11,7 @@ import { leanCatalogPlugin } from '../../build/lean-catalog.mjs';
 import { launchTestBrowser } from '../support/browser-test.mjs';
 import { serveFixture } from '../support/fixture-server.mjs';
 import { verifyGameFrameSmoke } from './game-frame-smoke.mjs';
+import { selectLayoutCases } from '../support/viewport-matrix.mjs';
 
 process.env.TABLEMAX_AUTO_MAINTENANCE = '0';
 const option = (name) =>
@@ -435,27 +436,13 @@ ${frameSmoke ? `const selectedGame=new URLSearchParams(location.search).get('fra
           width,
           height: width === 1280 ? 720 : 844,
         });
-    if (layoutBaseline) {
+    if (layoutBaseline && !frameSmoke) {
       cases.length = 0;
-      for (const key of riskDensity
+      await bind(resolve('tools/test/support/viewport-matrix.mjs'));
+      const keys = riskDensity
         ? ['rummikub-dense', 'power-grid-dense']
-        : variants.map(([key]) => key))
-        for (const [role, width, height] of [
-          ['host', 1280, 720],
-          ['player', 390, 844],
-          ['player', 1280, 720],
-          ...(riskDensity && only.some((id) => id.endsWith('-host-3840'))
-            ? [['host', 3840, 2160]]
-            : []),
-        ])
-          cases.push({
-            id: `${key}-${role}-${width}`,
-            kind: 'game',
-            key,
-            role,
-            width,
-            height,
-          });
+        : variants.map(([key]) => key);
+      cases.push(...selectLayoutCases(keys, only));
       report.boundaries.push(
         'Layout baseline only: direct game components at net CSS viewports, not real PlayerFrame, mobile rotation guard, interaction, network or persistence acceptance.',
       );

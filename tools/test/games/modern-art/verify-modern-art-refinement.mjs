@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { assertWorkspaceRoot } from '../../../shared/workspace-root.mjs';
 import { serveFixture } from '../../support/fixture-server.mjs';
 import { captureBrowserScreenshot } from '../../support/screenshots.mjs';
+import { componentViewports } from './component-viewports.mjs';
 const arg = (n) =>
   process.argv.find((v) => v.startsWith(`--${n}=`))?.slice(n.length + 3);
 assertWorkspaceRoot();
@@ -17,6 +18,16 @@ assert.ok(task.startsWith(resolve('tmp') + '\\'));
 assert.ok(out.startsWith(resolve('artifacts') + '\\'));
 const phases = arg('phase') ? [arg('phase')] : ['before', 'after'];
 const only = (arg('only') ?? '').split(',').filter(Boolean);
+const menu = componentViewports({
+  args: process.argv.slice(2),
+  device: 'desktop',
+  legacy: [
+    [1280, 720],
+    [844, 390],
+    ...(phases.includes('after') ? [[712, 336]] : []),
+  ],
+  targeted: only.length > 0,
+});
 assert.ok(phases.every((p) => ['before', 'after'].includes(p)));
 process.env.TABLEMAX_AUTO_MAINTENANCE = '0';
 process.env.TABLEMAX_TEST_MAINTENANCE = '0';
@@ -30,6 +41,7 @@ process.env.TEMP = join(task, 'browser-temp');
 process.env.TMP = process.env.TEMP;
 const { launchTestBrowser } = await import('../../support/browser-test.mjs');
 const report = {
+  matrix: { mode: menu.mode, only, selected: [], excluded: [] },
   result: 'running',
   checks: [],
   failures: [],
@@ -42,6 +54,7 @@ const report = {
 const sources = [
   'games/modern-art/web/index.tsx',
   'games/modern-art/ui/player-wide.css',
+  ...(phases.includes('after') ? ['games/modern-art/ui/bidding.css'] : []),
   'games/modern-art/ui/player/index.tsx',
   'games/modern-art/ui/public/index.tsx',
   'games/modern-art/ui/style.css',
@@ -153,8 +166,19 @@ try {
     );
     try {
       for (const item of cases) {
-        if (only.length && !only.includes(item.id)) continue;
         const id = phase + '-' + item.id;
+        const chosen = only.length
+          ? only.includes(item.id)
+          : !item.wide ||
+            menu.sizes.some(
+              ([width, height]) =>
+                width === item.width && height === item.height,
+            );
+        if (!chosen) {
+          report.matrix.excluded.push(id);
+          continue;
+        }
+        report.matrix.selected.push(id);
         if (report.failures.length >= 10) {
           report.pending.push(id);
           continue;

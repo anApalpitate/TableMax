@@ -7,6 +7,7 @@ import { assertWorkspaceRoot } from '../../../shared/workspace-root.mjs';
 import { serveFixture } from '../../support/fixture-server.mjs';
 import { captureBrowserScreenshot } from '../../support/screenshots.mjs';
 import { build } from 'esbuild';
+import { componentViewports, targetedSizes } from './component-viewports.mjs';
 
 assertWorkspaceRoot();
 process.env.TABLEMAX_AUTO_MAINTENANCE = '0';
@@ -119,15 +120,22 @@ const supportedSizes =
         [960, 540],
         ...(!extraOnly ? [[3840, 2160]] : []),
       ];
-const sizes = option('sizes')
-  ? option('sizes')
-      .split(',')
-      .map((value) => value.split('x').map(Number))
-  : supportedSizes;
-assert.ok(
-  sizes.every(([w, h]) => supportedSizes.some(([x, y]) => x === w && y === h)),
-  'Select supported targeted sizes',
-);
+const exact = option('sizes');
+const menu = componentViewports({
+  args: process.argv.slice(2),
+  device: 'host',
+  legacy: supportedSizes,
+  additional: suppliedScenes
+    ? []
+    : [
+        [2560, 1440],
+        [3440, 1440],
+      ],
+  targeted: exact !== undefined,
+});
+const sizes =
+  exact === undefined ? menu.sizes : targetedSizes(exact, menu.sizes);
+report.matrix = { mode: menu.mode, sizes };
 let browser;
 try {
   if (option('source-report')) {
@@ -249,7 +257,14 @@ try {
           for (const [width, height] of sizes) {
             if (
               width >= 2560 &&
-              !['auction-open', 'auction-pair'].includes(scene)
+              ![
+                'auction-open',
+                'auction-pair',
+                '3-single',
+                '3-pair',
+                '4-single',
+                '4-pair',
+              ].includes(scene)
             )
               continue;
             const id = `${phase}-${role}-${scene}-${width}x${height}`;
@@ -401,7 +416,12 @@ try {
                 height,
                 ...geometry,
               });
-              if (width === 960 || width === 1280 || width >= 2560) {
+              if (
+                width === 960 ||
+                width === 1280 ||
+                width === 1920 ||
+                width >= 2560
+              ) {
                 await captureBrowserScreenshot(page, {
                   path: join(output, `${id}.png`),
                   fullPage: false,
@@ -714,7 +734,15 @@ try {
     }
   }
   assert.equal(report.pageErrors.length, 0, 'No browser runtime errors');
-  report.result = report.failures.length ? 'failed' : 'passed';
+  for (const [width, height] of sizes)
+    assert.ok(
+      report.layouts.some(
+        (layout) => layout.width === width && layout.height === height,
+      ),
+      'No measured layout at ' + width + 'x' + height,
+    );
+  report.result =
+    report.failures.length || report.pending.length ? 'failed' : 'passed';
 } catch (error) {
   report.result = 'failed';
   report.failures.push({ id: 'setup-or-runtime', error: error.message });

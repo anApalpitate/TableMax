@@ -2,8 +2,30 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import * as game from '../../../../games/ra/index.ts';
-import { verifyTable, withTable } from '../../support/source-table.mjs';
+import {
+  checkPhoneRotation,
+  checkViewports,
+  verifyBidding,
+  withTable,
+} from '../../support/source-table.mjs';
 
+import { assertViewport } from '../../support/viewport-matrix.mjs';
+
+const layout = {
+  subject: '.ra-lot .ra-tile',
+  actor: '.ra-status strong',
+  price: '.ra-central-disk',
+  action: '.ra-bid-options .ra-bid:enabled',
+  regions: [
+    '.ra-table',
+    '.ra-board',
+    '.ra-status',
+    '.ra-lot',
+    '.ra-player-self',
+    '.ra-bid-options',
+  ],
+  targets: '.ra-bid-options button,.ra-header button,.ra-lot .ra-tile',
+};
 function measure(root) {
   const rect = (selector) => {
     const node = root.querySelector(selector);
@@ -43,13 +65,23 @@ function checkMetrics(m) {
     assert.ok(b.width >= 44 && b.height >= 44, 'Disk target size');
 }
 
-await verifyTable('ra', async (env) => {
+await verifyBidding('ra', async (env) => {
   const seed = 2;
   const names = ['夏至', '云帆', '青禾', '安娜'];
   await withTable(
     env,
     { scene: 'temple', game, seed, names },
-    async ({ tokens, host, view, open, act, committed, send, hostToken }) => {
+    async ({
+      tokens,
+      host,
+      view,
+      open,
+      act,
+      committed,
+      send,
+      hostToken,
+      submissions,
+    }) => {
       const [caller, first, second, draw] = tokens;
       const table = () => host().gameView;
       const checkProjection = () => {
@@ -116,58 +148,46 @@ await verifyTable('ra', async (env) => {
       await capture('forced');
       const initial = await phone.measureScreen(measure);
       env.report.viewports = [];
-      for (const [c, sizes] of [
-        [
-          phone,
-          [
-            [320, 568],
-            [390, 660],
-            [390, 844],
-          ],
-        ],
-        [
-          admin,
-          [
-            [960, 540],
-            [1920, 1080],
-            [2560, 1600],
-            [3440, 1440],
-            [3840, 2160],
-            [1280, 720],
-          ],
-        ],
-      ]) {
-        for (const [width, height] of sizes) {
-          await c.page.setViewportSize({ width, height });
-          const metrics = await c.measureScreen(measure);
+      await checkViewports(env, {
+        scene: 'temple',
+        clients,
+        measure,
+        layout,
+        inspect: async (c, item, metrics) => {
+          const { device, width, height } = item;
           checkMetrics(metrics);
-          env.report.viewports.push({ width, height, metrics });
+          env.report.viewports.push({ device, width, height, metrics });
           if (c === phone) {
+            assertViewport({ lot: metrics.lot, panel: metrics.panel });
             assert.ok(
               metrics.panel.y >= metrics.lot.y + metrics.lot.height - 1,
               'Bid controls cover lot',
             );
-            const firstBid = bids.locator('button').first();
-            await firstBid.tap({ trial: true });
+            await bids.locator('button').first().tap({ trial: true });
             if (height < 800) await phone.capture('short-' + height, measure);
             await phone.frame
               .locator('.ra-table')
               .evaluate((el) => el.ownerDocument.defaultView.scrollTo(0, 0));
-          } else {
+          } else if (c === admin) {
             assert.ok(
               metrics.scrollHeight <= height + 1,
               'Public table must fit on screen',
             );
           }
-        }
-      }
-      await phone.page.setViewportSize({ width: 844, height: 390 });
-      await phone.page.locator('.phone-orientation-guard[open]').waitFor();
-      assert.equal(await phone.page.locator('iframe[inert]').count(), 1);
-      await phone.page.setViewportSize({ width: 390, height: 844 });
-      await phone.page
-        .locator('.phone-orientation-guard')
-        .waitFor({ state: 'detached' });
+        },
+      });
+      env.report.rotation = await checkPhoneRotation(
+        env,
+        'temple',
+        phone,
+        submissions,
+        () =>
+          bids
+            .locator('.ra-bid:enabled')
+            .evaluateAll((els) =>
+              els.map((el) => el.getAttribute('aria-label')),
+            ),
+      );
       const bid = bids.getByRole('button', { name: '出价 3', exact: true });
       const state = committed();
       const writer = new DatabaseSync(join(env.work, 'temple', 'room.sqlite'));
@@ -237,6 +257,14 @@ await verifyTable('ra', async (env) => {
         /最高出价 8/,
       );
       checkMetrics(await phone.capture('limited', measure));
+      await checkViewports(env, {
+        scene: 'raise',
+        clients: [phone],
+        measure,
+        layout,
+        include: (item) => item.device === 'phone' && item.kind === 'full',
+        inspect: (_c, _item, metrics) => checkMetrics(metrics),
+      });
       await act(other, { type: 'pass' });
       await act(draw, { type: 'bid', disk: 13 });
       assert.equal(committed().center, 13);

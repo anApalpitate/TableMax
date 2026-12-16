@@ -9,6 +9,7 @@ import react from '@vitejs/plugin-react';
 import { assertWorkspaceRoot } from '../../../shared/workspace-root.mjs';
 import { serveFixture } from '../../support/fixture-server.mjs';
 import { captureBrowserScreenshot } from '../../support/screenshots.mjs';
+import { componentViewports } from './component-viewports.mjs';
 
 assertWorkspaceRoot();
 process.env.TABLEMAX_AUTO_MAINTENANCE = '0';
@@ -18,8 +19,24 @@ const arg = (name) =>
 const phase = arg('phase');
 const smoke = process.argv.includes('--smoke');
 const buildOnly = process.argv.includes('--build-only');
-const rollout = process.argv.includes('--rollout');
 const extra = process.argv.includes('--extra');
+const rollout =
+  process.argv.includes('--rollout') ||
+  (phase === 'after' &&
+    !extra &&
+    !smoke &&
+    !buildOnly &&
+    arg('only') === undefined);
+const menu = componentViewports({
+  args: process.argv.slice(2),
+  device: 'desktop',
+  legacy: [
+    [1280, 720],
+    [3840, 2160],
+  ],
+  targeted: !rollout,
+});
+const check4k = rollout && menu.sizes.some(([width]) => width === 3840);
 const extraChecks = [
   'minimum-phone-320-bid',
   'minimum-phone-320-offer',
@@ -98,6 +115,8 @@ assert.ok(
   'Every --only entry must name a unique real check',
 );
 const report = {
+  rollout,
+  check4k,
   phase,
   smoke,
   buildOnly,
@@ -215,7 +234,10 @@ try {
     join(sourceRoot, 'games/modern-art/ui/player-wide.css'),
     join(sourceRoot, 'games/modern-art/ui/viewport.css'),
     ...(phase === 'after'
-      ? [join(sourceRoot, 'games/modern-art/ui/management.css')]
+      ? [
+          join(sourceRoot, 'games/modern-art/ui/management.css'),
+          join(sourceRoot, 'games/modern-art/ui/bidding.css'),
+        ]
       : []),
     join(sourceRoot, 'games/modern-art/ui/player/index.tsx'),
     join(sourceRoot, 'apps/web/src/components/player-frame.css'),
@@ -582,7 +604,8 @@ else window.renderModernArt({scene,role});
     await checks('rollout-host', async () => {
       for (const scene of ['collections', 'auction-pair', 'result', 'ended'])
         await capture(`rollout-host-${scene}`, scene, 'host', 1280, 720);
-      await capture('rollout-host-4k', 'collections', 'host', 3840, 2160);
+      if (check4k)
+        await capture('rollout-host-4k', 'collections', 'host', 3840, 2160);
     });
     await checks('rollout-draft', async () => {
       const f = await load('auction-sealed', 'player', 1280, 720);
@@ -595,7 +618,7 @@ else window.renderModernArt({scene,role});
       for (const [width, height] of [
         [390, 844],
         [1280, 720],
-        [3840, 2160],
+        ...(check4k ? [[3840, 2160]] : []),
       ]) {
         await page.setViewportSize({ width, height });
         await page.waitForTimeout(150);
@@ -610,13 +633,14 @@ else window.renderModernArt({scene,role});
         assert.equal(await input.inputValue(), '7');
         assert.deepEqual(await f.evaluate(() => window.__commands), []);
       }
-      await capture(
-        'rollout-player-4k',
-        'auction-sealed',
-        'player',
-        3840,
-        2160,
-      );
+      if (check4k)
+        await capture(
+          'rollout-player-4k',
+          'auction-sealed',
+          'player',
+          3840,
+          2160,
+        );
     });
   }
   for (const scene of smoke ? ['auction-open'] : scenes)

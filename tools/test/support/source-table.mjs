@@ -8,9 +8,18 @@ import { build } from 'vite';
 import react from '@vitejs/plugin-react';
 import { assertWorkspaceRoot } from '../../shared/workspace-root.mjs';
 import { captureBrowserScreenshot } from './screenshots.mjs';
+import { safeHttpPort } from '../fixtures/safe-http-port.ts';
 import { createService } from '../../../apps/server/src/service.ts';
 import { readCurrentSave } from '../../../apps/server/src/save-audit.ts';
 import { RandomSource } from '../../../packages/platform-core/src/random.ts';
+import {
+  assertRotation,
+  assertViewport,
+  compareCoverage,
+  layoutBranch,
+  parseViewportOptions,
+  summarizeViewports,
+} from './viewport-matrix.mjs';
 
 export const digest = (bytes) =>
   createHash('sha256').update(bytes).digest('hex');
@@ -39,6 +48,8 @@ async function inventory(game) {
             'tools/test/games/' + game,
           ]),
       'tools/test/support/source-table.mjs',
+      'tools/test/fixtures/safe-http-port.ts',
+      'tools/test/support/viewport-matrix.mjs',
       'tools/test/support/browser-test.mjs',
       'tools/test/support/screenshots.mjs',
     ],
@@ -54,16 +65,99 @@ async function inventory(game) {
 
 // Compile the actual application with the development client loader. No changes to
 // the production entry, package registry, installed games or working save directory.
-export async function verifyTable(game, run) {
+export function verifyBidding(game, run) {
+  return verifyTable(
+    game,
+    run,
+    parseViewportOptions(game, process.argv.slice(4)),
+  );
+}
+
+async function runMenus(env, menus, run) {
+  const comparison = menus.length > 1;
+  env.report.menuOrder = menus.map(({ mode }) => mode);
+  const batches = {};
+  for (const { mode, checks } of menus) {
+    const work = comparison ? join(env.work, mode) : env.work;
+    const output = comparison ? join(env.output, mode) : env.output;
+    const report = comparison
+      ? {
+          ...env.report,
+          captures: [],
+          errors: [],
+          started: new Date().toISOString(),
+        }
+      : env.report;
+    if (comparison) {
+      await mkdir(work);
+      await mkdir(output);
+    }
+    const matrix = (report.matrix = { mode, checks, rows: [] });
+    const start = performance.now();
+    try {
+      await run({ ...env, work, output, report, matrix });
+      assert.deepEqual(report.errors, []);
+      matrix.summary = summarizeViewports(matrix.rows);
+      assert.ok(
+        matrix.rows.every(
+          (row) => Number.isFinite(row.elapsedMs) && row.elapsedMs > 0,
+        ),
+        'Missing measurement time',
+      );
+      if (mode === 'core') assert.ok(matrix.summary.sizes.length <= 5);
+      assert.deepEqual([...matrix.summary.fullSizes].sort(), [
+        '1280x720',
+        '390x844',
+      ]);
+      report.result = 'passed';
+    } catch (error) {
+      report.result = 'failed';
+      report.failure = String(error.message).slice(0, 500);
+      throw error;
+    } finally {
+      matrix.elapsedMs = performance.now() - start;
+      batches[mode] = matrix;
+      if (comparison) {
+        report.ended = new Date().toISOString();
+        await writeFile(
+          join(output, 'report.json'),
+          JSON.stringify(report, null, 2) + '\n',
+        );
+      }
+    }
+  }
+  if (comparison) {
+    env.report.menus = Object.fromEntries(
+      Object.entries(batches).map(([mode, { summary, elapsedMs }]) => [
+        mode,
+        { summary, elapsedMs, report: mode + '/report.json' },
+      ]),
+    );
+    const comparison = (env.report.comparison = compareCoverage(batches));
+    assert.ok(
+      comparison.combinationsSaved > 0,
+      'No reduction in role/scene/size combinations',
+    );
+    assert.deepEqual(
+      comparison.missingChecks,
+      [],
+      'Legacy check missing from risk replay',
+    );
+    assert.deepEqual(comparison.missingBranches, [], 'Missing layout branch');
+  }
+}
+
+export async function verifyTable(game, run, menus) {
   assertWorkspaceRoot();
   const [task, id, ...extra] = process.argv.slice(2);
   assert.ok(
-    !extra.length &&
+    (menus || !extra.length) &&
       [task, id, game].every((s) => s && /^[a-z0-9][a-z0-9-]{0,69}$/.test(s)),
     'Expected a unique task and run ID',
   );
-  const work = resolve('tmp', task, 'ui', id);
-  const output = resolve('artifacts/maintenance', task, 'ui', id);
+  const area = extra.length ? 'matrix' : 'ui';
+  const work = resolve('tmp', task, area, id);
+  const output = resolve('artifacts/maintenance', task, area, id);
   await mkdir(resolve(work, '..'), { recursive: true });
   await mkdir(resolve(output, '..'), { recursive: true });
   await mkdir(work);
@@ -110,7 +204,9 @@ export async function verifyTable(game, run) {
     });
     browser = await launchTestBrowser({ channel: 'msedge', headless: true });
     report.browser = browser.version();
-    await run({ work, webDir, browser, report, output });
+    const env = { work, webDir, browser, report, output };
+    if (menus) await runMenus(env, menus, run);
+    else await run(env);
     assert.deepEqual(report.errors, []);
     assert.ok(
       JSON.stringify(files) === JSON.stringify(await inventory(game)),
@@ -143,8 +239,10 @@ export async function verifyTable(game, run) {
 
 export async function withTable(env, { game, scene, seed, names }, run) {
   const { browser, report, output, work, webDir } = env;
+  // Windows can allocate a Fetch-blocked port (for example, 4045) for port 0.
+  const port = await safeHttpPort();
   const service = await createService(
-    { dataDir: join(work, scene), webDir, host: '127.0.0.1', port: 0 },
+    { dataDir: join(work, scene), webDir, host: '127.0.0.1', port },
     {
       bot: game.bot,
       variantId: game.variantId,
@@ -156,6 +254,16 @@ export async function withTable(env, { game, scene, seed, names }, run) {
     },
   );
   const { room, hostToken } = service;
+  let submissions = 0;
+  const lastActions = new Map();
+  if (env.matrix) {
+    const command = room.command.bind(room);
+    room.command = (...args) => {
+      submissions++;
+      if (args[1]?.command?.type === 'game') lastActions.set(args[0], args[1]);
+      return command(...args);
+    };
+  }
   const clients = [];
   const view = (token) => room.view(token);
   const host = () => view(hostToken);
@@ -190,7 +298,9 @@ export async function withTable(env, { game, scene, seed, names }, run) {
   const act = (token, action) =>
     send(token, { type: 'game', decisionId: view(token).decisionId, action });
   try {
-    const origin = 'http://127.0.0.1:' + (await service.listen());
+    assert.equal(await service.listen(), port);
+    const origin = 'http://127.0.0.1:' + port;
+    (report.loopbackPorts ??= []).push({ scene, port });
     const tokens = [];
     for (const [index, name] of names.entries()) {
       const { token } = await room.join(
@@ -292,7 +402,7 @@ export async function withTable(env, { game, scene, seed, names }, run) {
         });
         return metrics;
       };
-      return { page, frame, sync, capture, measureScreen };
+      return { page, frame, sync, capture, measureScreen, device };
     };
     await run({
       service,
@@ -304,6 +414,21 @@ export async function withTable(env, { game, scene, seed, names }, run) {
       send,
       hostToken,
       committed,
+      submissions: () => submissions,
+      retryLast: async (token, action) => {
+        const message = lastActions.get(token);
+        assert.deepEqual(
+          message?.command.action,
+          action,
+          'Unexpected submitted game command',
+        );
+        const reply = await room.command(token, message);
+        assert.ok(
+          reply.ok,
+          'Duplicate command did not return its stored receipt',
+        );
+        assert.equal(reply.revision, message.revision + 1);
+      },
     });
   } catch (error) {
     for (const [index, page] of clients.entries())
@@ -317,4 +442,239 @@ export async function withTable(env, { game, scene, seed, names }, run) {
     for (const page of clients) await page.close();
     await service.close();
   }
+}
+
+// Inspect the actual game document. A desktop player may have a much smaller
+// iframe than its outer window, and two equal viewports can represent
+// different devices. Keep geometry separate from the structural signature.
+function renderedLayout(
+  root,
+  { subject, actor, price, action, regions, targets },
+) {
+  const box = (el) => {
+    if (!el) return null;
+    const { x, y, width, height } = el.getBoundingClientRect();
+    return width && height ? { x, y, width, height } : null;
+  };
+  const first = (selector) =>
+    [...root.querySelectorAll(selector)].find((el) => box(el));
+  const item = first(subject),
+    lot = box(item);
+  const control = box(first(action));
+  const structure = regions.map((selector) => {
+    const el = first(selector);
+    if (!el) return null;
+    const style = getComputedStyle(el);
+    const tracks = (v) => (v === 'none' ? 0 : v.split(' ').length);
+    return [
+      style.display,
+      style.position,
+      style.flexDirection,
+      tracks(style.gridTemplateColumns),
+      tracks(style.gridTemplateRows),
+    ];
+  });
+  const clipping = {
+    x: 0,
+    y: 0,
+    right: innerWidth,
+    bottom: Math.max(innerHeight, document.documentElement.scrollHeight),
+  };
+  // Natural vertical page scrolling is permitted. An overflow-hidden parent
+  // that cuts off part of a painting or tile is a different failure.
+  for (
+    let p = item?.parentElement;
+    p && p !== document.body;
+    p = p.parentElement
+  ) {
+    const r = p.getBoundingClientRect(),
+      s = getComputedStyle(p);
+    if (['clip', 'hidden'].includes(s.overflowX) && r.width) {
+      clipping.x = Math.max(clipping.x, r.left);
+      clipping.right = Math.min(clipping.right, r.right);
+    }
+    if (['clip', 'hidden'].includes(s.overflowY) && r.height) {
+      clipping.y = Math.max(clipping.y, r.top);
+      clipping.bottom = Math.min(clipping.bottom, r.bottom);
+    }
+  }
+  const { x, y, right, bottom } = clipping;
+  return {
+    display: document.documentElement.dataset.playerDisplay ?? 'management',
+    structure,
+    net: { width: innerWidth, height: innerHeight },
+    lot,
+    clip: { x, y, width: right - x, height: bottom - y },
+    actor: box(first(actor)),
+    price: box(first(price)),
+    control,
+    subjectRatio: lot
+      ? (lot.width * lot.height) / (innerWidth * innerHeight)
+      : null,
+    actionDistance:
+      lot && control
+        ? Math.hypot(
+            lot.x + lot.width / 2 - (control.x + control.width / 2),
+            lot.y + lot.height / 2 - (control.y + control.height / 2),
+          )
+        : null,
+    orb: box(document.querySelector('.interaction-orb')),
+    targets: [...root.querySelectorAll(targets)].map(box).filter(Boolean),
+  };
+}
+
+async function checkPhonePanel(client, action) {
+  await client.frame.locator(action).first().tap({ trial: true });
+  await client.frame.getByRole('button', { name: '规则', exact: true }).tap();
+  const dialog = client.frame.locator('dialog.overlay-panel[open]');
+  await dialog.waitFor();
+  const panel = await dialog.evaluate((el) => {
+    const maxScroll = el.scrollHeight - el.clientHeight;
+    el.scrollTop = maxScroll;
+    return { maxScroll, scrolled: el.scrollTop };
+  });
+  if (panel.maxScroll > 1)
+    assert.ok(panel.scrolled > 0, 'Short-screen rules cannot scroll');
+  await dialog.getByRole('button', { name: '关闭面板', exact: true }).tap();
+  await dialog.waitFor({ state: 'detached' });
+  await client.frame
+    .locator('.room-root')
+    .evaluate((el) => el.ownerDocument.defaultView.scrollTo(0, 0));
+  return { ...panel, actionReachable: true, closed: true };
+}
+
+export async function checkViewports(
+  env,
+  { scene, clients, measure, layout, inspect, include = () => true },
+) {
+  const { matrix } = env;
+  const visits = matrix.checks.filter(
+    (item) => item.kind !== 'rotation' && include(item),
+  );
+  const devices = [...new Set(visits.map((item) => item.device))];
+  for (const device of devices) {
+    const client = clients.find((c) => c.device === device);
+    assert.ok(client, 'Missing ' + device + ' client');
+    const order = visits
+      .filter((item) => item.device === device)
+      .sort((a, b) => Number(a.kind === 'full') - Number(b.kind === 'full'));
+    for (const item of order) {
+      const start = performance.now();
+      const { width, height, kind } = item;
+      await client.page.setViewportSize({ width, height });
+      const metrics = await client.measureScreen(measure);
+      const details = await client.frame
+        .locator('.room-root')
+        .evaluate(renderedLayout, layout);
+      const row = {
+        scene,
+        ...item,
+        ...details,
+        branch: layoutBranch({ ...details, device }),
+      };
+      matrix.rows.push(row);
+      assert.deepEqual(client.page.viewportSize(), { width, height });
+      assert.ok(details.lot, 'Missing rendered subject');
+      assertViewport({
+        ...details.net,
+        scrollWidth: metrics.scrollWidth,
+        lot: details.lot,
+        clip: details.clip,
+        orb: details.orb,
+        targets: details.targets,
+      });
+      if (kind === 'composition' || (kind === 'full' && device !== 'phone')) {
+        assert.ok(
+          details.actor && details.price,
+          'Missing actor or price reference',
+        );
+      }
+      await inspect(client, item, metrics);
+      if (device === 'phone' && (kind === 'narrow' || kind === 'risk')) {
+        row.panelCheck = await checkPhonePanel(client, layout.action);
+      }
+      row.elapsedMs = performance.now() - start;
+    }
+    const expected =
+      device === 'phone'
+        ? { width: 390, height: 844 }
+        : { width: 1280, height: 720 };
+    assert.deepEqual(
+      client.page.viewportSize(),
+      expected,
+      'Gameplay must use a primary viewport',
+    );
+  }
+}
+
+export async function checkPhoneRotation(
+  env,
+  scene,
+  phone,
+  submissions,
+  readDraft,
+) {
+  const item = env.matrix.checks.find((c) => c.kind === 'rotation');
+  const { width, height } = item;
+  const { page, frame } = phone;
+  const start = performance.now();
+  const before = await readDraft();
+  const submissionsBefore = submissions();
+  const root = frame.locator('.room-root');
+  await root.evaluate((el) => {
+    const events = ['pointerdown', 'keydown', 'click'];
+    const doc = el.ownerDocument;
+    let count = 0;
+    const record = () => count++;
+    for (const e of events) doc.addEventListener(e, record, true);
+    el.endGuardObservation = () => {
+      for (const e of events) doc.removeEventListener(e, record, true);
+      delete el.endGuardObservation;
+      return count;
+    };
+  });
+  await page.setViewportSize({ width, height });
+  const guard = page.locator('.phone-orientation-guard[open]');
+  await guard.waitFor();
+  const inert =
+    (await page.locator('iframe[data-player-frame][inert]').count()) === 1;
+  const guardOpen = await guard.isVisible();
+  await page.touchscreen.tap(width / 2, height / 2);
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+  const reachedFrame = await root.evaluate((el) => el.endGuardObservation());
+  const blocked =
+    reachedFrame === 0 &&
+    (await guard.isVisible()) &&
+    (await guard.evaluate((el) => el.contains(el.ownerDocument.activeElement)));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('.phone-orientation-guard').waitFor({ state: 'detached' });
+  await phone.sync();
+  const restored =
+    (await page.locator('iframe[data-player-frame]:not([inert])').count()) ===
+    1;
+  const result = {
+    guardOpen,
+    inert,
+    blocked,
+    restored,
+    before,
+    after: await readDraft(),
+    submissionsBefore,
+    submissionsAfter: submissions(),
+  };
+  env.matrix.rows.push({
+    scene,
+    ...item,
+    net: null,
+    branch: layoutBranch({
+      device: 'phone',
+      display: 'blocked',
+      structure: ['modal', 'inert'],
+    }),
+    elapsedMs: performance.now() - start,
+    rotation: result,
+  });
+  assertRotation(result);
+  return result;
 }

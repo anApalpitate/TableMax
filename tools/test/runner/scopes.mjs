@@ -352,6 +352,10 @@ const verificationScopes = {
   'tools/test/games/modern-art/verify-modern-art-empty-gallery.mjs': [
     'game:modern-art',
   ],
+  'tools/test/games/modern-art/component-viewports.test.mjs': [
+    'game:modern-art',
+    'tooling',
+  ],
   'tools/test/games/modern-art/verify-bidding.mjs': [
     'game:modern-art',
     'shared',
@@ -412,6 +416,7 @@ const verificationScopes = {
   ],
   'tools/test/platform/verify-shared-controls.mjs': ['box', 'shared'],
   'tools/test/platform/verify-viewport-measurement.mjs': ['shared', 'tooling'],
+  'tools/test/support/viewport-matrix.test.mjs': ['tooling'],
   'tools/test/games/power-grid/verify-power-grid-ui.mjs': ['game:power-grid'],
   'tools/test/games/pokemon-encounters/pokemon-layout-debug.mjs': [
     'game:pokemon-encounters',
@@ -532,6 +537,7 @@ const verificationScopes = {
     ...gameScopes,
   ],
   'tools/test/platform/verify-orb-layout.mjs': ['shared', ...gameScopes],
+  'tools/test/platform/verify-viewport-regressions.mjs': ['tooling'],
   'tools/test/platform/verify-modern-art.mjs': [
     'game:modern-art',
     'game:pokemon-encounters',
