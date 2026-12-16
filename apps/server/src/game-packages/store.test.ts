@@ -454,6 +454,42 @@ describe('signed immutable package store', () => {
     expect(() => readZip(archive)).toThrow('invalid-zip-content');
   });
 
+  it('keeps a cached selection for restoration but takes new games from the signed preload', async () => {
+    const cached = fixture('cached');
+    const bundled = fixture('bundled');
+    const source = join(bundled.root, 'preinstalled-games');
+    const envelope = bundled.envelope;
+    envelope.signature = sign(
+      null,
+      Buffer.from(canonical(envelope.payload)),
+      cached.privateKey,
+    ).toString('base64');
+    mkdirSync(join(source, 'blobs'), { recursive: true });
+    writeFileSync(join(source, 'catalog.json'), JSON.stringify(envelope));
+    writeFileSync(
+      join(source, 'bootstrap.json'),
+      JSON.stringify({
+        schemaVersion: 1,
+        releaseIds: [bundled.release.releaseId],
+      }),
+    );
+    writeFileSync(
+      join(source, 'blobs', bundled.blob.id + '.zip'),
+      bundled.archive,
+    );
+    const options = {
+      root: join(cached.root, 'games'),
+      publicKey: cached.publicKey,
+      protectedReleaseIds: () => [],
+    };
+    const store = new LocalModuleStore(options);
+    await store.importOffline(cached.offline);
+    await store.importPreinstalled(source);
+    expect(store.selected('uno')?.releaseId).toBe(cached.release.releaseId);
+    expect(store.resolveModule(cached.release.releaseId)).toBeDefined();
+    expect(store.current('uno')?.releaseId).toBe(bundled.release.releaseId);
+  });
+
   it('serves signed preinstalled resource archives without a second tree, retains old archives and rejects changed bytes', async () => {
     const f = fixture();
     const data = Buffer.from('exact original image bytes');

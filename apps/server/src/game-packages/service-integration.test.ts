@@ -6,26 +6,17 @@ import {
   writeFileSync,
   rmSync,
   renameSync,
-  copyFileSync,
 } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { createService } from '../service';
 import type { Command } from '@tablemax/protocol';
-import type { SignedCatalog } from './types';
-import { preferredCatalogReleases, releaseCompatible } from './catalog';
-import { retiredVariant, retiredVariantPolicies } from '../game-variant-policy';
-const artifacts = resolve('artifacts/game-packages/v1.0.6/current');
-const signedCatalog = JSON.parse(
-  readFileSync(join(artifacts, 'TableMax-game-catalog-v1.0.6.json'), 'utf8'),
-) as SignedCatalog;
-const currentReleases = preferredCatalogReleases(
-  signedCatalog.payload.releases,
-).filter(
-  (r) =>
-    releaseCompatible(r) &&
-    !retiredVariant(r.gameId, r.variantId, retiredVariantPolicies()),
-);
+import {
+  archivePath,
+  catalog,
+  copyPreinstalled,
+  currentReleases,
+} from './preinstalled.fixture';
 function fixture() {
   const temporaryRoot = resolve(process.env.TABLEMAX_TEST_TMP_ROOT ?? 'tmp');
   mkdirSync(temporaryRoot, { recursive: true });
@@ -35,29 +26,11 @@ function fixture() {
     gamesDir = join(root, 'games'),
     payload = join(root, 'app', 'preinstalled-games');
   mkdirSync(webDir, { recursive: true });
-  mkdirSync(join(payload, 'blobs'), { recursive: true });
   writeFileSync(
     join(webDir, 'index.html'),
     '<html>complete program test</html>',
   );
-  writeFileSync(join(payload, 'catalog.json'), JSON.stringify(signedCatalog));
-  writeFileSync(
-    join(payload, 'bootstrap.json'),
-    JSON.stringify({
-      schemaVersion: 1,
-      releaseIds: currentReleases.map((r) => r.releaseId),
-    }),
-  );
-  const closure = new Set(
-    currentReleases.flatMap((r) => [r.code, ...r.resources]),
-  );
-  for (const blob of signedCatalog.payload.blobs.filter((b) =>
-    closure.has(b.id),
-  ))
-    copyFileSync(
-      join(artifacts, blob.assetName),
-      join(payload, 'blobs', blob.id + '.zip'),
-    );
+  copyPreinstalled(payload);
   return {
     root,
     webDir,
@@ -96,14 +69,32 @@ it('preserves actual SQLite save and identities across local executable repair o
     expect(release.module.compatibility.webHost).toBe(1);
     const digest = (bytes: Uint8Array) =>
       createHash('sha256').update(bytes).digest('hex');
-    const frozenBlobs = signedCatalog.payload.blobs.filter((blob) =>
+    const frozenBlobs = catalog.blobs.filter((blob) =>
       [release.code, ...release.resources].includes(blob.id),
     );
-    const verifyFrozenBytes = () => {
+    const verifyFrozenBytes = async () => {
       for (const blob of frozenBlobs) {
-        expect(digest(readFileSync(join(artifacts, blob.assetName)))).toBe(
+        expect(digest(readFileSync(archivePath(blob)))).toBe(
           blob.archiveSha256,
         );
+        // Resources are served from their signed archives, without a second extracted tree.
+        if (blob.kind === 'resources') {
+          const paths = new Map(
+            Object.entries(release.resourceMap)
+              .filter(([, target]) => target.blobId === blob.id)
+              .map(([logical, target]) => [target.path, logical]),
+          );
+          for (const file of blob.files) {
+            const logical = paths.get(file.path);
+            expect(logical, file.path).toBeDefined();
+            const response = await service.app.inject(
+              `/game-packages/${ref}/resources/${logical}`,
+            );
+            expect(response.statusCode, file.path).toBe(200);
+            expect(digest(response.rawPayload), file.path).toBe(file.sha256);
+          }
+          continue;
+        }
         for (const file of blob.files)
           expect(
             digest(
@@ -120,7 +111,7 @@ it('preserves actual SQLite save and identities across local executable repair o
           ).toBe(file.sha256);
       }
     };
-    verifyFrozenBytes();
+    await verifyFrozenBytes();
     expect((await command(service, { type: 'add-bot', name: 'Bot' })).ok).toBe(
       true,
     );
@@ -144,7 +135,7 @@ it('preserves actual SQLite save and identities across local executable repair o
     expect(service.room.view().instanceId).toBe(instance);
     expect(service.room.view().paused).toBe(true);
     expect(service.room.view(player.token).self.role).toBe('player');
-    verifyFrozenBytes();
+    await verifyFrozenBytes();
     for (const [token, role] of [
       [service.hostToken, 'host'],
       [player.token, 'player'],

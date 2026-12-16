@@ -113,20 +113,16 @@ it('uses current browsing limits while explicit historical refs load their own p
   const { registry, old, current } = fixture();
   const { gameVersion, rulesVersion, stateVersion } = old.module.compatibility;
   expect(registry.catalog().find((game) => game.id === 'avalon')?.max).toBe(10);
-  expect(
-    (
-      await registry.loadSaved({
-        manifest: {
-          id: old.gameId,
-          gameVersion,
-          rulesVersion,
-          stateVersion,
-        },
-        variantId: 'classic',
-        releaseRef: old.releaseId,
-      } as unknown as Save)
-    ).rules.manifest.players.max,
-  ).toBe(6);
+  const restored = await registry.loadSaved({
+    manifest: { id: old.gameId, gameVersion, rulesVersion, stateVersion },
+    variantId: 'classic',
+    releaseRef: old.releaseId,
+  } as unknown as Save);
+  expect(restored.rules.manifest.players.max).toBe(6);
+  expect(restored.restoreOnly).toBe(true);
+  await expect(
+    registry.load('avalon', 'classic', old.releaseId),
+  ).rejects.toThrow('unknown-game-variant');
   expect(
     (await registry.load('avalon', 'configured', current.releaseId)).rules
       .manifest.players.max,

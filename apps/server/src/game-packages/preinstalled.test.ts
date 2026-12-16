@@ -1,7 +1,5 @@
 import { afterEach, expect, it } from 'vitest';
 import {
-  copyFileSync,
-  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -12,35 +10,16 @@ import { join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { PackageStore } from './store';
 import { PROJECT_GAME_PUBLIC_KEY } from './project-public-key';
-import type { SignedCatalog } from './types';
 import { createService } from '../service';
 import { createGameRegistry } from '../game-registry';
 import { RoomCoordinator, type Save } from '@tablemax/platform-core';
 import { WorkerBotExecutor } from '../bot-executor';
 
-import { preferredCatalogReleases, releaseCompatible } from './catalog';
-import { retiredVariant, retiredVariantPolicies } from '../game-variant-policy';
-const assets = resolve(
-  process.env.TABLEMAX_TEST_GAME_PACKAGES ??
-    'artifacts/game-packages/v1.0.6/current',
-);
-const envelope = JSON.parse(
-  readFileSync(
-    join(
-      assets,
-      process.env.TABLEMAX_TEST_GAME_CATALOG ??
-        'TableMax-game-catalog-v1.0.6.json',
-    ),
-    'utf8',
-  ),
-) as SignedCatalog;
-const currentReleases = preferredCatalogReleases(
-  envelope.payload.releases,
-).filter(
-  (r) =>
-    releaseCompatible(r) &&
-    !retiredVariant(r.gameId, r.variantId, retiredVariantPolicies()),
-);
+import {
+  copyPreinstalled,
+  currentReleases,
+  packagedWorkerPath,
+} from './preinstalled.fixture';
 const roots: string[] = [];
 afterEach(() => {
   for (const root of roots.splice(0))
@@ -55,25 +34,7 @@ function fixture(payload = true) {
   const source = join(root, 'app', 'preinstalled-games');
   mkdirSync(webDir, { recursive: true });
   writeFileSync(join(webDir, 'index.html'), '<html>isolated bootstrap</html>');
-  if (payload) {
-    mkdirSync(join(source, 'blobs'), { recursive: true });
-    writeFileSync(join(source, 'catalog.json'), JSON.stringify(envelope));
-    writeFileSync(
-      join(source, 'bootstrap.json'),
-      JSON.stringify({
-        schemaVersion: 1,
-        releaseIds: currentReleases.map((r) => r.releaseId),
-      }),
-    );
-    const ids = new Set(
-      currentReleases.flatMap((r) => [r.code, ...r.resources]),
-    );
-    for (const blob of envelope.payload.blobs.filter((b) => ids.has(b.id)))
-      copyFileSync(
-        join(assets, blob.assetName),
-        join(source, 'blobs', blob.id + '.zip'),
-      );
-  }
+  if (payload) copyPreinstalled(source);
   const options = {
     root: join(root, 'games'),
     publicKey: PROJECT_GAME_PUBLIC_KEY,
@@ -156,53 +117,7 @@ it('loads each bundled gameplay and saves an authorized decision from the actual
   const store = new PackageStore(f.options);
   await store.importPreinstalled(f.source);
   const registry = createGameRegistry(false, store);
-  const source = JSON.parse(
-    readFileSync(
-      process.env.TABLEMAX_TEST_APPLICATION_POINTER ??
-        'artifacts/package-payloads/v1.0.6/current.json',
-      'utf8',
-    ),
-  );
-  if (source.pointer) {
-    expect(source.schemaVersion).toBe(1);
-    expect(source.kind).toBe('installation-candidate');
-  }
-  const pointer = source.pointer ?? source;
-  const delivery = pointer.deliveries.find(
-    (d: { edition: string }) => d.edition === 'full',
-  );
-  const manifest = JSON.parse(readFileSync(delivery.manifestPath, 'utf8'));
-  expect(manifest.version).toBe(pointer.version);
-  expect(manifest.snapshot).toBe(pointer.snapshot);
-  const workerRecord = manifest.files.find(
-    (file: { path: string }) => file.path === 'bot-worker.cjs',
-  );
-  let workerPath = join(
-    delivery.manifestPath,
-    '..',
-    'win-unpacked',
-    'bot-worker.cjs',
-  );
-  if (!existsSync(workerPath)) {
-    const proof = JSON.parse(
-      readFileSync(
-        `artifacts/maintenance/v${pointer.version}/windows-editions/${pointer.snapshot}/shipping-executable-checks-full.json`,
-        'utf8',
-      ),
-    );
-    expect(proof.result).toBe('passed');
-    expect(proof.executableSha256).toBe(delivery.executable.sha256);
-    expect(
-      createHash('sha256')
-        .update(readFileSync(delivery.executable.path))
-        .digest('hex'),
-    ).toBe(delivery.executable.sha256);
-    workerPath = join(proof.extracted, 'bot-worker.cjs');
-  }
-  expect(workerRecord).toBeDefined();
-  expect(
-    createHash('sha256').update(readFileSync(workerPath)).digest('hex'),
-  ).toBe(workerRecord.sha256);
+  const workerPath = packagedWorkerPath();
   const executor = new WorkerBotExecutor(workerPath, (task) => {
     const installed = store.resolveModule(task.releaseRef!)!;
     return join(installed.root, installed.release.module.entries.bot);
@@ -269,26 +184,11 @@ it('loads each bundled gameplay and saves an authorized decision from the actual
   }
 }, 30000);
 
-it('preserves existing exact selections and refs, repairs indexed missing files, and repairs historical uninstalls from the executable', async () => {
+it('repairs corrupt, missing and uninstalled modules from the full payload', async () => {
   const f = fixture();
   const store = new PackageStore(f.options);
-  const previousAssets = resolve('artifacts/game-packages/v1.0.6');
-  const previous = JSON.parse(
-    readFileSync(
-      join(previousAssets, 'TableMax-game-catalog-v1.0.6.json'),
-      'utf8',
-    ),
-  ) as SignedCatalog;
-  const oldClassic = previous.payload.releases.find(
-    (r) => r.gameId === 'avalon' && r.variantId === 'classic',
-  )!;
-  await store.importOffline(join(previousAssets, oldClassic.offlineAsset!));
   await store.importPreinstalled(f.source);
-  expect(store.selected('avalon', 'classic')?.releaseId).toBe(
-    oldClassic.releaseId,
-  );
-  expect(store.resolveModule(oldClassic.releaseId)).toBeDefined();
-  const uno = envelope.payload.releases.find((r) => r.gameId === 'uno')!;
+  const uno = currentReleases.find((r) => r.gameId === 'uno')!;
   const unoRulesPath = join(
     f.options.root,
     uno.gameId,
@@ -322,7 +222,7 @@ it('rejects corrupt or absent complete payloads without changing saved bytes', a
   await store.importPreinstalled(f.source);
   const before = readFileSync(join(f.options.root, 'index.json'));
   writeFileSync(
-    join(f.source, 'blobs', envelope.payload.blobs[0]!.id + '.zip'),
+    join(f.source, 'blobs', currentReleases[0]!.code + '.zip'),
     'corrupt',
   );
   await expect(store.importPreinstalled(f.source)).rejects.toThrow(
@@ -338,20 +238,9 @@ it('rejects corrupt or absent complete payloads without changing saved bytes', a
   ).rejects.toThrow('missing-preinstalled-games');
 }, 30000);
 
-it('uses only bundled current releases despite cached selections, with old variants restricted to restoration', async () => {
+it('uses only bundled releases after restart despite an invalid cached catalog', async () => {
   const f = fixture();
   const store = new PackageStore(f.options);
-  const previousAssets = resolve('artifacts/game-packages/v1.0.6');
-  const old = JSON.parse(
-    readFileSync(
-      join(previousAssets, 'TableMax-game-catalog-v1.0.6.json'),
-      'utf8',
-    ),
-  ) as SignedCatalog;
-  const classic = old.payload.releases.find(
-    (r) => r.gameId === 'avalon' && r.variantId === 'classic',
-  )!;
-  await store.importOffline(join(previousAssets, classic.offlineAsset!));
   await store.importPreinstalled(f.source);
   const registry = createGameRegistry(false, store);
   expect(
@@ -368,20 +257,6 @@ it('uses only bundled current releases despite cached selections, with old varia
       (await registry.load(release.gameId, release.variantId)).releaseRef,
     ).toBe(release.releaseId);
   }
-  const saved = {
-    manifest: {
-      id: 'avalon',
-      gameVersion: classic.module.compatibility.gameVersion,
-      rulesVersion: classic.module.compatibility.rulesVersion,
-      stateVersion: classic.module.compatibility.stateVersion,
-    },
-    variantId: 'classic',
-    releaseRef: classic.releaseId,
-  } as import('@tablemax/platform-core').Save;
-  expect((await registry.loadSaved(saved)).restoreOnly).toBe(true);
-  await expect(
-    registry.load('avalon', 'classic', classic.releaseId),
-  ).rejects.toThrow();
   writeFileSync(
     join(f.options.root, 'catalog.json'),
     'invalid old cached directory',

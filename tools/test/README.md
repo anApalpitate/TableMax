@@ -282,7 +282,11 @@ node tools/test/runner/test-scoped.mjs --scope=tooling --plan=<version-2.json> -
 
 ## 开发环境操作：按变更范围选择检查
 
-预装实际载荷回归 `apps/server/src/game-packages/preinstalled.test.ts` 可显式指定 `TABLEMAX_TEST_GAME_PACKAGES`（签名包目录）、`TABLEMAX_TEST_GAME_CATALOG`（该目录中的原catalog文件名）和 `TABLEMAX_TEST_APPLICATION_POINTER`（真实冻结current或candidate.json）。默认历史输入保持不变；候选包装须为schema 1／installation-candidate，实际Worker仍按对应冻结manifest核字节SHA，不能用任意本地Worker替代。旧玩法恢复用原签名历史catalog，不重造已退役EXE来填补夹具。
+预装与服务恢复回归默认按根 `package.json` 的版本读取 `artifacts/package-payloads/v<版本>/current.json` 中的完整发行。使用该构建 `win-unpacked` 下的原始预装映射、签名目录和资源包，预装决策测试另核验并运行同一构建的 Worker。缺少当前输入或校验不符时直接报错，不再查找旧版安装证明。
+
+可用 `TABLEMAX_TEST_APPLICATION_POINTER` 明确指定冻结的 current 或 candidate.json。候选包装须为 schema 1 的 installation-candidate。另行指定 `TABLEMAX_TEST_GAME_PACKAGES` 时，使用该目录中按 assetName 命名的签名包，`TABLEMAX_TEST_GAME_CATALOG` 指定目录文件名（默认 `catalog.json`）。所选发行仍须与冻结映射一致。
+
+存档垃圾回收回归使用测试即时生成的数据库，验证迁移、逐条记录和原始备份，不需要旧便携版故障样本。缓存选择与旧玩法仅限恢复的边界由独立的存储和注册表测试验证。
 
 准确文件或实际受影响范围；不运行其他游戏。
 
