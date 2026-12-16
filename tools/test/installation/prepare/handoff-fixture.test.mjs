@@ -61,6 +61,33 @@ test('failed fixture compilation retains the original failure and never invokes 
   assert.equal(commands.length, 1);
   assert.equal(commands[0].executable, 'dotnet');
   assert.ok(commands[0].args.includes('/define:TABLEMAX_INSTALLATION_TEST'));
+  // The alternate Main still calls the production Program. Its embedded
+  // resources must follow the project, with only the fixture trust substituted.
+  const desktop = 'apps/desktop/native';
+  const project = await readFile(join(desktop, 'TableMax.csproj'), 'utf8');
+  const resources = Array.from(
+    project.matchAll(
+      /<EmbeddedResource Include="([^"]+)"(?: LogicalName="([^"]+)")?\s*\/>/g,
+    ),
+    ([, path, name]) => {
+      const file =
+        path === 'ApplicationUpdateKeys.json'
+          ? prepared.trust
+          : resolve(desktop, path);
+      return '/resource:' + file + ',' + (name ?? 'TableMax.Desktop.' + path);
+    },
+  );
+  assert.ok(resources.length > 0);
+  assert.deepEqual(
+    commands[0].args.filter((arg) => arg.startsWith('/resource:')).sort(),
+    resources.sort(),
+  );
+  for (const path of [
+    'packages/protocol/src/default-service-port.json',
+    'apps/desktop/native/Bridge.js',
+  ]) {
+    assert.equal(input.report.sourceHashes[path], (await record(path)).sha256);
+  }
   assert.equal(packages, 0);
   const trust = JSON.parse(await readFile(prepared.trust, 'utf8'));
   assert.equal(trust.schemaVersion, 1);

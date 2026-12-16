@@ -180,3 +180,53 @@
 | 太阳神           |   11,107,523 |        8,388,608 |
 
 太阳神保留 23 张无损石板，旧有预算风险仍在，不抬高阈值。[新安装配方](../../artifacts/maintenance/product-upgrade-20261216/capacity/preflight-recipe-stage4.json)采用扩展名及文件名排序、Fast Bytes 128。已核对 46 个编译器文件和两次历史同配方提取结果。[非原生输入预检](../../artifacts/maintenance/product-upgrade-20261216/capacity/preflight-final.json)估计相对 1.0.9.2 增加 16,326 字节，不含原生程序、签名和固实压缩差异。[打包前检查](../../artifacts/maintenance/test-history/runs/c24bae8e-aeae-499d-978d-deb7e3eb2a83/results.json)通过。新候选使用 WinForms，只有最终原件能判定 50,000,000 字节硬上限。
+
+## 第五阶段 · 完整候选与切换决策
+
+2026-12-17 在冻结的 `a9f4273d` 产品源码上只导出一次 **1.0.9.3**。本地正式版保持 **1.0.9.2**，公开版保持 **v1.0.9**。保留第四位预留及[候选记录](../../artifacts/package-payloads/v1.0.9/7aecb179a941-gtSxq7/candidate.json)，未推广、发布或更换标签。
+
+| 工作线 | 本轮可确认的结论                                                                                                                                                                                                                                                                                                                                                                                                         | 尚需完成                                                                                                  |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| 界面   | 两款竞拍流程和三批回归见前四阶段。本轮[原件启动与取消](../../artifacts/maintenance/product-upgrade-20261216/delivery/system-04/original-executable/report.json)、[安装向导](../../artifacts/maintenance/product-upgrade-20261216/delivery/system-04/installer-wizard/report.json)及[实际安装后的更新页](../../artifacts/maintenance/product-upgrade-20261216/delivery/system-04/installed-update-layout/report.json)通过 | 继续分开记录源码渲染、实机可读性、真人理解度与试听                                                        |
+| 桌面   | WinForms、共享 WebView2、x64 Node 22.14.0 的启动健康检查、更新、故障恢复、保存及重装通过。保留现有宿主                                                                                                                                                                                                                                                                                                                   | Tauri 原型的快速重开仍有长尾。原型、最终 EXE 的可操作时刻及物理 4K、DPI、真实手机与六端 LAN 各需另测      |
+| 安装包 | [完整 EXE](../../artifacts/releases/v1.0.9/1.0.9.3/TableMax-1.0.9.3-installer-win-x64.exe) **49,806,258 字节**，8 款游戏、9 个玩法。距 50,000,000 字节上限 **193,742 字节**                                                                                                                                                                                                                                              | 距 45,000,000 字节建议值仍差 4,806,258 字节。《太阳神》保留模块预警，下一轮先核验无损资源与新增内容净成本 |
+
+### 原件与容量
+
+原件 SHA-256 为 `bc27471e117bb5b8fd0298a0418fc47b5bd8f8d5c15cbc4b23a21c5af2a52563`。按[打包记录](../../artifacts/maintenance/product-upgrade-20261216/delivery/invocation.json)和[冻结输入复核](../../artifacts/maintenance/product-upgrade-20261216/delivery/recheck.json)检查 47 个单元、1,044 个去重哈希输入、26 个安装配方输入、109 个安装后保留运行文件。快照 `7aecb179a9416e2c641ac6396b1cc08c11f68b019ed6e353f22fd9bcf60668aa`。在封存后重新遍历暂存、实际提取及安装目录，逐文件集合、字节和摘要均匹配。预装发行共用 17 个签名归档，包中只有一份目标架构 Node。
+
+| 计量位置（字节）         |     1.0.9.2 |     1.0.9.3 | 候选增减 |
+| ------------------------ | ----------: | ----------: | -------: |
+| 完整安装器               |  49,927,090 |  49,806,258 | −120,832 |
+| 内部 ZIP                 |  58,869,108 |  58,888,674 |  +19,566 |
+| 实际提取，108 个文件     | 111,367,906 | 111,380,098 |  +12,192 |
+| 安装程序成员，113 个文件 | 112,102,045 | 112,111,385 |   +9,340 |
+| 卸载框架                 |   5,327,747 |   5,327,747 |        0 |
+| 安装身份与元数据         |      18,124 |      18,124 |        0 |
+| 首次启动已物化游戏       |   2,405,523 |   2,458,672 |  +53,149 |
+| 首次健康启动合计         | 119,853,439 | 119,915,928 |  +62,489 |
+
+[基线清单](../../artifacts/maintenance/product-upgrade-20261216/capacity/baseline.json)与[候选清单](../../artifacts/maintenance/product-upgrade-20261216/capacity/candidate-1093.json)记录各目录原始字节、压缩成员、分项归属及哈希。实际提取原始增量来自游戏归档 +15,189、签名目录与映射 −4,645、宿主 +512、服务 +1,501、Worker +67、平台网页 −432。Node、共享图像和音频字节持平。固实压缩与内容同时变化，无法把安装器全部净节省归给单项。
+
+安装器返回时程序、框架和元数据共 117,457,256 字节，与已物化游戏取自同一次健康启动采样。未单独采启动前瞬间或连续峰值。另测同包复装 120,804,597 字节、保留资料后同根重装 120,100,799 字节。50,000,000 字节门槛仅判定完整 EXE。
+
+### 干净 Windows 验收
+
+[原件安全信息](../../artifacts/maintenance/product-upgrade-20261216/delivery/candidate-security.json)记录生成文件继承的 Low 标签经[单文件校正](../../artifacts/maintenance/product-upgrade-20261216/delivery/executable-security.json)恢复 Medium。SHA、所有者及访问控制保持不变，无附加数据流。原件无 Authenticode 签名。游戏发行与模型绑定按项目公钥验证。生成[本地待签描述](../../artifacts/maintenance/product-upgrade-20261216/delivery/description.json)，未签发更新或上传。
+
+1. **保留失败。** 前两次外层调用在启动验收前退出，第二次定位到脚本执行策略。仅对核验过的本次驱动进程指定执行方式，未更改系统策略。首个实际账户的原件取消通过，[升级测试](../../artifacts/maintenance/product-upgrade-20261216/delivery/system-03/application-handoff/installer-progress/native-observer-result.json)在健康确认超过五分钟。已按精确 SID 清理账户与配置目录。
+2. **只修测试夹具。** [原始 PE 对照](../../artifacts/maintenance/product-upgrade-20261216/delivery/handoff-prepared-resources.json)显示实际解包程序含默认端口资源，单独编译的两个测试版本均遗漏。补齐编译参数，将端口文件与桥接脚本纳入准备摘要，并以生产工程的嵌入资源清单做回归断言。[四组工具检查](../../artifacts/maintenance/test-history/runs/3830f386-b7f4-4387-b2d2-3ed0b93bbbb2/results.json)通过。原始方法清单原位保留，复验方法的 103 个文件仅测试夹具编译脚本变化。独立测试 GUID 的 .60000 和 .60001 已按同一候选指针重新准备，[三份端口资源](../../artifacts/maintenance/product-upgrade-20261216/delivery/handoff-port-resources.json)与协议原始字节一致，[准备复验](../../artifacts/maintenance/product-upgrade-20261216/delivery/handoff-port-check/report.json)通过。沿用原超时、步骤与失败记录。
+3. **完整复验。** 新建干净标准账户，以 Medium 令牌从原路径启动并正常取消。三条隔离升级链分别通过[默认路径](../../artifacts/maintenance/product-upgrade-20261216/delivery/system-04/application-handoff/report.json)、[长路径与外置数据](../../artifacts/maintenance/product-upgrade-20261216/delivery/system-04/application-handoff-long-root-external-data/report.json)、[旧卸载框架故障恢复](../../artifacts/maintenance/product-upgrade-20261216/delivery/system-04/application-framework-recovery/report.json)，各 8/8。正式产品完成实际首装、健康启动、登记和快捷方式核验、同包复装、保存后默认卸载、同根重装读回原玩家和发行、再次默认卸载。[账户与配置目录清理](../../artifacts/maintenance/product-upgrade-20261216/delivery/system-04/isolated-account.json)通过后，依据[执行回执](../../artifacts/maintenance/product-upgrade-20261216/delivery/system-04/execution-receipt.json)只读[封存证明](../../artifacts/maintenance/product-upgrade-20261216/delivery/system-04/sealed-proof.json)。未断开整机网络，未模拟真实断电。
+
+### 签名人机与旧局恢复
+
+[四款运行报告](../../artifacts/maintenance/product-upgrade-20261216/delivery/bots-01/batch-result.json)绑定上述同一原件、安装证明、预装游戏映射和 Worker。每款均完成登记、开局绑定、Worker 动作、回退、停用、SQLite 读档和重放。下表为本组最大决策耗时，老生代内存上限 32 MiB，决策预算 2,000 ms。额外登记只写入同一个全新隔离数据目录，未变更用户配置或重新训练。
+
+| 游戏                                                                                                      | 本组最大决策耗时 | 再验登记                                                                                                   |
+| --------------------------------------------------------------------------------------------------------- | ---------------: | ---------------------------------------------------------------------------------------------------------- |
+| [太阳神](../../artifacts/maintenance/product-upgrade-20261216/delivery/bots-01/ra-runtime.json)           |         106.0 ms | [已登记](../../artifacts/maintenance/product-upgrade-20261216/delivery/bots-01/confirm-01/ra.json)         |
+| [现代艺术](../../artifacts/maintenance/product-upgrade-20261216/delivery/bots-01/modern-art-runtime.json) |         176.4 ms | [已登记](../../artifacts/maintenance/product-upgrade-20261216/delivery/bots-01/confirm-01/modern-art.json) |
+| [阿瓦隆](../../artifacts/maintenance/product-upgrade-20261216/delivery/bots-01/avalon-runtime.json)       |         116.6 ms | [已登记](../../artifacts/maintenance/product-upgrade-20261216/delivery/bots-01/confirm-01/avalon.json)     |
+| [拉密](../../artifacts/maintenance/product-upgrade-20261216/delivery/bots-01/rummikub-runtime.json)       |         121.8 ms | [已登记](../../artifacts/maintenance/product-upgrade-20261216/delivery/bots-01/confirm-01/rummikub.json)   |
+
+[候选回归](../../artifacts/maintenance/test-history/runs/6a950a84-552b-4c16-b3cf-c35c2fefdfce/results.json)实际执行 8 项，未复用。旧存档测试改用预装检查的同一候选输入，另以[正式指针复验](../../artifacts/maintenance/test-history/runs/c025d18a-6335-47fc-b42d-5ef2dee95756/results.json)。覆盖预装 9 个玩法的实际 Worker 与动作保存、无效缓存不得覆盖随包映射、旧版本不匹配时暂停并保留原档。用实装保全的签名资源执行[十项生命周期检查](../../artifacts/maintenance/product-upgrade-20261216/candidate-recovery/report.json)，365 次真实回环请求核对 25,242,119 字节，另验缺失、损坏、重启、旧资源可读与重装回收。此处使用源码服务与隔离资料，系统安装结论以封存证明为准。

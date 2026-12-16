@@ -5,7 +5,6 @@ import {
   readFileSync,
   rmSync,
   writeFileSync,
-  cpSync,
 } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -21,6 +20,7 @@ import {
   projectGameRuntime,
 } from '@tablemax/game-sdk/metadata';
 import { PackageStore } from './store';
+import { copyPreinstalled } from './preinstalled.fixture';
 import { publicReleaseDetails } from './public';
 import { PROJECT_GAME_PUBLIC_KEY } from './project-public-key';
 import { rules, bot } from '../../../../games/uno';
@@ -164,22 +164,9 @@ async function fixture(
       'export const client = {};',
     );
     // Current complete payload coexists with the preserved, distinctly versioned old module.
-    const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
-    const pointer = JSON.parse(
-      readFileSync(
-        `artifacts/package-payloads/v${version}/current.json`,
-        'utf8',
-      ),
-    );
-    const payload = join(
-      pointer.deliveries.find(
-        (item: { edition: string }) => item.edition === 'full',
-      ).manifestPath,
-      '..',
-      'win-unpacked',
-      'preinstalled-games',
-    );
-    cpSync(payload, join(root, 'preinstalled-games'), { recursive: true });
+    // Follow the same authenticated current or candidate pointer as the
+    // new-game and repair checks. No pointer switch is required to test saves.
+    copyPreinstalled(join(root, 'preinstalled-games'));
     service = await createService({ ...config, gamesDir });
     return { root, config, saved, tokens, service };
   } catch (error) {

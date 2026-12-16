@@ -68,6 +68,7 @@ async function exists(path) {
     throw error;
   }
 }
+const servicePort = 'packages/protocol/src/default-service-port.json';
 const sourcePaths = [
   'apps/desktop/installation-runtime/InstallationCore.cs',
   'apps/desktop/installation-runtime/UpdateProtocol.cs',
@@ -99,6 +100,8 @@ export async function prepareHandoffFixture({
     await Promise.all(
       [
         ...sources,
+        servicePort,
+        'apps/desktop/native/Bridge.js',
         'tools/test/installation/prepare/handoff-fixture.mjs',
         'tools/release/installation-fixture.mjs',
         'tools/release/delivery-paths.mjs',
@@ -212,6 +215,7 @@ export async function prepareHandoffFixture({
           resolve('apps/desktop/native/Bridge.js') +
           ',TableMax.Desktop.Bridge.js',
         '/resource:' + trust + ',TableMax.Desktop.ApplicationUpdateKeys.json',
+        '/resource:' + resolve(servicePort) + ',TableMax.DefaultServicePort',
         ...sources.map((path) => resolve(path)),
         metadata,
       ],
