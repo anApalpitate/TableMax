@@ -270,7 +270,7 @@ try {
             const saved = [...document.querySelectorAll('*')].filter(
               (e) =>
                 e.children.length === 0 &&
-                e.textContent.trim() === '已保存' &&
+                /^(?:✓ )?已保存$/.test(e.textContent.trim()) &&
                 visible(e),
             );
             return {
@@ -278,7 +278,13 @@ try {
               height: innerHeight,
               scrollHeight: document.documentElement.scrollHeight,
               scrollWidth: document.documentElement.scrollWidth,
-              saved: saved.map(box),
+              saved: saved.map((e) => ({
+                ...box(e),
+                text: e.textContent.trim(),
+                positioned: e.matches(
+                  '.toolbar-save-feedback[data-visible="true"][data-positioned][role="status"]',
+                ),
+              })),
               savedOverlaps: saved.flatMap((s) =>
                 [
                   ...document.querySelectorAll(
@@ -377,6 +383,11 @@ try {
                 metrics.saved.length,
                 1,
                 'exactly one visible saved acknowledgement',
+              );
+              assert.equal(metrics.saved[0].text, '✓ 已保存');
+              assert.ok(
+                metrics.saved[0].positioned,
+                'Saved acknowledgement is not clipped',
               );
               for (const b of metrics.saved)
                 assert.ok(

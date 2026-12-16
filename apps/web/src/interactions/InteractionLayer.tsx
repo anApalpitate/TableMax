@@ -161,6 +161,19 @@ function SavedInteraction({
   );
 }
 
+function readOrbPlacement() {
+  const style = getComputedStyle(document.documentElement);
+  const y = Number(
+    style.getPropertyValue('--interaction-orb-initial-y').trim() || '0.67',
+  );
+  return {
+    y: Number.isFinite(y) && y >= 0 && y <= 1 ? y : 0.67,
+    scroll:
+      style.getPropertyValue('--interaction-orb-scroll-with-page').trim() ===
+      '1',
+  };
+}
+
 export function InteractionLayer({ session }: { session: RoomSession }) {
   const { role, self, connected, view } = session;
   const canSend = role === 'player' && Boolean(self) && connected;
@@ -188,20 +201,13 @@ export function InteractionLayer({ session }: { session: RoomSession }) {
     } catch {
       // A missing preference uses the initial right-hand position.
     }
-    const initialY = Number(
-      getComputedStyle(document.documentElement)
-        .getPropertyValue('--interaction-orb-initial-y')
-        .trim() || '0.67',
-    );
     return {
       x: 1 - 38 / window.innerWidth,
-      y:
-        Number.isFinite(initialY) && initialY >= 0 && initialY <= 1
-          ? initialY
-          : 0.67,
+      y: 0.67,
       defaultPosition: true,
     };
   });
+  const orbButton = useRef<HTMLButtonElement>(null);
   const [viewport, setViewport] = useState({
     width: window.innerWidth,
     height: window.innerHeight,
@@ -335,22 +341,25 @@ export function InteractionLayer({ session }: { session: RoomSession }) {
       setShooting(slot.id);
     }
   }
-  const themedY = Number(
-    getComputedStyle(document.documentElement)
-      .getPropertyValue('--interaction-orb-initial-y')
-      .trim() || '0.67',
-  );
-  const resting = restingInteractionOrb(
-    orb,
-    viewport.width,
-    viewport.height,
-    themedY,
-    pageScroll,
-    getComputedStyle(document.documentElement)
-      .getPropertyValue('--interaction-orb-scroll-with-page')
-      .trim() === '1',
-  );
-  const displayed = wheel ?? resting;
+  // The lazy game and this portal commit together. Read :has() after the
+  // table mounts, before paint, including when the portal changes dialogs.
+  useLayoutEffect(() => {
+    const button = orbButton.current;
+    if (!button) return;
+    const placement = orb.defaultPosition && !wheel ? readOrbPlacement() : null;
+    const point =
+      wheel ??
+      restingInteractionOrb(
+        orb,
+        viewport.width,
+        viewport.height,
+        placement?.y ?? orb.y,
+        pageScroll,
+        placement?.scroll,
+      );
+    button.style.left = `${point.x}px`;
+    button.style.top = `${point.y}px`;
+  });
   return (
     <>
       {createPortal(
@@ -380,7 +389,7 @@ export function InteractionLayer({ session }: { session: RoomSession }) {
               data-dragging={dragging}
               data-open={Boolean(wheel)}
               data-default-position={orb.defaultPosition || undefined}
-              style={{ left: displayed.x, top: displayed.y }}
+              ref={orbButton}
               onPointerDown={(event) => {
                 if (event.button !== 0 || pointer.current) return;
                 event.preventDefault();

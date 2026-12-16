@@ -52,6 +52,17 @@ function AmountControls({
       ? actions.find((action) => action.amount === value)
       : undefined;
   const type = actions[0]?.type;
+  const fieldLabel =
+    type === 'set-price'
+      ? '出售价格'
+      : type === 'sealed-bid'
+        ? '你的秘密出价'
+        : '你的出价';
+  const invalid =
+    !chosen &&
+    (amount.trim() && Number.isInteger(value) && value < minimum
+      ? `至少 ${minimum} 千元`
+      : '请填写范围内的整数');
   const label =
     type === 'sealed-bid'
       ? '提交暗标'
@@ -67,14 +78,14 @@ function AmountControls({
       }}
     >
       <label htmlFor="ma-bid-amount">
-        <span>
-          {type === 'set-price'
-            ? '出售价格'
-            : type === 'sealed-bid'
-              ? '你的秘密出价'
-              : '你的出价'}
-        </span>
-        <small className="ma-bid__range">
+        {invalid ? (
+          <span role="status" id="ma-bid-error" className="ma-bid__invalid">
+            {invalid}
+          </span>
+        ) : (
+          <span>{fieldLabel}</span>
+        )}
+        <small className="ma-bid__range" id="ma-bid-range">
           {minimum}–{maximum} 千元
         </small>
       </label>
@@ -96,6 +107,11 @@ function AmountControls({
         </button>
         <input
           id="ma-bid-amount"
+          aria-label={fieldLabel}
+          aria-invalid={!chosen}
+          aria-describedby={
+            invalid ? 'ma-bid-error ma-bid-range' : 'ma-bid-range'
+          }
           type="number"
           inputMode="numeric"
           autoComplete="off"
@@ -129,8 +145,11 @@ function AmountControls({
           data-ma-action={type}
           disabled={locked || !chosen}
         >
-          {label}
-          {chosen ? ` ${money(chosen.amount)}` : ''}
+          {type === 'sealed-bid' && chosen?.amount === 0
+            ? '不投标（提交 0 千元）'
+            : chosen
+              ? `${label} ${money(chosen.amount)}`
+              : label}
         </button>
         {pass && (
           <button
@@ -144,19 +163,13 @@ function AmountControls({
           </button>
         )}
       </div>
-      {!chosen && (
-        <p className="ma-bid__invalid" role="status">
-          {Number.isInteger(value) && value < minimum
-            ? `当前报价已提高，请改为至少 ${minimum} 千元。你的输入已保留。`
-            : '请输入当前允许范围内的整数金额。'}
-        </p>
-      )}
     </form>
   );
 }
 
 export function PlayerControls({
   stage,
+  feedback,
   view,
   actions,
   locked,
@@ -166,6 +179,7 @@ export function PlayerControls({
   choose,
 }: {
   stage: ReactNode;
+  feedback?: ReactNode;
   view: ModernArtView;
   actions: readonly Action[];
   locked: boolean;
@@ -213,7 +227,7 @@ export function PlayerControls({
   const pass = actions.find((action) => action.type === 'pass');
   const passLabel =
     view.auction?.kind === 'open'
-      ? '本次不加价'
+      ? '确认不加价'
       : view.auction?.kind === 'once'
         ? '本次不出价'
         : '不买入';
@@ -254,7 +268,11 @@ export function PlayerControls({
               <span className="ma-wallet__icon" aria-hidden="true">
                 ▥
               </span>
-              <span>你的博物馆</span>
+              <span>
+                {view.phase === 'auction'
+                  ? `第 ${view.seatOrder.indexOf(self.seatId) + 1} 席 · 可用资金`
+                  : '你的博物馆'}
+              </span>
             </div>
             <strong>
               <span aria-hidden="true" className="ma-coin">
@@ -307,7 +325,12 @@ export function PlayerControls({
             </div>
             {self.sealedBid !== null && (
               <p className="ma-private-bid">
-                <span>你的暗标</span> <strong>{money(self.sealedBid)}</strong>{' '}
+                <span>你的暗标</span>{' '}
+                <strong>
+                  {self.sealedBid === 0
+                    ? '0 千元（不投标）'
+                    : money(self.sealedBid)}
+                </strong>{' '}
                 <span>已提交</span>
               </p>
             )}
@@ -320,6 +343,7 @@ export function PlayerControls({
                   {waitingLabel}
                 </p>
               )}
+            {feedback}
           </div>
         </div>
       </div>

@@ -30,6 +30,16 @@ Windows 的隐藏 Debug 复验可通过 `TABLEMAX_TAURI_TEST_CDP_PORT` 指定回
 
 正常退出请求保存关闭，收到 `drained` 且子进程以零状态退出后才记成功。Windows 在发送启动帧前把子进程绑定到 kill-on-close Job Object。macOS 由服务的父进程私有输入 EOF 触发关闭。实际崩溃行为须按各平台独立取证。
 
+## Windows 正常关闭与快速重启
+
+Windows 隐藏测量保留浏览器静音参数，在静态启动页上通过 WebView2 原生接口再设置并读回静音状态，未确认即停止导航。只记录控制器可见属性、关闭请求、服务排空和退出请求的时间。控制器的 `IsVisible` 与宿主 HWND 的可见性不同，不能据此认定显示器已实际呈现。普通窗口沿用原有声画设置及关闭顺序。
+
+1. 用[重启对照工具](../../../tools/analysis/desktop-upgrade/measure-tauri-restart.mjs)按 `shared,tooling` 计划先各运行一对，再按预先固定的组数比较。指定 `--task`、全新 `--series`、`--host=tauri` 或 `--host=winforms`、`--pairs`、已核验开发装配目录 `--runtime`、共享成员清单 `--manifest` 和 `--node-sha256`，Tauri 另传 `--prototype`。使用同一签名玩法映射、网页、服务与 Windows Node。每组新建配置，组内重启沿用该配置。报告保存在 `artifacts/maintenance/<task>/desktop/<series>.json`。
+2. 分开看原型内的 `close-requested-ms`、`service-drained-ms`、`exit-requested-ms`，外部关窗至再次联机的总时间，以及[探针](../../../tools/analysis/desktop-upgrade/BrowserLifetime.cs)记录的浏览器与宿主退出时间差。联机信号只作诊断。探针运行成功说明采样有效，仍须单列热启动超标和浏览器残留。观察到旧浏览器滞留时，不能把等待提前到关窗阶段后只比较启动时间。
+3. 用[生命周期回归](../../../tools/analysis/desktop-upgrade/verify-lifecycle.mjs)按 `shared,tooling,game:uno,game:modern-art` 计划执行。传入同一 `--task`、新 `--series`、上一步 WinForms 报告 `--baseline`、该轮隔离副本 `--runtime=tmp/<task>/desktop/<WinForms 系列>/runtime` 和同一源码的 Tauri 原型 `--debug`、`--release`。工具核对源码后现场重编探针，临时运行目录已清理时先重新生成 WinForms 对照。Tauri 用于检查隐藏 Debug 桥接和 Release 拒绝调试。UNO 与现代艺术的 SQLite 写锁、重试、重复退出、强退和恢复使用独立的 WinForms 开发宿主。各结论仅覆盖对应输入。
+
+本轮试验参考了[控制器关闭](https://learn.microsoft.com/en-us/microsoft-edge/webview2/reference/win32/icorewebview2controller?view=webview2-1.0.4022.49#close)和[浏览器进程退出](https://learn.microsoft.com/en-us/microsoft-edge/webview2/reference/win32/icorewebview2environment5?view=webview2-1.0.4022.49)两种信号。显式关闭控制器、销毁窗口和提前卸载页面均未稳定解决长尾。已撤回附加等待及实验参数。证据与后续范围见[联合专项报告](../../../docs/reports/product-upgrade-2026-12-16.md)。
+
 ## Apple Silicon 真机验收入口
 
 在装有 Xcode 工具链的 Apple Silicon Mac 上，使用与源码配套的签名运行目录执行调试构建和探针。将 `runtime` 改为实际运行目录。

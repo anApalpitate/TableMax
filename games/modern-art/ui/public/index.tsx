@@ -516,22 +516,48 @@ export function AuctionStage({
           </span>
         )}
         {waitingNotice ?? <p className="ma-offer-status">{waitingLabel}</p>}
+        {offering &&
+          !management &&
+          !activityMessage &&
+          view.latest?.verb === 'sale' &&
+          view.latest.winner &&
+          view.latest.amount !== null && (
+            <p className="ma-sale-receipt">
+              <span>{paintingsLabel(view, view.latest)}</span>
+              <strong>
+                {view.self?.seatId === view.latest.winner
+                  ? '你'
+                  : names[view.latest.winner]}
+                以 {money(view.latest.amount)} 拍得
+              </strong>
+            </p>
+          )}
         {countdown}
       </section>
     );
   const title =
     view.phase === 'double' ? '征集第二幅画作' : auctionNames[auction.kind];
   const sellerNumber = publicSeatNumber(view, auction.seller);
+  const confirmed = (seat: string) =>
+    auction.kind === 'open' &&
+    (auction.highBidder === seat || auction.passes.includes(seat));
   const participantStatus = (seat: string) =>
-    auction.submitted.includes(seat)
-      ? '已提交'
-      : auction.passes.includes(seat)
-        ? '本次不参与'
-        : (activityMessage ??
-          (auction.actingSeats.includes(seat) ? '可行动' : '等待'));
+    confirmed(seat)
+      ? '已确认当前价'
+      : auction.submitted.includes(seat)
+        ? '已提交'
+        : auction.passes.includes(seat)
+          ? '本次不参与'
+          : (activityMessage ??
+            (auction.actingSeats.includes(seat) ? '可行动' : '等待'));
   return (
     <section className="ma-auction" aria-label="拍卖台">
-      {countdown && <div className="ma-auction__countdown">{countdown}</div>}
+      {(countdown ||
+        (view.self &&
+          view.phase === 'auction' &&
+          (auction.kind === 'open' || auction.kind === 'sealed'))) && (
+        <div className="ma-auction__countdown">{countdown}</div>
+      )}
       <div className="ma-auction__label">
         <span className="ma-auction__mark" aria-hidden="true">
           <AuctionMark kind={auction.kind} />
@@ -587,6 +613,7 @@ export function AuctionStage({
         {view.seatOrder.map((seat, index) => (
           <span
             key={seat}
+            data-own-seat={view.self?.seatId === seat || undefined}
             className={
               !activityMessage && auction.actingSeats.includes(seat)
                 ? 'ma-active'
@@ -597,6 +624,9 @@ export function AuctionStage({
             <b className="ma-seat-number ma-auction__seat-number">
               {index + 1}
             </b>
+            {auction.kind === 'open' && view.self?.seatId === seat && (
+              <span className="ma-my-seat">我</span>
+            )}
             {management ? (
               portraits?.[seat] && (
                 <img
@@ -608,29 +638,35 @@ export function AuctionStage({
             ) : (
               <strong>{names[seat] ?? '玩家'}</strong>
             )}
-            <span
-              className="ma-auction__seat-status"
-              role="img"
-              aria-label={participantStatus(seat)}
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                {auction.submitted.includes(seat) ? (
-                  <path d="m4 12 5 5 11-11" />
-                ) : auction.passes.includes(seat) ? (
-                  <>
-                    <circle cx="12" cy="12" r="9" />
-                    <path d="M6 18 18 6" />
-                  </>
-                ) : !activityMessage && auction.actingSeats.includes(seat) ? (
-                  <path d="m9 4 10 8-10 8Z" />
-                ) : (
-                  <>
-                    <circle cx="12" cy="12" r="9" />
-                    <path d="M12 6v6l4 3" />
-                  </>
-                )}
-              </svg>
-            </span>
+            {!activityMessage &&
+            auction.kind === 'open' &&
+            auction.actingSeats.includes(seat) ? (
+              <span className="ma-bid-pending">待定</span>
+            ) : (
+              <span
+                className="ma-auction__seat-status"
+                role="img"
+                aria-label={participantStatus(seat)}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  {confirmed(seat) || auction.submitted.includes(seat) ? (
+                    <path d="m4 12 5 5 11-11" />
+                  ) : auction.passes.includes(seat) ? (
+                    <>
+                      <circle cx="12" cy="12" r="9" />
+                      <path d="M6 18 18 6" />
+                    </>
+                  ) : !activityMessage && auction.actingSeats.includes(seat) ? (
+                    <path d="m9 4 10 8-10 8Z" />
+                  ) : (
+                    <>
+                      <circle cx="12" cy="12" r="9" />
+                      <path d="M12 6v6l4 3" />
+                    </>
+                  )}
+                </svg>
+              </span>
+            )}
           </span>
         ))}
       </div>

@@ -12,7 +12,8 @@ import { createService } from '../../../apps/server/src/service.ts';
 import { readCurrentSave } from '../../../apps/server/src/save-audit.ts';
 import { RandomSource } from '../../../packages/platform-core/src/random.ts';
 
-const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
+export const digest = (bytes) =>
+  createHash('sha256').update(bytes).digest('hex');
 
 async function inventory(game) {
   const files = execFileSync(
@@ -30,9 +31,13 @@ async function inventory(game) {
       'packages',
       'pnpm-lock.yaml',
       'assets/platform',
-      'assets/games/' + game,
-      'games/' + game,
-      'tools/test/games/' + game,
+      ...(game === 'catalog'
+        ? ['assets/games', 'games', 'tools/test/platform/verify-orb-layout.mjs']
+        : [
+            'assets/games/' + game,
+            'games/' + game,
+            'tools/test/games/' + game,
+          ]),
       'tools/test/support/source-table.mjs',
       'tools/test/support/browser-test.mjs',
       'tools/test/support/screenshots.mjs',
@@ -142,6 +147,7 @@ export async function withTable(env, { game, scene, seed, names }, run) {
     { dataDir: join(work, scene), webDir, host: '127.0.0.1', port: 0 },
     {
       bot: game.bot,
+      variantId: game.variantId,
       rules: {
         ...game.rules,
         initialize: (ctx) =>

@@ -17,6 +17,7 @@ import '../ui/public/avatars.css';
 import '../ui/player-wide.css';
 import '../ui/viewport.css';
 import '../ui/management.css';
+import '../ui/bidding.css';
 import { MenuIcon, RulebookIcon } from '@tablemax/web-host';
 import type { GameClient, GameHost as RoomSession } from '@tablemax/web-host';
 import { ScreenLink } from '@tablemax/web-host';
@@ -89,6 +90,12 @@ function ModernArtScreen({ session }: { session: RoomSession }) {
     ended &&
     game.seatOrder.every((seat) => game.players[seat]?.collection.length === 0);
   const managementTable = role !== 'player' && Boolean(game && view);
+  const bidMode =
+    game?.phase === 'auction' &&
+    (game.auction?.kind === 'open' || game.auction?.kind === 'sealed')
+      ? game.auction.kind
+      : undefined;
+  const bidFeedback = Boolean(bidMode && role === 'player' && game?.self);
   const mergedPausedOffer =
     role === 'player' && view?.paused === true && game?.phase === 'offer';
   const notice =
@@ -213,7 +220,10 @@ function ModernArtScreen({ session }: { session: RoomSession }) {
           <strong>MODERN ART</strong>
           <span>现代艺术</span>
         </div>
-        <span className="ma-round">第 {game?.round ?? 1} / 4 轮</span>
+        <span className="ma-round" data-save-obstacle>
+          <span>第 </span>
+          {game?.round ?? 1} / 4<span> 轮</span>
+        </span>
         <span
           className={`connection ${connected ? 'online' : ''}`}
           role="status"
@@ -268,7 +278,7 @@ function ModernArtScreen({ session }: { session: RoomSession }) {
         </div>
         <SessionFeedback session={session} mode="toolbar-save" />
       </header>
-      {!managementTable && (
+      {!managementTable && !bidFeedback && (
         <SessionFeedback session={session} mode="messages" />
       )}
       {!game || !view ? (
@@ -284,6 +294,7 @@ function ModernArtScreen({ session }: { session: RoomSession }) {
           {role === 'player' && !mergedPausedOffer && notice}
           <div
             data-phase={game.phase}
+            data-bid-mode={bidMode}
             data-auction-active={
               role !== 'player' &&
               connected &&
@@ -317,6 +328,11 @@ function ModernArtScreen({ session }: { session: RoomSession }) {
             {role === 'player' && game.self && (
               <PlayerControls
                 stage={playerStage}
+                feedback={
+                  bidFeedback && (
+                    <SessionFeedback session={session} mode="messages" />
+                  )
+                }
                 view={game}
                 actions={(view.actions ?? []) as Action[]}
                 locked={locked || view.paused || view.status !== 'playing'}

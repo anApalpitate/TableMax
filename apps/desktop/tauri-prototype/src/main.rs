@@ -265,6 +265,9 @@ fn main() {
                     }
                     service.stop()?;
                     println!("service-stopped=drained");
+                    if hidden {
+                        println!("service-drained-ms={}", start.elapsed().as_millis());
+                    }
                     if online_action == OnlineAction::VerifyBridge
                         && !bridge_result.load(Ordering::Acquire)
                     {
@@ -280,6 +283,9 @@ fn main() {
                     }
                 };
                 can_exit_from_worker.store(true, Ordering::Release);
+                if hidden {
+                    println!("exit-requested-ms={}", start.elapsed().as_millis());
+                }
                 handle.exit(code);
             });
             let port_for_navigation = Arc::clone(&service_port);
@@ -373,12 +379,17 @@ fn main() {
                 if let WindowEvent::CloseRequested { api, .. } = event {
                     if !can_exit_on_close.load(Ordering::Acquire) {
                         api.prevent_close();
+                        if hidden {
+                            println!("close-requested-ms={}", start.elapsed().as_millis());
+                        }
                         let _ = stop_on_close.try_send(());
                     }
                 }
             });
 
-            #[cfg(any(windows, target_os = "macos"))]
+            #[cfg(windows)]
+            desktop::attach(window, service_port, data, window_created, hidden)?;
+            #[cfg(target_os = "macos")]
             desktop::attach(window, service_port, data, window_created)?;
             #[cfg(not(any(windows, target_os = "macos")))]
             let _ = window_created.send(Ok(window));

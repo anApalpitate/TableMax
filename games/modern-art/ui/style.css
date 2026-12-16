@@ -926,7 +926,7 @@
 }
 .ma-screen
   .ma-controls:has(.ma-controls__simple:empty):not(
-    :has(.ma-bid, .ma-private-bid, .ma-waiting)
+    :has(.ma-bid, .ma-private-bid, .ma-waiting, .session-feedback)
   ) {
   display: none;
 }

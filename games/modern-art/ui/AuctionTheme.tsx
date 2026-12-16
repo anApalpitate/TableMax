@@ -51,8 +51,13 @@ export function AuctionTheme({
             <i />
             <AuctionMark kind="open" />
           </div>
-          <span>当前最高出价</span>
-          <strong>{money(auction.currentBid)}</strong>
+          <span>当前最高价</span>
+          <strong>
+            <span className="ma-bid-figure">
+              {auction.currentBid.toLocaleString('zh-CN')}
+            </span>{' '}
+            千元
+          </strong>
           {auction.highBidder ? (
             <div className="ma-theme__lead">
               {identity(auction.highBidder)}
@@ -62,8 +67,18 @@ export function AuctionTheme({
             <span>等待第一声报价</span>
           )}
           <span className="ma-theme__caption">
-            {message ??
-              `已确认 ${new Set([...auction.passes, ...(auction.highBidder ? [auction.highBidder] : [])]).size} / ${view.seatOrder.length}；加价后重新确认`}
+            {message ?? (
+              <>
+                已确认当前价{' '}
+                {
+                  new Set([
+                    ...auction.passes,
+                    ...(auction.highBidder ? [auction.highBidder] : []),
+                  ]).size
+                }
+                /{view.seatOrder.length} <span>加价后重新确认</span>
+              </>
+            )}
           </span>
         </>
       )}
@@ -136,7 +151,7 @@ export function AuctionTheme({
           <strong>
             {auction.submitted.length} / {view.seatOrder.length}
           </strong>
-          <span>{message ?? '全部封存后一起揭标'}</span>
+          <span>{message ?? '全员提交后揭标'}</span>
         </>
       )}
       {kind === 'fixed' && (

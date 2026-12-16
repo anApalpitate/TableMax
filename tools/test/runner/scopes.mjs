@@ -356,6 +356,10 @@ const verificationScopes = {
     'game:modern-art',
     'shared',
   ],
+  'tools/test/games/modern-art/verify-auction-sequence.mjs': [
+    'game:modern-art',
+    'shared',
+  ],
   'tools/test/games/modern-art/verify-modern-art-workspace.mjs': [
     'game:modern-art',
     'shared',
@@ -419,6 +423,12 @@ const verificationScopes = {
   'tools/analysis/desktop-upgrade/measure-tauri-restart.mjs': [
     'shared',
     'tooling',
+  ],
+  'tools/analysis/desktop-upgrade/verify-lifecycle.mjs': [
+    'shared',
+    'tooling',
+    'game:uno',
+    'game:modern-art',
   ],
   'tools/analysis/package-upgrade/capacity-report.mjs': ['tooling'],
   'tools/analysis/package-upgrade/source-capacity.mjs': ['tooling'],
@@ -504,6 +514,7 @@ const verificationScopes = {
     'shared',
     ...gameScopes,
   ],
+  'tools/test/platform/verify-orb-layout.mjs': ['shared', ...gameScopes],
   'tools/test/platform/verify-modern-art.mjs': [
     'game:modern-art',
     'game:pokemon-encounters',

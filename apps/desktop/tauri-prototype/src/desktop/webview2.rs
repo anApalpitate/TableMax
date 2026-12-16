@@ -11,8 +11,11 @@ use std::{
     },
 };
 use tauri::{Url, WebviewWindow};
-use webview2_com::{CoTaskMemPWSTR, ExecuteScriptCompletedHandler, WebMessageReceivedEventHandler};
-use windows_core::{HSTRING, PWSTR};
+use webview2_com::{
+    CoTaskMemPWSTR, ExecuteScriptCompletedHandler,
+    Microsoft::Web::WebView2::Win32::ICoreWebView2_8, WebMessageReceivedEventHandler,
+};
+use windows_core::{Interface, HSTRING, PWSTR};
 use windows_sys::Win32::{
     Foundation::{HWND, LPARAM, LRESULT, WPARAM},
     UI::{
@@ -59,8 +62,32 @@ pub fn attach(
     port: Arc<AtomicU16>,
     data: PathBuf,
     ready: Sender<std::io::Result<WebviewWindow>>,
+    hidden: bool,
 ) -> tauri::Result<()> {
     window.clone().with_webview(move |platform| {
+        // The bootstrap document contains only text. Verify native muting
+        // before allowing the worker to navigate to the management page.
+        if hidden {
+            let controller = platform.controller();
+            let muted = unsafe {
+                controller.CoreWebView2().and_then(|core| {
+                    let audio = core.cast::<ICoreWebView2_8>()?;
+                    audio.SetIsMuted(true)?;
+                    let mut actual = Default::default();
+                    audio.IsMuted(&mut actual)?;
+                    Ok(actual.as_bool())
+                })
+            };
+            if !matches!(muted, Ok(true)) {
+                let _ = ready.send(Err(std::io::Error::other("Hidden WebView2 mute not confirmed")));
+                return;
+            }
+            println!("controller-muted=true");
+            let mut visible = Default::default();
+            if unsafe { controller.IsVisible(&mut visible) }.is_ok() {
+                println!("controller-visible={}", visible.as_bool());
+            }
+        }
         let view = window.clone();
         let state = Rc::new(RefCell::new(Desktop::new(data)));
         let registration = unsafe {

@@ -1,0 +1,257 @@
+/* The default interaction button rests beside the toolbar, outside the lot and wallet. */
+:root:has(.ma-screen.player) {
+  --interaction-orb-initial-y: 0;
+  --interaction-orb-scroll-with-page: 1;
+}
+.ma-screen.player .ma-toolbar {
+  padding-inline-end: 56px;
+}
+@media (max-width: 370px) {
+  .ma-screen.player .ma-round {
+    background: none;
+    padding-inline: 0;
+    border: none;
+  }
+  .ma-screen.player .ma-round span {
+    display: none;
+  }
+}
+
+/* A framed lot on a warm gallery wall. Keep artwork square and artist colours intact. */
+.ma-screen [data-bid-mode] {
+  --ma-auction-ink: #154e49;
+}
+.ma-screen [data-bid-mode] .ma-center .ma-auction {
+  background:
+    radial-gradient(ellipse at 25% 20%, #fffef8 8%, transparent 60%),
+    linear-gradient(120deg, #f4e3c3, #fff8e7 58%, #efe0c5);
+  border-color: #ad8052;
+  box-shadow:
+    inset 0 0 0 3px #fff9ec8c,
+    0 3px 0 #84613c55;
+}
+.ma-screen [data-bid-mode] .ma-auction__label h2 {
+  color: var(--ma-auction-ink);
+}
+/* Current decision clocks disappear for seats that already sent their bid. */
+.ma-screen [data-bid-mode] .ma-auction__countdown:empty {
+  min-height: 8px;
+}
+.ma-screen [data-bid-mode] .ma-auction__paintings .ma-card {
+  border-radius: 4px;
+  box-shadow:
+    0 2px 0 #664627,
+    0 6px 10px #58371542,
+    inset 0 0 0 1px #9c764d;
+}
+.ma-screen [data-bid-mode] .ma-auction__paintings .ma-card__art {
+  box-shadow: inset 0 0 0 1px #fff8ea80;
+}
+.ma-screen [data-bid-mode] .ma-theme > strong {
+  color: var(--ma-auction-ink);
+  font-variant-numeric: tabular-nums;
+}
+.ma-screen [data-bid-mode] .ma-theme__caption > span {
+  display: block;
+  white-space: nowrap;
+}
+.ma-screen [data-bid-mode] .ma-theme--open .ma-bid-figure {
+  font:
+    bold 1.3em/1 Georgia,
+    serif;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.ma-screen [data-bid-mode] .ma-bid-pending {
+  font-size: 16px;
+}
+.ma-screen [data-bid-mode] .ma-auction__participants > span[data-own-seat] {
+  background: var(--ma-auction-ink);
+  color: #fffaf0;
+}
+.ma-screen [data-bid-mode] .ma-my-seat {
+  font-weight: 700;
+  font-size: 16px;
+}
+.ma-screen [data-bid-mode] .ma-my-seat + strong + .ma-bid-pending {
+  border-inline-start: 1px solid #ffffff91;
+  padding-inline-start: 4px;
+  margin-inline-start: 2px;
+}
+.ma-screen
+  [data-bid-mode]
+  .ma-auction__participants
+  [data-own-seat]
+  .ma-seat-number {
+  background: #fff7e8;
+  color: var(--ma-auction-ink);
+}
+.ma-screen [data-bid-mode] .ma-bid__submit button[type='submit'] {
+  background: linear-gradient(#20635b, var(--ma-auction-ink));
+  color: white;
+  border: 1px solid #11423e;
+  box-shadow:
+    inset 0 1px #ffffff4a,
+    0 2px #0d3530;
+}
+.ma-screen [data-bid-mode] .ma-bid__submit button:enabled:active {
+  translate: 0 1px;
+  box-shadow: none;
+}
+.ma-screen [data-bid-mode] .ma-bid__field input[aria-invalid='true'] {
+  border-color: #aa3c2b;
+  background: #fff2e9;
+}
+.ma-screen .ma-bid > label .ma-bid__invalid {
+  font-size: inherit;
+  margin: 0;
+}
+.ma-screen [data-bid-mode] .ma-controls .feedback {
+  color: #8d3421;
+  font-weight: 650;
+}
+.ma-screen [data-bid-mode] .ma-wallet > strong {
+  color: var(--ma-auction-ink);
+}
+@media (min-width: 960px) and (min-height: 610px) {
+  /* The lot uses the left column from the label down to the seat strip.
+     The gallery always starts at the same height, even before the first sale. */
+  .ma-screen .ma-table--management[data-bid-mode] .ma-auction__label {
+    grid-column: 2;
+    justify-self: center;
+  }
+  .ma-screen .ma-table--management[data-bid-mode] .ma-auction__paintings {
+    grid-row: 2 / 4;
+  }
+  .ma-screen
+    .ma-table--management[data-bid-mode]
+    .ma-auction__paintings
+    > .ma-card:only-child {
+    width: clamp(72px, min(100cqw, calc(100cqh - 82px)), 560px);
+  }
+  .ma-screen
+    .ma-table--management[data-bid-mode]
+    .ma-auction__paintings
+    > .ma-card:only-child
+    .ma-card__head {
+    flex-wrap: nowrap;
+  }
+  @container (min-width: 200px) and (min-height: 260px) {
+    .ma-screen
+      .ma-table--management[data-bid-mode]
+      .ma-auction__paintings
+      > .ma-card:only-child
+      .ma-card__artist-name {
+      display: block;
+      order: 0;
+      flex-basis: auto;
+    }
+  }
+}
+@media (max-width: 639px) {
+  .ma-screen.player [data-bid-mode] .ma-auction__label > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex: 1;
+    gap: 8px;
+  }
+  .ma-screen.player [data-bid-mode] .ma-auction__label h2 {
+    flex: none;
+  }
+  .ma-screen.player [data-bid-mode] .ma-auction__label p {
+    text-align: end;
+  }
+  .ma-screen.player
+    [data-bid-mode]
+    .ma-auction__paintings
+    > .ma-card:only-child {
+    flex: 0 1 100%;
+    width: 100%;
+    max-width: 158px;
+  }
+  .ma-screen.player
+    [data-bid-mode]
+    .ma-auction__paintings
+    > .ma-card:only-child
+    .ma-card__head {
+    flex-wrap: nowrap;
+  }
+  .ma-screen.player
+    [data-bid-mode]
+    .ma-auction__paintings
+    > .ma-card:only-child
+    .ma-card__artist-name {
+    order: 0;
+    flex-basis: auto;
+  }
+  .ma-screen.player
+    [data-bid-mode]
+    .ma-auction__paintings
+    > .ma-card:only-child
+    .ma-card__auction-mark {
+    display: none;
+  }
+  .ma-screen.player [data-bid-mode] .ma-auction__paintings .ma-card__foot {
+    text-align: center;
+  }
+  .ma-screen.player [data-bid-mode] .ma-auction__participants {
+    gap: 4px;
+  }
+  .ma-screen.player [data-bid-mode] .ma-auction__participants > span {
+    padding-inline: 3px;
+    gap: 2px;
+  }
+}
+.ma-screen.player .ma-sale-receipt {
+  display: flex;
+  flex: 1 0 100%;
+  gap: 2px 10px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid #d8bc94;
+  padding-top: 6px;
+  color: #154e49;
+  overflow-wrap: anywhere;
+}
+.ma-screen.player .ma-sale-receipt strong {
+  font-size: 18px;
+}
+@media (min-width: 640px) {
+  [data-player-layout='wide'] .ma-screen.player .ma-sale-receipt {
+    display: none;
+  }
+}
+@media (max-width: 410px), (min-width: 640px) and (max-width: 959px) {
+  .ma-screen.player[data-player-layout-contract]
+    [data-bid-mode]
+    .ma-auction__participants:has(> :nth-child(5))
+    > span {
+    padding-inline: 2px;
+    gap: 2px;
+  }
+  .ma-screen.player
+    [data-bid-mode]
+    .ma-auction__participants:has(> :nth-child(5))
+    .ma-bid-pending {
+    white-space: nowrap;
+  }
+  .ma-screen.player
+    [data-bid-mode]
+    .ma-auction__participants:has(> :nth-child(5))
+    [data-own-seat]
+    .ma-bid-pending {
+    display: none;
+  }
+}
+@media (max-width: 357px), (min-width: 640px) and (max-width: 750px) {
+  .ma-screen.player[data-player-layout-contract]
+    [data-bid-mode]
+    .ma-auction__participants:has(> :nth-child(5))
+    .ma-seat-number {
+    min-width: 22px;
+    width: 22px;
+    flex-basis: 22px;
+    height: 24px;
+  }
+}

@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { join } from 'node:path';
 import * as game from '../../../../games/modern-art/index.ts';
 import { verifyTable, withTable } from '../../support/source-table.mjs';
 
@@ -22,6 +24,8 @@ const measure = (root) => {
     '.ma-bid__step',
     '.ma-bid__submit button',
     '.ma-private-bid',
+    '.ma-toolbar button',
+    '.ma-round',
   ];
   const overlap = targets.filter((s) =>
     [...root.querySelectorAll(s)].some((el) => {
@@ -39,6 +43,7 @@ const measure = (root) => {
     width: innerWidth,
     height: innerHeight,
     scrollWidth: document.documentElement.scrollWidth,
+    bottom: q('.ma-table-footer')?.getBoundingClientRect().bottom,
     lot: rect(q('.ma-auction__paintings .ma-card__art')),
     price: rect(q('.ma-auction__price strong')),
     orb,
@@ -52,6 +57,48 @@ const measure = (root) => {
 };
 
 const names = ['夏至', '云帆', '青禾', '安娜'];
+
+function checkLayout(m) {
+  assert.ok(m.scrollWidth <= m.width + 1, 'Horizontal table overflow');
+  assert.deepEqual(
+    m.overlap,
+    [],
+    'Resting interaction button overlaps game controls',
+  );
+  if (m.bottom !== undefined)
+    assert.ok(m.bottom <= m.height + 1, 'Management footer below viewport');
+  for (const control of m.controls) {
+    assert.ok(
+      control.width >= 44 && control.height >= 44 && control.font >= 18,
+      'Bid target too small',
+    );
+  }
+}
+
+// Only the disposable, newly created SQLite fixture receives a failing write.
+async function rejectOnce(directory, submit, phone, committed) {
+  const before = committed();
+  const db = new DatabaseSync(join(directory, 'room.sqlite'));
+  try {
+    db.exec(
+      "CREATE TRIGGER reject_bid BEFORE UPDATE OF data ON saves BEGIN SELECT RAISE(ABORT,'simulated save failure'); END",
+    );
+    await submit.tap();
+    await phone.frame.getByText(/操作未确认保存/).waitFor();
+    assert.deepEqual(committed(), before);
+    const metrics = await phone.capture('rejected', measure);
+    checkLayout(metrics);
+    assert.equal(
+      await phone.frame.locator('.ma-sale-receipt,.ma-private-bid').count(),
+      0,
+    );
+    db.exec('DROP TRIGGER reject_bid');
+    return metrics;
+  } finally {
+    db.close();
+  }
+}
+
 await verifyTable('modern-art', async (env) => {
   const { report } = env;
   report.scenes = [];
@@ -61,7 +108,17 @@ await verifyTable('modern-art', async (env) => {
     await withTable(
       env,
       { scene, game, names, seed },
-      async ({ open, tokens, act, host, view, committed }) => {
+      async ({
+        open,
+        tokens,
+        act,
+        host,
+        view,
+        committed,
+        service,
+        send,
+        hostToken,
+      }) => {
         const [seller, bidder, other, last] = tokens;
         const lot = view(seller).gameView.self.hand.find(
           (card) => card.auctionKind === scene,
@@ -74,17 +131,26 @@ await verifyTable('modern-art', async (env) => {
         const phone = await open('phone', bidder);
         const admin = await open('host');
         const clients = [admin, desk, phone];
+        const lots = new Map();
         for (const c of clients)
           await c.frame.locator('.ma-auction__paintings').waitFor();
         const captureAll = async (label) => {
           for (const c of clients) {
             const m = await c.capture(label, measure);
-            assert.ok(m.scrollWidth <= m.width + 1, 'Document overflow');
+            checkLayout(m);
             if (label !== 'sold')
               assert.ok(
                 m.lot?.width > 0 && m.price?.height > 0,
                 'Lot and bid status must be visible',
               );
+            if (label === 'start') lots.set(c, m.lot);
+            if (label === 'submitted') {
+              for (const key of ['x', 'y', 'width', 'height'])
+                assert.ok(
+                  Math.abs(lots.get(c)[key] - m.lot[key]) <= 1,
+                  'Lot moved when the price changed: ' + key,
+                );
+            }
           }
         };
         const amount = phone.frame.locator('#ma-bid-amount');
@@ -140,6 +206,7 @@ await verifyTable('modern-art', async (env) => {
           for (const [width, height] of sizes) {
             await c.page.setViewportSize({ width, height });
             const metrics = await c.measureScreen(measure);
+            checkLayout(metrics);
             assert.ok(
               metrics.lot?.width > 0 && metrics.price?.height > 0,
               'Missing auction contents',
@@ -148,9 +215,33 @@ await verifyTable('modern-art', async (env) => {
           }
         }
         await captureAll('start');
+        if (sealed) assert.match(await submit.innerText(), /不投标/);
         await amount.fill('37');
         await desk.frame.locator('#ma-bid-amount').fill('19');
         await phone.capture('draft', measure);
+        await phone.page.setViewportSize({ width: 844, height: 390 });
+        await phone.page.locator('.phone-orientation-guard[open]').waitFor();
+        assert.equal(await phone.page.locator('iframe[inert]').count(), 1);
+        await phone.page.setViewportSize({ width: 390, height: 844 });
+        await phone.page
+          .locator('.phone-orientation-guard')
+          .waitFor({ state: 'detached' });
+        assert.equal(await amount.inputValue(), '37');
+        if (!sealed) {
+          const rejected = await rejectOnce(
+            join(env.work, scene),
+            submit,
+            phone,
+            committed,
+          );
+          assert.deepEqual(
+            rejected.lot,
+            lots.get(phone),
+            'Failed write displaced the painting',
+          );
+        }
+        assert.equal(await amount.inputValue(), '37');
+        assert.equal(host().revision, info.initialRevision);
         const before = host().revision;
         const started = performance.now();
         await submit.tap();
@@ -165,6 +256,8 @@ await verifyTable('modern-art', async (env) => {
           '19',
         );
         if (sealed) {
+          await phone.page.reload();
+          await phone.frame.locator('.ma-private-bid').waitFor();
           assert.equal(view(bidder).gameView.self.sealedBid, 37);
           assert.equal(view(last).gameView.self.sealedBid, null);
           assert.equal(host().gameView.self, null);
@@ -188,13 +281,27 @@ await verifyTable('modern-art', async (env) => {
           );
         }
         await captureAll('submitted');
+        const checkpointId = host().history.at(-1).id;
+        const branch = host().branch;
         for (const token of [seller, other, last]) {
-          await act(
-            token,
-            sealed
-              ? { type: 'sealed-bid', amount: token === seller ? 0 : 19 }
-              : { type: 'pass' },
-          );
+          const action = sealed
+            ? { type: 'sealed-bid', amount: token === seller ? 0 : 19 }
+            : { type: 'pass' };
+          if (token !== last) await act(token, action);
+          else {
+            const { instanceId, revision, decisionId } = view(token);
+            const message = {
+              instanceId,
+              revision,
+              branch,
+              actionId: crypto.randomUUID(),
+              command: { type: 'game', decisionId, action },
+            };
+            assert.ok((await service.room.command(token, message)).ok);
+            // The sender retries the very same action without using its first receipt.
+            assert.ok((await service.room.command(token, message)).ok);
+            assert.equal(host().revision, revision + 1);
+          }
         }
         const result = host().gameView;
         assert.equal(result.auction, null);
@@ -213,15 +320,90 @@ await verifyTable('modern-art', async (env) => {
         assert.equal(saved.cash[result.latest.winner], 63);
         assert.equal(saved.cash[view(seller).self.seatId], 137);
         await captureAll('sold');
+        assert.match(
+          await phone.frame.locator('.ma-sale-receipt').innerText(),
+          /你以 37 千元 拍得/,
+        );
+        await send(hostToken, { type: 'rollback', checkpointId });
+        assert.notEqual(host().branch, branch);
+        await phone.sync();
+        assert.equal(await phone.frame.locator('.ma-sale-receipt').count(), 0);
+        assert.equal(committed().auction.kind, scene);
         Object.assign(info, {
           finalRevision: host().revision,
           confirmed: true,
+          checks: {
+            rotation: true,
+            retrySameAction: true,
+            rollback: true,
+            saveRejected: !sealed,
+            reloadedWhileSealed: sealed,
+          },
           winner: 2,
           amount: 37,
-          method:
-            'one numeric fill and one touch submit, other actions through room.command',
+          method: sealed
+            ? 'Touch submit, reload while sealed, retry the final room action and roll back'
+            : 'Touch submit with forced SQLite rejection, explicit resubmit, retry the final room action and roll back',
         });
       },
     );
   }
+  await withTable(
+    env,
+    {
+      game,
+      scene: 'dense',
+      seed: 1,
+      names: [
+        '画廊管理员测试员',
+        '云帆ArtStudio12',
+        'SixteenLetterABC',
+        '水墨',
+        '青禾',
+      ],
+    },
+    async ({ open, act, tokens, host, view }) => {
+      const [seller, bidder, other] = tokens;
+      await act(seller, { type: 'offer', cardId: 'manuel-01' });
+      await act(other, { type: 'bid', amount: 99 });
+      const phone = await open('phone', bidder);
+      const admin = await open('host');
+      const desktop = await open('desktop', tokens[3]);
+      for (const c of [phone, admin, desktop]) {
+        await c.frame.locator('.ma-auction__paintings').waitFor();
+        checkLayout(await c.capture('limit', measure));
+      }
+      const field = phone.frame.getByRole('spinbutton', { name: '你的出价' });
+      assert.equal(await field.inputValue(), '100');
+      for (const [width, height] of [
+        [320, 568],
+        [390, 660],
+      ]) {
+        await phone.page.setViewportSize({ width, height });
+        const submit = phone.frame.locator('[data-ma-action=bid]');
+        await submit.scrollIntoViewIfNeeded();
+        await submit.tap({ trial: true });
+        checkLayout(await phone.capture('short-' + height, measure));
+      }
+      await field.fill('101');
+      assert.equal(await field.getAttribute('aria-invalid'), 'true');
+      await field.fill('100');
+      const revision = host().revision;
+      await field.press('Enter');
+      await phone.frame
+        .locator('.room-root[data-room-revision="' + (revision + 1) + '"]')
+        .waitFor();
+      assert.equal(
+        host().gameView.auction.highBidder,
+        view(bidder).self.seatId,
+      );
+      assert.equal(host().gameView.auction.currentBid, 100);
+      report.dense = {
+        players: 5,
+        maximum: 100,
+        keyboard: true,
+        shortTouch: true,
+      };
+    },
+  );
 });

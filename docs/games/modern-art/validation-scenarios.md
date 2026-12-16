@@ -2,6 +2,12 @@
 
 本页维护当前源码布局检查、规则／策略范围及其原构建的历史证明。以下源码结果、历史运行包、便携ZIP和资源预算不代表当前installer重新通过；当前交付身份、安装与真实设备缺口统一查[验收](../../reference/acceptance.md#当前源码与本地交付)。
 
+## 出价与存档验证（2026-12-17）
+
+[同局面回归](../../../artifacts/maintenance/product-upgrade-20261216/ui/auction-06/report.json)使用真实本机服务和隔离 SQLite。四人公开竞价与暗标分别覆盖输入、确认、成交和回退。公开竞价额外用 SQLite 触发器拒绝一次写入，核对数据库未推进、无成交回执、拍品未移动、原报价可重试。暗标刷新后仅本人看见已提交金额。最后一个房间动作复用同一编号提交两次，成交只生效一次。五人补充长姓名、最高价、超限禁用、键盘和短屏触控。测试仅模拟拒绝写入和重复请求，未物理断网或耗尽磁盘。
+
+[玩家与回执 23 项](../../../artifacts/maintenance/product-upgrade-20261216/ui/matrix-03-wide/report.json)和[管理端 25 个布局](../../../artifacts/maintenance/product-upgrade-20261216/ui/matrix-03-host/report.json)通过。五人夹具使用合法对局投影和受控时钟，独立于本机保存测试。包含 712×336 父窗口下 640×320 的电脑玩家净区。手机横向只验证阻断和转回后的草稿。检查方法见[工具说明](../../../tools/test/README.md#现代艺术玩家布局与服务端拍卖几何)，实机与真人评价待验。
+
 ## 竖横按钮、保存反馈与横屏容纳（2026-10-24）
 
 `modern-art-layout-refine-20261023-c1`以提交`f96cd83b`导出的现代艺术完整源码及四个PlayerFrame文件为改前基线，复用逐SHA绑定的合法五人状态投影。[改前报告](../../../artifacts/maintenance/modern-art-layout-refine-20261023-c1/before-visual-r01/report.json)记录25组原布局；[最终改后报告](../../../artifacts/maintenance/modern-art-layout-refine-20261023-c1/after-visual-r06/report.json)28项通过、0失败／待项，绑定[最终构建报告](../../../artifacts/maintenance/modern-art-layout-refine-20261023-c1/after-build-r06/report.json)及其八项运行源码与一项状态快照SHA。场景包含十种阶段／子状态的1280×720与844×390玩家视口、390×844竖屏，以及三角色保存回执；另有可用640×320的上拍、单幅与双幅检查。

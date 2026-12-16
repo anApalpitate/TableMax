@@ -979,6 +979,35 @@
     max-width: 100%;
     scroll-snap-align: start;
   }
+  /* The compact two-lot strip scrolls horizontally. Bound each artwork by
+     the usable height so its top and bottom never scroll out of reach. */
+  [data-player-layout='wide']
+    .ma-screen.player[data-player-layout-contract='three-v1']
+    .ma-auction__paintings:has(> :nth-child(2))
+    .ma-card__art {
+    align-self: center;
+    width: min(100%, max(48px, calc(100cqh - 98px)));
+  }
+  [data-player-layout='wide']
+    .ma-screen.player[data-player-layout-contract='three-v1']
+    .ma-auction__paintings:has(> :nth-child(2))
+    .ma-card__head {
+    flex-wrap: nowrap;
+  }
+  [data-player-layout='wide']
+    .ma-screen.player[data-player-layout-contract='three-v1']
+    .ma-auction__paintings:has(> :nth-child(2))
+    .ma-card__artist-name {
+    order: 0;
+    flex-basis: auto;
+  }
+  [data-player-layout='wide']
+    .ma-screen.player[data-player-layout-contract='three-v1']
+    .ma-auction__paintings:has(> :nth-child(2))
+    :is(.ma-card__artist-mark, .ma-card__auction-mark) {
+    width: 22px;
+    min-width: 22px;
+  }
   [data-player-layout='wide']
     .ma-screen.player[data-player-layout-contract='three-v1']
     .ma-auction__label {

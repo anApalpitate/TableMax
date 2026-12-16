@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { assertWorkspaceRoot } from '../../shared/workspace-root.mjs';
 import { localFile } from '../../test/runner/evidence.mjs';
 import { launchDesktop } from '../../test/support/desktop-test.mjs';
+import { isShutdownDiagnostic } from './shutdown-diagnostic.mjs';
 
 assertWorkspaceRoot();
 const root = process.cwd();
@@ -186,7 +187,7 @@ async function run(profile, dwell, previous) {
     previousBrowserLive:
       previous?.sample.browserExitRelativeToHostMs == null && !!previous,
   };
-  let child, native, page, observer;
+  let child, native, page, observer, observed;
   const launchedAt = sample.start;
   try {
     if (tauri) {
@@ -195,7 +196,11 @@ async function run(profile, dwell, previous) {
         ['--runtime', runtime, '--data-dir', profile, '--hidden'],
         { env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] },
       );
-      child.stderr.resume();
+      createInterface({ input: child.stderr }).on('line', (line) => {
+        if (isShutdownDiagnostic(line)) {
+          sample.diagnostic = line;
+        }
+      });
       createInterface({ input: child.stdout }).on('line', (line) => {
         const ready = /^service-ready-ms=(\d+) port=(\d+)$/.exec(line);
         const elapsed = /^([a-z0-9-]+)-ms=(\d+)$/.exec(line);
@@ -204,6 +209,9 @@ async function run(profile, dwell, previous) {
           sample.port = Number(ready[2]);
         }
         if (elapsed) sample[elapsed[1] + 'Ms'] = Number(elapsed[2]);
+        if (line === 'controller-muted=true') sample.controllerMutedAt = now();
+        if (/^controller-visible=(true|false)$/.test(line))
+          sample.controllerVisible = line.endsWith('=true');
         if (line === 'service-stopped=drained') sample.drainedAt = now();
         if (line.startsWith('management-online-ms=')) sample.onlineAt = now();
       });
@@ -212,6 +220,9 @@ async function run(profile, dwell, previous) {
         'Tauri readiness timeout',
       );
       assert.ok(sample.onlineAt, 'Tauri exited before readiness');
+      if (sample.controllerMutedAt !== undefined) {
+        assert.ok(sample.controllerMutedAt <= sample.onlineAt);
+      }
     } else {
       native = await launchDesktop({
         executablePath: join(runtime, 'TableMax.exe'),
@@ -245,7 +256,7 @@ async function run(profile, dwell, previous) {
       stdio: ['pipe', 'pipe', 'pipe'],
     });
     observer.stderr.resume();
-    const observed = once(observer, 'close');
+    observed = once(observer, 'close');
     createInterface({ input: observer.stdout }).on('line', (line) => {
       const ready = /^ready (\d+) (\d+) ([\d.]+)$/.exec(line);
       if (ready) {
@@ -294,7 +305,9 @@ async function run(profile, dwell, previous) {
     return { sample, observed };
   } catch (error) {
     if (child && child.exitCode === null) child.kill();
+    if (observed && sample.exitAt && sample.closeAt) await observed;
     if (observer && observer.exitCode === null) observer.kill();
+    report.failedSample = sample;
     throw error;
   }
 }

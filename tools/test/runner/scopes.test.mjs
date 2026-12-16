@@ -36,6 +36,10 @@ test('source auction, restart and package baselines only run in their declared s
       'tools/analysis/desktop-upgrade/measure-tauri-restart.mjs',
       ['shared', 'tooling'],
     ],
+    [
+      'tools/analysis/desktop-upgrade/verify-lifecycle.mjs',
+      ['shared', 'tooling', 'game:uno', 'game:modern-art'],
+    ],
     ['tools/analysis/package-upgrade/capacity-report.mjs', ['tooling']],
     ['tools/analysis/package-upgrade/source-capacity.mjs', ['tooling']],
     ['tools/analysis/package-upgrade/capacity-report.test.mjs', ['tooling']],

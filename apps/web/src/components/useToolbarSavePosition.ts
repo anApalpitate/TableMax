@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef } from 'react';
 
 const gap = 3;
-const interactive =
-  'a,button,input,select,textarea,summary,[tabindex],[role="button"],img,svg';
+const occupiedElement =
+  'a,button,input,select,textarea,summary,[tabindex],[role="button"],img,svg,[data-save-obstacle]';
 
 function bounds(rects: DOMRect[]) {
   return {
@@ -20,7 +20,7 @@ function occupiedRects(scope: Element, notice: HTMLElement, limit: number) {
     {
       acceptNode(node) {
         if (node === notice) return NodeFilter.FILTER_REJECT;
-        if (node instanceof Element && node.matches(interactive))
+        if (node instanceof Element && node.matches(occupiedElement))
           return NodeFilter.FILTER_ACCEPT;
         return node.nodeType === Node.TEXT_NODE && node.textContent?.trim()
           ? NodeFilter.FILTER_ACCEPT

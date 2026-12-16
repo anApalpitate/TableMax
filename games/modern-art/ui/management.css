@@ -1,8 +1,8 @@
 .ma-screen .ma-table--management {
   --ma-exhibit-height: clamp(
     248px,
-    calc(var(--ma-viewport-height, 100dvh) * 0.43),
-    440px
+    calc(var(--ma-viewport-height, 100dvh) * 0.49),
+    580px
   );
 }
 
@@ -12,7 +12,7 @@
 
 .ma-screen .ma-table--management:has(.ma-auction) {
   grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
-  grid-template-rows: var(--ma-exhibit-height) minmax(0, max-content) auto;
+  grid-template-rows: var(--ma-exhibit-height) minmax(0, 1fr) auto;
 }
 
 .ma-table--management:has(.ma-auction) > .ma-market--exhibit {
