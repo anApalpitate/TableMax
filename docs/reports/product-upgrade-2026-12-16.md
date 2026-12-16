@@ -233,7 +233,7 @@
 | 工作线 | 本轮可确认的结论                                                                                                                                                                                                                                                                                                                                                                                                         | 尚需完成                                                                                                  |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
 | 界面   | 两款竞拍流程和三批回归见前四阶段。本轮[原件启动与取消](../../artifacts/maintenance/product-upgrade-20261216/delivery/system-04/original-executable/report.json)、[安装向导](../../artifacts/maintenance/product-upgrade-20261216/delivery/system-04/installer-wizard/report.json)及[实际安装后的更新页](../../artifacts/maintenance/product-upgrade-20261216/delivery/system-04/installed-update-layout/report.json)通过 | 继续分开记录源码渲染、实机可读性、真人理解度与试听                                                        |
-| 桌面   | WinForms、共享 WebView2、x64 Node 22.14.0 的启动健康检查、更新、故障恢复、保存及重装通过。保留现有宿主                                                                                                                                                                                                                                                                                                                   | Tauri 原型的快速重开仍有长尾。原型、最终 EXE 的可操作时刻及物理 4K、DPI、真实手机与六端 LAN 各需另测      |
+| 桌面   | WinForms、共享 WebView2、x64 Node 22.14.0 的启动健康检查、更新、故障恢复、保存及重装通过。[载荷复验](#候选载荷上的桌面重启复验)后保留现有宿主                                                                                                                                                                                                                                                                            | Tauri 原型的快速重开仍有长尾。原型、最终 EXE 的可操作时刻及物理 4K、DPI、真实手机与六端 LAN 各需另测      |
 | 安装包 | [完整 EXE](../../artifacts/releases/v1.0.9/1.0.9.3/TableMax-1.0.9.3-installer-win-x64.exe) **49,806,258 字节**，8 款游戏、9 个玩法。距 50,000,000 字节上限 **193,742 字节**                                                                                                                                                                                                                                              | 距 45,000,000 字节建议值仍差 4,806,258 字节。《太阳神》保留模块预警，下一轮先核验无损资源与新增内容净成本 |
 
 ### 原件与容量
@@ -275,3 +275,32 @@
 | [拉密](../../artifacts/maintenance/product-upgrade-20261216/delivery/bots-01/rummikub-runtime.json)       |         121.8 ms | [已登记](../../artifacts/maintenance/product-upgrade-20261216/delivery/bots-01/confirm-01/rummikub.json)   |
 
 [候选回归](../../artifacts/maintenance/test-history/runs/6a950a84-552b-4c16-b3cf-c35c2fefdfce/results.json)实际执行 8 项，未复用。旧存档测试改用预装检查的同一候选输入，另以[正式指针复验](../../artifacts/maintenance/test-history/runs/c025d18a-6335-47fc-b42d-5ef2dee95756/results.json)。覆盖预装 9 个玩法的实际 Worker 与动作保存、无效缓存不得覆盖随包映射、旧版本不匹配时暂停并保留原档。用实装保全的签名资源执行[十项生命周期检查](../../artifacts/maintenance/product-upgrade-20261216/candidate-recovery/report.json)，365 次真实回环请求核对 25,242,119 字节，另验缺失、损坏、重启、旧资源可读与重装回收。此处使用源码服务与隔离资料，系统安装结论以封存证明为准。
+
+## 候选载荷上的桌面重启复验
+
+**切换结论仍为保留 WinForms。** 已将对照输入从第一阶段旧版测试组合改为 [1.0.9.3 的真实安装保留目录](../../artifacts/maintenance/product-upgrade-20261216/delivery/system-04/sealed-proof.json)。只读核验后把[99 个共享文件](../../artifacts/maintenance/product-upgrade-20261216/desktop/windows-1093.json)、Windows x64 Node、包元数据复制到隔离目录。WinForms 额外使用 7 个宿主成员，Tauri 使用自己的测试宿主及加载器。未重新装包、切换指针或改动个人资料。
+
+[执行记录](../../artifacts/maintenance/test-history/runs/2b9ae251-c268-4ccc-a78f-bcb690689dd8/results.json)采用 WinForms、Tauri 默认、Tauri 匹配调度、匹配调度、默认、WinForms 顺序。各组 8 对，共 48 对、96 次启动。每对首次使用空配置，联机后至少停留 100 ms 或 5 秒，关窗等宿主退出，约 500 ms 后用同一配置重开。WebView2 159.0.4402.55，窗口 DPI 144，隐藏、静音、仅回环。每种条件各 16 对，P95 取升序第 16 项。以 Windows 保留进程句柄的时间戳判断是否重叠，另核服务排空和端口释放。
+
+| [同机计时](../../artifacts/maintenance/product-upgrade-20261216/desktop/summary-1093.json) | 首次联机 P95 | 重启联机 P95 | 关窗到再次联机 P95 | 旧浏览器仍在 | 正常排空 |
+| ------------------------------------------------------------------------------------------ | -----------: | -----------: | -----------------: | -----------: | -------: |
+| WinForms 测试模式                                                                          |     4,778 ms |     2,898 ms |           4,108 ms |         0/16 |    32/32 |
+| Tauri 默认配置                                                                             |     4,274 ms |     2,325 ms |           2,927 ms |         0/16 |    32/32 |
+| Tauri 匹配 WinForms 测试调度                                                               |     4,747 ms |     6,675 ms |           7,272 ms |         3/16 |    32/32 |
+
+匹配组仅对本次隐藏进程传入与 WinForms 测试宿主一致的三项后台调度参数，实际浏览器的参数由探针核对。三次慢重启时，新服务在 887–975 ms 就绪，窗口在 6,151–6,222 ms 创建。上一浏览器退出时间晚于新宿主启动 5,912–5,968 ms。三次中有一次首次联机后已停留 5 秒。[首批](../../artifacts/maintenance/product-upgrade-20261216/desktop/matched1093-restart-a.json) · [反向重复](../../artifacts/maintenance/product-upgrade-20261216/desktop/matched1093-restart-b.json)。这些样本将长尾定位到窗口创建与进程重叠，无法据此认定后台调度是唯一原因。
+
+**补测快速关窗。** 第一轮联机后才启动观察器，Tauri 默认短组实际驻留 319–464 ms。将观察提前至窗口创建、控制器静音和服务就绪后，仍须确认同一进程及页面联机才发关闭命令。[补测 32 对](../../artifacts/maintenance/test-history/runs/3a8dd218-1e03-4a70-b53d-9892c1b09c06/results.json)按默认、匹配、匹配、默认各 8 对执行。与上表分组独立，各 16 对中，短组各 8 对，长组各 8 对。
+
+| [提前观察](../../artifacts/maintenance/product-upgrade-20261216/desktop/summary-early.json) | 短组实际驻留 | 短组进程重叠 | 长组进程重叠 | 重启联机 P95 | 关窗到再次联机 P95 |
+| ------------------------------------------------------------------------------------------- | -----------: | -----------: | -----------: | -----------: | -----------------: |
+| Tauri 默认                                                                                  |   101–113 ms |          2/8 |          0/8 |     6,984 ms |           7,579 ms |
+| Tauri 匹配测试调度                                                                          |   100–115 ms |          2/8 |          0/8 |     6,609 ms |           7,209 ms |
+
+默认组的两个慢样本分别在联机后 106 和 101 ms 关窗，旧浏览器与重开宿主重叠 5,919 和 5,938 ms。匹配组也有两次重叠。两轮共 160 次计时启动均正常排空、退出并释放端口。原始计时分别绑定[联机后观察](../../artifacts/maintenance/product-upgrade-20261216/desktop/after-online-runner.mjs.txt)及[提前观察](../../artifacts/maintenance/product-upgrade-20261216/desktop/window-observer-runner.mjs.txt)两版探针调度代码。不同分组单独保留。首轮默认组的零重叠不足以证明重启问题解决。
+
+[桥接和恢复](../../artifacts/maintenance/product-upgrade-20261216/desktop/recovery-1093.json)另验 Tauri Debug 的显示、窗口、声音与顶层路由边界，Release 拒绝调试探针。WinForms 隔离副本实际推进 UNO 两人罚摸和《现代艺术》四人上拍。写锁失败不推进，原编号重试并重复发送只保存一次。重复退出只排空一次，强退释放端口，正常与强退后两次恢复的私人投影一致，旧分支均被拒。[默认与命名配置复验](../../artifacts/maintenance/product-upgrade-20261216/desktop/profile-1093-check.json)各两对，用单独编译的 WinForms 测试宿主确认探针兼容，两种配置均早于宿主释放浏览器。以上不将 WinForms 的保存证明归入 Tauri。
+
+本轮使用联机标志，WinForms 观察 DOM，Tauri 观察页面标题。不同信号和测试模式不能证明更换宿主后的用户收益。Tauri 尚不满足热启动门槛，继续追踪旧浏览器、控制器释放与同配置再建窗口，保留总耗时，不把等待挪到关窗阶段。仍需正式入口的交互就绪时刻、更新与恢复适配，以及真实手机、局域网和跨 DPI 实机验收。[本机活动显示模式](../../artifacts/maintenance/product-upgrade-20261216/desktop/active-display.json)为 2560×1600、165 Hz，未验证物理 4K／60 Hz。
+
+[清单复现工具](../../tools/analysis/desktop-upgrade/prepare-windows-manifest.mjs)可从已验候选和同一份正式封存证明重建对照输入。[1.0.9.2 与 1.0.9.3 复验](../../artifacts/maintenance/test-history/runs/b5bf927f-c916-4ea6-81c9-1c1e859bcd7b/results.json)均通过，1.0.9.3 重建清单与实测清单逐字节一致。接入清单成员核验后，[四组启动自检](../../artifacts/maintenance/test-history/runs/f8dc6844-9c3d-41e5-83d6-0dc57b64c143/results.json)通过，不计入上表。只调整了测量与复核工具，未对日常用户进程添加调度参数，没有新导出或发布。

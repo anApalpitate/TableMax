@@ -34,9 +34,15 @@ Windows 的隐藏 Debug 复验可通过 `TABLEMAX_TAURI_TEST_CDP_PORT` 指定回
 
 Windows 隐藏测量保留浏览器静音参数，在静态启动页上通过 WebView2 原生接口再设置并读回静音状态，未确认即停止导航。只记录控制器可见属性、关闭请求、服务排空和退出请求的时间。控制器的 `IsVisible` 与宿主 HWND 的可见性不同，不能据此认定显示器已实际呈现。普通窗口沿用原有声画设置及关闭顺序。
 
-1. 用[重启对照工具](../../../tools/analysis/desktop-upgrade/measure-tauri-restart.mjs)按 `shared,tooling` 计划先各运行一对，再按预先固定的组数比较。指定 `--task`、全新 `--series`、`--host=tauri` 或 `--host=winforms`、`--pairs`、已核验开发装配目录 `--runtime`、共享成员清单 `--manifest` 和 `--node-sha256`，Tauri 另传 `--prototype`。使用同一签名玩法映射、网页、服务与 Windows Node。每组新建配置，组内重启沿用该配置。报告保存在 `artifacts/maintenance/<task>/desktop/<series>.json`。
-2. 分开看原型内的 `close-requested-ms`、`service-drained-ms`、`exit-requested-ms`，外部关窗至再次联机的总时间，以及[探针](../../../tools/analysis/desktop-upgrade/BrowserLifetime.cs)记录的浏览器与宿主退出时间差。联机信号只作诊断。探针运行成功说明采样有效，仍须单列热启动超标和浏览器残留。观察到旧浏览器滞留时，不能把等待提前到关窗阶段后只比较启动时间。
-3. 用[生命周期回归](../../../tools/analysis/desktop-upgrade/verify-lifecycle.mjs)按 `shared,tooling,game:uno,game:modern-art` 计划执行。传入同一 `--task`、新 `--series`、上一步 WinForms 报告 `--baseline`、该轮隔离副本 `--runtime=tmp/<task>/desktop/<WinForms 系列>/runtime` 和同一源码的 Tauri 原型 `--debug`、`--release`。工具核对源码后现场重编探针，临时运行目录已清理时先重新生成 WinForms 对照。Tauri 用于检查隐藏 Debug 桥接和 Release 拒绝调试。UNO 与现代艺术的 SQLite 写锁、重试、重复退出、强退和恢复使用独立的 WinForms 开发宿主。各结论仅覆盖对应输入。
+1. 用[重启对照工具](../../../tools/analysis/desktop-upgrade/measure-tauri-restart.mjs)按 `shared,tooling` 计划先各运行一对，再按预先固定的组数比较。指定 `--task`、全新 `--series`、`--host=tauri` 或 `--host=winforms`、`--pairs`、已核验且只读的运行目录 `--runtime`、共享成员清单 `--manifest` 和 `--node-sha256`，Tauri 另传 `--prototype`。使用同一签名玩法映射、网页、服务与 Windows Node。每组新建配置，组内重启沿用该配置。报告保存在 `artifacts/maintenance/<task>/desktop/<series>.json`。
+2. 分开看原型内的 `close-requested-ms`、`service-drained-ms`、`exit-requested-ms`，外部关窗至再次联机的总时间，以及[探针](../../../tools/analysis/desktop-upgrade/BrowserLifetime.cs)记录的浏览器与宿主退出时间差。用前一浏览器的退出时刻减下一宿主的启动时刻，正值表示进程重叠。两者来自保留句柄的 Windows 时间戳，日志是否到达另列。联机信号只作诊断。探针运行成功说明采样有效，仍须单列热启动超标和浏览器残留。观察到旧浏览器滞留时，不能把等待提前到关窗阶段后只比较启动时间。
+3. 用[生命周期回归](../../../tools/analysis/desktop-upgrade/verify-lifecycle.mjs)按 `shared,tooling,game:uno,game:modern-art` 计划执行。传入同一 `--task`、新 `--series`、上一步 WinForms 报告 `--baseline`、该轮隔离副本 `--runtime=tmp/<task>/desktop/<WinForms 系列>/runtime` 和同一源码的 Tauri 原型 `--debug`、`--release`。工具核对源码后现场重编探针，临时运行目录已清理时先重新生成 WinForms 对照。Tauri 用于检查隐藏 Debug 桥接和 Release 拒绝调试。UNO 与现代艺术的 SQLite 写锁、重试、重复退出、强退和恢复使用同一输入的独立 WinForms 测试副本。各结论仅覆盖对应输入。
+
+对照已验收的 Windows 候选时，先用[运行清单工具](../../../tools/analysis/desktop-upgrade/prepare-windows-manifest.mjs)从同一候选和安装证明提取输入。按 `shared,tooling` 计划传 `--candidate=<candidate.json> --installation-proof=<sealed-proof.json> --task=<任务ID> --series=<新轮次>`。只读核验原件、安全记录、签名映射及保留目录，输出 `artifacts/maintenance/<任务ID>/desktop/<轮次>.json`。重启工具的 `--manifest` 传该文件，`--runtime` 传证明中 `verifiedRuntime.path` 对应的项目内目录，`--node-sha256` 使用清单中 `node.exe` 的摘要。临时宿主副本用于诊断，不能代替原件启动及安装。
+
+探针通常在收到联机信号后才启动。Tauri 可追加 `--observe=window`，在收到窗口已创建、控制器已静音和回环服务已就绪三项确认后开始观察。关窗仍须等待联机与实际进程绑定，报告另记探针就绪相对联机的时间和实际驻留时长。最低驻留 100 ms 不能当作恰好在第 100 ms 发出关闭请求。
+
+可在 Tauri 隐藏测量中追加 `--scheduling=winforms-test`，仅对本次启动的 WebView2 使用 WinForms 测试宿主的后台计时、渲染进程与窗口遮挡调度参数。默认值为 `default`。探针只返回三项开关的位掩码，要求 Tauri 默认组为 0、匹配调度组与 WinForms 测试组为 7。不记录浏览器命令行，不开启 Tauri 调试端口，不改正常窗口或用户设置。保持相同的 WebView2、共享载荷和驻留时长，分开记录不同启动标志的耗时。采样示例见[联合专项的候选载荷复验](../../../docs/reports/product-upgrade-2026-12-16.md#候选载荷上的桌面重启复验)。
 
 本轮试验参考了[控制器关闭](https://learn.microsoft.com/en-us/microsoft-edge/webview2/reference/win32/icorewebview2controller?view=webview2-1.0.4022.49#close)和[浏览器进程退出](https://learn.microsoft.com/en-us/microsoft-edge/webview2/reference/win32/icorewebview2environment5?view=webview2-1.0.4022.49)两种信号。显式关闭控制器、销毁窗口和提前卸载页面均未稳定解决长尾。已撤回附加等待及实验参数。证据与后续范围见[联合专项报告](../../../docs/reports/product-upgrade-2026-12-16.md)。
 

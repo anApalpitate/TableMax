@@ -32,26 +32,45 @@ internal static class BrowserLifetime
         return owned;
     }
 
-    private static int GetBrowserId(int hostId)
+    private static int GetBrowserId(int hostId, bool measure)
     {
         using (var query = new ManagementObjectSearcher(
-            "SELECT ProcessId FROM Win32_Process WHERE Name='msedgewebview2.exe' AND ParentProcessId=" + hostId))
+            "SELECT ProcessId" + (measure ? ", CommandLine" : "") +
+            " FROM Win32_Process WHERE Name='msedgewebview2.exe' AND ParentProcessId=" + hostId))
         using (var children = query.Get())
         {
             if (children.Count == 1)
-                foreach (var child in children) return Convert.ToInt32(child["ProcessId"]);
+                foreach (var child in children)
+                {
+                    if (measure)
+                    {
+                        // Keep the browser command line private. Only report the
+                        // three scheduling switches enabled by the WinForms test host.
+                        var command = child["CommandLine"] as string;
+                        if (String.IsNullOrEmpty(command)) throw new InvalidOperationException("Missing scheduling evidence");
+                        var options = command.Split(new[] { ' ', '\t', '"' }, StringSplitOptions.RemoveEmptyEntries);
+                        var mask = (Array.IndexOf(options, "--disable-background-timer-throttling") >= 0 ? 1 : 0)
+                            | (Array.IndexOf(options, "--disable-renderer-backgrounding") >= 0 ? 2 : 0)
+                            | (Array.IndexOf(options, "--disable-backgrounding-occluded-windows") >= 0 ? 4 : 0);
+                        Console.WriteLine("scheduling {0}", mask);
+                    }
+                    return Convert.ToInt32(child["ProcessId"]);
+                }
         }
         throw new InvalidOperationException("Expected one direct WebView2 browser process.");
     }
 
     public static int Main(string[] args)
     {
+        bool measure = args.Length == 3 && args[2] == "--measure";
+        if (args.Length != 2 && !measure) return 1;
         using (var host = Process.GetProcessById(int.Parse(args[0])))
         {
             bool prototype = host.ProcessName == "tablemax-tauri-prototype";
             if (!prototype && host.ProcessName != "TableMax") return 2;
             var hostHandle = host.Handle;
-            using (var browser = Process.GetProcessById(GetBrowserId(host.Id)))
+            var startedTicks = measure ? host.StartTime.ToUniversalTime().Ticks : 0;
+            using (var browser = Process.GetProcessById(GetBrowserId(host.Id, measure)))
             {
                 var browserHandle = browser.Handle;
                 int port = int.Parse(args[1]);
@@ -74,6 +93,9 @@ internal static class BrowserLifetime
                 }
                 if (!host.WaitForExit(35000) || !browser.WaitForExit(12000)) return 8;
                 Console.WriteLine("exitTicks {0}", (browser.ExitTime.ToUniversalTime() - host.ExitTime.ToUniversalTime()).Ticks);
+                if (measure)
+                    Console.WriteLine("lifetime {0} {1} {2}", startedTicks,
+                        host.ExitTime.ToUniversalTime().Ticks, browser.ExitTime.ToUniversalTime().Ticks);
             }
             return 0;
         }

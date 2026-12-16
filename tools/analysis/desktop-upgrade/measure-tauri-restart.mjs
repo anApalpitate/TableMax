@@ -13,6 +13,10 @@ import { assertWorkspaceRoot } from '../../shared/workspace-root.mjs';
 import { localFile } from '../../test/runner/evidence.mjs';
 import { launchDesktop } from '../../test/support/desktop-test.mjs';
 import { isShutdownDiagnostic } from './shutdown-diagnostic.mjs';
+import {
+  measurementMembers,
+  winFormsMembers,
+} from './prepare-windows-manifest.mjs';
 
 assertWorkspaceRoot();
 const root = process.cwd();
@@ -27,6 +31,8 @@ const { values: options } = parseArgs({
       'prototype',
       'node-sha256',
       'pairs',
+      'scheduling',
+      'observe',
     ].map((name) => [name, { type: 'string' }]),
   ),
 });
@@ -52,6 +58,21 @@ const manifestFile = localFile(root, options.manifest);
 const csharp = fileURLToPath(new URL('./BrowserLifetime.cs', import.meta.url));
 const helper = join(work, 'BrowserLifetime.exe');
 const tauri = host === 'tauri';
+const observe = options.observe ?? 'online';
+assert.ok(
+  observe === 'online' || (tauri && observe === 'window'),
+  'Only Tauri reports the window and service before going online',
+);
+const scheduling = options.scheduling ?? 'default';
+assert.ok(
+  scheduling === 'default' || (tauri && scheduling === 'winforms-test'),
+  'Use default or the hidden Tauri comparison with winforms-test scheduling',
+);
+const scheduleFlags = [
+  '--disable-background-timer-throttling',
+  '--disable-renderer-backgrounding',
+  '--disable-backgrounding-occluded-windows',
+];
 const hostFile = tauri
   ? localFile(root, options.prototype)
   : join(source, 'TableMax.exe');
@@ -69,6 +90,22 @@ const record = async (file) => ({
   sha256: await hash(file),
 });
 const manifest = JSON.parse(await readFile(manifestFile, 'utf8'));
+const expectedWindowsMembers = new Map();
+if (manifest.target === 'windows-x64') {
+  const payload = JSON.parse(
+    await readFile(localFile(source, '.tablemax-release.json'), 'utf8'),
+  );
+  assert.equal(payload.edition, 'full');
+  assert.equal(payload.snapshot, manifest.snapshot);
+  assert.equal(payload.buildVersion, manifest.sourceRelease.buildVersion);
+  assert.deepEqual(measurementMembers(payload.files), {
+    windowsOnly: manifest.windowsOnly,
+    metadata: manifest.metadata,
+    files: manifest.files,
+  });
+  for (const file of payload.files)
+    expectedWindowsMembers.set(file.path, file.sha256);
+}
 const shared = manifest.files.filter(
   ({ path }) => !['node', 'node.exe'].includes(path),
 );
@@ -103,17 +140,7 @@ await mkdir(work);
 await mkdir(evidence, { recursive: true });
 const runtime = join(work, 'runtime');
 await mkdir(runtime);
-const nativeFiles = tauri
-  ? []
-  : [
-      'TableMax.exe',
-      'TableMax.exe.config',
-      'Microsoft.Web.WebView2.Core.dll',
-      'Microsoft.Web.WebView2.WinForms.dll',
-      'WebView2Loader.dll',
-      'WebView2-LICENSE.txt',
-      'WebView2-NOTICE.txt',
-    ];
+const nativeFiles = tauri ? [] : winFormsMembers;
 for (const name of [
   ...shared.map((item) => item.path),
   'node.exe',
@@ -124,7 +151,10 @@ for (const name of [
   const copied = localFile(runtime, name);
   await mkdir(resolve(copied, '..'), { recursive: true });
   await copyFile(original, copied);
-  assert.equal(await hash(copied), await hash(original), name);
+  const actual = await hash(copied);
+  assert.equal(actual, await hash(original), name);
+  if (expectedWindowsMembers.size)
+    assert.equal(actual, expectedWindowsMembers.get(name), name);
 }
 const csc = join(
   process.env.SystemRoot,
@@ -142,6 +172,9 @@ execFileSync(
   { env, windowsHide: true },
 );
 const report = {
+  observe,
+  scheduling,
+  schedulingFlags: scheduleFlags,
   source: execFileSync('git', ['rev-parse', 'HEAD'], {
     encoding: 'utf8',
     windowsHide: true,
@@ -184,7 +217,7 @@ async function until(predicate, reason) {
 async function run(profile, dwell, previous) {
   const sample = {
     start: now(),
-    previousBrowserLive:
+    previousExitMessagePending:
       previous?.sample.browserExitRelativeToHostMs == null && !!previous,
   };
   let child, native, page, observer, observed;
@@ -194,7 +227,18 @@ async function run(profile, dwell, previous) {
       child = spawn(
         hostFile,
         ['--runtime', runtime, '--data-dir', profile, '--hidden'],
-        { env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] },
+        {
+          env:
+            scheduling === 'winforms-test'
+              ? {
+                  ...env,
+                  WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:
+                    scheduleFlags.join(' '),
+                }
+              : env,
+          windowsHide: true,
+          stdio: ['ignore', 'pipe', 'pipe'],
+        },
       );
       createInterface({ input: child.stderr }).on('line', (line) => {
         if (isShutdownDiagnostic(line)) {
@@ -215,14 +259,20 @@ async function run(profile, dwell, previous) {
         if (line === 'service-stopped=drained') sample.drainedAt = now();
         if (line.startsWith('management-online-ms=')) sample.onlineAt = now();
       });
+      // A fresh WMI observer can take longer to start than the requested
+      // short dwell. An early probe still waits for the confirmed muted
+      // controller and the owned loopback port before inspecting the window.
+      const observationReady = () =>
+        observe === 'window'
+          ? sample.controllerMutedAt &&
+            sample.port &&
+            sample['window-createdMs'] !== undefined
+          : sample.onlineAt;
       await until(
-        () => sample.onlineAt || child.exitCode !== null,
-        'Tauri readiness timeout',
+        () => observationReady() || child.exitCode !== null,
+        'Tauri observation setup timeout',
       );
-      assert.ok(sample.onlineAt, 'Tauri exited before readiness');
-      if (sample.controllerMutedAt !== undefined) {
-        assert.ok(sample.controllerMutedAt <= sample.onlineAt);
-      }
+      assert.ok(observationReady(), 'Tauri exited before observation');
     } else {
       native = await launchDesktop({
         executablePath: join(runtime, 'TableMax.exe'),
@@ -245,22 +295,33 @@ async function run(profile, dwell, previous) {
       assert.equal(state.audioMuted, true);
     }
     sample.hostPid = child.pid;
-    sample.onlineMs = sample.onlineAt - launchedAt;
     const hostExit = once(child, 'exit').then(([code]) => {
       sample.exitCode = code;
       sample.exitAt = now();
     });
-    observer = spawn(helper, [String(child.pid), String(sample.port)], {
-      env,
-      windowsHide: true,
-      stdio: ['pipe', 'pipe', 'pipe'],
-    });
+    observer = spawn(
+      helper,
+      [String(child.pid), String(sample.port), '--measure'],
+      {
+        env,
+        windowsHide: true,
+        stdio: ['pipe', 'pipe', 'pipe'],
+      },
+    );
     observer.stderr.resume();
     observed = once(observer, 'close');
     createInterface({ input: observer.stdout }).on('line', (line) => {
+      const flags = /^scheduling ([0-7])$/.exec(line);
+      if (flags) sample.schedulingMask = Number(flags[1]);
+      const lifetime = /^lifetime (\d+) (\d+) (\d+)$/.exec(line);
+      if (lifetime) {
+        const [, hostStarted, hostExited, browserExited] = lifetime;
+        sample.ticks = { hostStarted, hostExited, browserExited };
+      }
       const ready = /^ready (\d+) (\d+) ([\d.]+)$/.exec(line);
       if (ready) {
         sample.browserPid = Number(ready[1]);
+        sample.observerReadyAt = now();
         sample.dpi = Number(ready[2]);
         sample.webView2 = ready[3];
       }
@@ -276,6 +337,18 @@ async function run(profile, dwell, previous) {
       sample.browserPid,
       'Browser probe failed, code ' + observer.exitCode,
     );
+    if (tauri) {
+      await until(
+        () => sample.onlineAt || child.exitCode !== null,
+        'Tauri readiness timeout',
+      );
+      assert.ok(sample.onlineAt, 'Tauri exited before readiness');
+      if (sample.controllerMutedAt !== undefined)
+        assert.ok(sample.controllerMutedAt <= sample.onlineAt);
+    }
+    sample.onlineMs = sample.onlineAt - launchedAt;
+    sample.observerReadyRelativeToOnlineMs =
+      sample.observerReadyAt - sample.onlineAt;
     await delay(Math.max(0, sample.onlineAt + dwell - now()));
     sample.closeAt = now();
     if (tauri) observer.stdin.end('close\n');
@@ -323,7 +396,25 @@ try {
     for (const result of [first, restart]) {
       assert.deepEqual(await result.observed, [0, null]);
       assert.ok(Number.isFinite(result.sample.browserExitRelativeToHostMs));
+      assert.equal(
+        result.sample.schedulingMask,
+        tauri && scheduling === 'default' ? 0 : 7,
+        'Unexpected WebView2 scheduling flags',
+      );
+      const ticks = result.sample.ticks;
+      assert.ok(BigInt(ticks.hostExited) > BigInt(ticks.hostStarted));
+      assert.equal(
+        Number(BigInt(ticks.browserExited) - BigInt(ticks.hostExited)) / 10000,
+        result.sample.browserExitRelativeToHostMs,
+      );
     }
+    // The observer's stdout may arrive late under load. Compare timestamps
+    // from retained process handles instead of polling for a PID or log line.
+    const overlap =
+      BigInt(first.sample.ticks.browserExited) -
+      BigInt(restart.sample.ticks.hostStarted);
+    restart.sample.previousBrowserLive = overlap > 0n;
+    restart.sample.previousBrowserOverlapMs = Number(overlap) / 10000;
     const gapMs = restart.sample.start - first.sample.exitAt;
     const closeToOnlineMs = restart.sample.onlineAt - first.sample.closeAt;
     report.trials.push({

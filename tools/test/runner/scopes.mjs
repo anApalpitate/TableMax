@@ -430,6 +430,13 @@ const verificationScopes = {
     'shared',
     'tooling',
   ],
+  'tools/analysis/desktop-upgrade/prepare-windows-manifest.mjs': [
+    'shared',
+    'tooling',
+  ],
+  'tools/analysis/desktop-upgrade/prepare-windows-manifest.test.mjs': [
+    'tooling',
+  ],
   'tools/analysis/desktop-upgrade/verify-lifecycle.mjs': [
     'shared',
     'tooling',
