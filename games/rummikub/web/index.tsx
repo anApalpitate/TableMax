@@ -126,7 +126,10 @@ function RummikubScreen({ session }: { session: GameHost }) {
       data-phase={game?.phase}
       data-play-mode={view?.playMode ?? 'play'}
     >
-      <header className="rk-toolbar">
+      <header
+        className="rk-toolbar"
+        data-interaction-dock={role === 'player' || undefined}
+      >
         <ScreenLink href={`/${role}`} className="rk-box-link">
           ‹ 盒子
         </ScreenLink>

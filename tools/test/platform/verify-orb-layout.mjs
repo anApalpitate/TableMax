@@ -5,7 +5,37 @@ import { verifyTable, withTable } from '../support/source-table.mjs';
 function measure() {
   const button = document.querySelector('.interaction-orb');
   const rect = button.getBoundingClientRect();
+  const targets = new Set();
+  for (const [dx, dy] of [
+    [0, 0],
+    [-15, 0],
+    [15, 0],
+    [0, 15],
+    [0, -15],
+  ]) {
+    const stack = document.elementsFromPoint(
+      rect.x + rect.width / 2 + dx,
+      rect.y + rect.height / 2 + dy,
+    );
+    for (const element of stack) {
+      const control = element.closest(
+        'button,a,input,select,textarea,summary,[role="button"]',
+      );
+      if (
+        control &&
+        !control.closest('.interaction-layer') &&
+        !control.matches(':disabled')
+      )
+        targets.add(control.tagName + ' ' + control.className);
+    }
+  }
   return {
+    coveredControls: [...targets],
+    horizontalOverflow: document.documentElement.scrollWidth - innerWidth,
+    reserve: document.querySelector('[data-interaction-dock]')?.className,
+    toolbarHeight: document
+      .querySelector('header[data-interaction-dock]')
+      ?.getBoundingClientRect().height,
     width: innerWidth,
     height: innerHeight,
     x: rect.x + rect.width / 2,
@@ -21,6 +51,11 @@ function measure() {
 await verifyTable('catalog', async (env) => {
   const registry = createGameRegistry();
   env.report.tables = [];
+  const blocked = [];
+  function inspect(scene, metrics) {
+    if (metrics.coveredControls.length || metrics.horizontalOverflow > 1)
+      blocked.push({ scene, metrics });
+  }
   for (const entry of registry.catalog()) {
     for (const { id: variant } of entry.variants?.length
       ? entry.variants
@@ -69,7 +104,26 @@ await verifyTable('catalog', async (env) => {
           await page.reload();
           await loaded();
           const reloaded = await check();
+          await player.capture('entry', measure);
           env.report.tables.push({ scene, initial, reloaded });
+          inspect(scene + '-initial', initial);
+          inspect(scene + '-reload', reloaded);
+          if (reloaded.reserve) {
+            await page.setViewportSize({ width: 320, height: 568 });
+            const narrow = await player.capture('narrow', measure);
+            inspect(scene + '-narrow', narrow);
+            assert.ok(
+              narrow.toolbarHeight <= 60,
+              scene + ' narrow toolbar wraps',
+            );
+            const desktop = await open('desktop', tokens[0]);
+            await desktop.frame
+              .locator('[data-interaction-dock]')
+              .first()
+              .waitFor({ state: 'attached' });
+            await desktop.frame.locator('.interaction-orb').waitFor();
+            inspect(scene + '-desktop', await desktop.capture('wide', measure));
+          }
           if (entry.id !== 'modern-art') return;
 
           const button = await orb.boundingBox();
@@ -106,4 +160,10 @@ await verifyTable('catalog', async (env) => {
     }
   }
   assert.ok(env.report.drag);
+  env.report.blocked = blocked;
+  assert.deepEqual(
+    blocked,
+    [],
+    'Default interaction buttons must leave player controls reachable',
+  );
 });

@@ -12,10 +12,14 @@ export function useViewportSnapshot(
   safeAreaPrefix: string,
 ) {
   const [snapshot, setSnapshot] = useState<ViewportSnapshot>(() => ({
-    ...measureViewport(
-      { width: window.innerWidth, height: window.innerHeight },
-      window.visualViewport,
-    ),
+    // Static rendering has no physical viewport. Do not infer a device or
+    // subscribe until the client mounts with real dimensions.
+    ...(typeof window === 'undefined'
+      ? measureViewport({ width: 0, height: 0 }, null)
+      : measureViewport(
+          { width: window.innerWidth, height: window.innerHeight },
+          window.visualViewport,
+        )),
     revision: 0,
   }));
   useLayoutEffect(

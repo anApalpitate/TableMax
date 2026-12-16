@@ -1,3 +1,15 @@
+/* A game chooses the row at the top right. A hidden or manually positioned
+   button needs no reserved space, and dragging never repositions that button. */
+:root:has([data-interaction-dock]) {
+  --interaction-orb-initial-y: 0;
+  --interaction-orb-scroll-with-page: 1;
+}
+:root:has(.interaction-orb[data-default-position='true']) {
+  --interaction-orb-inset: 56px;
+}
+[data-interaction-dock] {
+  padding-inline-end: var(--interaction-orb-inset, 0px);
+}
 .interaction-layer {
   position: fixed;
   inset: 0;

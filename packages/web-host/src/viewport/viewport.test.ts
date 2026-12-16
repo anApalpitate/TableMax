@@ -1,7 +1,24 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { useViewportSnapshot } from './useViewportSnapshot';
 import { measureViewport, subscribeViewport } from './viewport';
 
 afterEach(() => vi.unstubAllGlobals());
+
+it('renders an unmeasured initial viewport without a browser', () => {
+  function Size() {
+    const { available, revision } = useViewportSnapshot('#table', '--inset-');
+    return createElement(
+      'output',
+      null,
+      `${available.width}×${available.height}/${revision}`,
+    );
+  }
+  expect(renderToStaticMarkup(createElement(Size))).toBe(
+    '<output>0×0/0</output>',
+  );
+});
 
 function environment() {
   const frames = new Map<number, FrameRequestCallback>();

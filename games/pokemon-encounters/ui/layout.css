@@ -1175,6 +1175,14 @@
   flex: 0 0 12px;
   width: 12px;
 }
+@media (max-width: 350px) {
+  .pokemon-screen.player[data-layout] .game-toolbar {
+    gap: 2px;
+  }
+  .pokemon-screen.player[data-layout] .game-toolbar button {
+    padding-inline: 3px;
+  }
+}
 .pokemon-screen.player[data-layout] .game-table[data-seats][data-layout] {
   display: flex;
   flex-direction: column;

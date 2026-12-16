@@ -119,8 +119,8 @@
   gap: 5px;
 }
 .pg-screen.pg-screen--player > .pg-toolbar.pg-toolbar--grouped .pg-brand {
-  flex: 1 1 120px;
-  min-width: 120px;
+  flex: 1 1 96px;
+  min-width: 96px;
   font-size: 18px;
   white-space: normal;
 }

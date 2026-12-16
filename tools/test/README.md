@@ -473,6 +473,12 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/test/installation/
 
 [互动球位置](platform/verify-orb-layout.mjs)与真实出价使用相同参数及证据目录约定，范围为 `shared` 和全部正式游戏。按当前目录在独立房间打开各玩法，核对模拟手机首次加载和重载后的主题默认位置。在现代艺术上再长按、取消、拖动及重新加载，验证用户指定位置优先。该检查不判断每款游戏的整体构图或玩法。
 
+游戏在需要给默认互动球留位的玩家顶行标记 `data-interaction-dock`。宿主在默认球出现时提供 56 px 横向空间，布局分栏的游戏负责把空间留在实际右侧。上述检查通过五点命中采样识别后方可操作控件，在适用布局补查 320×568 和 1280×720。覆盖仅对应记录的局面与采样点。
+
+## UNO 长局、迟取轮询与授权恢复
+
+[长局同步回归](../analysis/desktop-upgrade/verify-uno-sync.mjs)在 `shared,box,tooling,game:uno` 版本 2 计划中执行，指定 `nodeArgs: ["--import=tsx"]`、`--task=<任务ID>` 和 `--series=<新轮次>`。数据仅写任务下的 service 目录。使用回环服务、独立 SQLite、四个模拟席位和固定种子。记录 48 次大厅状态、192 次对局保存及其中 12 次迟取轮询的事件顺序，核对同编号重试、服务重开、换机撤权与回退。该脚本的仓储计时包含同步编码观测，不代表真实设备端到端耗时。
+
 本轮工作区入口支持`--phase=after --rollout --only=rollout-player,rollout-host,rollout-draft,rollout-controls`，复用合法场景和实际PlayerFrame；只选择所需组，不执行旧控件断言。任务与输出仍用`--task=tmp/<任务唯一ID>/modern-art --output=artifacts/maintenance/<任务唯一ID>/modern-art/<新轮名>`。拍卖几何入口新增`--sizes=1280x720`限制为既有尺寸子集，`--extra-only`执行额外六场景。
 
 [工作区构建入口](games/modern-art/verify-modern-art-workspace.mjs)与[按钮／滚动专项入口](games/modern-art/verify-modern-art-refinement.mjs)均登记为`game:modern-art,shared`，放入version 1独立计划后通过`node tools/test/runner/test-scoped.mjs --scope=game:modern-art,shared --plan=<计划.json>`执行；计划项字段为`runtime: node`、`script`和字符串`args`数组。

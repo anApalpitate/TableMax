@@ -214,8 +214,18 @@ export function ScreenBody({
     >
       <ArenaAtmosphere />
       <EventEnvironment game={game} />
-      <div className="ex-heading-region">
-        <header className="ex-toolbar">
+      <div
+        className="ex-heading-region"
+        data-interaction-dock={
+          (session.role === 'player' && viewport.layout === 'L') || undefined
+        }
+      >
+        <header
+          className="ex-toolbar"
+          data-interaction-dock={
+            (session.role === 'player' && viewport.layout !== 'L') || undefined
+          }
+        >
           <ScreenLink href={`/${session.role}`} className="secondary">
             ‹ 盒子
           </ScreenLink>

@@ -26,6 +26,7 @@ OutputBaseFilename={#OutputName}
 SetupIconFile={#IconPath}
 Compression=lzma2/ultra64
 SolidCompression=yes
+LZMANumFastBytes=128
 CloseApplications=no
 RestartApplications=no
 AllowRootDirectory=no
@@ -75,7 +76,7 @@ chinese.UninstalledMost=部分程序文件未能删除。存档、设置、旧�
 Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "快捷方式："; Flags: {#DesktopTaskFlags}
 
 [Files]
-Source: "{#CandidateDirectory}\*"; DestDir: "{tmp}\candidate"; Excludes: "installation-manifest.json,*.AssemblyInfo.cs"; Flags: dontcopy ignoreversion recursesubdirs createallsubdirs noencryption notimestamp
+Source: "{#CandidateDirectory}\*"; DestDir: "{tmp}\candidate"; Excludes: "installation-manifest.json,*.AssemblyInfo.cs"; Flags: dontcopy ignoreversion recursesubdirs createallsubdirs sortfilesbyextension sortfilesbyname noencryption notimestamp
 Source: "{#CandidateDirectory}\installation-manifest.json"; DestDir: "{tmp}\candidate"; Flags: dontcopy ignoreversion noencryption notimestamp
 
 [Icons]

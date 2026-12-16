@@ -5,7 +5,7 @@ import {
   type ReactNode,
 } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import type { GameHost } from '@tablemax/web-host';
+import { HostedGame, type GameHost } from '@tablemax/web-host';
 import { rules } from '../rules';
 import { emptySpaces } from '../rules/catalog';
 import { finalScores, resolveWinners } from '../rules/scoring';
@@ -28,8 +28,6 @@ vi.mock('@tablemax/web-host', async (original) => ({
   avatarFor: () => '/avatar.webp',
   ScreenLink: (props: AnchorHTMLAttributes<HTMLAnchorElement>) =>
     createElement('a', props),
-  SessionFeedback: () => null,
-  PlayModeControl: () => null,
   useAudioOutput: () => false,
 }));
 
@@ -102,8 +100,18 @@ function render(state: State, role: GameHost['role'], seat = 'A') {
       })),
     } as unknown as NonNullable<GameHost['view']>,
   };
-  const Screen = client.Screen;
-  const html = renderToStaticMarkup(createElement(Screen, { session }));
+  const html = renderToStaticMarkup(
+    createElement(HostedGame, {
+      session,
+      client,
+      presentation: {
+        management: () => null,
+        feedback: () => null,
+        playMode: () => null,
+        countdown: () => null,
+      },
+    }),
+  );
   return { html, text: html.replace(/<[^>]*>/g, '') };
 }
 

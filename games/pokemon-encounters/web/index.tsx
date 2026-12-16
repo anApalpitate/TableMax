@@ -86,7 +86,10 @@ function PokemonScreen({ session }: { session: RoomSession }) {
         style={viewport.style}
       >
         <div className="pokemon-workspace">
-          <header className="game-toolbar">
+          <header
+            className="game-toolbar"
+            data-interaction-dock={role === 'player' || undefined}
+          >
             <ScreenLink
               className="button secondary back-to-box"
               href={`/${role}`}

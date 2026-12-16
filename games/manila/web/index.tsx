@@ -1,11 +1,5 @@
 /* eslint-disable react-refresh/only-export-components -- The lazy game entry exports the platform client. */
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-} from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { JsonValue } from '@tablemax/game-sdk';
 import { MenuIcon, RulebookIcon } from '@tablemax/web-host';
 import {
@@ -62,15 +56,6 @@ import '../ui/viewport-layout.css';
 function ManilaScreen({ session }: { session: GameHost }) {
   const { view, role, command, connected, locked, canControl } = session;
   const net = useViewportSnapshot('.mn-screen[data-mn-layout]', '--mn-inset-');
-  useEffect(() => {
-    if (role !== 'player') return;
-    // The game theme arrives after the host interaction layer mounts. Let its
-    // existing viewport listener measure the now-mounted toolbar/theme once.
-    const frame = requestAnimationFrame(() =>
-      window.dispatchEvent(new Event('resize')),
-    );
-    return () => cancelAnimationFrame(frame);
-  }, [role]);
   const wide = net.available.width >= 900 && net.available.height >= 601;
   const game = view?.gameView as ManilaView | null;
   const [panel, setPanel] = useState<'menu' | 'rules' | 'ledger' | null>(null);

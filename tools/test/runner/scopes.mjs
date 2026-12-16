@@ -441,6 +441,12 @@ const verificationScopes = {
     'game:modern-art',
     'game:ra',
   ],
+  'tools/analysis/desktop-upgrade/verify-uno-sync.mjs': [
+    'shared',
+    'box',
+    'tooling',
+    'game:uno',
+  ],
   'tools/analysis/package-upgrade/capacity-report.mjs': ['tooling'],
   'tools/analysis/package-upgrade/source-capacity.mjs': ['tooling'],
   'tools/analysis/package-upgrade/capacity-report.test.mjs': ['tooling'],

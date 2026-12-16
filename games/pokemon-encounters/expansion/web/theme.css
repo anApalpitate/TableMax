@@ -3982,25 +3982,6 @@
   --tm-scroll-thumb: #52776c;
   --tm-scroll-hover: #215c51;
 }
-/* Reserve the title's right edge for the default movable interaction control. */
-:root:has(.expansion-screen.player) {
-  --interaction-orb-initial-y: 0;
-  --interaction-orb-scroll-with-page: 1;
-}
-@media (max-width: 799px) {
-  .expansion-screen.player .ex-toolbar > h1 {
-    padding-right: 64px;
-    min-height: 54px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-}
-@media (min-width: 800px) {
-  .expansion-screen.player .ex-toolbar {
-    padding-right: 64px;
-  }
-}
 /* Players never have the public supply sidebar, even below the wide breakpoint. */
 [data-player-display='wide'] .expansion-screen.player {
   max-width: none;

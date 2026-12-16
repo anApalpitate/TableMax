@@ -1358,6 +1358,7 @@
   .rk-screen--player[data-phase='playing'] > .rk-toolbar {
     grid-column: 1;
     grid-row: 1;
+    padding-inline-end: 0;
     min-width: 0;
     flex-wrap: nowrap;
     gap: 4px;
@@ -1373,6 +1374,7 @@
   .rk-screen--player[data-phase='playing'] > .rk-turn-bar {
     grid-column: 2;
     grid-row: 1;
+    margin-inline-end: var(--interaction-orb-inset, 0px);
     min-width: 0;
     padding-block: 0;
   }

@@ -141,3 +141,42 @@
 ### 第三阶段集成结论
 
 两款试点保留各自的金额和圆盘操作，只推广已证明可复用的宿主定位、保存反馈和验证方法。[开发宿主配置目录对照](../../artifacts/maintenance/product-upgrade-20261216/desktop/profile-verified.json)中，默认和命名配置各 6 对，浏览器均先于宿主退出。单独改变 WinForms 配置名无法复现 Tauri 长尾，仍维持 WinForms。用户另行授权后完成[上次已验收候选的本地确认](../reference/acceptance.md#本地正式版确认2026-12-17)。1.0.9.2 不含本次试点。
+
+## 第四阶段 · 推广与平台集成
+
+### 界面采样与三批回归
+
+[改前实测](../../artifacts/maintenance/product-upgrade-20261216/ui/catalog-02/report.json)在默认互动球的中心与上下左右分别取点。原版第六张牌、扩展菜单、电力公司的收益入口和拉密牌架出现在命中栈下层。将预留位置交给实际承载的顶行，默认位置更新后不重置已拖动的坐标。[最终检查](../../artifacts/maintenance/product-upgrade-20261216/ui/catalog-04/report.json)覆盖 9 个玩法首次加载及刷新，四个受影响玩法补测窄屏和电脑玩家宽屏，17 张代表图未再命中后方可操作控件。该结论只覆盖已采样位置和局面。
+
+| 批次                 | 实施与验证                                                                                                            | 证据                                                                                                                |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| 马尼拉、电力公司     | 移除马尼拉模拟 resize，修复无浏览器时读取 window 的问题。电力公司收紧窄屏品牌区域。检查航次、派遣费用、地图与竞价并发 | [第一批](../../artifacts/maintenance/test-history/runs/8eec4d28-c51e-438c-902a-e33e1caa513b/results.json)及下述复验 |
+| 宝可梦两个玩法、拉密 | 牌位、菜单及牌架留位。复核能力消耗、研究、缓冲、权限、桌面草稿与排序                                                  | [第二批](../../artifacts/maintenance/test-history/runs/1f2b7d8d-b14b-409b-bf25-9398dfce7e83/results.json)           |
+| UNO、阿瓦隆          | 入口未发现同类遮挡，不改游戏专属构图。核对手牌、抓漏、保存反馈、投票权限及恢复                                        | [第三批](../../artifacts/maintenance/test-history/runs/280c2c14-d980-4a64-bb9f-e0556f835fad/results.json)           |
+
+马尼拉静态渲染首轮 9 项未能取得视口。共享测量改为无浏览器时返回未测量的 0×0，客户端继续读真实大小。[第二轮](../../artifacts/maintenance/test-history/runs/52987245-585b-4d21-bba8-229d22e12aaa/results.json)的视口单测和浏览器检查通过，游戏用例仍有 9 项缺少宿主上下文。改由正式 HostedGame 装配测试槽位，[12 项复验](../../artifacts/maintenance/test-history/runs/6415bebe-1fbb-4123-8937-12dc7c4e7cce/results.json)通过。保留原权限和显示断言。
+
+[布局夹具](../../artifacts/maintenance/product-upgrade-20261216/players-02/report.json)采集 8 个玩法的 24 个管理／玩家视口，[旋转门禁](../../artifacts/maintenance/product-upgrade-20261216/rotation-02/report.json)检查这 8 个玩法的阻断和恢复，[密集场景](../../artifacts/maintenance/product-upgrade-20261216/dense-01/report.json)覆盖 60 张拉密牌和电力公司 30 城，共 6 项。太阳神另走独立竞拍检查。[现代艺术集成回归](../../artifacts/maintenance/product-upgrade-20261216/ui/auction-07/report.json)保留两种成交、写入拒绝、重载和回退。
+
+### 长局与授权
+
+[隔离 UNO 实测](../../artifacts/maintenance/product-upgrade-20261216/service/summary.json)及 4 个测试文件 32 项通过。192 次写入新增 192 个检查点，每次仅编码一个新增检查点。数据库增加 2,076,672 字节，WAL 增加 2,636,800 字节，仓储写入 P95 1.19 ms，回环 WebSocket 回执 P95 4.55 ms。
+
+48 次大厅变更迟取后合并为 1 份视图（1,637 字节），12 次对局变更保留 12 份视图和 12 次有序反馈（49,394 字节）。写锁失败重试、丢弃回执后查询与幂等重试、重开后从 194 个检查点继续到 195、旧套接字关闭、旧凭证 HTTP 401、回退不恢复旧授权均通过。未模拟物理断网、真实手机锁屏和现场 LAN。旧版留档目录的容量基准及三项非本范围的发现／学习场景未执行。
+
+### 容量及候选准入
+
+[八款游戏 42 个生产单元](../../artifacts/maintenance/product-upgrade-20261216/capacity/all-games.json)逐成员复核，含统一 Worker。表内为原始构建单元字节和现有模块预算，两者与组装清单的目录范围不同。实际告警以组装报告为准。
+
+| 玩法归属         | 构建单元字节 | 模块预算（字节） |
+| ---------------- | -----------: | ---------------: |
+| 宝可梦原版和扩展 |    5,672,174 |        8,388,608 |
+| 现代艺术         |    2,159,884 |        3,145,728 |
+| 电力公司         |    1,711,062 |        2,097,152 |
+| 拉密             |      217,710 |        1,048,576 |
+| UNO              |      788,515 |        1,048,576 |
+| 阿瓦隆           |    2,240,046 |        4,194,304 |
+| 马尼拉           |    2,197,636 |        5,242,880 |
+| 太阳神           |   11,107,523 |        8,388,608 |
+
+太阳神保留 23 张无损石板，旧有预算风险仍在，不抬高阈值。[新安装配方](../../artifacts/maintenance/product-upgrade-20261216/capacity/preflight-recipe-stage4.json)采用扩展名及文件名排序、Fast Bytes 128。已核对 46 个编译器文件和两次历史同配方提取结果。[非原生输入预检](../../artifacts/maintenance/product-upgrade-20261216/capacity/preflight-final.json)估计相对 1.0.9.2 增加 16,326 字节，不含原生程序、签名和固实压缩差异。[打包前检查](../../artifacts/maintenance/test-history/runs/c24bae8e-aeae-499d-978d-deb7e3eb2a83/results.json)通过。新候选使用 WinForms，只有最终原件能判定 50,000,000 字节硬上限。

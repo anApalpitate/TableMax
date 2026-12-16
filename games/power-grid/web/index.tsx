@@ -391,7 +391,10 @@ function PowerGridScreen({ session }: { session: RoomSession }) {
       data-phase={game?.phase}
       data-play-mode={view?.playMode ?? 'play'}
     >
-      <header className="pg-toolbar pg-toolbar--grouped">
+      <header
+        className="pg-toolbar pg-toolbar--grouped"
+        data-interaction-dock={role === 'player' || undefined}
+      >
         <ScreenLink className="pg-box-link" href={`/${role}`}>
           ‹ 盒子
         </ScreenLink>

@@ -34,12 +34,32 @@ test('source auction, restart and package baselines only run in their declared s
     ],
     ['tools/test/games/ra/verify-bidding.mjs', ['game:ra', 'shared']],
     [
+      'tools/test/games/modern-art/verify-auction-sequence.mjs',
+      ['game:modern-art', 'shared'],
+    ],
+    [
+      'tools/test/platform/verify-orb-layout.mjs',
+      ['shared', ...gameIds.map((id) => 'game:' + id)],
+    ],
+    [
       'tools/analysis/desktop-upgrade/measure-tauri-restart.mjs',
       ['shared', 'tooling'],
     ],
     [
       'tools/analysis/desktop-upgrade/verify-lifecycle.mjs',
       ['shared', 'tooling', 'game:uno', 'game:modern-art'],
+    ],
+    [
+      'tools/analysis/desktop-upgrade/compare-webview-profiles.mjs',
+      ['shared', 'tooling'],
+    ],
+    [
+      'tools/analysis/desktop-upgrade/measure-game-response.mjs',
+      ['shared', 'tooling', 'game:modern-art', 'game:ra'],
+    ],
+    [
+      'tools/analysis/desktop-upgrade/verify-uno-sync.mjs',
+      ['shared', 'box', 'tooling', 'game:uno'],
     ],
     ['tools/analysis/package-upgrade/capacity-report.mjs', ['tooling']],
     ['tools/analysis/package-upgrade/source-capacity.mjs', ['tooling']],
@@ -52,7 +72,7 @@ test('source auction, restart and package baselines only run in their declared s
         () =>
           validateBatchScope(
             selected,
-            ['box', ...required.filter((scope) => scope !== missing)].join(','),
+            required.filter((scope) => scope !== missing).join(',') || 'box',
           ),
         /outside/,
       );
