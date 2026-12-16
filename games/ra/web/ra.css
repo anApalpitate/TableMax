@@ -414,14 +414,6 @@
   background: var(--ra-selection);
   color: var(--ra-selection-text);
 }
-.ra-actions .ra-bid {
-  padding: 0;
-  border: 0;
-  background: none;
-}
-.ra-bid .ra-sun {
-  width: 48px;
-}
 .ra-actions > strong {
   flex-basis: 100%;
   font-size: 18px;
@@ -473,21 +465,6 @@
   .ra-table[data-role='host']:is([data-players='4'], [data-players='5']) {
     gap: 8px;
     padding-block: 12px;
-  }
-
-  .ra-table[data-role='host']:is([data-players='4'], [data-players='5'])
-    .ra-board {
-    padding-block: 8px;
-  }
-
-  .ra-table[data-role='host']:is([data-players='4'], [data-players='5'])
-    .ra-lot {
-    grid-template-columns: repeat(8, minmax(0, 74px));
-  }
-
-  .ra-table[data-role='host']:is([data-players='4'], [data-players='5'])
-    .ra-board-ornament {
-    display: none;
   }
 }
 
@@ -583,6 +560,20 @@
   align-items: center;
   min-block-size: 34px;
   font-size: 16px;
+}
+.ra-lot-status {
+  display: flex;
+  align-items: center;
+  gap: 6px 16px;
+  justify-content: center;
+  flex-wrap: wrap;
+  inline-size: 100%;
+  color: var(--ra-board-text);
+}
+.ra-lot-status strong {
+  font-size: 18px;
+  padding-inline-start: 16px;
+  border-inline-start: 1px solid var(--ra-board-edge);
 }
 .ra-board-note .ra-tile {
   inline-size: 26px;
@@ -820,7 +811,10 @@
     padding-block: 8px;
   }
   .ra-table[data-role='host'] .ra-lot {
-    grid-template-columns: repeat(8, minmax(0, 74px));
+    grid-template-columns: repeat(
+      8,
+      minmax(0, clamp(74px, calc(20dvh - 36px), 112px))
+    );
   }
   .ra-table[data-role='host'] .ra-board-ornament {
     display: none;
@@ -906,6 +900,10 @@
     stroke-width: 1.65;
   }
 }
+.ra-public-seats .ra-seat-summary-disks .ra-sun {
+  inline-size: calc(40 * var(--ra-display-unit, 1px));
+  block-size: calc(40 * var(--ra-display-unit, 1px));
+}
 @media (min-width: 1600px) and (min-height: 900px) {
   .ra-table[data-role='host'] {
     --ra-display-unit: clamp(1px, calc(100dvh / 1080), 2px);
@@ -942,10 +940,6 @@
   .ra-public-seats .ra-seat-summary {
     --ra-personal-token: calc(42 * var(--ra-display-unit, 1px));
     padding: calc(12 * var(--ra-display-unit, 1px));
-  }
-  .ra-public-seats .ra-seat-summary-disks .ra-sun {
-    inline-size: calc(30 * var(--ra-display-unit, 1px));
-    block-size: calc(30 * var(--ra-display-unit, 1px));
   }
 }
 .settings-panel--preferences .ra-push-setting {

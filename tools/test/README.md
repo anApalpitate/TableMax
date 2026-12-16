@@ -453,6 +453,14 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/test/installation/
 
 完整生产链把该补充记录绑定到execution-receipt，独立封存保留引用；本地current切换及发布预检读取其原始报告、截图、账户清理记录并重新读取原EXE安全标记，缺失、路径为副本、内容或元数据改变均拒绝。对既有已验收current补证使用`node tools/release/original-executable-acceptance.mjs --current=<当前current.json> --proof=<补充证明>`，仅原子附加证明引用，不改原系统证明、候选、EXE、版本或公开附件。
 
+## 太阳神竞拍与换盘
+
+[双端 WebView2 响应](../analysis/desktop-upgrade/measure-game-response.mjs)使用 `shared,tooling,game:modern-art,game:ra` 计划、`nodeArgs: ["--import=tsx"]`。先执行[冻结宿主准备](../../apps/desktop/tauri-prototype/README.md#windows-正常关闭与快速重启)，`--runtime` 传隔离的 WinForms 运行目录，`--baseline` 传本轮 WinForms 报告，另传 `--task` 和新的 `--series`。选择 `--scenario=ra` 或 `--scenario=modern-art`，`--before`、`--after` 用下述两份同游戏实测的轮次 ID，`--before-ref`、`--after-ref` 指对应提交或 `workspace`。冻结浏览器产物及源码输入保持不变。用 `--pairs=2 --samples=10` 按 ABBA 顺序比较，分别报告单页耗时、校时误差和次帧间隔。前台帧回调不能证明实屏已呈现。
+
+[WebView2 配置目录对照](../analysis/desktop-upgrade/compare-webview-profiles.mjs)只用 `shared,tooling` 及相同的 WinForms 前置输入，指定 `--pairs=6`。仅在隔离的测试构建中选择默认或命名配置目录。该试验与 Tauri 的启动判定分开记录。
+
+[本机真实竞拍](games/ra/verify-bidding.mjs)使用 version 2 计划，范围 `game:ra,shared`，Node 参数 `--import=tsx`，脚本参数为任务 ID 和新轮次 ID。与下方真实出价对照共用隔离服务、宽屏玩家和模拟手机入口。固定种子 2 和四席，分别覆盖呼唤、过牌、强制出价、低盘禁用、唯一合法动作、存储拒绝、重试、换盘、刷新及回退。检查匿名、管理和各席私有投影。静音、减少动态，不代替物理显示或安装验收。
+
 ## 现代艺术玩家布局与服务端拍卖几何
 
 [真实出价对照](games/modern-art/verify-bidding.mjs)使用[本机牌桌](support/source-table.mjs)构建工作区 App，通过开发版客户端加载器连接 127.0.0.1 隔离服务。用 version 2 计划选 `game:modern-art,shared`，项目根运行 `node tools/test/runner/test-scoped.mjs --scope=game:modern-art,shared --plan=<计划路径>`。计划项指定 `runtime: "node"`、`script: "tools/test/games/modern-art/verify-bidding.mjs"`、`nodeArgs: ["--import=tsx"]`，`args` 按顺序传任务 ID 和新轮次 ID。浏览器与服务使用动态输入，不缓存通过结果。临时数据在 `tmp/<任务ID>/ui/<轮次ID>`，证据在 `artifacts/maintenance/<任务ID>/ui/<轮次ID>`。

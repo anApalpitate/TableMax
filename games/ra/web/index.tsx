@@ -97,6 +97,18 @@ function RaScreen({ session }: { session: GameHost }) {
     exchangeOptions.length > 0 &&
     (game?.phase === 'godChain' || Boolean(currentExchange));
   const auction = game?.auction;
+  // Keep normal submission progress mounted at its original anchor through
+  // the change of actor. Only actionable failures belong beside the disks.
+  const bidError = Boolean(
+    session.messageKind === 'error' &&
+    auction &&
+    ownBoard &&
+    session.view?.decisionId &&
+    session.view.actions.length,
+  );
+  const feedbackMessages = (
+    <SessionFeedback session={session} mode="messages" />
+  );
   const highestBid = auction?.bids.filter((bid) => bid.disk !== null).at(-1);
   const auctionStatus = (seat: string) =>
     auction
@@ -162,7 +174,7 @@ function RaScreen({ session }: { session: GameHost }) {
           <span>返回盒子</span>
         </ScreenLink>
         <div className="ra-heading">
-          <h1>
+          <h1 data-save-obstacle>
             <span className="ra-brand-mark" aria-hidden="true">
               <SunDisk />
             </span>
@@ -233,9 +245,7 @@ function RaScreen({ session }: { session: GameHost }) {
           <RulesGuide {...raRulebook} />
         </OverlayPanel>
       )}
-      <div className="ra-feedback-slot">
-        <SessionFeedback session={session} mode="messages" />
-      </div>
+      <div className="ra-feedback-slot">{!bidError && feedbackMessages}</div>
       <RaEffects session={session} game={game} audioEnabled={audioEnabled} />
       {game && (
         <>
@@ -318,6 +328,15 @@ function RaScreen({ session }: { session: GameHost }) {
                       <TileFace tile={game.pending.tile} />
                       {name(game.pending.owner)}处理灾难
                     </strong>
+                  ) : auction ? (
+                    <div className="ra-lot-status">
+                      <span>拍品 {game.lot.filter(Boolean).length} 块</span>
+                      <strong>
+                        {highestBid
+                          ? `最高出价 ${highestBid.disk}`
+                          : '尚无人出价'}
+                      </strong>
+                    </div>
                   ) : game.phase === 'ended' ? (
                     game.lot.some(Boolean) ? (
                       '剩余拍品不计分'
@@ -362,7 +381,9 @@ function RaScreen({ session }: { session: GameHost }) {
                           className="ra-auction-seat-name"
                           title={name(player.seat)}
                         >
-                          {name(player.seat)}
+                          {player.seat === ownBoard.seat
+                            ? '我'
+                            : name(player.seat)}
                         </span>
                         <div className="ra-player-seat-status">
                           <AuctionBadge status={status} />
@@ -409,6 +430,7 @@ function RaScreen({ session }: { session: GameHost }) {
                 <DecisionControls
                   decisionKey={decisionKey}
                   session={session}
+                  feedback={bidError && feedbackMessages}
                   game={game}
                   player={ownBoard}
                   exchange={exchangeTarget}

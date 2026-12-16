@@ -360,6 +360,7 @@ const verificationScopes = {
     'game:modern-art',
     'shared',
   ],
+  'tools/test/games/ra/verify-bidding.mjs': ['game:ra', 'shared'],
   'tools/test/games/modern-art/verify-modern-art-workspace.mjs': [
     'game:modern-art',
     'shared',
@@ -429,6 +430,16 @@ const verificationScopes = {
     'tooling',
     'game:uno',
     'game:modern-art',
+  ],
+  'tools/analysis/desktop-upgrade/compare-webview-profiles.mjs': [
+    'shared',
+    'tooling',
+  ],
+  'tools/analysis/desktop-upgrade/measure-game-response.mjs': [
+    'shared',
+    'tooling',
+    'game:modern-art',
+    'game:ra',
   ],
   'tools/analysis/package-upgrade/capacity-report.mjs': ['tooling'],
   'tools/analysis/package-upgrade/source-capacity.mjs': ['tooling'],

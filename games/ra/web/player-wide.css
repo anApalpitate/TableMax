@@ -18,11 +18,6 @@
     --interaction-orb-scroll-with-page: 0;
   }
 
-  :root[data-player-display='wide']:has(.ra-table[data-role='player'])
-    .interaction-orb[data-default-position='true'][data-open='false'] {
-    top: 30px !important;
-  }
-
   :root[data-player-display='wide'] .ra-table[data-role='player'] {
     display: flex;
     flex-direction: column;
@@ -214,11 +209,6 @@
 
   [data-player-display='wide'] .ra-player-self .ra-bid-facts > div {
     padding-inline: 6px;
-  }
-
-  [data-player-display='wide'] .ra-player-self .ra-bid-options .ra-bid {
-    border: 1px solid #b09864;
-    background: #fff0c8;
   }
 
   [data-player-display='wide'] .ra-player-self .ra-god-preview {

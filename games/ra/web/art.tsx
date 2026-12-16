@@ -1,10 +1,12 @@
+import { memo } from 'react';
 import { tileNames, type Tile } from '../rules/data';
+import { sunDiskFace } from './sun-disk';
 
 const artwork = import.meta.glob<string>(
   [
     '../../../assets/games/ra/tiles/*.webp',
     '../../../assets/games/ra/table/*.webp',
-    '../../../assets/games/ra/sun-*.svg',
+    '../../../assets/games/ra/sun-back.svg',
   ],
   { eager: true, query: '?url', import: 'default' },
 );
@@ -53,18 +55,16 @@ export function TableArt({
   );
 }
 
-export function SunDisk({ value }: { value?: number }) {
+// A single bid updates only a few disks. Keep unchanged faces out of the
+// reconciliation work on every waiting, receipt and settlement frame.
+export const SunDisk = memo(function SunDisk({ value }: { value?: number }) {
   return (
     <span className="ra-sun" data-value={value}>
       <img
-        src={raArt(
-          value === undefined
-            ? 'sun-back.svg'
-            : `sun-${String(value).padStart(2, '0')}.svg`,
-        )}
+        src={value === undefined ? raArt('sun-back.svg') : sunDiskFace(value)}
         alt={value === undefined ? '已用太阳盘' : String(value)}
         draggable={false}
       />
     </span>
   );
-}
+});

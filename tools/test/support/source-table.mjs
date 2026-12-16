@@ -235,6 +235,8 @@ export async function withTable(env, { game, scene, seed, names }, run) {
           if (admin) sessionStorage.setItem('tablemax-host', token);
           else {
             localStorage.setItem('tablemax-player', token);
+            // Cover both the older display preference and the three-layout contract.
+            localStorage.setItem('tablemax-player-display-mode', 'wide');
             localStorage.setItem('tablemax-workspace-display-mode-v2', 'wide');
           }
         },

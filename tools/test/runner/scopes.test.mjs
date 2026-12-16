@@ -32,6 +32,7 @@ test('source auction, restart and package baselines only run in their declared s
       'tools/test/games/modern-art/verify-bidding.mjs',
       ['game:modern-art', 'shared'],
     ],
+    ['tools/test/games/ra/verify-bidding.mjs', ['game:ra', 'shared']],
     [
       'tools/analysis/desktop-upgrade/measure-tauri-restart.mjs',
       ['shared', 'tooling'],

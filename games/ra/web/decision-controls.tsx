@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { GameHost } from '@tablemax/web-host';
 import type { Action, RaView } from '../rules';
 import { tile, tileNames } from '../rules/data';
@@ -125,14 +125,13 @@ function AuctionControls({
       </dl>
       {forced && (
         <p className="ra-decision-note">
-          <span>你主动开拍且拍卖行未满。</span>
-          <span>其他席均已跳过。</span>
+          你在未满行时主动开拍，其他人都已跳过。
         </p>
       )}
       {highest != null && (
         <p className="ra-decision-note">须高于 {highest}。</p>
       )}
-      <div className="ra-bid-options">
+      <div className="ra-bid-options" role="group" aria-label="选择出价圆盘">
         {player.disks.map((disk) => {
           const bid = bids.find((action) => action.disk === disk);
           return (
@@ -140,6 +139,7 @@ function AuctionControls({
               type="button"
               className="ra-bid"
               key={disk}
+              data-too-low={(!bid && highest != null) || undefined}
               disabled={locked || !bid}
               aria-label={`出价 ${disk}${!bid && highest != null ? `，须高于 ${highest}` : ''}`}
               onClick={() => bid && send(bid)}
@@ -266,6 +266,7 @@ function DisasterControls({
 
 export function DecisionControls({
   session,
+  feedback,
   game,
   player,
   exchange,
@@ -277,6 +278,7 @@ export function DecisionControls({
   decisionKey,
 }: {
   session: GameHost;
+  feedback?: ReactNode;
   game: RaView;
   player: Player;
   exchange: Exchange | undefined;
@@ -478,6 +480,7 @@ export function DecisionControls({
           </p>
         </>
       )}
+      {feedback}
       {session.awaitingConfirmation && (
         <p className="ra-decision-note" role="status">
           等待保存确认…

@@ -1,0 +1,275 @@
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { join } from 'node:path';
+import * as game from '../../../../games/ra/index.ts';
+import { verifyTable, withTable } from '../../support/source-table.mjs';
+
+function measure(root) {
+  const rect = (selector) => {
+    const node = root.querySelector(selector);
+    if (!node) return null;
+    const { x, y, width, height } = node.getBoundingClientRect();
+    return { x, y, width, height };
+  };
+  return {
+    width: innerWidth,
+    height: innerHeight,
+    scrollWidth: document.documentElement.scrollWidth,
+    scrollHeight: document.documentElement.scrollHeight,
+    center: rect('.ra-central-disk'),
+    lot: rect('.ra-lot'),
+    panel: rect('.ra-decision-panel'),
+    firstTile: rect('.ra-lot .ra-tile'),
+    actor: rect('.ra-status strong'),
+    options: [...root.querySelectorAll('.ra-bid-options button')].map((b) => ({
+      width: b.offsetWidth,
+      height: b.offsetHeight,
+      disabled: b.disabled,
+    })),
+    disks: [...root.querySelectorAll('.ra-sun img')].map((img) => ({
+      label: img.alt,
+      decoded: img.naturalWidth > 0,
+    })),
+  };
+}
+
+function checkMetrics(m) {
+  assert.ok(m.scrollWidth <= m.width + 1, 'Horizontal page overflow');
+  assert.ok(
+    m.disks.length > 0 && m.disks.every((item) => item.decoded && item.label),
+    'Disk rendering and labels',
+  );
+  for (const b of m.options)
+    assert.ok(b.width >= 44 && b.height >= 44, 'Disk target size');
+}
+
+await verifyTable('ra', async (env) => {
+  const seed = 2;
+  const names = ['夏至', '云帆', '青禾', '安娜'];
+  await withTable(
+    env,
+    { scene: 'temple', game, seed, names },
+    async ({ tokens, host, view, open, act, committed, send, hostToken }) => {
+      const [caller, first, second, draw] = tokens;
+      const table = () => host().gameView;
+      const checkProjection = () => {
+        const projected = [
+          host(),
+          view(),
+          ...tokens.map((token) => view(token)),
+        ];
+        for (const p of projected) {
+          assert.equal(p.gameView.publicScoring, false);
+          assert.ok(!('bag' in p.gameView) && !('publicScores' in p.gameView));
+          for (const board of p.gameView.players)
+            assert.equal(Boolean(board.private), board.seat === p.self?.seatId);
+        }
+      };
+      checkProjection();
+      assert.equal(table().actor, view(draw).self.seatId);
+      const phone = await open('phone', caller);
+      const desk = await open('desktop', first);
+      const admin = await open('host');
+      const clients = [phone, desk, admin];
+      for (const c of clients) await c.frame.locator('.ra-table').waitFor();
+      await desk.frame.locator('html[data-player-display=wide]').waitFor();
+      assert.ok((await desk.measureScreen(measure)).width >= 1000);
+      const capture = async (label) => {
+        checkProjection();
+        for (const c of clients) checkMetrics(await c.capture(label, measure));
+      };
+      const next = async (client, button, method = 'click') => {
+        const revision = host().revision;
+        await button[method]();
+        await client.frame
+          .locator('.room-root[data-room-revision="' + (revision + 1) + '"]')
+          .waitFor();
+      };
+      await act(draw, { type: 'draw' });
+      assert.equal(table().lot[0]?.id, 'nile-3');
+      await capture('draw');
+      await next(
+        phone,
+        phone.frame
+          .locator('.ra-turn-controls')
+          .getByRole('button', { name: '拍卖' }),
+        'tap',
+      );
+      await capture('offered');
+      await next(
+        desk,
+        desk.frame
+          .locator('.ra-bid-options')
+          .getByRole('button', { name: '跳过' }),
+      );
+      await desk.frame.getByText('已跳过', { exact: true }).first().waitFor();
+      await act(second, { type: 'pass' });
+      await act(draw, { type: 'pass' });
+      await phone.sync();
+      assert.deepEqual(
+        view(caller).actions.map((a) => a.disk),
+        [3, 7, 12],
+      );
+      const bids = phone.frame.locator('.ra-bid-options');
+      assert.equal(await bids.getByRole('button', { name: '跳过' }).count(), 0);
+      await phone.frame.getByText('你必须出价').waitFor();
+      await capture('forced');
+      const initial = await phone.measureScreen(measure);
+      env.report.viewports = [];
+      for (const [c, sizes] of [
+        [
+          phone,
+          [
+            [320, 568],
+            [390, 660],
+            [390, 844],
+          ],
+        ],
+        [
+          admin,
+          [
+            [960, 540],
+            [1920, 1080],
+            [2560, 1600],
+            [3440, 1440],
+            [3840, 2160],
+            [1280, 720],
+          ],
+        ],
+      ]) {
+        for (const [width, height] of sizes) {
+          await c.page.setViewportSize({ width, height });
+          const metrics = await c.measureScreen(measure);
+          checkMetrics(metrics);
+          env.report.viewports.push({ width, height, metrics });
+          if (c === phone) {
+            assert.ok(
+              metrics.panel.y >= metrics.lot.y + metrics.lot.height - 1,
+              'Bid controls cover lot',
+            );
+            const firstBid = bids.locator('button').first();
+            await firstBid.tap({ trial: true });
+            if (height < 800) await phone.capture('short-' + height, measure);
+            await phone.frame
+              .locator('.ra-table')
+              .evaluate((el) => el.ownerDocument.defaultView.scrollTo(0, 0));
+          } else {
+            assert.ok(
+              metrics.scrollHeight <= height + 1,
+              'Public table must fit on screen',
+            );
+          }
+        }
+      }
+      await phone.page.setViewportSize({ width: 844, height: 390 });
+      await phone.page.locator('.phone-orientation-guard[open]').waitFor();
+      assert.equal(await phone.page.locator('iframe[inert]').count(), 1);
+      await phone.page.setViewportSize({ width: 390, height: 844 });
+      await phone.page
+        .locator('.phone-orientation-guard')
+        .waitFor({ state: 'detached' });
+      const bid = bids.getByRole('button', { name: '出价 3', exact: true });
+      const state = committed();
+      const writer = new DatabaseSync(join(env.work, 'temple', 'room.sqlite'));
+      try {
+        writer.exec(
+          "CREATE TRIGGER fail_disk BEFORE UPDATE OF data ON saves BEGIN SELECT RAISE(ABORT,'simulated save failure'); END",
+        );
+        await bid.tap();
+        await phone.frame.getByText(/操作未确认保存/).waitFor();
+        assert.deepEqual(committed(), state);
+        assert.equal(await phone.frame.locator('.ra-won-receipt').count(), 0);
+        const failed = await phone.capture('rejected', measure);
+        assert.deepEqual(
+          failed.lot,
+          initial.lot,
+          'A failed write should not move the lot',
+        );
+        writer.exec('DROP TRIGGER fail_disk');
+      } finally {
+        writer.close();
+      }
+      await next(phone, bid, 'tap');
+      await phone.frame.locator('.ra-won-receipt').waitFor();
+      const winner = view(caller).self.seatId;
+      assert.equal(table().lastAuction.winner, winner);
+      assert.equal(table().center, 3);
+      assert.deepEqual(table().lastAuction.tiles, ['nile-3']);
+      const saved = committed();
+      assert.ok(saved.players[winner].held.includes('nile-3'));
+      assert.deepEqual(saved.players[winner].down, [1]);
+      await capture('won');
+      await phone.page.reload();
+      await phone.frame.locator('.ra-table').waitFor();
+      assert.equal(await phone.frame.locator('.ra-won-receipt').count(), 0);
+      assert.equal(table().center, 3);
+      checkProjection();
+      const checkpointId = host().history.at(-1).id;
+      await send(hostToken, { type: 'rollback', checkpointId });
+      await phone.sync();
+      assert.equal(committed().center, 1);
+      assert.equal(committed().auction.cause, 'invokeOpen');
+      checkProjection();
+      env.report.forced = {
+        seed,
+        paid: 3,
+        returned: 1,
+        tile: 'nile-3',
+        restored: true,
+      };
+    },
+  );
+  await withTable(
+    env,
+    { scene: 'raise', game, seed, names },
+    async ({ tokens, act, open, host, committed, view }) => {
+      const [caller, bidder, other, draw] = tokens;
+      await act(draw, { type: 'draw' });
+      await act(caller, { type: 'invokeRa' });
+      await act(bidder, { type: 'bid', disk: 8 });
+      const phone = await open('phone', other);
+      const low = phone.frame.getByRole('button', { name: '出价 5，须高于 8' });
+      await low.waitFor();
+      assert.ok(await low.isDisabled());
+      assert.equal(await phone.frame.locator('.ra-bid:enabled').count(), 2);
+      assert.match(
+        await phone.frame.locator('.ra-lot-status').innerText(),
+        /最高出价 8/,
+      );
+      checkMetrics(await phone.capture('limited', measure));
+      await act(other, { type: 'pass' });
+      await act(draw, { type: 'bid', disk: 13 });
+      assert.equal(committed().center, 13);
+      const auction = host().gameView.lastAuction;
+      assert.equal(auction.winner, view(draw).self.seatId);
+      assert.deepEqual(
+        auction.bids.map((b) => b.disk),
+        [8, null, 13, null],
+      );
+      env.report.autoPass = true;
+      // Repeated, voluntary openings spend each caller's lowest disk. When
+      // only one is left, the last pass also commits the forced bid.
+      for (let n = 0; n < 56; n++) {
+        const table = host().gameView;
+        const token = tokens.find((t) => view(t).self.seatId === table.actor);
+        const actions = view(token).actions;
+        const opening = actions.find((a) => a.type === 'invokeRa');
+        const pass = actions.find((a) => a.type === 'pass');
+        const caller = table.auction?.caller;
+        const only = table.players.find((p) => p.seat === caller)?.disks;
+        const forced =
+          pass && table.auction.bids.length === 2 && only?.length === 1;
+        const revision = host().revision;
+        await act(token, opening ?? pass ?? actions[0]);
+        if (!forced) continue;
+        const auction = committed().lastAuction;
+        assert.equal(auction.winner, caller);
+        assert.equal(auction.bids.at(-1).disk, only[0]);
+        assert.equal(host().revision, revision + 1);
+        env.report.autoForced = only[0];
+        break;
+      }
+      assert.ok(env.report.autoForced);
+    },
+  );
+});
