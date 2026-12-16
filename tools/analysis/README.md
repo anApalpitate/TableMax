@@ -2,7 +2,8 @@
 
 [产品升级三线报告](../../docs/reports/product-upgrade-2026-12-16.md)记录适用输入及结果。以下工具仅作诊断，使用统一范围计划，不导出安装器。
 
-- [重启对照](desktop-upgrade/measure-tauri-restart.mjs)配合[窗口及浏览器退出探针](desktop-upgrade/BrowserLifetime.cs)，范围 `shared,tooling`。在独立临时目录中按 `--host=tauri` 或 `--host=winforms` 选择测试宿主，指定 `--task`、`--series`、`--runtime`、`--manifest`、`--node-sha256`，Tauri 另指定 `--prototype`。只使用已核实的开发宿主及冻结的共同载荷。记录联机、正常关闭和同配置重启，不代替最终 EXE 验收。
+- [Windows 候选运行清单](desktop-upgrade/prepare-windows-manifest.mjs)从同一候选、系统安装证明和保留运行目录生成测量输入。范围 `shared,tooling`，输出到该任务的 `desktop/` 证据目录，原件和当前交付均保持只读。
+- [重启对照](desktop-upgrade/measure-tauri-restart.mjs)配合[窗口及浏览器退出探针](desktop-upgrade/BrowserLifetime.cs)，范围 `shared,tooling`。使用冻结的共同载荷，记录联机、关闭、进程重叠与同配置重启。运行清单、提前观察、匹配测试调度和两款游戏恢复的参数见[桌面复验入口](../../apps/desktop/tauri-prototype/README.md#windows-正常关闭与快速重启)。
 - [封存容量复核](package-upgrade/capacity-report.mjs)用 `node --import=tsx`，范围 `tooling`。传入相同候选的 `--candidate`、`--proof` 和全新 `--report` 路径。逐层对账外层 ZIP 与游戏归档，压缩字节不可跨层累加，也不能推算安装器的实际差额。
 - [源码容量对照](package-upgrade/source-capacity.mjs)用 Node，范围 `tooling`。传 `--games=modern-art,ra`、`--report=artifacts/maintenance/<任务ID>/<新文件>.json`，复测另传 `--compare=<同游戏基线报告>`。使用生产配方和内容缓存构建指定游戏单元及正式策略、Worker，逐文件复核并单独计算 Deflate 字节。保持输入集合及环境一致，核对配方变化后再归因。
 
