@@ -92,9 +92,11 @@ export function useHandOrder(
     frame.current = requestAnimationFrame(tick);
   };
   const down = (event: PointerEvent<HTMLButtonElement>, id: string) => {
-    if (locked || event.button !== 0) return;
+    if (locked || event.button !== 0 || !event.isPrimary) return;
     cancel();
     const target = event.currentTarget;
+    // End even a quick swipe over another card on the original control.
+    target.setPointerCapture(event.pointerId);
     const pending = {
       id,
       pointer: event.pointerId,
@@ -107,7 +109,6 @@ export function useHandOrder(
       timer: setTimeout(() => {
         if (gesture.current !== pending || pending.moved) return;
         pending.held = true;
-        target.setPointerCapture(pending.pointer);
         setDrag({ id, before: id });
         frame.current = requestAnimationFrame(tick);
       }, 320),
@@ -116,7 +117,8 @@ export function useHandOrder(
   };
   const move = (event: PointerEvent<HTMLButtonElement>) => {
     const pending = gesture.current;
-    if (!pending || !scroll.current) return;
+    if (!pending || pending.pointer !== event.pointerId || !scroll.current)
+      return;
     if (
       !pending.held &&
       Math.hypot(event.clientX - pending.x, event.clientY - pending.y) > 8
@@ -142,9 +144,10 @@ export function useHandOrder(
           ? 7
           : 0;
   };
-  const up = () => {
+  const up = (event: PointerEvent<HTMLButtonElement>) => {
     const pending = gesture.current;
-    if (pending?.held && pending.before !== pending.id) {
+    if (!pending || pending.pointer !== event.pointerId) return;
+    if (pending.held && pending.before !== pending.id) {
       const ids = current.ids.filter((id) => id !== pending.id);
       ids.splice(
         pending.before ? Math.max(0, ids.indexOf(pending.before)) : ids.length,
@@ -153,20 +156,19 @@ export function useHandOrder(
       );
       setOrder({ ...current, ids, manual: true });
     }
-    if (pending?.held || pending?.moved) suppress.current = Date.now() + 500;
     cancel();
   };
   return {
     ids: current.ids,
     mode: current.mode,
-    attachScroll: (node: HTMLDivElement | null) => {
-      scroll.current = node;
-    },
+    scroll,
     drag,
     down,
     move,
     up,
-    cancel,
+    cancel: (event: PointerEvent<HTMLButtonElement>) => {
+      if (gesture.current?.pointer === event.pointerId) cancel();
+    },
     canClick: () => Date.now() > suppress.current,
     sort: () => {
       cancel();
@@ -174,8 +176,11 @@ export function useHandOrder(
       setOrder({ mode, manual: false, ids: sortedHand(cards, legal, mode) });
     },
     shift: (id: string, delta: number) => {
+      if (locked) return;
+      cancel();
       const ids = [...current.ids];
       const index = ids.indexOf(id);
+      if (index < 0) return;
       const target = Math.max(0, Math.min(ids.length - 1, index + delta));
       ids.splice(index, 1);
       ids.splice(target, 0, id);

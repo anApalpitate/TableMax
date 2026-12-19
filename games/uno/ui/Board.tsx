@@ -123,11 +123,12 @@ export function Seats({
             <div className="uno-seat-avatar">
               <img src={avatarFor(seat?.avatarId ?? 'avatar-1')} alt="" />
               <span className="uno-seat-number">{index + 1}</span>
-              {player.handCount === 1 && (
-                <span className="uno-seat-uno">
-                  {player.uno ? 'UNO!' : '1 张'}
-                </span>
-              )}
+              {player.handCount === 1 &&
+                (player.uno || game.unoWindow?.seatId === id) && (
+                  <span className="uno-seat-uno">
+                    {player.uno ? 'UNO!' : '待喊'}
+                  </span>
+                )}
             </div>
             <div className="uno-seat-info">
               <strong title={seat?.name}>
@@ -223,14 +224,22 @@ export function Board({
     <section
       className={`uno-table${player ? ' uno-table--player' : ''}`}
       aria-label="公开牌桌"
+      data-follow={game.activeColor ?? 'wild'}
     >
       <div
         className={`uno-play-direction uno-play-direction--${game.direction === 1 ? 'clockwise' : 'counterclockwise'}`}
         aria-label={game.direction === 1 ? '顺时针行牌' : '逆时针行牌'}
       >
         <svg viewBox="0 0 200 200" aria-hidden="true">
-          <path d="M45 59a72 72 0 0 1 118 1M159 139a72 72 0 0 1-118 0" />
-          <path d="m146 57 21 4-4-21m-9 103-21-4 4 21" />
+          <circle
+            cx="100"
+            cy="100"
+            r="87"
+            strokeWidth=".75"
+            strokeDasharray="2 4"
+          />
+          <path d="M37 54a79 79 0 0 1 126 0M163 146a79 79 0 0 1-126 0" />
+          <path d="m146 51 19 6-2-20M54 149l-19-6 2 20" />
         </svg>
       </div>
       <div className="uno-piles">

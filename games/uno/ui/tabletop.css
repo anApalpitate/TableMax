@@ -1,0 +1,477 @@
+/* The printed linen continues into the player's reserved interaction margin. */
+.uno-screen[data-uno-layout] {
+  --uno-ink: #172f3b;
+  --uno-blue: #106eaa;
+  --uno-paper: #fffdf4;
+  --uno-table-felt:
+    radial-gradient(ellipse at 46% 42%, #278790aa, transparent 62%),
+    repeating-linear-gradient(133deg, #f7efd209 0 1px, transparent 1px 4px),
+    linear-gradient(127deg, #156478, #124c66 62%, #143952);
+  color: var(--uno-ink);
+  background:
+    linear-gradient(120deg, #fff9edc4, #fffaf47d),
+    url('../../../assets/games/uno/table-v1.webp') center/cover no-repeat,
+    #eee4cc;
+  font-variant-numeric: tabular-nums;
+}
+@media (orientation: portrait) {
+  :root:has(.uno-screen--player) {
+    background: #e9dcc6 url('../../../assets/games/uno/table-v1.webp')
+      center/cover no-repeat;
+  }
+  .uno-screen--player[data-uno-layout='P'] {
+    background: linear-gradient(#fff8e8a3, #fff7ec80 95%, transparent);
+  }
+}
+.uno-screen .uno-toolbar {
+  align-items: center;
+}
+.uno-screen .uno-toolbar .uno-box-link {
+  width: auto;
+  min-width: 52px;
+  padding-inline: 4px;
+  justify-content: center;
+}
+.uno-screen .uno-toolbar > .uno-brand {
+  color: #bb2f26;
+  letter-spacing: -0.045em;
+  text-shadow:
+    0 2px 0 white,
+    1px 3px #f2b632;
+}
+.uno-screen .uno-toolbar > .uno-round-counter {
+  width: fit-content;
+  color: #714728;
+  box-shadow: none;
+  background: transparent;
+  font-weight: 650;
+}
+.uno-screen .uno-toolbar :is(button, .uno-box-link) {
+  color: #193748;
+  background: #fffcf3;
+  border-radius: 12px;
+  border: 1px solid #c3aa82;
+  box-shadow:
+    inset 0 -2px 0 #eadbc4,
+    0 2px 2px #522a111a;
+}
+.uno-screen .uno-turn-bar {
+  padding: 3px 8px;
+  border-radius: 14px;
+  border: none;
+  background: linear-gradient(110deg, #143a56 5%, #205d75);
+  color: white;
+  box-shadow:
+    inset 0 1px 1px #a7eafb52,
+    0 2px 0 #143348;
+}
+.uno-screen .uno-turn-identity img {
+  background: #fff3cc;
+  outline: 2px solid #ffcd62;
+}
+.uno-screen .uno-turn-identity strong {
+  color: #fffdf4;
+}
+.uno-screen .uno-turn-bar .uno-turn-note {
+  background: transparent;
+  color: #e3f5ff;
+  font-weight: 650;
+  box-shadow: none;
+}
+.uno-screen .uno-turn-bar :is(.uno-turn-note--penalty, .uno-turn-note--notice) {
+  color: #ffdf80;
+}
+.uno-screen .uno-turn-bar button {
+  color: #14354c;
+}
+.uno-screen .uno-table {
+  --follow-accent: #fffcdd;
+  border-radius: 26px;
+  background: var(--uno-table-felt);
+  box-shadow:
+    inset 0 0 0 2px #113449,
+    inset 0 0 0 4px #d6b17a,
+    inset 0 0 22px 9px #0a3046b5,
+    0 3px 0 #87613d,
+    0 7px 10px #382e231d;
+}
+.uno-table[data-follow='red'] {
+  --follow-accent: #ff856b;
+}
+.uno-table[data-follow='yellow'] {
+  --follow-accent: #ffda5b;
+}
+.uno-table[data-follow='blue'] {
+  --follow-accent: #74dcff;
+}
+.uno-table[data-follow='green'] {
+  --follow-accent: #88ec9a;
+}
+.uno-table::before {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  inset: 10px;
+  border: 1px dashed #fbf3d557;
+  border-radius: 17px;
+}
+.uno-screen--host:not([data-uno-narrow-table]) .uno-table::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: 11% 10%;
+  border-radius: 50%;
+  border: 1px solid #71bfce5e;
+  box-shadow:
+    0 0 0 6px #b7d8cf15,
+    inset 0 0 0 8px #072d411a;
+}
+.uno-screen .uno-play-direction {
+  opacity: 0.75;
+  pointer-events: none;
+}
+.uno-screen .uno-play-direction svg {
+  stroke: var(--follow-accent);
+  filter: drop-shadow(0 2px 2px #10293255);
+}
+.uno-screen .uno-pile-label {
+  color: #fffbed;
+  background: #10354c;
+  padding: 1px 6px;
+  border-radius: 6px;
+  box-shadow: none;
+}
+.uno-screen .uno-active-color {
+  outline: 2px solid #fff5cb;
+  box-shadow:
+    0 4px 0 #0d3046,
+    0 6px 10px #0616296e;
+}
+.uno-screen .uno-active-color--yellow {
+  background: #ffcf45;
+  color: #52320e;
+}
+.uno-screen .uno-active-color--red {
+  background: #be2b28;
+}
+.uno-screen .uno-active-color--blue {
+  background: #125c9c;
+}
+.uno-screen .uno-active-color--green {
+  background: #136840;
+}
+.uno-screen .uno-table-pending {
+  color: #7f211b;
+  background: #fff0cb;
+  font-weight: 750;
+}
+.uno-screen .uno-pile > .uno-card {
+  box-shadow:
+    0 2px #dbc293,
+    0 4px #fff8e7,
+    0 6px #bdad98,
+    2px 10px 14px #071e3280;
+}
+.uno-screen
+  :is(.uno-piles, .uno-hand-cards, .uno-evidence-cards)
+  .uno-card-print {
+  box-shadow:
+    inset 0 0 0 1px #00000019,
+    inset 0 2px 1px #ffffff24;
+  background:
+    linear-gradient(133deg, #ffffff26, transparent 33%, #15101a19), var(--face);
+}
+.uno-screen :is(.uno-piles, .uno-hand-cards) .uno-card-oval {
+  border-width: clamp(2px, calc(var(--uno-card-width, 100px) * 0.037), 5px);
+  box-shadow:
+    0 1px 2px #2228,
+    inset 0 1px 3px #220c0436;
+}
+.uno-screen .uno-card--red {
+  --face: #d6302d;
+}
+.uno-screen .uno-card--blue {
+  --face: #146ca7;
+}
+.uno-screen .uno-card--yellow {
+  --face: #ffcf3c;
+  --face-ink: #4e2c0b;
+}
+.uno-screen .uno-card--green {
+  --face: #13864d;
+}
+.uno-screen .uno-card--back,
+.uno-screen .uno-card--wild {
+  --face: #202334;
+}
+.uno-screen .uno-seats .uno-seat {
+  background: linear-gradient(118deg, #fffff8, #f6eeda);
+  color: #16364a;
+  box-shadow:
+    inset 0 0 0 1px #a89675,
+    0 2px 0 #b9a689,
+    0 4px 9px #08233121;
+}
+.uno-screen .uno-seats .uno-seat--current {
+  background: linear-gradient(128deg, #ffedb4, #ffcf58);
+  box-shadow:
+    inset 0 0 0 2px #ab5c1a,
+    inset 0 0 0 4px #fff5bb,
+    0 2px #b2692b,
+    0 4px 9px #173a5066;
+  color: #432214;
+}
+.uno-screen .uno-seat-avatar img {
+  background: linear-gradient(145deg, #fff5da, #f6cd92);
+  border-color: #fffdf0;
+}
+.uno-screen .uno-seat .uno-seat-number {
+  background: #123f5a;
+  color: #fff;
+}
+.uno-screen .uno-seat--current .uno-seat-number {
+  background: #923918;
+}
+.uno-screen .uno-seat-uno {
+  color: white;
+  background: #b82525;
+}
+.uno-screen .uno-seat--self .uno-seat-info strong {
+  text-decoration: underline;
+  text-decoration-color: #ba6827;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 2px;
+}
+.uno-screen .uno-seats:not(.uno-seats--compact) .uno-seat-info strong {
+  font-weight: 800;
+}
+.uno-screen .uno-seats--compact .uno-seat-order {
+  color: #355571;
+}
+.uno-screen .uno-seats--compact .uno-seat--current .uno-seat-order {
+  color: #703416;
+}
+.uno-screen .uno-hand-section {
+  border: 0;
+  border-radius: 15px;
+  background: linear-gradient(128deg, #fffcf3d1, #f5e6c9c2);
+  box-shadow: inset 0 0 0 1px #ceb58b;
+}
+.uno-screen .uno-hand-heading {
+  padding: 1px 7px;
+  align-items: center;
+}
+.uno-screen .uno-hand-heading h2 > span {
+  background: transparent;
+  box-shadow: none;
+  color: #624321;
+}
+.uno-screen .uno-hand-title .uno-locate-card {
+  color: #155441;
+  background: #e7f7db;
+  border-color: #689969;
+}
+.uno-screen .uno-hand-cards .uno-hand-card:not(.uno-hand-card--legal) {
+  filter: saturate(0.68);
+}
+.uno-screen .uno-hand-card--legal .uno-card {
+  outline-color: #16725b;
+  outline-offset: 1px;
+  box-shadow:
+    0 4px #bea26e,
+    1px 6px 9px #5f37164a;
+}
+.uno-screen .uno-hand-card:focus {
+  outline: 3px solid #092e43;
+  outline-offset: 4px;
+}
+.uno-screen .uno-hand-card:focus .uno-card {
+  box-shadow:
+    0 3px 0 #fff0c2,
+    0 7px 12px #4532196b;
+}
+.uno-screen button.uno-primary {
+  background: linear-gradient(150deg, #c6372a, #a92421);
+  color: #fff;
+  border-color: #8c201c;
+  box-shadow:
+    inset 0 1px #fff5,
+    0 3px 0 #6d221c;
+}
+.uno-screen .uno-hand-actions button.uno-primary {
+  background: linear-gradient(#1a627d, #103f5a);
+  border-color: #11344c;
+  box-shadow: 0 3px #0b3043;
+}
+.uno-screen .uno-hand-actions .uno-primary:active:not(:disabled) {
+  translate: 0 2px;
+  box-shadow: 0 1px #0b3043;
+}
+.uno-screen .uno-wild-selection {
+  margin: 0 6px 8px;
+  background: #fff9e9;
+  border: 1px solid #b38642;
+  border-top: 4px solid #29364d;
+  box-shadow: 0 2px 4px #472e1426;
+}
+.uno-screen .uno-wild-selection .uno-color-choice {
+  font-weight: 750;
+  box-shadow:
+    inset 0 1px #fff6,
+    0 3px #132a3e82;
+}
+.uno-screen .uno-reaction {
+  background: linear-gradient(125deg, #fffbe7, #ffedbf);
+  border: 1px solid #be702c;
+  box-shadow: 0 2px 0 #c29956;
+}
+.uno-screen .uno-challenge-result {
+  background: #fff7de;
+  border-color: #d58735;
+}
+.uno-screen .uno-latest {
+  background: #fffdf2f7;
+  border-inline-start: 5px solid #174f6a;
+  box-shadow: 0 1px 4px #0001;
+}
+.uno-screen .uno-result-player--winner {
+  background: linear-gradient(130deg, #ffe298, #fff6d4);
+  color: #422117;
+}
+.uno-screen button:not(.uno-hand-card):active:not(:disabled) {
+  translate: 0 1px;
+}
+@media (orientation: portrait) and (max-width: 959px) {
+  .uno-screen--player .uno-table {
+    border-radius: 16px;
+  }
+  .uno-screen--player .uno-table:before {
+    inset: 6px;
+    border-radius: 11px;
+  }
+  .uno-screen--player .uno-play-direction {
+    width: 74px;
+    inset: 69% 24px auto auto;
+    transform: translateY(-50%);
+    opacity: 1;
+  }
+  .uno-screen--player .uno-play-direction--counterclockwise {
+    transform: translateY(-50%) scaleX(-1);
+  }
+  .uno-screen--player .uno-play-direction svg {
+    stroke-width: 6px;
+  }
+  .uno-screen--player .uno-table:has(.uno-table-pending) .uno-play-direction {
+    display: none;
+  }
+  .uno-screen--player
+    .uno-turn-bar
+    .uno-turn-note:not(.uno-turn-note--notice, .uno-turn-note--penalty) {
+    display: inline-flex;
+    margin-inline-start: auto;
+    font-size: 16px;
+    white-space: nowrap;
+  }
+  .uno-screen--player .uno-table .uno-active-color {
+    right: 10px;
+  }
+  .uno-screen--player .uno-table .uno-table-pending {
+    right: 10px;
+  }
+  .uno-screen--player .uno-table .uno-pile-label {
+    background: transparent;
+    padding: 0;
+  }
+  .uno-screen--player .uno-seats--compact {
+    gap: 6px;
+  }
+  .uno-screen--player .uno-seats--compact .uno-seat {
+    padding-inline: 4px;
+  }
+}
+@media (min-width: 960px) {
+  .uno-screen--player[data-uno-layout='L'] .uno-player-workspace {
+    justify-content: safe center;
+    gap: 18px;
+  }
+  .uno-screen--player[data-uno-layout='L'] .uno-hand-section {
+    background: linear-gradient(128deg, #fffdf5, #f4e9d1);
+    box-shadow:
+      inset 0 0 0 1px #c8b391,
+      0 3px 0 #b9a37e,
+      0 8px 16px #58423118;
+    padding-block: 14px 10px;
+  }
+  .uno-screen--player .uno-hand-cards {
+    gap: 0;
+  }
+  .uno-screen--player .uno-hand-card + .uno-hand-card {
+    margin-left: clamp(-58px, calc(7.2vw - 130px), -18px);
+  }
+  .uno-screen--player[data-uno-layout='L'] .uno-play-direction {
+    width: min(76%, 350px);
+    top: 43%;
+  }
+}
+@media (max-height: 740px) and (orientation: portrait) {
+  .uno-screen--player .uno-table .uno-play-direction {
+    width: 54px;
+    top: 72%;
+    right: 17px;
+  }
+  .uno-screen--player .uno-table .uno-active-color {
+    top: 10px;
+  }
+}
+/* At 320×568 the six names may use three rows. Keep legal moves on the
+   first page, with the complete roster immediately below the player's hand. */
+@media (max-height: 720px) and (orientation: portrait) {
+  .uno-screen--player[data-phase='playing'][data-uno-layout='P']
+    > .uno-seats--compact {
+    order: 7;
+  }
+  .uno-screen--player[data-phase='playing'] .uno-turn-bar {
+    padding-block: 1px;
+  }
+  .uno-screen--player[data-phase='playing'] > .uno-latest {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 6px;
+    margin: 0;
+  }
+  .uno-screen--player[data-phase='playing'] > .uno-latest > span {
+    flex: 1 1 175px;
+    width: auto;
+  }
+  .uno-screen--player .uno-hand-scroll {
+    padding-bottom: 12px;
+  }
+}
+@media (max-width: 380px) {
+  .uno-screen .uno-hand-heading {
+    padding-inline: 4px;
+  }
+  .uno-screen .uno-hand-actions .uno-primary {
+    padding-inline: 7px;
+  }
+  .uno-screen .uno-hand-heading h2 > span {
+    margin: 0;
+  }
+}
+@media (max-height: 500px) and (min-width: 640px) and (max-width: 959px) {
+  .uno-screen--player[data-uno-layout='P'] {
+    height: var(--uno-viewport-height, 100dvh);
+  }
+  .uno-screen--player .uno-hand-heading {
+    flex-wrap: wrap;
+  }
+}
+@media (forced-colors: active) {
+  .uno-screen .uno-seat {
+    outline: 1px solid CanvasText;
+  }
+  .uno-screen .uno-seat--current {
+    outline: 3px solid Highlight;
+  }
+}

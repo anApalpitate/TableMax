@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components -- Color labels are shared by the player and public table. */
-import { useState, type CSSProperties } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   COLORS,
   type Action,
@@ -79,7 +79,7 @@ export function Hand({
   const {
     ids,
     mode,
-    attachScroll,
+    scroll,
     drag,
     sort,
     down,
@@ -89,10 +89,48 @@ export function Hand({
     canClick,
     shift,
   } = useHandOrder(self?.hand ?? [], legalIds, scope, boundary, locked);
-  if (!self) return null;
-  const selectedCard = self.hand.find(
+  const selectedCard = self?.hand.find(
     (card) => card.id === selected && legalIds.has(card.id),
   );
+  const choice = useRef<HTMLDivElement>(null);
+  const cursor = useRef<{ boundary: string; id: string } | null>(null);
+  const selectedId = selectedCard?.id;
+  useLayoutEffect(() => {
+    if (!selectedId) return;
+    // Never focus a colour on entry. A second key press cannot confirm a wild.
+    choice.current
+      ?.querySelector<HTMLButtonElement>('.uno-wild-heading button')
+      ?.focus({ preventScroll: true });
+    choice.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [selectedId]);
+  if (!self) return null;
+  const showCard = (id: string) => {
+    const card =
+      scroll.current?.querySelectorAll<HTMLButtonElement>('.uno-hand-card')[
+        ids.indexOf(id)
+      ];
+    if (!card) return;
+    cursor.current = { id, boundary };
+    card.focus({ preventScroll: true });
+    card.scrollIntoView({
+      inline: 'center',
+      block: 'nearest',
+      behavior: 'instant',
+    });
+  };
+  const locatePlayable = () => {
+    const playable = ids.filter((id) => legalIds.has(id));
+    const last =
+      cursor.current?.boundary === boundary
+        ? playable.indexOf(cursor.current.id)
+        : -1;
+    const next = playable[(last + 1) % playable.length];
+    if (next) showCard(next);
+  };
+  const cancelWild = () => {
+    setSelected(null);
+    if (selectedId) requestAnimationFrame(() => showCard(selectedId));
+  };
   const draw = actions.find((action) => action.type === 'draw');
   const pass = actions.find((action) => action.type === 'pass');
   const play = (card: UnoCard) => {
@@ -107,8 +145,18 @@ export function Hand({
     });
   };
   return (
-    <section className="uno-hand-section" aria-label="我的手牌">
-      <div className="uno-hand-heading">
+    <section
+      className="uno-hand-section"
+      aria-label="我的手牌"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && selectedCard) {
+          event.stopPropagation();
+          event.preventDefault();
+          cancelWild();
+        }
+      }}
+    >
+      <div className="uno-hand-heading" inert={!!selectedCard}>
         <div className="uno-hand-title">
           <h2>
             手牌 <span>{self.hand.length} 张</span>
@@ -132,6 +180,30 @@ export function Hand({
               <path d="M5 4v16m-3-3 3 3 3-3M12 5h9M12 12h6M12 19h3" />
             </svg>
           </button>
+          {legalIds.size > 0 && (
+            <button
+              type="button"
+              className="uno-icon-button uno-locate-card"
+              aria-label={`定位可出牌，共 ${legalIds.size} 张`}
+              title="逐张定位可出牌"
+              disabled={locked}
+              onClick={locatePlayable}
+            >
+              <svg
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              >
+                <rect x="3" y="3" width="12" height="18" rx="2" />
+                <path d="m6 12 2 2 4-5m6-1 4 4-4 4" />
+              </svg>
+            </button>
+          )}
         </div>
         <div className="uno-hand-actions">
           {draw && (
@@ -158,7 +230,8 @@ export function Hand({
       </div>
       <div
         className="uno-hand-scroll"
-        ref={attachScroll}
+        inert={!!selectedCard}
+        ref={scroll}
         tabIndex={0}
         aria-label="横向浏览全部手牌"
       >
@@ -179,6 +252,7 @@ export function Hand({
                 onPointerMove={move}
                 onPointerUp={up}
                 onPointerCancel={cancel}
+                onLostPointerCapture={cancel}
                 onClick={() => {
                   if (canClick()) play(card);
                 }}
@@ -189,6 +263,24 @@ export function Hand({
                   ) {
                     event.preventDefault();
                     shift(card.id, event.key === 'ArrowLeft' ? -1 : 1);
+                  } else if (
+                    !event.altKey &&
+                    !event.ctrlKey &&
+                    !event.metaKey &&
+                    ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(
+                      event.key,
+                    )
+                  ) {
+                    event.preventDefault();
+                    const delta = event.key === 'ArrowLeft' ? -1 : 1;
+                    const index =
+                      event.key === 'Home'
+                        ? 0
+                        : event.key === 'End'
+                          ? ids.length - 1
+                          : ids.indexOf(card.id) + delta;
+                    const target = ids[index];
+                    if (target) showCard(target);
                   }
                 }}
                 aria-label={`${cardName(card)}${card.id === self.drawnCardId ? '，刚摸到' : ''}${legalIds.has(card.id) ? '，可出牌' : ''}`}
@@ -209,12 +301,13 @@ export function Hand({
       {selectedCard && (
         <div
           className="uno-wild-selection"
+          ref={choice}
           role="group"
           aria-label="万能牌颜色选择"
         >
           <div className="uno-wild-heading">
             <strong>{cardName(selectedCard)}，选择颜色</strong>
-            <button type="button" onClick={() => setSelected(null)}>
+            <button type="button" onClick={cancelWild}>
               取消
             </button>
           </div>

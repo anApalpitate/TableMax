@@ -86,7 +86,7 @@
   cursor: pointer;
   box-shadow: 0 2px 0 #735c3920;
 }
-.uno-screen button:hover:not(:disabled),
+.uno-screen button:where(:not(.uno-color-choice)):hover:not(:disabled),
 .uno-panel button:hover:not(:disabled) {
   background-color: #fffef8;
   border-color: #537251;

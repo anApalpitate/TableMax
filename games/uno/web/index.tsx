@@ -30,6 +30,7 @@ import { SavedEffect } from '../ui/SavedEffects';
 import { UnoSetupSettings } from '../ui/SetupSettings';
 import '../ui/style.css';
 import '../ui/layout.css';
+import '../ui/tabletop.css';
 
 function CatchUnoControl({
   timing,

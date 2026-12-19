@@ -984,6 +984,65 @@ async function layout(page, width, height, scenario, names) {
   if (scenario.startsWith('dense')) {
     const count = await page.locator('.uno-hand-card').count();
     assert(count >= 28);
+    const locator = page.getByRole('button', { name: /^定位可出牌/ });
+    await locator.click({ timeout: 2000 });
+    const focused = page.locator('.uno-hand-card--legal:focus');
+    assert.equal(await focused.count(), 1);
+    const start = await focused.getAttribute('data-card-id');
+    await locator.click();
+    assert.notEqual(await focused.getAttribute('data-card-id'), start);
+    await focused.press('End');
+    assert(
+      await page
+        .locator('.uno-hand-card:last-child')
+        .evaluate((node) => node === document.activeElement),
+    );
+    await focused.press('Home');
+    assert.equal(await focused.getAttribute('data-card-id'), start);
+    assert.deepEqual(
+      await page.evaluate(() => window.commands),
+      [],
+      'Hand navigation never plays a card',
+    );
+    if (width === 390 && names === 'chinese') {
+      const hand = page.locator('.uno-hand-scroll');
+      const target = page.locator('.uno-hand-card').first();
+      const bounds = await target.boundingBox();
+      const x = bounds.x + 17,
+        y = bounds.y + bounds.height / 2;
+      const order = () =>
+        hand
+          .locator('[data-card-id]')
+          .evaluateAll((nodes) => nodes.map((node) => node.dataset.cardId));
+      const before = await order();
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + 130, y, { steps: 4 });
+      await page.mouse.up();
+      assert.deepEqual(
+        await order(),
+        before,
+        'A short swipe cannot change order',
+      );
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.locator('.uno-hand-card--dragging').waitFor();
+      await page.mouse.move(x + 135, y, { steps: 5 });
+      await page.mouse.up();
+      const moved = await order();
+      assert.notDeepEqual(
+        moved,
+        before,
+        'A deliberate hold may reorder the hand',
+      );
+      assert.deepEqual([...moved].sort(), [...before].sort());
+      assert.deepEqual(
+        await page.evaluate(() => window.commands),
+        [],
+        'Moving a card never plays it',
+      );
+      await ready(page, { scenario, names, role: 'player' });
+    }
     const first = page.locator('.uno-hand-card').first(),
       firstId = await first.getAttribute('data-card-id');
     await first.scrollIntoViewIfNeeded();
@@ -1004,6 +1063,34 @@ async function layout(page, width, height, scenario, names) {
         .evaluate((node) => node.scrollLeft > 0),
       'Dense hand reaches the last card by horizontal scroll',
     );
+  }
+  if (scenario === 'normal' && width === 390 && height === 844) {
+    await ready(page, { scenario: 'draft', role: 'player' });
+    const wild = page.locator('[data-card-id="wild-1"]');
+    await wild.click();
+    await page.locator('.uno-wild-selection').waitFor();
+    assert(
+      await page
+        .locator('.uno-wild-selection')
+        .evaluate((node) => node.contains(document.activeElement)),
+    );
+    const red = page.locator('.uno-color-choice--red');
+    await red.hover();
+    assert(
+      await red.evaluate((button) => {
+        const [r, g, b] = getComputedStyle(button)
+          .backgroundColor.match(/\d+/g)
+          .map(Number);
+        return r > g * 2 && r > b * 2;
+      }),
+      'Hover keeps a red face on the red colour choice',
+    );
+    await capture(page, 'wild-selection');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('.uno-wild-selection').count(), 0);
+    await page.locator('[data-card-id="wild-1"]:focus').waitFor();
+    assert(await wild.evaluate((node) => document.activeElement === node));
+    assert.deepEqual(await page.evaluate(() => window.commands), []);
   }
   await ready(page, { scenario, names, role: 'player' });
   await capture(
