@@ -142,6 +142,8 @@ node --test tools/maintenance/maintenance.test.mjs
 
 `TemporaryManifest`继续要求当前版本已验收载荷及其实际passed证明；可只读复用已有完整交付证明，无需为方案审阅另建安装器或重跑安装验收。30分钟、活动工程进程、精确路径／链接、嵌套仓库、当前交付保护及共享互斥均沿用原通路；仅删除清单成员与空目录，不递归清空混合根。开始Apply即消耗清单ID，部分失败不自动重试；实际结果仍写入 `artifacts/maintenance/tmp-retirements/<id>.json`。本节描述任务级包装方式，不代表已有通用任务清理命令或新的自动删除白名单。
 
+若拒绝链接的测试留下指向空目录的 junction，可在清单顶层用 `protectedLinks` 逐一登记仓库相对 `path` 与 `target`。两者必须在任务内，目标为该任务根下直接存在的空目录。审计核对真实链接指向，不遍历链接，普通文件清单排除链接及其目标。未登记的链接、目标非空、变化或遗漏都会阻止通过。清理保留链接与空目标。
+
 ## 任务收尾检查
 
 复用只读入口：`node tools/maintenance/audit-efficiency-docs.mjs --delivery=artifacts/maintenance/<任务ID>/task-delivery.json`，仅显式追加`--report=<仓库内路径>`时写报告。该模式独立于文档出入链审计，不同时使用`--changes`、`--baseline`、`--migration`或`--baseline-only`；不启动浏览器、产品或清理，不建立新的测试注册表。根入口8KiB和链接仍由原文档审计模式检查。
