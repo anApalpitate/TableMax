@@ -46,8 +46,8 @@ export async function loadTrustedBlobReuse(directories, { publicKey } = {}) {
     ),
     node: process.versions.node,
     zlib: process.versions.zlib,
-    compression: 'deflate-raw-9',
-    zip: 'utf8-regular-deterministic-v1',
+    compression: { code: 'store', resources: 'deflate-raw-9' },
+    zip: 'utf8-regular-deterministic-v2',
   };
   for (const input of directories) {
     const directory = resolve(input);

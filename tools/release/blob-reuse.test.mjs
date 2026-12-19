@@ -1,13 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
-import { mkdtemp, mkdir, writeFile, readFile, rename } from 'node:fs/promises';
+import {
+  mkdtemp,
+  mkdir,
+  writeFile,
+  readFile,
+  rename,
+  lstat,
+} from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import {
   createBlob,
   createSignedCatalog,
   canonical,
   sha256,
+  zipFiles,
 } from './game-package-format.mjs';
 import { loadTrustedBlobReuse } from './blob-reuse.mjs';
 import { selectRetainedGameRelease } from './game-packages.mjs';
@@ -16,7 +24,11 @@ const keys = generateKeyPairSync('ed25519');
 const publicKey = keys.publicKey.export({ type: 'spki', format: 'pem' });
 const privateKey = keys.privateKey.export({ type: 'pkcs8', format: 'pem' });
 async function fixture() {
-  const directory = await mkdtemp(resolve('tmp/efficiency-build-'));
+  const root = process.env.TABLEMAX_PACKAGE_TASK_ROOT ?? 'tmp';
+  assert.match(root, /^tmp(?:\/[a-z0-9][a-z0-9-]{0,95})?$/);
+  const stat = await lstat(root);
+  assert.ok(stat.isDirectory() && !stat.isSymbolicLink());
+  const directory = await mkdtemp(resolve(root, 'efficiency-build-'));
   const before = join(directory, 'before'),
     after = join(directory, 'after');
   await mkdir(before);
@@ -33,6 +45,13 @@ async function fixture() {
     },
   ];
   const code = await createBlob('code', records, before, 'v1.0.6');
+  // Old releases DEFLATE every code member. A new recipe must preserve their
+  // signed archive bytes verbatim, even though their content IDs stay the same.
+  const oldArchive = zipFiles(records);
+  assert.equal(oldArchive.readUInt16LE(8), 8);
+  code.archiveBytes = oldArchive.length;
+  code.archiveSha256 = sha256(oldArchive);
+  await writeFile(join(before, code.assetName), oldArchive);
   const resource = await createBlob(
     'resources',
     resourceRecords,
@@ -154,6 +173,62 @@ test('single code change preserves exact trusted resource bytes and recompresses
     [1, 1],
   );
   assert.equal(reuse.evidence[0].archiveSha256, f.resource.archiveSha256);
+});
+
+test('only new code uses STORE and both archive generations verify against the production reader', async () => {
+  const f = await fixture();
+  const reuse = await loadTrustedBlobReuse([f.before], { publicKey });
+  const records = f.records.map(({ path, data }) => ({
+    path,
+    data: Buffer.concat([data, Buffer.from(';')]),
+  }));
+  const code = await createBlob('code', records, f.after, 'v1.0.7', { reuse });
+  const archive = await readFile(join(f.after, code.assetName));
+  assert.deepEqual(archive, zipFiles([...records].reverse(), { store: true }));
+  assert.equal(archive.readUInt16LE(8), 0);
+  assert.equal(archive.length, code.archiveBytes);
+  assert.equal(sha256(archive), code.archiveSha256);
+  const resources = await createBlob(
+    'resources',
+    f.resourceRecords,
+    f.after,
+    'v1.0.7',
+    { reuse },
+  );
+  const original = await readFile(join(f.after, resources.assetName));
+  assert.equal(original.readUInt16LE(8), 8);
+  assert.equal(sha256(original), f.resource.archiveSha256);
+  const { releaseId: previous, ...body } = f.catalog.releases[0];
+  body.releaseTag = 'v1.0.7';
+  body.code = code.id;
+  const release = { releaseId: sha256(canonical(body)), ...body };
+  assert.notEqual(release.releaseId, previous);
+  const next = {
+    schemaVersion: 1,
+    blobs: [code, resources],
+    releases: [release],
+  };
+  await writeFile(
+    join(f.after, 'TableMax-game-catalog-v1.0.7.json'),
+    JSON.stringify(createSignedCatalog(next, privateKey)),
+    { flag: 'wx' },
+  );
+  const verified = await loadTrustedBlobReuse([f.before, f.after], {
+    publicKey,
+  });
+  assert.deepEqual(verified.histories[1].catalog, next);
+  // Even a matching signed ZIP digest must not conceal a damaged stored member.
+  archive[30 + archive.readUInt16LE(26)] ^= 1;
+  code.archiveSha256 = sha256(archive);
+  await writeFile(join(f.after, code.assetName), archive);
+  await writeFile(
+    join(f.after, 'TableMax-game-catalog-v1.0.7.json'),
+    JSON.stringify(createSignedCatalog(next, privateKey)),
+  );
+  await assert.rejects(
+    loadTrustedBlobReuse([f.after], { publicKey }),
+    /invalid-zip-content/,
+  );
 });
 
 test('untrusted directory signature and archive corruption fail closed', async () => {

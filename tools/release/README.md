@@ -4,7 +4,7 @@
 
 本页维护打包、签名和推广的精确操作参数；当前已验交付及线上边界统一见[验收](../../docs/reference/acceptance.md#当前源码与本地交付)，产品发布规则见[Release流程](../../docs/reference/release.md)。
 
-完整 installer 使用 `lzma2/ultra64` 固实压缩。新配方对载荷通配项按扩展名、文件名排序，设置 `LZMANumFastBytes=128`，单列的安装清单仍放最后。保留载荷原始字节与各项摘要，最终 EXE 仍执行 50,000,000 字节门禁。重封和旧版证明必须匹配各自冻结配方。
+完整 installer 使用 `lzma2/ultra64` 固实压缩。载荷通配项按扩展名、文件名排序，设置 `LZMANumFastBytes=192`，单列的安装清单仍放最后。新内容 ID 的游戏代码 ZIP 使用 STORE，让安装器跨游戏压缩相同代码。资源 ZIP 保持 DEFLATE 9，已有 ID 继续逐字节复用可信归档。记录内部归档、实际提取和首次启动占用的变化。最终 EXE 仍执行 50,000,000 字节门禁。重封和旧版证明必须匹配各自冻结配方。
 
 任务封包设置 `TABLEMAX_PACKAGE_TASK_ROOT=tmp/<安全任务名>`，将安装器临时展开与编译文件集中在该任务目录；安全任务名仅含小写字母、数字和连字符，目录不得为链接。未设置时保留旧工具默认路径。此变量不改变正式 EXE、冻结载荷与清单的交付位置。
 
@@ -80,7 +80,7 @@ node tools/release/installation-promote.mjs "--candidate=<封包输出candidateP
 | [game-packages.mjs](game-packages.mjs)                                                            | 内部模块组装；直接独立导出拒绝执行                                                                                                                                                                                                       |
 | [game-package-format.mjs](game-package-format.mjs)                                                | 签名目录与包格式纯辅助                                                                                                                                                                                                                   |
 | [blob-reuse.mjs](blob-reuse.mjs)                                                                  | 生产信任与ZIP验证器驱动的逐blob复用                                                                                                                                                                                                      |
-| [blob-reuse.test.mjs](blob-reuse.test.mjs)                                                        | `node --test tools/release/blob-reuse.test.mjs`；签名、目录、成员及历史字节反例                                                                                                                                                          |
+| [blob-reuse.test.mjs](blob-reuse.test.mjs)                                                        | 通过 tooling 计划运行。验证签名、目录、成员、旧归档复用及新代码 STORE 归档的完整性                                                                                                                                                       |
 | [game-release-assets.mjs](game-release-assets.mjs)                                                | 内部目录精确成员／哈希核验，兼容原历史资产                                                                                                                                                                                               |
 | [catalog-history.mjs](catalog-history.mjs)                                                        | 内部签名历史合并及旧协议目录兼容                                                                                                                                                                                                         |
 | [catalog-history.test.mjs](catalog-history.test.mjs)                                              | `node --import tsx --test tools/release/catalog-history.test.mjs`                                                                                                                                                                        |

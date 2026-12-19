@@ -50,7 +50,8 @@ const crc32 = (bytes) => {
   return (crc ^ 0xffffffff) >>> 0;
 };
 /** Deterministic ZIP, UTF-8 names, regular files only, no metadata or directories. */
-export function zipFiles(records) {
+export function zipFiles(records, { store = false } = {}) {
+  const method = store ? 0 : 8;
   const local = [],
     central = [];
   let offset = 0;
@@ -66,13 +67,13 @@ export function zipFiles(records) {
     )
       throw new Error('Unsafe ZIP member');
     const name = Buffer.from(path),
-      compressed = deflateRawSync(data, { level: 9 }),
+      compressed = store ? data : deflateRawSync(data, { level: 9 }),
       crc = crc32(data);
     const header = Buffer.alloc(30);
     header.writeUInt32LE(0x04034b50);
     header.writeUInt16LE(20, 4);
     header.writeUInt16LE(0x800, 6);
-    header.writeUInt16LE(8, 8);
+    header.writeUInt16LE(method, 8);
     header.writeUInt16LE(33, 12);
     header.writeUInt32LE(crc, 14);
     header.writeUInt32LE(compressed.length, 18);
@@ -84,7 +85,7 @@ export function zipFiles(records) {
     index.writeUInt16LE(20, 4);
     index.writeUInt16LE(20, 6);
     index.writeUInt16LE(0x800, 8);
-    index.writeUInt16LE(8, 10);
+    index.writeUInt16LE(method, 10);
     index.writeUInt16LE(33, 14);
     index.writeUInt32LE(crc, 16);
     index.writeUInt32LE(compressed.length, 20);
@@ -121,7 +122,9 @@ export async function createBlob(
   const reused = await reuse?.materialize(kind, files, id, out);
   if (reused) return reused;
   const compressionStarted = performance.now();
-  const archive = zipFiles(records),
+  // Keep new code visible to the installer's solid dictionary across games.
+  // Trusted prior archives have already returned above, byte-for-byte.
+  const archive = zipFiles(records, { store: kind === 'code' }),
     assetName = `TableMax-${kind}-${id}.zip`;
   await writeFile(join(out, assetName), archive);
   if (reuse) {

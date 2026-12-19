@@ -164,6 +164,7 @@ const verificationScopes = {
     'game:pokemon-encounters',
   ],
   'tools/shared/application-version.test.mjs': ['tooling'],
+  'tools/release/blob-reuse.test.mjs': ['tooling'],
   'tools/release/installer-retention.test.mjs': ['tooling'],
   'tools/release/published-release-replacement.test.mjs': ['tooling'],
   'tools/dev/session.test.mjs': ['tooling'],

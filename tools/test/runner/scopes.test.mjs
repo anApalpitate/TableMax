@@ -64,6 +64,7 @@ test('source auction, restart and package baselines only run in their declared s
     ['tools/analysis/package-upgrade/capacity-report.mjs', ['tooling']],
     ['tools/analysis/package-upgrade/source-capacity.mjs', ['tooling']],
     ['tools/analysis/package-upgrade/capacity-report.test.mjs', ['tooling']],
+    ['tools/release/blob-reuse.test.mjs', ['tooling']],
   ]) {
     const selected = plan(item(script));
     assert.doesNotThrow(() => validateBatchScope(selected, required.join(',')));

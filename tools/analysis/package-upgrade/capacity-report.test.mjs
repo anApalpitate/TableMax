@@ -75,6 +75,26 @@ test('partition compressed file bytes and ZIP overhead without relying on manife
     );
 });
 
+test('account stored members exactly and reject method and size mismatches', () => {
+  const zip = zipFiles(sample, { store: true });
+  const measured = accountZip(zip, manifest);
+  assert.equal(measured.compressed, measured.raw);
+  assert.deepEqual(
+    measured.files.map((f) => f.method),
+    [0, 0],
+  );
+  const central = zip.readUInt32LE(zip.length - 6);
+  const bad = Buffer.from(zip);
+  bad.writeUInt16LE(8, 8);
+  assert.throws(() => accountZip(bad, manifest), /ZIP method mismatch/);
+  const wrong = Buffer.from(zip);
+  wrong.writeUInt32LE(1, central + 20);
+  assert.throws(() => accountZip(wrong, manifest), /Stored ZIP member size/);
+  const unknown = Buffer.from(zip);
+  unknown.writeUInt16LE(99, central + 10);
+  assert.throws(() => accountZip(unknown, manifest), /Unsupported ZIP method/);
+});
+
 test('account for Windows archive separators and reject incorrect member names, counts or sizes', () => {
   const zip = zipFiles(sample);
   for (const { path } of sample) {

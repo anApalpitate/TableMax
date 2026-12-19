@@ -26,7 +26,7 @@ const relativePath = (path) =>
   relative(workspaceRoot, path).replaceAll('\\', '/');
 
 // Only for already verified, fixed-layout ZIPs emitted by the two TableMax
-// writers. Read central-directory lengths to attribute Deflate bytes. No extraction.
+// writers. Attribute member lengths inside ZIPs, before solid compression.
 export function accountZip(bytes, members) {
   const end = bytes.length - 22;
   assert.ok(
@@ -45,7 +45,14 @@ export function accountZip(bytes, members) {
   const files = [];
   while (cursor < end) {
     assert.equal(bytes.readUInt32LE(cursor), 0x02014b50);
-    assert.equal(bytes.readUInt16LE(cursor + 10), 8, 'Expected Deflate');
+    const method = bytes.readUInt16LE(cursor + 10);
+    assert.ok(method === 0 || method === 8, 'Unsupported ZIP method');
+    const local = bytes.readUInt32LE(cursor + 42);
+    assert.ok(
+      local + 30 <= start && bytes.readUInt32LE(local) === 0x04034b50,
+      'Invalid ZIP local header',
+    );
+    assert.equal(bytes.readUInt16LE(local + 8), method, 'ZIP method mismatch');
     const nameEnd = cursor + 46 + bytes.readUInt16LE(cursor + 28);
     const path = bytes
       .toString('utf8', cursor + 46, nameEnd)
@@ -55,7 +62,9 @@ export function accountZip(bytes, members) {
     pending.delete(path);
     const compressed = bytes.readUInt32LE(cursor + 20);
     assert.equal(bytes.readUInt32LE(cursor + 24), member.bytes, path);
-    files.push({ ...member, compressed });
+    if (method === 0)
+      assert.equal(compressed, member.bytes, 'Stored ZIP member size');
+    files.push({ ...member, method, compressed });
     cursor =
       nameEnd +
       bytes.readUInt16LE(cursor + 30) +
@@ -247,7 +256,11 @@ export async function measureCapacity(candidatePath, proofPath) {
     ? (await readTrusted(script.path))
         .toString('utf8')
         .split(/\r?\n/)
-        .filter((line) => /^(Compression|SolidCompression)=/.test(line))
+        .filter((line) =>
+          /^(Compression|SolidCompression|LZMANumFastBytes|LZMADictionarySize)=/.test(
+            line,
+          ),
+        )
     : null;
   return {
     schemaVersion: 1,
@@ -255,7 +268,7 @@ export async function measureCapacity(candidatePath, proofPath) {
     snapshot: pointer.snapshot,
     runtime: manifest.runtime,
     basis:
-      'Rechecked archived installer, ZIPs, signed releases and preserved runtime. Installed footprint from the sealed historical proof. No new installation. Deflate member lengths do not allocate solid EXE costs.',
+      'Rechecked archived installer, ZIPs, signed releases and preserved runtime. Installed footprint from the sealed historical proof. No new installation. ZIP member lengths (method 0 STORE, 8 DEFLATE) do not allocate solid EXE costs.',
     inputs: [
       record(candidate),
       record(proof),
