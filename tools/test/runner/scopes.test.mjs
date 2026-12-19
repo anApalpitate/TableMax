@@ -33,6 +33,7 @@ test('source auction, restart and package baselines only run in their declared s
       ['game:modern-art', 'shared'],
     ],
     ['tools/test/games/ra/verify-bidding.mjs', ['game:ra', 'shared']],
+    ['tools/test/games/avalon/verify-council.mjs', ['game:avalon', 'shared']],
     [
       'tools/test/games/modern-art/verify-auction-sequence.mjs',
       ['game:modern-art', 'shared'],

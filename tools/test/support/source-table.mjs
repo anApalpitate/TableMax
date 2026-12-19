@@ -12,6 +12,7 @@ import { safeHttpPort } from '../fixtures/safe-http-port.ts';
 import { createService } from '../../../apps/server/src/service.ts';
 import { readCurrentSave } from '../../../apps/server/src/save-audit.ts';
 import { RandomSource } from '../../../packages/platform-core/src/random.ts';
+import { AVATAR_PRESETS } from '../../../packages/protocol/src/avatars.ts';
 import {
   assertRotation,
   assertViewport,
@@ -302,11 +303,17 @@ export async function withTable(env, { game, scene, seed, names }, run) {
     const origin = 'http://127.0.0.1:' + port;
     (report.loopbackPorts ??= []).push({ scene, port });
     const tokens = [];
+    // The historical captures started at avatar-20. Continue from the first
+    // preset once we reach the end instead of inventing IDs for larger tables.
+    const firstAvatar = AVATAR_PRESETS.findIndex(
+      ({ id }) => id === 'avatar-20',
+    );
+    assert.ok(firstAvatar >= 0 && names.length <= AVATAR_PRESETS.length);
     for (const [index, name] of names.entries()) {
       const { token } = await room.join(
         name,
         undefined,
-        'avatar-' + (20 + index),
+        AVATAR_PRESETS[(firstAvatar + index) % AVATAR_PRESETS.length].id,
       );
       tokens.push(token);
       await send(token, { type: 'ready', ready: true });
