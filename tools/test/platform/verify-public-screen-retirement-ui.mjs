@@ -744,17 +744,30 @@ ${frameSmoke ? `const selectedGame=new URLSearchParams(location.search).get('fra
                 height: bounds.height,
               },
               tiles: measure('.rk-tile'),
+              tileIds: [...workspace.querySelectorAll('.rk-tile')].map(
+                (tile) => tile.dataset.tileId,
+              ),
               groups: measure('.rk-meld'),
               rows: measure('.rk-meld-tiles'),
             };
           });
-          assert.equal(
-            evidence.density.tiles.length,
-            60,
-            'Legal fixture has 60 public tiles',
+          // The final legal turn can place several tiles and cross 60.
+          const projection = await page.evaluate(() =>
+            window.fixtureSession.view.gameView.table.map((group) =>
+              group.tiles.map((tile) => tile.tileId),
+            ),
           );
-          const projectedGroups = await page.evaluate(
-            () => window.fixtureSession.view.gameView.table.length,
+          const projectedGroups = projection.length;
+          const projectedTiles = projection.flat();
+          assert(
+            projectedTiles.length >= 60,
+            'Dense fixture requires at least 60 public tiles',
+          );
+          assert.equal(new Set(projectedTiles).size, projectedTiles.length);
+          assert.deepEqual(
+            evidence.density.tileIds,
+            projectedTiles,
+            'Public rows reproduce every projected tile in order exactly once',
           );
           assert(projectedGroups >= 15, 'Legal fixture remains a dense table');
           assert.equal(
@@ -764,7 +777,7 @@ ${frameSmoke ? `const selectedGame=new URLSearchParams(location.search).get('fra
           );
           assert(
             evidence.density.tiles.every((item) => item.inside),
-            'All 60 tiles fit public workspace',
+            'All projected tiles fit public workspace',
           );
           assert(
             evidence.density.groups.every((item) => item.inside),

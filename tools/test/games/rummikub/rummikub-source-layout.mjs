@@ -188,6 +188,7 @@ try {
   for (const [width, height] of [
     [390, 844],
     [1280, 720],
+    [712, 336],
   ]) {
     if (failures >= 10) break;
     const id = 'workshop-' + width;
@@ -212,6 +213,79 @@ try {
       );
       const baseline = await draft();
       await screenshot(id + '-initial');
+      if (width === 712) {
+        const compact = await page.evaluate(() => {
+          const box = (selector) =>
+            document.querySelector(selector).getBoundingClientRect();
+          const nav = box('.rk-toolbar'),
+            turn = box('.rk-turn-bar');
+          const rack = box('.rk-rack-section'),
+            tile = box('[data-own-rack] [data-tile-id]');
+          return {
+            separate: nav.right <= turn.left + 1,
+            tileVisible: tile.top >= rack.top && tile.bottom <= rack.bottom + 1,
+            room: box('.rk-table-section').width,
+            controls: [
+              ...document.querySelectorAll(
+                '.rk-toolbar button,.rk-workshop-nav button,.rk-selection-bar button,.rk-submit-actions button',
+              ),
+            ].map((button) => {
+              const r = button.getBoundingClientRect();
+              return (
+                r.width >= 44 &&
+                r.height >= 44 &&
+                r.left >= 0 &&
+                r.right <= innerWidth + 1 &&
+                r.bottom <= innerHeight + 1 &&
+                button.contains(
+                  document.elementFromPoint(
+                    r.x + r.width / 2,
+                    r.y + r.height / 2,
+                  ),
+                )
+              );
+            }),
+          };
+        });
+        assert(
+          compact.separate &&
+            compact.tileVisible &&
+            compact.room >= 300 &&
+            compact.controls.every(Boolean),
+          JSON.stringify(compact),
+        );
+      }
+      if (width === 390) {
+        const run = page.locator('[data-group-id="saved-1"] .rk-meld-tiles');
+        const next = page.getByRole('button', {
+          name: '第 2 组后一段',
+          exact: true,
+        });
+        await next.click();
+        assert(await run.evaluate((element) => element.scrollLeft > 0));
+        await screenshot(id + '-browse');
+        await page
+          .getByRole('button', { name: '第 2 组前一段', exact: true })
+          .click();
+        assert.equal(await run.evaluate((element) => element.scrollLeft), 0);
+        assert.deepEqual(await draft(), baseline);
+      }
+      await page
+        .getByRole('button', { name: '第 1 组操作', exact: true })
+        .click();
+      await page
+        .getByRole('dialog')
+        .getByRole('button', { name: '选中整组', exact: true })
+        .click({ timeout: 2500 });
+      assert.deepEqual(
+        await page
+          .locator('[data-group-id="saved-0"] [aria-pressed=true]')
+          .evaluateAll((nodes) => nodes.map((node) => node.dataset.tileId)),
+        baseline.groups[0].tiles,
+        'Full group preserves tile order',
+      );
+      assert.deepEqual(await draft(), baseline);
+      await page.getByRole('button', { name: '取消选牌', exact: true }).click();
       const reachability = [];
       for (const selector of [
         '[data-own-rack] button[data-tile-id]',
@@ -257,6 +331,29 @@ try {
       await select('blue-04-a');
       await page.getByRole('button', { name: '建立新组', exact: true }).click();
       assert(await page.locator('[data-submit-turn]').isDisabled());
+      const partial = await draft();
+      const jump = page.getByRole('button', {
+        name: '定位第 3 组',
+        exact: true,
+      });
+      await jump.click();
+      const incomplete = page.locator('[data-group-legal=false]');
+      assert.equal(await incomplete.count(), 1);
+      assert(
+        await incomplete.evaluate(
+          (node) =>
+            node === document.activeElement &&
+            node.getBoundingClientRect().top >= 0 &&
+            node.getBoundingClientRect().top < window.innerHeight,
+        ),
+      );
+      assert.deepEqual(
+        await draft(),
+        partial,
+        'Navigation cannot change a draft',
+      );
+      assert.deepEqual(await page.evaluate(() => window.commands), []);
+      await screenshot(id + '-locate');
       await page.getByRole('button', { name: '撤销', exact: true }).click();
       assert.deepEqual(await draft(), baseline);
       await select('blue-04-a');

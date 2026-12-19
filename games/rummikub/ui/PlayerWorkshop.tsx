@@ -164,6 +164,7 @@ export function PlayerWorkshop({
     text: string;
     points: number;
     placed: number;
+    incomplete?: number;
   } => {
     const candidate = tableFor(draft, context);
     if (!candidate)
@@ -172,6 +173,11 @@ export function PlayerWorkshop({
         text: '请先指定百搭的颜色和数字',
         points: 0,
         placed: 0,
+        incomplete: draft.groups.findIndex((group) =>
+          group.tiles.some(
+            (id) => context.tiles[id]?.joker && !draft.bindings[id],
+          ),
+        ),
       };
     if (draft.tray.length)
       return {
@@ -187,8 +193,15 @@ export function PlayerWorkshop({
         meld.kind,
       ),
     );
-    if (canonical.some((meld) => meld === null))
-      return { action: null, text: '还有牌组未整理完成', points: 0, placed: 0 };
+    const incomplete = canonical.indexOf(null);
+    if (incomplete >= 0)
+      return {
+        action: null,
+        text: '牌组尚未完成',
+        points: 0,
+        placed: 0,
+        incomplete,
+      };
     try {
       const turnContext = {
         rack: [...context.originalRack],
@@ -222,6 +235,17 @@ export function PlayerWorkshop({
       };
     }
   }, [draft, context, game]);
+  const incomplete = preview.incomplete;
+  const jumpToGroup = (index: number) => {
+    const group =
+      tableSection.current?.querySelectorAll<HTMLElement>('[data-group-id]')[
+        index
+      ];
+    if (!group) return;
+    setSection('table');
+    group.focus({ preventScroll: true });
+    group.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  };
 
   const preserveScroll = () => {
     const viewport = workspace.current;
@@ -423,6 +447,9 @@ export function PlayerWorkshop({
             draft={draft}
             context={context}
             selected={selected}
+            chooseGroup={(ids) =>
+              setSelected([...new Set([...selected, ...ids])])
+            }
             choose={(id) =>
               setSelected(
                 selected.includes(id)
@@ -484,13 +511,24 @@ export function PlayerWorkshop({
         </section>
       </div>
       <div className="rk-action-dock">
-        <p
-          className={preview.action ? 'rk-valid-preview' : ''}
-          role="status"
-          data-turn-preview
-        >
-          {locked ? '当前暂不能提交，草稿已保留' : preview.text}
-        </p>
+        <div className="rk-turn-review">
+          <p
+            className={preview.action ? 'rk-valid-preview' : ''}
+            role="status"
+            data-turn-preview
+          >
+            {locked ? '当前暂不能提交，草稿已保留' : preview.text}
+          </p>
+          {!locked && incomplete !== undefined && incomplete >= 0 && (
+            <button
+              type="button"
+              className="rk-locate"
+              onClick={() => jumpToGroup(incomplete)}
+            >
+              定位第 {incomplete + 1} 组
+            </button>
+          )}
+        </div>
         <div className="rk-submit-actions">
           <button
             type="button"

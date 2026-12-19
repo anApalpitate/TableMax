@@ -30,3 +30,52 @@
   --rk-work-width: 1440px;
   --rk-work-height: 900px;
 }
+/* 650–959px landscape is a compact computer surface: its two columns
+   already activate in style.css. A portrait width cap would clip the rack. */
+@media (min-width: 650px) and (max-height: 600px) and (orientation: landscape) {
+  .rk-screen[data-rk-layout='P'] {
+    --rk-work-width: 960px;
+  }
+}
+@media (min-width: 650px) and (max-height: 460px) and (orientation: landscape) {
+  .rk-screen--player[data-phase='playing'] {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 4px;
+    padding-block: max(3px, var(--rk-safe-top), var(--rk-safe-bottom));
+  }
+  .rk-screen--player[data-phase='playing'] > .rk-latest {
+    height: auto;
+    min-height: 0;
+    margin: 0;
+    padding: 3px 8px;
+  }
+  .rk-screen--player[data-phase='playing'] .rk-workshop {
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 46%);
+    gap: 4px 8px;
+  }
+  .rk-screen--player[data-phase='playing']
+    .rk-workspace-scroll
+    > .rk-table-section {
+    grid-row: 2;
+  }
+  .rk-screen--player[data-phase='playing'] .rk-action-dock {
+    grid-column: 1/-1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 46%);
+    align-items: center;
+    gap: 6px;
+    padding: 3px 6px;
+  }
+  .rk-screen--player[data-phase='playing'] .rk-turn-review {
+    margin-bottom: 0;
+  }
+  .rk-screen--player[data-phase='playing'] .rk-rack-heading {
+    margin-bottom: 4px;
+  }
+  .rk-screen--player[data-phase='playing']
+    .rk-workspace-scroll
+    > .rk-rack-section {
+    padding: 3px 6px;
+    border-bottom-width: 3px;
+  }
+}

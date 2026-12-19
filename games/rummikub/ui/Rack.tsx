@@ -55,6 +55,7 @@ export function Rack({
   } | null>(null);
   const rack = useRef<HTMLDivElement>(null);
   const gesture = useRef<{
+    pointer: number;
     id: string;
     before: string | null;
     x: number;
@@ -122,7 +123,7 @@ export function Rack({
     frame.current = requestAnimationFrame(tick);
   };
   const down = (event: PointerEvent<HTMLButtonElement>, id: string) => {
-    if (!arranging || event.button !== 0) return;
+    if (!arranging || event.button !== 0 || !event.isPrimary) return;
     event.preventDefault();
     cancel();
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -133,6 +134,7 @@ export function Rack({
     )
       viewport = viewport.parentElement;
     gesture.current = {
+      pointer: event.pointerId,
       id,
       before: id,
       x: event.clientX,
@@ -144,16 +146,17 @@ export function Rack({
   };
   const move = (event: PointerEvent<HTMLButtonElement>) => {
     const pending = gesture.current;
-    if (!pending) return;
+    if (!pending || pending.pointer !== event.pointerId) return;
     event.preventDefault();
     pending.x = event.clientX;
     pending.y = event.clientY;
     pending.before = insertion(pending.x, pending.y, pending.id);
     setDrag({ id: pending.id, before: pending.before });
   };
-  const up = () => {
+  const up = (event: PointerEvent<HTMLButtonElement>) => {
     const pending = gesture.current;
-    if (pending) {
+    if (!pending || pending.pointer !== event.pointerId) return;
+    if (rack.current?.contains(event.currentTarget)) {
       setOrder(moveRackTile(current, pending.id, pending.before));
     }
     cancel();
@@ -198,6 +201,16 @@ export function Rack({
         ref={rack}
         data-own-rack
         data-rack-arranging={arranging}
+        data-drop-end={drag?.before === null || undefined}
+        onLostPointerCapture={(event) => {
+          if (gesture.current?.pointer === event.pointerId) cancel();
+        }}
+        onKeyDown={(event) => {
+          if (arranging && event.key === 'Escape') {
+            cancel();
+            setArranging(false);
+          }
+        }}
       >
         {ids.map((id) => (
           <NumberTile
@@ -215,7 +228,9 @@ export function Rack({
               onPointerDown: (event) => down(event, id),
               onPointerMove: move,
               onPointerUp: up,
-              onPointerCancel: cancel,
+              onPointerCancel: (event) => {
+                if (gesture.current?.pointer === event.pointerId) cancel();
+              },
               onKeyDown: (event) => {
                 if (
                   !event.altKey ||

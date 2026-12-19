@@ -1,0 +1,403 @@
+/* The same ivory, brass edge and baize from the host view to a private rack. */
+.rk-screen[data-rk-layout] {
+  --rk-ink: #142e32;
+  --rk-green: #075d57;
+  --rk-edge: #c8ad80;
+  --rk-walnut:
+    repeating-linear-gradient(2deg, #ffde980e 0 2px, transparent 3px 10px),
+    linear-gradient(115deg, #aa6737, #e6ad67 42%, #bf8046 75%, #9a5733);
+  --rk-cloth:
+    radial-gradient(ellipse at 40% 10%, #3ca487b0, transparent 67%),
+    repeating-linear-gradient(115deg, #84bf9710 0 1px, transparent 1px 3px),
+    linear-gradient(155deg, #167e69, #0b5550);
+  background:
+    linear-gradient(120deg, #fffaeecd, #f6eddb59 72%),
+    repeating-linear-gradient(30deg, #af754f0a 0 1px, transparent 2px 4px),
+    #e8d4b3;
+}
+.rk-screen .rk-turn-bar {
+  color: #fff6de;
+  border-color: #074f48;
+  background: linear-gradient(110deg, #095650, #157262 76%, #0a4c47);
+  box-shadow:
+    inset 0 1px 0 #ffffff38,
+    0 2px 0 #05372e;
+}
+.rk-turn-bar .rk-pool-count {
+  color: #fff3d4;
+  font-weight: 650;
+}
+.rk-turn-bar .rk-notice {
+  color: #753817;
+  background: #fff2cf;
+}
+.rk-turn-bar .rk-turn-identity img {
+  border-radius: 50%;
+  background: #fff7da;
+  outline: 2px solid #c69a56;
+}
+.rk-screen .rk-turn-bar button {
+  color: #16433c;
+  font-weight: 600;
+}
+.rk-screen .rk-brand {
+  color: #15534c;
+  font-weight: 850;
+  letter-spacing: 0.045em;
+}
+.rk-brand::after {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin: 0 3px 4px 7px;
+  transform: rotate(45deg);
+  background: #c54b30;
+  box-shadow: 0 2px #7d2513;
+}
+.rk-screen .rk-game-counter {
+  color: #795839;
+  font-variant-numeric: tabular-nums;
+}
+.rk-screen .rk-seat {
+  background: linear-gradient(130deg, #fffefb, #f7eed9);
+  border: 1px solid #c8ad80;
+  box-shadow: 0 2px 0 #c3a577;
+}
+.rk-seat .rk-seat-number {
+  color: #faf7dd;
+  background: #25514c;
+}
+.rk-screen .rk-seat--current {
+  background: linear-gradient(115deg, #ffeda8, #fff9e2);
+  border-color: #ad6a18;
+  box-shadow:
+    inset 0 0 0 2px #ffcf59,
+    0 3px 0 #ac6825;
+}
+.rk-screen .rk-seat--current .rk-seat-number {
+  background: #904d12;
+  color: white;
+}
+.rk-seat-score {
+  font-size: 18px;
+  color: #19453e;
+  font-variant-numeric: tabular-nums;
+}
+.rk-screen .rk-section-heading h2 {
+  letter-spacing: 0.02em;
+}
+.rk-screen .rk-table {
+  background:
+    var(--rk-cloth) padding-box,
+    var(--rk-walnut) border-box;
+  border-color: transparent;
+  box-shadow:
+    inset 0 3px 7px #031d2266,
+    inset 0 0 0 2px #edc583,
+    0 2px 0 #7d4628;
+}
+.rk-screen.rk-screen--host .rk-table--public {
+  border-width: 9px;
+  gap: 7px;
+}
+.rk-screen--host .rk-saved-workspace .rk-table-section {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+.rk-screen--host .rk-saved-workspace .rk-table--public {
+  flex: 1 0 auto;
+}
+.rk-screen .rk-empty-table {
+  align-content: center;
+  color: #e4f2d4;
+  background: radial-gradient(ellipse closest-side, #002e292b, transparent);
+  border-radius: 12px;
+  outline: 1px dashed #fff2bf59;
+  outline-offset: -4px;
+}
+.rk-inlay {
+  width: min(78%, 380px);
+  max-height: 112px;
+  color: #efd499;
+  filter: drop-shadow(0 1px 1px #093c39);
+}
+.rk-screen[data-rk-layout='P'] .rk-inlay {
+  max-height: 60px;
+}
+.rk-screen .rk-empty-table p {
+  margin: 4px 0;
+  letter-spacing: 0.14em;
+}
+.rk-screen .rk-meld {
+  border-color: #c2d1a890;
+  background: linear-gradient(156deg, #f1fae7, #dde9d6);
+  box-shadow:
+    0 2px 0 #18473b7a,
+    0 3px 6px #10281c4d;
+}
+.rk-screen .rk-meld-heading h3 > span {
+  background: #245c55;
+  border-color: #19413b;
+  color: white;
+  font-weight: 700;
+}
+.rk-screen .rk-meld--incomplete {
+  border-color: #ad4b16;
+  background: #fff2cd;
+}
+.rk-screen .rk-meld--incomplete .rk-group-state {
+  color: #8b3416;
+  font-weight: 700;
+}
+.rk-screen .rk-meld:focus {
+  outline: 3px solid #ffde78;
+  outline-offset: 1px;
+}
+.rk-screen .rk-meld--readonly {
+  background: #e3ebe1;
+}
+.rk-strip {
+  position: relative;
+  min-width: 0;
+}
+.rk-strip-nav {
+  position: absolute;
+  top: calc(100% + 6px);
+  inset-inline: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  color: #214a40;
+  font-variant-numeric: tabular-nums;
+}
+.rk-screen .rk-strip-nav button {
+  width: 48px;
+  height: 44px;
+  font-size: 26px;
+  line-height: 1;
+  padding: 0;
+  background: #fffcf0;
+  color: #13534b;
+  border: 1px solid #80a594;
+}
+.rk-screen .rk-strip-nav button:disabled {
+  background: #f5f4e9;
+  color: #57635f;
+  opacity: 0.8;
+}
+.rk-screen .rk-meld-drop[data-has-selection='true'] button {
+  border: 1px dashed #247663;
+  color: #145448;
+  font-weight: 650;
+  background: #fbfff5;
+}
+.rk-meld-drop button:first-child:before,
+.rk-meld-drop button:last-child:after {
+  display: inline-block;
+  content: '';
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 0 2px 2px;
+  margin: 0 7px 2px;
+  transform: rotate(45deg);
+}
+.rk-meld-drop button:last-child:after {
+  transform: rotate(225deg);
+}
+.rk-screen .rk-selection-bar > strong:not(:empty) {
+  color: #0d564e;
+}
+.rk-screen .rk-rack-section {
+  background: var(--rk-walnut);
+  border-color: #95582d;
+  box-shadow:
+    inset 0 2px #ffdda0,
+    inset 0 -3px #c88345,
+    0 2px 0 #673a20;
+}
+.rk-screen .rk-rack-heading h2 {
+  color: #301909;
+  text-shadow: 0 1px 1px #ffda97;
+}
+.rk-screen .rk-rack[data-own-rack] {
+  border-radius: 9px;
+  background: repeating-linear-gradient(
+    to bottom,
+    #5e310e24 0 69px,
+    #f9cd8787 70px 72px,
+    #7e441eae 73px 77px,
+    #64361555 77px 82px
+  );
+}
+.rk-screen .rk-rack[data-rack-arranging='true'] {
+  outline: 2px dashed #472a15;
+  outline-offset: 4px;
+}
+.rk-screen .rk-rack-controls button[aria-pressed='true'],
+.rk-screen .rk-section-nav button[aria-pressed='true'] {
+  background: #135d55;
+  color: #fffde7;
+  box-shadow: inset 0 2px #0a4138;
+}
+.rk-screen[data-rk-layout] .rk-tile {
+  background: linear-gradient(137deg, #fff 0%, #fffcf0 64%, #f6e6c8);
+  border-color: #c0a277;
+  border-bottom-color: #b99765;
+  box-shadow:
+    inset 0 0 0 2px #fffdf58c,
+    inset 1px 3px #ffffffe8,
+    0 1px 0 #8a6b46,
+    0 3px 3px #43250c42;
+}
+.rk-screen .rk-tile .rk-tile-number {
+  text-shadow:
+    0 1px 0 white,
+    0 -1px 0 #0000002e;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.rk-screen .rk-tile--orange {
+  --tile-color: #a74b05;
+}
+.rk-screen .rk-tile--blue {
+  --tile-color: #1759a4;
+}
+.rk-screen .rk-tile--red {
+  --tile-color: #bf2933;
+}
+.rk-screen .rk-tile--black {
+  --tile-color: #21343e;
+}
+.rk-screen .rk-tile .rk-color-mark {
+  bottom: 1px;
+}
+.rk-screen .rk-tile .rk-joker-binding {
+  margin: 0;
+  line-height: 1;
+}
+.rk-screen .rk-tile:has(.rk-joker-binding) .rk-joker-face {
+  height: 23px;
+  width: 30px;
+}
+.rk-screen .rk-tile.rk-tile--placed:not(.rk-tile--selected) {
+  border-top-color: #125952;
+}
+.rk-screen[data-rk-layout] .rk-tile.rk-tile--selected {
+  background: #ffefab;
+  border-color: #074f44;
+  box-shadow:
+    0 2px #12433e,
+    0 4px 0 #ffcd5a,
+    0 6px 8px #54341877;
+}
+.rk-screen .rk-tile .rk-selected-order {
+  background: #104f44;
+  outline: 1px solid #ffefb7;
+}
+.rk-screen .rk-rack .rk-tile--dragging {
+  outline: 2px dashed #fff2a1;
+}
+.rk-screen .rk-rack .rk-tile--insert::before,
+.rk-screen .rk-rack[data-drop-end] .rk-tile:last-child::after {
+  content: '';
+  position: absolute;
+  top: -2px;
+  bottom: -5px;
+  left: -6px;
+  width: 4px;
+  background: #ffef9c;
+  border-radius: 3px;
+  box-shadow: 0 0 0 2px #0d5045;
+}
+.rk-screen .rk-rack[data-drop-end] .rk-tile:last-child::after {
+  left: auto;
+  right: -6px;
+}
+.rk-screen .rk-primary:not(:disabled) {
+  background: linear-gradient(#177b6b, #07554e);
+  box-shadow:
+    inset 0 1px #ffffff47,
+    0 2px #003832;
+}
+.rk-screen .rk-primary:disabled {
+  opacity: 1;
+  color: #62675b;
+  background: #e7e4da;
+  border-color: #cbc5b6;
+}
+.rk-screen .rk-turn-review {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.rk-screen .rk-turn-review [data-turn-preview] {
+  margin: 0;
+}
+.rk-screen .rk-turn-review .rk-locate {
+  flex: none;
+  padding: 4px 9px;
+  font-weight: 700;
+  color: #89401a;
+  border-color: #c2924e;
+  background: #fff0c7;
+}
+.rk-screen .rk-action-dock {
+  background: #fffdf3;
+  border-color: #c9aa71;
+}
+.rk-screen .rk-action-dock:has(.rk-valid-preview) {
+  background: #e8f5e1;
+  border-color: #38856d;
+}
+.rk-screen .rk-draft-label {
+  color: #673712;
+  background: #ffdf8c;
+  border: 1px solid #dfa947;
+}
+.rk-screen .rk-opening-note {
+  color: #654119;
+  background: #fff3cf;
+  border-radius: 0 9px 9px 0;
+}
+.rk-screen .rk-latest:not([data-empty='true']) {
+  border-left: 5px solid #257967;
+  background: #fffdf3;
+}
+.rk-screen .rk-result--winner {
+  background: linear-gradient(115deg, #ffe197, #fffae3);
+  border-color: #b47b2f;
+}
+.rk-screen .rk-rack .rk-tile:focus-visible {
+  outline-color: #053f36;
+  outline-offset: 1px;
+}
+.rk-screen button:active:not(:disabled):not(.rk-tile) {
+  translate: 0 1px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rk-screen button.rk-tile {
+    transition:
+      box-shadow 120ms ease,
+      transform 120ms ease;
+  }
+  .rk-screen .rk-meld:focus {
+    transition: outline-color 120ms ease;
+  }
+}
+@media (max-width: 360px) {
+  .rk-brand::after {
+    display: none;
+  }
+  .rk-meld-drop button:first-child:before,
+  .rk-meld-drop button:last-child:after {
+    margin-inline: 3px;
+  }
+}

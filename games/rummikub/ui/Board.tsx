@@ -1,15 +1,131 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { OverlayPanel } from '@tablemax/web-host';
 import type { DraftContext, DraftGroup, TurnDraft } from './draft';
 import { NumberTile } from './NumberTile';
 import { ControlIcon } from './ControlIcon';
 import { parseMeld } from '../shared/melds';
 
+function TableInlay() {
+  return (
+    <svg
+      className="rk-inlay"
+      viewBox="0 0 320 105"
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+    >
+      <path d="M3 68h73l10-10 10 10h12M212 68h12l10-10 10 10h73M52 75h32l6 6 6-6h16M208 75h16l6 6 6-6h32" />
+      <g strokeWidth="2.2">
+        {[-1, 0, 1].map((side) => (
+          <g
+            key={side}
+            transform={`translate(${160 + side * 44} ${side ? 21 : 7}) rotate(${side * 14} 0 36)`}
+          >
+            <rect x="-19" width="38" height="68" rx="6" fill="#146459" />
+            <rect x="-15" y="4" width="30" height="60" rx="4" strokeWidth="1" />
+            {side < 0 ? (
+              <circle cy="34" r="8" />
+            ) : side === 0 ? (
+              <path d="m0 19 10 15-10 15-10-15Z" />
+            ) : (
+              <path d="M0 22 10 43H-10Z" />
+            )}
+          </g>
+        ))}
+      </g>
+    </svg>
+  );
+}
+
+/** Long runs can extend beyond one phone width. Page through the strip in
+ * place, keeping one tile as the visual anchor between consecutive pages. */
+function MeldStrip({
+  children,
+  total,
+  browsing,
+  index,
+}: {
+  children: ReactNode;
+  total: number;
+  browsing: boolean;
+  index: number;
+}) {
+  const strip = useRef<HTMLDivElement>(null);
+  const [range, setRange] = useState({ first: 1, last: total });
+  useLayoutEffect(() => {
+    const row = strip.current;
+    if (!row || !browsing) return;
+    const measure = () => {
+      const bounds = row.getBoundingClientRect();
+      const visible = Array.from(row.children).flatMap((child, i) => {
+        const rect = child.getBoundingClientRect();
+        const mid = (rect.left + rect.right) / 2;
+        return mid >= bounds.left && mid <= bounds.right ? [i + 1] : [];
+      });
+      const first = visible.at(0) ?? 1,
+        last = visible.at(-1) ?? total;
+      setRange((previous) =>
+        previous.first === first && previous.last === last
+          ? previous
+          : { first, last },
+      );
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(row);
+    row.addEventListener('scroll', measure);
+    measure();
+    return () => {
+      observer.disconnect();
+      row.removeEventListener('scroll', measure);
+    };
+  }, [total, browsing]);
+  const page = (direction: number) => {
+    const row = strip.current;
+    if (!row) return;
+    row.scrollBy({
+      left: direction * Math.max(48, row.clientWidth - 60),
+      behavior: 'instant',
+    });
+  };
+  const overflow = browsing && (range.first > 1 || range.last < total);
+  return (
+    <div className="rk-strip">
+      <div ref={strip} className="rk-meld-tiles">
+        {children}
+      </div>
+      {overflow && (
+        <div className="rk-strip-nav">
+          <button
+            type="button"
+            aria-label={`第 ${index} 组前一段`}
+            disabled={range.first === 1}
+            onClick={() => page(-1)}
+          >
+            ‹
+          </button>
+          <span>
+            {range.first}–{range.last} / {total} 张
+          </span>
+          <button
+            type="button"
+            aria-label={`第 ${index} 组后一段`}
+            disabled={range.last === total}
+            onClick={() => page(1)}
+          >
+            ›
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function DraftBoard({
   draft,
   context,
   selected,
   choose,
+  chooseGroup,
   move,
   split,
   sort,
@@ -21,6 +137,7 @@ export function DraftBoard({
   context: DraftContext;
   selected: string[];
   choose(id: string): void;
+  chooseGroup(ids: string[]): void;
   move(group: string, index?: number): void;
   split(group: string, before: string): void;
   sort(group: string): void;
@@ -33,7 +150,7 @@ export function DraftBoard({
     <div className="rk-table" data-draft-table>
       {!draft.groups.length && (
         <div className="rk-empty-table">
-          <span aria-hidden="true">▥</span>
+          <TableInlay />
         </div>
       )}
       {draft.groups.map((group, index) => {
@@ -52,6 +169,8 @@ export function DraftBoard({
             className={`rk-meld${legal ? '' : ' rk-meld--incomplete'}${readonly ? ' rk-meld--readonly' : ''}`}
             data-group-id={group.id}
             data-group-legal={legal}
+            tabIndex={-1}
+            aria-label={`第 ${index + 1} 组${legal ? '' : '，待整理'}`}
           >
             <div className="rk-meld-heading">
               <h3>
@@ -74,7 +193,11 @@ export function DraftBoard({
                 </button>
               )}
             </div>
-            <div className="rk-meld-tiles">
+            <MeldStrip
+              total={group.tiles.length}
+              index={index + 1}
+              browsing={!readonly && !selected.length}
+            >
               {group.tiles.map((id) => (
                 <NumberTile
                   key={id}
@@ -88,7 +211,7 @@ export function DraftBoard({
                   disabled={disabled}
                 />
               ))}
-            </div>
+            </MeldStrip>
             {!readonly && (
               <div
                 className="rk-meld-drop"
@@ -117,6 +240,16 @@ export function DraftBoard({
                 className="rk-overlay"
               >
                 <div className="rk-screen rk-panel rk-selection-actions">
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => {
+                      chooseGroup(group.tiles);
+                      setTools(null);
+                    }}
+                  >
+                    选中整组
+                  </button>
                   <button
                     type="button"
                     disabled={disabled}
@@ -172,7 +305,7 @@ export function PublicBoard({
     <div className="rk-table rk-table--public" data-saved-table>
       {!table.length && (
         <div className="rk-empty-table">
-          <span aria-hidden="true">▥</span>
+          <TableInlay />
           <p>等待首出</p>
         </div>
       )}
