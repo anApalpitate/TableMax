@@ -1,0 +1,523 @@
+/* Use the same tabletop lighting in the library, invitation and seat tokens. */
+:root:has(.box-screen) {
+  background:
+    radial-gradient(ellipse at 14% 0%, #fffbed, transparent 58%),
+    repeating-linear-gradient(120deg, #9e6c3110 0 1px, transparent 1px 6px),
+    #e9e5d6;
+}
+.box-screen {
+  --pine: #10594f;
+  --timber: #865433;
+  --paper: #fffcf2;
+  --brass: #d49643;
+  --table-felt:
+    radial-gradient(ellipse at 46% 20%, #34917caa, transparent 73%),
+    repeating-linear-gradient(58deg, #8ec49a13 0 1px, transparent 1px 3px),
+    #10574f;
+}
+.box-screen > header .brand {
+  color: #104941;
+  letter-spacing: -0.035em;
+  font-size: 24px;
+}
+.box-screen > header .brand-mark {
+  filter: drop-shadow(0 2px 1px #152d392d);
+}
+.box-screen > header .header-status button {
+  color: #164f45;
+}
+.box-screen > header .connection.online {
+  color: #175945;
+}
+
+.box-screen > .hero:has(.box-game-title) {
+  isolation: isolate;
+  background:
+    radial-gradient(80% 190% at 15% 130%, #35948288, transparent 75%),
+    repeating-linear-gradient(122deg, #ffffff06 0 1px, transparent 1px 5px),
+    linear-gradient(116deg, #15524c, #0f5149 53%, #103c3b);
+  border-color: #174941;
+  box-shadow:
+    inset 0 1px 0 #fff4,
+    0 3px 0 #0a3937,
+    0 4px 9px #114a421e;
+  color: var(--paper);
+}
+.box-screen > .hero .box-game-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  container-type: inline-size;
+  position: relative;
+}
+.box-screen > .hero .box-game-title h1 {
+  line-height: 1.25;
+  letter-spacing: 0.025em;
+  color: inherit;
+  text-wrap: balance;
+  margin: 0;
+}
+.box-screen > .hero .box-game-title p {
+  color: #ffe7b6;
+}
+.box-screen > .hero .tabletop-mark {
+  display: none;
+  pointer-events: none;
+}
+@container (min-width: 480px) {
+  .box-screen .hero .tabletop-mark {
+    display: block;
+    flex: none;
+    height: clamp(48px, 6vh, 72px);
+    width: min(40cqw, 300px);
+    margin-left: auto;
+    align-self: center;
+  }
+}
+.box-screen > .hero > img:not([hidden]) {
+  object-fit: contain;
+  border-radius: 6px;
+  background: #ffefd2;
+  outline: 1px solid #ffe3a59c;
+  box-shadow:
+    -3px 2px #d6bb8b,
+    -4px 3px #513123,
+    0 6px 8px #092e2ec4;
+  transform: rotate(-6deg);
+}
+.box-screen > .hero > img[hidden] {
+  display: none;
+}
+.box-screen > .hero > button:is(.box-game-switch, .box-info-control),
+.box-screen > .hero > button.gameplay-selector-control {
+  background: #ffffff16;
+  border: 1px solid #c9e8d87a;
+  color: #fffaf0;
+}
+.box-screen > .hero :is(.box-enter-game, .box-library-entry) {
+  background: #ffcd6f;
+  color: #432c19;
+  box-shadow: 0 3px 0 #b97529;
+}
+.box-screen > .hero button:focus-visible {
+  outline-color: #ffcf75;
+  outline-offset: 1px;
+}
+.box-screen > .hero > button:is(.box-game-switch, .box-info-control):hover {
+  background: #fff3;
+}
+.box-screen .grid > :is(.stage, .controls) {
+  border: 1px solid #d8cdb3;
+  border-radius: 20px;
+  box-shadow:
+    0 3px 0 #cdc3a9,
+    0 8px 16px #5938170d;
+  background: var(--paper);
+}
+.box-screen .stage .room-heading .room-capacity {
+  font-weight: 600;
+  background: #e6f1e6;
+  color: #205246;
+}
+.box-screen .stage .owner-badge > span {
+  color: #795321;
+}
+.box-screen .room-heading .owner-badge > span::before {
+  content: '';
+  display: inline-block;
+  margin-right: 5px;
+  width: 17px;
+  height: 16px;
+  vertical-align: -1px;
+  background: linear-gradient(135deg, #e7ab39, #a96416);
+  clip-path: polygon(
+    0% 17%,
+    27% 46%,
+    50% 0,
+    73% 46%,
+    100% 17%,
+    89% 83%,
+    11% 83%,
+    9% 91%,
+    91% 91%,
+    90% 100%,
+    10% 100%
+  );
+}
+.box-screen .stage .host-lobby,
+.box-screen .stage :is(.join-table, .player-actions) {
+  background: linear-gradient(115deg, #f9f1d9, #faf8ed);
+  border-color: #decda7;
+}
+.box-screen .stage .profile-avatar {
+  border-radius: 50%;
+  background: linear-gradient(145deg, #fffadb, #ffcd77);
+  box-shadow:
+    inset 0 0 0 2px #fff8e1,
+    0 0 0 2px #c79856,
+    0 3px 3px #55301838;
+}
+.box-screen .stage .profile-avatar img {
+  border-radius: 50%;
+}
+.box-screen .stage .player-profile span {
+  color: #70502c;
+  font-weight: 600;
+  display: block;
+  line-height: 1.3;
+}
+.box-screen .stage .player-profile {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: start;
+}
+.box-screen .stage .lobby-start > button,
+.box-screen .stage .player-actions .player-ready:not(.is-ready),
+.box-screen .stage .join-table__row > button,
+.box-screen .controls .invite-friends__open,
+.game-library .game-library__item > button:not(:disabled) {
+  border: 1px solid #0b5448;
+  color: white;
+  background: linear-gradient(#207765, #105548);
+  box-shadow:
+    inset 0 1px 0 #ffffff54,
+    0 3px 0 #0f3c32;
+  font-size: 18px;
+}
+.box-screen .stage .lobby-start > button:disabled {
+  background: #e3e7dd;
+  color: #526456;
+  border-color: #becab9;
+  box-shadow: none;
+  opacity: 1;
+}
+.box-screen .stage .player-actions .player-ready.is-ready {
+  box-shadow: inset 0 0 0 1px #579375;
+}
+.box-screen .stage button:not(:disabled):active,
+.box-screen .invite-friends__open:active,
+.game-library button:not(:disabled):active {
+  translate: 0 2px;
+}
+.box-screen .controls .invite-friends h2 {
+  color: #154f45;
+}
+.box-screen .controls .invitation-retry {
+  display: grid;
+  align-content: center;
+  gap: 12px;
+  min-height: 196px;
+  padding: 12px;
+  background: #f4f0e2;
+  border: 1px dashed #d0b98f;
+  border-radius: 14px;
+}
+.box-screen .controls .invite-friends .qr {
+  border-radius: 14px;
+  outline: 1px solid #d5c4a0;
+  box-shadow:
+    0 3px 0 #e0d7c4,
+    0 8px 20px #49330b0c;
+}
+@media (min-width: 960px) {
+  .box-screen .stage .room-heading .room-heading__identity {
+    display: flex;
+    flex: 1;
+    min-width: min(100%, 260px);
+    gap: 6px 14px;
+    flex-wrap: wrap;
+  }
+  .box-screen .stage .room-heading .room-heading__title,
+  .box-screen .stage .room-heading .room-heading__meta {
+    flex: 0 1 auto;
+  }
+  .box-screen > .hero:has(.box-game-title) {
+    margin: 8px 0 13px;
+    gap: 16px;
+    padding-block: 8px;
+  }
+  .box-screen:not(.player) > .hero .box-game-title h1 {
+    font-size: clamp(24px, 2.1vw, 32px);
+  }
+  .box-screen > .hero:has(.box-game-title) > img {
+    width: 50px;
+    height: 52px;
+  }
+  .box-screen:not(.player) .stage .host-lobby {
+    padding: 8px 12px;
+  }
+  .box-screen:not(.player) .stage .room-table {
+    margin-top: 0;
+  }
+}
+@media (min-width: 1200px) and (max-height: 850px) {
+  .box-screen.host > .grid {
+    grid-template-columns: minmax(0, 1fr) 268px;
+    gap: 14px;
+  }
+  .box-screen.host > .grid > .stage {
+    gap: 8px;
+  }
+  .box-screen.host .stage .host-lobby {
+    padding-block: 6px;
+  }
+  .box-screen.host .stage .room-table--expanded .room-table__felt {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 2px 16px;
+    min-height: 32px;
+    padding: 0;
+    margin: 0 auto 6px;
+  }
+  .box-screen.host .stage .room-table--expanded .room-table__table-label {
+    display: none;
+  }
+  .box-screen.host
+    .stage
+    .room-table--expanded[data-layout='grid']
+    .room-table__seats {
+    gap: 12px;
+  }
+  .box-screen.host:has(.room-table--expanded) > .hero:has(.box-game-title) {
+    margin-block: 4px 8px;
+    padding-block: 5px;
+  }
+  .box-screen.host .stage:has(.room-table--expanded) .room-table {
+    margin-block-start: 0;
+  }
+  .box-screen.host > .grid > .stage:has(.room-table--expanded) {
+    gap: 5px;
+    padding-block: 8px;
+  }
+}
+@media (max-width: 720px) {
+  .box-screen > .hero > button:is(.box-game-switch, .box-info-control),
+  .box-screen > .hero > button:is(.box-game-switch, .box-info-control):hover {
+    border: 0;
+    background: transparent;
+  }
+  .box-screen > header .brand {
+    font-size: 19px;
+  }
+  .box-screen > .hero:has(.box-game-title) {
+    padding: 9px 12px;
+    gap: 8px 12px;
+  }
+  .box-screen > .hero .box-game-title {
+    display: block;
+    container-type: normal;
+  }
+  .box-screen .hero .box-game-title > .tabletop-mark {
+    display: none;
+  }
+  .box-screen .stage .room-heading .room-heading__identity {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px 10px;
+  }
+  .box-screen .stage .room-heading .room-heading__title,
+  .box-screen .stage .room-heading .room-heading__meta {
+    flex-basis: auto;
+  }
+}
+
+/* A varnished wood rail and inset baize, with fixed slots on both sides. */
+.box-screen .grid .stage .room-table {
+  border: 1px solid #925731;
+  background:
+    repeating-linear-gradient(2deg, #fff1bd12 0px 2px, transparent 3px 13px),
+    linear-gradient(115deg, #c4864e, #efc17e 36%, #cc9154 65%, #a66b40);
+  box-shadow:
+    inset 0 1px 1px #fff2c2,
+    inset 0 -4px #74391b6b;
+}
+.box-screen .stage .room-table .room-table__floor {
+  inset: 7px 7px 10px;
+  background: var(--table-felt);
+  border: 1px solid #603c24;
+  box-shadow:
+    inset 0 4px 10px #103d32ad,
+    inset 0 0 0 2px #f8d899;
+}
+.box-screen .stage .room-table__floor::after {
+  position: absolute;
+  content: '';
+  inset: 7px;
+  border-radius: 14px;
+  border: 1px dashed #ffefbf69;
+}
+.box-screen .stage .room-table:not(.room-table--expanded) .room-table__felt {
+  border: 2px solid #cfdeab59;
+  background: radial-gradient(ellipse, #062f30a8, transparent 70%);
+  box-shadow:
+    inset 0 0 0 5px #0344372b,
+    0 0 0 5px #ffe49316;
+  padding: 0;
+}
+.box-screen .stage .room-table .room-table__felt strong {
+  color: #fff6d9;
+  letter-spacing: 0.045em;
+  text-shadow: 0 2px 2px #0d4439;
+}
+.box-screen
+  .stage
+  .room-table:not(.room-table--expanded)
+  .room-table__felt
+  strong::before,
+.box-screen
+  .stage
+  .room-table:not(.room-table--expanded)
+  .room-table__felt
+  strong::after {
+  content: '◆';
+  font-size: 0.65em;
+  color: #eec075;
+  vertical-align: middle;
+  margin-inline: 15px;
+}
+.box-screen .stage .room-table--expanded .room-table__felt {
+  margin: 4px auto 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 2px;
+  min-height: 44px;
+}
+.box-screen .stage .room-table .room-table__seat {
+  border: 1px solid #d9b578;
+  box-shadow:
+    inset 0 0 0 3px #fff9e8,
+    0 3px #d8b881,
+    0 6px #725335,
+    0 10px 12px #032e2963;
+  background: linear-gradient(133deg, #fffdf8 20%, #fff6dc);
+  color: #183e38;
+}
+.box-screen .stage .room-table__seat .room-table__seat-number {
+  background: #225c54;
+  border: 1px solid #153b35;
+  color: #fff7d8;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 2px 0 #bba67e;
+}
+.box-screen .stage .room-table__seat .room-table__avatar {
+  object-fit: contain;
+  outline: 1px solid #eac789;
+  border: 2px solid #fffaee;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 10%, #fff6d0, #e9c991);
+  box-shadow: 0 3px 3px #4e2e153d;
+}
+.box-screen .stage .room-table__seat .room-table__ready {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding-inline: 9px;
+  font-weight: 600;
+  background: #ede5d4;
+  color: #66492d;
+}
+.box-screen .stage .room-table__seat .room-table__ready--yes {
+  background: #d9edda;
+  color: #185538;
+}
+.box-screen .stage .room-table__seat[data-waiting] .room-table__ready {
+  background: #ffe0a1;
+  color: #783910;
+}
+.box-screen .stage .room-table .room-table__seat--self {
+  background: linear-gradient(150deg, #ffefb5, #ffe09a);
+  border-color: #cf8936;
+  box-shadow:
+    inset 0 0 0 3px #fff2c5,
+    0 3px #db9e40,
+    0 6px #86522a,
+    0 10px 16px #032e2959;
+}
+.box-screen .stage .room-table .room-table__seat--empty {
+  background: linear-gradient(145deg, #0950498a, #00353444);
+  border: 1px dashed #c2e8cb9e;
+  box-shadow: inset 0 2px 7px #00241b52;
+  color: #fff5db;
+}
+.box-screen .stage .room-table__seat--empty .room-table__seat-number {
+  color: #e9f7dc;
+  background: transparent;
+  border-color: #e9f7dc77;
+  box-shadow: none;
+}
+.box-screen .stage .room-table .room-table__seat--empty h3 {
+  color: #eaf5e1;
+}
+.box-screen .stage .room-table .room-table__empty-avatar {
+  opacity: 0.95;
+}
+.box-screen .stage {
+  container-name: box-stage;
+}
+/* Bind row height and tile tracks to the same net width, including the
+   nested room-seats container in 7–12 seat games. */
+@container box-stage (max-width:560px) {
+  .box-screen .grid .stage .room-table {
+    padding: 14px 14px 18px;
+    --seat-height: 178px;
+  }
+  .box-screen .grid .stage .room-table__seats {
+    gap: 14px 10px;
+  }
+  .box-screen .grid .stage .room-table__seat {
+    grid-template-rows: 48px 63px 22px 23px;
+    padding: 8px 5px;
+  }
+  .box-screen .grid .stage .room-table__name {
+    line-height: 21px;
+    padding-inline: 0;
+  }
+  .box-screen .grid .stage .room-table__seat-number {
+    left: 6px;
+    top: 7px;
+  }
+  .box-screen
+    .stage
+    .room-table__seat:has(.room-table__remove)
+    .room-table__avatar {
+    width: 40px;
+    height: 40px;
+    translate: -6px 0;
+  }
+}
+@container box-stage (max-width:310px) {
+  .box-screen .grid .stage .room-table {
+    --seat-height: 200px;
+  }
+  .box-screen .grid .stage .room-table__seat {
+    grid-template-rows: 48px 84px 22px 23px;
+  }
+  .box-screen .grid .stage .room-table__seat .room-table__avatar {
+    width: 38px;
+    height: 38px;
+  }
+  .box-screen
+    .stage
+    .room-table__seat:has(.room-table__remove)
+    .room-table__avatar {
+    width: 32px;
+    height: 32px;
+  }
+}
+@media (max-height: 850px) and (min-width: 960px) {
+  .box-screen
+    .grid
+    .stage
+    .room-table:not(.room-table--expanded)
+    .room-table__seats {
+    inset: 15px 16px 20px;
+  }
+  .box-screen .stage .room-table .room-table__felt strong {
+    font-size: 19px;
+  }
+}

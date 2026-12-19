@@ -4,8 +4,8 @@
   overflow: hidden;
   padding: var(--box-panel-inset);
   scrollbar-gutter: auto;
-  background: linear-gradient(145deg, #fffef8f5, #f3f6eaf5);
-  border-color: #c4ceb6;
+  background: linear-gradient(145deg, #fffdf5, #f7f1df);
+  border-color: #d6bc8d;
   box-shadow:
     0 24px 90px #173b3240,
     inset 0 1px 0 #ffffff;
@@ -23,7 +23,10 @@
   padding: 12px 14px;
   border: 1px solid #cfdbc4;
   border-radius: 16px;
-  background: linear-gradient(135deg, #edf4e7, #f5f6e9);
+  background: linear-gradient(120deg, #dcefe0, #eff5e4 75%, #dfebdb);
+  box-shadow:
+    inset 0 1px 0 #ffffffb0,
+    0 2px #bdcdb9;
 }
 .dialog-surface.box-overlay-panel > .panel-heading h2 {
   flex: 1 1 auto;
@@ -31,6 +34,7 @@
   margin: 0;
   line-height: 1.35;
   overflow-wrap: anywhere;
+  color: #154e43;
 }
 .dialog-surface.box-overlay-panel > .panel-heading > button {
   display: grid;

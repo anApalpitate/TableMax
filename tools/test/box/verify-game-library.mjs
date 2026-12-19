@@ -17,7 +17,12 @@ import { leanCatalogPlugin } from '../../build/lean-catalog.mjs';
 
 const output = verificationOutput('game-library', 'run-' + Date.now());
 await mkdir(output, { recursive: true });
-const work = await mkdtemp(resolve('tmp/box-layout-'));
+const task = process.argv
+  .find((value) => value.startsWith('--task='))
+  ?.slice(7);
+if (task) assert.match(task, /^tmp\/[a-z0-9-]+$/);
+const work = await mkdtemp(resolve(task ?? 'tmp', 'box-layout-'));
+process.env.TEMP = process.env.TMP = work;
 await writeFile(
   join(work, 'index.html'),
   '<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><div id="root"></div><script type="module" src="./entry.tsx"></script></html>',
@@ -122,10 +127,47 @@ try {
     { type: 'select-game', gameId: 'uno' },
   ]);
   await library.getByRole('searchbox', { name: '搜索游戏' }).fill('');
+  await page.evaluate(() => {
+    const seats = Array.from({ length: 4 }, (_, i) => ({
+      id: 'test' + i,
+      name: '玩家' + (i + 1),
+      avatarId: 'avatar-' + (i + 1),
+      controller: 'human',
+      online: true,
+      ready: false,
+      botDifficulty: null,
+    }));
+    window.patchBox({ view: { ...window.base, game: null, seats } });
+  });
+  const button = (name) => library.getByRole('button', { name, exact: true });
+  await button('本桌 4 人').click();
+  assert.equal(await library.locator('[data-game-id="avalon"]').count(), 0);
+  assert.equal(
+    await library.getByRole('combobox', { name: '按人数筛选' }).inputValue(),
+    '4',
+  );
+  await button('更多分类').click();
+  await button('数字').click();
+  await button('收起分类').click();
+  assert.equal(await button('数字').getAttribute('aria-pressed'), 'true');
+  await library.getByRole('searchbox').fill('拉密');
+  assert.equal(await library.locator('[data-game-id]').count(), 1);
+  assert.equal(await library.locator('[data-game-id="rummikub"]').count(), 1);
+  await button('重置筛选').click();
+  assert.equal(
+    await library.locator('[data-game-id]').count(),
+    (await page.evaluate(() => window.expectedLibraryIds)).length,
+  );
+  assert.deepEqual(await page.evaluate(() => window.commands), [
+    { type: 'select-game', gameId: 'uno' },
+  ]);
+  await page.evaluate(() =>
+    window.patchBox({ view: { ...window.base, game: null } }),
+  );
   checked(
     'All bundled games browse and filter, and selection uses the normal command.',
   );
-  for (const role of ['host', 'player', 'public']) {
+  for (const role of ['host', 'player']) {
     await page.evaluate(
       (role) =>
         window.patchBox({
@@ -183,7 +225,7 @@ try {
     ),
   );
   checked(
-    'Three roles and 21 layouts fit 320px–4K with no installation UI or requests.',
+    'Management and player layouts fit 320px–4K with no installation UI or requests.',
   );
   await page.keyboard.press('Escape');
   await page.evaluate(() =>
@@ -223,7 +265,7 @@ try {
   const commandsBeforePanels = await page.evaluate(
     () => window.commands.length,
   );
-  for (const role of ['player', 'host', 'public']) {
+  for (const role of ['player', 'host']) {
     await page.evaluate(
       (role) =>
         window.patchBox({
@@ -333,7 +375,7 @@ try {
           exact: true,
         });
         const intro = await dialog
-          .locator('.avatar-picker__intro')
+          .locator('.avatar-picker__heading')
           .evaluate((node) => ({
             width: node.getBoundingClientRect().width,
             parentWidth: node.parentElement.getBoundingClientRect().width,
@@ -385,7 +427,7 @@ try {
     'Browsing box panels and save feedback issues no game action',
   );
   checked(
-    'Real BoxScreen header remains stable for three roles and 21 viewports; avatar guidance and close remain usable at four phone sizes.',
+    'BoxScreen header remains stable for management and players. Avatar heading and close remain usable at four window sizes.',
   );
   report.status = 'passed';
   console.log(

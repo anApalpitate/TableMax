@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { AvatarId, RoomView } from '@tablemax/protocol';
 import { avatarChoices } from '../assets/avatars';
 import { feedbackText } from '../content/feedback';
@@ -19,11 +20,23 @@ export function AvatarPicker({
   message: string;
   onSelect(id: AvatarId): void;
 }) {
+  const [hideTaken, setHideTaken] = useState(false);
+  const hasTaken = seats.some((seat) => seat.id !== selfId && seat.avatarId);
   return (
     <section className="avatar-picker">
       <div className="avatar-picker__heading">
         <h3>预设头像</h3>
         <p>每个头像限一人使用</p>
+        {hasTaken && (
+          <button
+            type="button"
+            className="secondary avatar-picker__filter"
+            aria-pressed={hideTaken}
+            onClick={() => setHideTaken(!hideTaken)}
+          >
+            只看可选
+          </button>
+        )}
       </div>
       {message && (
         <p className="avatar-picker__message" role="status">
@@ -34,6 +47,7 @@ export function AvatarPicker({
         {avatarChoices.map((avatar) => {
           const owner = seats.find((seat) => seat.avatarId === avatar.id);
           const occupied = Boolean(owner && owner.id !== selfId);
+          if (hideTaken && (occupied || !avatar.src)) return null;
           const current = Boolean(owner && owner.id === selfId);
           const selected = selectedId === avatar.id;
           return (

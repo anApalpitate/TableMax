@@ -18,6 +18,18 @@
   font-size: 16px;
   line-height: 1.5;
 }
+.avatar-picker .avatar-picker__heading .avatar-picker__filter {
+  width: auto;
+  min-height: 44px;
+  padding: 6px 12px;
+  margin: 0;
+  border: 1px solid #bad0be;
+  font-size: 16px;
+}
+.avatar-picker .avatar-picker__filter[aria-pressed='true'] {
+  color: white;
+  background: #17574b;
+}
 .avatar-picker .avatar-picker__grid {
   grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
   gap: var(--box-gap-medium);
@@ -59,7 +71,24 @@
   max-width: 120px;
   aspect-ratio: 1;
   border-radius: 16px;
-  background: radial-gradient(circle, #f0f3e3 0 56%, transparent 57%);
+  background: radial-gradient(
+    circle at 50% 46%,
+    #fff8d7 10%,
+    #f5dfae 56%,
+    #fff7e2 57% 60%,
+    #cb934a 61% 62%,
+    transparent 63%
+  );
+}
+.avatar-picker .avatar-option[aria-pressed='true'] .avatar-option__portrait {
+  background: radial-gradient(
+    circle at 50% 46%,
+    #ecf7cb,
+    #b2d6b6 56%,
+    #fff7e2 57% 60%,
+    #20715f 61% 62%,
+    transparent 63%
+  );
 }
 .avatar-picker .avatar-option img {
   display: block;

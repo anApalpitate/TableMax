@@ -87,17 +87,13 @@ export function InviteFriends({ session }: { session: RoomSession }) {
       <h2>扫码或使用网址</h2>
       {joinUrl ? (
         <>
-          <img
+          <InvitationCode
             key={joinUrl}
-            className="qr"
-            width={196}
-            height={196}
             src={
               externalJoinUrl
                 ? '/api/foundation/qr?external=1'
                 : `/api/foundation/qr?address=${encodeURIComponent(address)}`
             }
-            alt="玩家加入二维码"
           />
           <a
             className="button invite-friends__open"
@@ -395,5 +391,33 @@ export function InviteFriends({ session }: { session: RoomSession }) {
         </BoxOverlayPanel>
       )}
     </section>
+  );
+}
+
+// A failed QR request must leave the address, help and seat controls usable.
+function InvitationCode({ src }: { src: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed)
+    return (
+      <div className="invitation-retry">
+        <p role="status">二维码未能载入</p>
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => setFailed(false)}
+        >
+          重试加载二维码
+        </button>
+      </div>
+    );
+  return (
+    <img
+      className="qr"
+      width={196}
+      height={196}
+      src={src}
+      alt="玩家加入二维码"
+      onError={() => setFailed(true)}
+    />
   );
 }

@@ -28,6 +28,9 @@ export function GameLibrary({
   const [query, setQuery] = useState('');
   const [tag, setTag] = useState<string | null>(null);
   const [players, setPlayers] = useState<number | null>(null);
+  const seated = view?.seats.length ?? 0;
+  const [useTableSize, setUseTableSize] = useState(false);
+  const [expandedTags, setExpandedTags] = useState(false);
   const [targetId, setTargetId] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState<{
     gameId: string;
@@ -63,12 +66,18 @@ export function GameLibrary({
     12,
     Math.max(2, ...catalogGames.map((game) => game.max)),
   );
-  const visible = filterLibraryGames(games, { query, tag, players });
-  const filtered = Boolean(query || tag !== null || players !== null);
+  const canFilterByTable = seated >= 2 && seated <= maximumPlayers;
+  const matchTable = canFilterByTable && useTableSize;
+  const count = matchTable ? seated : players;
+  const visible = filterLibraryGames(games, { query, tag, players: count });
+  const filtered = Boolean(query || tag !== null || count !== null);
+  const firstTags = tags.slice(0, 5);
+  if (tag && !firstTags.includes(tag)) firstTags.push(tag);
   const resetFilters = () => {
     setQuery('');
     setTag(null);
     setPlayers(null);
+    setUseTableSize(false);
   };
   useEffect(() => {
     if (
@@ -139,12 +148,13 @@ export function GameLibrary({
             <span>人数</span>
             <select
               aria-label="按人数筛选"
-              value={players ?? ''}
-              onChange={(event) =>
+              value={count ?? ''}
+              onChange={(event) => {
+                setUseTableSize(false);
                 setPlayers(
                   event.target.value ? Number(event.target.value) : null,
-                )
-              }
+                );
+              }}
             >
               <option value="">不限</option>
               {Array.from({ length: maximumPlayers - 1 }, (_, i) => i + 2).map(
@@ -156,6 +166,19 @@ export function GameLibrary({
               )}
             </select>
           </label>
+          {canFilterByTable && (
+            <button
+              className="secondary game-library__table-size"
+              type="button"
+              aria-pressed={matchTable}
+              onClick={() => {
+                setUseTableSize(!matchTable);
+                setPlayers(null);
+              }}
+            >
+              本桌 {seated} 人
+            </button>
+          )}
         </div>
         <div
           className="game-library__categories"
@@ -176,11 +199,24 @@ export function GameLibrary({
               className="secondary"
               key={value}
               aria-pressed={tag === value}
+              data-collapsed={
+                (!expandedTags && !firstTags.includes(value)) || undefined
+              }
               onClick={() => setTag(value)}
             >
               {value}
             </button>
           ))}
+          {tags.length > firstTags.length && (
+            <button
+              type="button"
+              className="secondary game-library__more-tags"
+              aria-expanded={expandedTags}
+              onClick={() => setExpandedTags(!expandedTags)}
+            >
+              {expandedTags ? '收起分类' : '更多分类'}
+            </button>
+          )}
           {filtered && (
             <button
               type="button"
@@ -207,12 +243,8 @@ export function GameLibrary({
             <div className="game-library__cover">
               {game.planned ? (
                 <CandidateCover id={game.id} />
-              ) : gameCover(game.id) ? (
-                <img src={gameCover(game.id)} alt="" width="96" height="120" />
               ) : (
-                <span className="game-library__placeholder" aria-hidden="true">
-                  ⚄
-                </span>
+                <LibraryCover src={gameCover(game.id)} />
               )}
               {view?.game?.id === game.id && !view.game.restoreOnly && (
                 <span className="game-library__current-badge">已选择</span>
@@ -340,5 +372,22 @@ export function GameLibrary({
         </ConfirmationDialog>
       )}
     </section>
+  );
+}
+
+function LibraryCover({ src }: { src: string | undefined }) {
+  const [failed, setFailed] = useState(false);
+  return src && !failed ? (
+    <img
+      src={src}
+      alt=""
+      width="96"
+      height="120"
+      onError={() => setFailed(true)}
+    />
+  ) : (
+    <span className="game-library__placeholder" aria-hidden="true">
+      ⚄
+    </span>
   );
 }

@@ -31,6 +31,7 @@ export function RoomTable({
 }: RoomTableProps) {
   const visibleCapacity = Math.max(Math.min(12, capacity), seats.length);
   const expanded = visibleCapacity > 6;
+  const waiting = lobby ? seats.filter((seat) => !seat.ready) : [];
   const seatElements = Array.from({ length: visibleCapacity }, (_, index) => {
     const seat = seats[index];
     const isSelf = Boolean(seat && seat.id === selfId);
@@ -41,6 +42,7 @@ export function RoomTable({
         data-seat-id={seat?.id}
         data-position={index + 1}
         data-self={isSelf}
+        data-waiting={lobby && seat && !seat.ready ? true : undefined}
         aria-label={
           seat
             ? `${index + 1} 号位，${seat.name}${isSelf ? '，你' : ''}，${seat.controller === 'bot' ? `${botDifficultyNames[seat.botDifficulty ?? 'default']}人机` : '真人玩家'}，${lobby ? (seat.ready ? '已准备' : '未准备') : '已入座'}`
@@ -94,6 +96,23 @@ export function RoomTable({
             <span
               className={`room-table__ready ${seat.ready && lobby ? 'room-table__ready--yes' : ''}`}
             >
+              {lobby && seat.ready && (
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="m3 8 3 3 7-7"
+                    stroke="currentColor"
+                    strokeWidth="2.25"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              )}
               {lobby ? (seat.ready ? '已准备' : '未准备') : '已入座'}
             </span>
           </>
@@ -128,7 +147,9 @@ export function RoomTable({
               : lobby
                 ? everyoneReady
                   ? '准备就绪'
-                  : '等朋友们准备'
+                  : waiting.length === 1
+                    ? `等待 ${seats.indexOf(waiting[0]!) + 1} 号位准备`
+                    : `等待 ${waiting.length} 人准备`
                 : status}
           </strong>
         )}

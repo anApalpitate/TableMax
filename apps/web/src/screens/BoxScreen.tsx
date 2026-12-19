@@ -20,6 +20,7 @@ import { BoxFeedback } from '../components/BoxFeedback';
 import { SaveStatus } from '../components/SaveStatus';
 import { Notifications } from '../components/notifications/Notifications';
 import { RoomTable } from '../components/RoomTable';
+import { TabletopMark } from '../components/TabletopMark';
 import {
   BoxOverlayPanel as OverlayPanel,
   BoxPanelScope,
@@ -51,6 +52,7 @@ import {
 } from '../content/bot-difficulty';
 import './box-refinements.css';
 import './box-lobby.css';
+import './box-tabletop.css';
 
 type BoxPanel =
   'intro' | 'seats' | 'library' | 'bot-info' | 'avatars' | 'transfer' | null;
@@ -111,6 +113,9 @@ function BoxScreenContent({ session }: { session: RoomSession }) {
   );
   const cover = gameCover(game?.id);
   const owner = view?.seats.find((seat) => seat.id === view.ownerSeatId);
+  const position = self
+    ? view?.seats.findIndex((seat) => seat.id === self.id)
+    : undefined;
   const lobby = view?.status === 'lobby';
   const chosenAvatar =
     self?.avatarId ??
@@ -189,10 +194,20 @@ function BoxScreenContent({ session }: { session: RoomSession }) {
         </div>
       </header>
       <section className="hero">
-        {cover && game && <img src={cover} alt={`${game.name}游戏封面`} />}
+        {cover && game && (
+          <img
+            key={cover}
+            src={cover}
+            alt={`${game.name}游戏封面`}
+            onError={(event) => {
+              event.currentTarget.hidden = true;
+            }}
+          />
+        )}
         <div className="box-game-title">
           {game?.restoreOnly && <p role="status">正在继续旧版本对局</p>}
           <h1>{game?.name ?? '请在游戏库选择游戏'}</h1>
+          <TabletopMark />
         </div>
         <GameplaySelector session={session} />
         {(isHost || !game) && (
@@ -345,6 +360,9 @@ function BoxScreenContent({ session }: { session: RoomSession }) {
                 </button>
                 <div className="player-profile">
                   <strong title={self.name}>{self.name}</strong>
+                  {position !== undefined && position >= 0 && (
+                    <span>{position + 1} 号位</span>
+                  )}
                 </div>
                 {lobby && (
                   <button
