@@ -2699,13 +2699,6 @@
   .ma-screen .ma-auction__participants > span > strong {
     display: none;
   }
-  .ma-screen .ma-auction__seat-status {
-    position: absolute;
-    right: 1px;
-    bottom: 1px;
-    border-radius: 50%;
-    background: #f7ecd7;
-  }
 }
 /* Settlement replaces empty galleries; short desktops keep lifecycle controls visible. */
 @media (min-width: 701px) and (max-height: 600px) {

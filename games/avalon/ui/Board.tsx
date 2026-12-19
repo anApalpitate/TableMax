@@ -1,4 +1,5 @@
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
+import { avatarFor, OverlayPanel, type GameHost } from '@tablemax/web-host';
 const ringCells = [
   [1, 1],
   [1, 2],
@@ -11,7 +12,6 @@ const ringCells = [
   [3, 1],
   [2, 1],
 ];
-import { avatarFor, type GameHost } from '@tablemax/web-host';
 import type { AvalonView, ProposalResult } from '../types';
 import { Crown, Relic, BallotMark } from './Relic';
 import { RoleCard } from './RoleCard';
@@ -26,7 +26,15 @@ const coordinates = [
   [15, 74],
 ];
 
-export function QuestTrack({ game }: { game: AvalonView }) {
+export function QuestTrack({
+  game,
+  names,
+}: {
+  game: AvalonView;
+  names: Record<string, string>;
+}) {
+  const [review, setReview] = useState<number>();
+  const completed = game.quests.find((quest) => quest.questNumber === review);
   return (
     <section className="av-quest-track" aria-label="五次远征任务">
       {game.questSizes.map((size, index) => {
@@ -39,6 +47,7 @@ export function QuestTrack({ game }: { game: AvalonView }) {
           <article
             className={`av-quest-token${current ? ' av-quest-token--current' : ''}${result ? (result.succeeded ? ' av-quest-token--success' : ' av-quest-token--fail') : ''}`}
             key={index}
+            aria-current={current ? 'step' : undefined}
             aria-label={`第${index + 1}次任务，${size}人${result ? (result.succeeded ? '，成功' : `，失败，${result.failCount}张失败牌`) : current ? '，当前任务' : '，待进行'}`}
           >
             <span className="av-quest-number">{index + 1}</span>
@@ -52,13 +61,55 @@ export function QuestTrack({ game }: { game: AvalonView }) {
               <span className="av-quest-card-count">双失败</span>
             )}
             {result && (
-              <span className="av-quest-card-count">
-                失败牌 {result.failCount}
-              </span>
+              <>
+                <span className="av-quest-card-count">
+                  失败牌 {result.failCount}
+                </span>
+                <button
+                  type="button"
+                  className="av-quest-review"
+                  aria-haspopup="dialog"
+                  aria-label={`回看第 ${index + 1} 次任务，${result.succeeded ? '成功' : '失败'}，${result.failCount} 张失败牌`}
+                  onClick={() => setReview(index + 1)}
+                >
+                  <svg viewBox="0 0 20 20" aria-hidden="true">
+                    <path d="M2 10a8 8 0 1 0 2-5L2 7m0-5v5h5m3-1v5l3 2" />
+                  </svg>
+                </button>
+              </>
             )}
           </article>
         );
       })}
+      {completed && (
+        <OverlayPanel
+          title={`第 ${completed.questNumber} 次远征`}
+          close={() => setReview(undefined)}
+          className="av-overlay av-review"
+        >
+          <div className="av-panel">
+            <div className="av-outcome">
+              <Relic kind={completed.succeeded ? 'grail' : 'raven'} />
+              <strong>{completed.succeeded ? '任务成功' : '任务失败'}</strong>
+              <span>
+                匿名失败牌 {completed.failCount} / {completed.team.length}
+              </span>
+            </div>
+            {game.questFailThresholds[completed.questNumber - 1] === 2 && (
+              <p>本次任务需要至少两张失败牌才会失败。</p>
+            )}
+            {game.history
+              .filter((item) => item.questNumber === completed.questNumber)
+              .map((proposal) => (
+                <BallotResult
+                  key={proposal.proposalNumber}
+                  proposal={proposal}
+                  names={names}
+                />
+              ))}
+          </div>
+        </OverlayPanel>
+      )}
     </section>
   );
 }
@@ -79,6 +130,65 @@ export function RejectionTrack({ count }: { count: number }) {
       </div>
     </div>
   );
+}
+
+function SeatPortrait({ id, index }: { id: string; index: number }) {
+  const src = avatarFor(id);
+  const [missing, setMissing] = useState<string>();
+  return missing === src ? (
+    <span className="av-portrait-fallback" aria-hidden="true">
+      {index + 1}
+    </span>
+  ) : (
+    <img src={src} alt="" draggable={false} onError={() => setMissing(src)} />
+  );
+}
+
+function TableInlay() {
+  return (
+    <svg
+      className="av-table-inlay"
+      viewBox="-160 -160 320 320"
+      fill="none"
+      stroke="currentColor"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <circle r="154" strokeWidth="2" />
+      <circle r="148" strokeDasharray="2 5" />
+      <circle r="123" />
+      <circle r="112" strokeWidth="1.5" />
+      {Array.from({ length: 12 }, (_, index) => (
+        <g key={index} transform={`rotate(${index * 30})`}>
+          <path d="M0 -142C27 -126 30 -98 0 -75C-30 -98 -27 -126 0 -142ZM0 -118l5 9-5 9-5-9Z" />
+          <path d="M-33 -129Q0 -91 33 -129M0 -99V-52" />
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+function seatStatus(
+  game: AvalonView,
+  id: string,
+  member: boolean,
+  ballot: ProposalResult['votes'][string] | null | undefined,
+) {
+  if (game.discussion?.current === id) return '正在发言';
+  if (member && game.phase === 'team' && game.self?.seatId === game.leader)
+    return '待提名';
+  if (game.phase === 'assassinate') {
+    if (member && game.self?.seatId === game.assassin) return '刺杀目标';
+    if (game.assassin === id) return '刺客';
+  }
+  if (game.submittedSeats.includes(id)) return '已提交';
+  if (game.phase === 'quest' && game.team.includes(id)) return '待封存';
+  if (ballot) return ballot === 'approve' ? '赞成' : '反对';
+  if (game.leader === id) return '队长';
+  if (member) return '远征队员';
+  if (game.phase === 'vote') return '待表决';
+  if (game.phase === 'reveal') return '待宣誓';
+  return '';
 }
 
 export function Council({
@@ -105,7 +215,9 @@ export function Council({
       aria-label="圆桌议会"
     >
       <div className="av-table-wood" />
-      <div className="av-table-engraving" />
+      <div className="av-table-engraving">
+        <TableInlay />
+      </div>
       <div className="av-council-center">
         <Relic
           kind={
@@ -140,9 +252,30 @@ export function Council({
           const seat = seats.find((entry) => entry.id === id);
           const choice = selectable.includes(id);
           const member = selected.includes(id);
+          const draft =
+            member &&
+            game.phase === 'team' &&
+            game.self?.seatId === game.leader;
+          const target =
+            member &&
+            game.phase === 'assassinate' &&
+            game.self?.seatId === game.assassin;
+          const mine = game.self?.seatId === id;
           const leader = game.leader === id;
           const submitted = game.submittedSeats.includes(id);
           const ballot = showBallots ? proposal?.votes[id] : null;
+          const status = seatStatus(game, id, member, ballot);
+          const seatName = seat?.name ?? `座位 ${index + 1}`;
+          const description = [
+            `第 ${index + 1} 席`,
+            seatName,
+            mine ? '我' : '',
+            leader && status !== '队长' ? '队长' : '',
+            member && !target ? '已选入队伍' : '',
+            status,
+          ]
+            .filter(Boolean)
+            .join('，');
           const coordinate =
             game.seatOrder.length === 5
               ? [
@@ -162,6 +295,9 @@ export function Council({
               data-av-seat={id}
               data-selected={member}
               data-submitted={submitted}
+              data-self={mine || undefined}
+              data-draft={draft || undefined}
+              data-target={target || undefined}
               data-feedback-target={
                 game.latest?.targets.includes(id) || game.latest?.actor === id
               }
@@ -175,12 +311,16 @@ export function Council({
               }
               disabled={!choice}
               aria-pressed={choice ? member : undefined}
-              aria-label={`${seat?.name ?? `座位 ${index + 1}`}${leader ? '，队长' : ''}${member ? '，已选入队伍' : ''}${submitted ? '，已提交' : ''}${ballot ? (ballot === 'approve' ? '，赞成' : '，反对') : ''}`}
+              aria-label={description}
+              title={description}
               data-speaking={game.discussion?.current === id}
               onClick={() => toggle(id)}
             >
+              <span className="av-seat-index" aria-hidden="true">
+                {mine ? '我' : index + 1}
+              </span>
               <span className="av-seat-portrait">
-                <img src={avatarFor(seat?.avatarId ?? 'avatar-1')} alt="" />
+                <SeatPortrait id={seat?.avatarId ?? 'avatar-1'} index={index} />
                 {leader && (
                   <span className="av-leader-crown">
                     <Crown />
@@ -188,40 +328,33 @@ export function Council({
                 )}
                 {member && (
                   <span className="av-team-seal" aria-hidden="true">
-                    ✓
+                    {target ? (
+                      '✕'
+                    ) : (
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="currentColor"
+                        focusable="false"
+                      >
+                        <path
+                          d="m4 5 8-3 8 3v6q-1 7-8 11-7-4-8-11Zm7 1v6H7l5 6 5-6h-4V6Z"
+                          fillRule="evenodd"
+                        />
+                      </svg>
+                    )}
                   </span>
                 )}
                 {ballot && (
                   <span
                     className={`av-ballot-badge av-ballot-badge--${ballot}`}
+                    title={ballot === 'approve' ? '组队票赞成' : '组队票反对'}
                   >
                     <BallotMark approve={ballot === 'approve'} />
                   </span>
                 )}
               </span>
-              <strong>{seat?.name ?? `座位 ${index + 1}`}</strong>
-              {(game.discussion?.current === id ||
-                (game.phase === 'assassinate' && game.assassin === id) ||
-                submitted ||
-                ballot ||
-                leader ||
-                member) && (
-                <span className="av-seat-status">
-                  {game.discussion?.current === id
-                    ? '正在发言'
-                    : game.phase === 'assassinate' && game.assassin === id
-                      ? '刺客'
-                      : submitted
-                        ? '已提交'
-                        : ballot
-                          ? ballot === 'approve'
-                            ? '赞成'
-                            : '反对'
-                          : leader
-                            ? '队长'
-                            : '远征队员'}
-                </span>
-              )}
+              <strong>{seatName}</strong>
+              {status && <span className="av-seat-status">{status}</span>}
             </button>
           );
         })}

@@ -979,8 +979,19 @@
     max-width: 100%;
     scroll-snap-align: start;
   }
-  /* The compact two-lot strip scrolls horizontally. Bound each artwork by
-     the usable height so its top and bottom never scroll out of reach. */
+  /* Bound each artwork by the usable height. Fit a pair side by side when
+     the short desktop stage has room for two complete artist frames. */
+  @media (min-width: 701px) and (max-height: 450px) {
+    @container (min-width:146px) {
+      [data-player-layout='wide']
+        .ma-screen.player[data-player-layout-contract='three-v1']
+        .ma-auction__paintings:has(> :nth-child(2))
+        > .ma-card {
+        flex-basis: calc((100% - 8px) / 2);
+        width: calc((100% - 8px) / 2);
+      }
+    }
+  }
   [data-player-layout='wide']
     .ma-screen.player[data-player-layout-contract='three-v1']
     .ma-auction__paintings:has(> :nth-child(2))

@@ -463,6 +463,13 @@
   .uno-screen--player[data-uno-layout='P'] {
     height: var(--uno-viewport-height, 100dvh);
   }
+  .uno-screen--player .uno-table .uno-play-direction {
+    top: 50%;
+    width: min(90%, 136px);
+  }
+  .uno-screen--player .uno-table:has(.uno-table-pending) {
+    min-height: 200px;
+  }
   .uno-screen--player .uno-hand-heading {
     flex-wrap: wrap;
   }

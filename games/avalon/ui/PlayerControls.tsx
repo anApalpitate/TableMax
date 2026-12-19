@@ -6,6 +6,7 @@ export function PlayerControls({
   actions,
   selected,
   locked,
+  clearDraft,
   names,
   choose,
   showIdentity,
@@ -14,6 +15,7 @@ export function PlayerControls({
   actions: Action[];
   selected: string[];
   locked: boolean;
+  clearDraft?(): void;
   names: Record<string, string>;
   choose(action: Action): void;
   showIdentity(): void;
@@ -30,7 +32,11 @@ export function PlayerControls({
     (entry) => entry.type === 'assassinate' && entry.target === selected[0],
   );
   const submitted = game.self?.submitted;
-  if (game.phase === 'ended') return null;
+  if (
+    game.phase === 'ended' ||
+    (game.phase === 'discussion' && !action('finish-discussion'))
+  )
+    return null;
   return (
     <section
       className={`av-player-controls av-player-controls--${game.phase}`}
@@ -59,20 +65,32 @@ export function PlayerControls({
         <>
           <div className="av-action-copy">
             <strong>由你提名远征队伍</strong>
-            <span>
+            <span role="status">
               已选 {selected.length} / {game.questSizes[game.questNumber - 1]}{' '}
               人
             </span>
           </div>
-          <button
-            type="button"
-            className="av-primary"
-            data-av-action="propose"
-            disabled={locked || !proposal}
-            onClick={() => proposal && choose(proposal)}
-          >
-            提名队伍
-          </button>
+          <div className="av-team-actions">
+            {clearDraft && (
+              <button
+                type="button"
+                data-av-action="clear-team"
+                disabled={locked || selected.length === 0}
+                onClick={clearDraft}
+              >
+                清空
+              </button>
+            )}
+            <button
+              type="button"
+              className="av-primary"
+              data-av-action="propose"
+              disabled={locked || !proposal}
+              onClick={() => proposal && choose(proposal)}
+            >
+              提名队伍
+            </button>
+          </div>
         </>
       ) : game.phase === 'discussion' ? (
         <>

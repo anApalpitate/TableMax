@@ -29,11 +29,14 @@ import {
 } from '../ui/Board';
 import { RoleCard, PrivateKnowledge } from '../ui/RoleCard';
 import { PlayerControls } from '../ui/PlayerControls';
+import { teamChoices } from '../ui/team-draft';
+import { Crown } from '../ui/Relic';
 import { AvalonEffects } from '../ui/Effects';
 import { AvalonSoundControl } from '../ui/audio';
 import { avalonRulebookFor } from '../ui/RulesGuide';
 import '../ui/style.css';
 import '../ui/layout.css';
+import '../ui/council.css';
 
 function SavedAction({
   game,
@@ -94,7 +97,7 @@ function Table({
     !active || !player
       ? []
       : nomination
-        ? game.seatOrder
+        ? teamChoices(actions, selected)
         : stabbing
           ? actions.flatMap((entry) =>
               entry.type === 'assassinate' ? [entry.target] : [],
@@ -141,6 +144,7 @@ function Table({
           selected={selected}
           locked={!active}
           names={names}
+          clearDraft={() => setSelected([])}
           choose={choose}
           showIdentity={showIdentity}
         />
@@ -258,10 +262,17 @@ function AvalonScreen({ session }: { session: GameHost }) {
       data-av-saved={session.motion.length > 0 && !disabled}
     >
       <header className="av-toolbar">
-        <ScreenLink href={`/${role}`} className="av-box-link">
-          ‹ 盒子
+        <ScreenLink
+          href={`/${role}`}
+          className="av-box-link"
+          aria-label="返回盒子"
+        >
+          <span aria-hidden="true">‹</span> <span>盒子</span>
         </ScreenLink>
-        <strong className="av-brand">阿瓦隆</strong>
+        <strong className="av-brand" aria-label="阿瓦隆">
+          <Crown />
+          <span>阿瓦隆</span>
+        </strong>
         <span className="av-edition">
           {(game?.variant ?? view?.game?.variantId ?? 'configured') ===
           'configured'
@@ -429,7 +440,7 @@ function AvalonScreen({ session }: { session: GameHost }) {
             </section>
           )}
           <div className="av-campaign">
-            <QuestTrack game={game} />
+            <QuestTrack key={identityScope} game={game} names={names} />
             <div className="av-campaign-side">
               <div className="av-score">
                 <span>

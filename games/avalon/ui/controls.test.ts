@@ -5,6 +5,7 @@ import { initialize } from '../rules/engine';
 import { project } from '../rules/project';
 import { PlayerControls } from './PlayerControls';
 import { Council } from './Board';
+import { teamChoices } from './team-draft';
 import type { GameHost } from '@tablemax/web-host';
 vi.mock('@tablemax/web-host', async (original) => ({
   ...(await original<typeof import('@tablemax/web-host')>()),
@@ -29,6 +30,33 @@ const seats: NonNullable<GameHost['view']>['seats'] = ids.map((id) => ({
 }));
 
 describe('Avalon authorized controls and secret protection', () => {
+  it('keeps only legal team extensions and never traps a full draft', () => {
+    const proposals = [
+      { type: 'propose-team' as const, team: ['a', 'b'] },
+      { type: 'propose-team' as const, team: ['a', 'c'] },
+    ];
+    expect(teamChoices(proposals, [])).toEqual(['a', 'b', 'c']);
+    expect(teamChoices(proposals, ['b'])).toEqual(['b', 'a']);
+    expect(teamChoices(proposals, ['c', 'a'])).toEqual(['c', 'a']);
+    expect(teamChoices(proposals, ['d'])).toEqual(['d']);
+  });
+  it('marks the assassin’s personal target without pretending it is a team nomination', () => {
+    const view = project(state(), { role: 'player', seatId: 'a' });
+    view.phase = 'assassinate';
+    view.assassin = 'a';
+    const markup = renderToStaticMarkup(
+      createElement(Council, {
+        game: view,
+        seats,
+        selected: ['b'],
+        selectable: ['b', 'c'],
+        toggle() {},
+      }),
+    );
+    expect(markup).toContain('刺杀目标');
+    expect(markup).not.toContain('已选入队伍');
+    expect(markup).not.toContain('data-role=');
+  });
   it('shows only the authorized success card for a loyal player, without role or knowledge', () => {
     const view = project(state(), { role: 'player', seatId: 'a' });
     view.phase = 'quest';
