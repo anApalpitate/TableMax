@@ -3,6 +3,7 @@ import type { GameHost } from '@tablemax/web-host';
 import type { Action, RaView } from '../rules';
 import { tile, tileNames } from '../rules/data';
 import { SunDisk, TableArt, TileFace } from './art';
+import { exchangeFor } from './exchange';
 import './decision-controls.css';
 
 export type Exchange = Extract<Action, { type: 'spendGod' }>;
@@ -42,9 +43,7 @@ function DecisionReceipt({
     <div role="status">
       {scenes.map((scene) => {
         if (scene.kind === 'won') {
-          const paid = game.lastAuction?.bids.find(
-            (bid) => bid.seat === scene.seat,
-          )?.disk;
+          const paid = exchangeFor(scene, game.lastAuction)?.paid;
           return (
             <div
               className="ra-decision-receipt ra-won-receipt"

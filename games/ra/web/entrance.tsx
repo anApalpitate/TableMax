@@ -24,11 +24,15 @@ const titles = {
 
 export function RaEntrance({
   scene,
+  exchange,
+  winner,
   soundKey,
   reducedMotion,
   audioEnabled,
 }: {
   scene: Scene;
+  exchange?: { paid: number; received: number } | undefined;
+  winner?: string | undefined;
   soundKey: string;
   reducedMotion: boolean;
   audioEnabled: boolean;
@@ -78,7 +82,22 @@ export function RaEntrance({
           {scene.kind === 'auction' && (
             <TableArt piece="ra-statue" className="ra-entrance-art" />
           )}
-          {scene.kind === 'won' && <SunDisk value={scene.disk} />}
+          {scene.kind === 'won' &&
+            (exchange ? (
+              <div className="ra-entrance-exchange">
+                <span>
+                  <SunDisk value={exchange.paid} />
+                  付出
+                </span>
+                <b>→</b>
+                <span>
+                  <SunDisk value={exchange.received} />
+                  换回
+                </span>
+              </div>
+            ) : (
+              <SunDisk value={scene.disk} />
+            ))}
           {scene.kind === 'god' && (
             <TileFace tile={tile(scene.godId)} decorative />
           )}
@@ -91,7 +110,13 @@ export function RaEntrance({
         </div>
       </div>
       <div className="ra-entrance-banner">
-        <strong>{disaster ? tileNames[disaster] : titles[scene.kind]}</strong>
+        <strong>
+          {winner && exchange
+            ? `${winner}赢标`
+            : disaster
+              ? tileNames[disaster]
+              : titles[scene.kind]}
+        </strong>
       </div>
       <div className="ra-entrance-sweep" />
     </>

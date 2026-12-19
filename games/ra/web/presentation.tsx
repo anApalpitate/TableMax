@@ -1,10 +1,15 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
-import { SettingHelp, type GameHost, type GameSetupSettingsProps } from '@tablemax/web-host';
+import {
+  SettingHelp,
+  type GameHost,
+  type GameSetupSettingsProps,
+} from '@tablemax/web-host';
 import type { RaView } from '../rules';
 import { tile } from '../rules/data';
 import type { Scene } from '../rules/state';
 import { SunDisk, TileFace } from './art';
 import { RaEntrance } from './entrance';
+import { exchangeFor } from './exchange';
 import { liveRaFeedback } from './feedback';
 import {
   scoringStep,
@@ -43,7 +48,10 @@ export function RaSetupSettings({
         disabled={disabled}
         onClick={() => onChange({ publicScoring: !enabled })}
       >
-        <span className={`settings-switch${enabled ? ' settings-switch--on' : ''}`} aria-hidden="true" />
+        <span
+          className={`settings-switch${enabled ? ' settings-switch--on' : ''}`}
+          aria-hidden="true"
+        />
         {enabled ? '已开启' : '已关闭'}
       </button>
     </div>
@@ -58,7 +66,13 @@ type Frame = {
   key: string;
   reducedMotion: boolean;
 };
-type Flight = { id?: string; disk?: number; from: DOMRect; to: DOMRect };
+type Flight = {
+  id?: string;
+  disk?: number;
+  move?: 'paid' | 'received';
+  from: DOMRect;
+  to: DOMRect;
+};
 const entranceDuration = 1333;
 const reducedEntranceDuration = 500;
 
@@ -94,7 +108,7 @@ function buildFrames(
   });
 }
 
-function flightsFor(scene: Scene): Flight[] {
+function flightsFor({ scene, game }: Frame): Flight[] {
   if (scene.kind !== 'won' && scene.kind !== 'god') return [];
   const card = Array.from(
     document.querySelectorAll<HTMLElement>('[data-ra-seat]'),
@@ -108,17 +122,23 @@ function flightsFor(scene: Scene): Flight[] {
     const from = slots[slot]?.getBoundingClientRect();
     return from ? [{ id, from, to }] : [];
   });
-  if (scene.kind === 'god') {
-    const from = slots[scene.slot]?.getBoundingClientRect();
-    if (from) flights.push({ id: scene.godId, from: to, to: from });
-  } else {
-    const from = document
-      .querySelector('.ra-central-disk')
+  // A spent god leaves play. Its emblem is shown by RaEntrance, but only
+  // the acquired tile travels. The vacated lot must remain empty.
+  if (scene.kind === 'won') {
+    const exchange = exchangeFor(scene, game.lastAuction);
+    const center = document
+      .querySelector('.ra-central-disk .ra-sun')
       ?.getBoundingClientRect();
-    const disks = card
-      ?.querySelector('.ra-seat-summary-disks')
-      ?.getBoundingClientRect();
-    if (from && disks) flights.push({ disk: scene.disk, from, to: disks });
+    const row = card?.querySelector('.ra-seat-summary-disks');
+    const seat = (
+      row?.querySelector('[data-spent]:last-child .ra-sun') ?? row
+    )?.getBoundingClientRect();
+    if (center && seat && exchange) {
+      flights.push(
+        { disk: exchange.paid, move: 'paid', from: seat, to: center },
+        { disk: exchange.received, move: 'received', from: center, to: seat },
+      );
+    }
   }
   return flights;
 }
@@ -146,7 +166,7 @@ export function RaPresentation({
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const receipt = `${feedback.instanceId}:${feedback.branch}:${feedback.revision}`;
     const frames = buildFrames(game, receipt, reduced);
-    const flights = reduced ? [] : flightsFor(frames[0]!.scene);
+    const flights = reduced ? [] : flightsFor(frames[0]!);
     const request = requestAnimationFrame(() => {
       setQueuedRevision(feedback.revision);
       setActive((current) =>
@@ -170,7 +190,7 @@ export function RaPresentation({
         if (!next) return undefined;
         return {
           queue,
-          flights: next.reducedMotion ? [] : flightsFor(next.scene),
+          flights: next.reducedMotion ? [] : flightsFor(next),
         };
       });
     }, frame.duration);
@@ -223,14 +243,21 @@ export function RaPresentation({
         {step === -1 && (
           <RaEntrance
             scene={scene}
+            exchange={exchangeFor(scene, frame.game.lastAuction)}
+            winner={
+              scene.kind === 'won'
+                ? session.view?.seats.find((s) => s.id === scene.seat)?.name
+                : undefined
+            }
             soundKey={frame.key}
             reducedMotion={frame.reducedMotion}
             audioEnabled={audioEnabled}
           />
         )}
-        {active.flights.map(({ id, disk, from, to }, i) => (
+        {active.flights.map(({ id, disk, move, from, to }, i) => (
           <div
-            key={id ?? 'disk'}
+            key={id ?? move}
+            data-move={move}
             className="ra-scene-flight"
             style={
               {
@@ -240,13 +267,18 @@ export function RaPresentation({
                   to.left + to.width / 2 - from.left - from.width / 2 + 'px',
                 '--dy':
                   to.top + to.height / 2 - from.top - from.height / 2 + 'px',
-                '--flight-size': Math.min(101, from.width) + 'px',
+                '--flight-size': Math.min(move ? 68 : 101, from.width) + 'px',
                 '--flight-delay': Math.min(i, 8) * 17 + 'ms',
               } as React.CSSProperties
             }
           >
             {id ? (
               <TileFace tile={tile(id)} decorative />
+            ) : move === 'received' ? (
+              <span className="ra-flight-turn">
+                <SunDisk value={disk!} />
+                <SunDisk />
+              </span>
             ) : (
               <SunDisk value={disk!} />
             )}

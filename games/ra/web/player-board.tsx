@@ -576,6 +576,7 @@ export function AuctionBadge({
 export function PlayerSummary({
   player,
   name,
+  portrait,
   active,
   auction,
   result,
@@ -586,6 +587,7 @@ export function PlayerSummary({
 }: {
   player: PublicPlayer;
   name: string;
+  portrait?: string | undefined;
   active: boolean;
   auction?: AuctionStatus | undefined;
   result?:
@@ -613,6 +615,14 @@ export function PlayerSummary({
       data-ra-settling={settlementTable ? settlementTable.step : undefined}
     >
       <header className="ra-seat-head">
+        {portrait && (
+          <img
+            className="ra-seat-portrait"
+            src={portrait}
+            alt=""
+            draggable={false}
+          />
+        )}
         <h2 className="ra-seat-summary-heading" title={name}>
           {name}
         </h2>
@@ -869,6 +879,72 @@ function RuleArtwork({ rule, flooded }: { rule: Rule; flooded: boolean }) {
   );
 }
 
+const disasterEffects: Record<string, string> = {
+  drought: '弃置 2 枚河流石板，先弃洪水，再弃尼罗河。',
+  funeral: '弃置 2 枚法老。',
+  earthquake: '弃置 2 枚纪念物。',
+  war: '弃置 2 枚文明。',
+};
+
+function RuleDetails({ rule }: { rule: Rule }) {
+  return (
+    <dl className="ra-rule-details">
+      {ruleDetails[rule].map(([condition, result]) => (
+        <div key={condition}>
+          <dt>{condition}</dt>
+          <dd>{result}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+// The lot has not been won yet. Show printed rules only, with no assumed
+// holdings, no projected points, and no access to the hidden bag.
+export function LotInspection({ tile, slot }: { tile: Tile; slot: number }) {
+  const [open, setOpen] = useState(false);
+  const label = tileNames[tile.face];
+  const rule = tile.kind;
+  return (
+    <>
+      <button
+        type="button"
+        className="ra-lot-inspect"
+        aria-label={`第 ${slot} 槽，查看${label}`}
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        <TileFace tile={tile} decorative />
+      </button>
+      {open && (
+        <OverlayPanel
+          title={`第 ${slot} 槽 · ${label}`}
+          close={() => setOpen(false)}
+          className="ra-lot-details"
+        >
+          <TileFace tile={tile} />
+          {rule === 'disaster' ? (
+            <section className="ra-disaster-details">
+              <strong>获得时处理</strong>
+              <p>{disasterEffects[tile.face]}不足 2 枚时全部弃置。</p>
+            </section>
+          ) : (
+            rule !== 'ra' && (
+              <>
+                <p>
+                  {persists(tile.id) ? '跨时代保留' : '时代结束弃置'} ·{' '}
+                  {rule === 'monument' ? '第三时代计分' : '每个时代计分'}
+                </p>
+                <RuleDetails rule={rule} />
+              </>
+            )
+          )}
+        </OverlayPanel>
+      )}
+    </>
+  );
+}
+
 function HoldingShelf({
   held,
   projection,
@@ -1030,14 +1106,7 @@ function HoldingShelf({
               </button>
             </header>
             <RuleArtwork rule={rule} flooded={flooded} />
-            <dl className="ra-rule-details">
-              {ruleDetails[rule].map(([condition, result]) => (
-                <div key={condition}>
-                  <dt>{condition}</dt>
-                  <dd>{result}</dd>
-                </div>
-              ))}
-            </dl>
+            <RuleDetails rule={rule} />
           </>
         )}
       </dialog>

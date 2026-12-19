@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useState } from 'react';
 import { tileNames, type Tile } from '../rules/data';
 import { sunDiskFace } from './sun-disk';
 
@@ -19,10 +19,24 @@ export function TileFace({
   tile: Tile;
   decorative?: boolean;
 }) {
+  const [failed, setFailed] = useState<string>();
+  const url = raArt(`tiles/${tile.face}.webp`);
+  // A single optional bitmap must not suspend the board or make an exchange
+  // ambiguous. Only fall back to the already projected face, never another tile.
+  if (!url || failed === url)
+    return (
+      <span
+        className={`ra-tile ra-${tile.kind} ra-tile-missing`}
+        aria-hidden={decorative}
+      >
+        {tileNames[tile.face]}
+      </span>
+    );
   return (
     <img
       className={`ra-tile ra-${tile.kind}`}
-      src={raArt(`tiles/${tile.face}.webp`)}
+      src={url}
+      onError={() => setFailed(url)}
       alt={decorative ? '' : tileNames[tile.face]}
       draggable={false}
     />

@@ -3,16 +3,13 @@ import { tile } from '../rules/data';
 import type { State } from '../rules/state';
 import { SunDisk } from './art';
 import { PreviewTile } from './player-board';
+import { winningBid } from './exchange';
 
 type AuctionRecord = NonNullable<State['lastAuction']>;
 type AuctionInfo = {
   record: AuctionRecord;
   name(seat: string): string;
 };
-
-function winningBid(record: AuctionRecord) {
-  return record.bids.find((bid) => bid.seat === record.winner)?.disk;
-}
 
 function Exchange({ record }: { record: AuctionRecord }) {
   const paid = winningBid(record);

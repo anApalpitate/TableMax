@@ -3,6 +3,7 @@ import { useId, useState } from 'react';
 import { RulebookIcon } from '@tablemax/web-host';
 import {
   Settings,
+  avatarFor,
   OverlayPanel,
   RoomManagement,
   RulesGuide,
@@ -21,13 +22,20 @@ import { RaPresentation, RaSetupSettings } from './presentation';
 import type { SettlementTable } from './settlement';
 import { RaEffects } from './effects';
 import { liveRaFeedback } from './feedback';
-import { PlayerBoard, PlayerSummary, AuctionBadge } from './player-board';
+import {
+  PlayerBoard,
+  PlayerSummary,
+  AuctionBadge,
+  LotInspection,
+} from './player-board';
+import { Horizon } from './horizon';
 import { AuctionRecap, AuctionRecordPanel } from './auction-recap';
 import { DecisionControls, type Exchange } from './decision-controls';
 import { raRulebook } from './rules-guide';
 import './ra.css';
 import './table-details.css';
 import './player-wide.css';
+import './temple.css';
 
 const causes = {
   drawRa: '抽到拉',
@@ -61,6 +69,12 @@ function RaScreen({ session }: { session: GameHost }) {
   const game = session.view?.gameView as RaView | null;
   const name = (id: string) =>
     session.view?.seats.find((seat) => seat.id === id)?.name ?? id;
+  const portrait = (id: string) => {
+    const seat = session.view?.seats.find((entry) => entry.id === id);
+    return seat && avatarFor(seat.avatarId);
+  };
+  const acting =
+    session.connected && !session.view?.paused ? game?.actor : null;
   const ownBoard =
     session.role === 'player'
       ? game?.players.find((player) => player.seat === session.self?.id)
@@ -131,7 +145,8 @@ function RaScreen({ session }: { session: GameHost }) {
           key={player.seat}
           player={player}
           name={name(player.seat)}
-          active={player.seat === game.actor}
+          portrait={portrait(player.seat)}
+          active={player.seat === acting}
           auction={auctionStatus(player.seat)}
           table
           score={
@@ -153,6 +168,7 @@ function RaScreen({ session }: { session: GameHost }) {
       data-role={session.role}
       data-players={game?.players.length}
     >
+      <Horizon />
       <header className="ra-header">
         <ScreenLink
           className="button secondary ra-home"
@@ -267,9 +283,13 @@ function RaScreen({ session }: { session: GameHost }) {
                   <strong>
                     {game.winner
                       ? `${name(game.winner)}获胜`
-                      : game.actor
-                        ? `${name(game.actor)}行动`
-                        : '对局结束'}
+                      : !session.connected
+                        ? '正在重新连接'
+                        : session.view?.paused
+                          ? '游戏已暂停'
+                          : game.actor
+                            ? `${name(game.actor)}行动`
+                            : '对局结束'}
                   </strong>
                   <span className="ra-central-disk">
                     <span className="ra-center-label">中央盘</span>{' '}
@@ -314,8 +334,14 @@ function RaScreen({ session }: { session: GameHost }) {
                             >
                               <TileFace tile={tile} decorative />
                             </button>
-                          ) : (
+                          ) : godMode ? (
                             <TileFace tile={tile} decorative />
+                          ) : (
+                            <LotInspection
+                              key={`${session.view?.instanceId}:${session.view?.branch}:${tile.id}`}
+                              tile={tile}
+                              slot={index + 1}
+                            />
                           ))}
                       </li>
                     );
@@ -331,11 +357,18 @@ function RaScreen({ session }: { session: GameHost }) {
                   ) : auction ? (
                     <div className="ra-lot-status">
                       <span>拍品 {game.lot.filter(Boolean).length} 块</span>
-                      <strong>
+                      <strong
+                        title={highestBid ? name(highestBid.seat) : undefined}
+                      >
                         {highestBid
                           ? `最高出价 ${highestBid.disk}`
                           : '尚无人出价'}
                       </strong>
+                      {highestBid && (
+                        <span className="ra-leader">
+                          {name(highestBid.seat)}
+                        </span>
+                      )}
                     </div>
                   ) : game.phase === 'ended' ? (
                     game.lot.some(Boolean) ? (
@@ -375,8 +408,14 @@ function RaScreen({ session }: { session: GameHost }) {
                     return (
                       <article
                         key={player.seat}
-                        data-active={player.seat === game.actor}
+                        data-active={player.seat === acting}
                       >
+                        <img
+                          className="ra-seat-portrait"
+                          src={portrait(player.seat)}
+                          alt=""
+                          draggable={false}
+                        />
                         <span
                           className="ra-auction-seat-name"
                           title={name(player.seat)}
@@ -445,7 +484,7 @@ function RaScreen({ session }: { session: GameHost }) {
                 <PlayerBoard
                   player={ownBoard}
                   name={name(ownBoard.seat)}
-                  active={ownBoard.seat === game.actor}
+                  active={ownBoard.seat === acting}
                   ended={game.phase === 'ended'}
                   epoch={game.epoch}
                   projection={projection}
@@ -519,7 +558,8 @@ function RaScreen({ session }: { session: GameHost }) {
                       key={player.seat}
                       player={player}
                       name={name(player.seat)}
-                      active={player.seat === game.actor}
+                      portrait={portrait(player.seat)}
+                      active={player.seat === acting}
                       auction={auctionStatus(player.seat)}
                     />
                   ))}

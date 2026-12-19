@@ -204,6 +204,49 @@
 
 .ra-scene[data-scene='won'] .ra-entrance-emblem {
   --subject-size: clamp(108px, min(21vw, 29vh), 245px);
+  /* The crossed trajectories pass behind the public receipt so the paid and
+     returned faces remain readable throughout the exchange. */
+  z-index: 2;
+}
+.ra-scene[data-scene='won'] .ra-entrance-banner {
+  z-index: 2;
+}
+.ra-scene[data-scene='won'] .ra-entrance-emblem:has(.ra-entrance-exchange) {
+  width: min(84vw, calc(2.2 * var(--subject-size)));
+  height: var(--subject-size);
+  aspect-ratio: auto;
+}
+.ra-scene[data-scene='won']
+  .ra-entrance-emblem:has(.ra-entrance-exchange)
+  :is(.ra-entrance-halo, .ra-entrance-shape) {
+  border-radius: 1000px;
+}
+.ra-entrance-exchange {
+  display: flex;
+  align-items: center;
+  gap: clamp(5px, 1.5vw, 24px);
+  color: var(--light);
+  font-size: clamp(18px, 3vh, 27px);
+  font-weight: bold;
+}
+.ra-entrance-exchange b {
+  font-size: 1.4em;
+}
+.ra-entrance-exchange > span {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+.ra-entrance-exchange > span .ra-sun {
+  width: min(44%, 40vw);
+  min-width: max(44px, calc(var(--subject-size) * 0.47));
+}
+.ra-scene[data-scene='won'] .ra-entrance-banner strong {
+  max-width: 86vw;
+  font-size: clamp(22px, min(4vw, 6vh), 60px);
+  letter-spacing: 0.03em;
+  overflow-wrap: anywhere;
+  text-align: center;
 }
 
 .ra-scene[data-scene='god'] .ra-entrance-halo {
@@ -379,6 +422,62 @@
   width: 100%;
   height: auto;
   filter: drop-shadow(0 0 7px var(--metal));
+}
+.ra-scene-flight[data-move] {
+  --arc: 60px;
+  animation-name: ra-disc-path;
+  animation-delay: 260ms;
+}
+.ra-scene-flight[data-move='received'] {
+  --arc: -60px;
+  animation-delay: 385ms;
+}
+.ra-scene-flight .ra-sun {
+  width: 100%;
+  display: block;
+}
+.ra-flight-turn {
+  display: grid;
+  transform-style: preserve-3d;
+  animation: ra-disc-flip 440ms 526ms ease-in-out both;
+}
+.ra-flight-turn .ra-sun {
+  grid-area: 1/1;
+  backface-visibility: hidden;
+}
+.ra-flight-turn .ra-sun + .ra-sun {
+  transform: rotateY(180deg);
+}
+@keyframes ra-disc-flip {
+  from {
+    transform: perspective(360px) rotateY(0);
+  }
+  to {
+    transform: perspective(360px) rotateY(180deg);
+  }
+}
+@keyframes ra-disc-path {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%);
+  }
+  12% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate(
+        calc(var(--dx) * 0.5 + var(--arc) - 50%),
+        calc(var(--dy) * 0.5 - 100%)
+      )
+      scale(1.25);
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(var(--dx) - 50%), calc(var(--dy) - 50%));
+  }
 }
 
 .ra-disaster-loss {
