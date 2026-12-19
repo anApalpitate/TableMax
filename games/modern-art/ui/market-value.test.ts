@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { marketValueParts } from './market-value';
+import { closingOffer, marketValueParts } from './market-value';
 import type { ModernArtView } from './view';
 const artist = (
   history: number[],
@@ -12,6 +12,22 @@ const artist = (
   playedCount: 3,
   history,
   currentValue,
+});
+describe('visible round ending before an offer', () => {
+  it('distinguishes a fifth painting, the final hand card and a regular lot', () => {
+    const a = { ...artist([], 30), playedCount: 4 };
+    const b = { ...artist([], 20), id: 'sigrid' as const };
+    const players = {
+      alice: { handCount: 1, collection: [], cash: null },
+      bob: { handCount: 1, collection: [], cash: null },
+    };
+    const view = { artists: [a, b], players };
+    expect(closingOffer(view, 'sigrid')).toBeNull();
+    expect(closingOffer(view, 'manuel')).toBe('第五幅');
+    players.bob.handCount = 0;
+    expect(closingOffer(view, 'sigrid')).toBe('最后一幅');
+    expect(closingOffer(view, 'manuel')).toBe('第五幅');
+  });
 });
 describe('market value composition', () => {
   it('uses the same historical base before and after current-round settlement', () => {

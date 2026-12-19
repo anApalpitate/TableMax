@@ -1,0 +1,608 @@
+/* Gallery lighting stays behind the paintings. Keep atlas pixels unfiltered. */
+.ma-screen[data-ma-viewport]:is(.host, .player, .public) {
+  --ma-ink: #222e2a;
+  --ma-paper: #fffdf4;
+  --gallery-green: #0c544d;
+  --gallery-brass: #e4b462;
+  --gallery-edge: #8c683f85;
+  --gallery-shadow:
+    0 1px #fff8e7 inset, 0 2px 0 #82634154, 1px 6px 12px #45290d1c;
+  background:
+    radial-gradient(ellipse at 19% 0, #fffdf2b8, transparent 79%),
+    repeating-linear-gradient(
+      96deg,
+      #ffe5bf0f 0 3px,
+      #885f3221 4px,
+      transparent 6px 12px
+    ),
+    repeating-linear-gradient(
+      92deg,
+      #d2ae83,
+      #e2c095 3%,
+      #edcca2 9%,
+      #bb895864 9.1%,
+      #ecd0ab 9.2%,
+      #ddbc92 14%
+    );
+  color: var(--ma-ink);
+}
+.ma-screen[data-ma-viewport] .ma-brand {
+  align-items: center;
+}
+.ma-screen[data-ma-viewport] .ma-brand svg {
+  width: 40px;
+  height: 34px;
+}
+.ma-screen[data-ma-viewport] .ma-brand strong {
+  font:
+    900 clamp(23px, 2.1vw, 38px)/1 'Arial Black',
+    sans-serif;
+  letter-spacing: -0.065em;
+  color: #152e2c;
+}
+@media (min-width: 1100px) {
+  .ma-screen.player[data-ma-viewport] .ma-brand {
+    display: flex;
+  }
+  .ma-screen.player[data-ma-viewport] .ma-brand span {
+    display: none;
+  }
+}
+.ma-screen[data-ma-viewport]
+  :is(
+    .ma-toolbar-icon,
+    .ma-toolbar .button,
+    .ma-toolbar button,
+    .secondary,
+    .ma-sort
+  ) {
+  color: #29463f;
+  border-color: #8d7455;
+  background: linear-gradient(150deg, #fffef7, #fbedd4);
+  box-shadow:
+    0 1px 0 #fff inset,
+    0 2px 0 #8a6f50;
+  border-radius: 7px;
+}
+.ma-screen[data-ma-viewport] .ma-round {
+  color: #173f39;
+  border-color: transparent;
+  background: transparent;
+}
+.ma-screen[data-ma-viewport] :is(button:enabled, .button, select):active {
+  translate: 0 1px;
+}
+.ma-screen[data-ma-viewport] :is(button, a, select, input):focus-visible {
+  outline: 3px solid #155650;
+  box-shadow: 0 0 0 3px #fffcdd;
+  outline-offset: 1px;
+}
+@media (hover: hover) {
+  .ma-screen[data-ma-viewport]
+    :is(.secondary, .button, .ma-sort):hover:not(:disabled) {
+    background: #fffdf3;
+    color: #0a5145;
+    border-color: currentColor;
+  }
+}
+.ma-screen[data-ma-viewport]
+  .ma-table
+  :is(
+    .ma-market,
+    .ma-player__cards,
+    .ma-player__operations,
+    .ma-results,
+    .ma-latest
+  ) {
+  border-color: var(--gallery-edge);
+  box-shadow: var(--gallery-shadow);
+  border-radius: 9px;
+  background: linear-gradient(145deg, #fffef7, #fff6e6);
+}
+.ma-screen[data-ma-viewport]
+  .ma-table
+  :is(.ma-market, .ma-player__cards, .ma-results)
+  h2 {
+  color: var(--gallery-green);
+}
+.ma-screen[data-ma-viewport] .ma-exhibit-prices {
+  border-spacing: 4px 0;
+}
+.ma-screen[data-ma-viewport] .ma-exhibit-prices thead th {
+  color: white;
+  background: var(--ma-artist);
+  text-shadow: 0 1px 2px #0004;
+  border-radius: 6px 6px 0 0;
+}
+.ma-screen[data-ma-viewport] .ma-exhibit-prices .ma-artist__swatch {
+  color: var(--ma-artist);
+  background: var(--ma-paper);
+}
+.ma-screen[data-ma-viewport] .ma-exhibit-prices tbody td {
+  background: #f4eedd;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.ma-screen[data-ma-viewport] .ma-exhibit-prices tbody tr:last-child td {
+  border-radius: 0 0 5px 5px;
+}
+.ma-screen[data-ma-viewport] .ma-exhibit-prices thead th[aria-current] {
+  outline: 2px solid #183c34;
+  outline-offset: -2px;
+}
+.ma-screen[data-ma-viewport] .ma-exhibit-prices tbody td[data-featured] {
+  background: #d1e5db;
+  color: #0b493f;
+  box-shadow:
+    inset 2px 0,
+    inset -2px 0;
+}
+.ma-screen[data-ma-viewport]
+  .ma-exhibit-prices
+  tbody
+  tr:last-child
+  td[data-featured] {
+  box-shadow:
+    inset 2px 0,
+    inset -2px 0,
+    inset 0 -2px;
+}
+.ma-screen[data-ma-viewport] .ma-exhibit-prices__pips i {
+  width: 12%;
+  height: 5px;
+  border-radius: 1px;
+  background: #34271524;
+}
+.ma-screen[data-ma-viewport] .ma-exhibit-prices__pips i[data-filled='true'] {
+  background: var(--ma-artist);
+}
+@media (min-height: 685px) and (min-width: 1140px) {
+  .ma-screen[data-ma-viewport] .ma-market--exhibit .ma-exhibit-prices {
+    height: 66%;
+    font-size: var(--ma-exhibit-type, 18px);
+  }
+}
+.ma-screen.player[data-ma-viewport]
+  .ma-market--summary
+  .ma-artist[aria-current] {
+  border-color: var(--ma-artist);
+  background: var(--ma-artist);
+  color: white;
+  box-shadow: inset 0 -3px #0003;
+}
+.ma-screen.player[data-ma-viewport]
+  .ma-market--summary
+  .ma-artist[aria-current]
+  :is(h3, .ma-artist__value, .ma-artist__count strong) {
+  color: white;
+}
+
+/* A brass picture rail, indirect light on the wall and an inset stage. */
+.ma-screen[data-ma-viewport] .ma-table .ma-center .ma-auction {
+  --ma-auction-ink: #fff0bc;
+  border: 1px solid #29382f;
+  border-radius: 10px;
+  color: #fff9e5;
+  background:
+    radial-gradient(ellipse at 25% 1%, #fce4a956, transparent 43%),
+    radial-gradient(ellipse at 80% 0, #75b09a45, transparent 58%),
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 27px,
+      #00000012 27px 28px,
+      #ffffff08 28px 29px
+    ),
+    linear-gradient(160deg, #215950, #123f3b 70%, #0c302f);
+  box-shadow:
+    inset 0 2px 8px #091f2182,
+    inset 0 0 0 3px #bb9867,
+    0 2px 0 #755939,
+    2px 7px 12px #291f1736;
+}
+.ma-screen[data-ma-viewport]
+  .ma-auction
+  :is(
+    .ma-auction__label p,
+    .ma-auction__label h2,
+    .ma-offer-name,
+    .ma-offer-status,
+    .ma-theme > span,
+    .ma-theme__lead,
+    .ma-theme__identity,
+    .ma-notice,
+    .ma-sale-receipt,
+    .ma-gavel
+  ) {
+  color: #fff7e4;
+}
+.ma-screen[data-ma-viewport]
+  .ma-auction
+  :is(.ma-theme > strong, .ma-sale-receipt strong) {
+  color: #ffdc87;
+  font-variant-numeric: tabular-nums lining-nums;
+  text-shadow: 0 2px 2px #011e1d87;
+}
+.ma-screen[data-ma-viewport] .ma-auction .ma-decision-progress {
+  background: #062e2a;
+  box-shadow: 0 1px #d1bf9447;
+}
+.ma-screen[data-ma-viewport]
+  .ma-auction
+  .ma-decision-progress:not(.ma-decision-progress--paused)
+  span {
+  background: linear-gradient(#ffeda6, #e3ac50);
+}
+.ma-screen[data-ma-viewport]
+  .ma-auction
+  :is(.ma-auction__mark, .ma-theme__price-tag) {
+  color: #503412;
+  border-color: #b07f36;
+  background: linear-gradient(
+    135deg,
+    #fff2c5,
+    #e1ac57 38%,
+    #ffe1a0 82%,
+    #e8b962
+  );
+  box-shadow:
+    inset 0 1px 1px #fff,
+    0 2px 0 #84592e,
+    0 4px 8px #061e21ad;
+}
+.ma-screen[data-ma-viewport] .ma-auction .ma-theme__price-tag::before {
+  border-color: #eac78b;
+}
+.ma-screen[data-ma-viewport] .ma-auction .ma-theme__stairs i {
+  border-radius: 2px 2px 0 0;
+  background: #f7edcb;
+  border-color: #bd9559;
+  box-shadow: 1px 2px 3px #071f1c7a;
+}
+.ma-screen[data-ma-viewport] .ma-auction .ma-theme__stairs i:first-of-type {
+  opacity: 0.55;
+}
+.ma-screen[data-ma-viewport] .ma-auction .ma-theme__stairs i:last-of-type {
+  background: var(--gallery-brass);
+}
+.ma-screen[data-ma-viewport] .ma-auction .ma-theme__envelopes > span {
+  color: #fff2d7;
+}
+.ma-screen[data-ma-viewport]
+  .ma-auction
+  .ma-theme__envelopes
+  .ma-theme__sealed {
+  color: #ffce6c;
+}
+.ma-screen[data-ma-viewport] .ma-auction .ma-theme__sealed > svg {
+  border-color: currentColor;
+}
+.ma-screen[data-ma-viewport] .ma-auction .ma-theme__ring > svg {
+  stroke: #ffdf92;
+}
+.ma-screen[data-ma-viewport] .ma-auction .ma-theme__pair > span {
+  box-shadow: 0 2px 6px #0006;
+}
+.ma-screen[data-ma-viewport] .ma-auction .ma-seat-number {
+  background: #fbefd7;
+  color: #263d36;
+}
+.ma-screen[data-ma-viewport] .ma-auction .ma-auction__participants > span {
+  color: #fff9e8;
+  background: #062e2a85;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px #fffbeb4d inset;
+}
+.ma-screen[data-ma-viewport]
+  .ma-auction
+  .ma-auction__participants
+  > .ma-active {
+  background: #fff3d7;
+  color: #283a33;
+}
+.ma-screen[data-ma-viewport] .ma-auction .ma-active .ma-seat-number {
+  background: #28463e;
+  color: white;
+}
+.ma-screen[data-ma-viewport]
+  .ma-auction
+  .ma-auction__participants
+  > span[data-own-seat] {
+  color: #4b2b12;
+  background: #ffcf6f;
+}
+.ma-screen[data-ma-viewport]
+  .ma-auction
+  [data-own-seat]
+  .ma-my-seat
+  + strong
+  + .ma-bid-pending {
+  border-color: #755538;
+}
+.ma-screen[data-ma-viewport] .ma-auction__paintings > .ma-card,
+.ma-screen[data-ma-viewport] .ma-sold-lot .ma-card {
+  box-shadow:
+    inset 0 0 0 1px #eed396,
+    0 0 0 1px #f7dd9c,
+    1px 3px 0 #6f4921,
+    2px 8px 13px #071b1c8c;
+}
+.ma-screen[data-ma-viewport] .ma-card__art {
+  box-shadow: inset 1px 2px 3px #180b0030;
+}
+.ma-screen[data-ma-viewport] .ma-table--management .ma-auction--waiting {
+  display: grid;
+  grid-template-columns: 1fr;
+  grid-template-rows: auto auto;
+  align-content: center;
+  justify-items: center;
+  min-width: 0;
+}
+.ma-screen[data-ma-viewport]
+  .ma-table--management
+  .ma-auction--waiting:has(.ma-sold-lot) {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+}
+.ma-screen[data-ma-viewport] .ma-table--management .ma-offer-portrait {
+  width: clamp(64px, 7vw, 130px);
+  height: auto;
+  flex: none;
+  aspect-ratio: 1;
+  filter: drop-shadow(1px 4px 4px #0f302c88);
+}
+.ma-screen[data-ma-viewport] .ma-table--management .ma-offer-status {
+  font-size: clamp(20px, 2vw, 38px);
+  font-weight: 700;
+}
+.ma-sold-lot {
+  grid-column: 1;
+  grid-row: 1 / 3;
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  color: #ffdc87;
+  font-size: clamp(18px, 1.6vw, 32px);
+}
+.ma-sold-lot > div {
+  display: flex;
+  gap: 8px;
+}
+.ma-screen .ma-sold-lot .ma-card {
+  width: clamp(64px, min(9vw, 16vh), 240px);
+}
+.ma-screen .ma-sold-lot .ma-card :is(.ma-card__head, .ma-card__foot) {
+  display: none;
+}
+@media (max-width: 639px) {
+  .ma-screen .ma-sold-lot {
+    display: none;
+  }
+}
+
+/* An offer is always an explicit action, even after correcting a stale bid. */
+.ma-screen.player[data-ma-viewport] .ma-table .ma-bid__field .ma-bid__floor {
+  flex: 0 0 auto;
+  padding: 4px 8px;
+  border: 1px solid #ae9170;
+  background: #fff8e9;
+  color: var(--gallery-green);
+}
+.ma-screen.player[data-ma-viewport] .ma-table .ma-bid__step {
+  background: #e6ece0;
+  color: #184a42;
+  border: 1px solid #82988b;
+}
+.ma-screen.player[data-ma-viewport] .ma-table .ma-bid__field input {
+  color: var(--gallery-green);
+  border-color: #327969;
+  font-variant-numeric: tabular-nums;
+}
+.ma-screen.player[data-ma-viewport]
+  .ma-table
+  .ma-bid__field
+  input[aria-invalid='true'] {
+  border-color: #a3351f;
+}
+.ma-screen.player[data-ma-viewport]
+  .ma-table
+  :is(.ma-controls__simple button, .ma-bid__submit button[type='submit']):not(
+    .secondary
+  ) {
+  color: #fffdf2;
+  background: linear-gradient(#1d6f61, #0c514b);
+  box-shadow:
+    0 1px #a1cbbb inset,
+    0 2px #062f2c;
+  border: 1px solid #0c4d43;
+}
+.ma-screen.player[data-ma-viewport] .ma-table .ma-hand {
+  border-radius: 6px;
+  background: #e7d7bb;
+  box-shadow: inset 0 2px 6px #56381e45;
+}
+.ma-screen.player[data-ma-viewport]
+  .ma-table
+  .ma-hand__card--available
+  .ma-card {
+  box-shadow:
+    0 0 0 2px #fff9db,
+    0 0 0 4px #0a6051,
+    0 6px 11px #5f46254d;
+}
+.ma-screen .ma-card__ending {
+  margin: 3px -2px 0;
+  padding: 3px 1px;
+  font-size: 16px;
+  text-align: center;
+  color: white;
+  background: #923a24;
+}
+.ma-screen[data-ma-viewport] .ma-table--management .ma-museum {
+  border-color: #947457;
+  border-radius: 8px;
+  box-shadow: var(--gallery-shadow);
+}
+.ma-screen[data-ma-viewport] .ma-table--management .ma-museum--active {
+  border-color: #0b5749;
+  box-shadow:
+    var(--gallery-shadow),
+    inset 0 0 0 2px #fff5da;
+}
+.ma-screen[data-ma-viewport]
+  .ma-table--management
+  .ma-museum--active
+  .ma-seat-number {
+  background: var(--gallery-green);
+  color: white;
+}
+.ma-screen[data-ma-viewport] .ma-table--management .ma-museum__portrait {
+  width: clamp(32px, 3.4vw, 64px);
+  height: auto;
+  aspect-ratio: 1;
+}
+@media (min-width: 1100px) and (min-height: 680px) and (max-width: 2199px) {
+  .ma-screen .ma-table--management {
+    --ma-exhibit-height: min(calc(55dvh - 12px), 620px);
+    --ma-gallery-card-min: clamp(96px, 16dvh, 164px);
+  }
+  .ma-screen[data-ma-viewport] .ma-museum__screen {
+    margin-bottom: 3px;
+  }
+  .ma-screen[data-ma-viewport]
+    .ma-table--management
+    .ma-museum:not(:has(.ma-museum__collection))
+    .ma-museum__screen {
+    min-height: calc(var(--ma-gallery-card-min) - 32px);
+    padding-block: 6px;
+    border-bottom: none;
+  }
+}
+.ma-screen[data-ma-viewport] .ma-table--management .ma-theme__envelopes > span {
+  flex: 1;
+  min-width: 0;
+}
+.ma-screen[data-ma-viewport] .ma-auction__paintings .ma-card {
+  position: relative;
+}
+.ma-screen[data-ma-viewport] .ma-auction__paintings .ma-card__inspect {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  padding: 5px;
+  width: 100%;
+  min-width: 44px;
+  align-items: end;
+  justify-items: end;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #385747;
+  cursor: zoom-in;
+}
+.ma-screen[data-ma-viewport] .ma-auction__paintings .ma-card__inspect svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 2.2;
+}
+.ma-screen[data-ma-viewport]
+  .ma-auction__paintings
+  .ma-card__inspect:is(:focus-visible, :hover) {
+  outline: 3px solid #ffe297;
+  outline-offset: -4px;
+}
+/* Never print a zoom glyph across a short caption or over the painting. */
+.ma-screen .ma-auction__paintings:has(> :nth-child(2)) .ma-card__inspect svg,
+.ma-screen.player .ma-auction__paintings .ma-card__inspect svg {
+  display: none;
+}
+@media (max-height: 609px) {
+  .ma-screen .ma-auction__paintings .ma-card__inspect svg {
+    display: none;
+  }
+}
+.ma-print.dialog-surface {
+  width: min(92vw, 530px);
+  background: #fffaf0;
+  color: #173e36;
+}
+.ma-print figure {
+  margin: 0;
+  text-align: center;
+}
+.ma-print__image {
+  display: grid;
+  place-items: center;
+  width: min(100%, 50dvh, 440px);
+  aspect-ratio: 1;
+  position: relative;
+  margin: 0 auto 12px;
+  border: 7px solid #154d47;
+  outline: 1px solid #c39b66;
+  background: #f0e3cc;
+  font-size: 16px;
+  box-shadow: 1px 4px 8px #58351d40;
+}
+.ma-print__image > span + span {
+  position: absolute;
+  inset: 0;
+  background-size: 400% 400%;
+}
+.ma-print figcaption {
+  display: grid;
+  gap: 5px;
+  font-size: 18px;
+}
+.ma-print figcaption b {
+  font-size: 22px;
+  color: #90471a;
+}
+.ma-print__title {
+  display: inline-block;
+  white-space: nowrap;
+  color: #895128;
+}
+.ma-card__missing {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  background:
+    repeating-linear-gradient(135deg, #29262608 0 6px, #48250410 6px 8px),
+    #fff5d9;
+  color: #33281b;
+  font-size: 16px;
+}
+.ma-card__missing svg {
+  width: clamp(22px, 3vw, 48px);
+  color: var(--ma-artist);
+}
+@media (min-width: 366px) and (max-width: 639px) {
+  .ma-screen.player
+    .ma-auction__paintings
+    .ma-card:only-child
+    .ma-card__inspect
+    svg {
+    display: block;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ma-screen.ma-saved .ma-sold-lot > div,
+  .ma-screen.ma-saved .ma-sale-receipt strong {
+    animation: ma-gallery-stamp 370ms ease-out both;
+  }
+}
+@keyframes ma-gallery-stamp {
+  0% {
+    transform: translateY(-5px) scale(1.07);
+    opacity: 0.3;
+  }
+  72% {
+    transform: translateY(1px) scale(0.99);
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}

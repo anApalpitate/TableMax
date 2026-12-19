@@ -18,6 +18,7 @@ import '../ui/player-wide.css';
 import '../ui/viewport.css';
 import '../ui/management.css';
 import '../ui/bidding.css';
+import '../ui/gallery.css';
 import { MenuIcon, RulebookIcon } from '@tablemax/web-host';
 import type { GameClient, GameHost as RoomSession } from '@tablemax/web-host';
 import { ScreenLink } from '@tablemax/web-host';
@@ -144,6 +145,7 @@ function ModernArtScreen({ session }: { session: RoomSession }) {
           <RoundResult view={game} names={names} portraits={portraits} />
         ) : (
           <AuctionStage
+            key={`${view.instanceId}:${view.branch}`}
             view={game}
             names={names}
             portraits={portraits}
@@ -217,6 +219,11 @@ function ModernArtScreen({ session }: { session: RoomSession }) {
           <span className="ma-box-label">盒子</span>
         </ScreenLink>
         <div className="ma-brand">
+          <svg viewBox="0 0 42 36" aria-hidden="true">
+            <path fill="#166358" d="M1 34V2l16 16L33 2v32h-9V21l-7 7-7-7v13Z" />
+            <circle fill="#c64a28" cx="35" cy="8" r="7" />
+            <path fill="#dda32b" d="m16 2 7 7-6 6-7-7Z" />
+          </svg>
           <strong>MODERN ART</strong>
           <span>现代艺术</span>
         </div>

@@ -5,7 +5,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { ModernArtLog, ModernArtView } from '../view';
-import { ArtCard } from '../ArtCard';
+import { ArtCard, AuctionPainting } from '../ArtCard';
 import { auctionNames, money } from './labels';
 import { ArtistMark, AuctionMark } from '../painting-display';
 import { artistPresentation } from '../artist-presentation';
@@ -147,6 +147,7 @@ export function MarketBoard({
   management?: boolean;
 }) {
   const settled = view.phase === 'round-result' || view.phase === 'ended';
+  const featured = view.auction?.cards[0]?.artistId;
   if (management) {
     const values = view.artists.map((artist) =>
       marketValueParts(artist, view.round),
@@ -169,6 +170,7 @@ export function MarketBoard({
                 <th
                   key={id}
                   scope="col"
+                  aria-current={featured === id || undefined}
                   title={name}
                   style={
                     {
@@ -190,6 +192,7 @@ export function MarketBoard({
               {view.artists.map(({ id, playedCount }) => (
                 <td
                   key={id}
+                  data-featured={featured === id || undefined}
                   style={
                     {
                       '--ma-artist': artistPresentation[id].color,
@@ -208,19 +211,33 @@ export function MarketBoard({
             <tr className="ma-exhibit-prices__amount">
               <th scope="row">{amount}</th>
               {view.artists.map(({ id, currentValue }) => (
-                <td key={id}>{currentValue}</td>
+                <td key={id} data-featured={featured === id || undefined}>
+                  {currentValue}
+                </td>
               ))}
             </tr>
             <tr>
               <th scope="row">历史</th>
               {values.map(({ historical }, index) => (
-                <td key={view.artists[index]!.id}>{historical}</td>
+                <td
+                  key={view.artists[index]!.id}
+                  data-featured={
+                    featured === view.artists[index]!.id || undefined
+                  }
+                >
+                  {historical}
+                </td>
               ))}
             </tr>
             <tr>
               <th scope="row">本轮</th>
               {values.map(({ eligible, increment }, index) => (
-                <td key={view.artists[index]!.id}>
+                <td
+                  key={view.artists[index]!.id}
+                  data-featured={
+                    featured === view.artists[index]!.id || undefined
+                  }
+                >
                   {eligible ? (
                     `+${increment}`
                   ) : (
@@ -285,6 +302,7 @@ export function MarketBoard({
             <div
               key={artist.id}
               className="ma-artist"
+              aria-current={featured === artist.id || undefined}
               style={
                 {
                   '--ma-artist': artistPresentation[artist.id].color,
@@ -473,12 +491,37 @@ export function AuctionStage({
   const offering = view.phase === 'offer' && Boolean(view.turnSeat);
   const waitingLabel =
     activityMessage ?? (offering ? '正在选画' : '本轮拍卖已结束');
+  const sale =
+    offering &&
+    !activityMessage &&
+    view.latest?.verb === 'sale' &&
+    view.latest.winner &&
+    view.latest.amount !== null
+      ? view.latest
+      : null;
   if (!auction)
     return (
       <section
         className={`ma-auction ma-auction--waiting ${offering ? 'ma-auction--offer' : ''}`}
         aria-label="拍卖台"
       >
+        {management && sale?.winner && sale.amount !== null && (
+          <div className="ma-sold-lot">
+            <div>
+              {sale.cards.map((card) => (
+                <ArtCard
+                  key={card.id}
+                  card={card}
+                  artist={view.artists.find((a) => a.id === card.artistId)}
+                />
+              ))}
+            </div>
+            <strong>
+              第 {publicSeatNumber(view, sale.winner)} 席 · {money(sale.amount)}{' '}
+              拍得
+            </strong>
+          </div>
+        )}
         {offering ? (
           <div className="ma-offer-identity" data-seat-id={view.turnSeat}>
             {portraits?.[view.turnSeat!] && (
@@ -516,22 +559,15 @@ export function AuctionStage({
           </span>
         )}
         {waitingNotice ?? <p className="ma-offer-status">{waitingLabel}</p>}
-        {offering &&
-          !management &&
-          !activityMessage &&
-          view.latest?.verb === 'sale' &&
-          view.latest.winner &&
-          view.latest.amount !== null && (
-            <p className="ma-sale-receipt">
-              <span>{paintingsLabel(view, view.latest)}</span>
-              <strong>
-                {view.self?.seatId === view.latest.winner
-                  ? '你'
-                  : names[view.latest.winner]}
-                以 {money(view.latest.amount)} 拍得
-              </strong>
-            </p>
-          )}
+        {!management && sale?.winner && sale.amount !== null && (
+          <p className="ma-sale-receipt">
+            <span>{paintingsLabel(view, sale)}</span>
+            <strong>
+              {view.self?.seatId === sale.winner ? '你' : names[sale.winner]}以{' '}
+              {money(sale.amount)} 拍得
+            </strong>
+          </p>
+        )}
         {countdown}
       </section>
     );
@@ -592,10 +628,11 @@ export function AuctionStage({
       </div>
       <div className="ma-auction__paintings">
         {auction.cards.map((card) => (
-          <ArtCard
-            key={card.id}
+          <AuctionPainting
+            key={`${auction.id}:${card.id}`}
             card={card}
-            artist={view.artists.find((a) => a.id === card.artistId)}
+            artist={view.artists.find((a) => a.id === card.artistId)!}
+            round={view.round}
           />
         ))}
       </div>

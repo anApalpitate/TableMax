@@ -1,4 +1,4 @@
-import { useRef, useState, useSyncExternalStore } from 'react';
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Action, ModernArtView } from '../view';
 import { ArtCard } from '../ArtCard';
 import { money } from '../public/labels';
@@ -11,6 +11,7 @@ import { artistPresentation } from '../artist-presentation';
 import { auctionNames } from '../public/labels';
 import type { CSSProperties, ReactNode } from 'react';
 import { sortPaintings, type PaintingSort } from '../sorting';
+import { closingOffer } from '../market-value';
 
 type MoneyAction = Extract<Action, { amount: number }>;
 
@@ -90,6 +91,15 @@ function AmountControls({
         </small>
       </label>
       <div className="ma-bid__field">
+        <button
+          type="button"
+          className="ma-bid__floor"
+          aria-label={`填写最低报价 ${money(minimum)}`}
+          disabled={locked || chosen?.amount === minimum}
+          onClick={() => setAmount(String(minimum))}
+        >
+          {minimum === 0 ? '归零' : '最低'}
+        </button>
         <button
           type="button"
           className="ma-bid__step"
@@ -196,6 +206,29 @@ export function PlayerControls({
   } | null>(null);
   const handRef = useRef<HTMLDivElement>(null);
   const wideHand = useSyncExternalStore(subscribeHandWidth, wideHandWidth);
+  const [pages, setPages] = useState({ back: false, next: false });
+  useLayoutEffect(() => {
+    const hand = handRef.current;
+    if (!hand) return;
+    const measure = () => {
+      const back = hand.scrollLeft > 1;
+      const next = hand.scrollWidth - hand.clientWidth - hand.scrollLeft > 1;
+      setPages((current) =>
+        back === current.back && next === current.next
+          ? current
+          : { back, next },
+      );
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(hand);
+    if (hand.firstElementChild) observer.observe(hand.firstElementChild);
+    hand.addEventListener('scroll', measure, { passive: true });
+    measure();
+    return () => {
+      observer.disconnect();
+      hand.removeEventListener('scroll', measure);
+    };
+  }, [wideHand, self?.hand.length, sort]);
   if (!self) return null;
   const moneyActions = actions.filter(
     (action): action is MoneyAction => 'amount' in action,
@@ -395,6 +428,7 @@ export function PlayerControls({
                 className="secondary"
                 aria-label="上一页手牌"
                 aria-controls="ma-hand-gallery"
+                disabled={!pages.back}
                 onClick={() => browseHand(-1)}
               >
                 ‹
@@ -404,6 +438,7 @@ export function PlayerControls({
                 className="secondary"
                 aria-label="下一页手牌"
                 aria-controls="ma-hand-gallery"
+                disabled={!pages.next}
                 onClick={() => browseHand(1)}
               >
                 ›
@@ -423,6 +458,7 @@ export function PlayerControls({
               const artist = view.artists.find(
                 (entry) => entry.id === card.artistId,
               );
+              const ending = action ? closingOffer(view, card.artistId) : null;
               return (
                 <button
                   key={card.id}
@@ -430,13 +466,13 @@ export function PlayerControls({
                   data-card-id={card.id}
                   data-ma-action={action?.type}
                   className={`ma-hand__card ${action ? 'ma-hand__card--available' : ''} ${action?.type === 'add-double' && !locked && !activityMessage ? 'ma-hand__card--double' : ''}`}
-                  aria-label={`${action?.type === 'add-double' ? '追加' : action ? '上拍' : '手牌'} ${artist?.name ?? card.artistId} ${card.title}`}
+                  aria-label={`${action?.type === 'add-double' ? '追加' : action ? '上拍' : '手牌'} ${artist?.name ?? card.artistId} ${card.title}${ending ? `，${ending}，结束本轮且不成交` : ''}`}
                   disabled={locked || !action}
                   onClick={() => {
                     if (action) choose(action);
                   }}
                 >
-                  <ArtCard card={card} artist={artist} />
+                  <ArtCard card={card} artist={artist} ending={ending} />
                 </button>
               );
             })}
