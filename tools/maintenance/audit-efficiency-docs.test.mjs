@@ -5,6 +5,9 @@ import {
   rmSync,
   mkdirSync,
   readFileSync,
+  symlinkSync,
+  readlinkSync,
+  unlinkSync,
   existsSync,
 } from 'node:fs';
 import { resolve, join, dirname, sep } from 'node:path';
@@ -449,6 +452,49 @@ test('task delivery: static offline HTML, CSS dependencies and frozen inventory 
   assert.equal(result.failed, false, JSON.stringify(result));
   assert.ok(result.checkedFiles >= 7);
   assert.match(result.limits, /no rendering/);
+});
+
+test('task delivery: a retained test junction binds a separate empty local target, never a selected file', (t) => {
+  const { root, base, delivery, write } = deliveryFixture();
+  const cleanup = delivery.temporary.cleanup;
+  const plan = JSON.parse(readFileSync(join(root, cleanup.manifest)));
+  const path = base + '/negative-check/link';
+  const target = base + '/empty-target';
+  const link = join(root, path);
+  mkdirSync(dirname(link));
+  mkdirSync(join(root, target));
+  symlinkSync(
+    join(root, target),
+    link,
+    process.platform === 'win32' ? 'junction' : 'dir',
+  );
+  const raw = readlinkSync(link);
+  t.after(() => {
+    if (readlinkSync(link) === raw) unlinkSync(link);
+  });
+  function check(records) {
+    plan.protectedLinks = records;
+    write(cleanup.manifest, JSON.stringify(plan));
+    cleanup.manifestSha256 = sourceSha256(
+      readFileSync(join(root, cleanup.manifest)),
+    );
+    return auditTaskDelivery(root, delivery).failed;
+  }
+  assert.equal(check([]), true);
+  assert.equal(check([{ path, target }]), false);
+  assert.equal(
+    check([
+      { path, target },
+      { path, target },
+    ]),
+    true,
+  );
+  assert.equal(check([{ path, target: base + '/../elsewhere' }]), true);
+  assert.equal(check([{ path, target: base + '/style.css' }]), true);
+  assert.equal(check([{ path: path + '-other', target }]), true);
+  write(target + '/do-not-delete.txt', 'test');
+  assert.equal(check([{ path, target }]), true);
+  assert.equal(readlinkSync(link), raw);
 });
 
 test('task delivery: nonvisual work has an explicit no-temporary-files reason', () => {

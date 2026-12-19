@@ -9,6 +9,7 @@ $archiveHash = 'a' * 64
 $cutoff = [DateTime]::UtcNow.AddMinutes(-30)
 $Apply = $false
 $checks = 0
+$guardLink=$null
 $busy = $false
 $idleCalls = 0
 $idleHook = $null
@@ -92,6 +93,22 @@ try {
   $plan.id='fixture-link-sibling';$plan.entries=@([PSCustomObject]@{name='siblings';reason='regular file beside junction';files=@($siblingFile)});Save-Plan
   Invoke-TemporaryRetirement
   Check ((Test-Path -LiteralPath (Join-Path $target 'keep.txt')) -and (Test-Path -LiteralPath (Join-Path $temporary 'siblings/link')) -and -not (Test-Path -LiteralPath (Join-Path $workspace $siblingFile.path)))
+  $protectedFile=Write-Fixture 'protected-test/old.txt'
+  $retained=New-Item -ItemType Directory -Path (Join-Path $temporary 'protected-test/empty-target')
+  $guardLink=Join-Path $temporary 'protected-test/test-link'
+  New-Item -ItemType Junction -Path $guardLink -Target $retained.FullName | Out-Null
+  $plan.id='fixture-local-empty'
+  $plan.entries=@([PSCustomObject]@{name='protected-test';reason='test fixture beside retained junction';files=@($protectedFile)})
+  $plan | Add-Member -NotePropertyName protectedLinks -NotePropertyValue @([PSCustomObject]@{path='tmp/protected-test/test-link';target='tmp/protected-test/empty-target'})
+  Save-Plan
+  $unknown=Join-Path $retained.FullName 'later.txt'
+  [IO.File]::WriteAllText($unknown,'new file')
+  $refused=$false;try { Invoke-TemporaryRetirement } catch { $refused=$true }
+  Check ($refused -and (Test-Path -LiteralPath $unknown) -and (Test-Path -LiteralPath (Join-Path $workspace $protectedFile.path)))
+  Remove-Item -LiteralPath $unknown
+  Invoke-TemporaryRetirement
+  Check ((Test-Path -LiteralPath $guardLink) -and (Test-Path -LiteralPath $retained.FullName) -and -not (Test-Path -LiteralPath (Join-Path $workspace $protectedFile.path)))
+  $plan.PSObject.Properties.Remove('protectedLinks')
   $first=Write-Fixture 'partial/first.txt';$second=Write-Fixture 'partial/second.txt'
   $plan.id='fixture-partial';$plan.entries=@([PSCustomObject]@{name='partial';reason='mutation before second deletion';files=@($first,$second)});Save-Plan
   $idleCalls=0;$idleHook={if($idleCalls -eq 2){[IO.File]::WriteAllText((Join-Path $workspace $second.path),'mutated')}}
@@ -102,6 +119,7 @@ try {
   Write-Host ('Temporary retirement: ' + $checks + ' checks passed.')
 }
 finally {
+  if ($guardLink -and (Test-Path -LiteralPath $guardLink) -and (Get-Item -LiteralPath $guardLink -Force).LinkType -eq 'Junction') { [IO.Directory]::Delete($guardLink) }
   $link=Join-Path $temporary 'linked'
   if (Test-Path -LiteralPath $link) { [IO.Directory]::Delete($link) }
   $siblingLink=Join-Path $temporary 'siblings/link'

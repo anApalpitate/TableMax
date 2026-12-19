@@ -1,4 +1,4 @@
-import { lstatSync, readdirSync, readFileSync } from 'node:fs';
+import { lstatSync, readdirSync, readFileSync, readlinkSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 
@@ -132,6 +132,40 @@ export function auditTaskDelivery(root, delivery) {
         if (bytes.length !== item.bytes || sha256(bytes) !== item.sha256)
           throw new Error('Temporary file changed: ' + item.path);
       }
+      // A negative path test can leave a junction beside its empty target.
+      // Bind both without ever traversing a link or admitting linked files.
+      const retained = new Map();
+      const protectedTargets = new Set();
+      const taskDirectory = resolve(root, temporaryRoot);
+      for (const { path, target } of plan.protectedLinks ?? []) {
+        for (const name of [path, target]) {
+          if (
+            typeof name !== 'string' ||
+            !name.startsWith(temporaryRoot + '/') ||
+            name
+              .split('/')
+              .some(
+                (segment) =>
+                  !segment ||
+                  segment === '.' ||
+                  segment === '..' ||
+                  segment === '.git',
+              ) ||
+            /[\\:*?]/.test(name) ||
+            !inside(taskDirectory, resolve(root, name))
+          )
+            throw new Error('Invalid protected fixture path');
+        }
+        if (
+          retained.has(path) ||
+          dirname(target) !== temporaryRoot ||
+          path === target ||
+          protectedTargets.has(target)
+        )
+          throw new Error('Duplicate or nested protected fixture');
+        retained.set(path, resolve(root, target));
+        protectedTargets.add(target);
+      }
       function inventory(directory) {
         if (lstatSync(directory).isSymbolicLink())
           throw new Error('Linked temporary directory is protected');
@@ -140,16 +174,30 @@ export function auditTaskDelivery(root, delivery) {
             throw new Error('Nested repository is protected');
           const absolute = resolve(directory, name);
           const stat = lstatSync(absolute);
-          if (stat.isSymbolicLink()) throw new Error('Linked temporary member');
+          const key = relative(root, absolute).split(sep).join('/');
+          if (stat.isSymbolicLink()) {
+            const target = retained.get(key);
+            if (
+              !target ||
+              resolve(dirname(absolute), readlinkSync(absolute)) !== target
+            )
+              throw new Error('Linked temporary member');
+            retained.delete(key);
+            continue;
+          }
+          if (protectedTargets.has(key)) {
+            if (!stat.isDirectory() || readdirSync(absolute).length)
+              throw new Error('Fixture target must remain an empty directory');
+            protectedTargets.delete(key);
+          }
           if (stat.isDirectory()) inventory(absolute);
-          else if (
-            !expected.delete(relative(root, absolute).split(sep).join('/'))
-          )
+          else if (!expected.delete(key))
             throw new Error('Unlisted temporary member');
         }
       }
-      inventory(resolve(root, temporaryRoot));
-      if (expected.size) throw new Error('Temporary inventory is incomplete');
+      inventory(taskDirectory);
+      if (expected.size || retained.size || protectedTargets.size)
+        throw new Error('Temporary inventory is incomplete');
     });
   } else fail('Declare the task temporary root or a no-files reason');
 

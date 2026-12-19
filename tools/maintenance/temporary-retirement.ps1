@@ -106,6 +106,25 @@ function Invoke-TemporaryRetirement {
   $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
   $selections = New-Object 'System.Collections.Generic.List[object]'
   $skip = New-Object 'System.Collections.Generic.List[object]'
+  # A reviewed pair of a negative fixture link and its empty sibling target
+  # is retained. No file under either is a valid retirement candidate.
+  $protectedTargets = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+  foreach ($link in $plan.protectedLinks) {
+    if ($plan.entries.Count -ne 1 -or $link.target -cnotmatch '^tmp/[a-z0-9-]+/[A-Za-z0-9_-]+$' -or
+        -not $link.target.StartsWith(('tmp/' + $plan.entries[0].name + '/'), [StringComparison]::Ordinal)) {
+      throw 'Invalid protected fixture target.'
+    }
+    $target = Resolve-TmpRetirementPath $link.target
+    if (-not [IO.Directory]::Exists($target) -or @([IO.Directory]::EnumerateFileSystemEntries($target)).Count -or
+        -not $protectedTargets.Add($target)) { throw 'Protected fixture target is missing, changed or duplicated.' }
+    if ($link.path -cnotmatch '^tmp/[a-z0-9-]+/[A-Za-z0-9_./-]+$' -or
+        -not $link.path.StartsWith(('tmp/' + $plan.entries[0].name + '/'), [StringComparison]::Ordinal) -or
+        @($link.path.Split('/') | Where-Object { $_ -in @('', '.', '..', '.git') }).Count) { throw 'Invalid protected fixture link.' }
+    $parent = Resolve-TmpRetirementPath $link.path.Substring(0, $link.path.LastIndexOf('/'))
+    $junction = Get-Item -LiteralPath (Join-Path $parent ($link.path.Split('/')[-1])) -Force
+    if ($junction.LinkType -ne 'Junction' -or @($junction.Target).Count -ne 1 -or
+        [IO.Path]::GetFullPath([string]$junction.Target) -ne $target) { throw 'Protected fixture junction changed.' }
+  }
   foreach ($entry in $plan.entries) {
     if (-not $entry.reason -or -not $entry.files.Count) { throw 'Every temporary selection requires a reason and files.' }
     $name = [string]$entry.name
@@ -115,6 +134,9 @@ function Invoke-TemporaryRetirement {
     $failure = $null
     foreach ($file in $entry.files) {
       if ($file.path -ne ('tmp/' + $name) -and -not $file.path.StartsWith('tmp/' + $name + '/', [StringComparison]::Ordinal)) { throw 'Temporary file escapes selected child.' }
+      foreach ($link in $plan.protectedLinks) {
+        if ($file.path -eq $link.target -or $file.path.StartsWith(($link.target + '/'), [StringComparison]::OrdinalIgnoreCase)) { throw 'Protected fixture directory cannot be selected.' }
+      }
       if (-not $seen.Add($file.path) -or $file.bytes -lt 0 -or $file.lastWriteTimeUtcTicks -le 0) { throw 'Duplicate or invalid temporary file metadata.' }
       # Validate syntax even when the file has disappeared or was changed.
       if ($file.path -match '[\\:*?]' -or @($file.path.Split('/') | Where-Object { $_ -in @('', '.', '..', '.git') }).Count) { throw 'Invalid temporary file path.' }
@@ -167,7 +189,7 @@ function Invoke-TemporaryRetirement {
             Resolve-TmpRetirementPath $directory.Substring($workspace.Length+1).Replace('\','/') | Out-Null
             $directories.Add($directory)
             foreach ($child in [IO.Directory]::EnumerateDirectories($directory)) {
-              if (([IO.File]::GetAttributes($child) -band [IO.FileAttributes]::ReparsePoint) -eq 0 -and -not (Test-Path -LiteralPath (Join-Path $child '.git'))) { $pending.Push($child) }
+              if (-not $protectedTargets.Contains($child) -and ([IO.File]::GetAttributes($child) -band [IO.FileAttributes]::ReparsePoint) -eq 0 -and -not (Test-Path -LiteralPath (Join-Path $child '.git'))) { $pending.Push($child) }
             }
           }
           foreach ($directory in @($directories | Sort-Object Length -Descending)) {
