@@ -9,9 +9,9 @@ import assert from 'node:assert/strict';
 /** Production UI checks against the caller's legal, authorized rule fixtures. */
 export async function verifyBoardFacts(page, fixtures, report) {
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.evaluate(() => window.setFixture('regions', 'public'));
+  await page.evaluate(() => window.setFixture('regions', 'host'));
   await page.waitForTimeout(150);
-  const cards = page.locator('.pg-company-card');
+  const cards = page.locator('.pg-company-overview-card');
   assert.deepEqual(
     await cards.evaluateAll((nodes) =>
       nodes.map((node) => node.dataset.companySeat),
@@ -19,6 +19,38 @@ export async function verifyBoardFacts(page, fixtures, report) {
     fixtures.regions.publicGame.playerOrder,
   );
   for (const card of await cards.all()) {
+    assert.equal(
+      await card.locator('.pg-company-overview-stock > span').count(),
+      4,
+    );
+    assert.deepEqual(
+      await card.locator('.pg-company-overview-stock > span').allTextContents(),
+      ['0', '0', '0', '0'],
+    );
+    const place = card.locator('button > span').first();
+    assert.equal(
+      await place.textContent(),
+      await card.getAttribute('data-company-rank'),
+    );
+    assert.match(await place.getAttribute('aria-label'), /位次/);
+  }
+  assert.equal(
+    await page.getByText(/现金/).count(),
+    0,
+    'Public cards do not reveal cash',
+  );
+  // The management page renders compact cards. Check the detailed player
+  // copies separately, retaining every slot, quantity and rank assertion.
+  await page.evaluate(() => window.setFixture('regions', 'player'));
+  await page.getByRole('button', { name: '公司', exact: true }).click();
+  const detailed = page.locator('.pg-phone-page:visible .pg-company-card');
+  assert.deepEqual(
+    await detailed.evaluateAll((nodes) =>
+      nodes.map((node) => node.dataset.companySeat),
+    ),
+    fixtures.regions.publicGame.playerOrder,
+  );
+  for (const card of await detailed.all()) {
     assert.equal(
       await card.locator('.pg-company-card-plants > div').count(),
       fixtures.regions.publicGame.plantLimit,
@@ -37,6 +69,8 @@ export async function verifyBoardFacts(page, fixtures, report) {
       /位次/,
     );
   }
+  await page.evaluate(() => window.setFixture('regions', 'host'));
+  await cards.first().waitFor();
   assert.equal(
     await page.getByText(/现金/).count(),
     0,
@@ -190,6 +224,31 @@ export async function verifyBoardFacts(page, fixtures, report) {
   await page.evaluate(() => window.setFixture('replace', 'host'));
   await page.waitForTimeout(100);
   const replacement = fixtures.replace.publicGame.replacement;
+  const summary = page.locator(
+    `.pg-company-overview-card[data-company-seat="${replacement.buyer}"]`,
+  );
+  assert.equal(
+    await summary.locator('.pg-company-overview-plant').count(),
+    fixtures.replace.publicGame.players[replacement.buyer].plants.length,
+  );
+  await summary.getByRole('button').click();
+  const inspector = page.locator(
+    `dialog [data-inspector-seat="${replacement.buyer}"]`,
+  );
+  assert.equal(
+    await inspector.locator('[data-inspector-plant]').count(),
+    fixtures.replace.publicGame.plantLimit,
+  );
+  assert.equal(
+    await inspector
+      .locator('[data-inspector-pending-plant]')
+      .getAttribute('data-inspector-pending-plant'),
+    String(replacement.newPlantId),
+  );
+  assert.equal(await inspector.locator('[data-company-cash]').count(), 0);
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => window.setFixture('replace', 'player'));
+  await page.getByRole('button', { name: '公司', exact: true }).click();
   const owner = page.locator(
     `.pg-company-card[data-company-seat="${replacement.buyer}"]`,
   );

@@ -803,7 +803,7 @@ export function GermanyMap({
   const cityInfo = selectedCity && (
     <div className="pg-map-city-information" data-map-selection-preserve>
       <div className="pg-city-slots" aria-label="城市位置费用图例">
-        <strong>城位费（电币）</strong>
+        <strong>城位费 E</strong>
         <div className="pg-city-slot-values">
           {[10, 15, 20].map((price, index) => {
             const occupied = selectedOccupants.length > index,
@@ -1097,8 +1097,9 @@ export function GermanyMap({
                   />
                   <path
                     d={`M${a.x} ${a.y}L${b.x} ${b.y}`}
-                    stroke={selectedEdge ? selectionColor : '#51482f'}
+                    stroke={selectedEdge ? selectionColor : '#534932'}
                     strokeWidth={selectedEdge ? 3 : 2}
+                    strokeLinecap="round"
                     fill="none"
                   />
                 </g>
@@ -1128,9 +1129,9 @@ export function GermanyMap({
                       width={label.width}
                       height={label.height}
                       rx={routeLabelSize * 0.25}
-                      fill="#fffef7"
+                      fill={selectedEdge ? '#ffdf88' : '#fffef7'}
                       stroke={selectedEdge ? selectionColor : '#736b51'}
-                      strokeWidth={1 / displayScale}
+                      strokeWidth={(selectedEdge ? 2 : 1) / displayScale}
                     />
                     <text
                       x={label.x + label.width / 2}
@@ -1203,7 +1204,13 @@ export function GermanyMap({
                   strokeWidth={isSelected ? 4 : 2.5}
                 />
                 <path
-                  d="M-10-13V13M10-13V13"
+                  d="M-26 10H26"
+                  stroke="#79633d"
+                  opacity=".32"
+                  strokeWidth="3"
+                />
+                <path
+                  d="M-10-12V11M10-12V11"
                   stroke="#776b4e"
                   strokeOpacity=".45"
                   strokeWidth="1.5"
@@ -1275,10 +1282,10 @@ export function GermanyMap({
                       width={label.width}
                       height={label.height}
                       rx={labelSize * 0.2}
-                      fill="#fffef7"
+                      fill={isSelected ? '#143b3f' : '#fffef7'}
                       fillOpacity=".97"
                       stroke={isSelected ? selectionColor : '#b2aa91'}
-                      strokeWidth={1 / displayScale}
+                      strokeWidth={(isSelected ? 2 : 1) / displayScale}
                     />
                     <text
                       className="pg-map-city-name"
@@ -1287,7 +1294,7 @@ export function GermanyMap({
                       textAnchor="middle"
                       dominantBaseline="central"
                       fontSize={labelSize}
-                      fill="#272b22"
+                      fill={isSelected ? '#fffced' : '#272b22'}
                       fontWeight="700"
                     >
                       {city.name}

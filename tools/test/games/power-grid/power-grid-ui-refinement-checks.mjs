@@ -221,7 +221,9 @@ export async function verifyUiRefinement(page, fixtures, report, output) {
   );
   assert.equal((await page.evaluate(() => window.__commands)).length, 0);
   await page.keyboard.press('Escape');
-  await page.evaluate(() => window.setFixture('regions', 'host'));
+  // At fit zoom, construction is the stage that exposes route prices even
+  // when other stages show only region names to keep the chart legible.
+  await page.evaluate(() => window.setFixture('building', 'host'));
   await page.waitForTimeout(350);
   await page.getByRole('button', { name: '收起玩家公司' }).click();
   await page.waitForTimeout(350);

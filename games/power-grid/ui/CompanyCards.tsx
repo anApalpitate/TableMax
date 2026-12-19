@@ -133,7 +133,7 @@ export function CompanyCards({
                 onClick={() => onDetails(seatId)}
                 aria-label={`查看${names[seatId]}的公司详情`}
               >
-                <span>{rank + 1}</span>
+                <span aria-label={`位次 ${rank + 1}`}>{rank + 1}</span>
                 {portraits[seatId] && <img src={portraits[seatId]} alt="" />}
                 <strong>{names[seatId] ?? `公司${index + 1}`}</strong>
               </button>

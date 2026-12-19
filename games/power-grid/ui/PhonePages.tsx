@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { BoardIcon } from './BoardIcon';
 
 const pages = ['行动', '市场', '地图', '公司'] as const;
+const pageIcons = ['supply', 'market', 'grid', 'city'] as const;
 export function PhonePages({
   stage,
   turn,
@@ -184,6 +186,7 @@ export function PhonePages({
               )?.focus();
             }}
           >
+            <BoardIcon name={pageIcons[index]!} />
             {label}
             {index === 0 && turn && page !== 0 && (
               <span className="pg-turn-dot" aria-label="轮到你">

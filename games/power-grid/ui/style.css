@@ -1082,10 +1082,30 @@
   flex: 1;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   flex-direction: column;
-  gap: 20px;
+  gap: 12px;
+  min-height: 0;
   overflow-y: auto;
+}
+.pg-screen .pg-results > * {
+  flex: none;
+}
+.pg-screen .pg-results footer {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.pg-screen .pg-results footer button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 18px;
+}
+.pg-screen .pg-results footer .pg-board-icon {
+  width: 22px;
+  height: 22px;
 }
 .pg-screen .pg-results h1 {
   font-size: 28px;

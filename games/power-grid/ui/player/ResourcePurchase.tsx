@@ -3,9 +3,11 @@ import { RESOURCE_LABELS } from '../../data/catalog';
 import type { Action, Resource } from '../../types';
 import { ResourceIcon } from '../components';
 import { resourcePurchasePreview } from './resource-purchase-preview';
+import { SpendPreview } from './SpendPreview';
 import './resource-purchase.css';
 
 export function ResourcePurchase({
+  cash,
   plantId,
   resource,
   marketCount,
@@ -13,6 +15,7 @@ export function ResourcePurchase({
   locked,
   choose,
 }: {
+  cash: number | undefined;
   plantId: number;
   resource: Resource;
   marketCount: number;
@@ -98,6 +101,11 @@ export function ResourcePurchase({
           </button>
         </div>
       </div>
+      <SpendPreview
+        cash={cash}
+        amount={valid ? cost : undefined}
+        limit={maximum}
+      />
       <button
         type="button"
         className="pg-primary pg-resource-buy"

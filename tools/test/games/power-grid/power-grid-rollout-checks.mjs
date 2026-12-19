@@ -107,6 +107,11 @@ export async function verifyRollout(
       );
       if (role === 'host' && name !== 'ended') {
         assert.equal(
+          await page.locator('.pg-spend-preview').count(),
+          0,
+          'Private purchase projections never enter the host DOM',
+        );
+        assert.equal(
           await page.locator('[data-company-cash]').count(),
           name === 'ended' ? fixtures[name].publicGame.seatOrder.length : 0,
         );
@@ -137,6 +142,26 @@ export async function verifyRollout(
       const select = page.locator('.pg-build-controls select');
       const city = fixtures.building.game.buildOptions[0]?.cityId;
       assert(city, 'Legal building option exists');
+      assert(
+        await select.isVisible(),
+        'Every player has a city list alongside the map',
+      );
+      await select.selectOption(city);
+      await settle();
+      const offer = fixtures.building.game.buildOptions[0];
+      assert.equal(
+        await page
+          .locator('.pg-build-total .pg-spend-preview strong')
+          .textContent(),
+        `${fixtures.building.game.self.cash - offer.cost} E`,
+      );
+      await page.getByRole('button', { name: '取消选城', exact: true }).click();
+      assert.equal(await page.locator('.pg-build-preview').count(), 0);
+      assert.deepEqual(
+        await page.evaluate(() => window.__commands),
+        [],
+        'Selecting or cancelling does not build',
+      );
       await choosePhoneCity(page, city);
       await settle();
       const before = await select.inputValue();
@@ -191,9 +216,21 @@ export async function verifyRollout(
       const input = page.getByRole('spinbutton', { name: '报价金额' });
       await input.fill('');
       assert(await page.locator('.pg-offer-confirm .pg-primary').isDisabled());
+      assert.equal(
+        await page
+          .locator('.pg-offer-confirm .pg-spend-preview .pg-warning')
+          .textContent(),
+        '请核对报价',
+      );
       await page.getByRole('button', { name: '增加报价', exact: true }).click();
       const amount = Number(await input.inputValue());
       assert(offers.some((action) => action.amount === amount));
+      assert.equal(
+        await page
+          .locator('.pg-offer-confirm .pg-spend-preview strong')
+          .textContent(),
+        `${fixtures.offer.game.self.cash - amount} E`,
+      );
       await page.locator('.pg-offer-confirm .pg-primary').click();
       const commands = await page.evaluate(() => window.__commands);
       assert.equal(commands.length, 1);
@@ -279,13 +316,15 @@ export async function verifyRollout(
           r.y >= 0 &&
           r.x + r.width <= width + 1 &&
           r.y + r.height <= height + 1,
-        'All six company summaries fit',
+        `All ${seats} company summaries fit`,
       );
       await cards.nth(i).getByRole('button').first().click();
       assert(await page.locator('dialog .pg-company-inspector').isVisible());
       await page.keyboard.press('Escape');
     }
-    await shot(`H-${width}-six-companies`);
-    report.actions.push(`H${width}: six summaries and each detail accessible`);
+    await shot(`H-${width}-${seats === 6 ? 'six' : seats}-companies`);
+    report.actions.push(
+      `H${width}: ${seats} summaries and each detail accessible`,
+    );
   }
 }

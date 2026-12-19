@@ -120,6 +120,30 @@ function mixedBranch(source,seat,plantId,context){
  }
  return null;
 }
+// A default two-player company often burns all of its fuel. Branch at a
+// validated purchase with four plants, keep one unit through the next
+// auction and retire that plant. Never change stock directly or consume
+// randomness from the baseline match.
+function salvageBranch(source,seat,seats){
+ const context={seats,random:{next:()=>0.5}};
+ let state=structuredClone(source);
+ for(let index=0;index<80;index++){
+  rules.validateState(state,seats);
+  const decision=rules.decisions(state)[0];if(!decision)return null;
+  const actor=decision.seatId,actions=rules.legalActions(state,actor);
+  const game=rules.project(state,{role:'player',seatId:actor});
+  if(actor===seat&&actions.some(a=>a.type==='discard-salvage'))
+   return {game,publicGame:rules.project(state,{role:'public'}),actions,decision};
+  let action;
+  if(index===0)action=actions.find(a=>a.type==='buy-resource'&&(a.quantity??1)===1);
+  else if(game.phase==='offer'||game.phase==='auction') action=actions.find(a=>actor===seat?a.type==='offer'||a.type==='bid':a.type==='pass');
+  else if(game.phase==='replace')action=actions.find(a=>a.type==='discard-plant'&&game.players[actor].plants.some(p=>p.id===a.plantId&&Object.values(p.resources).some(n=>n>0)));
+  else action=actions.find(a=>a.type==='finish');
+  if(!action)return null;
+  state=rules.apply(state,action,actor,context).state;
+ }
+ return null;
+}
 export async function make(){
  const seats=Array.from({length:${seatCount}},(_,index)=>'p'+(index+1));let seed=728;
  const random={next(){seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return (seed>>>0)/4294967296;}};
@@ -135,11 +159,14 @@ export async function make(){
   if(view.phase==='building' && Object.values(view.players).reduce((n,p)=>n+p.cities.length,0)>30) fixtures.crowded={game:view,publicGame:rules.project(state,{role:'public'}),actions,decision};
   if(view.phase==='replace' && view.replacement?.removedPlantId!==null) fixtures.salvage={game:view,publicGame:rules.project(state,{role:'public'}),actions,decision};
   if(view.phase==='resources' && view.players[seat]?.plants.length>=3) fixtures['owned-resources']={game:view,publicGame:rules.project(state,{role:'public'}),actions,decision};
+  if(view.phase==='resources'&&seats.length===2&&!fixtures.salvage&&view.players[seat].plants.length===view.plantLimit){
+   const branch=salvageBranch(state,seat,seats);if(branch)fixtures.salvage=branch;
+  }
   if(view.phase==='resources'&&!fixtures['mixed-fuel']){const hybrid=view.players[seat]?.plants.find(p=>getPlant(p.id).fuel==='hybrid');if(hybrid){const mixed=mixedBranch(state,seat,hybrid.id,context);if(mixed)fixtures['mixed-fuel']=mixed;}}
   if(view.phase==='powering' && actions.filter(a=>a.type==='run'&&a.plantId===view.players[seat]?.plants.find(p=>p.id===a.plantId&&p.resources.coal>0&&p.resources.oil>0)?.id).length>1) fixtures['mixed-fuel']={game:view,publicGame:rules.project(state,{role:'public'}),actions,decision};
   if(rules.ended(state)) break;
   if(!decision || !actions.length) throw new Error('Rules fixture stopped without a legal decision');
-  const result=await bot.decide({view,actions,decision,memory:null,difficulty:'juewu',random,signal:new AbortController().signal});
+  const result=await bot.decide({view,actions,decision,memory:null,difficulty:'default',random,signal:new AbortController().signal});
   state=rules.apply(state,result.action,seat,context).state;
  }
  if(!fixtures.ended) throw new Error('Fixture match did not finish');
@@ -174,6 +201,15 @@ const { fixtures, board, income } = cachedFixtures
   : await generated.make();
 assert.equal(fixtures.regions.game.seatOrder.length, seatCount);
 if (cachedFixtures) report.fixtureSource = resolve(cachedFixtures);
+else
+  report.fixtureSource = {
+    controller: 'games/power-grid/bot/production.ts',
+    difficulty: 'default',
+    seed: 728,
+    seats: seatCount,
+    scope:
+      'Deterministic legal UI fixture progression only. Mixed fuel and two-player retained fuel use explicit legal branches.',
+  };
 await writeFile(join(work, 'fixtures.json'), JSON.stringify(fixtures));
 report.fixtureSha256 = sha(JSON.stringify(fixtures));
 const entry = `
@@ -478,6 +514,12 @@ try {
     );
     await page.getByRole('button', { name: '规则', exact: true }).click();
     const rules = page.getByRole('dialog');
+    const readingMode = rules.locator('.rules-guide__mode');
+    if ((await readingMode.getAttribute('aria-pressed')) !== 'true')
+      await rules
+        .getByRole('button', { name: '完整规则', exact: true })
+        .click();
+    assert.equal(await readingMode.getAttribute('aria-pressed'), 'true');
     const themes = [
       'flow',
       'resources',
@@ -832,9 +874,19 @@ try {
     assert.deepEqual(report.requests, []);
     report.status = 'passed';
   } else if (mapOnly) {
-    for (const role of ['host', 'public', 'player']) {
-      await page.setViewportSize({ width: 1280, height: 720 });
-      await page.evaluate((role) => window.setFixture('building', role), role);
+    for (const [role, display, width, height] of [
+      ['host', 'wide', 1280, 720],
+      ['player', 'wide', 1280, 720],
+      ['player', 'portrait', 390, 844],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(
+        ({ role, display }) => {
+          document.documentElement.dataset.playerDisplay = display;
+          window.setFixture('building', role);
+        },
+        { role, display },
+      );
       await page.waitForTimeout(150);
       assert.equal(
         await page.getByLabel('选择城市', { exact: true }).count(),
@@ -851,7 +903,7 @@ try {
       assert.equal(Number(await map.getAttribute('data-map-zoom')), 1);
     }
     report.actions.push(
-      'Host-only city locator; three roles can zoom to 0.64 and reset to 1',
+      'Host-only city locator; host and both player layouts can zoom to 0.64 and reset to 1',
     );
     await verifyStageSummaries();
     await verifyBoardFacts(page, fixtures, report);
@@ -1053,7 +1105,7 @@ try {
     ]) {
       await input.fill(invalid);
       assert.ok(
-        await page.locator('.pg-controls .pg-primary').isDisabled(),
+        await page.locator('.pg-offer-confirm .pg-primary').isDisabled(),
         'Illegal offer remains unsubmitted: ' + invalid,
       );
       assert.equal(
@@ -1065,7 +1117,7 @@ try {
     await input.fill(String(maximum + 1));
     await page.getByRole('button', { name: '减少报价', exact: true }).click();
     assert.equal(await input.inputValue(), String(maximum));
-    assert.ok(await page.locator('.pg-controls .pg-primary').isEnabled());
+    assert.ok(await page.locator('.pg-offer-confirm .pg-primary').isEnabled());
     await input.fill(String(minimum - 1));
     await page.getByRole('button', { name: '增加报价', exact: true }).click();
     assert.equal(await input.inputValue(), String(minimum));
@@ -1075,7 +1127,7 @@ try {
     await input.fill('');
     await page.getByRole('button', { name: '增加报价', exact: true }).click();
     assert.equal(await input.inputValue(), String(minimum));
-    await page.locator('.pg-controls .pg-primary').click();
+    await page.locator('.pg-offer-confirm .pg-primary').click();
     assert.equal(
       (await page.evaluate(() => window.__commands)).at(-1).action.amount,
       minimum,

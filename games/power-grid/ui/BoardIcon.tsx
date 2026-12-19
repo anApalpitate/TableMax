@@ -1,4 +1,5 @@
 export type BoardIconName =
+  | 'grid'
   | 'market'
   | 'income'
   | 'cash'
@@ -23,6 +24,15 @@ export function BoardIcon({ name }: { name: BoardIconName }) {
     <svg className="pg-board-icon" viewBox="0 0 24 24" aria-hidden="true">
       {triangles[name] ? (
         <path d={triangles[name]} fill="currentColor" />
+      ) : name === 'grid' ? (
+        <g
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.9"
+          strokeLinejoin="round"
+        >
+          <path d="M3 6 9 3l6 3 6-3v15l-6 3-6-3-6 3ZM9 3v15M15 6v15" />
+        </g>
       ) : name === 'market' ? (
         <>
           <path

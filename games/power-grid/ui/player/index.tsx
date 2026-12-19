@@ -8,6 +8,7 @@ import { PlantCard, ResourceIcon } from '../components';
 import { FUEL_LABELS } from '../labels';
 import { IncomeCard } from '../IncomeCard';
 import { ResourcePurchase } from './ResourcePurchase';
+import { SpendPreview } from './SpendPreview';
 
 type Props = {
   view: PowerGridView;
@@ -38,11 +39,13 @@ function AmountPicker({
   minimum,
   maximum,
   value,
+  locked,
   change,
 }: {
   minimum: number;
   maximum: number;
   value: number;
+  locked: boolean;
   change(value: number): void;
 }) {
   const step = (delta: number) =>
@@ -64,7 +67,7 @@ function AmountPicker({
       <button
         type="button"
         aria-label="减少报价"
-        disabled={value <= minimum}
+        disabled={locked || value <= minimum}
         onClick={() => step(-1)}
       >
         −
@@ -76,6 +79,7 @@ function AmountPicker({
           type="number"
           min={minimum}
           max={maximum}
+          disabled={locked}
           step="1"
           value={Number.isFinite(value) ? value : ''}
           onChange={(event) =>
@@ -91,7 +95,7 @@ function AmountPicker({
       <button
         type="button"
         aria-label="增加报价"
-        disabled={value >= maximum}
+        disabled={locked || value >= maximum}
         onClick={() => step(1)}
       >
         ＋
@@ -99,7 +103,7 @@ function AmountPicker({
       <button
         type="button"
         aria-label="加价五元"
-        disabled={value >= maximum}
+        disabled={locked || value >= maximum}
         onClick={() => step(5)}
       >
         ＋5
@@ -109,6 +113,7 @@ function AmountPicker({
 }
 
 function OfferControls({
+  view,
   actions,
   locked,
   choose,
@@ -150,10 +155,17 @@ function OfferControls({
           {plantId != null && (
             <>
               <AmountPicker
+                locked={locked}
                 minimum={minimum}
                 maximum={maximum}
                 value={value}
                 change={setAmount}
+              />
+              <SpendPreview
+                cash={view.self?.cash}
+                amount={action?.amount}
+                floor={minimum}
+                bid
               />
               <button
                 className="pg-primary"
@@ -192,10 +204,17 @@ function BidControls({ view, actions, locked, choose, dock }: Props) {
         {bids.length > 0 && (
           <>
             <AmountPicker
+              locked={locked}
               minimum={minimum}
               maximum={maximum}
               value={amount}
               change={setAmount}
+            />
+            <SpendPreview
+              cash={view.self?.cash}
+              amount={action?.amount}
+              floor={minimum}
+              bid
             />
             <button
               className="pg-primary"
@@ -353,6 +372,7 @@ function ResourceControls({
                 return (
                   <ResourcePurchase
                     key={resource}
+                    cash={view.self?.cash}
                     plantId={plant.id}
                     resource={resource}
                     marketCount={view.resources[resource]}
@@ -467,6 +487,7 @@ function BuildControls({
         <h2>扩建电网</h2>
         <select
           aria-label="可建设城市"
+          disabled={locked}
           value={city ?? ''}
           onChange={(event) => selectCity(event.target.value)}
         >
@@ -479,7 +500,16 @@ function BuildControls({
         </select>
         {city && (
           <div className="pg-build-preview">
-            <strong>{getCity(city).name}</strong>
+            <div className="pg-build-selection">
+              <strong>{getCity(city).name}</strong>
+              <button
+                type="button"
+                disabled={locked}
+                onClick={() => selectCity('')}
+              >
+                取消选城
+              </button>
+            </div>
             {option ? (
               <>
                 <dl className="pg-build-costs">
@@ -492,9 +522,12 @@ function BuildControls({
                     <dd>{option.connectionCost} 电币</dd>
                   </div>
                 </dl>
-                <strong className="pg-build-price">
-                  总价 {option.cost} 电币
-                </strong>
+                <div className="pg-build-total">
+                  <strong className="pg-build-price">
+                    总价 {option.cost} 电币
+                  </strong>
+                  <SpendPreview cash={view.self?.cash} amount={option.cost} />
+                </div>
                 <button
                   className="pg-primary"
                   disabled={locked || !action}
@@ -509,7 +542,11 @@ function BuildControls({
           </div>
         )}
         {finish && (
-          <button disabled={locked} onClick={() => choose(finish)}>
+          <button
+            className="pg-build-finish"
+            disabled={locked}
+            onClick={() => choose(finish)}
+          >
             完成建设
           </button>
         )}
