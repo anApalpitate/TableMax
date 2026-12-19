@@ -10,6 +10,10 @@
 
 新安装器先用 `--candidate` 封包并保留已有 `current.json`。新交付须在当前进程设置唯一`TABLEMAX_DELIVERY_SESSION`；同会话预留同一第四位，修复及重试不再次递增，正式验收推广后确认，详见[版本规则与实现边界](../../docs/reference/release.md#三位公开版本与四位本地构建2026-10-12)。stdout 返回 `candidatePath`；该记录冻结候选交付和原 current 的原始 SHA，同目录 `full/installer-delivery.json` 供描述生成及实际安装验收。`--platform-from` 按原快照身份及游戏缓存逐成员 SHA 保留正式游戏，只刷新当前平台和组装器并生成新快照，本地修订按上述规则归属本次更新；可跨公开版本，但新快照必须记录目标版本与 `retainedGameVersion`，保留原游戏来源证明。`--snapshot` 则恢复原冻结快照，不分配新修订。
 
+明确要求保留历史安装器时，封包和推广在原待确认交付的同一 `TABLEMAX_DELIVERY_SESSION` 下执行。用 `node tools/release/package.mjs --candidate --preserve-history "--games=<已核验内部游戏目录>"` 生成独立尝试，不与 `--snapshot` 混用。程序按 `artifacts/releases/v<公开版>/<四位版本>/attempt-<载荷运行目录名>/` 保存原 EXE 与清单。载荷目录名由本次快照前 12 位和六位随机后缀组成。已存在的 EXE、清单或尝试目录均不得覆盖。复验使用本次输出的 `candidatePath` 和 `full/installer-delivery.json`，固定到新原件的实际路径和 SHA。只读回查和重封必须显式提供保存的路径，禁止按同号候选猜测。
+
+推广仍使用同一候选和正式安装证明。封包与推广复核待确认修订、会话、版本文件及预留记录摘要，推广后才由原流程确认版本。保留标记随候选写入 current。处于保留模式的候选或当前版执行安装器退役预览时，删除清单为空，结果为 `preserved`。未使用保留模式的常规流程沿用下方保留规则。
+
 平台变更而游戏未变时，使用下列占位参数保留原游戏单元；先核对实际冻结快照和内部游戏源，不能直接复制历史候选路径。完整冻结恢复使用 --snapshot，与生成新平台候选区分。
 
 ```powershell

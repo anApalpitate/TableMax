@@ -7,6 +7,14 @@ import {
 } from './windows-executable-name.mjs';
 import { isDirectExecution } from '../shared/workspace-root.mjs';
 
+// A retry reuses the existing payload run's snapshot prefix and mkdtemp suffix.
+// It never takes an arbitrary directory from an environment variable or CLI.
+const attemptPattern = /^[a-f0-9]{12}-[A-Za-z0-9]{6}$/;
+
+function isAttemptDirectory(name) {
+  return name.startsWith('attempt-') && attemptPattern.test(name.slice(8));
+}
+
 function identity(version, buildVersion, edition) {
   assert.match(version, /^1\.\d+\.\d+$/);
   assert.ok(
@@ -24,7 +32,7 @@ function identity(version, buildVersion, edition) {
   };
 }
 
-/** Both layouts have exact identities; arbitrary descendants are never accepted. */
+/** Only exact flat, grouped and per-attempt installer identities are accepted. */
 export function assertDeliveryPath({
   root = resolve('.'),
   version,
@@ -40,6 +48,18 @@ export function assertDeliveryPath({
       resolve(root, 'artifacts/releases', name),
       resolve(root, 'artifacts/releases', 'v' + version, buildVersion, name),
     ]);
+  const folder = basename(dirname(absolute));
+  if (names.current && buildVersion !== version && isAttemptDirectory(folder))
+    allowed.push(
+      resolve(
+        root,
+        'artifacts/releases',
+        'v' + version,
+        buildVersion,
+        folder,
+        names.current,
+      ),
+    );
   assert.ok(allowed.includes(absolute), 'Unexpected EXE path');
   assertNoDeliveryLinks(absolute);
   return absolute;
@@ -97,8 +117,37 @@ export function deliveryPaths({
   edition = 'full',
   existingPath,
   restoreSnapshot = false,
+  attemptId,
 }) {
   const names = identity(version, buildVersion, edition);
+  const grouped = resolve(
+    root,
+    'artifacts/releases',
+    'v' + version,
+    buildVersion,
+  );
+  if (attemptId !== undefined)
+    assert.ok(
+      typeof attemptId === 'string' &&
+        attemptPattern.test(attemptId) &&
+        names.current &&
+        buildVersion !== version &&
+        !existingPath &&
+        !restoreSnapshot,
+      'Invalid installer attempt identity',
+    );
+  if (
+    restoreSnapshot &&
+    !existingPath &&
+    names.current &&
+    existsSync(grouped)
+  ) {
+    assertNoDeliveryLinks(grouped);
+    assert.ok(
+      !readdirSync(grouped).some(isAttemptDirectory),
+      'Per-attempt installer requires its recorded existingPath',
+    );
+  }
   assert.ok(
     names.current || existingPath || restoreSnapshot,
     'Historical box output requires a frozen path or snapshot',
@@ -140,9 +189,8 @@ export function deliveryPaths({
       existingPath ??
       frozen[0] ??
       join(
-        'artifacts/releases',
-        'v' + version,
-        buildVersion,
+        grouped,
+        attemptId ? 'attempt-' + attemptId : '',
         names.current ?? names.legacy,
       ),
   });
@@ -151,6 +199,80 @@ export function deliveryPaths({
     executable,
     manifest: executable.replace(/\.exe$/, '-manifest.json'),
   };
+}
+
+/** Bind the immutable candidate, payload and EXE to one exact attempt. */
+export function assertPreservedAttempt({
+  root = resolve('.'),
+  pointer,
+  candidatePath,
+}) {
+  const {
+    version,
+    buildVersion,
+    snapshot,
+    preservedAttempt: attempt,
+    deliveries,
+  } = pointer;
+  const delivery = deliveries[0];
+  if (attempt === undefined) {
+    assert.ok(
+      !isAttemptDirectory(basename(dirname(delivery.executable.path))),
+      'Missing installer attempt binding',
+    );
+    return false;
+  }
+  assert.ok(attempt && typeof attempt === 'object' && !Array.isArray(attempt));
+  assert.match(attempt.id, attemptPattern);
+  assert.match(attempt.reservationSha256, /^[a-f0-9]{64}$/);
+  assert.match(snapshot, /^[a-f0-9]{64}$/);
+  assert.equal(
+    attempt.id.slice(0, 12),
+    snapshot.slice(0, 12),
+    'Installer attempt snapshot mismatch',
+  );
+  assert.equal(deliveries.length, 1);
+  assert.equal(delivery.edition, 'full');
+  assert.equal(delivery.deliveryType, 'installer');
+  const expected = deliveryPaths({
+    root,
+    version,
+    buildVersion,
+    attemptId: attempt.id,
+  });
+  assert.equal(
+    resolve(root, delivery.executable.path),
+    expected.executable,
+    'Installer attempt path mismatch',
+  );
+  const folder = resolve(
+    root,
+    'artifacts/package-payloads',
+    'v' + version,
+    attempt.id,
+  );
+  if (candidatePath !== undefined)
+    assert.equal(
+      resolve(root, candidatePath),
+      join(folder, 'candidate.json'),
+      'Installer attempt candidate mismatch',
+    );
+  for (const [path, name] of [
+    [delivery.archivePath, 'payload.zip'],
+    [delivery.manifestPath, 'release-manifest.json'],
+    [
+      delivery.executable.installation.manifestPath,
+      'installation-manifest.json',
+    ],
+  ]) {
+    assert.equal(
+      resolve(root, path),
+      join(folder, 'full', name),
+      'Installer attempt payload mismatch',
+    );
+    assertNoDeliveryLinks(resolve(root, path));
+  }
+  return true;
 }
 
 if (isDirectExecution(import.meta.url)) {

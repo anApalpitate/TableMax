@@ -1,8 +1,55 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, mkdtemp, stat } from 'node:fs/promises';
+import { join, resolve, dirname } from 'node:path';
 import test from 'node:test';
-import { embeddedUninstallHelperInclude } from './installation-package.mjs';
+import {
+  embeddedUninstallHelperInclude,
+  moveNewInstaller,
+} from './installation-package.mjs';
 import { hash } from './installation-toolchain.mjs';
+
+test(
+  'move original installer without replacing an EXE or its sidecar',
+  { skip: process.platform !== 'win32' },
+  async () => {
+    const temp = process.env.TABLEMAX_PACKAGE_TASK_ROOT ?? 'tmp';
+    assert.match(temp, /^tmp(?:\/[a-z0-9][a-z0-9-]{0,95})?$/);
+    const root = await mkdtemp(resolve(temp, 'installer-move-'));
+    const name = 'TableMax-1.0.9.3-installer-win-x64.exe';
+    const source = join(root, 'tmp', name);
+    await mkdir(dirname(source));
+    const releases = join(root, 'artifacts/releases');
+    await mkdir(releases, { recursive: true });
+    const initial = 'candidate bytes';
+    await writeFile(source, initial, { flag: 'wx' });
+    const original = await stat(source, { bigint: true });
+    const oldPath = join(releases, 'original', name);
+    await mkdir(join(releases, 'original'));
+    await writeFile(oldPath, 'accepted bytes', { flag: 'wx' });
+    await assert.rejects(moveNewInstaller(source, oldPath, root));
+    assert.equal(await readFile(source, 'utf8'), initial);
+    assert.equal(await readFile(oldPath, 'utf8'), 'accepted bytes');
+    await mkdir(join(releases, 'orphan'));
+    const pending = join(releases, 'orphan', name);
+    const manifest = pending.replace(/\.exe$/, '-manifest.json');
+    await writeFile(manifest, 'prior sidecar', { flag: 'wx' });
+    await assert.rejects(
+      moveNewInstaller(source, pending, root),
+      /manifest already exists/,
+    );
+    assert.equal(await readFile(manifest, 'utf8'), 'prior sidecar');
+    await mkdir(join(releases, 'new build'));
+    const target = join(releases, 'new build', name);
+    await assert.rejects(
+      moveNewInstaller(source, join(root, 'escape', name), root),
+      /outside workspace/,
+    );
+    await moveNewInstaller(source, target, root);
+    assert.equal(await readFile(target, 'utf8'), initial);
+    assert.equal((await stat(target, { bigint: true })).ino, original.ino);
+    await assert.rejects(stat(source), { code: 'ENOENT' });
+  },
+);
 
 test('embedded helper round trips every byte and padding boundary as ASCII', () => {
   for (const bytes of [1, 2, 3, 256, 257, 258, 164864]) {

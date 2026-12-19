@@ -9,7 +9,10 @@ import {
 } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import { resolve, relative, sep } from 'node:path';
-import { assertNoDeliveryLinks } from './delivery-paths.mjs';
+import {
+  assertNoDeliveryLinks,
+  assertPreservedAttempt,
+} from './delivery-paths.mjs';
 import { isDirectExecution } from '../shared/workspace-root.mjs';
 
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -18,6 +21,72 @@ async function ordinary(path) {
   const stat = await lstat(path);
   assert.ok(stat.isFile(), 'Expected an ordinary installer file');
   return stat;
+}
+
+/** The allocator owns all version writes. Here a retry only verifies its
+ * existing reservation, including exact state bytes, before sealing/promoting. */
+export async function attemptReservationSha256({
+  root = resolve('.'),
+  sessionId = process.env.TABLEMAX_DELIVERY_SESSION,
+  buildVersion,
+}) {
+  assert.ok(
+    typeof sessionId === 'string' && sessionId.trim(),
+    'A preserved installer attempt requires a delivery session',
+  );
+  const reservationPath = resolve(root, 'build-version.reservation.json');
+  const statePath = resolve(root, 'build-version.json');
+  await ordinary(reservationPath);
+  await ordinary(statePath);
+  const raw = await readFile(reservationPath);
+  const reservation = JSON.parse(raw);
+  assert.equal(
+    reservation.sessionId,
+    sessionId,
+    'Installer attempt belongs to another session',
+  );
+  assert.ok(
+    Number.isInteger(reservation.baseRevision) &&
+      reservation.baseRevision >= 0 &&
+      reservation.revision === reservation.baseRevision + 1,
+    'Invalid reserved installer revision',
+  );
+  assert.equal(
+    reservation.releaseVersion + '.' + reservation.revision,
+    buildVersion,
+    'Installer attempt revision mismatch',
+  );
+  const state = await readFile(statePath);
+  assert.equal(
+    sha(state),
+    reservation.stateSha256,
+    'Reserved installer version state changed',
+  );
+  const identity = JSON.parse(state);
+  assert.equal(identity.releaseVersion, reservation.releaseVersion);
+  assert.equal(identity.revision, reservation.revision);
+  return sha(raw);
+}
+
+function retainedPath(root, pointer, candidatePath) {
+  const executable = resolve(root, pointer.deliveries[0].executable.path);
+  const preserveHistory = assertPreservedAttempt({
+    root,
+    pointer,
+    candidatePath,
+  });
+  if (!preserveHistory)
+    assert.equal(
+      executable,
+      resolve(
+        root,
+        'artifacts/releases',
+        'v' + pointer.version,
+        pointer.buildVersion,
+        'TableMax-' + pointer.buildVersion + '-installer-win-x64.exe',
+      ),
+    );
+  return { executable, preserveHistory };
 }
 async function currentState(root, version) {
   assert.match(version, /^1\.\d+\.\d+$/);
@@ -38,17 +107,7 @@ async function currentState(root, version) {
   assert.equal(pointer.deliveries.length, 1);
   const delivery = pointer.deliveries[0];
   assert.equal(delivery.deliveryType, 'installer');
-  const executable = resolve(root, delivery.executable.path);
-  assert.equal(
-    executable,
-    resolve(
-      root,
-      'artifacts/releases',
-      'v' + version,
-      pointer.buildVersion,
-      'TableMax-' + pointer.buildVersion + '-installer-win-x64.exe',
-    ),
-  );
+  const { executable, preserveHistory } = retainedPath(root, pointer);
   await ordinary(executable);
   const bytes = await readFile(executable);
   assert.equal(sha(bytes), delivery.executable.sha256);
@@ -72,6 +131,7 @@ async function currentState(root, version) {
   assert.equal(proof.buildVersion, pointer.buildVersion);
   assert.equal(proof.installerSha256, delivery.executable.sha256);
   return {
+    preserveHistory,
     pointerPath,
     pointerSha256: sha(raw),
     proofPath,
@@ -113,19 +173,17 @@ export async function planInstallerRetention({
     assert.ok(limit > state.revision);
     assert.equal(value.pointer.deliveries.length, 1);
     const entry = value.pointer.deliveries[0].executable;
-    const executable = resolve(
+    const { executable, preserveHistory } = retainedPath(
       root,
-      'artifacts/releases',
-      'v' + version,
-      value.pointer.buildVersion,
-      'TableMax-' + value.pointer.buildVersion + '-installer-win-x64.exe',
+      value.pointer,
+      candidatePath,
     );
-    assert.equal(resolve(root, entry.path), executable);
     await ordinary(executable);
     const bytes = await readFile(executable);
     assert.equal(bytes.length, entry.bytes);
     assert.equal(sha(bytes), entry.sha256);
     candidate = {
+      preserveHistory,
       path: candidatePath,
       sha256: sha(raw),
       executable,
@@ -135,7 +193,12 @@ export async function planInstallerRetention({
   const directory = resolve(root, 'artifacts/releases', 'v' + version);
   assertNoDeliveryLinks(directory);
   const files = [];
-  for (const item of await readdir(directory, { withFileTypes: true })) {
+  const preserveHistory =
+    state.preserveHistory || Boolean(candidate?.preserveHistory);
+  const entries = preserveHistory
+    ? []
+    : await readdir(directory, { withFileTypes: true });
+  for (const item of entries) {
     if (!item.name.startsWith(version + '.')) continue;
     const revision = item.name.slice(version.length + 1);
     if (
@@ -172,6 +235,7 @@ export async function planInstallerRetention({
   return {
     schemaVersion: 1,
     kind: 'superseded-local-installers',
+    preserveHistory,
     root,
     version,
     ...(candidatePath ? { candidatePath, candidate } : {}),
@@ -184,6 +248,13 @@ export async function planInstallerRetention({
 export async function applyInstallerRetention(plan) {
   const expected = await planInstallerRetention(plan);
   assert.deepEqual(plan, expected, 'Retention preview changed; preview again');
+  if (expected.preserveHistory)
+    return {
+      result: 'preserved',
+      deleted: 0,
+      deletedBytes: 0,
+      retained: expected.retained.buildVersion,
+    };
   const directory = resolve(
     plan.root,
     'artifacts/maintenance/installer-retention',

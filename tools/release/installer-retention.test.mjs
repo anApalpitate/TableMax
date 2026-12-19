@@ -9,7 +9,9 @@ import {
 } from './installer-retention.mjs';
 const digest = (b) => createHash('sha256').update(b).digest('hex');
 async function fixture() {
-  const root = await mkdtemp(resolve('tmp/installer-retention-test-'));
+  const temp = process.env.TABLEMAX_PACKAGE_TASK_ROOT ?? 'tmp';
+  assert.match(temp, /^tmp(?:\/[a-z0-9][a-z0-9-]{0,95})?$/);
+  const root = await mkdtemp(resolve(temp, 'installer-retention-test-'));
   const version = '1.0.7',
     snapshot = 'a'.repeat(64);
   const exe = (revision) =>
@@ -169,4 +171,91 @@ test('new candidate prunes older candidates but preserves accepted current until
   await access(f.exe(18));
   await access(f.exe(20));
   await assert.rejects(access(f.exe(19)));
+});
+
+test('preserved attempts leave all earlier EXEs intact before and after switching current', async () => {
+  const f = await fixture();
+  const id = 'fedcba098765-aB9Cx0';
+  const candidatePath = resolve(
+    f.root,
+    'artifacts/package-payloads/v1.0.7',
+    id,
+    'candidate.json',
+  );
+  const full = resolve(dirname(candidatePath), 'full');
+  const buildVersion = '1.0.7.19';
+  const path = resolve(
+    dirname(f.exe(19)),
+    'attempt-' + id,
+    'TableMax-' + buildVersion + '-installer-win-x64.exe',
+  );
+  await mkdir(dirname(path));
+  const raw = Buffer.from('new protected install');
+  await writeFile(path, raw, { flag: 'wx' });
+  await mkdir(full, { recursive: true });
+  const pointer = {
+    version: f.version,
+    buildVersion,
+    snapshot: 'fedcba098765' + '1'.repeat(52),
+    preservedAttempt: { id, reservationSha256: 'd'.repeat(64) },
+    deliveries: [
+      {
+        edition: 'full',
+        deliveryType: 'installer',
+        archivePath: resolve(full, 'payload.zip'),
+        manifestPath: resolve(full, 'release-manifest.json'),
+        executable: {
+          path,
+          bytes: raw.length,
+          sha256: digest(raw),
+          installation: {
+            manifestPath: resolve(full, 'installation-manifest.json'),
+          },
+        },
+      },
+    ],
+  };
+  const candidate = {
+    schemaVersion: 1,
+    kind: 'installation-candidate',
+    baseCurrentSha256: digest(await readFile(f.current)),
+    pointer,
+  };
+  await writeFile(candidatePath, JSON.stringify(candidate), { flag: 'wx' });
+  const plan = await planInstallerRetention({ ...f, candidatePath });
+  assert.deepEqual(plan.files, []);
+  assert.equal((await applyInstallerRetention(plan)).result, 'preserved');
+  const originalProof = JSON.parse(await readFile(f.proof, 'utf8'));
+  const nextProof = resolve(
+    dirname(dirname(f.proof)),
+    pointer.snapshot,
+    'shipping-executable-checks-full.json',
+  );
+  await mkdir(dirname(nextProof));
+  await writeFile(
+    nextProof,
+    JSON.stringify({
+      ...originalProof,
+      snapshot: pointer.snapshot,
+      buildVersion,
+      installerSha256: digest(raw),
+    }),
+    { flag: 'wx' },
+  );
+  await writeFile(f.current, JSON.stringify(pointer));
+  const after = await planInstallerRetention(f);
+  assert.deepEqual(after.files, []);
+  assert.equal((await applyInstallerRetention(after)).result, 'preserved');
+  for (const n of [9, 10, 18, 19])
+    assert.equal(await readFile(f.exe(n), 'utf8'), 'installer-' + n);
+  assert.deepEqual(await readFile(path), raw);
+  const mismatch = {
+    ...pointer,
+    preservedAttempt: {
+      ...pointer.preservedAttempt,
+      id: 'fedcba098765-ABC123',
+    },
+  };
+  await writeFile(f.current, JSON.stringify(mismatch));
+  await assert.rejects(planInstallerRetention(f));
 });

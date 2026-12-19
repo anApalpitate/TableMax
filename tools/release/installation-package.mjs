@@ -18,6 +18,7 @@ import {
   isDirectExecution,
 } from '../shared/workspace-root.mjs';
 import { versionIdentity } from '../shared/application-version.mjs';
+import { assertNoDeliveryLinks } from './delivery-paths.mjs';
 import { readWindowsExecutableSecurity } from '../shared/windows-executable-security.mjs';
 import {
   assertInstallerSize,
@@ -342,10 +343,65 @@ export async function compileInstallationScript({
   };
 }
 
+/** Keep the original compiler-created file on the same volume. Unlike
+ * fs.rename, the two-argument .NET Move also rejects a last-moment collision. */
+export async function moveNewInstaller(
+  sealed,
+  outputPath,
+  root = resolve('.'),
+) {
+  const source = resolve(sealed);
+  const target = resolve(outputPath);
+  assert.ok(
+    source.startsWith(resolve(root, 'tmp') + sep) &&
+      target.startsWith(resolve(root, 'artifacts/releases') + sep),
+    'Installer move outside workspace staging or releases',
+  );
+  assert.match(target, /\.exe$/i);
+  assert.equal(basename(source), basename(target));
+  assertNoDeliveryLinks(source);
+  assertNoDeliveryLinks(target);
+  const sidecar = target.replace(/\.exe$/i, '-manifest.json');
+  assertNoDeliveryLinks(sidecar);
+  const info = await lstat(source);
+  assert.ok(
+    info.isFile() && info.dev === (await stat(dirname(target))).dev,
+    'Installer must move within one volume',
+  );
+  try {
+    await lstat(sidecar);
+    throw new Error('Installer manifest already exists');
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+  await run(
+    resolve(
+      process.env.SystemRoot,
+      'System32/WindowsPowerShell/v1.0/powershell.exe',
+    ),
+    [
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
+      '$ErrorActionPreference="Stop"; [System.IO.File]::Move($env:TABLEMAX_SEALED_SOURCE,$env:TABLEMAX_NEW_INSTALLER)',
+    ],
+    {
+      windowsHide: true,
+      timeout: 30000,
+      env: {
+        ...process.env,
+        TABLEMAX_SEALED_SOURCE: source,
+        TABLEMAX_NEW_INSTALLER: target,
+      },
+    },
+  );
+}
+
 export async function createInstallationExecutable({
   archivePath,
   manifestPath,
   outputPath,
+  exclusiveOutput = false,
   fixture = false,
   frozenInstallation,
   applicationTrustRootsPath,
@@ -522,7 +578,8 @@ export async function createInstallationExecutable({
     'Installer source changed during packaging',
   );
   await mkdir(dirname(outputPath), { recursive: true });
-  await rename(sealed, resolve(outputPath));
+  if (exclusiveOutput) await moveNewInstaller(sealed, outputPath);
+  else await rename(sealed, resolve(outputPath));
   const executableSecurity = await readWindowsExecutableSecurity(
     resolve(outputPath),
   );

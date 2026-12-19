@@ -9,7 +9,9 @@ import {
   windowsExecutableName,
   legacyWindowsExecutableName,
 } from './windows-executable-name.mjs';
-const temporary = resolve('tmp');
+const testRoot = process.env.TABLEMAX_PACKAGE_TASK_ROOT ?? 'tmp';
+assert.match(testRoot, /^tmp(?:\/[a-z0-9][a-z0-9-]{0,95})?$/);
+const temporary = resolve(testRoot);
 mkdirSync(temporary, { recursive: true });
 
 test('installer names are canonical and historical full/box names require explicit selection', () => {
@@ -102,6 +104,71 @@ test('new outputs group builds; recorded legacy paths and snapshot restores rema
   assert.equal(
     deliveryPaths({ ...missing, existingPath: recorded }).executable,
     join(root, recorded),
+  );
+});
+
+test('a preserved retry has a separate, canonical EXE and sidecar; restore requires the recorded path', () => {
+  const root = mkdtempSync(join(temporary, 'tablemax-retry-'));
+  const identity = { root, version: '1.0.9', buildVersion: '1.0.9.3' };
+  const prior = deliveryPaths(identity);
+  mkdirSync(prior.directory, { recursive: true });
+  writeFileSync(prior.executable, 'old installer');
+  writeFileSync(prior.manifest, 'old manifest');
+  const attemptId = '0123456789ab-abC123';
+  const retry = deliveryPaths({ ...identity, attemptId });
+  assert.equal(retry.directory, join(prior.directory, 'attempt-' + attemptId));
+  assert.notEqual(retry.executable, prior.executable);
+  assert.notEqual(retry.manifest, prior.manifest);
+  mkdirSync(retry.directory);
+  writeFileSync(retry.executable, 'new installer', { flag: 'wx' });
+  assert.equal(
+    assertDeliveryPath({ ...identity, path: retry.executable }),
+    retry.executable,
+  );
+  assert.deepEqual(
+    deliveryPaths({
+      ...identity,
+      existingPath: retry.executable,
+      restoreSnapshot: true,
+    }),
+    retry,
+  );
+  assert.throws(
+    () => deliveryPaths({ ...identity, restoreSnapshot: true }),
+    /recorded existingPath/,
+  );
+  for (const id of [
+    '',
+    '0123456789ab-abC12',
+    '0123456789ab-abcdefg',
+    '../../escape',
+    'ABC3456789ab-f0G1C2',
+  ]) {
+    assert.throws(
+      () => deliveryPaths({ ...identity, attemptId: id }),
+      /attempt/i,
+    );
+  }
+  assert.throws(() =>
+    deliveryPaths({ ...identity, attemptId, existingPath: prior.executable }),
+  );
+  assert.throws(() =>
+    deliveryPaths({ ...identity, attemptId, restoreSnapshot: true }),
+  );
+  assert.throws(() =>
+    deliveryPaths({ ...identity, attemptId, buildVersion: identity.version }),
+  );
+  assert.throws(() =>
+    assertDeliveryPath({
+      ...identity,
+      path: retry.executable.replace('attempt-', 'other-'),
+    }),
+  );
+  assert.throws(() =>
+    assertDeliveryPath({
+      ...identity,
+      path: retry.executable.replace('-installer-', '-'),
+    }),
   );
 });
 

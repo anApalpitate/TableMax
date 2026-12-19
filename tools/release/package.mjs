@@ -6,7 +6,11 @@ if (isDirectExecution(import.meta.url)) assertWorkspaceRoot();
 
 import { MAXIMUM_INSTALLER_BYTES } from './package-limits.mjs';
 import { buildProject } from '../build/build.mjs';
-import { deliveryPaths } from './delivery-paths.mjs';
+import {
+  deliveryPaths,
+  assertPreservedAttempt,
+  assertNoDeliveryLinks,
+} from './delivery-paths.mjs';
 import {
   allocateBuildVersion,
   versionIdentity,
@@ -14,7 +18,7 @@ import {
 import { scheduleMaintenance } from '../maintenance/lifecycle.mjs';
 scheduleMaintenance();
 import assert from 'node:assert/strict';
-import { resolve, join, relative, sep } from 'node:path';
+import { basename, dirname, resolve, join, relative, sep } from 'node:path';
 import {
   copyFile,
   mkdir,
@@ -50,6 +54,7 @@ import { createRetainedPlatformSnapshot } from './game-packages.mjs';
 import {
   planInstallerRetention,
   applyInstallerRetention,
+  attemptReservationSha256,
 } from './installer-retention.mjs';
 
 const args = process.argv.slice(2).filter((arg) => arg !== '--');
@@ -58,12 +63,13 @@ assert.ok(
   'Only the complete EXE is supported; --edition has been retired',
 );
 assert.ok(
-  args.length <= 4 &&
+  args.length <= 5 &&
     args.every(
       (arg) =>
         arg.startsWith('--snapshot=') ||
         arg.startsWith('--games=') ||
         arg === '--candidate' ||
+        arg === '--preserve-history' ||
         arg.startsWith('--platform-from='),
     ) &&
     new Set(args.map((arg) => arg.split('=')[0])).size === args.length,
@@ -77,6 +83,14 @@ assert.ok(
 );
 const editions = ['full'];
 const candidateMode = args.includes('--candidate');
+const preserveHistory = args.includes('--preserve-history');
+if (preserveHistory)
+  assert.ok(
+    candidateMode &&
+      !args.some((arg) => arg.startsWith('--snapshot=')) &&
+      process.env.TABLEMAX_DELIVERY_SESSION?.trim(),
+    '--preserve-history requires --candidate and a delivery session, without --snapshot',
+  );
 async function resumeSnapshot(path) {
   const snapshotPath = resolve(path);
   const snapshot = JSON.parse(await readFile(snapshotPath, 'utf8'));
@@ -199,6 +213,9 @@ await lock('package-win', async () => {
         ),
       )
     : await allocateBuildVersion();
+  const reservationSha256 = preserveHistory
+    ? await attemptReservationSha256({ buildVersion: application.buildVersion })
+    : undefined;
   const buildSnapshot = platformArgument
     ? await refreshPlatformSnapshot(platformArgument.slice(16), application)
     : snapshotArgument
@@ -214,12 +231,6 @@ await lock('package-win', async () => {
     )
       throw new Error('Initialize game budgets before packaging: ' + game.id);
   const project = JSON.parse(await readFile('package.json', 'utf8'));
-  const releases = deliveryPaths({
-    version: project.version,
-    buildVersion: application.buildVersion,
-    restoreSnapshot: Boolean(snapshotArgument),
-  }).directory;
-  await mkdir(releases, { recursive: true });
   const payloadRoot = resolve(
     'artifacts/package-payloads',
     'v' + project.version,
@@ -228,6 +239,21 @@ await lock('package-win', async () => {
   const runOutput = await mkdtemp(
     join(payloadRoot, buildSnapshot.id.slice(0, 12) + '-'),
   );
+  const preservedAttempt = preserveHistory
+    ? { id: basename(runOutput), reservationSha256 }
+    : undefined;
+  const outputs = deliveryPaths({
+    version: project.version,
+    buildVersion: application.buildVersion,
+    restoreSnapshot: Boolean(snapshotArgument),
+    attemptId: preservedAttempt?.id,
+  });
+  if (preservedAttempt) {
+    await mkdir(dirname(outputs.directory), { recursive: true });
+    // A case-insensitive collision or even an empty pre-existing attempt aborts.
+    await mkdir(outputs.directory);
+  } else await mkdir(outputs.directory, { recursive: true });
+  assertNoDeliveryLinks(outputs.directory);
   const deliveries = [];
   const internalStarted = performance.now();
   const gamesDirectory = await prepareInternalGames(
@@ -574,23 +600,19 @@ await lock('package-win', async () => {
       join(output, 'release-manifest.json'),
       JSON.stringify(manifest, null, 2) + '\n',
     );
-    const outputPath = deliveryPaths({
-      version: project.version,
-      buildVersion: application.buildVersion,
-      edition: currentEdition,
-      restoreSnapshot: Boolean(snapshotArgument),
-    }).executable;
+    const outputPath = outputs.executable;
     await assertReleaseIdle(outputPath);
     const executableStarted = performance.now();
     const executable = await createInstallationExecutable({
       archivePath: archive,
       manifestPath: join(output, 'release-manifest.json'),
       outputPath,
+      exclusiveOutput: candidateMode,
     });
     timings.executableMs = performance.now() - executableStarted;
     timings.totalMs = performance.now() - started;
     await writeFile(
-      outputPath.replace(/\.exe$/, '-manifest.json'),
+      outputs.manifest,
       JSON.stringify(
         {
           ...manifest,
@@ -602,6 +624,7 @@ await lock('package-win', async () => {
         null,
         2,
       ) + '\n',
+      { flag: candidateMode ? 'wx' : 'w' },
     );
     deliveries.push({
       deliveryType: 'installer',
@@ -622,6 +645,7 @@ await lock('package-win', async () => {
     version: project.version,
     buildVersion: application.buildVersion,
     snapshot: buildSnapshot.id,
+    ...(preservedAttempt ? { preservedAttempt } : {}),
     deliveries,
   };
   if (candidateMode) {
@@ -631,6 +655,14 @@ await lock('package-win', async () => {
       'Public version changed while freezing the candidate',
     );
     const candidatePath = join(runOutput, 'candidate.json');
+    if (assertPreservedAttempt({ pointer: pointerValue, candidatePath }))
+      assert.equal(
+        await attemptReservationSha256({
+          buildVersion: application.buildVersion,
+        }),
+        reservationSha256,
+        'Installer attempt reservation changed during export',
+      );
     const candidate = {
       schemaVersion: 1,
       kind: 'installation-candidate',

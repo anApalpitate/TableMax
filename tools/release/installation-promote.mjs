@@ -14,12 +14,35 @@ import {
   verifyInstallationAcceptance,
 } from './installation-publication.mjs';
 import { verifyPreservedRuntime } from './installation-verifier.mjs';
-import { assertDeliveryPath } from './delivery-paths.mjs';
+import {
+  assertDeliveryPath,
+  assertPreservedAttempt,
+} from './delivery-paths.mjs';
 import { verifyOriginalExecutableAcceptance } from './original-executable-acceptance.mjs';
 import {
   planInstallerRetention,
   applyInstallerRetention,
+  attemptReservationSha256,
 } from './installer-retention.mjs';
+
+export async function verifyPromotionAttempt({
+  root = resolve('.'),
+  pointer,
+  candidatePath,
+  sessionId,
+}) {
+  if (!assertPreservedAttempt({ root, pointer, candidatePath })) return;
+  const digest = await attemptReservationSha256({
+    root,
+    buildVersion: pointer.buildVersion,
+    sessionId,
+  });
+  assert.equal(
+    digest,
+    pointer.preservedAttempt.reservationSha256,
+    'Installer attempt reservation changed',
+  );
+}
 
 export function verifyCandidatePromotion({
   candidate,
@@ -108,6 +131,7 @@ export async function promoteInstallationCandidate({
     const candidateRaw = await readFile(candidateFile),
       candidate = JSON.parse(candidateRaw.toString('utf8'));
     const pointer = candidate.pointer;
+    await verifyPromotionAttempt({ pointer, candidatePath: candidateFile });
     const version = JSON.parse(await readFile('package.json', 'utf8')).version;
     assert.equal(
       pointer.version,
@@ -245,6 +269,7 @@ export async function promoteInstallationCandidate({
     } finally {
       await file.close();
     }
+    await verifyPromotionAttempt({ pointer, candidatePath: candidateFile });
     await rename(next, current);
     let revisionConfirmation;
     if (reservation) {
