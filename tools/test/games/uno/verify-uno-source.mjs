@@ -466,14 +466,21 @@ async function ready(page, options) {
 async function openSettings(page, box = false) {
   if (!box)
     await page.getByRole('button', { name: '菜单', exact: true }).click();
-  await page.getByRole('button', { name: '游戏设置', exact: true }).click();
+  await openGamePreferences(page);
+}
+async function openGamePreferences(page) {
+  await page.getByRole('button', { name: '设置', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: '设置分类' })
+    .getByRole('button', { name: '游戏', exact: true })
+    .click();
+  await page.getByRole('region', { name: '游戏设置', exact: true }).waitFor();
   await page.locator('.uno-setup-settings').waitFor();
 }
 async function assertSetupRows(page) {
   assert(
     await page
-      .locator('.game-setup-settings')
-      .getByRole('button', { name: 'UNO 开局设置', exact: true })
+      .getByRole('region', { name: 'UNO 开局设置', exact: true })
       .isVisible(),
     'UNO setup title uses the selected game name',
   );
@@ -1395,10 +1402,7 @@ try {
           assertGeometry(await measurements(page, { dialogs: true }), {
             dialogs: true,
           });
-          await page
-            .getByRole('button', { name: '游戏设置', exact: true })
-            .click();
-          await page.locator('.uno-setup-settings').waitFor();
+          await openGamePreferences(page);
           await assertSetupRows(page);
           assertGeometry(await measurements(page, { dialogs: true }), {
             dialogs: true,
@@ -1565,7 +1569,7 @@ try {
             assert.equal(await slider.inputValue(), '1700');
             await toggle.click();
             await page
-              .getByRole('button', { name: '应用开局设置', exact: true })
+              .getByRole('button', { name: '保存规则', exact: true })
               .click();
             const snapshot = await page.evaluate(() => window.snapshot());
             assert.deepEqual(snapshot.commands.at(-1).command, {

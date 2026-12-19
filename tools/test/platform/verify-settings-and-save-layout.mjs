@@ -478,7 +478,7 @@ try {
       await page.evaluate(() => window.renderNameLimits());
       const input = page.getByLabel('你的昵称', { exact: true });
       const joinButton = page.getByRole('button', {
-        name: '加入',
+        name: '加入牌桌',
         exact: true,
       });
       for (const value of [
@@ -493,8 +493,26 @@ try {
           value,
           'Overlength input is explained, not silently truncated',
         );
-        assert(await joinButton.isDisabled());
+        assert.equal(await input.getAttribute('aria-invalid'), 'false');
+        const submitted = await page.evaluate(() => window.guestJoinCount ?? 0);
+        await joinButton.click();
         assert.equal(await input.getAttribute('aria-invalid'), 'true');
+        assert.equal(await input.inputValue(), value);
+        assert.equal(
+          await page.evaluate(() => window.guestJoinCount ?? 0),
+          submitted,
+          'Invalid nicknames never send an admission request',
+        );
+        const alert = page.locator('.tablemax-notifications [role="alert"]');
+        await alert.waitFor();
+        assert.match(
+          await alert.innerText(),
+          /最多8个中文字|称呼转换后的昵称过长/,
+        );
+        const hint = await alert.boundingBox();
+        assert(hint && hint.x >= 0 && hint.x + hint.width <= width + 1);
+        await alert.getByRole('button', { name: '关闭提示' }).click();
+        await alert.waitFor({ state: 'hidden' });
       }
       for (const value of [
         '中文名字一共八字',
@@ -504,9 +522,18 @@ try {
       ]) {
         await input.fill(value);
         assert(await joinButton.isEnabled(), 'Boundary nickname is accepted');
+        assert.equal(await input.getAttribute('aria-invalid'), 'false');
+        const submitted = await page.evaluate(() => window.guestJoinCount ?? 0);
+        await joinButton.click();
+        assert.equal(
+          await page.evaluate(() => window.guestJoinCount),
+          submitted + 1,
+        );
       }
-      const hint = await page.locator('#nickname-length-hint').boundingBox();
-      assert(hint && hint.x >= 0 && hint.x + hint.width <= width + 1);
+      assert.equal(
+        await page.locator('.tablemax-notifications [role="alert"]').count(),
+        0,
+      );
       const path = join(output, `name-limits-player-${width}.png`);
       await captureBrowserScreenshot(page, { path, fullPage: true });
       report.screenshots.push({ path, width, height, panel: 'name-limits' });
@@ -1571,7 +1598,7 @@ try {
           );
           await end.click();
           await dialog
-            .getByRole('button', { name: '确认结束游戏', exact: true })
+            .getByRole('button', { name: '确定', exact: true })
             .click();
           assert.deepEqual(
             await page.evaluate(

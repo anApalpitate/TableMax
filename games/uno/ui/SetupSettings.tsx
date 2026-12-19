@@ -25,7 +25,7 @@ export function UnoSetupSettings({
   const changeDelay = (delay: number) =>
     onChange({ drawPenaltyStacking, catchUnoDelayMs: delay });
   return (
-    <section className="uno-setup-settings" aria-label="UNO 开局设置">
+    <div className="uno-setup-settings">
       <div className="uno-setup-choice">
         <SettingHelp
           id={`${id}-stacking`}
@@ -75,6 +75,6 @@ export function UnoSetupSettings({
           ))}
         </datalist>
       </div>
-    </section>
+    </div>
   );
 }
