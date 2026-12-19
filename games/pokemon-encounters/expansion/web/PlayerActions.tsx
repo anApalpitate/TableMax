@@ -97,7 +97,29 @@ export function Actions({
       </section>
     );
   return (
-    <section className="ex-actions" aria-label="本人操作">
+    <section
+      className="ex-actions"
+      aria-label="本人操作"
+      data-draft={
+        decision.chosen
+          ? 'ready'
+          : decision.slots.length
+            ? 'partial'
+            : undefined
+      }
+      onKeyDown={(event) => {
+        if (
+          event.defaultPrevented ||
+          event.key !== 'Escape' ||
+          locked ||
+          !decision.selectingSlots ||
+          !decision.slots.length
+        )
+          return;
+        event.preventDefault();
+        decision.setSlots([]);
+      }}
+    >
       <header className="ex-action-heading">
         <img src={avatarFor(session.self?.avatarId ?? 'builtin-1')} alt="" />
         <h2 title={session.self?.name ?? '本人'}>

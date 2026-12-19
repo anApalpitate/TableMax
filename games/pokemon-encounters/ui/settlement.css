@@ -444,6 +444,9 @@
   left: 50%;
   bottom: -20px !important;
   transform: translateX(-50%);
+  min-width: 22px;
+  width: max-content;
+  white-space: nowrap;
 }
 /* Host results: continuation participates in the top row, never overlays it. */
 .pokemon-screen .settlement-H .settlement-top {
@@ -477,9 +480,10 @@
   margin: 0;
 }
 .pokemon-screen .settlement-H[data-count='6'] .settlement-card {
-  grid-template-rows: 32px minmax(0, 1fr);
+  grid-template-rows: 44px minmax(0, 1fr);
   padding: 6px 8px 20px;
   gap: 4px;
+  container-type: size;
 }
 .pokemon-screen .settlement-H[data-count='6'] .settlement-card > header {
   gap: 6px;
@@ -511,17 +515,14 @@
 }
 .pokemon-screen .settlement-H[data-count='6'] .score-breakdown {
   padding: 4px 6px;
-  min-height: 32px;
+  min-height: 44px;
   white-space: nowrap;
 }
 .pokemon-screen
   .settlement-H[data-count='6']
   .settlement-card
   > .pokemon-board {
-  width: min(
-    100%,
-    calc((var(--pokemon-net-height, 100dvh) - 242px) * 0.46875)
-  ) !important;
+  width: min(100%, calc((100cqh - 52px) * 0.9375)) !important;
 }
 .pokemon-screen .settlement-H[data-count='6'] .settlement-card .card-name {
   white-space: nowrap;

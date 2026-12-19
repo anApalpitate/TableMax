@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { abilityMark } from './ability-mark';
 import { AbilityIcon } from './AbilityIcon';
 import './card-skin.css';
@@ -32,6 +32,10 @@ export function CardSkin({
 }) {
   const expansion = className.includes('ex-card');
   const mark = abilityMark(face);
+  // A missing optional portrait affects this face only. Keep its own slot,
+  // public value and authorized name in place while the other seats proceed.
+  const [missing, setMissing] = useState<string>();
+  const failed = Boolean(face && image && image === missing);
   return (
     <span
       className={`pokemon-card ${face ? 'face' : 'back'} ${className}`}
@@ -41,6 +45,7 @@ export function CardSkin({
           : undefined
       }
       data-category={face?.categoryId}
+      data-portrait-failed={failed || undefined}
       title={face ? `${face.name} · ${face.value ?? '复制'}` : '暗牌'}
     >
       {face ? (
@@ -71,6 +76,7 @@ export function CardSkin({
             >
               <image
                 href={image}
+                onError={() => setMissing(image)}
                 width={bounds.size[0]}
                 height={bounds.size[1]}
               />
@@ -79,6 +85,7 @@ export function CardSkin({
             image && (
               <img
                 src={image}
+                onError={() => setMissing(image)}
                 alt=""
                 draggable={false}
                 width={475}

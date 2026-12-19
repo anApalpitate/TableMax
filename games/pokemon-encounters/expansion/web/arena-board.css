@@ -1,0 +1,307 @@
+/* The research arena uses a cool light coming from above the board. */
+main.expansion-screen {
+  --arena-rim: #66e4e4;
+  --arena-beam: #ffdc70;
+  --arena-surface: linear-gradient(136deg, #19415a, #102539 78%);
+  --arena-plate:
+    inset 0 1px 0 #e1fcff27, inset 0 -2px #000d204d, 0 3px 9px #050c164d;
+  font-variant-numeric: tabular-nums;
+}
+main.expansion-screen::before {
+  background:
+    radial-gradient(ellipse 50% 65% at 84% -14%, #6f6ed059, transparent),
+    radial-gradient(ellipse 62% 72% at 15% 12%, #15647785, transparent),
+    linear-gradient(115deg, #0e2336, #0a1a2e 42%, #10172b);
+}
+main.expansion-screen .ex-arena-atmosphere {
+  background:
+    repeating-linear-gradient(45deg, #76ebf507 0 1px, transparent 1px 20px),
+    repeating-linear-gradient(-45deg, #76ebf506 0 1px, transparent 1px 20px);
+}
+main.expansion-screen .ex-toolbar {
+  border-bottom-color: #78e5eb38;
+}
+main.expansion-screen .ex-toolbar h1 {
+  letter-spacing: 0.045em;
+  font-weight: 800;
+}
+main.expansion-screen .ex-toolbar h1 span {
+  color: #112332;
+  background: linear-gradient(135deg, #fff3ac, #ffcd65);
+  box-shadow: 0 2px 0 #a9772d;
+}
+main.expansion-screen .ex-toolbar :is(.secondary, button) {
+  background-color: #122f46;
+  border-color: #547c8f;
+  box-shadow: var(--arena-plate);
+}
+main.expansion-screen .ex-toolbar button[aria-pressed='true'] {
+  color: #132836;
+  background: linear-gradient(150deg, #fff2bb, #ffcf68);
+}
+main.expansion-screen .ex-round-banner,
+main.expansion-screen.player[data-layout='L'] .desktop-action-heading {
+  color: #f2fbff;
+  background: linear-gradient(115deg, #226079, #16425c 58%, #15364c 58%);
+  box-shadow:
+    inset 3px 0 var(--arena-rim),
+    inset 0 1px #b7f6f943,
+    0 2px 5px #01081852;
+}
+main.expansion-screen .ex-round-banner .ex-turn-progress li.current,
+main.expansion-screen .ex-side-status li.current {
+  color: #ffedae;
+}
+main.expansion-screen .ex-player {
+  background:
+    linear-gradient(124deg, #20536b5c, transparent 44%),
+    linear-gradient(165deg, #0f293e, #0a1b2e);
+  box-shadow: var(--arena-plate);
+  border-color: #4b7086;
+}
+main.expansion-screen .ex-player.acting {
+  color: #fff3c0;
+  border-color: #ffda71;
+  background: linear-gradient(130deg, #453e2a 0, #203148 36%), #162a37;
+  box-shadow:
+    inset 0 3px var(--arena-beam),
+    inset 0 0 0 1px #ffbc4170,
+    0 0 18px #ffc76438;
+}
+main.expansion-screen .ex-player.acting .ex-seat-name {
+  color: #fff2b1;
+}
+main.expansion-screen .ex-player.acting .ex-seat-number {
+  --badge-background: #ffe289;
+  --badge-foreground: #17293d;
+}
+main.expansion-screen .ex-supply {
+  background: linear-gradient(154deg, #143a51, #0d2034 57%);
+  box-shadow: var(--arena-plate);
+}
+main.expansion-screen .ex-status-current {
+  background: linear-gradient(145deg, #22586e, #173e54);
+  box-shadow:
+    inset 3px 0 var(--arena-rim),
+    inset 0 1px #ffffff10;
+}
+main.expansion-screen .ex-public-held {
+  background: radial-gradient(ellipse at bottom, #23557884, #092338);
+  border-color: #5f8599;
+}
+main.expansion-screen .ex-last-action {
+  background: var(--arena-surface);
+}
+main.expansion-screen .ex-card.back {
+  border-color: #6998b7;
+  background:
+    radial-gradient(circle closest-side, #376c8b, transparent 74%),
+    repeating-radial-gradient(circle, #7ee5ff24 0 1px, transparent 1px 16px),
+    linear-gradient(127deg, #396786 0%, #1d4061 36%, #122849 67%, #21516a);
+  box-shadow:
+    inset 0 0 0 2px #d6f7ff42,
+    inset 0 0 0 5px #061a336b,
+    inset 0 0 20px #07183136,
+    0 2px 0 #061528,
+    0 3px 6px #030d1891;
+}
+main.expansion-screen .ex-card.back::before {
+  content: '';
+  position: absolute;
+  inset: 8%;
+  pointer-events: none;
+  background:
+    linear-gradient(135deg, #7ad7ed8c 0 2px, transparent 2px) top left,
+    linear-gradient(-45deg, #7ad7ed8c 0 2px, transparent 2px) bottom right;
+  border-top: 1px solid #7ad7ed45;
+  border-bottom: 1px solid #7ad7ed45;
+  clip-path: polygon(0 0, 25% 0, 0 25%, 0 100%, 75% 100%, 100% 75%, 100% 0);
+}
+main.expansion-screen .ex-card.back .ex-ball {
+  border-color: #122638;
+  background:
+    radial-gradient(ellipse 19% 8% at 35% 19%, #fff8, transparent),
+    linear-gradient(120deg, #ffffff23, transparent 63%, #08204c22),
+    linear-gradient(#fb6253 0 46%, #142b3e 46% 54%, #fff8e6 54%);
+  box-shadow:
+    0 3px 4px #02102299,
+    inset 0 1px 0 #ffcfbe,
+    inset 0 -3px #14293e30,
+    0 0 0 2px #7de2fa38,
+    0 0 12px #5deaff42;
+}
+main.expansion-screen .ex-card.back .ex-ball::after {
+  box-shadow: inset 0 -2px 0 #d2cbb4;
+  border-color: #122638;
+}
+main.expansion-screen .ex-card.face {
+  background:
+    radial-gradient(ellipse at 52% 54%, #fffffe 0 39%, transparent 76%),
+    linear-gradient(
+      143deg,
+      color-mix(in srgb, var(--card-frame, #8ec9cb) 37%, #fff),
+      #fffdf4 49%,
+      color-mix(in srgb, var(--card-frame, #9ce1ec) 20%, #fff8df)
+    );
+  box-shadow:
+    inset 0 0 0 1px #fff,
+    0 2px 0 #030d1de6,
+    0 3px 7px #0614237d;
+}
+main.expansion-screen .ex-card.face > :is(img, .card-portrait) {
+  filter: drop-shadow(0 2px 1px #18213238);
+}
+main.expansion-screen .ex-card.face .ex-card-value {
+  background: #fff8dc;
+  box-shadow:
+    inset -1px -1px #7344201c,
+    0 1px 2px #1a284522;
+  color: #122f42;
+}
+main.expansion-screen .ex-card.face .ex-card-name {
+  color: #122f42;
+  font-weight: 750;
+}
+main.expansion-screen .ex-actions .card-slot[data-pickable] {
+  cursor: pointer;
+}
+main.expansion-screen .ex-actions .card-slot:focus-visible {
+  outline-color: var(--arena-beam);
+  outline-offset: 0;
+}
+main.expansion-screen .ex-actions .card-slot.selected .ex-card,
+main.expansion-screen .ex-actions .card-slot.ex-row-target .ex-card {
+  border-color: var(--arena-beam);
+  box-shadow:
+    inset 0 0 0 2px #71440c,
+    0 0 0 2px var(--arena-beam),
+    0 0 14px #ffc76885;
+}
+main.expansion-screen
+  .ex-actions
+  .ex-row-choice
+  .card-slot:not(.ex-row-target)
+  .ex-card {
+  filter: saturate(0.6);
+}
+main.expansion-screen .ex-actions .ex-row-choice p {
+  color: #fff0b3;
+  font-weight: 700;
+  text-wrap: balance;
+}
+main.expansion-screen .ex-actions .ex-target-list button {
+  background: #15384d;
+  color: #e6f8ff;
+  border-color: #537e95;
+}
+main.expansion-screen .ex-actions .ex-target-list button[aria-pressed='true'] {
+  color: #173140;
+  background: linear-gradient(123deg, #fff5bc, #ffd46e);
+  box-shadow: inset 0 -2px #b98632;
+}
+main.expansion-screen .ex-actions[data-draft] .ex-target-heading > span {
+  color: #ffe39c;
+  font-weight: 700;
+}
+main.expansion-screen.player[data-layout]
+  .ex-draw-options
+  .ex-source:not(:disabled) {
+  background: radial-gradient(ellipse at top, #2c6580, #14354c 74%);
+  border-color: #60c9d3;
+  box-shadow: var(--arena-plate);
+}
+main.expansion-screen.player[data-layout]
+  .ex-draw-options
+  .ex-source:not(:disabled):is(:hover, :focus-visible) {
+  background: #214e64;
+  border-color: #9ff7ff;
+}
+main.expansion-screen.player .ex-submit button:not(:disabled),
+main.expansion-screen.player
+  .ex-simple-actions
+  button:not(:disabled, .secondary) {
+  background: linear-gradient(155deg, #a1fff6, #59dbd2 62%, #51c9c8);
+  color: #091e2a;
+  box-shadow:
+    inset 0 2px #d8fff973,
+    inset 0 -3px #18958e,
+    0 2px 5px #01091866;
+}
+main.expansion-screen .ex-buffer-card,
+main.expansion-screen .ex-draw-options .ex-buffer-source:not(:disabled) {
+  border-style: solid;
+  border-color: #b4adf0;
+  background: linear-gradient(130deg, #323759, #233653);
+}
+main.expansion-screen .ex-buffer-card.empty {
+  border-style: dashed;
+  border-color: #7293a8;
+  background: #11283c;
+}
+main.expansion-screen .ex-private-peek {
+  background: radial-gradient(ellipse, #335366, #183449 74%);
+  border-color: #8ab1c4;
+  box-shadow: var(--arena-plate);
+  text-align: center;
+}
+main.expansion-screen .ex-private-peek h3 {
+  color: #ffedab;
+}
+main.expansion-screen .ex-research-strip .ex-research-summary {
+  color: #fff2c8;
+  background: linear-gradient(118deg, #293b59, #1d334d);
+  box-shadow:
+    inset 3px 0 #ecba5c,
+    var(--arena-plate);
+}
+main.expansion-screen .ex-mission-option {
+  --task-stripe: #7cdfe9;
+  background: #152b41;
+  border-color: color-mix(in srgb, var(--task-stripe), #163047 52%);
+  box-shadow: var(--arena-plate);
+}
+main.expansion-screen .ex-mission-option:nth-child(2) {
+  --task-stripe: #baa4ff;
+}
+main.expansion-screen .ex-mission-option:nth-child(3) {
+  --task-stripe: #ffcf76;
+}
+main.expansion-screen.player .ex-mission-option .ex-vote-choice {
+  color: #fff;
+  background: linear-gradient(145deg, #234764, #162d44);
+  box-shadow: inset 3px 0 var(--task-stripe);
+}
+main.expansion-screen .ex-mission-option .ex-vote-mark {
+  --badge-background: var(--task-stripe);
+  --badge-foreground: #0a2436;
+}
+main.expansion-screen.player .ex-mission-option.selected .ex-vote-choice {
+  background: linear-gradient(125deg, #5d4e2b, #283c4c);
+  box-shadow: inset 0 0 0 2px var(--arena-beam);
+}
+main.expansion-screen .ex-mission-option .ex-research-details {
+  color: #dbf4fd;
+  background: #102b42;
+}
+main.expansion-screen .ex-mission-option .ex-research-risk {
+  color: #ffd4a1;
+}
+main.expansion-screen button:not(:disabled):active {
+  filter: brightness(0.9);
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  main.expansion-screen .ex-actions button.card-slot[data-pickable] .ex-card {
+    transition:
+      box-shadow 0.14s ease,
+      border-color 0.14s ease;
+  }
+  main.expansion-screen
+    .ex-actions
+    button.card-slot[data-pickable]:hover:not(.selected)
+    .ex-card {
+    border-color: var(--arena-rim);
+    box-shadow:
+      inset 0 0 0 1px #a6fffe,
+      0 0 8px #76eeed77;
+  }
+}

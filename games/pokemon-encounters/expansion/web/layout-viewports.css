@@ -53,6 +53,7 @@ main.expansion-screen:not(.player)[data-below-minimum='true']
   height: auto;
 }
 .expansion-screen.player .ex-round-context {
+  position: relative;
   flex: none;
   flex-direction: row;
   align-items: stretch;
@@ -65,7 +66,22 @@ main.expansion-screen:not(.player)[data-below-minimum='true']
   max-width: 50%;
   gap: 2px;
 }
-.expansion-screen.player .ex-event-status details[open] > p {
+.expansion-screen.player .ex-round-context .ex-event-status details {
+  position: static;
+}
+.expansion-screen.player .ex-round-context .ex-event-status details[open] > p {
+  left: auto;
+  right: 0;
+  width: min(290px, 100%);
+  max-height: min(260px, 48dvh);
+  overflow: auto;
+  box-sizing: border-box;
+}
+.expansion-screen.player
+  .ex-round-context
+  .ex-event-status:only-child
+  details[open]
+  > p {
   left: 0;
   right: auto;
 }

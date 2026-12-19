@@ -655,9 +655,18 @@ try {
               const label = e.querySelector('.progress-label');
               const glyphs = document.createRange();
               glyphs.selectNodeContents(label);
+              const mark = label.querySelector('.progress-mark');
+              const stepText = Array.from(label.childNodes)
+                .filter((node) => node !== mark)
+                .map((node) => node.textContent)
+                .join('')
+                .trim();
               return {
                 ...rect(e),
-                label: label.textContent.trim(),
+                label: stepText,
+                complete: e.classList.contains('complete'),
+                mark: mark?.textContent ?? null,
+                markVisible: mark && visible(mark),
                 font: parseFloat(getComputedStyle(label).fontSize),
                 textOverflow: getComputedStyle(e).textOverflow,
                 glyphs: Array.from(glyphs.getClientRects()).map((r) => ({
@@ -1324,10 +1333,15 @@ try {
           if (scene.startsWith('zapdos'))
             expect(
               g.progress.length === (item.seats ?? 6) &&
-                g.progress[0].label.endsWith('自己换入') &&
-                g.progress
-                  .at(-1)
-                  .label.endsWith(`传牌 ${(item.seats ?? 6) - 1}`),
+                g.progress.every(
+                  (step, index) =>
+                    step.label ===
+                      (index === 0 ? '自己换入' : `传牌 ${index}`) &&
+                    (step.complete
+                      ? step.mark === '✓' && step.markVisible
+                      : step.mark === ''),
+                ) &&
+                g.progress[0].complete === (scene === 'zapdos-receive'),
               'Legal Zapdos manager projection lost a relay step',
             );
           expect(

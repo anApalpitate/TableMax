@@ -29,7 +29,10 @@ export function DecisionFooter({
           <div className="ex-submit">
             <button
               data-action="row-target"
-              disabled={locked}
+              aria-label={`确认与${decision.names[decision.chosenSeat]}交换第${decision.targetRow + 1}行`}
+              disabled={
+                locked || !candidates.some((a) => a.type === 'row-target')
+              }
               onClick={() => {
                 const a = candidates.find((v) => v.type === 'row-target');
                 if (a) choose(a);
@@ -42,6 +45,7 @@ export function DecisionFooter({
           <div className="ex-submit">
             <button
               data-action={selectedType}
+              aria-live="polite"
               disabled={locked || !chosen}
               onClick={() => {
                 if (chosen) choose(chosen);
@@ -60,6 +64,7 @@ export function DecisionFooter({
         {mode === 'reposition' && (
           <button
             className="secondary ex-cancel"
+            disabled={locked}
             onClick={() => {
               setMode('');
               setSlots([]);

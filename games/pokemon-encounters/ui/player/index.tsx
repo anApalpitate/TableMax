@@ -183,7 +183,23 @@ export function PlayerControls({
   );
   const Layout = landscape ? LandscapeDecisionLayout : PortraitDecisionLayout;
   return (
-    <div className="pokemon-player" data-phase={view.phase}>
+    <div
+      className="pokemon-player"
+      data-phase={view.phase}
+      data-draft={selection ? 'ready' : first !== null ? 'partial' : undefined}
+      onKeyDown={(event) => {
+        if (
+          event.defaultPrevented ||
+          event.key !== 'Escape' ||
+          locked ||
+          (!selection && first === null)
+        )
+          return;
+        event.preventDefault();
+        setSelection(null);
+        setFirst(null);
+      }}
+    >
       <Layout
         context={
           <>
@@ -352,6 +368,7 @@ export function PlayerControls({
                         {intentButtons}
                         <button
                           className="secondary cancel-selection"
+                          aria-keyshortcuts="Escape"
                           aria-label="取消卡片选择"
                           disabled={locked || (!selection && first === null)}
                           onClick={() => {

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { topology, type BoardLayout } from '../shared/topology';
+import { nextSelectableSlot } from './board-focus';
 
 export type GridSlot = {
   id: string;
@@ -76,9 +77,32 @@ export function BoardGrid({
             key={slot.id}
             className={className}
             data-slot={slot.id}
+            data-pickable={(!locked && selectable.includes(index)) || undefined}
             disabled={locked || !selectable.includes(index)}
             aria-label={slot.label}
             aria-pressed={selected.includes(index)}
+            onKeyDown={(event) => {
+              if (
+                event.altKey ||
+                event.ctrlKey ||
+                event.metaKey ||
+                event.shiftKey
+              )
+                return;
+              const next = nextSelectableSlot(
+                index,
+                event.key,
+                grid,
+                selectable,
+              );
+              if (next === null) return;
+              const target =
+                event.currentTarget.parentElement?.children.item(next);
+              if (target instanceof HTMLButtonElement && !target.disabled) {
+                event.preventDefault();
+                target.focus();
+              }
+            }}
             onClick={(event) => {
               select(index);
               const bar = document.querySelector('.submit-choice');

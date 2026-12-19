@@ -245,6 +245,7 @@ export function DecisionContext(props: PlayerDecisionProps) {
                     key={id}
                     data-target-seat={id}
                     className={chosenSeat === id ? 'selected' : ''}
+                    aria-pressed={chosenSeat === id}
                     disabled={locked}
                     onClick={() => {
                       setTarget(id);

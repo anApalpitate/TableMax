@@ -14,6 +14,7 @@ import type { GameClient, GameHost as RoomSession } from '@tablemax/web-host';
 import { useAudioOutput } from '@tablemax/web-host';
 import '../ui/legacy.css';
 import '../ui/layout.css';
+import '../ui/field-guide.css';
 import { avatarFor } from '@tablemax/web-host';
 import { ScreenLink } from '@tablemax/web-host';
 import { SessionFeedback } from '@tablemax/web-host';

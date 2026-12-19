@@ -37,7 +37,7 @@
     calc((var(--pg-net-width) - 430px) / 2)
   );
 }
-@media (min-width: 960px) {
+@media (min-width: 640px) {
   [data-player-display='wide'] .pg-screen.pg-screen--player[data-pg-viewport] {
     padding-top: max(
       12px,
@@ -59,5 +59,90 @@
       var(--pg-safe-right),
       calc((var(--pg-net-width) - 1440px) / 2)
     );
+  }
+}
+/* An explicitly wide desktop client can have a short usable iframe.
+   Let its map and decision controls scroll independently, keeping all four
+   page switches outside those scrollers. */
+@media (min-width: 640px) and (max-width: 959px),
+  (min-width: 640px) and (max-height: 590px) {
+  [data-player-display='wide'] .pg-screen.pg-screen--player[data-pg-viewport] {
+    padding-block: max(4px, var(--pg-safe-top), var(--pg-safe-bottom));
+    padding-inline: max(6px, var(--pg-safe-left), var(--pg-safe-right));
+    gap: 4px;
+  }
+  [data-player-display='wide'] .pg-screen.pg-screen--player > .pg-toolbar {
+    padding-block: 1px 3px;
+  }
+  [data-player-display='wide'] .pg-screen.pg-screen--player .pg-status-bar {
+    padding: 3px 6px;
+  }
+  [data-player-display='wide']
+    .pg-screen
+    .pg-phone-page:not([hidden]):has(> .pg-action-dock:not(:empty)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(268px, 38%, 326px);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 8px;
+    overflow: hidden;
+  }
+  [data-player-display='wide'] .pg-screen .pg-phone-pages .pg-page-scroll {
+    min-height: 0;
+    min-width: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-block: 2px 6px;
+  }
+  [data-player-display='wide'] .pg-screen .pg-phone-page .pg-action-dock {
+    min-height: 0;
+    min-width: 0;
+    max-height: 100%;
+    align-self: start;
+    padding: 3px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 1px solid #728075;
+    border-radius: 8px;
+  }
+  [data-player-display='wide'] .pg-screen .pg-action-dock .pg-controls {
+    min-width: 0;
+    gap: 5px;
+    padding: 4px;
+  }
+  [data-player-display='wide']
+    .pg-screen
+    .pg-action-dock
+    .pg-build-controls
+    > select {
+    max-width: 100%;
+    min-width: 0;
+  }
+  [data-player-display='wide'] .pg-screen .pg-phone-page .pg-select-plants,
+  [data-player-display='wide'] .pg-screen .pg-phone-page .pg-market-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  [data-player-display='wide'] .pg-screen .pg-phone-page .pg-own-plants {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-player-display='wide'] .pg-screen .pg-phone-table {
+    gap: 4px;
+  }
+  [data-player-display='wide'] .pg-screen .pg-phone-map .pg-map-frame {
+    height: clamp(156px, calc(100dvh - 260px), 354px);
+    min-height: 156px;
+    flex: none;
+    aspect-ratio: auto;
+  }
+  [data-player-display='wide'] .pg-screen .pg-phone-page .pg-map-panel {
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+  [data-player-display='wide'] .pg-screen .pg-phone-map--browse .pg-map-frame {
+    height: max(156px, calc(100dvh - 210px));
+  }
+  [data-player-display='wide'] .pg-screen .pg-page-nav {
+    padding-top: 3px;
+    gap: 5px;
   }
 }

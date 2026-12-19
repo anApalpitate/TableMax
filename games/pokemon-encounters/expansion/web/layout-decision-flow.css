@@ -21,6 +21,61 @@ main.expansion-screen.player {
   flex-wrap: nowrap;
   max-width: 100%;
 }
+.expansion-screen.player[data-layout='P'] .ex-round-banner {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 3px 8px;
+}
+.expansion-screen.player[data-layout='P'] .ex-round-banner > strong {
+  grid-area: 1 / 2;
+  justify-self: end;
+  text-align: end;
+  text-wrap: balance;
+  line-height: 22px;
+}
+.expansion-screen.player[data-layout='P'] .ex-round-banner > span:first-child {
+  grid-area: 1/1;
+  justify-self: start;
+}
+.expansion-screen.player[data-layout='P']
+  .ex-round-banner:not(:has(.ex-turn-progress)) {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.expansion-screen.player[data-layout='P'] .ex-current-actor {
+  grid-area: 2/1/3/3;
+  min-height: 22px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.expansion-screen.player[data-layout='P']
+  .ex-round-banner:has(.ex-turn-progress)
+  .ex-current-actor {
+  grid-area: 2/2;
+  max-width: 100%;
+}
+.expansion-screen.player[data-layout='P']
+  .ex-round-banner:has(.ex-turn-progress) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.expansion-screen.player[data-layout='P']
+  .ex-round-banner:has(.ex-turn-progress)
+  > strong {
+  grid-column: 1/-1;
+  padding-inline-start: 80px;
+}
+.expansion-screen.player[data-layout='P'] .ex-turn-progress {
+  grid-area: 2/1;
+  gap: 6px;
+  justify-content: start;
+  flex-wrap: wrap;
+  height: auto;
+  min-height: 22px;
+}
+.expansion-screen.player[data-layout='P'] .ex-turn-progress li {
+  gap: 3px;
+}
 .expansion-screen.player .ex-actor-identity img {
   width: 22px;
   height: 22px;
@@ -253,9 +308,17 @@ main.expansion-screen.player {
 .expansion-screen.player .ex-target-list button {
   flex: 0 0 auto;
   min-height: 44px;
+  min-width: 44px;
   font-size: 16px;
   padding: 4px 8px;
   white-space: nowrap;
+}
+.expansion-screen.player[data-layout='P'] .ex-target-list {
+  scroll-snap-type: x proximity;
+}
+.expansion-screen.player[data-layout='P'] .ex-target-list button {
+  padding-inline: 2px;
+  scroll-snap-align: center;
 }
 .expansion-screen.player .ex-submit,
 .expansion-screen.player .ex-simple-actions,
@@ -412,6 +475,16 @@ main.expansion-screen.player {
 }
 .expansion-screen.player .ex-private-peek section {
   font-size: 16px;
+}
+@media (min-height: 680px) {
+  .expansion-screen.player[data-layout='P'] .ex-private-peek {
+    padding: 10px;
+    min-height: 0;
+  }
+  .expansion-screen.player[data-layout='P'] .ex-private-peek .pokemon-card {
+    width: clamp(104px, 31vw, 138px);
+    height: clamp(146px, 43.4vw, 193px);
+  }
 }
 .expansion-screen.player .ex-own-preview {
   margin: 0;

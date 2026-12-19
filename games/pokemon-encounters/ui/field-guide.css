@@ -1,0 +1,266 @@
+/* Sunlit paper and colored card stock for the original six-slot table. */
+.pokemon-screen.game-screen {
+  --pk-ink: #173a32;
+  --pk-shade: #4a332125;
+  --pk-edge: #a1631b;
+  --pk-paper: linear-gradient(156deg, #fffef6, #fff8df);
+  --pk-enamel: linear-gradient(163deg, #287761, #15463c);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Each physical card has a tinted sky, a lit rim and a grounded figure.
+   The back has exactly one print, regardless of its unknown face. */
+.pokemon-screen .pokemon-card.face {
+  color: var(--pk-ink, #173a32);
+  background:
+    radial-gradient(ellipse 31% 6% at 50% 87%, #43381522, transparent),
+    radial-gradient(ellipse at 50% 56%, #fffffb 0 45%, transparent 72%),
+    linear-gradient(
+      165deg,
+      color-mix(in srgb, var(--card-frame, #acc89f) 35%, #fffef1),
+      #fffdf5 68%,
+      color-mix(in srgb, var(--card-frame, #acc89f) 22%, #fffbdf)
+    );
+  box-shadow:
+    inset 0 0 0 1px #fffff6,
+    0 2px 0 #72512b77,
+    0 4px 7px #4422182e;
+}
+.pokemon-screen .pokemon-card.face > img {
+  filter: drop-shadow(0 2px 1px #4b271c3a);
+}
+.pokemon-screen .pokemon-card .card-value {
+  color: #102c28;
+  background: #fff5cf;
+  box-shadow:
+    inset 0 -1px #c9924264,
+    0 1px 3px #80552228;
+}
+.pokemon-screen .pokemon-card.face .card-name {
+  color: #15352d;
+  background: color-mix(in srgb, var(--card-frame, #aebd79) 22%, #fffbe8);
+}
+.pokemon-screen .pokemon-card.back {
+  border-color: #6a98c7;
+  background:
+    radial-gradient(circle, #3a7090 0 23%, transparent 50%),
+    repeating-conic-gradient(
+      from -18deg,
+      #ffffff0b 0 12deg,
+      transparent 12deg 24deg
+    ),
+    linear-gradient(145deg, #2d6488, #1c4166 80%);
+  box-shadow:
+    inset 0 0 0 2px #cbd7ca,
+    inset 0 0 0 5px #10345480,
+    inset 0 0 24px #0c274c5e,
+    0 2px 0 #183c4a7a,
+    0 4px 8px #18314a38;
+}
+.pokemon-screen .pokemon-card.back .pokeball-mark {
+  background:
+    radial-gradient(ellipse 18% 10% at 32% 20%, #ffffffa8, transparent),
+    linear-gradient(100deg, #fff2, transparent 54%, #07122e17),
+    linear-gradient(#eb544b 0 45%, #212e3b 45% 55%, #fffbe7 55%);
+  box-shadow:
+    0 4px 5px #0719326e,
+    inset 0 -4px 0 #061d3b25,
+    inset 0 2px 0 #fff6,
+    0 0 0 4px #bed5ea1a;
+}
+.pokemon-screen .pokeball-mark::after {
+  box-shadow:
+    inset 0 -3px #d7cdb3,
+    inset 0 2px #fff,
+    0 1px 1px #1325314a;
+}
+.pokemon-screen.game-screen .slot-index {
+  background-color: #164b3d;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px #173027;
+  box-shadow:
+    inset 0 1px #ffffff30,
+    0 1px #f7f1dc;
+}
+.pokemon-screen.game-screen .card-slot.selected .slot-index {
+  color: #32240e;
+  text-shadow: none;
+  background: #ffda67;
+}
+.pokemon-screen.game-screen .card-slot.selected .pokemon-card {
+  outline: 3px solid #955226;
+  outline-offset: -2px;
+  box-shadow:
+    inset 0 0 0 5px #ffdb63,
+    0 3px 0 #795021,
+    0 4px 12px #63371570;
+}
+.pokemon-screen.game-screen button.card-slot[data-pickable] {
+  cursor: pointer;
+}
+.pokemon-screen.game-screen button.card-slot:focus-visible .pokemon-card {
+  outline: 3px solid #183824;
+  outline-offset: -4px;
+}
+.pokemon-screen.game-screen
+  .pokemon-player[data-draft='ready']
+  .submit-choice
+  > p {
+  color: #154a3b;
+  font-weight: 750;
+}
+.pokemon-screen.game-screen
+  .pokemon-player[data-draft='partial']
+  .submit-choice
+  > p {
+  color: #83481b;
+  font-weight: 700;
+}
+.pokemon-screen.game-screen .game-toolbar :is(.button, button, .connection) {
+  color: #123d32;
+  border-color: #9cae86;
+  box-shadow:
+    inset 0 1px #fff,
+    0 2px 4px var(--pk-shade);
+}
+.pokemon-screen.game-screen .game-toolbar h1 {
+  color: #15382f;
+  background: #fffbeded;
+  box-shadow:
+    inset 0 -2px #dfad5d,
+    0 2px 4px #43281423;
+}
+.pokemon-screen.game-screen .game-table .seat.game-seat {
+  border-color: #baaa7c85;
+  box-shadow:
+    inset 0 1px #fff,
+    0 3px 6px #5135142e;
+}
+.pokemon-screen.game-screen:not(.player) .game-table .seat.game-seat {
+  background: linear-gradient(156deg, #fffef5f5, #faf0d6f5);
+}
+.pokemon-screen.game-screen:not(.player) .game-table .seat.game-seat.active {
+  background: linear-gradient(135deg, #fff3b7, #ffe092);
+  border-color: #b86613;
+  box-shadow:
+    inset 0 0 0 2px #fffbcb,
+    0 2px 0 #c98329,
+    0 4px 9px #9155113d;
+}
+.pokemon-screen.game-screen:not(.player)
+  .game-table
+  .seat.game-seat.active
+  .seat-heading
+  > img {
+  border-radius: 50%;
+  background: #fffbd9;
+  box-shadow: 0 0 0 2px #b66916;
+}
+.pokemon-screen.game-screen:not(.player) .table-side .decision-dashboard {
+  background: var(--pk-paper);
+  border-color: #b19c68;
+  box-shadow:
+    inset 0 1px #fff,
+    0 3px 8px #65462332;
+}
+.pokemon-screen.game-screen:not(.player) .current-decision {
+  background: var(--pk-enamel);
+  color: #fffdf0;
+  box-shadow:
+    inset 0 1px #74a292,
+    inset 0 -2px #0e413580;
+}
+.pokemon-screen.game-screen:not(.player)
+  .current-decision
+  :is(.current-actor, .current-operation) {
+  color: #fff9e3;
+}
+.pokemon-screen.game-screen .progress-segment.current .progress-label {
+  font-weight: 700;
+  color: #754412;
+}
+.pokemon-screen.game-screen .game-table .action-announcement {
+  background: var(--pk-paper);
+  box-shadow: 0 3px 6px var(--pk-shade);
+}
+.pokemon-screen.game-screen .game-table .held-empty {
+  border-radius: 12px;
+  box-shadow: inset 0 2px 6px #53361417;
+  background: #e8e0c063;
+}
+.pokemon-screen.game-screen.player
+  .game-table
+  .draw-pile.can-draw
+  .pokemon-card {
+  box-shadow:
+    0 3px 0 #68482252,
+    0 5px 0 #fffae0,
+    0 7px 0 #734a2757,
+    0 9px 10px #302b2238;
+}
+.pokemon-screen.game-screen.player .game-table button.card-slot:disabled {
+  opacity: 1;
+}
+.pokemon-screen.game-screen.player
+  .game-table
+  button.card-slot:disabled
+  .pokemon-card.back {
+  filter: saturate(0.55);
+}
+.pokemon-screen.game-screen.player .player-decision-workbench {
+  background: linear-gradient(158deg, #fffef4 22%, #fff1ca);
+  border-color: #936d31;
+  box-shadow:
+    inset 0 0 0 3px #ffffff68,
+    0 8px 20px #69462e35;
+}
+.pokemon-screen.game-screen
+  .game-table
+  .choice-actions
+  button:not(.secondary, .discard-held-action),
+.pokemon-screen.game-screen .close-peek-action {
+  background: var(--pk-enamel);
+  color: #fffdf0;
+  box-shadow:
+    inset 0 1px #659888,
+    inset 0 -3px #10372b98,
+    0 2px 2px var(--pk-shade);
+}
+.pokemon-screen.game-screen .choice-actions .discard-held-action {
+  background: linear-gradient(#b75142, #8e342e);
+  color: #fff9e8;
+  box-shadow: inset 0 -3px #681f22;
+}
+.pokemon-screen.game-screen .choice-actions .secondary {
+  border-color: #a28243;
+  background: #fffae7;
+  color: #574523;
+}
+.pokemon-screen.game-screen .target-tabs button[aria-pressed='true'] {
+  color: #fffdf3;
+  background: var(--pk-enamel);
+}
+.pokemon-screen.game-screen .private-peek {
+  color: #522916;
+  background: radial-gradient(ellipse at top right, #ffe195, #ffefd0 72%);
+  box-shadow:
+    inset 0 1px #fff,
+    0 5px 13px #80321432;
+}
+.pokemon-screen.game-screen .private-peek .peek-caption {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  line-height: 1.35;
+}
+.pokemon-screen.game-screen .private-peek .peek-caption strong {
+  color: #8e3619;
+}
+.pokemon-screen.game-screen .settlement-card {
+  background: var(--pk-paper);
+  box-shadow:
+    inset 0 2px #fff,
+    0 3px 7px var(--pk-shade);
+}

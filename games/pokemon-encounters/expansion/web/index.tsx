@@ -8,6 +8,7 @@ import { ScreenBody } from './ScreenBody';
 import './legacy.css';
 import './layout.css';
 import './arena.css';
+import './arena-board.css';
 
 function Screen({ session }: { session: GameHost }) {
   const game = session.view?.gameView as View | null;

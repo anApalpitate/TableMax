@@ -26,6 +26,17 @@
   margin: 0 auto 0 0;
   font-size: 20px;
 }
+.pokemon-screen.game-screen .game-toolbar .connection {
+  font-size: 16px;
+}
+.pokemon-screen.game-screen .decision-dashboard .empty-pile > span,
+.pokemon-screen.game-screen
+  .decision-dashboard
+  .coin-result
+  > span:not(.coin-face) {
+  font-size: 16px;
+  line-height: 20px;
+}
 .pokemon-screen .game-toolbar button,
 .pokemon-screen .game-toolbar .button {
   min-height: 44px;
@@ -1016,6 +1027,18 @@
 }
 .pokemon-screen.player .private-peek-card {
   transform: none;
+}
+@media (min-height: 720px) and (min-width: 350px) {
+  .pokemon-screen.player[data-layout='P'] .private-peek {
+    grid-template-columns: minmax(0, 1fr) 136px;
+    gap: 10px;
+    padding: 10px;
+    align-items: center;
+  }
+  .pokemon-screen.player[data-layout='P'] .private-peek-card {
+    height: 190px;
+    width: 136px;
+  }
 }
 .pokemon-screen.player .peek-flame {
   inset: 0;
@@ -2183,5 +2206,168 @@
     .pokemon-card.face:has(> img)
     > .card-name {
     display: none;
+  }
+}
+/* Desktop net areas under a conventional 720p workbench. The board and the
+   decision occupy separate bounded scrollers. Long abilities can never grow
+   into the toolbar or cover the last target. */
+@media (max-height: 664px), (max-width: 900px) {
+  .pokemon-screen.player[data-layout='L'] .game-table[data-seats][data-layout] {
+    grid-template-columns: minmax(0, 1fr) clamp(276px, 43%, 365px);
+    padding: 4px 0;
+    gap: 12px;
+  }
+  .pokemon-screen.player[data-layout='L'] .player-field {
+    overflow: auto;
+    overscroll-behavior: contain;
+    justify-content: safe center;
+    gap: 5px;
+    padding: 4px;
+  }
+  .pokemon-screen.player[data-layout='L'] .player-field > * {
+    flex: none;
+  }
+  .pokemon-screen.player[data-layout='L']
+    .game-table
+    .player-field
+    .pokemon-board {
+    width: min(100%, calc((var(--pokemon-net-height) - 105px) * 1.18));
+    height: clamp(175px, calc(var(--pokemon-net-height) - 110px), 420px);
+    min-height: 175px;
+  }
+  .pokemon-screen.player[data-layout='L']
+    .game-table
+    .player-field
+    .target-board {
+    height: auto;
+  }
+  .pokemon-screen.player[data-layout='L']
+    .game-table
+    .player-decision-workbench {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    padding: 8px;
+    gap: 6px;
+    border-radius: 14px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    justify-content: safe center;
+  }
+  .pokemon-screen.player[data-layout='L'] .workbench-context {
+    flex: none;
+    gap: 6px;
+  }
+  .pokemon-screen.player[data-layout='L'] .workbench-actions {
+    padding-top: 6px;
+  }
+  .pokemon-screen.player[data-layout='L'] .workbench-actions:empty {
+    display: none;
+  }
+  .pokemon-screen.player[data-layout='L']
+    .decision-dashboard[data-player-zone] {
+    flex: none;
+    gap: 8px;
+  }
+  .pokemon-screen.player[data-layout='L']
+    .decision-dashboard[data-player-zone]
+    .decision-status {
+    flex: none;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 2px 8px;
+    border-radius: 10px;
+    padding: 5px 8px;
+    min-height: 0;
+  }
+  .pokemon-screen.player[data-layout='L'] .decision-status .eyebrow {
+    grid-area: 1 / 1;
+    line-height: 22px;
+  }
+  .pokemon-screen.player[data-layout='L'] .decision-status .current-decision {
+    display: contents;
+  }
+  .pokemon-screen.player[data-layout='L'] .decision-status h2.current-actor {
+    grid-area: 1 / 2;
+    justify-self: end;
+    font-size: 18px;
+    line-height: 22px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .pokemon-screen.player[data-layout='L'] .decision-status .current-operation,
+  .pokemon-screen.player[data-layout='L'] .decision-status .decision-progress,
+  .pokemon-screen.player[data-layout='L'] .decision-status .coin-result {
+    grid-column: 1/-1;
+    margin: 0;
+    line-height: 22px;
+    font-size: 18px;
+  }
+  .pokemon-screen.player[data-layout='L'] .decision-status .current-operation {
+    grid-row: 2;
+  }
+  .pokemon-screen.player[data-layout='L'] .decision-status .decision-progress {
+    grid-row: 3;
+  }
+  .pokemon-screen.player[data-layout='L'] .pile-zone {
+    gap: 4px;
+  }
+  .pokemon-screen.player[data-layout='L'] .card-piles {
+    flex: none;
+    gap: 4px 8px;
+    align-content: start;
+  }
+  .pokemon-screen.player[data-layout='L']
+    :is(.draw-pile, .pile-display, .empty-pile),
+  .pokemon-screen.player[data-layout='L']
+    .decision-dashboard[data-player-zone='held']
+    .held-pile {
+    --pile-width: clamp(
+      72px,
+      calc((var(--pokemon-net-height) - 216px) * 0.57),
+      126px
+    );
+    --pile-height: calc(var(--pile-width) * 1.4);
+    width: var(--pile-width);
+    height: var(--pile-height);
+  }
+  .pokemon-screen.player[data-layout='L']
+    .decision-dashboard[data-player-zone='held']
+    .held-zone {
+    flex: none;
+    flex-direction: row;
+    gap: 8px;
+  }
+  .pokemon-screen.player[data-layout='L'] .submit-choice p {
+    margin: 0 0 4px;
+    line-height: 21px;
+  }
+  .pokemon-screen.player[data-layout='L'] .player-action-bar .choice-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .pokemon-screen.player[data-layout='L']
+    .player-action-bar
+    .choice-actions
+    button {
+    padding-inline: 8px;
+    min-height: 44px;
+    min-width: 44px;
+    flex: 1 1 auto;
+  }
+  .pokemon-screen.player[data-layout='L'] .workbench-context .private-peek {
+    display: flex;
+    flex-direction: row;
+    gap: 6px;
+    padding: 6px;
+  }
+  .pokemon-screen.player[data-layout='L']
+    .workbench-context
+    .private-peek-card {
+    width: 86px;
+    height: 120px;
+    flex: none;
   }
 }

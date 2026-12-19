@@ -18,3 +18,28 @@
   width: 18px;
   height: 18px;
 }
+
+/* A failed portrait leaves the card box and legal interaction unchanged.
+   Show the authorized face name even on compact boards that suppress it. */
+:is(.pokemon-screen, .expansion-screen)
+  .pokemon-card[data-portrait-failed]
+  > :is(img, .card-portrait) {
+  visibility: hidden;
+}
+:is(.pokemon-screen, .expansion-screen)
+  .pokemon-card[data-portrait-failed]
+  > .card-name {
+  display: grid !important;
+  position: absolute;
+  inset: 25px 1px 1px;
+  justify-items: center;
+  align-content: center;
+  font-size: 16px;
+  line-height: 18px;
+  color: #122e39;
+  background: #fff9e9;
+  height: auto;
+  text-align: center;
+  text-wrap: balance;
+  white-space: normal;
+}

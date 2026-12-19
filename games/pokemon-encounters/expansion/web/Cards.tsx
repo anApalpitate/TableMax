@@ -151,6 +151,7 @@ export function Board({
   select,
   locked = false,
   motion = [],
+  previewRow,
 }: {
   game: View;
   seat: string;
@@ -159,6 +160,7 @@ export function Board({
   select?: (slot: number) => void;
   locked?: boolean;
   motion?: readonly string[];
+  previewRow?: number;
 }) {
   const board = game.boards[seat] ?? [];
   if (board.length !== 9)
@@ -175,7 +177,7 @@ export function Board({
       slots={board.map((slot, i) => ({
         id: slot.slotId,
         label: `位置${i + 1}：${slot.card ? `${slot.card.name}，${slot.card.effectiveValue ?? slot.card.value ?? '复制'}${faceEffectText(slot.card) ? `，${faceEffectText(slot.card)}` : ''}` : '暗牌'}`,
-        className: `${motion.includes(slot.slotId) ? 'ex-saved' : ''} ${zero.includes(i) ? 'ex-zero' : ''}`,
+        className: `${motion.includes(slot.slotId) ? 'ex-saved' : ''} ${zero.includes(i) ? 'ex-zero' : ''} ${previewRow === Math.floor(i / 3) ? 'ex-row-target' : ''}`,
         content: (
           <Card
             face={slot.card}

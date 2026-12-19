@@ -13,6 +13,7 @@ export function DecisionField({ game, motion, decision }: PlayerDecisionProps) {
     selectedType,
     working,
     chosenSeat,
+    targetRow,
     pairs,
     selectable,
     select,
@@ -22,16 +23,10 @@ export function DecisionField({ game, motion, decision }: PlayerDecisionProps) {
     <>
       {working.some((a) => a.type === 'row-target') ? (
         <div className="ex-row-choice">
-          <p>
-            与 {names[chosenSeat]} 交换第{' '}
-            {game.rowAbility === 'groudon'
-              ? 3
-              : game.rowAbility === 'kyogre'
-                ? 2
-                : 1}{' '}
-            行，朝向随牌移动。
+          <p aria-live="polite" aria-atomic="true">
+            与 {names[chosenSeat]} 交换第 {targetRow + 1} 行，朝向随牌移动。
           </p>
-          <Board game={game} seat={chosenSeat} />
+          <Board game={game} seat={chosenSeat} previewRow={targetRow} />
         </div>
       ) : selectingSlots ? (
         <div className="ex-target-board">
@@ -39,7 +34,13 @@ export function DecisionField({ game, motion, decision }: PlayerDecisionProps) {
             <strong>
               {chosenSeat === self ? '本人场地' : `${names[chosenSeat]}的场地`}
             </strong>
-            <span>{pairs.length ? '选择两个不同位置' : '选择一个位置'}</span>
+            <span aria-live="polite" aria-atomic="true">
+              {slots.length
+                ? `已选 ${slots.map((s) => s + 1).join('、')} 号位`
+                : pairs.length
+                  ? '选择两个不同位置'
+                  : '选择一个位置'}
+            </span>
           </div>
           <Board
             game={game}
@@ -53,12 +54,16 @@ export function DecisionField({ game, motion, decision }: PlayerDecisionProps) {
           {selectedType === 'ninja-target' && (
             <div className="ex-branch">
               <button
+                aria-pressed={!exchange}
+                disabled={locked}
                 className={!exchange ? 'selected' : ''}
                 onClick={() => setExchange(false)}
               >
                 只盖回
               </button>
               <button
+                aria-pressed={exchange}
+                disabled={locked}
                 className={exchange ? 'selected' : ''}
                 onClick={() => setExchange(true)}
               >

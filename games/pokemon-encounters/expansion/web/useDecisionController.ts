@@ -33,6 +33,8 @@ export function useDecisionController(session: GameHost, game: View) {
     ...new Set(working.flatMap((a) => ('seat' in a ? [a.seat] : []))),
   ];
   const chosenSeat = target || targets[0] || self;
+  const targetRow =
+    game.rowAbility === 'groudon' ? 2 : game.rowAbility === 'kyogre' ? 1 : 0;
   const actorAvatar = avatarFor(
     session.view?.seats.find((seat) => seat.id === (game.actorSeat ?? self))
       ?.avatarId ?? 'builtin-1',
@@ -111,6 +113,7 @@ export function useDecisionController(session: GameHost, game: View) {
     working,
     targets,
     chosenSeat,
+    targetRow,
     actorAvatar,
     candidates,
     single,

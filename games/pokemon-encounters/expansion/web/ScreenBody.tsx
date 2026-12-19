@@ -126,7 +126,7 @@ export function ScreenBody({
     ) : null;
   const renderSeat = (s: (typeof seats)[number]) => (
     <article
-      className={`ex-player ${game.actorSeat === s.id ? 'acting' : ''} ${resultReady && game.roundResult?.winners.includes(s.id) ? 'winner' : ''}`}
+      className={`ex-player ${pendingSeats.includes(s.id) && !session.view?.paused && session.connected ? 'acting' : ''} ${resultReady && game.roundResult?.winners.includes(s.id) ? 'winner' : ''}`}
       key={s.id}
       data-seat={s.id}
     >

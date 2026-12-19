@@ -317,3 +317,218 @@ main.expansion-screen.player[data-layout='L'][data-below-minimum='true']
   align-items: center;
   gap: 8px;
 }
+/* Compact desktop windows keep both the arena and the controls in view.
+   Use real scroll ranges for extra ability text and large private cards. */
+@media (max-height: 664px), (max-width: 900px) {
+  main.expansion-screen.player[data-layout='L'] .ex-heading-region {
+    grid-template-columns: minmax(0, 1fr) minmax(235px, 1.25fr);
+    gap: 6px;
+  }
+  main.expansion-screen.player[data-layout='L'] .ex-actions {
+    grid-template-columns: minmax(0, 1fr) clamp(292px, 48%, 380px);
+    gap: 10px;
+    padding: 4px 0;
+    min-height: 0;
+    box-sizing: border-box;
+  }
+  main.expansion-screen.player[data-layout='L'] .player-field {
+    min-width: 0;
+    min-height: 0;
+    justify-content: safe center;
+    align-items: center;
+    gap: 4px;
+    padding: 3px;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  main.expansion-screen.player[data-layout='L'] .player-field > * {
+    flex: none;
+    min-width: 0;
+  }
+  main.expansion-screen.player[data-layout='L'] .player-field .pokemon-board {
+    --ex-field-size: clamp(
+      172px,
+      calc(var(--pokemon-net-height) - 148px),
+      448px
+    );
+    width: min(100%, calc(var(--ex-field-size) * 1.16));
+    height: var(--ex-field-size);
+    margin-inline: auto;
+  }
+  main.expansion-screen.player[data-layout='L'] .ex-row-choice p {
+    margin: 0 0 4px;
+    text-align: center;
+    line-height: 20px;
+  }
+  main.expansion-screen.player[data-layout='L'] .player-decision-workbench {
+    min-width: 0;
+    width: 100%;
+    min-height: 0;
+    height: 100%;
+    gap: 5px;
+    padding: 6px;
+    box-sizing: border-box;
+    overflow: auto;
+    overscroll-behavior: contain;
+    justify-content: safe center;
+  }
+  main.expansion-screen.player[data-layout='L'] .workbench-context,
+  main.expansion-screen.player[data-layout='L'] .ex-decision-context {
+    flex: none;
+    min-height: 0;
+    gap: 4px;
+  }
+  main.expansion-screen.player[data-layout='L'] .desktop-action-heading {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    padding: 5px 6px;
+    gap: 2px 8px;
+  }
+  main.expansion-screen.player[data-layout='L'] .desktop-action-heading > span {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  main.expansion-screen.player[data-layout='L'] .desktop-action-heading h2 {
+    font-size: 18px;
+    line-height: 22px;
+    text-wrap: balance;
+  }
+  main.expansion-screen.player[data-layout='L'] .workbench-actions {
+    padding-top: 4px;
+  }
+  main.expansion-screen.player[data-layout='L'] .ex-decision-footer {
+    gap: 4px;
+  }
+  main.expansion-screen.player[data-layout='L'] .ex-draw-options {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+  main.expansion-screen.player[data-layout='L'] .ex-draw-options .ex-source {
+    flex-direction: column;
+    align-items: center;
+    grid-column: auto;
+    gap: 2px;
+    padding: 3px 1px;
+    border-radius: 7px;
+    justify-content: start;
+  }
+  main.expansion-screen.player[data-layout='L'] .ex-source > strong {
+    line-height: 20px;
+    font-size: 16px;
+  }
+  main.expansion-screen.player[data-layout='L'] .ex-source .ex-source-face {
+    display: flex;
+    flex-direction: column;
+    justify-content: start;
+    align-items: center;
+    gap: 2px;
+  }
+  main.expansion-screen.player[data-layout='L']
+    .ex-source
+    .ex-source-face
+    > span:not(.ex-card, .ex-buffer-empty, .ex-swap-mark, .ex-empty-source) {
+    display: none;
+  }
+  main.expansion-screen.player[data-layout='L']
+    .ex-source
+    :is(.pokemon-card, .ex-empty-source, .ex-buffer-empty) {
+    width: 72px;
+    height: 100px;
+    --pile-width: 72px;
+    --pile-height: 100px;
+    min-height: 0;
+  }
+  main.expansion-screen.player[data-layout='L']
+    .ex-source.ex-reposition-source {
+    grid-column: 1/-1;
+    flex-direction: row;
+    justify-content: center;
+    min-height: 44px;
+    gap: 6px;
+  }
+  main.expansion-screen.player[data-layout='L']
+    .ex-reposition-source
+    .ex-source-face {
+    width: 36px;
+  }
+  main.expansion-screen.player[data-layout='L'] .ex-held {
+    flex: none;
+    min-height: 0;
+    gap: 6px;
+  }
+  main.expansion-screen.player[data-layout='L'] .ex-held > .pokemon-card {
+    width: 82px;
+    height: 115px;
+    --pile-width: 82px;
+    --pile-height: 115px;
+  }
+  main.expansion-screen.player[data-layout='L'] .ex-held .ex-held-label,
+  main.expansion-screen.player[data-layout='L'] .ex-held .ex-held-summary,
+  main.expansion-screen.player[data-layout='L'] .ex-held .ex-held-ability-used {
+    line-height: 19px;
+  }
+  main.expansion-screen.player[data-layout='L'] .ex-held > div > strong {
+    font-size: 18px;
+    line-height: 22px;
+  }
+  main.expansion-screen.player[data-layout='L'] .ex-private-peek {
+    padding: 6px;
+    max-width: 100%;
+  }
+  main.expansion-screen.player[data-layout='L'] .ex-private-peek .pokemon-card {
+    width: 86px;
+    height: 120px;
+  }
+  main.expansion-screen.player[data-layout='L'] .ex-vote {
+    display: block;
+    overflow: auto;
+    min-height: 0;
+    height: 100%;
+  }
+  main.expansion-screen.player[data-layout='L'] .ex-vote .ex-vote-options {
+    grid-template-rows: max-content;
+    height: auto;
+  }
+  main.expansion-screen.player[data-layout='L'] .ex-vote .ex-mission-option {
+    min-height: max-content;
+    height: auto;
+  }
+  main.expansion-screen.player[data-layout='L'] .ex-vote .ex-vote-choice {
+    flex: 1 0 auto;
+    height: auto;
+    min-height: max-content;
+  }
+  main.expansion-screen.player[data-layout='L'] .ex-vote .ex-research-details {
+    flex: none;
+  }
+  main.expansion-screen.player[data-layout='L']:has(.ex-victory)
+    .ex-table-layout {
+    overflow: auto;
+    align-items: start;
+  }
+  main.expansion-screen.player[data-layout='L']:has(.ex-victory)
+    .ex-table-layout
+    .ex-players {
+    flex: none;
+    min-height: 364px;
+  }
+  main.expansion-screen.player[data-layout='L']:has(.ex-victory)
+    .ex-players
+    .ex-player
+    .pokemon-board {
+    width: min(100%, 360px);
+  }
+  main.expansion-screen.player[data-layout='L'] .ex-vote .ex-vote-copy {
+    padding: 8px;
+    gap: 4px;
+  }
+  main.expansion-screen.player[data-layout='L']
+    .ex-vote
+    .ex-vote-choice
+    .ex-research-art {
+    min-height: 84px;
+    height: 120px;
+  }
+}
