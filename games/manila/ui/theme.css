@@ -50,10 +50,10 @@
   min-height: 44px;
   border: 1px solid #ad865c;
   border-radius: 10px;
-  background: linear-gradient(180deg, #fff7e4, #e8d1a8) !important;
+  background: var(--mn-paper);
   box-shadow:
     inset 0 0 0 2px #fff8,
-    0 2px 3px #69492c18 !important;
+    0 2px 3px #69492c18;
   color: #514025;
 }
 .mn-toolbar-tools button {
@@ -63,7 +63,7 @@
   white-space: nowrap;
   padding-inline: 12px;
 }
-.mn-screen .mn-toolbar-tools > .mn-toolbar-icon {
+.mn-screen .mn-toolbar-tools > :is(.mn-toolbar-icon, .room-management-control) {
   flex: 0 0 44px;
   width: 44px;
   min-width: 44px;

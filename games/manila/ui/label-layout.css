@@ -16,7 +16,7 @@
   max-width: 100%;
   text-align: center;
 }
-.mn-screen > .mn-toolbar > .mn-status {
+.mn-screen--host > .mn-toolbar > .mn-status {
   background: transparent;
   box-shadow: none;
 }
@@ -236,10 +236,10 @@
   .mn-lane-heading
   > .mn-detail-button {
   justify-content: flex-start;
-  border: 1px solid #bba371;
+  border: 1px solid #e1bd77;
   border-radius: 8px;
-  background: #fff3d7;
-  color: #203c3b;
+  background: #123b42 var(--mn-enamel);
+  color: #fffbe7;
   font-size: 18px;
   display: flex;
   gap: 5px;
@@ -248,10 +248,10 @@
 }
 .mn-screen:is(.mn-screen--host) .mn-layout .mn-main .mn-harbor .mn-crew {
   padding: 6px;
-  border: 1px solid #bba371;
+  border: 1px solid #e1bd77;
   border-radius: 8px;
-  background: #fff3d7;
-  color: #203c3b;
+  background: #123b42 var(--mn-enamel);
+  color: #fffbe7;
   gap: 6px;
   grid-template-rows: auto 48px;
 }
@@ -276,8 +276,8 @@
   .mn-main
   .mn-harbor
   :is(.mn-position-readout, .mn-payout-label) {
-  color: #203c3b;
-  background: #fff3d7;
+  color: #fff9df;
+  background: #123b42;
   border: 0;
   padding: 0;
   font-size: 18px;
@@ -291,6 +291,7 @@
   .mn-main
   .mn-harbor
   .mn-payout-label {
+  color: #fff0dc;
   text-align: right;
   white-space: nowrap;
 }

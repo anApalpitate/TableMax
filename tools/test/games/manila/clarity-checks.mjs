@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict';
 
+// The only split is a paired phone-portrait run. A requested desktop probe
+// keeps both dimensions, including compact 712×336 and 960×540 windows.
+export function manilaViewport(role, width, height, paired = true) {
+  return paired && role === 'host' && width <= 620 && height > width
+    ? { width: 1280, height: 720 }
+    : { width, height };
+}
+
 const cargoNames = {
   nutmeg: '肉豆蔻',
   silk: '丝绸',
@@ -164,8 +172,14 @@ export async function registerClarityChecks({
     assert(
       roles.length && roles.every((role) => ['player', 'host'].includes(role)),
     );
-    await page.setViewportSize({ width, height });
     for (const role of roles) {
+      const viewport = manilaViewport(
+        role,
+        width,
+        height,
+        roles.includes('player'),
+      );
+      await page.setViewportSize(viewport);
       for (const phase of [
         'auction',
         'setup',
@@ -291,15 +305,29 @@ export async function registerClarityChecks({
             );
         }
         const before = await layout();
-        await update({ message: '已保存在服务端', messageKind: 'saved' });
+        assert.equal(
+          await page.locator('.toolbar-save-feedback[data-visible]').count(),
+          0,
+        );
+        await update({ message: '已保存', messageKind: 'saved' });
         sameLayout(before, await layout(), `${role}/${phase}/saved`);
         assert.equal(
-          await page.locator('.session-save-anchor').count(),
+          await page.locator('.mn-toolbar .toolbar-save-feedback').count(),
           1,
           `${role}: one acknowledgement anchor`,
         );
         const collision = await page.evaluate(() => {
-          const saved = document.querySelector('.session-save-overlay');
+          const saved = document.querySelector(
+            '.mn-toolbar .toolbar-save-feedback[data-visible="true"][data-positioned]',
+          );
+          if (
+            !saved ||
+            getComputedStyle(saved).position !== 'fixed' ||
+            getComputedStyle(saved).clipPath !== 'none'
+          )
+            throw new Error(
+              'A saved confirmation must be visibly placed outside document flow',
+            );
           const read = (box) => ({
             x: box.x,
             y: box.y,
@@ -405,7 +433,8 @@ export async function registerClarityChecks({
             ),
           };
         });
-        assert.equal(collision.text, '已保存在服务端');
+        assert.equal(collision.text, '✓ 已保存');
+        assert.deepEqual(collision.viewport, viewport);
         assert(
           collision.boxes.length > 0,
           `${role}/${phase}: saved glyphs render`,
@@ -414,8 +443,8 @@ export async function registerClarityChecks({
           assert(
             box.x >= -0.5 &&
               box.y >= -0.5 &&
-              box.right <= width + 0.5 &&
-              box.bottom <= height + 0.5,
+              box.right <= viewport.width + 0.5 &&
+              box.bottom <= viewport.height + 0.5,
             `${role}/${phase}: acknowledgement glyphs stay in the viewport`,
           );
         assert.deepEqual(
@@ -426,13 +455,16 @@ export async function registerClarityChecks({
         if (['auction', 'round-result'].includes(phase))
           await shot(`clarity-saved-${role}-${phase}`);
         await update({ message: '', messageKind: 'none' });
+        assert.equal(
+          await page.locator('.toolbar-save-feedback[data-visible]').count(),
+          0,
+        );
         sameLayout(before, await layout(), `${role}/${phase}/saved-cleared`);
         report.metrics.push({
           kind: 'clarity-layout',
           role,
           phase,
-          width,
-          height,
+          ...viewport,
           geometry,
           acknowledgement: collision,
         });

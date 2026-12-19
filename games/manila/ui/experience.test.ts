@@ -116,6 +116,33 @@ function render(state: State, role: GameHost['role'], seat = 'A') {
 }
 
 describe('Manila experience uses authorized public and player views', () => {
+  it('starts at the legal bid floor and reserves price controls for the bidder', () => {
+    const state = fresh();
+    const bidder = turnSeat(state)!;
+    const bids = (rules.legalActions(state, bidder) as Action[]).filter(
+      (action): action is Extract<Action, { type: 'bid' }> =>
+        action.type === 'bid',
+    );
+    expect(bids.length).toBeGreaterThan(1);
+    const { html } = render(state, 'player', bidder);
+    const input = html.match(/<input[^>]*id="mn-bid-amount"[^>]*>/)?.[0];
+    expect(input).toContain(`min="${bids[0]!.amount}"`);
+    expect(input).toContain(`value="${bids[0]!.amount}"`);
+    expect(input).toContain(`max="${bids.at(-1)!.amount}"`);
+    expect(html).toMatch(/aria-label="降低到上一个可出金额" disabled/);
+    for (const view of [
+      render(state, 'host'),
+      render(state, 'public'),
+      render(
+        state,
+        'player',
+        ids.find((id) => id !== bidder)!,
+      ),
+    ]) {
+      expect(view.html).not.toContain('mn-bid-amount');
+      expect(view.html).not.toContain('提高到下一个可出金额');
+    }
+  });
   it('opens one in-page voyage result with a merchant details row on all three roles', () => {
     const state = settledVoyage();
     expect(state.result?.finance).toBeDefined();

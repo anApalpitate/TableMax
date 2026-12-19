@@ -32,8 +32,20 @@ export function PlayerControls({
       action.type === 'bid',
   );
   const minimumBid = bids[0]?.amount ?? game.auction.bid + 1;
-  const [bidInput, setBidInput] = useState({ boundary, amount: minimumBid });
-  const bid = bidInput.boundary === boundary ? bidInput.amount : minimumBid;
+  const [bidInput, setBidInput] = useState({
+    boundary,
+    value: String(minimumBid),
+  });
+  const bidText =
+    bidInput.boundary === boundary ? bidInput.value : String(minimumBid);
+  const bid = bidText === '' ? null : Number(bidText);
+  const bidAction = bids.find((action) => action.amount === bid);
+  // Step only across the server's actual legal amounts. The draft can be
+  // temporarily blank while editing, without silently committing a new price.
+  const lowerBid = bids
+    .filter((action) => bid !== null && action.amount < bid)
+    .at(-1);
+  const higherBid = bids.find((action) => bid === null || action.amount > bid);
   const setup = actions.some((action) => action.type === 'setup');
   const pilot = actions.some((action) => action.type === 'pilot');
   if (!actions.length)
@@ -194,6 +206,17 @@ export function PlayerControls({
         <>
           <div className="mn-inline-actions mn-bid-controls">
             <label htmlFor="mn-bid-amount">出价金额</label>
+            <button
+              type="button"
+              aria-label="降低到上一个可出金额"
+              disabled={locked || !lowerBid}
+              onClick={() =>
+                lowerBid &&
+                setBidInput({ boundary, value: String(lowerBid.amount) })
+              }
+            >
+              −
+            </button>
             <input
               id="mn-bid-amount"
               data-mn-primary-control
@@ -202,16 +225,34 @@ export function PlayerControls({
               min={bids[0]!.amount}
               max={bids.at(-1)!.amount}
               step="1"
-              value={bid}
+              value={bidText}
+              aria-invalid={!bidAction}
               disabled={locked}
               onChange={(event) =>
-                setBidInput({ boundary, amount: Number(event.target.value) })
+                setBidInput({ boundary, value: event.target.value })
               }
             />
+            <button
+              type="button"
+              aria-label="提高到下一个可出金额"
+              disabled={locked || !higherBid}
+              onClick={() =>
+                higherBid &&
+                setBidInput({ boundary, value: String(higherBid.amount) })
+              }
+            >
+              +
+            </button>
             <span>比索</span>
           </div>
-          {bid > (game.self?.cash ?? 0) && (
-            <p className="mn-bid-credit">若竞拍获胜，需选择股份抵押付款。</p>
+          {!bidAction ? (
+            <p className="mn-bid-credit" role="status">
+              请输入出价范围内的整数。
+            </p>
+          ) : (
+            bidAction.amount > (game.self?.cash ?? 0) && (
+              <p className="mn-bid-credit">若竞拍获胜，需选择股份抵押付款。</p>
+            )
           )}
         </>
       )}
@@ -351,10 +392,9 @@ export function PlayerControls({
               className="mn-primary"
               data-mn-primary-control
               data-manila-action="bid"
-              disabled={locked || !bids.some((action) => action.amount === bid)}
+              disabled={locked || !bidAction}
               onClick={() => {
-                const action = bids.find((entry) => entry.amount === bid);
-                if (action) choose(action);
+                if (bidAction) choose(bidAction);
               }}
             >
               <span className="mn-action-label">出价</span>
@@ -377,7 +417,11 @@ export function PlayerControls({
       )}
       {(draft || setup || pilot) && (
         <div className="mn-confirm" aria-label="确认当前草稿">
-          <div className="mn-confirm-description">
+          <div
+            className="mn-confirm-description"
+            aria-live="polite"
+            aria-atomic="true"
+          >
             <strong>
               {setup
                 ? work.setupStep === 1
@@ -391,7 +435,9 @@ export function PlayerControls({
             </strong>
             {chosenSpace && (
               <p>
-                {payment(chosenSpace.cost)}
+                <span className="mn-payment-label">
+                  {payment(chosenSpace.cost)}
+                </span>
                 {chosenSpace.kind === 'insurance'
                   ? '；领10 ₱，最多赔29 ₱（本人修船岗位免赔）'
                   : chosenSpace.kind === 'cargo'

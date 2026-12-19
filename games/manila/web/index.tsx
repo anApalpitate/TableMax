@@ -45,18 +45,21 @@ import '../ui/harbor-layout.css';
 import '../ui/stage.css';
 import { useBoardAnchor } from '../ui/useBoardAnchor';
 import { useActionGuidance } from '../ui/useActionGuidance';
-import { useStatusSaveAnchor } from '../ui/useStatusSaveAnchor';
 import { VoyageResultCard } from '../ui/VoyageResult';
 import '../ui/voyage-layout.css';
 import '../ui/label-layout.css';
 import '../ui/player-layout.css';
 import '../ui/stock-layout.css';
 import '../ui/viewport-layout.css';
+import '../ui/harbor-finish.css';
 
 function ManilaScreen({ session }: { session: GameHost }) {
   const { view, role, command, connected, locked, canControl } = session;
   const net = useViewportSnapshot('.mn-screen[data-mn-layout]', '--mn-inset-');
   const wide = net.available.width >= 900 && net.available.height >= 601;
+  // On wide tables the status joins the header's grid. Keep it inside the
+  // toolbar so the host measures its text and avatar when placing the receipt.
+  const statusInToolbar = role !== 'player' || wide;
   const game = view?.gameView as ManilaView | null;
   const [panel, setPanel] = useState<'menu' | 'rules' | 'ledger' | null>(null);
   const [financeBoundary, setFinanceBoundary] = useState<string | null>(null);
@@ -80,11 +83,6 @@ function ManilaScreen({ session }: { session: GameHost }) {
     live.current = session;
   });
   const scrollRef = useRef<HTMLDivElement>(null);
-  const statusRef = useRef<HTMLElement>(null);
-  useStatusSaveAnchor(
-    statusRef,
-    `${boundary}|${view?.revision}|${session.messageKind}|${session.message}|${role}`,
-  );
   useBoardAnchor(
     scrollRef,
     [boundary, view?.revision, JSON.stringify(draft), locked].join('|'),
@@ -192,21 +190,23 @@ function ManilaScreen({ session }: { session: GameHost }) {
           }
         />
         <span>
-          {game.phase === 'setup'
-            ? '装船'
-            : game.phase.startsWith('pilot')
-              ? '领航'
-              : game.phase === 'share'
-                ? '购股'
-                : game.phase === 'place'
-                  ? '派遣'
-                  : game.phase === 'auction'
-                    ? '竞拍'
-                    : game.phase === 'board'
-                      ? '登船'
-                      : game.phase === 'plunder'
-                        ? '掠夺'
-                        : '本人操作'}{' '}
+          {draft
+            ? '核对'
+            : game.phase === 'setup'
+              ? '装船'
+              : game.phase.startsWith('pilot')
+                ? '领航'
+                : game.phase === 'share'
+                  ? '购股'
+                  : game.phase === 'place'
+                    ? '派遣'
+                    : game.phase === 'auction'
+                      ? '竞拍'
+                      : game.phase === 'board'
+                        ? '登船'
+                        : game.phase === 'plunder'
+                          ? '掠夺'
+                          : '本人操作'}{' '}
           ↓
         </span>
       </button>
@@ -214,7 +214,6 @@ function ManilaScreen({ session }: { session: GameHost }) {
   const status =
     game && view ? (
       <section
-        ref={statusRef}
         className="mn-status"
         aria-label="当前阶段"
         data-mn-phase={game.phase}
@@ -284,6 +283,17 @@ function ManilaScreen({ session }: { session: GameHost }) {
             )}
           </div>
         </div>
+        {game.boats.length > 0 && (
+          <div className="mn-sail-log">
+            <CopperMark kind="voyage" />
+            <span>航行 {Math.min(3, game.movement)}/3</span>
+            <span className="mn-sail-knots" aria-hidden="true">
+              {[1, 2, 3].map((step) => (
+                <i key={step} data-complete={game.movement >= step} />
+              ))}
+            </span>
+          </div>
+        )}
         <DecisionCountdown
           view={view}
           connected={connected}
@@ -372,10 +382,29 @@ function ManilaScreen({ session }: { session: GameHost }) {
           ‹ <span className="mn-box-label">盒子</span>
         </ScreenLink>
         <div className="mn-brand">
+          <svg viewBox="0 0 44 44" aria-hidden="true" className="mn-compass">
+            <circle
+              cx="22"
+              cy="22"
+              r="16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            />
+            <path
+              d="M22 1 26 18 43 22 26 26 22 43 18 26 1 22 18 18Z"
+              fill="currentColor"
+            />
+            <path
+              d="M22 3 22 22 25 18ZM4 22H22L18 19ZM22 41V22L19 26ZM40 22H22L26 25Z"
+              fill="#fff1b9"
+            />
+            <circle cx="22" cy="22" r="3" fill="#dfaf60" />
+          </svg>
           <strong>MANILA</strong>
           <span>马尼拉经典版</span>
         </div>
-        {role !== 'player' && status}
+        {statusInToolbar && status}
         <div className="mn-toolbar-tools">
           <ManilaEffects session={session} />
           <PlayModeBadge mode={view?.playMode} />
@@ -409,7 +438,7 @@ function ManilaScreen({ session }: { session: GameHost }) {
         </div>
         <SessionFeedback session={session} mode="toolbar-save" />
       </header>
-      {role === 'player' && status}
+      {!statusInToolbar && status}
       <div className="mn-screen-feedback">
         <SessionFeedback session={session} mode="messages" />
         {notice && (

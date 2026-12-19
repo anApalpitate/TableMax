@@ -53,3 +53,234 @@
   background: #fff7e4;
   border-radius: 8px;
 }
+/* The price controls can be reached without scrolling past the empty fleet.
+   All selection phases retain their existing board and anchor geometry. */
+@media (max-width: 620px) {
+  .mn-screen--player .mn-harbor[data-stage='auction']:has(.mn-auction-actions) {
+    grid-template-areas: 'actions' 'docks' 'lanes' 'specialists';
+  }
+}
+.mn-screen[data-mn-layout='L'] .mn-status-detail {
+  align-items: center;
+  flex-basis: auto;
+  margin-left: 8px;
+}
+.mn-screen[data-mn-layout='L'] .mn-current-turn-copy {
+  align-items: center;
+  gap: 4px 12px;
+}
+.mn-screen[data-mn-layout='L'] .mn-auction-standing {
+  flex: 0 1 auto;
+}
+.mn-screen[data-mn-layout='L'] .mn-status .mn-mobile-voyage {
+  display: inline;
+}
+.mn-screen[data-mn-layout='L']
+  .mn-wallet-summary
+  :is(.mn-cash, .mn-credit)
+  > span {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.mn-screen[data-mn-layout='L'] .mn-private {
+  gap: 14px;
+}
+.mn-screen[data-mn-layout='L'] .mn-toolbar > .button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.mn-screen[data-mn-layout='L'] .mn-harbor::before {
+  background-position: center 82%;
+  background-size: cover;
+}
+/* Keep the menu and current decision in the same sightline when the
+   center column can accommodate the clock, an eight-character name and bid. */
+@media (min-width: 1180px) {
+  .mn-screen[data-mn-layout='L'] {
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+  .mn-screen[data-mn-layout='L'] > .mn-toolbar > .mn-brand {
+    padding-inline: 48px 6px;
+  }
+  .mn-screen[data-mn-layout='L'] .mn-status {
+    grid-area: 1 / 3;
+  }
+  .mn-screen[data-mn-layout='L'] > .mn-screen-feedback {
+    grid-area: 2 / 1 / 3 / 5;
+  }
+  .mn-screen[data-mn-layout='L'] > .mn-player-scroll {
+    grid-area: 3 / 1 / 4 / 5;
+  }
+}
+
+/* A shallow desktop window still uses the full width of its horizontal sea.
+   Put the shore and the market on a separate row before the 14 ticks collide.
+   Scroll the content below the status, never the whole document. */
+@media (max-width: 1179px), (max-height: 679px) {
+  .mn-screen--host .mn-display-content {
+    display: block;
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .mn-screen.mn-screen--host .mn-display-content > .mn-layout {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    height: auto;
+    gap: 6px;
+  }
+  .mn-screen.mn-screen--host .mn-display-content > .mn-layout > * {
+    flex: none;
+  }
+  .mn-screen.mn-screen--host
+    .mn-display-content
+    .mn-layout
+    > .mn-main
+    .mn-board-scroll
+    > .mn-harbor {
+    height: auto;
+    min-height: 495px;
+    grid-template-rows: minmax(272px, 1fr) minmax(212px, max-content);
+  }
+  .mn-screen--host .mn-toolbar .mn-brand {
+    align-content: center;
+  }
+}
+@media (min-width: 621px) and (max-width: 1179px) {
+  .mn-screen[data-mn-layout='P'] {
+    --mn-work-width: 1440px;
+  }
+  .mn-screen--player .mn-toolbar > .button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .mn-screen:is(.mn-screen--host, .mn-screen--player)[data-mn-layout]
+    .mn-layout
+    > .mn-main
+    .mn-board-scroll
+    > .mn-harbor {
+    grid-template-columns: minmax(340px, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    grid-template-areas: 'lanes lanes' 'shore market';
+    align-items: stretch;
+    gap: 6px;
+    padding: 4px;
+    height: auto;
+    min-height: 0;
+    background-image: none;
+  }
+  .mn-screen.mn-screen--player[data-mn-layout]
+    .mn-layout
+    > .mn-main
+    .mn-board-scroll
+    > .mn-harbor {
+    grid-template-areas: 'lanes lanes' 'shore market' 'actions actions';
+    grid-template-rows: auto auto auto;
+  }
+  .mn-screen[data-mn-layout] .mn-layout .mn-harbor::before {
+    background-image: var(--harbor-image);
+    background-size: auto 158%;
+    background-position: 50% 56%;
+  }
+  .mn-screen:is(.mn-screen--host, .mn-screen--player)[data-mn-layout]
+    .mn-layout
+    > .mn-main
+    .mn-harbor
+    > .mn-lanes {
+    align-self: stretch;
+    grid-template-rows: repeat(3, minmax(114px, auto));
+    height: auto;
+    gap: 4px;
+  }
+  .mn-screen:is(.mn-screen--host, .mn-screen--player)[data-mn-layout]
+    .mn-layout
+    > .mn-main
+    .mn-harbor
+    > .mn-lanes
+    > .mn-lane {
+    grid-template-columns: minmax(116px, 0.8fr) minmax(295px, 3fr) minmax(
+        230px,
+        1fr
+      );
+    grid-template-rows: auto;
+    grid-template-areas: 'cargo track crew';
+    gap: 4px;
+    min-height: 0;
+    height: auto;
+    align-items: center;
+    padding: 3px;
+  }
+  .mn-screen.mn-screen--player[data-mn-layout]
+    .mn-layout
+    .mn-harbor
+    .mn-lanes
+    > .mn-lane {
+    grid-template-columns: minmax(168px, 1fr) minmax(290px, 3fr) minmax(
+        126px,
+        1fr
+      );
+  }
+  .mn-screen[data-mn-layout]
+    .mn-layout
+    .mn-main
+    .mn-harbor[data-mn-axis='horizontal']
+    .mn-lanes
+    > .mn-lane
+    .mn-track {
+    margin-inline: 46px;
+  }
+  .mn-screen[data-mn-layout]
+    .mn-layout
+    .mn-main
+    .mn-harbor[data-mn-axis='horizontal']
+    .mn-lanes
+    > .mn-lane
+    .mn-boat {
+    width: 88px;
+  }
+  .mn-screen[data-mn-layout]
+    .mn-layout
+    .mn-main
+    .mn-harbor[data-mn-axis='horizontal']
+    .mn-track-cells
+    span {
+    color: #fffbea;
+    background-color: #103d40;
+    font-size: 16px;
+    font-family: 'Arial', sans-serif;
+    text-shadow: none;
+  }
+  .mn-screen[data-mn-layout]
+    .mn-layout
+    .mn-main
+    .mn-harbor[data-mn-axis='horizontal']
+    .mn-track-cells
+    span:nth-child(even):not(.mn-cell-current) {
+    background-color: #25645e;
+  }
+  .mn-screen[data-mn-layout]
+    .mn-layout
+    .mn-main
+    .mn-harbor[data-mn-axis='horizontal']
+    .mn-track-cells
+    .mn-cell-current {
+    color: #39230b;
+    background: #f6ce78 var(--mn-brass);
+  }
+  .mn-screen[data-mn-layout] .mn-layout > .mn-merchant-rack .mn-merchant-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
+    gap: 4px;
+  }
+  .mn-screen[data-mn-layout] .mn-layout > .mn-merchant-rack {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+  .mn-screen.mn-screen--player .mn-harbor .mn-board-actions {
+    position: static;
+  }
+}

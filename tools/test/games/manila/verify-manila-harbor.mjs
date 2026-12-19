@@ -9,7 +9,7 @@ import { launchTestBrowser } from '../../support/browser-test.mjs';
 import { serveFixture } from '../../support/fixture-server.mjs';
 import { captureBrowserScreenshot } from '../../support/screenshots.mjs';
 import { fingerprint as sourceFingerprint } from '../../runner/evidence.mjs';
-import { registerClarityChecks } from './clarity-checks.mjs';
+import { manilaViewport, registerClarityChecks } from './clarity-checks.mjs';
 
 assertWorkspaceRoot();
 process.env.TABLEMAX_AUTO_MAINTENANCE = '0';
@@ -552,12 +552,44 @@ try {
     });
     await run('rollout-fill', async () => {
       for (const role of ['host', 'player']) {
+        const viewport = manilaViewport(role, width, height);
+        await page.setViewportSize(viewport);
         for (const phase of ['crew-full', 'pilot-large', 'round-result']) {
           await load({ phase, role });
           const value = await page.evaluate(() => {
             const root = document.querySelector('.mn-screen');
             const box = root.getBoundingClientRect();
             const style = getComputedStyle(root);
+            const owner = root.querySelector('.mn-display-content');
+            const lanes = [...root.querySelectorAll('.mn-lane[data-mn-cargo]')];
+            const initial = lanes.map((lane) =>
+              lane.getBoundingClientRect().toJSON(),
+            );
+            // Only compact management windows have a dedicated vertical
+            // scroller. At normal sizes all three lanes must still fit at once.
+            const scroll =
+              owner &&
+              (innerWidth < 1180 || innerHeight < 680) &&
+              getComputedStyle(owner).overflowY === 'auto';
+            const reach = (node) => {
+              if (scroll)
+                node.scrollIntoView({ block: 'center', behavior: 'instant' });
+              return node.getBoundingClientRect().toJSON();
+            };
+            const lanesInView = lanes.map(reach);
+            const compact = scroll
+              ? {
+                  box: owner.getBoundingClientRect().toJSON(),
+                  clientWidth: owner.clientWidth,
+                  scrollWidth: owner.scrollWidth,
+                  otherRegions: [
+                    ...root.querySelectorAll(
+                      '.mn-shore .mn-dock-group,.mn-shore .mn-specialist-group,.mn-board-market .mn-market-row,.mn-merchant-card',
+                    ),
+                  ].map(reach),
+                }
+              : null;
+            if (scroll) owner.scrollTop = 0;
             return {
               root: box.toJSON(),
               width: innerWidth,
@@ -572,31 +604,65 @@ try {
                 parseFloat(style.paddingTop) -
                 parseFloat(style.paddingBottom),
               layout: root.dataset.mnLayout,
-              lanes: [
-                ...document.querySelectorAll('.mn-lane[data-mn-cargo]'),
-              ].map((node) => node.getBoundingClientRect().toJSON()),
+              initial,
+              compact,
+              lanes: lanesInView,
             };
           });
           assert(
             value.root.x <= 1 &&
               value.root.y <= 1 &&
-              value.root.width >= width - 1 &&
-              value.root.height >= height - 1,
+              value.root.width >= viewport.width - 1 &&
+              value.root.height >= viewport.height - 1,
             'Theme fills game viewport',
           );
-          assert(value.scrollWidth <= width + 1, 'No horizontal page overflow');
+          assert.equal(value.width, viewport.width);
+          assert.equal(value.height, viewport.height);
+          assert(
+            value.scrollWidth <= viewport.width + 1,
+            'No horizontal page overflow',
+          );
           assert(
             value.contentWidth <= (role === 'host' ? 1920 : 1440) + 1,
             'Bounded workspace width',
           );
           if (role === 'host') {
             assert.equal(value.lanes.length, 3);
+            if (value.compact) {
+              const { box, clientWidth, scrollWidth, otherRegions } =
+                value.compact;
+              assert(
+                scrollWidth <= clientWidth + 1,
+                'Compact management content has no horizontal scroll',
+              );
+              assert.equal(
+                otherRegions.length,
+                14,
+                'All five facilities, four prices and five merchants are present',
+              );
+              for (const region of [...value.lanes, ...otherRegions]) {
+                assert(
+                  region.height > 0 &&
+                    region.width > 0 &&
+                    region.x >= box.left - 1 &&
+                    region.right <= box.right + 1 &&
+                    region.y >= box.top - 1 &&
+                    region.bottom <= box.bottom + 1,
+                  'Each compact section must scroll fully into view',
+                );
+              }
+            } else
+              assert.deepEqual(
+                value.initial,
+                value.lanes,
+                'All host lanes share a single unscrolled viewport',
+              );
             for (const lane of value.lanes)
               assert(
                 lane.x >= 0 &&
                   lane.y >= 0 &&
-                  lane.right <= width + 1 &&
-                  lane.bottom <= height + 1,
+                  lane.right <= viewport.width + 1 &&
+                  lane.bottom <= viewport.height + 1,
                 'All three host lanes fit',
               );
           }
@@ -615,10 +681,7 @@ try {
     });
     await run('visual-semantics', async () => {
       for (const role of ['player', 'host']) {
-        const actualSize =
-          role === 'player'
-            ? { width, height }
-            : { width: Math.max(width, 1280), height: Math.max(height, 720) };
+        const actualSize = manilaViewport(role, width, height);
         await page.setViewportSize(actualSize);
         for (const phase of [
           'auction-leading',
@@ -889,11 +952,7 @@ try {
       for (const role of ['player', 'host']) {
         // Management is the desktop surface. Keep their audit at a desktop
         // viewport rather than treating a 390px phone as a supported host.
-        await page.setViewportSize(
-          role !== 'player' && width < 1280
-            ? { width: 1280, height: 720 }
-            : { width, height },
-        );
+        await page.setViewportSize(manilaViewport(role, width, height));
         await load({ phase: 'auction', role });
         const tools = await page
           .locator('.mn-toolbar-tools > button')
@@ -1935,9 +1994,7 @@ try {
         );
       };
       for (const role of ['player', 'host']) {
-        await page.setViewportSize(
-          role === 'player' ? { width, height } : { width: 1280, height: 720 },
-        );
+        await page.setViewportSize(manilaViewport(role, width, height));
         const fixture = await load({
           phase: 'round-result',
           role,
@@ -2741,12 +2798,13 @@ try {
               })),
             touchEntries: [
               ...document.querySelectorAll(
-                '#mn-action-area button,#mn-action-area summary',
+                '#mn-action-area button,#mn-action-area summary,#mn-bid-amount',
               ),
             ]
               .filter((n) => n.checkVisibility())
               .map((n) => ({
                 label: n.getAttribute('aria-label') ?? n.textContent,
+                amount: Boolean(n.closest('.mn-bid-controls')),
                 box: rect(n),
               })),
             crew: [...document.querySelectorAll('.mn-crew')]
@@ -2872,17 +2930,35 @@ try {
             item.box.width >= 44 && item.box.height >= 44,
             'Visible action entry preserves its 44px hit target: ' + item.label,
           );
-        if (phase === 'auction')
-          assert(
-            metrics.touchEntries.every(
-              (item) =>
-                Math.abs(item.box.y - metrics.touchEntries[0].box.y) <= 1 &&
-                Math.abs(
-                  item.box.height - metrics.touchEntries[0].box.height,
-                ) <= 1,
-            ),
-            'Auction action entries preserve matching top and height',
-          );
+        if (phase === 'auction') {
+          // The draft stepper never submits. Measure both the amount row and
+          // the original pair of submission buttons, including their separation.
+          const amounts = metrics.touchEntries.filter((item) => item.amount);
+          const commits = metrics.touchEntries.filter((item) => !item.amount);
+          assert.equal(amounts.length, 3);
+          assert.equal(commits.length, 2);
+          for (const row of [amounts, commits]) {
+            assert(
+              row.every(
+                (item) =>
+                  Math.abs(item.box.y - row[0].box.y) <= 1 &&
+                  Math.abs(item.box.height - row[0].box.height) <= 1,
+              ),
+              'Auction action entries preserve matching top and height within each row',
+            );
+          }
+          for (const [index, a] of metrics.touchEntries.entries()) {
+            for (const b of metrics.touchEntries.slice(index + 1)) {
+              assert(
+                a.box.right <= b.box.x ||
+                  b.box.right <= a.box.x ||
+                  a.box.bottom <= b.box.y ||
+                  b.box.bottom <= a.box.y,
+                'Auction hit targets stay distinct',
+              );
+            }
+          }
+        }
         const expectedPayouts =
           fixture.phase === 'setup' ? 3 : fixture.boats.length;
         assert.equal(
@@ -3197,7 +3273,7 @@ try {
             );
             for (const box of boxes) {
               const id = targetId++;
-              const saved = !!node.closest('.session-save-overlay');
+              const saved = !!node.closest('.toolbar-save-feedback');
               if (cell && !saved && outside(box, rect(cell)))
                 clipped.push({
                   label,
@@ -3276,12 +3352,13 @@ try {
                 });
             }
           const anchors = [
-            ...root.querySelectorAll('.session-save-anchor,.mn-status-save'),
+            ...root.querySelectorAll('.mn-toolbar .toolbar-save-feedback'),
           ]
             .filter((node) => getComputedStyle(node).display !== 'none')
             .map((node) => ({
               className: node.className,
               position: getComputedStyle(node).position,
+              pointerEvents: getComputedStyle(node).pointerEvents,
               ...rect(node),
             }));
           const actions = [
@@ -3365,12 +3442,15 @@ try {
           metrics.readoutGaps.every(({ gap }) => gap >= 8),
           `${phase}/${variant}: ship-position signs keep 8px of clear space before the 13 marker`,
         );
+        assert.equal(
+          metrics.anchors.length,
+          1,
+          'Every player has one save status',
+        );
         assert(
           metrics.anchors.every(
             (anchor) =>
-              anchor.position === 'absolute' &&
-              anchor.width <= 0.5 &&
-              anchor.height <= 0.5,
+              anchor.position === 'fixed' && anchor.pointerEvents === 'none',
           ),
           `${phase}: save anchors never participate in layout`,
         );

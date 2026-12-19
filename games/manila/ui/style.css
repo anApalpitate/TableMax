@@ -1166,8 +1166,8 @@
   min-width: 44px;
   min-height: 44px;
   padding: 4px 7px !important;
-  background: #fff8e4bd !important;
-  box-shadow: none !important;
+  background: #fff8e4bd;
+  box-shadow: none;
 }
 .mn-detail-button
   > strong:not(:where(.mn-screen--player, .mn-screen--player *)) {
@@ -1713,7 +1713,7 @@
     display: block;
     height: 44px;
   }
-  .mn-lane-heading > .mn-detail-button {
+  .mn-screen--player .mn-lane-heading > .mn-detail-button {
     width: 100%;
     border: 0;
     background: #fff5dfdc !important;

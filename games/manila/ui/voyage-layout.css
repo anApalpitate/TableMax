@@ -316,9 +316,12 @@
   min-height: 44px;
 }
 .mn-screen .mn-layout .mn-main .mn-harbor .mn-track-cells .mn-cell-current {
-  background: #245d54;
-  color: #fffdf4;
-  box-shadow: inset 0 0 0 2px #fff3c4;
+  color: #39230b;
+  background: #f6ce78 var(--mn-brass);
+  box-shadow:
+    inset 0 0 0 2px #fff3c4,
+    0 1px 3px #10261588;
+  font-weight: 800;
 }
 .mn-screen
   .mn-layout
@@ -365,7 +368,9 @@
   background: #fff6df;
 }
 .mn-screen:is(.mn-screen--host) .mn-voyage-result {
-  max-height: min(30dvh, 320px);
+  /* Keep the full first income/expense line readable in a shallow window.
+     The compact board below has its own vertical scrolling surface. */
+  max-height: clamp(178px, 30dvh, 320px);
 }
 .mn-screen:is(.mn-screen--host)
   .mn-layout

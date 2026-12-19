@@ -722,34 +722,34 @@
     gap: 4px;
   }
 
-  .mn-screen--player > .mn-status {
+  .mn-screen--player .mn-status {
     align-self: center;
     max-width: 100%;
     gap: 6px;
     margin: 0;
     padding: 0 8px;
   }
-  .mn-screen--player > .mn-status .mn-current-turn {
+  .mn-screen--player .mn-status .mn-current-turn {
     gap: 6px;
   }
-  .mn-screen--player > .mn-status .mn-actor-avatar {
+  .mn-screen--player .mn-status .mn-actor-avatar {
     width: 26px;
     height: 26px;
   }
-  .mn-screen--player > .mn-status .mn-phase-name {
+  .mn-screen--player .mn-status .mn-phase-name {
     font-size: 18px;
   }
-  .mn-screen--player > .mn-status .mn-status-detail {
+  .mn-screen--player .mn-status .mn-status-detail {
     font-size: 16px;
   } /* Separate the phase, the acting merchant and the hint instead of one run of text. */
-  .mn-screen--player > .mn-status .mn-status-detail::before {
+  .mn-screen--player .mn-status .mn-status-detail::before {
     color: #b9a778;
   }
-  .mn-screen--player > .mn-status .mn-turn-hint::before {
+  .mn-screen--player .mn-status .mn-turn-hint::before {
     margin-right: 5px;
     color: #b9a778;
   } /* The 44px clock pill cannot fit a 34px bar, so size it to the row. */
-  .mn-screen--player > .mn-status .decision-countdown {
+  .mn-screen--player .mn-status .decision-countdown {
     flex: none;
     min-height: 0;
     height: 28px;
@@ -758,13 +758,13 @@
     border-radius: 9px;
     font-size: 16px;
   }
-  .mn-screen--player > .mn-status .decision-countdown > strong {
+  .mn-screen--player .mn-status .decision-countdown > strong {
     line-height: 22px;
   }
-  .mn-screen--player > .mn-status .decision-countdown > strong > span {
+  .mn-screen--player .mn-status .decision-countdown > strong > span {
     font-size: 16px;
   }
-  .mn-screen--player > .mn-status .decision-countdown > svg {
+  .mn-screen--player .mn-status .decision-countdown > svg {
     width: 15px;
     height: 15px;
   }
