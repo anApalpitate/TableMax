@@ -265,6 +265,40 @@ try {
     Check (-not (Test-Path -LiteralPath (Join-Path $workspace $old.path))) 'archived snapshot ordinary copy retired'
     Check ((Test-Path -LiteralPath $archivePath) -and (Test-Path -LiteralPath (Join-Path $workspace $current.path)) -and (Test-Path -LiteralPath (Join-Path $workspace $latest.path))) 'complete archive and current pointers retained'
   }
+
+  Scenario 'apple-runtime-duplicates' {
+    $base='build/apple-silicon-runtime/runtime-Ab1234'
+    $keep='build/apple-silicon-runtime/runtime-CD5678'
+    $node=File ($base+'/node') 'same runtime'
+    $copy=File ($keep+'/node') 'same runtime'
+    $node | Add-Member -NotePropertyName appleRuntimeDuplicate -NotePropertyValue $keep
+    $manifest=@{schemaVersion=1;target='darwin-arm64';snapshot=('a'*64);sourceRelease=@{sha256=('b'*64)};node=@{version='22.14.0'};files=@(@{path='node';bytes=$node.bytes;sha256=$node.sha256})} | ConvertTo-Json -Depth 5
+    $source=File ($base+'/runtime-manifest.json') $manifest
+    $retained=File ($keep+'/runtime-manifest.json') $manifest
+    $generator=File 'tools/build/stage-apple-silicon-runtime.mjs'
+    $latest=File 'build/snapshots/latest.json'
+    $snapshot=File ('build/snapshots/'+('c'*64)+'.json')
+    $refs=@($latest,$snapshot,$source,$retained,$generator)
+    Plan 'apple-retained' $base @($node)
+    $plan.references=$refs; Save-Plan
+    Refused { Invoke-ReviewedFilesRetirement } 'retained Apple runtime bytes must be bound'
+    $plan.references=$refs+@($copy); $node.appleRuntimeDuplicate=$base;Save-Plan
+    Refused { Invoke-ReviewedFilesRetirement } 'Apple self-reference rejected'
+    $node.appleRuntimeDuplicate=$keep
+    $plan.references=@($latest,$snapshot,$source,$generator,$copy);Save-Plan
+    Refused { Invoke-ReviewedFilesRetirement } 'both Apple manifests needed'
+    $unknown=File ($base+'/application.js')
+    Plan 'apple-unknown' $base @($unknown)
+    $plan.references=$refs+@($copy);Save-Plan
+    Refused { Invoke-ReviewedFilesRetirement } 'unknown runtime members protected'
+    Plan 'apple-retained' $base @($node)
+    $plan.references=$refs+@($copy); Save-Plan
+    Invoke-ReviewedFilesRetirement
+    $script:Apply=$true
+    Invoke-ReviewedFilesRetirement
+    Check (-not (Test-Path -LiteralPath (Join-Path $workspace $node.path))) 'verified Apple duplicate removed'
+    foreach ($f in @($copy,$source,$retained,$unknown)) { Check (Test-Path -LiteralPath (Join-Path $workspace $f.path)) 'Apple inputs and unlisted members preserved' }
+  }
   Scenario 'cargo-targets' {
     $source='apps/desktop/tauri-prototype/'
     $inputs=@(foreach ($name in @('Cargo.toml','Cargo.lock','build.rs','src/main.rs','tauri.conf.json','ui/index.html','src/bridge.js')) {

@@ -14,7 +14,7 @@ using Microsoft.Win32.SafeHandles;
 namespace TableMax {
   public static class ReviewedFileGuardV1 {
     private static readonly Regex DisallowedPath = new Regex(@"[\\:*?]|[. ](?:/|$)|(?:^|/)(?:\.|\.\.|\.git|)(?:/|$)", RegexOptions.IgnoreCase);
-    private static readonly Regex ReviewedRoots = new Regex(@"^(tmp/|artifacts/|\.cache/build-modules/v1/|build/(?:desktop|native|native-obj|snapshots|tauri-prototype|tauri-prototype-size)(?:/|$))", RegexOptions.IgnoreCase);
+    private static readonly Regex ReviewedRoots = new Regex(@"^(tmp/|artifacts/|\.cache/build-modules/v1/|build/(?:desktop|native|native-obj|apple-silicon-runtime/runtime-[A-Za-z0-9]{6}|snapshots|tauri-prototype|tauri-prototype-size)(?:/|$))", RegexOptions.IgnoreCase);
     private static readonly Regex DevelopmentRoot = new Regex(@"^\.cache/development/sessions/session-[A-Za-z0-9]{6}(?:/|$)");
     private static string NativePath(string path) {
       if (path.StartsWith(@"\\?\", StringComparison.Ordinal)) return path;
@@ -70,10 +70,10 @@ namespace TableMax {
     public static bool PlainEntry(string entry, System.Management.Automation.PSObject[] files) {
       // Entries with specialized origin or preservation rules use the existing
       // dedicated PowerShell validators for every member.
-      if (Regex.IsMatch(entry, @"^(?:\.cache/development/|build/(?:snapshots|tauri-prototype(?:-size)?)(?:/|$)|artifacts/pages(?:/|$))", RegexOptions.IgnoreCase)) return false;
+      if (Regex.IsMatch(entry, @"^(?:\.cache/development/|build/(?:apple-silicon-runtime|snapshots|tauri-prototype(?:-size)?)(?:/|$)|artifacts/pages(?:/|$))", RegexOptions.IgnoreCase)) return false;
       foreach (var file in files) {
-        if (file.Properties["preservedArchive"] != null || file.Properties["retainedCopy"] != null || file.Properties["developmentDuplicate"] != null || file.Properties["bundleDuplicate"] != null ||
-            Regex.IsMatch(Field(file,"path"), @"^(?:build/(?:snapshots|tauri-prototype(?:-size)?)/|artifacts/pages/)", RegexOptions.IgnoreCase)) return false;
+        if (file.Properties["preservedArchive"] != null || file.Properties["retainedCopy"] != null || file.Properties["developmentDuplicate"] != null || file.Properties["bundleDuplicate"] != null || file.Properties["appleRuntimeDuplicate"] != null ||
+            Regex.IsMatch(Field(file,"path"), @"^(?:build/(?:apple-silicon-runtime|snapshots|tauri-prototype(?:-size)?)/|artifacts/pages/)", RegexOptions.IgnoreCase)) return false;
       }
       return true;
     }
@@ -526,6 +526,37 @@ function Assert-ReviewedDevelopmentFile($File, $Entry) {
   throw ('Development session member is not a reviewed browser cache or a bound archive duplicate: ' + $File.path)
 }
 
+
+function Assert-ReviewedAppleDuplicate($File, $Entry) {
+  $pattern = '^build/apple-silicon-runtime/runtime-[a-zA-Z0-9]{6}$'
+  if ($Entry.origin -cne 'generated-copy' -or $Entry.path -cnotmatch $pattern -or
+      -not $File.path.StartsWith($Entry.path + '/', [StringComparison]::Ordinal)) {
+    throw 'Expected an exact generated Apple Silicon runtime.'
+  }
+  $member = $File.path.Substring($Entry.path.Length + 1)
+  $keep = [string]$File.appleRuntimeDuplicate
+  if ($member -cnotmatch '^(?:node|preinstalled-games/blobs/[a-f0-9]{64}\.zip)$' -or
+      $keep -cnotmatch $pattern -or $keep -eq $Entry.path -or
+      -not (Test-ReviewedReference ($keep + '/' + $member) $File.sha256 -ExactPath) -or
+      -not $reviewedReferencePaths.Contains('tools/build/stage-apple-silicon-runtime.mjs')) {
+    throw 'Apple runtime requires a frozen producer and an identical retained Node or blob member.'
+  }
+  foreach ($root in @($Entry.path,$keep)) {
+    $marker = $root + '/runtime-manifest.json'
+    if (-not $reviewedReferencePaths.Contains($marker)) { throw 'Unbound Apple runtime manifest.' }
+    $full = Resolve-ReviewedPath $marker -AnyRoot
+    $manifest = Get-Content -Raw -Encoding utf8 -LiteralPath $full | ConvertFrom-Json
+    $found = @($manifest.files | Where-Object { $_.path -eq $member })
+    if ($manifest.schemaVersion -ne 1 -or $manifest.target -cne 'darwin-arm64' -or
+        $manifest.node.version -cne '22.14.0' -or $manifest.snapshot -cnotmatch '^[a-f0-9]{64}$' -or
+        $manifest.sourceRelease.sha256 -cnotmatch '^[a-f0-9]{64}$' -or
+        $found.Count -ne 1 -or $found[0].path -cne $member -or
+        $found[0].bytes -ne $File.bytes -or $found[0].sha256 -cne $File.sha256) {
+      throw 'Apple runtime member is not uniquely bound in both manifests.'
+    }
+  }
+}
+
 function Assert-ReviewedAllowed($File, $Entry) {
   $absolute = Resolve-ReviewedPath $File.path -SyntaxOnly
   # A root may itself be one exact ordinary file. The compiled guard still
@@ -536,6 +567,9 @@ function Assert-ReviewedAllowed($File, $Entry) {
   } elseif ($File.PSObject.Properties['developmentDuplicate']) {
     throw 'Development archive duplicates are only supported inside disposable sessions.'
   }
+  if ($File.path.StartsWith('build/apple-silicon-runtime/', [StringComparison]::OrdinalIgnoreCase)) {
+    Assert-ReviewedAppleDuplicate $File $Entry
+  } elseif ($File.PSObject.Properties['appleRuntimeDuplicate']) { throw 'Apple duplicates require the exact runtime scope.' }
   if ($File.path.StartsWith('build/snapshots/', [StringComparison]::OrdinalIgnoreCase)) {
     if ($File.path -notmatch '^build/snapshots/[a-f0-9]{64}(?:-assembly)?\.json$' -or -not $File.preservedArchive) { throw 'Frozen snapshots require full lossless preservation; pointers and unknown names stay protected.' }
   }

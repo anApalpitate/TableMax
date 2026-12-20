@@ -24,6 +24,8 @@
 
 Tauri 原型只接受 `build/tauri-prototype` 与 `build/tauri-prototype-size` 两个精确生成根。用 `generated-copy` 逐项列出已审 Cargo 编译产物，在 `references` 绑定各自的 `CACHEDIR.TAG`、`.rustc_info.json` 和原型源码。所有硬链接别名都必须在清单中，且文件身份和指纹一致。检测到相关编译进程、原型进程或占用的 Cargo 锁时停止。
 
+Apple Silicon 运行目录仅复审已结束的隔离构建。以 `build/apple-silicon-runtime/runtime-<六位字母数字>` 为精确生成根，每个文件的 `appleRuntimeDuplicate` 指向另一套完整保留的运行根。只允许同路径、同长度与同 SHA 的 `node` 和 `preinstalled-games/blobs/<内容 ID>.zip`。在 `references` 绑定两份 `runtime-manifest.json`、保留成员及生成工具。保留现用、已引用的运行目录和所有未列成员。重放前只向缺失的原路径恢复副本并核对清单。
+
 宝可梦布局测试生成的 `original/bundle` 仅可处理有同字节保留件的输出。用 `pokemonBundleRoots` 绑定已审根清单的路径与 SHA，逐项用 `bundleDuplicate` 指定正式资源或另一轮同名成员。在 `references` 绑定清单、验证器、夹具、生成入口与保留件，核实生成入口实际导入的夹具。其他原件目录继续保护。
 
 生产编译副本 `tmp/installation-package-<六位字母数字>/candidate/data/app/` 及 `tmp/<任务目录>/installation-package-<六位字母数字>/candidate/data/app/` 按 `generated-copy` 记录。仅已完整归档的静态程序成员允许附 `frozenProgram`（原位 `.tablemax-release.json` 的 `manifestPath`／`manifestSha256`、精确 `memberPath`）。manifest 必须列入 `references` 并原位保留，其唯一成员的路径、字节及 SHA 必须匹配。缺 manifest 时只允许 `node.exe` 附 `canonicalProgram`，绑定固定 `.cache/node/22.14.0/runtime/node.exe` 的路径与 SHA，并核对实际字节；固定源也必须列入 `references`。该窄入口仍拒绝嵌套 data、秘密、资料和数据库，继续执行 current、保护范围及其他全部门禁。
