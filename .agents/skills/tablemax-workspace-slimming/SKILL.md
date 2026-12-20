@@ -51,4 +51,4 @@ $measure = '.agents/skills/tablemax-workspace-slimming/scripts/Measure-Workspace
 - `-HashScopes` 接受明确的普通文件或目录相对路径，在核实不包含私钥、凭证或持久身份的范围内使用。仅对长度相同且不少于 `-HashMinBytes`（默认 1 MiB）的候选读完整 SHA-256，自动排除已识别的秘密路径、Git 和嵌套仓库，给出分组及有限路径样本。相同 SHA 不意味着允许移除副本。
 - `budget` 用严格上限减一字节算缺口，保护／近期并集只算一次。`-Manifest` 接受实际版本 1 维护清单，精确文件路径去重，排除保护、近期、缺失或元数据不符的项，默认只匹配长度和 UTC 修改时间。`-VerifyManifest` 另核对 SHA。结果只估算匹配项，不代替原维护入口的冻结预览。清单、保护引用和报告已存在的字节已计入全量，`-AdditionalBytes` 只填预计尚未产生的证据或归档开销（报告输出自身也晚于采样）。检查 `completeForOrdinaryFiles`、`projectionMetadataComplete` 和各项错误后再采用预算。不完整结果只能报告已观测下界。
 
-正式清单含交付目录或工具链的特殊退役项时，盘点器仍保守列为保护。逐项说明差额并取得独立维护入口的真实预览，不得关闭保护。验收后仅追加紧凑的前后对照，避免保留每次扫描的完整文件表。脚本改动后可在已建立的任务临时根下运行 [Test-MeasureWorkspace.ps1](scripts/Test-MeasureWorkspace.ps1) 的 `-TaskId` 隔离回归。
+正式清单含交付目录或工具链的特殊退役项时，盘点器仍保守列为保护。逐项说明差额并取得独立维护入口的真实预览，不得关闭保护。即使是隔离测试目录，也要先按路径分量排除 `Local State`、`Login Data*`、`Cookies*`、`.env*` 等身份和私密文件，不读内容、不试压、不纳入清理指纹。对清单收窄或守卫修正，须重新核验并预览最终指纹。验收后仅追加紧凑的前后对照，避免保留每次扫描的完整文件表。脚本改动后可在已建立的任务临时根下运行 [Test-MeasureWorkspace.ps1](scripts/Test-MeasureWorkspace.ps1) 的 `-TaskId` 隔离回归。

@@ -266,6 +266,14 @@ try {
     Check ((Test-Path -LiteralPath $archivePath) -and (Test-Path -LiteralPath (Join-Path $workspace $current.path)) -and (Test-Path -LiteralPath (Join-Path $workspace $latest.path))) 'complete archive and current pointers retained'
   }
 
+  Scenario 'identity-files' {
+    foreach ($name in @('Login Data For Account','LOCAL STATE','cookies-journal','Login Data-journal','credentials.json','.env.local','private-keys/note','identity.p12')) {
+      $row=File ('tmp/profile/'+$name) 'synthetic placeholder'
+      Plan 'profile-denied' 'tmp/profile' @($row) 'isolated-test'
+      Refused { Invoke-ReviewedFilesRetirement } 'isolated profiles do not exempt identity paths'
+      Check (Test-Path -LiteralPath (Join-Path $workspace $row.path)) 'identity placeholder remained intact'
+    }
+  }
   Scenario 'offline-toolchain' {
     $base='.cache/tauri-toolchain/cargo-1.95.0-x86_64-pc-windows-gnu'
     $file=File ($base+'/cargo/bin/cargo.exe') 'fixture cargo'

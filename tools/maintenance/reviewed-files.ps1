@@ -17,6 +17,7 @@ namespace TableMax {
     private static readonly Regex ReviewedRoots = new Regex(@"^(tmp/|artifacts/|\.cache/build-modules/v1/|build/(?:desktop|native|native-obj|apple-silicon-runtime/runtime-[A-Za-z0-9]{6}|snapshots|tauri-prototype|tauri-prototype-size)(?:/|$))", RegexOptions.IgnoreCase);
     private static readonly Regex DevelopmentRoot = new Regex(@"^\.cache/development/sessions/session-[A-Za-z0-9]{6}(?:/|$)");
     private static readonly Regex ToolchainRoot = new Regex(@"^\.cache/tauri-toolchain/(?:(?:cargo|rustc|rustfmt|rust-mingw|rust-std)-1\.95\.0-x86_64-pc-windows-gnu|rust-std-1\.95\.0-aarch64-apple-darwin)(?:/|$)");
+    private static readonly Regex IdentityFiles = new Regex(@"(?:^|/)(?:credentials|private-keys|secrets\.json|credentials\.json|local state|(?:cookies|login data|\.env)[^/]*)(?:/|$)|\.(?:key|pem|pfx|p12)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static string NativePath(string path) {
       if (path.StartsWith(@"\\?\", StringComparison.Ordinal)) return path;
       return path.StartsWith(@"\\", StringComparison.Ordinal) ? @"\\?\UNC\" + path.Substring(2) : @"\\?\" + path;
@@ -83,6 +84,9 @@ namespace TableMax {
         HashSet<string> tracked, HashSet<string> protectedPaths, long cutoff, bool frozenProgram, bool bundleDuplicate) {
       var relative = Field(file, "path");
       Resolve(root, relative, false);
+      // Isolated test provenance permits a verified synthetic database, never
+      // browser identity files. Exclude these before opening or hashing them.
+      if (IdentityFiles.IsMatch(relative)) throw new IOException("Protected identity or secret path.");
       if (!relative.Equals(entry,StringComparison.OrdinalIgnoreCase) && !relative.StartsWith(entry.TrimEnd('/') + "/",StringComparison.OrdinalIgnoreCase))
         throw new IOException("Reviewed file escapes its exact generated root.");
       var isolated = origin.Equals("isolated-test", StringComparison.OrdinalIgnoreCase);
