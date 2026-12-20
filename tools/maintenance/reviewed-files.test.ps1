@@ -1,7 +1,31 @@
-param([string[]]$Only = @())
+param([string[]]$Only = @(), [string]$FixtureParent = '', [int]$BenchmarkFiles = 0)
 $ErrorActionPreference = 'Stop'
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..')).TrimEnd('\')
-$fixture = Join-Path $root ('tmp/reviewed-files-test-' + [Guid]::NewGuid().ToString('N'))
+$fixtureBase = if ($FixtureParent) { [IO.Path]::GetFullPath($FixtureParent).TrimEnd('\') } else { Join-Path $root 'tmp' }
+if ($fixtureBase -ne (Join-Path $root 'tmp') -and -not $fixtureBase.StartsWith($root+'\tmp\',[StringComparison]::OrdinalIgnoreCase)) { throw 'Fixture parent must remain within project tmp.' }
+$fixture = Join-Path $fixtureBase ('reviewed-files-test-' + [Guid]::NewGuid().ToString('N'))
+function Get-ExistingAttributes([string]$Path) {
+  try { return [IO.File]::GetAttributes($Path) }
+  catch [IO.FileNotFoundException] { return $null }
+  catch [IO.DirectoryNotFoundException] { return $null }
+}
+function Assert-FixtureParentChain([string]$Path, [string]$Boundary) {
+  $cursor=[IO.Path]::GetFullPath($Path).TrimEnd('\')
+  if ($cursor -ne $Boundary -and -not $cursor.StartsWith($Boundary+'\',[StringComparison]::OrdinalIgnoreCase)) { throw 'Fixture parent escapes the project boundary.' }
+  while ($cursor) {
+    $attributes=Get-ExistingAttributes $cursor
+    if ($null -ne $attributes) {
+      if (($attributes -band [IO.FileAttributes]::ReparsePoint) -or -not ($attributes -band [IO.FileAttributes]::Directory)) { throw ('Fixture parent is linked or not a directory: '+$cursor) }
+      if ($cursor -eq $Boundary) { return }
+      if ($null -ne (Get-ExistingAttributes (Join-Path $cursor '.git'))) { throw ('Nested repository in test fixture parent: '+$cursor) }
+    }
+    if ($cursor -eq $Boundary) { throw 'Fixture project boundary is missing.' }
+    $cursor=[IO.Path]::GetDirectoryName($cursor)
+  }
+  throw 'Fixture parent does not terminate at the project boundary.'
+}
+Assert-FixtureParentChain $fixtureBase $root
+if ($null -ne (Get-ExistingAttributes $fixture)) { throw 'Fixture root unexpectedly exists.' }
 $workspace = $fixture
 $maintenance = Join-Path $workspace 'artifacts/maintenance'
 $project = [PSCustomObject]@{version='1.0.6'}
@@ -10,6 +34,7 @@ $cutoff = [DateTime]::UtcNow.AddMinutes(-30)
 $Apply = $false
 $busy = $false
 $idleCalls = 0
+$idleHook = $null
 $preservedFiles = @()
 $checks = 0
 $passed = @()
@@ -24,7 +49,7 @@ function Assert-LocalPath([string]$Path) {
   }
   return $absolute
 }
-function Assert-Idle { $script:idleCalls++; if ($busy) { throw 'busy fixture' } }
+function Assert-Idle { $script:idleCalls++; if ($busy) { throw 'busy fixture' }; if ($idleHook) { & $idleHook } }
 function Assert-PreservedRelease { }
 function Check([bool]$Condition, [string]$Message) { if (-not $Condition) { throw ('FAILED: ' + $Message) }; $script:checks++ }
 function Refused([scriptblock]$Action, [string]$Message) {
@@ -56,11 +81,36 @@ function Scenario([string]$Name, [scriptblock]$Action) {
   & $Action
   $script:passed += $Name
 }
+function Make-BatchFiles([string]$Base, [int]$Count) {
+  $old = [DateTime]::UtcNow.AddHours(-2)
+  $payload = 'isolated batch fixture'
+  $sample = File 'tmp/batch-hash-sample.txt' $payload
+  for ($index=0; $index -lt $Count; $index++) {
+    $relative = $Base + '/' + [Math]::Floor($index/100).ToString('00000') + '/' + $index.ToString('000000') + '.txt'
+    $full = Join-Path $workspace $relative
+    [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($full)) | Out-Null
+    [IO.File]::WriteAllText($full,$payload)
+    [IO.File]::SetLastWriteTimeUtc($full,$old)
+    [PSCustomObject]@{path=$relative;bytes=$sample.bytes;lastWriteTimeUtcTicks=$old.Ticks;sha256=$sample.sha256}
+  }
+}
 try {
   New-Item -ItemType Directory -Path $maintenance -Force | Out-Null
   & git init --quiet $workspace
   if ($LASTEXITCODE -ne 0) { throw 'Cannot initialize isolated tracked-source fixture.' }
   . (Join-Path $PSScriptRoot 'reviewed-files.ps1')
+  Scenario 'fixture-parent-chain' {
+    $safe=Join-Path $fixture 'tmp/fixture-safe-parent'
+    $nested=Join-Path $fixture 'tmp/fixture-nested-parent'
+    New-Item -ItemType Directory -Path $safe,(Join-Path $nested '.git') -Force | Out-Null
+    Assert-FixtureParentChain $safe $fixture
+    Check $true 'ordinary fixture parent chain is accepted'
+    Refused { Assert-FixtureParentChain $nested $fixture } 'nested git fixture parent is refused'
+    $redirect=Join-Path $fixture 'tmp/fixture-junction-parent'
+    New-Item -ItemType Junction -Path $redirect -Target $safe | Out-Null
+    $script:junctions += $redirect
+    Refused { Assert-FixtureParentChain (Join-Path $redirect 'child') $fixture } 'junction fixture parent is refused before creating a child'
+  }
   Scenario 'exact-and-once' {
     $first=File 'tmp/exact/deep/selected.txt'
     $other=File 'tmp/exact/keep.txt'
@@ -215,6 +265,61 @@ try {
     Check (-not (Test-Path -LiteralPath (Join-Path $workspace $old.path))) 'archived snapshot ordinary copy retired'
     Check ((Test-Path -LiteralPath $archivePath) -and (Test-Path -LiteralPath (Join-Path $workspace $current.path)) -and (Test-Path -LiteralPath (Join-Path $workspace $latest.path))) 'complete archive and current pointers retained'
   }
+  Scenario 'cargo-targets' {
+    $source='apps/desktop/tauri-prototype/'
+    $inputs=@(foreach ($name in @('Cargo.toml','Cargo.lock','build.rs','src/main.rs','tauri.conf.json','ui/index.html','src/bridge.js')) {
+      File ($source+$name)
+    })
+    & git -C $workspace add -- $source
+    if ($LASTEXITCODE -ne 0) { throw 'Could not stage prototype inputs.' }
+    $latest=File 'build/snapshots/latest.json'
+    $snapshot=File ('build/snapshots/'+('a'*64)+'.json')
+    $cargoTag="Signature: 8a477f597d28d172789f06886806bc55`n# This file is a cache directory tag created by cargo.`n"
+    $rustInfo='{"rustc_fingerprint":123456,"outputs":{},"successes":{}}'
+    $large='build/tauri-prototype'; $small='build/tauri-prototype-size'
+    $markers=@(foreach ($target in @($large,$small)) {
+      File ($target+'/CACHEDIR.TAG') $cargoTag
+      File ($target+'/.rustc_info.json') $rustInfo
+    })
+    $ordinary=File ($large+'/debug/.fingerprint/build-hash/output')
+    $executable=File ($small+'/release/deps/tablemax-tauri-prototype-hash.exe')
+    $cross=File ($large+'/aarch64-apple-darwin/debug/deps/libtest.rlib')
+    $lock=File ($small+'/release/.cargo-lock') ''
+    $neighbor=File ($large+'/personal.txt')
+    $sizeAliasPath=$small+'/release/tablemax-tauri-prototype.exe'
+    New-Item -ItemType HardLink -Path (Join-Path $workspace $sizeAliasPath) -Target (Join-Path $workspace $executable.path) | Out-Null
+    $alias=[PSCustomObject]@{path=$sizeAliasPath;bytes=$executable.bytes;lastWriteTimeUtcTicks=$executable.lastWriteTimeUtcTicks;sha256=$executable.sha256}
+    Plan 'cargo-targets' $large @($ordinary,$cross)
+    $plan.entries += [PSCustomObject]@{path=$small;reason='frozen rebuildable Cargo target';origin='generated-copy';files=@($executable,$alias,$lock)}
+    $plan.references=@($latest,$snapshot)+$markers+$inputs;Save-Plan
+    Invoke-ReviewedFilesRetirement
+    $refs=$plan.references
+    $plan.references=@($refs | Where-Object { $_.path -cne ($source+'Cargo.lock') });Save-Plan
+    Refused { Invoke-ReviewedFilesRetirement } 'Cargo requires frozen lock and tracked source'
+    $plan.references=@($refs | Where-Object { $_.path -cne ($large+'/CACHEDIR.TAG') });Save-Plan
+    Refused { Invoke-ReviewedFilesRetirement } 'Cargo target marker must be frozen'
+    $plan.references=$refs
+    $plan.entries[0].path=$large+'/debug';Save-Plan
+    Refused { Invoke-ReviewedFilesRetirement } 'Cargo rejects arbitrary subroot'
+    $plan.entries[0].path=$large;$plan.entries[0].files=@($neighbor);Save-Plan
+    Refused { Invoke-ReviewedFilesRetirement } 'unknown files at Cargo target root stay protected'
+    $plan.entries[0].files=@($ordinary,$cross);$plan.entries[1].files=@($executable,$lock);Save-Plan
+    Refused { Invoke-ReviewedFilesRetirement } 'unselected hardlink alias blocks target retirement'
+    $plan.entries[1].files=@($executable,$alias,$lock)
+    $outside=Join-Path $workspace 'tmp/external-cargo-alias.exe'
+    New-Item -ItemType Directory -Path (Split-Path $outside -Parent) -Force | Out-Null
+    New-Item -ItemType HardLink -Path $outside -Target (Join-Path $workspace $executable.path) | Out-Null
+    Save-Plan
+    Refused { Invoke-ReviewedFilesRetirement } 'hardlink outside the exact target roots stays protected'
+    [IO.File]::Delete($outside)
+    $script:Apply=$true
+    $handle=[IO.File]::Open((Join-Path $workspace $lock.path),[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read)
+    try { Refused { Invoke-ReviewedFilesRetirement } 'active Cargo lock prevents Apply' } finally { $handle.Dispose() }
+    Check (-not (Test-Path -LiteralPath (Journal))) 'active Cargo lock does not consume manifest'
+    Invoke-ReviewedFilesRetirement
+    foreach ($file in @($ordinary,$cross,$executable,$alias,$lock)) { Check (-not (Test-Path -LiteralPath (Join-Path $workspace $file.path))) 'selected Cargo ordinary file or complete hardlink group is retired' }
+    foreach ($file in $refs+@($neighbor)) { Check (Test-Path -LiteralPath (Join-Path $workspace $file.path)) 'unlisted Cargo members and frozen inputs remain' }
+  }
   Scenario 'solid-preserved-archive' {
     $old=File 'tmp/solid-original/record.txt' 'complete preserved original'
     $isolated=File 'tmp/solid-fixture/candidate/data/app/program.bin' 'isolated application program bytes'
@@ -336,6 +441,74 @@ try {
     Plan 'proof-protected' 'artifacts/maintenance' @($proof)
     $plan.protectedFiles=@($proof);Save-Plan
     Refused { Invoke-ReviewedFilesRetirement } 'retained proof protected'
+  }
+  Scenario 'nested-frozen-program' {
+    $app='tmp/retired-task-20261012/installation-package-A1b2C3/candidate/data/app'
+    $member='server/main.cjs'
+    $program=File ($app+'/'+$member) 'nested frozen compiled program'
+    $manifest=File ($app+'/.tablemax-release.json') (@{files=@(@{path=$member;bytes=$program.bytes;sha256=$program.sha256})} | ConvertTo-Json -Depth 5 -Compress)
+    $archiveRelative='artifacts/maintenance/nested-preserved.zip'
+    $archivePath=Join-Path $workspace $archiveRelative
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $zip=[IO.Compression.ZipFile]::Open($archivePath,[IO.Compression.ZipArchiveMode]::Create)
+    try { $zipMember=$zip.CreateEntry($program.path);$output=$zipMember.Open();$input=[IO.File]::OpenRead((Join-Path $workspace $program.path)); try { $input.CopyTo($output) } finally { $input.Dispose();$output.Dispose() } } finally { $zip.Dispose() }
+    $archiveReference=[PSCustomObject]@{path=$archiveRelative;sha256=(Get-FileHash -LiteralPath $archivePath).Hash.ToLowerInvariant()}
+    $program | Add-Member -NotePropertyName preservedArchive -NotePropertyValue ([PSCustomObject]@{path=$archiveRelative;sha256=$archiveReference.sha256;entryPath=$program.path})
+    $program | Add-Member -NotePropertyName frozenProgram -NotePropertyValue ([PSCustomObject]@{manifestPath=$manifest.path;manifestSha256=$manifest.sha256;memberPath=$member})
+    Plan 'nested-frozen-program' $app @($program)
+    $plan.references=@($manifest,$archiveReference);Save-Plan
+    Invoke-ReviewedFilesRetirement
+    $program.frozenProgram.memberPath='server/wrong.cjs';Save-Plan
+    Refused { Invoke-ReviewedFilesRetirement } 'nested frozen program still requires exact original manifest member'
+    $program.frozenProgram.memberPath=$member;$plan.references=@($archiveReference);Save-Plan
+    Refused { Invoke-ReviewedFilesRetirement } 'nested frozen program needs retained manifest reference'
+    $plan.references=@($manifest,$archiveReference);Save-Plan
+    $script:Apply=$true
+    Invoke-ReviewedFilesRetirement
+    Check ((Test-Path -LiteralPath (Join-Path $workspace $manifest.path)) -and -not (Test-Path -LiteralPath (Join-Path $workspace $program.path))) 'nested frozen program retired and original manifest preserved'
+  }
+  Scenario 'pokemon-generated-bundle' {
+    $first='tmp/pokemon-old-20261012/verify/original/bundle'
+    $second='tmp/pokemon-old-20261012/before/original/bundle'
+    $unlisted='tmp/pokemon-old-20261012/unknown/original/bundle'
+    $fixture=File 'tools/test/fixtures/pokemon-polish-layout.tsx' 'isolated verifier fixture'
+    $verifier=File 'tools/test/games/pokemon-encounters/pokemon-layout-debug.mjs' 'isolated fixture compiler'
+    $import='import '+((Join-Path $workspace $fixture.path) | ConvertTo-Json -Compress)+';'
+    $html='<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><div id="root"></div><script type="module" src="./entry.tsx"></script></html>'
+    $sourceRefs=@(foreach ($bundle in @($first,$second)) {
+      $original=$bundle.Substring(0,$bundle.Length-'/bundle'.Length)
+      File ($original+'/entry.tsx') $import
+      File ($original+'/index.html') $html
+    })
+    $allow=File 'artifacts/maintenance/bundle-roots.json' (ConvertTo-Json @($first,$second) -Compress)
+    $asset=File ($first+'/assets/source-Ab1cd234.webp') 'same formal asset bytes'
+    $formal=File 'assets/games/pokemon-encounters/source.webp' 'same formal asset bytes'
+    $index=File ($first+'/index.html') 'same generated Vite index'
+    $indexCopy=File ($second+'/index.html') 'same generated Vite index'
+    $adjacent=File ($first+'/assets/keep-original.txt') 'arbitrary adjacent data'
+    $unknown=File ($unlisted+'/assets/source-Ab1cd234.webp') 'same formal asset bytes'
+    $asset | Add-Member -NotePropertyName bundleDuplicate -NotePropertyValue $formal.path
+    $index | Add-Member -NotePropertyName bundleDuplicate -NotePropertyValue $indexCopy.path
+    $unknown | Add-Member -NotePropertyName bundleDuplicate -NotePropertyValue $formal.path
+    $adjacent | Add-Member -NotePropertyName bundleDuplicate -NotePropertyValue $formal.path
+    Plan 'pokemon-bundle' 'tmp/pokemon-old-20261012' @($asset,$index)
+    $plan | Add-Member -NotePropertyName pokemonBundleRoots -NotePropertyValue ([PSCustomObject]@{path=$allow.path;sha256=$allow.sha256})
+    $refs=@($allow,$formal,$fixture,$verifier,$indexCopy)+$sourceRefs
+    $plan.references=$refs;Save-Plan
+    Invoke-ReviewedFilesRetirement
+    $plan.references=@($refs | Where-Object { $_.path -cne $fixture.path });Save-Plan
+    Refused { Invoke-ReviewedFilesRetirement } 'Pokemon duplicate requires frozen verifier fixture input'
+    $plan.references=$refs;$plan.entries[0].files=@($unknown);Save-Plan
+    Refused { Invoke-ReviewedFilesRetirement } 'same-byte duplicate outside exact audit list remains protected'
+    $plan.entries[0].files=@($adjacent);Save-Plan
+    Refused { Invoke-ReviewedFilesRetirement } 'arbitrary adjacent names remain protected'
+    $plan.entries[0].files=@($asset,$index);$asset.bundleDuplicate=$indexCopy.path;Save-Plan
+    Refused { Invoke-ReviewedFilesRetirement } 'different retained member or bytes cannot authorize retirement'
+    $asset.bundleDuplicate=$formal.path;Save-Plan
+    $script:Apply=$true
+    Invoke-ReviewedFilesRetirement
+    Check (-not (Test-Path -LiteralPath (Join-Path $workspace $index.path)) -and -not (Test-Path -LiteralPath (Join-Path $workspace $asset.path))) 'eligible same-byte original bundle duplicates retired'
+    foreach ($keep in $refs+@($adjacent,$unknown)) { Check (Test-Path -LiteralPath (Join-Path $workspace $keep.path)) 'all formal inputs, retained copies and other original members survive' }
   }
   Scenario 'change-and-age' {
     $file=File 'tmp/change/file.txt' 'firstxx'
@@ -495,6 +668,30 @@ try {
     Check ($record.result -eq 'failed' -and $record.deletedFiles -eq 1 -and (Test-Path -LiteralPath (Join-Path $workspace $second.path))) 'partial deletion records exact result and preserves remaining file'
     Refused { Invoke-ReviewedFilesRetirement } 'partial failure consumes ID permanently'
   }
+  Scenario 'batch-link-mutation' {
+    $selected=@(Make-BatchFiles 'tmp/batch-guard' 1001)
+    $target=File 'tmp/batch-link-target/keep.txt'
+    $alternate=File 'tmp/batch-alternate-target/keep.txt'
+    $linkPath=Join-Path $workspace 'tmp/batch-link'
+    New-Item -ItemType Junction -Path $linkPath -Target (Join-Path $workspace 'tmp/batch-link-target') | Out-Null
+    $script:junctions += $linkPath
+    Plan 'batch-link-mutation' 'tmp/batch-guard' $selected
+    $plan.links=@([PSCustomObject]@{path='tmp/batch-link';target=(Join-Path $workspace 'tmp/batch-link-target')})
+    Save-Plan
+    Invoke-ReviewedFilesRetirement
+    $script:Apply=$true
+    $script:idleCalls=0
+    $script:idleHook={
+      if ($script:idleCalls -eq 5) {
+        [IO.Directory]::Delete($linkPath)
+        New-Item -ItemType Junction -Path $linkPath -Target (Join-Path $workspace 'tmp/batch-alternate-target') | Out-Null
+      }
+    }
+    try { Refused { Invoke-ReviewedFilesRetirement } 'mutated inbound link blocks the next batch' } finally { $script:idleHook=$null }
+    $record=Get-Content -LiteralPath (Journal) -Raw | ConvertFrom-Json
+    Check ($record.result -eq 'failed' -and $record.deletedFiles -eq 1000 -and (Test-Path -LiteralPath (Join-Path $workspace $selected[-1].path))) '1000-file boundary keeps exact partial count and surviving file'
+    Check ((Test-Path -LiteralPath (Join-Path $workspace $target.path)) -and (Test-Path -LiteralPath (Join-Path $workspace $alternate.path))) 'both recorded and replacement link targets stay intact'
+  }
   Scenario 'journal-save-failure' {
     $file=File 'tmp/save-failure/file.txt'
     Plan 'journal-save-failure' 'tmp/save-failure' @($file)
@@ -623,9 +820,33 @@ try {
     & $wrapper -ReviewedFilesManifest $ReviewedFilesManifest -ReviewedFilesManifestSha256 $ReviewedFilesManifestSha256 -Apply
     Check (-not (Test-Path -LiteralPath (Join-Path $workspace $candidate.path))) 'real wrapper performs exact deletion with current full EXE proof'
   }
+  if ($BenchmarkFiles -gt 0) {
+    Scenario 'batch-benchmark' {
+      $selected=@(Make-BatchFiles 'tmp/batch-benchmark' $BenchmarkFiles)
+      $ref=File 'artifacts/maintenance/batch-benchmark-reference.txt'
+      Plan 'batch-benchmark' 'tmp/batch-benchmark' $selected
+      $plan.references=@($ref);Save-Plan
+      $manifestBytes=(Get-Item -LiteralPath $ReviewedFilesManifest).Length
+      $timer=[Diagnostics.Stopwatch]::StartNew()
+      Invoke-ReviewedFilesRetirement
+      $previewSeconds=$timer.Elapsed.TotalSeconds
+      $script:Apply=$true
+      $timer.Restart()
+      Invoke-ReviewedFilesRetirement
+      $applySeconds=$timer.Elapsed.TotalSeconds
+      $process=[Diagnostics.Process]::GetCurrentProcess()
+      $record=Get-Content -LiteralPath (Journal) -Raw | ConvertFrom-Json
+      Check ($record.result -eq 'passed' -and $record.deletedFiles -eq $BenchmarkFiles) 'benchmark deletes all exact synthetic candidates'
+      Write-Host ('BENCHMARK files={0} manifestBytes={1} previewSeconds={2:F3} applySeconds={3:F3} peakWorkingSet={4}' -f $BenchmarkFiles,$manifestBytes,$previewSeconds,$applySeconds,$process.PeakWorkingSet64)
+    }
+  }
   Write-Host ('Reviewed generated files: ' + $passed.Count + ' scenarios, ' + $checks + ' checks passed: ' + ($passed -join ', '))
 }
 finally {
+  Assert-FixtureParentChain $fixtureBase $root
+  $fixtureAttributes=Get-ExistingAttributes $fixture
+  if ($null -ne $fixtureAttributes -and (($fixtureAttributes -band [IO.FileAttributes]::ReparsePoint) -or -not ($fixtureAttributes -band [IO.FileAttributes]::Directory))) { throw 'Fixture root changed to a linked or non-directory path; teardown stopped.' }
+  if (-not $fixture.StartsWith($fixtureBase+'\reviewed-files-test-',[StringComparison]::OrdinalIgnoreCase)) { throw 'Fixture cleanup escapes its exact test location.' }
   foreach ($link in $junctions) { if (Test-Path -LiteralPath $link) { [IO.Directory]::Delete($link) } }
-  if ($fixture.StartsWith($root+'\tmp\reviewed-files-test-',[StringComparison]::OrdinalIgnoreCase) -and (Test-Path -LiteralPath $fixture)) { Remove-Item -LiteralPath $fixture -Recurse -Force }
+  if ($null -ne $fixtureAttributes) { Remove-Item -LiteralPath $fixture -Recurse -Force }
 }

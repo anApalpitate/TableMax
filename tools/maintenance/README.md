@@ -6,6 +6,8 @@
 
 ## 人工深度瘦身
 
+先用[瘦身技能的只读盘点](../../.agents/skills/tablemax-workspace-slimming/SKILL.md#内置只读盘点)测量全库，按用户指定的字节上限计算缺口。需要预估净收益时，用 `-Manifest` 读取逐文件清单，用 `-AdditionalBytes` 计入尚未写入的归档和审计文件。估算不能代替下方预览。
+
 精确生成根也可为单个普通文件；仍逐文件执行全部保护。目录不能冒充文件，未列兄弟成员不受影响。
 
 `scripts/Clean-Intermediates.ps1 -ReviewedFilesManifest <maintenance内清单>` 是人工审计后的单次入口，不参与自动维护。预览打印清单SHA，Apply必须另传 `-ReviewedFilesManifestSha256 <相同SHA>`；只删除清单列出的普通生成文件，空目录仅在无未列成员时移除。跨临时、旧载荷、隔离运行和历史图的清单统一绑定当前交付、保护前缀／文件、来源引用和入链目标，每文件核验SHA、字节、修改时间、路径、祖先链接和嵌套仓库，并保留进程、30分钟与互斥门禁。
@@ -20,7 +22,11 @@
 
 大批相同程序副本或历史载荷可选择完整字节保全的 solid 归档：`preservedArchive` 增加 `format: "ustar-xz-v1"`、永久maintenance内的 `.tar.xz` 路径、归档SHA及Windows 系统目录中 `tar.exe` 的 `tarSha256`；`entryPath`仍须为精确原路径。固定Node22.14.0调用[只读验证器](verify-preserved-tar.mjs)，流式核对每个普通成员的原路径、字节与SHA，拒绝链接、重复／越界／Windows别名、损坏数据或解码警告；不向磁盘提取或执行归档成员。归档、工具及全部引用保持SHA绑定，适用来源只限已审生成副本或隔离测试。未知格式、缓存退役以及原资料、正式存档、当前交付与活动消费者保护不变。
 
-生产编译副本 `tmp/installation-package-<六位字母数字>/candidate/data/app/` 按 `generated-copy` 记录；仅已完整归档的静态程序成员允许附 `frozenProgram`（原位 `.tablemax-release.json` 的 `manifestPath`／`manifestSha256`、精确 `memberPath`）。manifest 必须列入 `references` 并原位保留，其唯一成员的路径、字节及 SHA 必须匹配。缺 manifest 时只允许 `node.exe` 附 `canonicalProgram`，绑定固定 `.cache/node/22.14.0/runtime/node.exe` 的路径与 SHA，并核对实际字节；固定源也必须列入 `references`。该窄入口仍拒绝嵌套 data、秘密、资料和数据库，继续执行 current、保护范围及其他全部门禁。
+Tauri 原型只接受 `build/tauri-prototype` 与 `build/tauri-prototype-size` 两个精确生成根。用 `generated-copy` 逐项列出已审 Cargo 编译产物，在 `references` 绑定各自的 `CACHEDIR.TAG`、`.rustc_info.json` 和原型源码。所有硬链接别名都必须在清单中，且文件身份和指纹一致。检测到相关编译进程、原型进程或占用的 Cargo 锁时停止。
+
+宝可梦布局测试生成的 `original/bundle` 仅可处理有同字节保留件的输出。用 `pokemonBundleRoots` 绑定已审根清单的路径与 SHA，逐项用 `bundleDuplicate` 指定正式资源或另一轮同名成员。在 `references` 绑定清单、验证器、夹具、生成入口与保留件，核实生成入口实际导入的夹具。其他原件目录继续保护。
+
+生产编译副本 `tmp/installation-package-<六位字母数字>/candidate/data/app/` 及 `tmp/<任务目录>/installation-package-<六位字母数字>/candidate/data/app/` 按 `generated-copy` 记录。仅已完整归档的静态程序成员允许附 `frozenProgram`（原位 `.tablemax-release.json` 的 `manifestPath`／`manifestSha256`、精确 `memberPath`）。manifest 必须列入 `references` 并原位保留，其唯一成员的路径、字节及 SHA 必须匹配。缺 manifest 时只允许 `node.exe` 附 `canonicalProgram`，绑定固定 `.cache/node/22.14.0/runtime/node.exe` 的路径与 SHA，并核对实际字节；固定源也必须列入 `references`。该窄入口仍拒绝嵌套 data、秘密、资料和数据库，继续执行 current、保护范围及其他全部门禁。
 
 保全前核对成员的额外数据流及原路径安全验收关系；本格式只保存普通数据流，不替代ACL、ADS或安装器原路径证明。当前验收、原安装器及其身份敏感状态仍须原位保留。历史查证或隔离任务接续前，按映射精确恢复所需成员到原路径，禁止覆盖现存文件，核对原字节与SHA后再使用；不能将归档状态算作验收通过。容量净收益必须扣除归档及清单的实际逻辑字节。
 
