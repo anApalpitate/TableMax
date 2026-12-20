@@ -1,5 +1,27 @@
 # 项目瘦身与最近结果
 
+## 兼容基线切换与第二轮瘦身（2026-12-20）
+
+本轮 `baseline-sol-20261220` 独立执行。[起点](../../artifacts/maintenance/baseline-sol-20261220/inventory/start.json)为 18,864,795,996 字节。[集成测试期间的执行前盘点](../../artifacts/maintenance/baseline-sol-20261220/inventory/pre-apply.json)为 21,779,945,095 字节，包含本轮新建的临时构建、隔离测试、报告及归档。[清后实测](../../artifacts/maintenance/baseline-sol-20261220/inventory/post-apply.json)为 **17,458,362,958 字节**，相对任务起点净减 1,406,433,038 字节，距本轮 20 GB 上限 2,541,637,042 字节。按普通路径逻辑长度计量，含根 Git 和两个嵌套仓库，跳过 1,791 个重解析点。硬链接可能共用磁盘空间，未测物理空闲量变化。
+
+[清单](../../artifacts/maintenance/baseline-sol-20261220/execute/reviewed-files-plan.json)和[执行台账](../../artifacts/maintenance/reviewed-retirements/baseline-sol-20261220-exact-once.json)记载 34,374 个文件，毛减 4,364,438,687 字节。只读预算将全部交付目录保守归为保护项，其中的 622 个文件额外经过逐项审查，包括有原件的展开副本、同 SHA 的临时归档，以及可按原路径完整取回的非当前历史内部输入。保留现行和各历史指针、外发字节、原清单、旧局依赖、用户原档及唯一签名材料。没有将取消兼容等同于清理许可。
+
+| 退役范围                      |  毛减（字节） | 保护与核验                                                                                                          |
+| ----------------------------- | ------------: | ------------------------------------------------------------------------------------------------------------------- |
+| 重复的 Apple Silicon 运行文件 |   660,978,015 | 两份完整运行目录保留，90 个 Node 与签名归档副本按原运行清单和同路径哈希复核                                         |
+| 三个旧安装暂存                |   334,092,351 | 324 个静态成员以原路径和完整内容保留在 52,146,028 字节的归档中                                                      |
+| 历史程序展开与内部资源副本    |   633,233,978 | 实际载荷或独立原件逐项复算。排除上轮恢复仍需的 8 份同内容归档                                                       |
+| 内部载荷和历史机器记录        |   668,575,413 | 10 份非当前 1.0.8 内部 ZIP、153 份历史快照与 5 份过期机器清单无损保留在 72,361,412 字节的归档中                     |
+| 旧测试证据                    |    84,336,732 | 175 份图片保有同字节对应项。同一冻结源码下被覆盖的 1 个隔离数据库保留场景与结果，两个不同输入组各保留一份完整数据库 |
+| 旧任务临时文件与源码          |   328,553,592 | 核验原试验来源和生成器。18,427 个隔离源码副本与固定提交的 284 个 Git 对象匹配                                       |
+| 过期构建缓存及本轮中间副本    | 1,654,668,606 | 已结束的隔离桌面、超限实验、构建缓存和测试副本按实际生成记录核对，现用工具链、修复输入和近期文件保留                |
+
+[复验结果](../../artifacts/maintenance/baseline-sol-20261220/verification-after.json)核对选中路径、保留件、链接和逐流恢复。[历史程序恢复映射](../../artifacts/maintenance/baseline-sol-20261220/inventory/payload-recovery.json)按实际清单选择，`internal-games-YxznZ3` 保留在原位。历史复查按[机器记录](../../artifacts/maintenance/baseline-sol-20261220/inventory/machine-fragment.json)或[安装暂存](../../artifacts/maintenance/baseline-sol-20261220/execute/old-staging-fragment.json)中 `preservedArchive` 指向的 USTAR-XZ 归档和原路径单独取回缺失成员。先核对归档及工具 SHA，再核对成员字节、路径和 SHA。禁止覆盖现存成员。恢复普通数据流不替代安装器的原路径和安全标记验收。
+
+**剩余空间。** `artifacts` 7.75 GB，含现用交付、验收及恢复材料。历史与当前内部载荷目录合计从 2,067,666,252 降到 925,812,858 字节，独立的签名仓库 216,752,554 字节保持不变。`tmp` 4.56 GB，含本轮约 916 MB 隔离测试输入，以及现用验收夹具、图册入链和用途未确认的旧资料。`.cache` 3.90 GB，主要是原型工具链和受保护依赖。`build` 504 MB。未达到项目历史 6 GB 目标。按本次冻结清单执行一次，近期或仍在使用的输入未追加清理。收尾清单及文档的增量在[最终测量](../../artifacts/maintenance/baseline-sol-20261220/inventory/final.json)另计。
+
+[源码切换验收](acceptance.md#源码兼容基线切换2026-12-20) · [任务归档](../archive/compatibility-baseline-20261220.md) · [PNG 保留件](../../artifacts/maintenance/baseline-sol-20261220/proof-review/png-evidence.json) · [隔离数据库审查](../../artifacts/maintenance/baseline-sol-20261220/proof-review/db-evidence.json) · [按来源分组](../../artifacts/maintenance/baseline-sol-20261220/execute/plan-summary.json)
+
 ## 工作区深度瘦身与兼容依赖复审（2026-12-20）
 
 按本轮指定的十进制上限，[首次盘点](../../artifacts/maintenance/slim-sol-20261220/execute/inventory.json)为 39,272,558,397 字节，[执行后复测](../../artifacts/maintenance/slim-sol-20261220/inventory/post-apply.json)为 **18,864,454,442 字节**，净减 20,408,103,955 字节（51.97%）。距 20,000,000,000 字节上限还有 1,135,545,558 字节，未达到争取的 15–17 GB。含根 Git 和两个嵌套仓库，按每条普通路径的逻辑长度加总，跳过 1,791 个重解析点。硬链接可对应同一物理数据，磁盘空闲量不能用此差额代替。两次采样之间含审计清单、归档和并行改动，复测后写入的收尾报告另计。
@@ -17,7 +39,7 @@
 
 [删除与保护复验](../../artifacts/maintenance/slim-sol-20261220/execute/post-verify.json)确认清单剩余为零，2,540 个去重保留件的 SHA 全部一致。[独立核验](../../artifacts/maintenance/slim-sol-20261220/check-after.json)复查 1,053 个绑定引用、全部链接和 Git 对象。[正式交付与图册](../../artifacts/maintenance/slim-sol-20261220/after.json)核对 1.0.9.3 当前指针、原安装器、内部载荷、既有安装证明、桌面单页及 138 张原图。[载荷与源码摘要](../../artifacts/maintenance/slim-sol-20261220/payloads-after.json)和[审阅依赖](../../artifacts/maintenance/slim-sol-20261220/reviews-after.json)与清理前一致。本轮未重新构建、安装、运行游戏或公开发布。
 
-**兼容基线。** [专项预算](../../artifacts/maintenance/slim-sol-20261220/compatibility-budget.json)与本次清单重叠 0 字节。`artifacts/package-payloads` 中当前组装占 285,502,902 字节，当前内部构建占 26,266,858 字节。其余 1,755,896,492 字节为复审上限，含指针 46,967 字节。约 708 MB 与现行内容同 SHA，尚需排除发行原件、比较输入、验收及恢复职责。`artifacts/game-packages` 的 216,752,554 字节单独核实签名来源和读者。当前 17 份随包归档全部在用。仅因取消基线前兼容而确认可追加清理的字节为 **0**。按[兼容基线切换计划](../tasks/compatibility-baseline.md)接续安全拒绝、独立新局、接口迁移和回归。规范已更新，现行程序行为未改动。
+**兼容基线。** [专项预算](../../artifacts/maintenance/slim-sol-20261220/compatibility-budget.json)与本次清单重叠 0 字节。`artifacts/package-payloads` 中当前组装占 285,502,902 字节，当前内部构建占 26,266,858 字节。其余 1,755,896,492 字节为复审上限，含指针 46,967 字节。约 708 MB 与现行内容同 SHA，尚需排除发行原件、比较输入、验收及恢复职责。`artifacts/game-packages` 的 216,752,554 字节单独核实签名来源和读者。当前 17 份随包归档全部在用。仅因取消基线前兼容而确认可追加清理的字节为 **0**。按[兼容基线切换计划](../archive/compatibility-baseline-20261220.md)接续安全拒绝、独立新局、接口迁移和回归。规范已更新，现行程序行为未改动。
 
 ## 全游戏品质专项工作区复核（2026-12-20）
 
