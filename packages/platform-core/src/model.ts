@@ -4,7 +4,7 @@ import type { AvatarId, CommandReply, PlayMode } from '@tablemax/protocol';
 export interface Seat {
   id: string;
   name: string;
-  // Legacy format-1 saves omit this; validation fills and persists it once.
+  // All current persisted seats include an explicit avatar.
   avatarId?: AvatarId;
   controller: 'human' | 'bot';
   ready: boolean;

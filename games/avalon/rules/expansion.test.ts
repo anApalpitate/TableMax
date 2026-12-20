@@ -13,7 +13,7 @@ it('2012同版5–10人的角色、任务与公开投影保持一致', () => {
     [3, 4, 4, 5, 5],
     [3, 4, 4, 5, 5],
   ];
-  for (const variant of ['classic', 'court'] as const)
+  for (const variant of ['configured'] as const)
     for (const count of [10, 9, 8, 7, 6, 5]) {
       const s = fixture(variant, count);
       expect(s.seats).toHaveLength(count);
@@ -34,7 +34,7 @@ it('2012同版5–10人的角色、任务与公开投影保持一致', () => {
 
 it('7–10人第四任务的一张失败仍成功、两张失败才失败，篡改结果拒绝恢复', () => {
   for (const count of [7, 8, 9, 10])
-    for (const variant of ['classic', 'court'] as const)
+    for (const variant of ['configured'] as const)
       for (const fails of [0, 1, 2]) {
         let s = reveal(fixture(variant, count));
         const evil = s.seats.filter((id) => alignment(s.roles[id]!) === 'evil');

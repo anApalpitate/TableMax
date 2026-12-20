@@ -94,6 +94,7 @@ var
   MigrationBrowse: TNewButton;
   InstallProgress: TOutputProgressWizardPage;
   InstallProgressActive: Boolean;
+  CompatibilityReason: String;
 
 #include "uninstall-helper.iss"
 
@@ -212,7 +213,7 @@ begin
   MigrationCheck.Caption := '是否进行版本迁移';
   MigrationCheck.Checked := False;
   WizardForm.TasksList.Height := MigrationCheck.Top - WizardForm.TasksList.Top - ScaleY(10);
-  MigrationPage := CreateCustomPage(wpSelectTasks, '继续使用旧版本数据', '选择原 TableMax 配置目录。原目录保留；取消迁移请返回上一页取消勾选。');
+  MigrationPage := CreateCustomPage(wpSelectTasks, '继续使用原版本数据', '仅接受匹配的存档版本。原目录保留；不兼容时可退出并使用原完整 EXE，或确认后开启独立新局。');
   MigrationEdit := TNewEdit.Create(WizardForm);
   MigrationEdit.Parent := MigrationPage.Surface;
   MigrationEdit.Top := ScaleY(32);
@@ -249,6 +250,8 @@ begin
   { Preserve every diagnostic line. Progress never grants installation success. }
   Log(S);
   if Error then begin
+    if Pos('TABLEMAX-DATA-COMPATIBILITY|', S) = 1 then
+      CompatibilityReason := Copy(S, Length('TABLEMAX-DATA-COMPATIBILITY|') + 1, Length(S));
     ShowInstallProgress('正在安装 TableMax', '正在等待安装程序完成检查。', 0, 0);
     Exit;
   end;
@@ -295,7 +298,7 @@ end;
 
 procedure CommitCandidate;
 var
-  Arguments, Target, Migration: String;
+  Arguments, Target, Migration, Independent: String;
 begin
   begin
     Arguments := '--commit --progress --root=' + Quoted(ExpandConstant('{app}')) + ' --candidate=' + Quoted(ExpandConstant('{tmp}\candidate')) + ' --manifest=' + Quoted(ExpandConstant('{tmp}\candidate\installation-manifest.json')) + ' --installer-source=' + Quoted(ExpandConstant('{srcexe}'));
@@ -303,8 +306,17 @@ begin
     if Target <> '' then Arguments := Arguments + ' --target=' + Quoted(Target);
     Migration := SelectedMigrationRoot;
     if Migration <> '' then Arguments := Arguments + ' --migration-root=' + Quoted(Migration);
+    Independent := ExpandConstant('{param:TABLEMAXINDEPENDENT|}');
+    if (Independent <> '') and ((not WizardSilent) or (Independent <> '1')) then RaiseException('独立新局需在安装界面确认，或由静默安装明确指定独立数据。');
+    if Independent = '1' then Arguments := Arguments + ' --independent-data';
     ShowInstallProgress('正在准备安装', '正在检查是否可以继续安装。', 0, 0);
+    CompatibilityReason := '';
     if not ExecAndLogOutput(ExpandConstant('{tmp}\candidate\UpdateHelper.exe'), Arguments, ExpandConstant('{tmp}'), SW_HIDE, ewWaitUntilTerminated, ResultCode, @CoordinatorOutput) then RaiseException('无法启动安装协调程序，原数据已保留。');
+    if ResultCode = 41 then begin
+      if WizardSilent then RaiseException(CompatibilityReason + ' 原数据已保留。请使用匹配的原完整 EXE，或运行完整安装包并确认独立新局。');
+      if MsgBox(CompatibilityReason + #13#10 + '原数据、身份、设置和原配置指针均将保留。选择“否”退出安装并使用原完整 EXE 继续。' + #13#10 + #13#10 + '是否确认安装并在新的独立数据目录开启牌桌？', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) <> IDYES then RaiseException('已退出安装；原程序和数据已保留。');
+      if not ExecAndLogOutput(ExpandConstant('{tmp}\candidate\UpdateHelper.exe'), Arguments + ' --independent-data', ExpandConstant('{tmp}'), SW_HIDE, ewWaitUntilTerminated, ResultCode, @CoordinatorOutput) then RaiseException('无法启动安装协调程序，原数据已保留。');
+    end;
     Log('TableMax coordinator finished with exit code: ' + IntToStr(ResultCode));
     if ResultCode <> 0 then RaiseException('安装未确认完成（' + IntToStr(ResultCode) + '）。原数据与恢复记录已保留，请检查 TableMax 目录。');
     Confirmed := True;

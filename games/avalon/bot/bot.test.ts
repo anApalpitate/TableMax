@@ -22,7 +22,7 @@ import { pressureNomination } from './test-fixtures';
 import { influentialOpponent } from './mischief';
 describe('阿瓦隆独立三档策略', () => {
   it('每档每variant完成固定种子整局，覆盖所有决策并严格合法', async () => {
-    for (const variant of ['classic', 'court'] as const)
+    for (const variant of ['configured'] as const)
       for (const difficulty of ['default', 'doubao', 'juewu'] as const)
         for (const seed of [7, 37, 83]) {
           const rules = rulesByVariant[variant],
@@ -128,9 +128,9 @@ describe('阿瓦隆独立三档策略', () => {
         controller.signal,
       ),
     ).toThrow();
-    expect(() => botsByVariant.classic.validateMemory({})).toThrow();
+    expect(() => botsByVariant.configured.validateMemory({})).toThrow();
     await expect(
-      botsByVariant.classic.decide({
+      botsByVariant.configured.decide({
         view,
         actions: legalActions(s, evil[1]!),
         decision: { id: 'wrong', seatId: evil[0]! },
@@ -261,15 +261,11 @@ describe('Avalon configured Mischief', () => {
     ).toEqual(choice);
   });
 
-  it('only exposes Mischief on the current configured rules and leaves old strategies intact', () => {
+  it('exports only the configured strategy with the current styles', () => {
+    expect(Object.keys(botsByVariant)).toEqual(['configured']);
     expect(botsByVariant.configured).toMatchObject({
       version: '1.2.0',
       difficulties: ['default', 'doubao', 'juewu', 'mischief'],
     });
-    for (const old of [botsByVariant.classic, botsByVariant.court])
-      expect(old).toMatchObject({
-        version: '1.0.0',
-        difficulties: ['default', 'doubao', 'juewu'],
-      });
   });
 });

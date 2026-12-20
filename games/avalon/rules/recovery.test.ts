@@ -12,7 +12,7 @@ import {
 } from './test-fixtures';
 describe('阿瓦隆持久化状态与回退边界', () => {
   it('reveal/vote/quest的部分提交JSON往返恢复保留选择和其余稳定决策', () => {
-    let s = fixture('court', 6);
+    let s = fixture('configured', 6);
     s = apply(s, { type: 'acknowledge' }, 'a');
     const stages = [s];
     s = reveal(s);
@@ -29,7 +29,7 @@ describe('阿瓦隆持久化状态与回退边界', () => {
       const restored = validateState(
         JSON.parse(JSON.stringify(before)),
         before.seats,
-        'court',
+        'configured',
       );
       expect(restored).toEqual(before);
       expect(decisions(restored)).toEqual(decisions(before));
@@ -40,7 +40,7 @@ describe('阿瓦隆持久化状态与回退边界', () => {
   it('同一before与同意图重演相同；不修改checkpoint输入；失败意图无副作用', () => {
     const before = reveal(fixture());
     const copy = structuredClone(before),
-      rules = rulesByVariant.classic;
+      rules = rulesByVariant.configured;
     const action = {
       type: 'propose-team',
       team: before.seats.slice(0, 2),
@@ -89,7 +89,7 @@ describe('阿瓦隆持久化状态与回退边界', () => {
         input.history[0]!.votes.c = 'reject';
       },
       (input) => {
-        input.quests[0]!.failCount = 2;
+        input.quests[0]!.failCount = input.quests[0]!.team.length + 1;
       },
       (input) => {
         input.quests[0]!.succeeded = true;

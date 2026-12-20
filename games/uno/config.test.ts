@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { legacyUnoSetup, unoSetupDefaults, validateUnoSetup } from './config';
+import { unoSetupDefaults, validateUnoSetup } from './config';
 import {
   initialize,
   legalActions,
@@ -61,31 +61,32 @@ describe('UNO persisted setup and pure catch timing', () => {
   ])('rejects malformed, unbounded or unapproved setup: %j', (value) => {
     expect(() => validateUnoSetup(value)).toThrow();
   });
-  it('restores old bytes and old 0ms behavior without adding settings during projection or actions', () => {
-    const old = fixture({
+  it('rejects saved state without explicit settings and preserves supported zero-delay configuration', () => {
+    const current = fixture({
       a: ['red-7-a', 'blue-5-a'],
       b: ['blue-1-a'],
       c: ['green-1-a'],
     });
-    const bytes = JSON.stringify(old);
-    const restored = validateState(JSON.parse(bytes), old.seats);
+    const missing = structuredClone(current) as Partial<State>;
+    delete missing.setup;
+    expect(() => validateState(missing, current.seats)).toThrow();
+    const bytes = JSON.stringify(current);
+    const restored = validateState(JSON.parse(bytes), current.seats);
     expect(JSON.stringify(restored)).toBe(bytes);
-    expect(rules.setup!.fromState!(restored)).toEqual(legacyUnoSetup);
-    expect(Object.hasOwn(project(restored, { role: 'public' }), 'setup')).toBe(
-      false,
-    );
+    expect(rules.setup!.fromState!(restored)).toEqual(current.setup);
+    expect(project(restored, { role: 'public' }).setup).toEqual(current.setup);
     const next = rules.apply(
       restored,
       { type: 'play', cardId: 'red-7-a' },
       'a',
-      context(1, old.seats),
+      context(1, current.seats),
     ).state as State;
-    expect(Object.hasOwn(next, 'setup')).toBe(false);
+    expect(next.setup).toEqual(current.setup);
     expect(
       rules.actionTiming!(next, { type: 'catch-uno', target: 'a' }, 'b')
         ?.delayMs,
     ).toBe(0);
-    expect(JSON.stringify(old)).toBe(bytes);
+    expect(JSON.stringify(current)).toBe(bytes);
   });
   it('only describes a legal catch window, leaves declaration immediate and binds the saved serial', () => {
     const base = fixture({

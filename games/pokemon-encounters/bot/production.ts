@@ -1,6 +1,7 @@
 import type { BotDifficulty, BotStrategy } from '@tablemax/game-sdk';
 import type { PokemonView } from '../rules/project';
-import { bot as previous, botsByVariant as historical } from './index';
+import { bot as previous, botsByVariant as strategies } from './index';
+import type { View as ExpansionView } from '../expansion/project';
 
 const levels: readonly BotDifficulty[] = ['default', 'juewu'];
 
@@ -28,4 +29,22 @@ export const bot: BotStrategy = {
   },
 };
 
-export const botsByVariant = { ...historical, original: bot };
+function verifyExpansionView(view: unknown) {
+  if ((view as ExpansionView)?.rulesProfile !== 'events-research-v3')
+    throw new Error('扩展玩法策略数据不受此构建支持。');
+}
+
+export const botsByVariant = {
+  original: bot,
+  expansion: {
+    ...strategies.expansion,
+    observe(input) {
+      verifyExpansionView(input.view);
+      return strategies.expansion.observe!(input);
+    },
+    decide(input) {
+      verifyExpansionView(input.view);
+      return strategies.expansion.decide(input);
+    },
+  } satisfies BotStrategy,
+};

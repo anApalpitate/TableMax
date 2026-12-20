@@ -8,8 +8,9 @@ import { openFoundationDatabase } from './database';
 
 const runtime = resolve('.cache/node/22.14.0/runtime/node.exe');
 function fixture() {
-  mkdirSync('tmp', { recursive: true });
-  return mkdtempSync(resolve('tmp/foundation-lease-'));
+  const root = resolve(process.env.TABLEMAX_TEST_TMP_ROOT ?? 'tmp');
+  mkdirSync(root, { recursive: true });
+  return mkdtempSync(join(root, 'foundation-lease-'));
 }
 function client(path: string, writable: boolean) {
   const source = `const {DatabaseSync}=require('node:sqlite'); let db; try { db=new DatabaseSync(process.argv[1],{readOnly:process.argv[2]!=='write'}); db.prepare("SELECT value FROM foundation WHERE key='starts'").get(); if(process.argv[2]==='write'){db.exec("BEGIN IMMEDIATE; UPDATE foundation SET value=999 WHERE key='starts'; ROLLBACK");} console.log(JSON.stringify({blocked:false})); } catch(e) {console.log(JSON.stringify({blocked:[5,6].includes(e.errcode&255),code:e.errcode}));} finally {db?.close();}`;

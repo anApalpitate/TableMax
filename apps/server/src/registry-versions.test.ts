@@ -109,26 +109,32 @@ function fixture(active: 'current' | 'mismatch' = 'current') {
   return { old, current, mismatch, registry: createGameRegistry(false, store) };
 }
 
-it('uses current browsing limits while explicit historical refs load their own player limits', async () => {
+it('requires the exact current release and rejects retired or unpinned saves', async () => {
   const { registry, old, current } = fixture();
-  const { gameVersion, rulesVersion, stateVersion } = old.module.compatibility;
   expect(registry.catalog().find((game) => game.id === 'avalon')?.max).toBe(10);
-  const restored = await registry.loadSaved({
-    manifest: { id: old.gameId, gameVersion, rulesVersion, stateVersion },
+  const oldSave = {
+    manifest: { id: old.gameId, ...old.module.compatibility },
     variantId: 'classic',
     releaseRef: old.releaseId,
-  } as unknown as Save);
-  expect(restored.rules.manifest.players.max).toBe(6);
-  expect(restored.restoreOnly).toBe(true);
+  } as unknown as Save;
+  await expect(registry.loadSaved(oldSave)).rejects.toThrow(
+    'incompatible-game-release',
+  );
   await expect(
     registry.load('avalon', 'classic', old.releaseId),
   ).rejects.toThrow('unknown-game-variant');
-  expect(
-    (await registry.load('avalon', 'configured', current.releaseId)).rules
-      .manifest.players.max,
-  ).toBe(10);
+  const save = {
+    manifest: { id: current.gameId, ...current.module.compatibility },
+    variantId: 'configured',
+    releaseRef: current.releaseId,
+  } as unknown as Save;
+  expect((await registry.loadSaved(save)).rules.manifest.players.max).toBe(10);
+  const unpinned = { ...save };
+  delete unpinned.releaseRef;
+  await expect(registry.loadSaved(unpinned)).rejects.toThrow(
+    'missing-game-release',
+  );
 });
-
 it('rejects compiled limits that disagree with their pinned descriptor', async () => {
   const { registry, mismatch } = fixture('mismatch');
   await expect(

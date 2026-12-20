@@ -69,29 +69,30 @@ it('rejects an incorrect proof, tampered ciphertext and a stripped version', () 
   expect(() => openCredential(sealed.slice(2), requestKey)).toThrow();
 });
 
-it('reads an existing unversioned receipt even when its nonce begins with 02', () => {
+it('rejects an unversioned receipt even when its nonce begins with 02', () => {
   const legacy = legacySeal(credential, requestKey);
   expect(legacy).toHaveLength(120);
   expect(legacy.startsWith('02')).toBe(true);
-  expect(isSealedCredential(legacy)).toBe(true);
-  expect(openCredential(legacy, requestKey)).toBe(credential);
+  expect(isSealedCredential(legacy)).toBe(false);
+  expect(() => openCredential(legacy, requestKey)).toThrow(
+    'invalid-sealed-credential',
+  );
 });
 
-it('restores an old saved admission receipt without changing the existing seat', async () => {
+it('rejects an old unversioned admission receipt without changing the existing seat', async () => {
   const repository = new Repository();
   const room = new RoomCoordinator(rules, bot, repository);
   const joined = await room.join('兼容朋友', requestKey);
-  const originalSeat = room.view(joined.token).self.seatId;
   repository.value!.sessionReceipts![hash(requestKey)]!.sealedCredential =
     legacySeal(joined.token, requestKey);
-  const restored = new RoomCoordinator(rules, bot, repository);
-  const recovered = await restored.join('兼容朋友', requestKey);
-  expect(recovered.token === joined.token).toBe(true);
-  expect(restored.view(recovered.token).self.seatId).toBe(originalSeat);
-  expect(restored.view().seats).toHaveLength(1);
+  const original = structuredClone(repository.value);
+  expect(() => new RoomCoordinator(rules, bot, repository)).toThrow(
+    'damaged-save',
+  );
+  expect(repository.value).toEqual(original);
 });
 
-it('restores an old approved transfer receipt while preserving credential revocation', async () => {
+it('rejects an old approved transfer receipt without rewriting credential revocation', async () => {
   const repository = new Repository();
   const room = new RoomCoordinator(rules, bot, repository);
   const joined = await room.join('兼容换机', token());
@@ -110,13 +111,12 @@ it('restores an old approved transfer receipt while preserving credential revoca
   if (before.status !== 'approved') throw new Error('transfer-not-approved');
   repository.value!.transferRequests![hash(requestKey)]!.sealedCredential =
     legacySeal(before.token, requestKey);
-  const restored = new RoomCoordinator(rules, bot, repository);
-  const recovered = restored.transferStatus(requestKey);
-  if (recovered.status !== 'approved')
-    throw new Error('transfer-not-recovered');
-  expect(recovered.token === before.token).toBe(true);
-  expect(restored.view(recovered.token).self.seatId).toBe(seatId);
-  expect(() => restored.identity(joined.token)).toThrow('invalid-identity');
+  const original = structuredClone(repository.value);
+  expect(() => new RoomCoordinator(rules, bot, repository)).toThrow(
+    'damaged-save',
+  );
+  expect(repository.value).toEqual(original);
+  expect(() => room.identity(joined.token)).toThrow('invalid-identity');
 });
 
 it.each([

@@ -4,8 +4,7 @@ import { join, resolve } from 'node:path';
 import { io, type Socket } from 'socket.io-client';
 import type { Command, CommandReply, RoomView } from '@tablemax/protocol';
 import type { JsonValue } from '@tablemax/game-sdk';
-import { RoomCoordinator } from '@tablemax/platform-core';
-import type { Save, SaveRepository } from '@tablemax/platform-core';
+import type { Save } from '@tablemax/platform-core';
 import { rulesByVariant } from '../../../games/avalon/rules';
 import { botsByVariant } from '../../../games/avalon/bot';
 import {
@@ -440,55 +439,21 @@ it('discussion skip is admin-only and failed saves do not advance; restart and r
   }
 }, 60000);
 
-class LegacyRepository implements SaveRepository {
-  value: Save | null = null;
-  load() {
-    return structuredClone(this.value);
-  }
-  save(value: Save) {
-    this.value = structuredClone(value);
-  }
-}
-it('legacy exact versions restore roles/checkpoints, while lobby start and replay migrate to configured', async () => {
-  for (const variant of ['classic', 'court'] as const) {
-    const repository = new LegacyRepository();
-    const registry = createGameRegistry();
-    let room = new RoomCoordinator(
-      rulesByVariant[variant],
-      botsByVariant[variant],
-      repository,
-      undefined,
-      'test',
-      registry,
-      undefined,
-      variant,
-    );
-    const host = async (command: Command['command']) =>
-      room.command(
-        room.hostToken,
-        envelope(room.view(room.hostToken), command),
-      );
-    for (let i = 0; i < 7; i++)
-      expect((await host({ type: 'add-bot', name: `旧席${i}` })).ok).toBe(true);
-    const lobby = structuredClone(repository.value);
-    expect((await host({ type: 'start' })).ok).toBe(true);
-    const task = room.botTask()!;
-    expect(
-      (await room.submitBot(task, task.actions[0]!, null, task.data.random)).ok,
-    ).toBe(true);
-    const saved = structuredClone(repository.value!);
-    room = await RoomCoordinator.open(registry, repository);
-    expect(repository.value!.snapshot).toEqual(saved.snapshot);
-    expect(repository.value!.history).toEqual(saved.history);
-    expect(room.view().game?.variantId).toBe(variant);
-    expect((await host({ type: 'end' })).ok).toBe(true);
-    expect((await host({ type: 'replay' })).ok).toBe(true);
-    expect(room.view().game?.variantId).toBe('configured');
-    expect(room.view().seats).toHaveLength(7);
-    repository.value = lobby;
-    room = await RoomCoordinator.open(registry, repository);
-    expect((await host({ type: 'start' })).ok).toBe(true);
-    expect(room.view().game?.variantId).toBe('configured');
+it('does not export or infer either retired Avalon gameplay', async () => {
+  expect(Object.keys(rulesByVariant)).toEqual(['configured']);
+  expect(Object.keys(botsByVariant)).toEqual(['configured']);
+  for (const variantId of ['classic', 'court']) {
+    await expect(
+      createGameRegistry().loadSaved({
+        manifest: {
+          id: 'avalon',
+          rulesVersion: 'classic-2012-1',
+          stateVersion: 1,
+          gameVersion: '1.0.0',
+        },
+        variantId,
+      } as Save),
+    ).rejects.toThrow();
   }
 });
 it('retired historical catalog entries never overwrite the current seed', () => {

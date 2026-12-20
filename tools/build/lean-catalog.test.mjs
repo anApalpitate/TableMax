@@ -6,7 +6,9 @@ import { leanCatalogPlugin } from './lean-catalog.mjs';
 import { removeDevelopmentDetails } from './module-build.mjs';
 
 test('development transform drops detailed module imports before bundling', async () => {
-  const root = await mkdtemp(resolve('tmp/lean-catalog-'));
+  const root = await mkdtemp(
+    resolve(process.env.TABLEMAX_TASK_TMP ?? 'tmp', 'lean-catalog-'),
+  );
   try {
     const directory = resolve(root, 'games/example');
     await mkdir(directory, { recursive: true });
@@ -28,12 +30,16 @@ test('development transform drops detailed module imports before bundling', asyn
         cover: 'assets/games/example/cover.webp',
         introduction: { lead: 'DO_NOT_BUNDLE_DETAILED_RULES' },
         entries: { web: 'DO_NOT_BUNDLE_WEB_ENTRY' },
-        compatibility: { webHost: 1 },
+        compatibility: { sdk: 1, protocol: 8, webHost: 1 },
         budgets: { basis: 'DO_NOT_BUNDLE_BUDGETS' },
       }),
     );
     const watched = [];
     const plugin = leanCatalogPlugin(root);
+    const directories = [];
+    plugin.configureServer({
+      watcher: { add: (folder) => directories.push(folder) },
+    });
     const output = await plugin.transform.call(
       { addWatchFile: (file) => watched.push(file) },
       'const definitions=import.meta.glob("game-module.json",{eager:true});',
@@ -46,7 +52,29 @@ test('development transform drops detailed module imports before bundling', asyn
       output,
       /DO_NOT_BUNDLE|import\.meta\.glob|decisionTimer/,
     );
-    assert.equal(watched.length, 2);
+    assert.deepEqual(directories, [resolve(root, 'games')]);
+    assert.deepEqual(watched, [resolve(directory, 'game-module.json')]);
+    await writeFile(
+      resolve(directory, 'game-module.json'),
+      JSON.stringify({
+        id: 'example',
+        compatibility: { sdk: 1, protocol: 8, webHost: 1 },
+        variants: [
+          {
+            id: 'obsolete',
+            compatibility: { sdk: 1, protocol: 7, webHost: 1 },
+          },
+        ],
+      }),
+    );
+    await assert.rejects(
+      plugin.transform.call(
+        { addWatchFile() {} },
+        '',
+        resolve(root, 'apps/web/src/catalog.ts'),
+      ),
+      /Incompatible development game/,
+    );
     assert.equal(
       await plugin.transform('', resolve(root, 'apps/web/src/other.ts')),
       undefined,

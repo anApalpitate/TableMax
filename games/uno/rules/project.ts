@@ -85,7 +85,7 @@ export function projectUnoRolloutDecision(
   const observation = projectUnoMemoryObservation(state, seat);
   return {
     ...observation,
-    ...(state.setup ? { setup: state.setup } : {}),
+    setup: state.setup,
     activeColor: state.activeColor,
     direction: state.direction,
     players: Object.fromEntries(
@@ -105,7 +105,7 @@ export function project(s: State, viewer: Viewer): UnoView {
       ? viewer.seatId
       : null;
   return {
-    ...(s.setup ? { setup: { ...s.setup } } : {}),
+    setup: { ...s.setup },
     ...(s.drawPenalty !== undefined
       ? { drawPenalty: s.drawPenalty ? { ...s.drawPenalty } : null }
       : {}),

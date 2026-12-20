@@ -265,7 +265,7 @@ const manifest = JSON.parse(
 );
 const inputs = new Set([
   'apps/desktop/release/Launcher.cs',
-  'apps/desktop/native/LegacyGames.cs',
+  'apps/desktop/installation-runtime/DataCompatibility.cs',
 ]);
 for (const item of payloadIndex.deliveries) {
   if (item.deliveryType !== 'installer') continue;

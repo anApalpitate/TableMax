@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { createRequire } from 'node:module';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -192,9 +192,28 @@ it('joins with a cropped image, deduplicates identical uploads, retries after re
       .prepare('DELETE FROM avatar_images WHERE id=?')
       .run(newView.seats[0]!.avatarId);
     database.close();
-    await expect(createService(settings, { rules, bot })).rejects.toThrow(
-      'damaged-avatar-image',
+    const original = Object.fromEntries(
+      readdirSync(settings.dataDir)
+        .filter((entry) =>
+          /^(?:foundation|room)\.sqlite|^\.tablemax-data\.json$/.test(entry),
+        )
+        .map((entry) => [entry, readFileSync(join(settings.dataDir, entry))]),
     );
+    await expect(createService(settings, { rules, bot })).rejects.toMatchObject(
+      {
+        message: 'damaged-save-database',
+        cause: expect.objectContaining({ message: 'damaged-avatar-image' }),
+      },
+    );
+    expect(
+      Object.fromEntries(
+        readdirSync(settings.dataDir)
+          .filter((entry) =>
+            /^(?:foundation|room)\.sqlite|^\.tablemax-data\.json$/.test(entry),
+          )
+          .map((entry) => [entry, readFileSync(join(settings.dataDir, entry))]),
+      ),
+    ).toEqual(original);
   } finally {
     await service.close();
   }

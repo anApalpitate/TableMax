@@ -250,7 +250,7 @@ it('keeps the first current gameplay in the public catalog while retaining every
   expect(JSON.stringify(snapshot)).toBe(before);
 });
 
-it('loads new detail documents from installed inventory and falls back to old inline documents', () => {
+it('loads only explicit installed detail documents', () => {
   const source = manifest();
   const document = projectGameDetails(source);
   const modern = fixture({ ...document, runtimeOnlyExtra: 'excluded' });
@@ -268,9 +268,9 @@ it('loads new detail documents from installed inventory and falls back to old in
     },
   });
   const legacy = fixture();
-  expect(publicReleaseDetails(legacy.store, legacy.release.releaseId)).toEqual(
-    document,
-  );
+  expect(
+    publicReleaseDetails(legacy.store, legacy.release.releaseId),
+  ).toBeUndefined();
   expect(
     legacy.store.snapshot().index.releases[legacy.release.releaseId]!.module
       .introduction,

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { catalogPolicy } from './catalog-history.mjs';
 import { readFile, mkdtemp, lstat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { packageGames, verifyRetainedGameSnapshot } from './game-packages.mjs';
@@ -8,7 +9,9 @@ export async function canReuseInternalGames(snapshot, priorDirectory, prior) {
   const units = snapshot.units.filter((unit) => unit.id.startsWith('game-'));
   const releaseTag = 'v' + snapshot.version;
   let equal =
-    prior?.releaseTag === releaseTag && prior.units.length === units.length;
+    prior?.catalogPolicy === catalogPolicy &&
+    prior.releaseTag === releaseTag &&
+    prior.units.length === units.length;
   if (equal) {
     for (const unit of units) {
       const old = prior.units.find((item) => item.id === unit.id);

@@ -1,30 +1,46 @@
 using System;
 using System.IO;
 using System.Web.Script.Serialization;
+using TableMax.Installation;
 
 namespace TableMax.Portable
 {
     internal sealed class StorageConfiguration
     {
         public string Root { get; private set; }
-        public string Pathname { get { return Path.Combine(Root, "TableMax.config.json"); } }
+        public string Pathname { get; private set; }
         public string DataDirectory { get; private set; }
-        public StorageConfiguration(string root)
+        public StorageConfiguration(string root, string pathname = null, string configuredOverride = null)
         {
             Root = Path.GetFullPath(root);
-            Directory.CreateDirectory(Root);
+            Pathname = pathname ?? Path.Combine(Root, "TableMax.config.json");
+            if (configuredOverride != null) { DataDirectory = Resolve(configuredOverride); return; }
             if (!File.Exists(Pathname))
             {
-                try { using (var file = new FileStream(Pathname, FileMode.CreateNew, FileAccess.Write))
-                    using (var text = new StreamWriter(file, new System.Text.UTF8Encoding(false)))
-                        text.Write("{\"dataDirectory\":\".\"}\n"); }
-                catch (IOException) { if (!File.Exists(Pathname)) throw; }
+                if (Directory.Exists(Pathname)) throw new IOException("数据配置路径已被目录占用。");
+                DataDirectory = Root;
+                return;
             }
-            var value = new JavaScriptSerializer().DeserializeObject(File.ReadAllText(Pathname)) as System.Collections.Generic.Dictionary<string, object>;
-            var directory = value != null && value.ContainsKey("dataDirectory") ? value["dataDirectory"] as string : null;
+            InstallationCore.Safe(Pathname);
+            var value = InstallationCore.Object(StrictJson.Parse(File.ReadAllText(Pathname, InstallationCore.Utf8)));
+            InstallationCore.Keys(value, "dataDirectory");
+            var directory = InstallationCore.Text(value, "dataDirectory");
             if (String.IsNullOrWhiteSpace(directory))
                 throw new IOException("TableMax.config.json 的 dataDirectory 无效，请填写存档目录。");
             DataDirectory = Resolve(directory);
+        }
+        public void Ensure()
+        {
+            if (File.Exists(Pathname)) return;
+            Directory.CreateDirectory(Root);
+            using (var file = new FileStream(Pathname, FileMode.CreateNew, FileAccess.Write))
+            using (var text = new StreamWriter(file, new System.Text.UTF8Encoding(false)))
+                text.Write("{\"dataDirectory\":\".\"}\n");
+        }
+        public void UseIndependent(string pathname, string directory)
+        {
+            Pathname = pathname;
+            DataDirectory = directory;
         }
         private string Resolve(string directory) { return Path.GetFullPath(Path.IsPathRooted(directory) ? directory : Path.Combine(Root, directory)); }
         public void Save(string directory)
@@ -37,7 +53,8 @@ namespace TableMax.Portable
             try
             {
                 File.WriteAllText(temporary, new JavaScriptSerializer().Serialize(new { dataDirectory = resolved == Root ? "." : resolved }) + "\n", new System.Text.UTF8Encoding(false));
-                File.Replace(temporary, Pathname, null);
+                if (File.Exists(Pathname)) File.Replace(temporary, Pathname, null);
+                else File.Move(temporary, Pathname);
             }
             finally { if (File.Exists(temporary)) File.Delete(temporary); }
         }

@@ -27,6 +27,7 @@ const caseIds = [
   'same-root-migration',
   'nonempty-data',
   'cleanup-current',
+  'unmarked-before-cleanup',
   'cleanup-references',
   'cleanup-damaged',
   'cleanup-unknown-link',
@@ -47,7 +48,7 @@ const sourcePaths = [
   'apps/desktop/installation-runtime/UpdateProtocol.cs',
   'apps/desktop/installation-runtime/TrustRoots.cs',
   'apps/desktop/installation-runtime/cleanup-plan.mjs',
-  'apps/desktop/native/LegacyGames.cs',
+  'apps/desktop/installation-runtime/DataCompatibility.cs',
   'apps/desktop/native/app.manifest',
   'apps/desktop/native/ApplicationUpdateKeys.json',
   'apps/server/src/save-codec.mjs',
@@ -190,7 +191,7 @@ async function sourceRecords(extra = []) {
   );
 }
 const taskRoot = process.env.TABLEMAX_PACKAGE_TASK_ROOT;
-assert(!taskRoot || /^tmp\/[a-z0-9][a-z0-9-]{0,95}$/.test(taskRoot));
+assert(!taskRoot || /^tmp(?:\/[a-z0-9][a-z0-9-]{0,95})+$/.test(taskRoot));
 const temporaryRoot = resolve(workspace, taskRoot ?? 'tmp');
 await noLinks(temporaryRoot);
 await mkdir(temporaryRoot, { recursive: true });
@@ -216,7 +217,7 @@ const report = {
   results: [],
   cleanup: { result: 'pending', productProcessesStarted: false },
   boundary:
-    'Actual compiled helper --uninstall, actual readonly Node/SQLite and original-handle resource deletion. Migration invokes actual private MigrationLease/Migrate without Commit/health. Synthetic PE/module/save fixtures; temporary game signing key only in memory. No Native/installer/accounts/registration/network/production signing private key or formal product acceptance.',
+    'Actual compiled helper --uninstall, actual readonly Node/SQLite and original-handle resource deletion. A synthetic private preflight endpoint exercises the helper gate separately from full service recovery. Migration invokes actual private MigrationLease/Migrate without Commit/health. Synthetic PE/module/save fixtures; temporary game signing key only in memory. No Native/installer/accounts/registration/network/production signing private key or formal product acceptance.',
 };
 async function saveReport() {
   const temporary = join(evidence, '.report-' + randomUUID() + '.json');
@@ -284,7 +285,7 @@ function createDatabase(path, saved, damaged = false) {
   const database = new DatabaseSync(path);
   try {
     database.exec(
-      'PRAGMA user_version=2; CREATE TABLE saves(id INTEGER PRIMARY KEY,data TEXT NOT NULL); CREATE TABLE journal(data TEXT NOT NULL); CREATE TABLE checkpoint_nodes(id TEXT PRIMARY KEY,instance TEXT,previous TEXT,data TEXT); CREATE TABLE receipt_nodes(id TEXT PRIMARY KEY,previous TEXT,data TEXT);',
+      'PRAGMA user_version=3; CREATE TABLE saves(id INTEGER PRIMARY KEY,data TEXT NOT NULL); CREATE TABLE journal(data TEXT NOT NULL); CREATE TABLE checkpoint_nodes(id TEXT PRIMARY KEY,instance TEXT,previous TEXT,data TEXT); CREATE TABLE receipt_nodes(id TEXT PRIMARY KEY,previous TEXT,data TEXT);',
     );
     if (saved) {
       const checkpoint = JSON.stringify({ fixture: 'recoverable-checkpoint' });
@@ -745,7 +746,22 @@ try {
     await managed('UpdateHelper.exe', helper, true);
     await managed('data/app/TableMax.exe', 'synthetic native never executed');
     await managed('data/app/node.exe', runtime, true);
-    await managed('data/app/server.cjs', 'synthetic server never executed');
+    await managed(
+      'data/app/server.cjs',
+      `const fs = require('node:fs');
+      const path = require('node:path');
+      if (!process.argv.includes('--desktop-preflight')) process.exit(5);
+      const config = JSON.parse(fs.readFileSync(0, 'utf8'));
+      if (!fs.existsSync(config.dataDir)) { process.stdout.write(JSON.stringify({ type: 'preflight', status: 'empty' }) + '\\n'); process.exit(0); }
+      try {
+        const marker = JSON.parse(fs.readFileSync(path.join(config.dataDir, '.tablemax-data.json'), 'utf8'));
+        if (marker.buildVersion !== config.dataIdentity.buildVersion || marker.buildSha256 !== config.dataIdentity.buildSha256) throw new Error('invalid fixture identity');
+        process.stdout.write(JSON.stringify({ type: 'preflight', status: 'compatible' }) + '\\n');
+      } catch {
+        process.stdout.write(JSON.stringify({ type: 'error', message: 'data-origin-missing', code: null }) + '\\n');
+        process.exitCode = 1;
+      }`,
+    );
     const payload = await managed(
       'data/app/.tablemax-release.json',
       JSON.stringify({ fixture: true }),
@@ -822,6 +838,14 @@ try {
       ownerSid,
     };
     await putJson(join(box, '.install.json'), identity);
+    if (id !== 'unmarked-before-cleanup')
+      await putJson(join(box, '.tablemax-data.json'), {
+        schemaVersion: 1,
+        buildVersion: identity.buildVersion,
+        buildSha256: identity.payloadManifestSha256,
+        foundationFormat: 2,
+        roomFormat: 3,
+      });
     await putJson(join(box, '.installer-receipt.json'), {
       schemaVersion: 1,
       productId,
@@ -833,17 +857,111 @@ try {
     const installerReceiptBefore = await record(
       join(box, '.installer-receipt.json'),
     );
+    const installIdentityBefore = await record(join(box, '.install.json'));
+    let externalData, externalBefore;
+    if (id === 'unmarked-before-cleanup') {
+      externalData = join(work, label, 'External');
+      await mkdir(externalData);
+      for (const name of ['room.sqlite', 'foundation.sqlite'])
+        await copyFile(join(box, name), join(externalData, name));
+      await put(
+        join(externalData, 'display-settings.json'),
+        'original external settings',
+      );
+      await put(
+        join(externalData, 'logs', 'desktop.log'),
+        'original external log',
+      );
+      await writeFile(
+        join(box, 'TableMax.config.json'),
+        JSON.stringify({ dataDirectory: externalData }),
+      );
+      externalBefore = await inventory(externalData);
+    }
     const protectedPaths = [
       'TableMax.config.json',
       'room.sqlite',
       'foundation.sqlite',
       'unknown-note.txt',
+      ...(id === 'unmarked-before-cleanup' ? [] : ['.tablemax-data.json']),
     ];
     const protectedBefore = await Promise.all(
       protectedPaths.map((path) => record(join(box, path))),
     );
     const before = await inventory(games),
       outsideBefore = outside ? await inventory(outside) : null;
+    if (id === 'unmarked-before-cleanup') {
+      const candidate = join(work, label, 'candidate');
+      for (const file of files) {
+        const member = join(candidate, ...file.path.split('/'));
+        await mkdir(dirname(member), { recursive: true });
+        await copyFile(join(root, ...file.path.split('/')), member);
+      }
+      const manifestPath = join(candidate, 'installation-manifest.json');
+      const next = Object.fromEntries(
+        Object.entries(identity).filter(
+          ([key]) =>
+            !['installationId', 'root', 'boxRoot', 'ownerSid'].includes(key),
+        ),
+      );
+      await putJson(manifestPath, { ...next, buildVersion: '1.0.7.60001' });
+      const arguments_ = [
+        '--commit',
+        '--root=' + root,
+        '--candidate=' + candidate,
+        '--manifest=' + manifestPath,
+        '--installer-source=' + helper,
+      ];
+      const rejected = await execute(
+        helper,
+        arguments_,
+        label + '-reject-new-build',
+      );
+      assert.equal(rejected.code, 41, rejected.stderr);
+      assert.deepEqual(await inventory(externalData), externalBefore);
+      assert.deepEqual(
+        await Promise.all(
+          protectedPaths.map((path) => record(join(box, path))),
+        ),
+        protectedBefore,
+      );
+      assert(!(await exists(join(box, '.installation-transactions'))));
+      // Candidate native entry is intentionally inert, so this exercises the
+      // actual commit/switch and independent-health failure rollback boundary.
+      const failed = await execute(
+        helper,
+        [...arguments_, '--independent-data'],
+        label + '-independent-health-failure',
+      );
+      assert.equal(failed.code, 40, failed.stderr);
+      for (const file of files)
+        assert.equal(
+          (await record(join(root, ...file.path.split('/')))).sha256,
+          file.sha256,
+        );
+      assert.deepEqual(
+        JSON.parse(await readFile(join(box, '.install.json'), 'utf8')),
+        identity,
+      );
+      assert.deepEqual(
+        await record(join(box, '.install.json')),
+        installIdentityBefore,
+      );
+      assert.deepEqual(
+        await record(join(box, '.installer-receipt.json')),
+        installerReceiptBefore,
+      );
+      assert.deepEqual(await inventory(externalData), externalBefore);
+      assert.deepEqual(
+        await Promise.all(
+          protectedPaths.map((path) => record(join(box, path))),
+        ),
+        protectedBefore,
+      );
+      assert(
+        !(await readdir(box)).some((name) => name.startsWith('TableMax.data-')),
+      );
+    }
     if (id === 'archive-update' || id === 'archive-update-shared') {
       const candidate = join(work, label, 'successor');
       const successorFiles = [];
@@ -1044,6 +1162,29 @@ try {
     const receiptPath = join(box, '.uninstall-resources.json');
     const raw = await readFile(receiptPath);
     const receipt = JSON.parse(raw);
+    if (id === 'unmarked-before-cleanup') {
+      assert.equal(receipt.result, 'retained');
+      assert.deepEqual(receipt.deleted, []);
+      assert.equal(receipt.analysisWork.result, 'not-created');
+      assert.deepEqual(await inventory(games), before);
+      assert.deepEqual(await inventory(externalData), externalBefore);
+      assert.deepEqual(
+        await Promise.all(
+          protectedPaths.map((path) => record(join(box, path))),
+        ),
+        protectedBefore,
+      );
+      assert(!(await exists(join(box, '.install.json'))));
+      return {
+        root,
+        execution: label + '.json',
+        receipt: await record(receiptPath),
+        before,
+        after: await inventory(games),
+        result:
+          'unmarked-data-rejected-independent-health-rolled-back-and-cache-retained',
+      };
+    }
     assert(['completed', 'retained'].includes(receipt.result));
     assert.deepEqual(receipt.deferred, []);
     assert.equal(receipt.installationId, installationId);

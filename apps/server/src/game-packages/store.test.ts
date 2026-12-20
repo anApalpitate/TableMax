@@ -326,7 +326,7 @@ describe('development runtime path checks', () => {
     writeFileSync(join(f.runtime, 'modules.json'), JSON.stringify([f.module]));
     const store = new LocalModuleStore(f.options);
     expect(() => store.loadDevelopment(f.runtime)).toThrow(
-      'invalid-legacy-entry',
+      'invalid-development-entry',
     );
     expect(store.current('uno')).toBeUndefined();
   });
@@ -771,69 +771,28 @@ describe('signed immutable package store', () => {
       newer.release.releaseId,
     );
   });
-  it('binds legacy migration to exact preserved bytes and tuple, and safely retires an unfinished transaction', () => {
-    const f = fixture();
-    const gameRoot = join(f.root, 'games'),
-      snapshot = join(gameRoot, '.legacy', 'abc123');
-    mkdirSync(join(snapshot, 'games'), { recursive: true });
-    mkdirSync(join(snapshot, 'bots'), { recursive: true });
-    mkdirSync(join(snapshot, 'web', 'games', 'uno', 'web'), {
-      recursive: true,
-    });
-    const module = structuredClone(f.release.module);
-    module.entries = {
-      rules: 'games/uno.cjs',
-      bot: 'bots/uno.cjs',
-      web: '/games/uno/web/entry.js',
-    };
-    module.styles = [];
-    writeFileSync(join(snapshot, 'modules.json'), JSON.stringify([module]));
-    writeFileSync(join(snapshot, 'games', 'uno.cjs'), 'exact old rules');
-    writeFileSync(join(snapshot, 'bots', 'uno.cjs'), 'exact old bot');
-    writeFileSync(
-      join(snapshot, 'web', 'games', 'uno', 'web', 'entry.js'),
-      'old browser',
+  it('rejects old unsigned release receipts and keeps their bytes unchanged', () => {
+    const f = developmentFixture();
+    const dev = new LocalModuleStore(f.options);
+    dev.loadDevelopment(f.runtime);
+    const index = dev.snapshot().index;
+    const original = dev.current('uno')!;
+    const legacy = { ...original, legacy: true, releaseTag: 'legacy' };
+    delete legacy.development;
+    legacy.releaseId = releaseIdentity(legacy);
+    delete index.releases[original.releaseId];
+    index.releases[legacy.releaseId] = legacy;
+    index.selected['uno:'] = legacy.releaseId;
+    const bytes = JSON.stringify(index);
+    const indexPath = join(f.options.root, 'index.json');
+    writeFileSync(indexPath, bytes);
+    expect(
+      () => new LocalModuleStore({ ...f.options, development: false }),
+    ).toThrow('invalid-release');
+    expect(readFileSync(indexPath, 'utf8')).toBe(bytes);
+    expect(readFileSync(join(f.runtime, f.module.entries.rules), 'utf8')).toBe(
+      'exact development rules',
     );
-    const store = new PackageStore({
-      root: gameRoot,
-      publicKey: f.publicKey,
-      protectedReleaseIds: () => [],
-    });
-    const [ref] = store.migrateLegacy(snapshot);
-    expect(ref).toBeDefined();
-    expect(
-      store.findLegacyRelease('uno', undefined, module.compatibility)
-        ?.releaseId,
-    ).toBe(ref);
-    expect(
-      store.findLegacyRelease('uno', undefined, {
-        ...module.compatibility,
-        rulesVersion: 'unknown',
-      }),
-    ).toBeUndefined();
-    expect(
-      readFileSync(
-        join(store.resolveModule(ref!)!.root, module.entries.rules),
-        'utf8',
-      ),
-    ).toBe('exact old rules');
-    expect(store.resolvePublicFile(ref!, 'web/web/entry.js')).toBeDefined();
-    mkdirSync(join(gameRoot, '.staging', 'abc-def'), { recursive: true });
-    writeFileSync(
-      join(gameRoot, '.transactions', 'abc-def.json'),
-      JSON.stringify({
-        gameId: 'uno',
-        stage: 'abc-def',
-        blobs: [],
-        index: store.snapshot().index,
-      }),
-    );
-    const reopened = new PackageStore({
-      root: gameRoot,
-      publicKey: f.publicKey,
-      protectedReleaseIds: () => [],
-    });
-    expect(reopened.selected('uno')?.releaseId).toBe(ref);
   });
   it('keeps old package selected after failed update, and rollback uses the exact old reference', async () => {
     const first = fixture('old'),

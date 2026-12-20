@@ -40,6 +40,7 @@ const entrySources = [
   'apps/desktop/installation/Updater.cs',
   'apps/desktop/installation-runtime/InstallationCore.cs',
   'apps/desktop/installation-runtime/UpdateHelper.cs',
+  'apps/desktop/installation-runtime/DataCompatibility.cs',
   'apps/desktop/installation-runtime/UpdateProtocol.cs',
   'apps/desktop/installation-runtime/TrustRoots.cs',
 ];

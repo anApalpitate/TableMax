@@ -61,9 +61,7 @@ namespace TableMax.Desktop
             {
                 var input = Json.Decode(File.ReadAllText(path));
                 var version = Json.Number(input, "version");
-                if (!((version == 1 && input.Count == 3 && input.ContainsKey("public")) || (version == 2 && input.Count == 2))) throw new ArgumentException("Invalid display settings file.");
-                // Reading an old configuration never rewrites it. The retired
-                // public preference cannot invalidate a usable host preference.
+                if (version != 2 || input.Count != 2) throw new ArgumentException("Invalid display settings file.");
                 host = DisplayPreferences.Parse(Json.Value(input, "host"));
             }
             catch { /* Invalid display preferences must not prevent game recovery. */ }

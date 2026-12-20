@@ -1,8 +1,8 @@
 import { loadTrustedBlobReuse } from './blob-reuse.mjs';
 import assert from 'node:assert/strict';
 import { createReadPhase } from '../build/read-phase.mjs';
-import { mergeCatalogHistory, legacyCatalog } from './catalog-history.mjs';
-import { readFile, writeFile, mkdir, copyFile, lstat } from 'node:fs/promises';
+import { runtimeCatalog, catalogPolicy } from './catalog-history.mjs';
+import { readFile, writeFile, mkdir, lstat, readdir } from 'node:fs/promises';
 import { resolve, join, dirname } from 'node:path';
 import {
   projectGameDetails,
@@ -238,6 +238,11 @@ export async function packageGames({
     throw new Error('Invalid public game release tag');
   out = resolve(out ?? `artifacts/game-packages/${releaseTag}/current`);
   await mkdir(out, { recursive: true });
+  assert.equal(
+    (await readdir(out)).length,
+    0,
+    'Internal game output must be empty',
+  );
   const publicKeySource = await readFile(
     'apps/server/src/game-packages/project-public-key.ts',
     'utf8',
@@ -252,7 +257,9 @@ export async function packageGames({
   if (!modules.length) throw new Error('Unknown game');
   const units = snapshot
       ? []
-      : (await unitsFor(modules)).filter((unit) => unit.module),
+      : (await unitsFor(modules, undefined, { production: true })).filter(
+          (unit) => unit.module,
+        ),
     results = snapshot
       ? snapshot.units.filter((unit) => unit.id.startsWith('game-'))
       : [];
@@ -390,65 +397,12 @@ export async function packageGames({
     releases,
     blobs: [...new Map(blobs.map((blob) => [blob.id, blob])).values()],
   };
-  const histories = [];
-  const historicalIds = new Set();
-  const historicalOffline = new Map();
-  const duplicateOfflineEvidence = [];
-  for (const { catalog: old, assets } of reuse.histories) {
-    histories.push(old);
-    for (const release of old.releases) historicalIds.add(release.releaseId);
-    for (const asset of assets) {
-      const offlineRelease = old.releases.find(
-        (r) => r.offlineAsset === asset.name,
-      );
-      const prior = historicalOffline.get(asset.name);
-      if (prior) {
-        if (canonical(prior.release) !== canonical(offlineRelease))
-          throw new Error('Historical offline release conflict');
-        if (prior.sha256 !== asset.sha256)
-          duplicateOfflineEvidence.push({
-            name: asset.name,
-            selected: prior.path,
-            selectedSha256: prior.sha256,
-            alternate: asset.path,
-            alternateSha256: asset.sha256,
-            reason:
-              'Existing historical offline ZIPs embed different signed catalogs for the identical immutable release; retain first explicitly ordered history source.',
-          });
-        continue;
-      }
-      if (offlineRelease)
-        historicalOffline.set(asset.name, {
-          release: offlineRelease,
-          path: asset.path,
-          sha256: asset.sha256,
-        });
-      if (asset.name.startsWith('TableMax-game-catalog-')) continue;
-      const target = join(out, asset.name);
-      try {
-        if (sha256(await readFile(target)) !== asset.sha256)
-          throw new Error('Immutable history asset conflict: ' + asset.name);
-      } catch (error) {
-        if (error.code !== 'ENOENT') throw error;
-        await copyFile(asset.path, target);
-      }
-    }
-  }
-  const payload = mergeCatalogHistory(currentPayload, histories);
+  const payload = runtimeCatalog(
+    currentPayload,
+    reuse.histories.map(({ catalog }) => catalog),
+  );
   const signingKey = await readFile(keyPath);
   const envelope = createSignedCatalog(payload, signingKey);
-  for (const legacyTag of new Set([
-    releaseTag,
-    ...payload.blobs.map((blob) => blob.releaseTag),
-  ]))
-    await writeFile(
-      join(out, `TableMax-game-catalog-${legacyTag}-legacy.json`),
-      JSON.stringify(
-        createSignedCatalog(legacyCatalog(payload), signingKey),
-        null,
-        2,
-      ) + '\n',
-    );
   await writeFile(
     join(out, `TableMax-game-catalog-${releaseTag}.json`),
     JSON.stringify(envelope, null, 2) + '\n',
@@ -468,7 +422,7 @@ export async function packageGames({
         version: releaseTag.slice(1),
         releaseTag,
         history,
-        duplicateOfflineEvidence,
+        catalogPolicy,
         blobReuse: {
           ...reuse.metrics,
           recipe: reuse.recipe,

@@ -155,7 +155,7 @@ for (const count of [5, 6, 7, 8, 9, 10])
       }, 120000);
     }
 it('Avalon cancels an obsolete Worker without committing its result', async () => {
-  const { room } = await fixture(6, 'juewu', 'court');
+  const { room } = await fixture(6, 'juewu', 'configured');
   const controller = new AbortController();
   const result = new WorkerBotExecutor(workerPath).execute(
     room.botTask()!,

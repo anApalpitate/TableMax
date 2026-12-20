@@ -1,6 +1,6 @@
 import type { BotDifficulty, BotStrategy } from '@tablemax/game-sdk';
 import type { AvalonView } from '../types';
-import { bot as previous, botsByVariant as historical } from './index';
+import { bot as previous } from './index';
 
 function supportsDifficulty(difficulty: BotDifficulty, seats: number) {
   return (
@@ -35,4 +35,4 @@ export const bot: BotStrategy = {
   },
 };
 
-export const botsByVariant = { ...historical, configured: bot };
+export const botsByVariant = { configured: bot };

@@ -1,294 +1,329 @@
-import {
-  assertWorkspaceRoot,
-  isDirectExecution,
-} from '../../shared/workspace-root.mjs';
-if (isDirectExecution(import.meta.url)) assertWorkspaceRoot();
-
 import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { DatabaseSync } from 'node:sqlite';
 import { createRequire } from 'node:module';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { once } from 'node:events';
 import {
-  copyFile,
-  mkdir,
-  mkdtemp,
-  readFile,
-  readdir,
-  writeFile,
-} from 'node:fs/promises';
-import { resolve, join } from 'node:path';
-import { launchDesktop } from '../support/desktop-test.mjs';
-import {
-  decodeSave,
-  readCurrentSave,
-} from '../../../apps/server/src/save-codec.mjs';
+  readFileSync,
+  readdirSync,
+  mkdtempSync,
+  mkdirSync,
+  writeFileSync,
+  lstatSync,
+} from 'node:fs';
+import { resolve, join, relative, sep } from 'node:path';
+import { createInterface } from 'node:readline';
+import { setTimeout as wait } from 'node:timers/promises';
+import { assertWorkspaceRoot } from '../../shared/workspace-root.mjs';
+import { inventory } from '../../build/module-build.mjs';
+import { runtimeCatalog } from '../../release/catalog-history.mjs';
+import { launchTestBrowser } from '../support/browser-test.mjs';
 
+assertWorkspaceRoot();
 const { io } = createRequire(resolve('apps/web/package.json'))(
   'socket.io-client',
 );
-const evidenceName = process.argv[2];
-const version = JSON.parse(await readFile('package.json', 'utf8')).version;
-assert.equal(process.argv.length, 3);
-assert.match(evidenceName, /^[a-zA-Z0-9_-]+$/);
-const output = resolve(
-  `artifacts/maintenance/v${version}/pokemon-final-revision/storage`,
-  evidenceName,
+const arg = process.argv[2];
+assert(
+  arg && process.argv.length === 3,
+  'Pass the path of a fresh source runtime under tmp/<task>/',
 );
-await mkdir(resolve(output, '..'), { recursive: true });
-await mkdir(output, { recursive: false });
-const manifest = JSON.parse(
-  await readFile(
-    `artifacts/releases/TableMax-${version}-win-x64-manifest.json`,
-    'utf8',
-  ),
+const home = resolve(arg),
+  local = relative(resolve('tmp'), home).split(sep);
+assert(
+  local.length >= 2 && local.every((part) => /^[a-zA-Z0-9_-]+$/.test(part)),
 );
-const archive = resolve('artifacts/releases', manifest.archive.name);
-const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
-assert.equal(hash(await readFile(archive)), manifest.archive.sha256);
-const work = await mkdtemp(resolve('tmp/portable-storage-games-'));
-const extracted = join(work, 'extracted');
-await promisify(execFile)(
-  'powershell.exe',
-  [
-    '-NoProfile',
-    '-Command',
-    'Expand-Archive -LiteralPath $env:TABLEMAX_STORAGE_ZIP -DestinationPath $env:TABLEMAX_STORAGE_EXTRACT',
-  ],
-  {
-    windowsHide: true,
-    env: {
-      ...process.env,
-      TABLEMAX_STORAGE_ZIP: archive,
-      TABLEMAX_STORAGE_EXTRACT: extracted,
-    },
-  },
+for (let i = 0; i <= local.length; i++)
+  assert(!lstatSync(resolve('tmp', ...local.slice(0, i))).isSymbolicLink());
+const work = mkdtempSync(join(resolve('tmp', local[0]), 'save-verification-'));
+const read = (p) => JSON.parse(readFileSync(p, 'utf8'));
+const hash = (buf) => createHash('sha256').update(buf).digest('hex');
+const archive = join(home, 'preinstalled-games');
+const catalog = runtimeCatalog(read(join(archive, 'catalog.json')).payload);
+const selected = read(join(archive, 'bootstrap.json')).releaseIds;
+assert.equal(catalog.releases.length, 9);
+assert.deepEqual(
+  [...selected].sort(),
+  catalog.releases.map((r) => r.releaseId).sort(),
 );
-for (const file of manifest.files)
-  assert.equal(hash(await readFile(join(extracted, file.path))), file.sha256);
-const report = {
-  result: 'running',
-  archiveSha256: manifest.archive.sha256,
-  scope:
-    'Same final ZIP, actual hidden native/service, real bot-authorized saved actions. v1 fixtures are reconstructed only from these valid isolated v2 saves, then migrated by the actual packaged server. No formal user data or physical devices.',
-  games: [],
-  externalRequests: [],
-  pageErrors: [],
-  allOwnedProcessesStopped: false,
+const server = join(home, 'server.cjs');
+const frozen = read(join(home, '..', 'source-runtime.json'));
+assert.equal(frozen.kind, 'isolated-source-test');
+assert.equal(relative(frozen.app, home), '');
+assert.deepEqual(await inventory(home), frozen.files);
+const dataIdentity = {
+  buildVersion: read(join(home, 'package.json')).buildVersion,
+  buildSha256: hash(JSON.stringify(frozen.files)),
 };
-let desktop, socket, origin, token;
-async function view() {
-  const reply = await (
-    await fetch(`${origin}/api/session/view`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token }),
-    })
-  ).json();
-  assert.equal(reply.ok, true);
-  return reply.view;
-}
-async function boot(dataDir) {
-  desktop = await launchDesktop({
-    executablePath: join(extracted, 'TableMax.exe'),
-    args: ['--foundation-test', '--tablemax-test-mode'],
-    env: {
-      TABLEMAX_HOST: '127.0.0.1',
-      TABLEMAX_PORT: '0',
-      TABLEMAX_DATA_DIR: dataDir,
-      PATH: `${process.env.SystemRoot}\\system32;${process.env.SystemRoot}`,
-      NODE_PATH: '',
-    },
-  });
-  const host = await desktop.firstWindow();
-  await host.waitForURL('**/host**');
-  origin = new URL(host.url()).origin;
-  host.on('pageerror', (error) => report.pageErrors.push(error.message));
-  host.on('request', (request) => {
-    if (new URL(request.url()).origin !== origin)
-      report.externalRequests.push(request.url());
-  });
-  await host.locator('.connection.online').waitFor();
-  token = await host.evaluate(() => sessionStorage.getItem('tablemax-host'));
-  assert.ok(token);
-  socket = io(origin, {
-    auth: { token },
-    transports: ['websocket'],
-    forceNew: true,
-  });
-  await new Promise((done, reject) => {
-    socket.once('room:view', done);
-    socket.once('connect_error', reject);
-  });
-}
-async function command(value) {
-  for (let attempt = 0; attempt < 30; attempt++) {
-    const current = await view();
-    const reply = await new Promise((done, reject) =>
-      socket.timeout(8000).emit(
-        'room:command',
-        {
-          actionId: randomUUID(),
-          instanceId: current.instanceId,
-          revision: current.revision,
-          branch: current.branch,
-          command: value,
-        },
-        (error, reply) => (error ? reject(error) : done(reply)),
-      ),
-    );
-    if (
-      !reply.ok &&
-      reply.reason === 'stale-revision' &&
-      value.type === 'pause'
-    )
-      continue;
-    assert.equal(reply.ok, true, JSON.stringify(reply));
-    return view();
+assert.equal(dataIdentity.buildVersion, frozen.buildVersion);
+const report = {
+  scope:
+    'isolated compiled service and signed preinstalled games, no installer',
+  dataIdentity,
+  results: [],
+  status: 'running',
+};
+console.log('Evidence', work);
+const gamesDir = join(work, 'games');
+const spawnOptions = {
+  cwd: home,
+  windowsHide: true,
+  env: {
+    ...process.env,
+    TMP: work,
+    TEMP: work,
+    TABLEMAX_AUTO_MAINTENANCE: '0',
+  },
+};
+function snapshot(dir) {
+  const files = {};
+  function visit(root) {
+    for (const entry of readdirSync(root, { withFileTypes: true })) {
+      assert(!entry.isSymbolicLink());
+      const path = join(root, entry.name);
+      if (entry.isDirectory()) visit(path);
+      else
+        files[relative(dir, path)] = [
+          hash(readFileSync(path)),
+          lstatSync(path, { bigint: true }).mtimeNs.toString(),
+        ];
+    }
   }
-  throw new Error('pause-revision-retry-exhausted');
+  visit(dir);
+  return files;
 }
-async function stop() {
-  socket?.disconnect();
-  socket = undefined;
-  await desktop?.close();
-  desktop = undefined;
+function inspect(config, expected) {
+  const before = snapshot(config.dataDir);
+  const r = spawnSync(process.execPath, [server, '--desktop-preflight'], {
+    ...spawnOptions,
+    input: JSON.stringify(config),
+    encoding: 'utf8',
+    timeout: 30000,
+  });
+  if (r.error) throw r.error;
+  const result = JSON.parse(r.stdout);
+  assert.equal(
+    result.type,
+    expected === 'compatible' ? 'preflight' : 'error',
+    result.message,
+  );
+  assert.equal(result.status ?? result.message, expected);
+  assert.equal(r.status, expected === 'compatible' ? 0 : 1);
+  assert.deepEqual(
+    snapshot(config.dataDir),
+    before,
+    'Data changed during preflight',
+  );
 }
-try {
-  for (const [game, seats] of [
-    ['pokemon-encounters', 2],
-    ['modern-art', 3],
-    ['power-grid', 2],
-  ]) {
-    const fresh = join(work, `${game}-fresh`);
-    await boot(fresh);
-    await command({ type: 'select-game', gameId: game });
-    if (game === 'pokemon-encounters')
-      await command({ type: 'select-variant', variantId: 'expansion' });
-    for (let i = 0; i < seats; i++)
-      await command({
-        type: 'add-bot',
-        name: `恢复验收${i + 1}`,
-        difficulty: 'default',
+async function open(config, action) {
+  const child = spawn(process.execPath, [server, '--desktop-pipe'], {
+    ...spawnOptions,
+    stdio: ['pipe', 'pipe', 'ignore'],
+  });
+  const closed = once(child, 'exit');
+  const lines = createInterface({ input: child.stdout });
+  const send = (data) => child.stdin.write(JSON.stringify(data) + '\n');
+  const timer = setTimeout(() => child.kill(), 60000);
+  let socket;
+  try {
+    send({ type: 'start', config });
+    let ready;
+    for await (const line of lines) {
+      const msg = JSON.parse(line);
+      if (msg.type === 'error') throw new Error(msg.message);
+      if (msg.type === 'ready') {
+        ready = msg;
+        break;
+      }
+    }
+    assert(ready, 'No service ready event');
+    const origin = 'http://127.0.0.1:' + ready.port;
+    async function view() {
+      const response = await fetch(origin + '/api/session/view', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: ready.hostToken }),
+        signal: AbortSignal.timeout(5000),
       });
-    const started = await command({ type: 'start' });
-    const limit = performance.now() + 10000;
-    while (
-      (await view()).revision <= started.revision &&
-      performance.now() < limit
-    )
-      await new Promise((done) => setTimeout(done, 30));
-    assert.ok(
-      (await view()).revision > started.revision,
-      `${game}: at least one real saved bot action`,
-    );
-    await command({ type: 'pause' });
-    const before = (await view()).gameView;
-    await stop();
-    const source = new DatabaseSync(join(fresh, 'room.sqlite'), {
-      readOnly: true,
-    });
-    const save = readCurrentSave(source);
-    const journal = source
-      .prepare('SELECT data FROM journal ORDER BY rowid')
-      .all()
-      .map((row) => decodeSave(source, row.data));
-    const legacyDir = join(work, `${game}-legacy`);
-    await mkdir(legacyDir);
-    const legacyPath = join(legacyDir, 'room.sqlite');
-    const legacy = new DatabaseSync(legacyPath);
-    legacy.exec(
-      'CREATE TABLE saves(id INTEGER PRIMARY KEY,data TEXT NOT NULL) STRICT; CREATE TABLE journal(instance TEXT,revision INTEGER,data TEXT,PRIMARY KEY(instance,revision)) STRICT; CREATE TABLE avatar_images(id TEXT PRIMARY KEY,png BLOB NOT NULL) STRICT; PRAGMA user_version=1;',
-    );
-    legacy.prepare('INSERT INTO saves VALUES(1,?)').run(JSON.stringify(save));
-    for (const row of journal)
-      legacy
-        .prepare('INSERT INTO journal VALUES(?,?,?)')
-        .run(row.instanceId, row.revision, JSON.stringify(row));
-    for (const row of source.prepare('SELECT id,png FROM avatar_images').all())
-      legacy
-        .prepare('INSERT INTO avatar_images VALUES(?,?)')
-        .run(row.id, row.png);
-    source.close();
-    legacy.close();
-    const originalHash = hash(await readFile(legacyPath));
-    await boot(legacyDir);
-    const restored = await view();
-    assert.equal(restored.paused, true);
-    assert.equal(restored.game.id, game);
-    assert.deepEqual(restored.gameView, before);
-    assert.deepEqual(
-      restored.seats.map((seat) => seat.id),
-      save.seats.map((seat) => seat.id),
-    );
-    await stop();
-    const migrated = new DatabaseSync(legacyPath, { readOnly: true });
-    assert.equal(migrated.prepare('PRAGMA user_version').get().user_version, 2);
-    assert.deepEqual(readCurrentSave(migrated).snapshot, save.snapshot);
-    for (const row of journal) {
-      const stored = migrated
-        .prepare('SELECT data FROM journal WHERE instance=? AND revision=?')
-        .get(row.instanceId, row.revision);
-      assert.deepEqual(decodeSave(migrated, stored.data), row);
+      const r = await response.json();
+      assert(r.ok);
+      return r.view;
     }
-    migrated.close();
-    const backup = (await readdir(legacyDir)).find((name) =>
-      name.startsWith('room-v1-backup-'),
-    );
-    assert.ok(backup);
-    assert.equal(
-      hash(await readFile(join(legacyDir, backup, 'room.sqlite'))),
-      originalHash,
-    );
-    await boot(legacyDir);
-    assert.deepEqual((await view()).gameView, before);
-    await stop();
-    const samples = join(output, 'migration-samples', game);
-    await mkdir(samples, { recursive: true });
-    const sampleFiles = [];
-    for (const [name, source] of [
-      ['original-v1.sqlite', join(legacyDir, backup, 'room.sqlite')],
-      ['migrated-v2.sqlite', legacyPath],
-      ['fresh-v2.sqlite', join(fresh, 'room.sqlite')],
-    ]) {
-      const target = join(samples, name);
-      await copyFile(source, target);
-      const sha256 = hash(await readFile(source));
-      assert.equal(hash(await readFile(target)), sha256);
-      sampleFiles.push({ path: target, sha256 });
-    }
-    report.games.push({
-      game,
-      seats,
-      journalRevisions: journal.length,
-      snapshotAndSeatIdsRestored: true,
-      originalV1Sha256: originalHash,
-      v1BackupIdentical: true,
-      allHistoricalRevisionsIdentical: true,
-      v2ReopenIdentical: true,
-      retainedMigrationSamples: sampleFiles,
+    socket = io(origin, {
+      auth: { token: ready.hostToken },
+      transports: ['websocket'],
+      forceNew: true,
+      reconnection: false,
     });
+    await once(socket, 'room:view', { signal: AbortSignal.timeout(10000) });
+    async function command(command) {
+      for (let attempt = 0; attempt < 20; attempt++) {
+        const { revision, instanceId, branch } = await view();
+        const reply = await socket.timeout(8000).emitWithAck('room:command', {
+          revision,
+          instanceId,
+          branch,
+          actionId: randomUUID(),
+          command,
+        });
+        if (
+          !reply.ok &&
+          command.type === 'pause' &&
+          reply.reason === 'stale-revision'
+        )
+          continue;
+        assert.equal(reply.ok, true, command.type + ' ' + reply.reason);
+        return view();
+      }
+      throw new Error('Unstable revision on pause');
+    }
+    async function render(release) {
+      const page = await browser.newPage({
+        viewport: { width: 1280, height: 720 },
+      });
+      const problems = [];
+      const entry =
+        '/game-packages/' +
+        release.releaseId +
+        '/' +
+        release.module.entries.web;
+      let loaded = false;
+      try {
+        await page.route('**/*', (route) => {
+          const url = new URL(route.request().url());
+          if (url.origin === origin) return route.continue();
+          problems.push('unexpected remote request');
+          return route.abort();
+        });
+        page.on('pageerror', (error) => problems.push(error.name));
+        page.on('response', (response) => {
+          const path = new URL(response.url()).pathname;
+          if (response.ok() && path === entry) loaded = true;
+          if (response.status() >= 400)
+            problems.push(response.status() + ' ' + path);
+        });
+        await page.addInitScript(
+          ({ expected, token }) => {
+            if (location.origin === expected)
+              sessionStorage.setItem('tablemax-host', token);
+          },
+          { expected: origin, token: ready.hostToken },
+        );
+        await page.goto(origin + '/host/game');
+        await page.waitForFunction(
+          (url) =>
+            location.pathname === '/host/game' &&
+            performance.getEntriesByName(url).length > 0 &&
+            !document.querySelector('.game-loading') &&
+            document.querySelectorAll('#root button').length > 0 &&
+            document.querySelector('#root')?.textContent?.trim().length > 10,
+          origin + entry,
+          { timeout: 15000 },
+        );
+        await page.evaluate(() => document.fonts.ready.then(() => undefined));
+        const screenshot = await page.screenshot({ animations: 'disabled' });
+        assert(loaded, 'Expected the selected, signed Web entry');
+        assert.deepEqual(problems, []);
+        return hash(screenshot);
+      } finally {
+        await page.close();
+      }
+    }
+    return await action({ view, command, render });
+  } finally {
+    socket?.disconnect();
+    if (child.exitCode === null && !child.killed)
+      child.stdin.end('{"type":"stop"}\n');
+    const [code] = await closed;
+    clearTimeout(timer);
+    assert.equal(code, 0, 'Service did not drain');
   }
-  assert.deepEqual(report.pageErrors, []);
-  assert.deepEqual(report.externalRequests, []);
-  report.result = 'passed';
-} catch (error) {
-  report.result = 'failed';
-  report.error = error.stack;
-  throw error;
+}
+const browser = await launchTestBrowser({ headless: true });
+try {
+  for (const release of catalog.releases) {
+    const { gameId, variantId, releaseId } = release;
+    const key = gameId + '-' + (variantId ?? 'default');
+    console.log('Starting', key);
+    const dataDir = join(work, key);
+    mkdirSync(dataDir);
+    const config = {
+      host: '127.0.0.1',
+      port: 0,
+      dataDir,
+      webDir: join(home, 'web'),
+      gamesDir,
+      playMode: 'test',
+      dataIdentity,
+    };
+    const before = await open(config, async ({ command, view }) => {
+      if ((await view()).game?.id !== gameId)
+        await command({ type: 'select-game', gameId });
+      if (variantId && (await view()).game?.releaseRef !== releaseId)
+        await command({ type: 'select-variant', variantId });
+      assert.equal((await view()).game.releaseRef, releaseId);
+      for (let n = 0; n < release.module.catalog.min; n++)
+        await command({
+          type: 'add-bot',
+          name: '验证' + (n + 1),
+          difficulty: 'default',
+        });
+      await command({ type: 'start' });
+      const limit = performance.now() + 16000;
+      while (!(await view()).history.length && performance.now() < limit)
+        await wait(60);
+      const paused = await command({ type: 'pause' });
+      assert(paused.history.length > 0, 'No saved Worker decision');
+      return paused;
+    });
+    inspect(config, 'compatible');
+    for (const buildVersion of ['1.0.9.60000', '1.1.0.0'])
+      inspect(
+        { ...config, dataIdentity: { ...dataIdentity, buildVersion } },
+        'data-origin-incompatible',
+      );
+    inspect(
+      {
+        ...config,
+        dataIdentity: { ...dataIdentity, buildSha256: '0'.repeat(64) },
+      },
+      'data-origin-incompatible',
+    );
+    const result = await open(config, async ({ view, command, render }) => {
+      const resumed = await view();
+      assert.equal(resumed.game.releaseRef, releaseId);
+      assert.equal(resumed.instanceId, before.instanceId);
+      assert.equal(resumed.branch, before.branch + 1);
+      assert.equal(resumed.paused, true);
+      assert.deepEqual(resumed.gameView, before.gameView);
+      assert.deepEqual(resumed.history, before.history);
+      const hostRenderSha256 = await render(release);
+      const rolled = await command({
+        type: 'rollback',
+        checkpointId: resumed.history.at(-1).id,
+      });
+      assert.equal(rolled.branch, resumed.branch + 1);
+      assert.equal(rolled.history.length, before.history.length - 1);
+      assert.equal(rolled.paused, true);
+      return {
+        key,
+        releaseId,
+        historyCount: before.history.length,
+        hostRenderSha256,
+        rollback: true,
+      };
+    });
+    inspect(config, 'compatible');
+    report.results.push(result);
+  }
+  assert.deepEqual(await inventory(home), frozen.files);
+  report.status = 'passed';
 } finally {
-  await stop();
-  report.allOwnedProcessesStopped = true;
-  await writeFile(
-    join(output, 'results.json'),
+  await browser.close();
+  writeFileSync(
+    join(work, 'verification.json'),
     JSON.stringify(report, null, 2) + '\n',
-  );
-  process.stdout.write(
-    JSON.stringify({
-      result: report.result,
-      games: report.games.length,
-      output,
-    }) + '\n',
+    { flag: 'wx' },
   );
 }
+console.log(report.status, report.results.length);

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { rulesByVariant } from '../rules';
 import { pokemonExpansion as rules, createInitialState } from './index';
 import { card } from './cards';
 import {
@@ -318,4 +319,15 @@ describe('v3 authoritative event profile', () => {
     expect(next.deck).toHaveLength(112);
     expect(next.randomEvent).toBeUndefined();
   });
+});
+
+it('only accepts the current saved rules profile in the installed expansion gameplay', () => {
+  const installed = rulesByVariant.expansion;
+  const ctx = context();
+  const current = installed.initialize(ctx);
+  expect(installed.validateState(current, ctx.seats)).toEqual(current);
+  for (const old of ['legacy', 'research-buffer-v2'] as const)
+    expect(() =>
+      installed.validateState(createInitialState(ctx, old), ctx.seats),
+    ).toThrow('不受此构建支持');
 });

@@ -20,7 +20,7 @@ export interface ModuleManifest {
     sdk: number;
     protocol: number;
     webHost: number;
-    /** Required platform behavior; nonempty lists require module protocol 8. */
+    /** Required platform behavior. */
     requiredCapabilities?: string[];
     rulesVersion: string;
     stateVersion: number;
@@ -29,11 +29,9 @@ export interface ModuleManifest {
   };
   entries: { rules: string; bot: string; web: string };
   cover: string | null;
-  /** Package-relative detail document. Older modules may embed the same fields. */
+  /** Package-relative detail document. */
   details?: string;
   guidance?: boolean;
-  /** Legacy reader compatibility only; variants are the source of new summaries. */
-  versions?: { name: string; selected: boolean; description: string }[];
   defaultVariantId?: string;
   /** Retired IDs remain recoverable but cannot start a new game. */
   retiredVariantIds?: string[];
@@ -103,7 +101,7 @@ export interface GameDetails {
 /** Service/Worker descriptors retain compatibility and budgets, not detail copy. */
 export type RuntimeModuleManifest = Omit<
   ModuleManifest,
-  'introduction' | 'botIntroduction' | 'guidance' | 'versions' | 'variants'
+  'introduction' | 'botIntroduction' | 'guidance' | 'variants'
 > & {
   variants?: Omit<
     NonNullable<ModuleManifest['variants']>[number],

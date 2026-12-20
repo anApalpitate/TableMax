@@ -1,13 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createHash, randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BotStrategy, GameRules } from '@tablemax/game-sdk';
@@ -29,6 +23,7 @@ import { pokemonExpansion } from '../../../games/pokemon-encounters/expansion';
 import { bot as pokemonBot } from '../../../games/pokemon-encounters/expansion/bot';
 import { SqliteSaveRepository } from './save-repository';
 import { readCurrentSave, readJournalSave } from './save-audit';
+import { ROOM_FORMAT } from './data-compatibility';
 
 class LegacySource implements SaveRepository {
   value: Save | null = null;
@@ -131,9 +126,9 @@ function writeLegacy(path: string, source: LegacySource) {
   database.close();
 }
 
-describe('real game format-1 SQLite compatibility', () => {
+describe('real game marked SQLite restoration', () => {
   it.each(games)(
-    '$id restores v1, continues a legal action, and restarts v2',
+    '$id rejects an unmarked v1 and restores an exact current-build game',
     async (game) => {
       const source = new LegacySource();
       const originalRoom = room(game, source);
@@ -151,13 +146,24 @@ describe('real game format-1 SQLite compatibility', () => {
       await legalAction(originalRoom, game, source.value!, credentials);
       expect(source.value!.history.length).toBeGreaterThan(0);
 
+      const legacyPath = mkdtempSync(
+        join(tmpdir(), 'tablemax-storage-old-game-'),
+      );
+      writeLegacy(legacyPath, source);
+      const legacyFile = join(legacyPath, 'room.sqlite');
+      const originalBytes = readFileSync(legacyFile);
+      expect(() => new SqliteSaveRepository(legacyPath)).toThrow(
+        'data-origin-missing',
+      );
+      expect(readFileSync(legacyFile)).toEqual(originalBytes);
+
       const path = mkdtempSync(join(tmpdir(), 'tablemax-storage-game-'));
-      writeLegacy(path, source);
       const file = join(path, 'room.sqlite');
-      const originalBytes = readFileSync(file);
-      const repository = new SqliteSaveRepository(path);
+      let repository = new SqliteSaveRepository(path);
+      for (const value of source.journal) repository.save(value);
+      repository.close();
+      repository = new SqliteSaveRepository(path);
       expect(repository.load()).toEqual(source.value);
-      expect(readFileSync(file)).toEqual(originalBytes);
       const restored = room(game, repository);
       expect(restored.restored).toBe(true);
       expect(restored.view().paused).toBe(true);
@@ -171,20 +177,15 @@ describe('real game format-1 SQLite compatibility', () => {
       repository.close();
 
       const audit = new DatabaseSync(file, { readOnly: true });
-      expect(audit.prepare('PRAGMA user_version').get()?.user_version).toBe(2);
+      expect(audit.prepare('PRAGMA user_version').get()?.user_version).toBe(
+        ROOM_FORMAT,
+      );
       for (let index = 0; index < source.journal.length; index++)
         expect(readJournalSave(audit, index + 1)).toEqual(
           source.journal[index],
         );
       expect(readCurrentSave(audit)).toEqual(continued);
       audit.close();
-      const backup = readdirSync(path).find((entry) =>
-        entry.startsWith('room-v1-backup-'),
-      )!;
-      expect(readFileSync(join(path, backup, 'room.sqlite'))).toEqual(
-        originalBytes,
-      );
-
       const reopened = new SqliteSaveRepository(path);
       expect(reopened.load()).toEqual(continued);
       const restarted = room(game, reopened);
@@ -199,32 +200,30 @@ describe('real game format-1 SQLite compatibility', () => {
         expect(restarted.view(token).self.seatId).toBe(seatId);
       reopened.close();
 
-      const evidence = join(
-        process.cwd(),
-        'artifacts/maintenance/v1.0.2/pokemon-expansion-completion-20261006/storage',
-      );
-      mkdirSync(evidence, { recursive: true });
-      writeFileSync(
-        join(evidence, `game-${game.id.replace('/', '-')}.json`),
-        JSON.stringify(
-          {
-            game: game.id,
-            scope:
-              'Real rules and RoomCoordinator with human credentials, v1 migration, legal action and v2 restart. No Worker or bot strength run.',
-            legacyRevisions: source.journal.length,
-            originalSha256: createHash('sha256')
-              .update(originalBytes)
-              .digest('hex'),
-            continuedRevision: continued.revision,
-            continuedBranch: continued.branch,
-            checkpoints: continued.history.length,
-            bytes: readFileSync(file).length,
-            result: 'passed',
-          },
-          null,
-          2,
-        ),
-      );
+      const evidence = process.env.TABLEMAX_STORAGE_EVIDENCE;
+      if (evidence) mkdirSync(evidence, { recursive: true });
+      if (evidence)
+        writeFileSync(
+          join(evidence, `game-${game.id.replace('/', '-')}.json`),
+          JSON.stringify(
+            {
+              game: game.id,
+              scope:
+                'Real rules and RoomCoordinator with human credentials, v1 rejection, same-build legal action and room format 3 restart.',
+              retainedRevisions: source.journal.length,
+              originalSha256: createHash('sha256')
+                .update(originalBytes)
+                .digest('hex'),
+              continuedRevision: continued.revision,
+              continuedBranch: continued.branch,
+              checkpoints: continued.history.length,
+              bytes: readFileSync(file).length,
+              result: 'passed',
+            },
+            null,
+            2,
+          ),
+        );
     },
   );
 });

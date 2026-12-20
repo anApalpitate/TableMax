@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { io, type Socket } from 'socket.io-client';
@@ -28,14 +28,18 @@ import {
   eventKinds,
   effectiveCard,
 } from '../../../games/pokemon-encounters/expansion/events';
-import type { RulesProfile } from '../../../games/pokemon-encounters/expansion/config/types';
 
 const run = `run-${Date.now()}-${randomUUID().slice(0, 8)}`;
 const evidence = resolve(
-  'artifacts/maintenance/v1.0.6/pokemon-events-v3-verification/network',
+  process.env.TABLEMAX_EVENTS_EVIDENCE ??
+    'artifacts/maintenance/v1.0.6/pokemon-events-v3-verification/network',
   run,
 );
-const webDir = resolve('tmp/pokemon-events-v3-verification', run, 'web');
+const webDir = resolve(
+  process.env.TABLEMAX_TEST_TMP_ROOT ?? 'tmp/pokemon-events-v3-verification',
+  run,
+  'web',
+);
 mkdirSync(evidence, { recursive: true });
 mkdirSync(webDir, { recursive: true });
 writeFileSync(
@@ -219,10 +223,7 @@ async function network(dataDir: string) {
 }
 type Network = Awaited<ReturnType<typeof network>>;
 type Client = Awaited<ReturnType<Network['connect']>>;
-async function seedTable(
-  dataDir: string,
-  profile: RulesProfile = 'events-research-v3',
-) {
+async function seedTable(dataDir: string) {
   let live = await network(dataDir);
   const tokens: Record<string, string> = {};
   try {
@@ -252,18 +253,6 @@ async function seedTable(
     await live.ok(live.host, { type: 'start' });
   } finally {
     await live.close();
-  }
-  if (profile !== 'events-research-v3') {
-    const fixture = readSave(dataDir);
-    const random = new RandomSource(610212);
-    fixture.snapshot!.state = createInitialState(
-      { seats: Object.keys(tokens), random },
-      profile,
-    );
-    fixture.snapshot!.random = random.state;
-    fixture.history = [];
-    fixture.revision++;
-    writeSave(dataDir, fixture);
   }
   live = await network(dataDir);
   try {
@@ -609,53 +598,77 @@ describe('v3 events through real network and SQLite', () => {
     }
   }, 60000);
 
-  it('restores a separately prepared v2 SQLite fixture with its old deck, values and two-card Mewtwo semantics', async () => {
+  it('rejects a historical v2 rule profile before any write even in a current storage container', async () => {
     const dataDir = join(evidence, 'v2-independent');
-    const tokens = await seedTable(dataDir, 'research-buffer-v2');
+    const tokens = await seedTable(dataDir);
     const fixture = readSave(dataDir);
-    const state = fixture.snapshot!.state as State;
+    const random = new RandomSource(610212);
+    const state = createInitialState(
+      { seats: Object.keys(tokens), random },
+      'research-buffer-v2',
+    );
+    fixture.snapshot!.state = state;
+    fixture.snapshot!.random = random.state;
+    fixture.history = [];
+    fixture.revision++;
     expect(state.rulesProfile).toBe('research-buffer-v2');
     expect(state.randomEvent).toBeUndefined();
     expect(card('ordinary-metagross#01', 'research-buffer-v2').value).toBe(10);
-    top(state, 'special-mewtwo#01');
-    fixture.revision++;
-    conserved(state);
+    expect(
+      effectiveCard('ordinary-metagross#01', 'research-buffer-v2').value,
+    ).toBe(10);
+    const cards = [
+      ...state.deck,
+      ...state.discard,
+      ...(state.held ? [state.held] : []),
+      ...Object.values(state.boards)
+        .flat()
+        .map((slot) => slot.instanceId),
+      ...Object.values(state.buffersBySeat ?? {}).filter(
+        (id): id is string => id !== null,
+      ),
+    ];
+    expect(cards.sort()).toEqual(
+      instancesForSeats(2, 'research-buffer-v2').sort(),
+    );
     writeSave(dataDir, fixture);
-    const { live, players } = await reconnect(dataDir, tokens);
+    function snapshot(root: string): Record<string, Buffer | object> {
+      return Object.fromEntries(
+        readdirSync(root, { withFileTypes: true }).map((entry) => {
+          const path = join(root, entry.name);
+          return [
+            entry.name,
+            entry.isDirectory() ? snapshot(path) : readFileSync(path),
+          ];
+        }),
+      );
+    }
+    const original = snapshot(dataDir);
+    let unexpected: Network | undefined;
     try {
-      expect(readSave(dataDir).snapshot!.state).toEqual(state);
-      await live.ok(live.host, { type: 'resume' });
-      const actor = players[state.turnSeat]!;
-      await live.ok(actor, {
-        type: 'game',
-        decisionId: actor.view.decisionId!,
-        action: { type: 'draw', source: 'deck' },
-      });
-      const other = state.seatOrder.find((seat) => seat !== state.turnSeat)!;
-      await live.ok(actor, {
-        type: 'game',
-        decisionId: actor.view.decisionId!,
-        action: { type: 'mewtwo-target', seat: other, a: 1, b: 2 },
-      });
-      expect(game(actor).peek!.cards).toHaveLength(2);
-      expect(game(live.publicClient).peek).toBeNull();
-      expect(game(live.publicClient).currentEvent).toBeUndefined();
-      const continued = readSave(dataDir).snapshot!.state as State;
-      conserved(continued);
-      expect(
-        effectiveCard('ordinary-metagross#01', 'research-buffer-v2').value,
-      ).toBe(10);
-      results.push({
-        scenario: 'independent v2 save',
-        detail: {
-          physicalCards: instancesForSeats(2, 'research-buffer-v2').length,
-          metagross: 10,
-          privateSlots: 2,
-          noV3EventFields: true,
-        },
+      await expect(
+        network(dataDir).then((live) => {
+          unexpected = live;
+          return live;
+        }),
+      ).rejects.toMatchObject({
+        message: 'data-release-mismatch',
+        cause: expect.objectContaining({
+          message: '扩展玩法存档规则配置不受此构建支持。',
+        }),
       });
     } finally {
-      await live.close();
+      await unexpected?.close();
     }
+    expect(snapshot(dataDir)).toEqual(original);
+    results.push({
+      scenario: 'independent v2 save rejected',
+      detail: {
+        physicalCards: cards.length,
+        metagross: 10,
+        noV3EventFields: true,
+        originalDatabaseAndSideFilesPreserved: true,
+      },
+    });
   }, 60000);
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createHash, randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
   RoomCoordinator,
@@ -10,13 +10,10 @@ import {
 } from '../../../../packages/platform-core/src';
 import type { Command } from '../../../../packages/protocol/src';
 import { SqliteSaveRepository } from '../../../../apps/server/src/save-repository';
-import { pokemonExpansion, createInitialState } from '../index';
-const rules = {
-  ...pokemonExpansion,
-  initialize: (context: Parameters<typeof pokemonExpansion.initialize>[0]) =>
-    createInitialState(context, 'research-buffer-v2'),
-};
+import { createInitialState } from '../index';
+import { rulesByVariant } from '../../rules';
 import { legacyRules } from '../legacy-test';
+const rules = rulesByVariant.expansion;
 import { bot } from '../bot';
 import type { State } from '../state';
 
@@ -93,9 +90,15 @@ function writeLegacy(directory: string, source: LegacySource) {
   database.close();
 }
 
-describe('configuration extraction keeps real SQLite saves and branch authority compatible', () => {
+function temporaryDirectory(prefix: string) {
+  const root = resolve(process.env.TABLEMAX_TEST_TMP_ROOT ?? 'tmp');
+  mkdirSync(root, { recursive: true });
+  return mkdtempSync(join(root, prefix));
+}
+
+describe('current SQLite saves keep exact research configuration and branch authority', () => {
   for (const seats of [2, 3, 4, 5, 6])
-    it(`${seats} players: v1 migration, locked vote rollback and v2 restart`, async () => {
+    it(`${seats} players: saved vote rollback and current SQLite restart`, async () => {
       const source = new LegacySource();
       const original = coordinator(source);
       const credentials = new Map<string, string>();
@@ -114,19 +117,19 @@ describe('configuration extraction keeps real SQLite saves and branch authority 
         'initial-flip',
       );
       const checkpoint = afterFinalVote.history.at(-1)!;
-      const directory = resolve(
-        'artifacts/maintenance/v1.0.4/research-redesign-20261008/core',
-        `sqlite-${seats}-${Date.now()}-${randomUUID().slice(0, 8)}`,
-      );
-      mkdirSync(directory, { recursive: true });
-      writeLegacy(directory, source);
+      const oldDirectory = temporaryDirectory('research-v1-');
+      writeLegacy(oldDirectory, source);
+      const originalFile = join(oldDirectory, 'room.sqlite');
+      const originalBytes = readFileSync(originalFile);
+      expect(() => new SqliteSaveRepository(oldDirectory)).toThrow();
+      expect(readFileSync(originalFile)).toEqual(originalBytes);
+      const directory = temporaryDirectory('research-current-');
       const file = join(directory, 'room.sqlite');
-      const originalBytes = readFileSync(file);
       const repository = new SqliteSaveRepository(directory);
+      repository.save(afterFinalVote);
       let continued: Save;
       try {
         expect(repository.load()).toEqual(afterFinalVote);
-        expect(readFileSync(file)).toEqual(originalBytes);
         const restored = coordinator(repository, original.hostToken);
         expect(restored.restored).toBe(true);
         expect(restored.view().paused).toBe(true);
@@ -150,12 +153,6 @@ describe('configuration extraction keeps real SQLite saves and branch authority 
       } finally {
         repository.close();
       }
-      const backup = readdirSync(directory).find((name) =>
-        name.startsWith('room-v1-backup-'),
-      )!;
-      expect(readFileSync(join(directory, backup, 'room.sqlite'))).toEqual(
-        originalBytes,
-      );
       const reopened = new SqliteSaveRepository(directory);
       try {
         expect(reopened.load()).toEqual(continued!);
@@ -172,7 +169,7 @@ describe('configuration extraction keeps real SQLite saves and branch authority 
       try {
         expect(
           database.prepare('PRAGMA user_version').get()?.user_version,
-        ).toBe(2);
+        ).toBe(3);
       } finally {
         database.close();
       }
@@ -183,7 +180,7 @@ describe('configuration extraction keeps real SQLite saves and branch authority 
             seats,
             result: 'passed',
             scope:
-              'Actual RoomCoordinator and SQLite v1 migration/v2 restart; saved final vote replay and branch rollback; player identity and current phone-owner authority retained. Synthetic human seats, no GUI/Worker or real user save.',
+              'Actual RoomCoordinator and current SQLite restart with rejection of pre-baseline v1 bytes; saved final vote replay and branch rollback; player identity and current phone-owner authority retained. Synthetic human seats, no GUI/Worker or real user save.',
             legacyRevisions: source.journal.length,
             continuedRevision: continued!.revision,
             branch: continued!.branch,
@@ -200,129 +197,130 @@ describe('configuration extraction keeps real SQLite saves and branch authority 
 });
 
 describe('actual SQLite rules-profile and buffer restore', () => {
-  for (const profile of ['legacy', 'research-buffer-v2'] as const)
-    it(`${profile}: current-round bytes and credentials survive the new runtime`, async () => {
-      const source = new LegacySource(),
-        original = coordinator(
-          source,
-          undefined,
-          profile === 'legacy' ? legacyRules : rules,
+  it('rejects both historical saved rules profiles through the installed game', () => {
+    const context = { seats: ['a', 'b'], random: { next: () => 0.1 } };
+    const legacy = legacyRules.initialize(context);
+    const previous = createInitialState(context, 'research-buffer-v2');
+    for (const state of [legacy, previous])
+      expect(() => rules.validateState(state, context.seats)).toThrow(
+        '不受此构建支持',
+      );
+  });
+
+  it('current profile: research vote, buffer use, credentials and restart remain exact', async () => {
+    const source = new LegacySource(),
+      original = coordinator(source);
+    const credentials = new Map<string, string>();
+    for (let i = 0; i < 2; i++) {
+      const player = await original.join(`档案验证${i + 1}`);
+      credentials.set(original.view(player.token).self.seatId!, player.token);
+      await command(original, { type: 'ready', ready: true }, player.token);
+    }
+    await command(original, { type: 'start' });
+    for (let i = 0; i < 2; i++)
+      await vote(original, source.value!, credentials);
+    const before = source.load()!;
+    expect((before.snapshot!.state as State).rulesProfile).toBe(
+      'events-research-v3',
+    );
+    const directory = temporaryDirectory('research-buffer-current-');
+    const repository = new SqliteSaveRepository(directory);
+    repository.save(before);
+    let continued: Save;
+    try {
+      const restored = coordinator(repository, original.hostToken);
+      expect(restored.restored).toBe(true);
+      expect((repository.load() as Save).snapshot).toEqual(before.snapshot);
+      expect((repository.load() as Save).history).toEqual(before.history);
+      for (const [id, token] of credentials)
+        expect(restored.view(token).self.seatId).toBe(id);
+      await command(restored, { type: 'resume' });
+      for (const [id, token] of credentials) {
+        const decision = rules
+          .decisions((repository.load() as Save).snapshot!.state as State)
+          .find((d) => d.seatId === id)!;
+        await command(
+          restored,
+          {
+            type: 'game',
+            decisionId: decision.id,
+            action: { type: 'initial-flip', slot: 0 },
+          },
+          token,
         );
-      const credentials = new Map<string, string>();
-      for (let i = 0; i < 2; i++) {
-        const player = await original.join(`档案验证${i + 1}`);
-        credentials.set(original.view(player.token).self.seatId!, player.token);
-        await command(original, { type: 'ready', ready: true }, player.token);
       }
-      await command(original, { type: 'start' });
-      for (let i = 0; i < 2; i++)
-        await vote(original, source.value!, credentials);
-      const before = source.load()!;
-      expect((before.snapshot!.state as State).rulesProfile).toBe(
-        profile === 'legacy' ? undefined : profile,
-      );
-      const directory = resolve(
-        'artifacts/maintenance/v1.0.4/research-redesign-20261008/core',
-        `sqlite-${profile}-${Date.now()}-${randomUUID().slice(0, 8)}`,
-      );
-      mkdirSync(directory, { recursive: true });
-      writeLegacy(directory, source);
-      const repository = new SqliteSaveRepository(directory);
-      let continued: Save;
-      try {
-        const restored = coordinator(repository, original.hostToken);
-        expect(restored.restored).toBe(true);
-        expect((repository.load() as Save).snapshot).toEqual(before.snapshot);
-        expect((repository.load() as Save).history).toEqual(before.history);
-        for (const [id, token] of credentials)
-          expect(restored.view(token).self.seatId).toBe(id);
-        await command(restored, { type: 'resume' });
-        for (const [id, token] of credentials) {
-          const decision = rules
-            .decisions((repository.load() as Save).snapshot!.state as State)
-            .find((d) => d.seatId === id)!;
+      {
+        let stored = false;
+        for (let step = 0; step < 100 && !stored; step++) {
+          const state = (repository.load() as Save).snapshot!.state as State;
+          if (['round-result', 'match-result'].includes(state.phase))
+            throw Error('Buffer fixture ended too early');
+          const decision = rules.decisions(state)[0]!,
+            legal = rules.legalActions(state, decision.seatId);
+          const selected =
+            legal.find((a) => a.type === 'store-buffer') ??
+            legal.find((a) => a.type === 'draw' && a.source === 'deck') ??
+            legal.find((a) => a.type === 'decline-ability') ??
+            legal[0]!;
           await command(
             restored,
-            {
-              type: 'game',
-              decisionId: decision.id,
-              action: { type: 'initial-flip', slot: 0 },
-            },
-            token,
+            { type: 'game', decisionId: decision.id, action: selected },
+            credentials.get(decision.seatId)!,
           );
-        }
-        if (profile === 'research-buffer-v2') {
-          let stored = false;
-          for (let step = 0; step < 100 && !stored; step++) {
-            const state = (repository.load() as Save).snapshot!.state as State;
-            if (['round-result', 'match-result'].includes(state.phase))
-              throw Error('Buffer fixture ended too early');
-            const decision = rules.decisions(state)[0]!,
-              legal = rules.legalActions(state, decision.seatId);
-            const selected =
-              legal.find((a) => a.type === 'store-buffer') ??
-              legal.find((a) => a.type === 'draw' && a.source === 'deck') ??
-              legal.find((a) => a.type === 'decline-ability') ??
-              legal[0]!;
+          if (selected.type === 'store-buffer') {
+            stored = true;
+            const after = repository.load() as Save,
+              checkpoint = after.history.at(-1)!;
+            expect(
+              Object.values(
+                (after.snapshot!.state as State).buffersBySeat!,
+              ).some(Boolean),
+            ).toBe(true);
+            await command(restored, {
+              type: 'rollback',
+              checkpointId: checkpoint.id,
+            });
+            const reverted = (repository.load() as Save).snapshot!
+              .state as State;
+            expect(reverted.held).not.toBeNull();
+            expect(
+              Object.values(reverted.buffersBySeat!).every((v) => v === null),
+            ).toBe(true);
+            await command(restored, { type: 'resume' });
+            const replayDecision = rules.decisions(reverted)[0]!;
             await command(
               restored,
-              { type: 'game', decisionId: decision.id, action: selected },
-              credentials.get(decision.seatId)!,
+              {
+                type: 'game',
+                decisionId: replayDecision.id,
+                action: { type: 'store-buffer' },
+              },
+              credentials.get(replayDecision.seatId)!,
             );
-            if (selected.type === 'store-buffer') {
-              stored = true;
-              const after = repository.load() as Save,
-                checkpoint = after.history.at(-1)!;
-              expect(
-                Object.values(
-                  (after.snapshot!.state as State).buffersBySeat!,
-                ).some(Boolean),
-              ).toBe(true);
-              await command(restored, {
-                type: 'rollback',
-                checkpointId: checkpoint.id,
-              });
-              const reverted = (repository.load() as Save).snapshot!
-                .state as State;
-              expect(reverted.held).not.toBeNull();
-              expect(
-                Object.values(reverted.buffersBySeat!).every((v) => v === null),
-              ).toBe(true);
-              await command(restored, { type: 'resume' });
-              const replayDecision = rules.decisions(reverted)[0]!;
-              await command(
-                restored,
-                {
-                  type: 'game',
-                  decisionId: replayDecision.id,
-                  action: { type: 'store-buffer' },
-                },
-                credentials.get(replayDecision.seatId)!,
-              );
-              expect((repository.load() as Save).snapshot!.state).toEqual(
-                after.snapshot!.state,
-              );
-            }
+            expect((repository.load() as Save).snapshot!.state).toEqual(
+              after.snapshot!.state,
+            );
           }
-          expect(stored).toBe(true);
         }
-        continued = repository.load() as Save;
-      } finally {
-        repository.close();
+        expect(stored).toBe(true);
       }
-      const reopened = new SqliteSaveRepository(directory);
-      try {
-        const restarted = coordinator(reopened, original.hostToken);
-        expect(restarted.restored).toBe(true);
-        expect((reopened.load() as Save).snapshot).toEqual(continued!.snapshot);
-        expect((reopened.load() as Save).history).toEqual(continued!.history);
-        expect(
-          ((reopened.load() as Save).snapshot!.state as State).rulesProfile,
-        ).toBe(profile === 'legacy' ? undefined : profile);
-        for (const [id, token] of credentials)
-          expect(restarted.view(token).self.seatId).toBe(id);
-      } finally {
-        reopened.close();
-      }
-    });
+      continued = repository.load() as Save;
+    } finally {
+      repository.close();
+    }
+    const reopened = new SqliteSaveRepository(directory);
+    try {
+      const restarted = coordinator(reopened, original.hostToken);
+      expect(restarted.restored).toBe(true);
+      expect((reopened.load() as Save).snapshot).toEqual(continued!.snapshot);
+      expect((reopened.load() as Save).history).toEqual(continued!.history);
+      expect(
+        ((reopened.load() as Save).snapshot!.state as State).rulesProfile,
+      ).toBe('events-research-v3');
+      for (const [id, token] of credentials)
+        expect(restarted.view(token).self.seatId).toBe(id);
+    } finally {
+      reopened.close();
+    }
+  });
 });

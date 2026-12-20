@@ -1,4 +1,4 @@
-import type { Role, Variant } from './types';
+import type { Role } from './types';
 
 export const CONFIGURED_RULES_VERSION = 'classic-2012-configured-1';
 export const ROLE_NAMES: Record<Role, string> = {
@@ -57,11 +57,4 @@ export function configuredRoles(count: number): Role[] {
     ...Array<Role>(setup.servants).fill('servant'),
     ...setup.evil,
   ];
-}
-export function rulesVersionFor(variant: Variant): string {
-  return variant === 'configured'
-    ? CONFIGURED_RULES_VERSION
-    : variant === 'court'
-      ? 'classic-2012-court-1'
-      : 'classic-2012-1';
 }

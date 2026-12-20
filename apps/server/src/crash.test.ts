@@ -1,14 +1,10 @@
 import { it, expect } from 'vitest';
-import { fork } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { resolve, join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, statSync, writeFileSync } from 'node:fs';
 import { build } from 'esbuild';
 import { io } from 'socket.io-client';
-import { createService as createServiceBase } from './service';
-import { rules, bot } from '@tablemax/game-template';
-const createService = (input: Parameters<typeof createServiceBase>[0]) =>
-  createServiceBase(input, { rules, bot });
 import type { CommandReply } from '@tablemax/protocol';
 
 it('recovers a transaction ACK after forcibly killing the actual server process', async () => {
@@ -26,25 +22,52 @@ it('recovers a transaction ACK after forcibly killing the actual server process'
     format: 'cjs',
     target: 'node22',
   });
-  const child = fork(path, [], {
-    env: {
-      ...process.env,
-      TABLEMAX_CRASH_DATA: dir,
-      TABLEMAX_CRASH_WEB: webDir,
-    },
-    stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
-  });
-  const exited = new Promise<void>((r) => child.once('exit', () => r()));
-  const ready = await new Promise<{ port: number; hostToken: string }>(
-    (r, reject) => {
-      child.once('message', (m) => r(m as { port: number; hostToken: string }));
-      child.once('error', reject);
-      child.once('exit', () =>
-        reject(new Error('crash fixture exited before ready')),
-      );
-    },
-  );
-  const origin = `http://127.0.0.1:${ready.port}`;
+  async function launch() {
+    const child = spawn(process.execPath, [path], {
+      env: {
+        ...process.env,
+        TABLEMAX_CRASH_DATA: dir,
+        TABLEMAX_CRASH_WEB: webDir,
+      },
+      windowsHide: true,
+      stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
+    });
+    let diagnostic = '';
+    child.stderr?.on('data', (bytes: Buffer) => {
+      diagnostic = (diagnostic + bytes.toString()).slice(-4000);
+    });
+    const exited = new Promise<void>((done) =>
+      child.once('close', () => done()),
+    );
+    const ready = await new Promise<{ port: number; hostToken: string }>(
+      (done, reject) => {
+        child.once('message', (message) =>
+          done(message as { port: number; hostToken: string }),
+        );
+        child.once('error', reject);
+        child.once('close', (code) =>
+          reject(
+            new Error(
+              `crash fixture exited before ready (${code}): ${diagnostic}`,
+            ),
+          ),
+        );
+      },
+    );
+    return {
+      child,
+      ready,
+      origin: `http://127.0.0.1:${ready.port}`,
+      exited,
+      async kill() {
+        if (child.exitCode === null && child.signalCode === null)
+          child.kill('SIGKILL');
+        await exited;
+      },
+    };
+  }
+  const running = await launch();
+  const { ready, origin } = running;
   const post = async (url: string, body: unknown) =>
     (
       await fetch(`${origin}${url}`, {
@@ -101,30 +124,40 @@ it('recovers a transaction ACK after forcibly killing the actual server process'
       expect((await send({ type: 'start' })).ok).toBe(true);
       const before = (await post('/api/session/view', { token: player.token }))
         .view;
-      child.kill('SIGKILL');
-      await exited;
-      const restored = await createService({
-        dataDir: dir,
-        webDir,
-        host: '127.0.0.1',
-        port: 0,
-      });
+      await running.kill();
+      // A forced termination leaves the acknowledged changes in the service's
+      // WAL files. Reopen the exact compiled executable, not a different source build.
+      expect(statSync(join(dir, 'foundation.sqlite-wal')).size).toBeGreaterThan(
+        32,
+      );
+      expect(statSync(join(dir, 'room.sqlite-wal')).size).toBeGreaterThan(32);
+      const restored = await launch();
       try {
-        expect(restored.room.view(player.token).gameView).toEqual(
-          before.gameView,
-        );
-        expect(restored.room.view().paused).toBe(true);
-        expect(restored.room.view().revision).toBeGreaterThan(before.revision);
+        const response = await fetch(`${restored.origin}/api/session/view`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: player.token }),
+        });
+        expect(response.status).toBe(200);
+        const { view } = await response.json();
+        expect(view.self).toEqual(before.self);
+        expect(view.gameView).toEqual(before.gameView);
+        expect(view.paused).toBe(true);
+        expect(view.revision).toBeGreaterThan(before.revision);
+        expect(view.branch).toBeGreaterThan(before.branch);
+        const health = await (
+          await fetch(`${restored.origin}/api/foundation/health`)
+        ).json();
+        expect(health.starts).toBe(2);
+        expect(restored.ready.hostToken).not.toBe(ready.hostToken);
       } finally {
-        await restored.close();
+        await restored.kill();
       }
     } finally {
       p.disconnect();
     }
   } finally {
     host.disconnect();
-    if (child.exitCode === null && child.signalCode === null)
-      child.kill('SIGKILL');
-    await exited;
+    await running.kill();
   }
 }, 15_000);

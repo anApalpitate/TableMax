@@ -150,7 +150,7 @@ export function publicReleaseDetails(
   const found = store.resolveModule(releaseId);
   if (!found) return undefined;
   const descriptor = found.release.module;
-  if (descriptor.details === undefined) return projectGameDetails(descriptor);
+  if (descriptor.details === undefined) return undefined;
   if (!safePath(descriptor.details) || !descriptor.details.startsWith('web/'))
     return undefined;
   const file = store.resolvePublicFile(releaseId, descriptor.details);
@@ -158,7 +158,7 @@ export function publicReleaseDetails(
   try {
     const value: unknown = JSON.parse(readFileSync(file, 'utf8'));
     if (!isDetailDocument(value, found.release.gameId)) return undefined;
-    // Reuse the same allowlist as source metadata and legacy embedded documents.
+    // Reuse the same allowlist as source detail metadata.
     return projectGameDetails(value);
   } catch {
     return undefined;

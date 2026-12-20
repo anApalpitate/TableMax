@@ -42,6 +42,9 @@ namespace TableMax.Desktop
         private readonly Dictionary<int, Process> browserProcesses = new Dictionary<int, Process>();
         private TaskCompletionSource<bool> browserReleased = new TaskCompletionSource<bool>();
         private readonly InstallationManifest installation;
+        private readonly DataIdentity dataIdentity;
+        private readonly bool independentData;
+        private bool dataReady;
         private InstallationSession installationSession;
         private ApplicationUpdate updates;
         private UpdateActivation updateActivation;
@@ -58,10 +61,10 @@ namespace TableMax.Desktop
         public CoreWebView2Environment Environment { get; private set; }
         public DisplaySettingsStore Displays { get; }
 
-        public DesktopContext(string dataDirectory, string[] arguments, bool testing, bool checking, EventWaitHandle reopenEvent, TableMax.Portable.StorageConfiguration storage, InstallationManifest installation = null, StartupFeedback startupFeedback = null)
+        public DesktopContext(string dataDirectory, string[] arguments, bool testing, bool checking, EventWaitHandle reopenEvent, TableMax.Portable.StorageConfiguration storage, DataIdentity dataIdentity, bool independentData, InstallationManifest installation = null, StartupFeedback startupFeedback = null)
         {
             Storage = storage; DataDirectory = dataDirectory; this.arguments = arguments; Testing = testing; Checking = checking;
-            this.installation = installation;
+            this.installation = installation; this.dataIdentity = dataIdentity; this.independentData = independentData;
             this.startupFeedback = startupFeedback; updateRequested = arguments.Contains("--check-updates");
             Displays = new DisplaySettingsStore(dataDirectory);
             dispatch.CreateControl();
@@ -81,6 +84,7 @@ namespace TableMax.Desktop
             var healthToken = System.Environment.GetEnvironmentVariable("TABLEMAX_INSTALLATION_HEALTH_TOKEN");
             System.Environment.SetEnvironmentVariable("TABLEMAX_INSTALLATION_HEALTH_PIPE", null);
             System.Environment.SetEnvironmentVariable("TABLEMAX_INSTALLATION_HEALTH_TOKEN", null);
+            System.Environment.SetEnvironmentVariable("TABLEMAX_INSTALLATION_INDEPENDENT", null);
             updates = new ApplicationUpdate(installation, Testing, PrepareUpdate, () => Post(async () => await Quit()), UpdateStopped, value => Post(() => { foreach (var window in windows.ToArray()) if (!window.IsDisposed && window.Managed && window.Role == "host") window.Changed("update", value); }));
             // Shared runtime, cache location and production debug policy belong to
             // the application; inherited development overrides must not change them.
@@ -120,20 +124,13 @@ namespace TableMax.Desktop
                     await Quit();
                 });
                 var directory = AppDomain.CurrentDomain.BaseDirectory;
-                // A source build registers its current flat modules directly. Its
-                // mutable games cache must never be recursively preserved into itself.
-                if (!File.Exists(Path.Combine(directory, ".tablemax-development.json")))
-                    TableMax.Portable.LegacyGames.Preserve(directory, Path.Combine(Storage.Root, "games"));
                 System.Environment.SetEnvironmentVariable("NODE_OPTIONS", null);
                 System.Environment.SetEnvironmentVariable("NODE_PATH", null);
                 StartupStage("service.start.await");
-                var ready = await service.Start(directory, new
-                {
-                    host = System.Environment.GetEnvironmentVariable("TABLEMAX_HOST") ?? "0.0.0.0",
-                    port, dataDir = DataDirectory, webDir = Path.Combine(directory, "web"),
-                    gamesDir = Path.Combine(Storage.Root, "games"),
-                    playMode = arguments.Contains("--tablemax-play-mode") ? "play" : Testing || arguments.Contains("--tablemax-test-mode") ? "test" : "play"
-                });
+                var ready = await service.Start(directory, DataCompatibility.ServiceConfiguration(directory, Storage.Root, DataDirectory, dataIdentity,
+                    System.Environment.GetEnvironmentVariable("TABLEMAX_HOST") ?? "0.0.0.0", port,
+                    arguments.Contains("--tablemax-play-mode") ? "play" : Testing || arguments.Contains("--tablemax-test-mode") ? "test" : "play"));
+                dataReady = true;
                 StartupStage("service.start.ready");
                 EnsureServiceAlive();
                 servicePort = (int)Json.Number(ready, "port");
@@ -173,8 +170,12 @@ namespace TableMax.Desktop
             await ShowHost();
             StartupStage("webview.host.ready");
             EnsureServiceAlive();
-            booting = false;
-            UpdatePower();
+            if (independentData)
+            {
+                DataCompatibility.SaveIndependent(Storage.Root, dataIdentity, DataDirectory);
+                Storage.UseIndependent(DataCompatibility.IndependentConfiguration(Storage.Root, dataIdentity), DataDirectory);
+            }
+            else if (String.IsNullOrEmpty(healthPipe)) Storage.Ensure();
             if (installation != null)
             {
                 if (service == null || service.CurrentMappingSha256 != installation.currentMappingSha256) throw new IOException("安装游戏映射与本地服务不匹配。");
@@ -183,6 +184,8 @@ namespace TableMax.Desktop
                 StartupStage("installation.health.confirmed");
                 installationSession = new InstallationSession(installation, InstallationControl, () => Post(async () => await Quit()));
             }
+            booting = false;
+            UpdatePower();
             if (Checking)
             {
                 File.WriteAllText(Path.Combine(DataDirectory, "desktop-check.json"), Json.Encode(new { health, servicePid = service?.Id ?? 0, desktopPid = Process.GetCurrentProcess().Id, packaged = IsPackaged, cdpPort = CdpPort }));
@@ -382,7 +385,7 @@ namespace TableMax.Desktop
         private bool TryLog(string text)
         {
             var saved = false;
-            try { var directory = Path.Combine(DataDirectory, "logs"); Directory.CreateDirectory(directory); File.AppendAllText(Path.Combine(directory, "desktop.log"), DateTime.UtcNow.ToString("o") + " " + text + "\n"); saved = true; } catch { }
+            if (dataReady) try { var directory = Path.Combine(DataDirectory, "logs"); Directory.CreateDirectory(directory); File.AppendAllText(Path.Combine(directory, "desktop.log"), DateTime.UtcNow.ToString("o") + " " + text + "\n"); saved = true; } catch { }
             Console.Error.WriteLine(text);
             return saved;
         }
@@ -398,9 +401,21 @@ namespace TableMax.Desktop
             var diagnostic = Testing ? cause.ToString() : "Startup exception: stage=" + startupStage + " type=" + cause.GetType().FullName + " HResult=0x" + cause.HResult.ToString("X8", System.Globalization.CultureInfo.InvariantCulture) + "\n" + cause.StackTrace;
             var saved = TryLog(diagnostic);
             var detail = StartupError.Describe(cause, DataDirectory);
-            if (!TryLog(detail) || !saved) detail += "\n\n诊断日志无法写入。请检查数据目录的写入权限和磁盘剩余空间，再重新启动。";
+            if ((!TryLog(detail) || !saved) && dataReady) detail += "\n\n诊断日志无法写入。请检查数据目录的写入权限和磁盘剩余空间，再重新启动。";
             if (!Background && !(cause is MissingRuntimeException)) MessageBox.Show(detail, "TableMax 启动失败", MessageBoxButtons.OK, MessageBoxIcon.Error);
             await Quit();
+        }
+        public void SelectDataDirectory(string directory)
+        {
+            if (booting) throw new IOException("请等待程序健康确认后变更数据目录。");
+            var resolved = Path.GetFullPath(Path.IsPathRooted(directory) ? directory : Path.Combine(Storage.Root, directory));
+            if (!InstallationCore.Equal(resolved, DataDirectory))
+            {
+                var application = AppDomain.CurrentDomain.BaseDirectory;
+                try { DataCompatibility.Preflight(application, DataCompatibility.ServiceConfiguration(application, Storage.Root, resolved, dataIdentity, "127.0.0.1", 0, "play")); }
+                catch (CompatibilityException cause) { throw new IOException(cause.Preserved); }
+            }
+            Storage.Save(resolved);
         }
         private async Task<bool> PrepareUpdate()
         {
@@ -554,7 +569,7 @@ namespace TableMax.Desktop
             switch (method)
             {
                 case "storage.info": return new { configPath = Storage.Pathname, configured = Storage.DataDirectory, active = DataDirectory };
-                case "storage.set": Storage.Save(Json.String(parameters, "directory")); return new { restartRequired = true };
+                case "storage.set": SelectDataDirectory(Json.String(parameters, "directory")); return new { restartRequired = true };
                 case "runtime":
                     var versions = new Dictionary<string, object>(Json.Object(Json.Value(health, "runtime", new Dictionary<string, object>())));
                     versions.Remove("electron");

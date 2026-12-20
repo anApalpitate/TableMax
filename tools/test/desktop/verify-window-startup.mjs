@@ -54,6 +54,7 @@ const sourcePaths = [
     .filter((file) => /\.(?:cs|csproj|js|json|manifest|props)$/.test(file))
     .map((file) => 'apps/desktop/native/' + file),
   'apps/desktop/installation-runtime/InstallationCore.cs',
+  'apps/desktop/installation-runtime/DataCompatibility.cs',
   'apps/desktop/installation-runtime/UpdateProtocol.cs',
   'apps/desktop/installation-runtime/TrustRoots.cs',
   'assets/platform/app-icon.ico',
@@ -157,10 +158,12 @@ try {
   const references = resolve(
     '.cache/nuget/microsoft.netframework.referenceassemblies.net48/1.0.3/build/.NETFramework/v4.8',
   );
-  const overrides = [
-    'NativeWindow.cs',
-    'DesktopContext.cs',
-    'NativeMethods.cs',
+  const baselineFiles = [
+    'TableMax.exe',
+    'TableMax.exe.config',
+    'Microsoft.Web.WebView2.Core.dll',
+    'Microsoft.Web.WebView2.WinForms.dll',
+    'WebView2Loader.dll',
   ];
   const variants = [];
   if (options.has('baseline-dir')) {
@@ -169,64 +172,48 @@ try {
       baseline.startsWith(task + sep),
       'Baseline copies must stay inside this task',
     );
-    const targets = join(work, 'baseline.targets');
-    const xml = (value) =>
-      value.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
-    await writeFile(
-      targets,
-      '<Project><Target Name="WindowStartupBaselineSources" BeforeTargets="CoreCompile"><ItemGroup>' +
-        overrides
-          .map(
-            (file) =>
-              '<Compile Remove="' +
-              file +
-              '"/><Compile Include="' +
-              xml(join(baseline, file)) +
-              '"/>',
-          )
-          .join('') +
-        '</ItemGroup></Target></Project>',
-    );
     report.baselineInputs = Object.fromEntries(
       await Promise.all(
-        overrides.map(async (file) => [
+        baselineFiles.map(async (file) => [
           join(baseline, file),
           hash(await readFile(join(baseline, file))),
         ]),
       ),
     );
-    variants.push({ id: 'baseline', targets });
+    variants.push({ id: 'baseline', baseline });
   }
   variants.push({ id: 'after' });
   for (const variant of variants) {
     assert.ok(failures < limit, 'Failure budget reached');
     const directory = join(work, variant.id);
     await mkdir(directory);
-    await execute(
-      dotnet,
-      [
-        'build',
-        resolve('apps/desktop/native/TableMax.csproj'),
-        '--configuration',
-        'Release',
-        '--source',
-        resolve('.cache/nuget-downloads'),
-        '-p:RestoreLockedMode=true',
-        '-p:IncludeSourceRevisionInInformationalVersion=false',
-        '-p:OutputPath=' + directory + '/',
-        '-p:BaseIntermediateOutputPath=' +
-          join(work, variant.id + '-obj') +
-          '/',
-        ...(variant.targets
-          ? ['-p:CustomBeforeMicrosoftCommonTargets=' + variant.targets]
-          : []),
-      ],
-      variant.id + '-native-compile',
-    );
-    await copyFile(
-      join(directory, 'runtimes/win-x64/native/WebView2Loader.dll'),
-      join(directory, 'WebView2Loader.dll'),
-    );
+    if (variant.baseline) {
+      for (const file of baselineFiles)
+        await copyFile(join(variant.baseline, file), join(directory, file));
+    } else {
+      await execute(
+        dotnet,
+        [
+          'build',
+          resolve('apps/desktop/native/TableMax.csproj'),
+          '--configuration',
+          'Release',
+          '--source',
+          resolve('.cache/nuget-downloads'),
+          '-p:RestoreLockedMode=true',
+          '-p:IncludeSourceRevisionInInformationalVersion=false',
+          '-p:OutputPath=' + directory + '/',
+          '-p:BaseIntermediateOutputPath=' +
+            join(work, variant.id + '-obj') +
+            '/',
+        ],
+        variant.id + '-native-compile',
+      );
+      await copyFile(
+        join(directory, 'runtimes/win-x64/native/WebView2Loader.dll'),
+        join(directory, 'WebView2Loader.dll'),
+      );
+    }
     const executable = join(directory, 'WindowStartupHarness.exe');
     await writeFile(
       executable + '.config',
@@ -266,9 +253,11 @@ try {
       await mkdir(runWork);
       const settings =
         JSON.stringify({
-          version: 1,
+          version: variant.id === 'baseline' ? 1 : 2,
           host: { resolution: 'auto', interfaceScale: 100 },
-          public: { resolution: '3840x2160', interfaceScale: 150 },
+          ...(variant.id === 'baseline'
+            ? { public: { resolution: '3840x2160', interfaceScale: 150 } }
+            : {}),
         }) + '\n';
       const display = join(runWork, 'display-settings.json');
       await writeFile(display, settings);
@@ -302,7 +291,7 @@ try {
       assert.equal(
         await readFile(display, 'utf8'),
         settings,
-        'Window operations rewrote legacy display preferences',
+        'Window operations rewrote display preferences',
       );
       if (runError) throw runError;
       assert.equal(result.result, 'passed');

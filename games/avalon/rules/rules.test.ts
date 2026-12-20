@@ -18,8 +18,8 @@ import {
   reveal,
 } from './test-fixtures';
 describe('阿瓦隆2012经典规则与公开边界', () => {
-  it('5/6人阵营与classic/court角色精确，随机及恢复可重演', () => {
-    for (const variant of ['classic', 'court'] as const)
+  it('5/6人阵营与当前配置角色精确，随机及恢复可重演', () => {
+    for (const variant of ['configured'] as const)
       for (const count of [5, 6]) {
         const s = fixture(variant, count);
         expect(
@@ -39,7 +39,7 @@ describe('阿瓦隆2012经典规则与公开边界', () => {
         );
       }
     expect(() =>
-      rulesByVariant.classic.initialize(context(37, ['a', 'b', 'c', 'd'])),
+      rulesByVariant.configured.initialize(context(37, ['a', 'b', 'c', 'd'])),
     ).toThrow();
     expect(questSizes(5)).toEqual([2, 3, 2, 3, 3]);
     expect(questSizes(6)).toEqual([2, 3, 4, 3, 4]);
@@ -75,7 +75,7 @@ describe('阿瓦隆2012经典规则与公开边界', () => {
     expect(legalActions(s, 'a')).toEqual([]);
   });
   it('秘密投票直到全员提交公开，六人平票拒绝并轮转队长', () => {
-    let s = reveal(fixture('court', 6));
+    let s = reveal(fixture('configured', 6));
     const oldLeader = s.leader;
     s = apply(s, { type: 'propose-team', team: s.seats.slice(0, 2) }, s.leader);
     s = discuss(s);
@@ -184,7 +184,10 @@ describe('阿瓦隆2012经典规则与公开边界', () => {
     for (const corrupt of samples)
       expect(() => validateState(corrupt(), original.seats)).toThrow();
     expect(() =>
-      rulesByVariant.court.validateState(original, original.seats),
+      rulesByVariant.configured.validateState(
+        { ...original, variant: 'court' },
+        original.seats,
+      ),
     ).toThrow();
     expect(() =>
       validateAction({ type: 'quest-card', card: 'success', role: 'merlin' }),

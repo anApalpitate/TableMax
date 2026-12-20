@@ -1,10 +1,10 @@
 import type { GameRules, BotStrategy } from '@tablemax/game-sdk';
 import {
-  AVATAR_PRESETS,
   AvatarIdSchema,
   BotDifficultySchema,
   CountdownSecondsSchema,
-  DEFAULT_COUNTDOWN_SECONDS,
+  normalizePlayerName,
+  playerNameError,
 } from '@tablemax/protocol';
 import type { Save, Snapshot } from './model';
 import { requireThat } from './errors';
@@ -25,16 +25,11 @@ export function validateSave(
   const d = structuredClone(input) as Save;
   requireThat(
     d &&
-      (d.releaseRef === undefined ||
-        (/^[0-9a-f]{64}$/.test(d.releaseRef) && d.releaseRef === releaseRef)),
+      d.releaseRef === releaseRef &&
+      (d.releaseRef === undefined || /^[0-9a-f]{64}$/.test(d.releaseRef)),
     'incompatible-save-release',
   );
-  if (releaseRef !== undefined) d.releaseRef = releaseRef;
-  requireThat(
-    d && (d.variantId === undefined || d.variantId === variantId),
-    'incompatible-save',
-  );
-  if (variantId !== undefined) d.variantId = variantId;
+  requireThat(d && d.variantId === variantId, 'incompatible-save');
   requireThat(
     d &&
       d.formatVersion === 1 &&
@@ -61,15 +56,13 @@ export function validateSave(
     'damaged-save',
   );
   requireThat(
-    d.joinOpenBeforeStart === undefined ||
-      typeof d.joinOpenBeforeStart === 'boolean',
+    d.status === 'lobby'
+      ? d.joinOpenBeforeStart === undefined
+      : typeof d.joinOpenBeforeStart === 'boolean',
     'damaged-save',
   );
-  requireThat(
-    d.playMode === undefined || d.playMode === 'play' || d.playMode === 'test',
-    'damaged-save',
-  );
-  d.playMode ??= 'play';
+  requireThat(d.playMode === 'play' || d.playMode === 'test', 'damaged-save');
+  requireThat(!!rules?.setup === (d.gameSetup !== undefined), 'damaged-save');
   if (d.gameSetup !== undefined) {
     requireThat(rules?.setup, 'damaged-save');
     try {
@@ -87,11 +80,9 @@ export function validateSave(
     }
   }
   requireThat(
-    d.countdownSeconds === undefined ||
-      CountdownSecondsSchema.safeParse(d.countdownSeconds).success,
+    CountdownSecondsSchema.safeParse(d.countdownSeconds).success,
     'damaged-save',
   );
-  d.countdownSeconds ??= DEFAULT_COUNTDOWN_SECONDS;
   requireThat(
     d.nextCountdownSeconds === undefined ||
       (d.status !== 'lobby' &&
@@ -101,32 +92,29 @@ export function validateSave(
     'damaged-save',
   );
   requireThat(
-    d.decisionClocks === undefined ||
-      (Array.isArray(d.decisionClocks) &&
-        d.decisionClocks.length <= 32 &&
-        new Set(d.decisionClocks.map((clock) => clock?.key)).size ===
-          d.decisionClocks.length &&
-        d.decisionClocks.every(
-          (clock) =>
-            clock &&
-            Object.keys(clock).sort().join(',') ===
-              'id,key,remainingMs,startedAt' &&
-            typeof clock.key === 'string' &&
-            /^[0-9a-f]{64}$/.test(clock.key) &&
-            typeof clock.id === 'string' &&
-            /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
-              clock.id,
-            ) &&
-            Number.isSafeInteger(clock.remainingMs) &&
-            clock.remainingMs >= 0 &&
-            clock.remainingMs <= d.countdownSeconds! * 1000 &&
-            (clock.startedAt === null ||
-              (Number.isSafeInteger(clock.startedAt) && clock.startedAt >= 0)),
-        )),
+    Array.isArray(d.decisionClocks) &&
+      d.decisionClocks.length <= 32 &&
+      new Set(d.decisionClocks.map((clock) => clock?.key)).size ===
+        d.decisionClocks.length &&
+      d.decisionClocks.every(
+        (clock) =>
+          clock &&
+          Object.keys(clock).sort().join(',') ===
+            'id,key,remainingMs,startedAt' &&
+          typeof clock.key === 'string' &&
+          /^[0-9a-f]{64}$/.test(clock.key) &&
+          typeof clock.id === 'string' &&
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
+            clock.id,
+          ) &&
+          Number.isSafeInteger(clock.remainingMs) &&
+          clock.remainingMs >= 0 &&
+          clock.remainingMs <= d.countdownSeconds! * 1000 &&
+          (clock.startedAt === null ||
+            (Number.isSafeInteger(clock.startedAt) && clock.startedAt >= 0)),
+      ),
     'damaged-save',
   );
-  const legacyClocks = d.decisionClocks === undefined;
-  d.decisionClocks ??= [];
   requireThat(
     Array.isArray(d.seats) &&
       d.seats.length <= (rules?.manifest.players.max ?? 0) &&
@@ -137,49 +125,35 @@ export function validateSave(
     requireThat(
       typeof s.id === 'string' &&
         typeof s.name === 'string' &&
-        s.name.length > 0 &&
-        s.name.length <= 24 &&
+        playerNameError(s.name) === null &&
+        normalizePlayerName(s.name) === s.name &&
         ['human', 'bot'].includes(s.controller) &&
         typeof s.ready === 'boolean' &&
-        (s.tokenHash === null || /^[0-9a-f]{64}$/.test(s.tokenHash)),
+        (s.controller === 'human'
+          ? typeof s.tokenHash === 'string' &&
+            /^[0-9a-f]{64}$/.test(s.tokenHash)
+          : s.tokenHash === null),
       'damaged-save',
     );
   const occupied = new Set<string>();
   for (const seat of d.seats) {
-    if (seat.avatarId === undefined) continue;
     requireThat(
-      AvatarIdSchema.safeParse(seat.avatarId).success &&
+      typeof seat.avatarId === 'string' &&
+        AvatarIdSchema.safeParse(seat.avatarId).success &&
         (seat.avatarId.startsWith('custom-') || !occupied.has(seat.avatarId)),
       'damaged-save',
     );
     occupied.add(seat.avatarId);
   }
   for (const seat of d.seats) {
-    if (seat.avatarId !== undefined) continue;
-    // Preserve the former six-avatar hash when free, then use the first free ID.
-    const legacy =
-      AVATAR_PRESETS[
-        [...seat.id].reduce(
-          (sum, character) => sum + character.charCodeAt(0),
-          0,
-        ) % 6
-      ]!;
-    const preset = !occupied.has(legacy.id)
-      ? legacy
-      : AVATAR_PRESETS.find((entry) => !occupied.has(entry.id));
-    requireThat(preset, 'damaged-save');
-    seat.avatarId = preset.id;
-    occupied.add(preset.id);
-  }
-  for (const seat of d.seats) {
     if (seat.controller === 'human') {
       requireThat(seat.botDifficulty === undefined, 'damaged-save');
       continue;
     }
-    if (seat.botDifficulty === undefined) seat.botDifficulty = 'default';
     const scopedLobby = d.status === 'lobby' && strategy?.supportsDifficulty;
     requireThat(
       strategy &&
+        seat.botDifficulty !== undefined &&
         (scopedLobby
           ? BotDifficultySchema.safeParse(seat.botDifficulty).success
           : (strategy.difficulties ?? ['default']).includes(
@@ -188,14 +162,7 @@ export function validateSave(
       'incompatible-strategy',
     );
   }
-  requireThat(
-    d.hostSeat == null ||
-      d.seats.some(
-        (seat) => seat.id === d.hostSeat && seat.controller === 'human',
-      ),
-    'damaged-save',
-  );
-  d.ownerSeatId ??= null;
+  requireThat(d.hostSeat === null && d.bindings === undefined, 'damaged-save');
   requireThat(
     d.ownerSeatId === null ||
       d.seats.some(
@@ -206,19 +173,21 @@ export function validateSave(
   const revision = (value: number) =>
     Number.isSafeInteger(value) && value >= 0 && value <= d.revision;
   requireThat(
-    d.gameWindow == null ||
-      (typeof d.gameWindow.group === 'string' && revision(d.gameWindow.floor)),
+    d.gameWindow === null ||
+      (d.gameWindow !== undefined &&
+        typeof d.gameWindow.group === 'string' &&
+        revision(d.gameWindow.floor)),
     'damaged-save',
   );
   requireThat(
-    d.readyWindow === undefined ||
-      (revision(d.readyWindow.floor) &&
-        d.readyWindow.seats &&
-        typeof d.readyWindow.seats === 'object' &&
-        Object.entries(d.readyWindow.seats).every(
-          ([seat, value]) =>
-            d.seats.some((entry) => entry.id === seat) && revision(value),
-        )),
+    d.readyWindow !== undefined &&
+      revision(d.readyWindow.floor) &&
+      d.readyWindow.seats &&
+      typeof d.readyWindow.seats === 'object' &&
+      Object.entries(d.readyWindow.seats).every(
+        ([seat, value]) =>
+          d.seats.some((entry) => entry.id === seat) && revision(value),
+      ),
     'damaged-save',
   );
   requireThat(
@@ -226,6 +195,8 @@ export function validateSave(
       new Set(d.history.map((h) => h.id)).size === d.history.length &&
       d.receipts &&
       typeof d.receipts === 'object' &&
+      !Array.isArray(d.receipts) &&
+      d.endReason !== '房主结束' &&
       (d.botError === null || typeof d.botError === 'string') &&
       (d.endReason === null || typeof d.endReason === 'string'),
     'damaged-save',
@@ -256,9 +227,10 @@ export function validateSave(
         b && b.id === strategy.id && b.version === strategy.version,
         'incompatible-strategy',
       );
-      if (b.difficulty === undefined) b.difficulty = 'default';
       requireThat(
-        levels.includes(b.difficulty) && b.difficulty === seat.botDifficulty,
+        b.difficulty !== undefined &&
+          levels.includes(b.difficulty) &&
+          b.difficulty === seat.botDifficulty,
         'incompatible-strategy',
       );
       requireThat(
@@ -295,6 +267,11 @@ export function validateSave(
       'damaged-save',
     );
   };
+  requireThat(
+    d.snapshot === null ||
+      (d.snapshot !== undefined && typeof d.snapshot === 'object'),
+    'damaged-save',
+  );
   if (d.snapshot) validateSnapshot(d.snapshot);
   if (d.gameSetup !== undefined && d.snapshot && rules?.setup?.fromState)
     requireThat(
@@ -324,50 +301,20 @@ export function validateSave(
         )),
     'damaged-save',
   );
-  if (!legacyClocks) {
-    const pending =
-      d.status === 'playing' && d.snapshot && rules
-        ? rules.decisions(d.snapshot.state)
-        : [];
-    const keys = new Set(pending.map(decisionClockKey));
-    // Adding an independent-decision group must not invalidate saves written
-    // when the same decisions still had one clock per seat. Accept only the
-    // complete exact former key set, and retain its earliest saved reminder.
-    if (d.decisionClocks.some((clock) => !keys.has(clock.key))) {
-      const formerKeys = new Map(
-        pending.map((decision) => [
-          decisionClockKey({ id: decision.id, seatId: decision.seatId }),
-          decisionClockKey(decision),
-        ]),
-      );
-      if (
-        d.decisionClocks.length === formerKeys.size &&
-        d.decisionClocks.every((clock) => formerKeys.has(clock.key)) &&
-        new Set(d.decisionClocks.map((clock) => clock.startedAt)).size === 1
-      ) {
-        const grouped = new Map<
-          string,
-          NonNullable<Save['decisionClocks']>[number]
-        >();
-        for (const clock of d.decisionClocks) {
-          const key = formerKeys.get(clock.key)!;
-          const previous = grouped.get(key);
-          if (!previous || clock.remainingMs < previous.remainingMs)
-            grouped.set(key, { ...clock, key });
-        }
-        d.decisionClocks = [...grouped.values()];
-      }
-    }
-    requireThat(
-      d.decisionClocks.length === keys.size &&
-        d.decisionClocks.every(
-          (clock) =>
-            keys.has(clock.key) &&
-            (d.paused ? clock.startedAt === null : clock.startedAt !== null),
-        ),
-      'damaged-save',
-    );
-  }
+  const pending =
+    d.status === 'playing' && d.snapshot && rules
+      ? rules.decisions(d.snapshot.state)
+      : [];
+  const keys = new Set(pending.map(decisionClockKey));
+  requireThat(
+    d.decisionClocks.length === keys.size &&
+      d.decisionClocks.every(
+        (clock) =>
+          keys.has(clock.key) &&
+          (d.paused ? clock.startedAt === null : clock.startedAt !== null),
+      ),
+    'damaged-save',
+  );
   requireThat(
     d.status === 'lobby'
       ? d.snapshot === null && d.history.length === 0
@@ -398,16 +345,15 @@ export function validateSave(
         Number.isInteger(r.reply.branch),
       'damaged-save',
     );
-  for (const value of [d.sessionReceipts])
-    requireThat(
-      value === undefined ||
-        (value !== null &&
-          typeof value === 'object' &&
-          !Array.isArray(value) &&
-          Object.keys(value).length <= 128),
-      'damaged-save',
-    );
-  for (const [key, receipt] of Object.entries(d.sessionReceipts ?? {}))
+  requireThat(
+    d.sessionReceipts !== undefined &&
+      d.sessionReceipts !== null &&
+      typeof d.sessionReceipts === 'object' &&
+      !Array.isArray(d.sessionReceipts) &&
+      Object.keys(d.sessionReceipts).length <= 128,
+    'damaged-save',
+  );
+  for (const [key, receipt] of Object.entries(d.sessionReceipts))
     requireThat(
       /^[0-9a-f]{64}$/.test(key) &&
         receipt &&
@@ -419,16 +365,15 @@ export function validateSave(
         receipt.expires > 0,
       'damaged-save',
     );
-  d.sessionReceipts ??= {};
   requireThat(
-    d.transferRequests === undefined ||
-      (d.transferRequests !== null &&
-        typeof d.transferRequests === 'object' &&
-        !Array.isArray(d.transferRequests) &&
-        Object.keys(d.transferRequests).length <= 128),
+    d.transferRequests !== undefined &&
+      d.transferRequests !== null &&
+      typeof d.transferRequests === 'object' &&
+      !Array.isArray(d.transferRequests) &&
+      Object.keys(d.transferRequests).length <= 128,
     'damaged-save',
   );
-  for (const [key, request] of Object.entries(d.transferRequests ?? {})) {
+  for (const [key, request] of Object.entries(d.transferRequests)) {
     requireThat(
       /^[0-9a-f]{64}$/.test(key) &&
         request &&
@@ -447,9 +392,5 @@ export function validateSave(
       'damaged-save',
     );
   }
-  d.transferRequests ??= {};
-  d.readyWindow ??= { floor: d.revision, seats: {} };
-  // Old binding requests are inert; existing phone credentials still restore.
-  delete d.bindings;
   return d;
 }

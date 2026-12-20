@@ -2,12 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { DatabaseSync } from 'node:sqlite';
 import {
   copyFileSync,
-  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
-  renameSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
@@ -18,10 +16,7 @@ import type { Command } from '@tablemax/protocol';
 import { rules as lobbyRules, bot as lobbyBot } from '../../../games/template';
 import { SqliteSaveRepository } from './save-repository';
 import { readCurrentSave, readJournalSave } from './save-audit';
-import {
-  migrateSaveStorage,
-  recoverSaveMigration,
-} from './save-storage-migration';
+import { DATA_IDENTITY_FILE, ROOM_FORMAT } from './data-compatibility';
 
 const directory = () => mkdtempSync(join(tmpdir(), 'tablemax-storage-'));
 function save(revision = 0): Save {
@@ -58,7 +53,7 @@ function legacy(path: string, values: Save[]) {
 }
 
 describe('normalized SQLite save storage', () => {
-  it('creates internal v2 while preserving external format-1 load', () => {
+  it('creates marked room format 3 while preserving the Save layout', () => {
     const path = directory();
     const repository = new SqliteSaveRepository(path);
     const value = save();
@@ -66,37 +61,19 @@ describe('normalized SQLite save storage', () => {
     expect(repository.load()).toEqual(value);
     repository.close();
     const database = new DatabaseSync(join(path, 'room.sqlite'));
-    expect(database.prepare('PRAGMA user_version').get()?.user_version).toBe(2);
+    expect(database.prepare('PRAGMA user_version').get()?.user_version).toBe(
+      ROOM_FORMAT,
+    );
     database.close();
   });
-  it('opens v1 read-only and migrates only upon a successful fresh save, preserving the original backup', () => {
-    const path = directory();
-    const first = save();
-    legacy(path, [first]);
-    const original = readFileSync(join(path, 'room.sqlite'));
-    let progress = 0;
-    const repository = new SqliteSaveRepository(path, () => progress++);
-    expect(repository.load()).toEqual(first);
-    expect(readFileSync(join(path, 'room.sqlite'))).toEqual(original);
-    repository.save(save(1));
-    expect(progress).toBeGreaterThan(2);
-    expect(repository.load()).toEqual(save(1));
-    repository.close();
-    const backup = readdirSync(path).find((name) =>
-      name.startsWith('room-v1-backup-'),
-    );
-    expect(backup).toBeDefined();
-    expect(readFileSync(join(path, backup!, 'room.sqlite'))).toEqual(original);
-  });
-  it('rejects a failed migration without changing the original v1 database', () => {
+  it('rejects unmarked v1 before opening or migrating any files', () => {
     const path = directory();
     legacy(path, [save()]);
-    const original = readFileSync(join(path, 'room.sqlite'));
-    const repository = new SqliteSaveRepository(path);
-    expect(() => repository.save(save())).toThrow();
-    expect(readFileSync(join(path, 'room.sqlite'))).toEqual(original);
-    expect(repository.load()).toEqual(save());
-    repository.close();
+    const file = join(path, 'room.sqlite');
+    const original = readFileSync(file);
+    expect(() => new SqliteSaveRepository(path)).toThrow('data-origin-missing');
+    expect(readFileSync(file)).toEqual(original);
+    expect(readdirSync(path)).toEqual(['room.sqlite']);
   });
   it('stores growing checkpoints and cumulative receipts once rather than in every revision', () => {
     const path = directory();
@@ -283,7 +260,7 @@ describe('normalized SQLite save storage', () => {
     database.close();
     repository.close();
   });
-  it('streams every v1 revision and avatar into v2 without erasing branch or current differences', () => {
+  it('preserves current historical revisions and avatars through restart', () => {
     const path = directory();
     const first = save();
     const second = save(1);
@@ -296,18 +273,15 @@ describe('normalized SQLite save storage', () => {
       fingerprint: 'b',
       reply: { ok: true, revision: 1, branch: 1 },
     };
-    legacy(path, [first, second]);
-    const source = new DatabaseSync(join(path, 'room.sqlite'));
-    source.exec(
-      'CREATE TABLE avatar_images(id TEXT PRIMARY KEY,png BLOB) STRICT;',
-    );
-    source
-      .prepare('INSERT INTO avatar_images VALUES(?,?)')
-      .run('avatar', Uint8Array.of(8, 9));
-    source.close();
-    const repository = new SqliteSaveRepository(path);
-    repository.save(save(2));
+    let repository = new SqliteSaveRepository(path);
+    repository.save(first, {
+      avatars: [{ id: 'avatar', png: Uint8Array.of(8, 9) }],
+    });
+    repository.save(second);
+    repository.close();
+    repository = new SqliteSaveRepository(path);
     expect(repository.getAvatar('avatar')).toEqual(Uint8Array.of(8, 9));
+    expect(repository.load()).toEqual(second);
     repository.close();
     const database = new DatabaseSync(join(path, 'room.sqlite'), {
       readOnly: true,
@@ -316,59 +290,7 @@ describe('normalized SQLite save storage', () => {
     expect(readJournalSave(database, 2)).toEqual(second);
     database.close();
   });
-  for (const stage of ['validated', 'backed-up', 'installed'] as const)
-    it(`preserves original bytes after a migration failure at ${stage}`, () => {
-      const path = directory();
-      legacy(path, [save()]);
-      const original = readFileSync(join(path, 'room.sqlite'));
-      const source = new DatabaseSync(join(path, 'room.sqlite'), {
-        readOnly: true,
-      });
-      expect(() =>
-        migrateSaveStorage(
-          join(path, 'room.sqlite'),
-          source,
-          save(1),
-          undefined,
-          (current) => {
-            if (current === stage)
-              throw new Error('injected migration failure');
-          },
-        ),
-      ).toThrow('injected migration failure');
-      try {
-        source.close();
-      } catch {
-        /* migration closed the source before replacement */
-      }
-      expect(readFileSync(join(path, 'room.sqlite'))).toEqual(original);
-      const repository = new SqliteSaveRepository(path);
-      expect(repository.load()).toEqual(save());
-      repository.close();
-    });
-  it('recovers interruption between original-file backup and target installation', () => {
-    const path = directory();
-    legacy(path, [save()]);
-    const file = join(path, 'room.sqlite');
-    const original = readFileSync(file);
-    const source = new DatabaseSync(file, { readOnly: true });
-    let prepared = '';
-    expect(() =>
-      migrateSaveStorage(file, source, save(1), undefined, (stage) => {
-        if (stage === 'backed-up') {
-          prepared = readFileSync(file + '.migration.json', 'utf8');
-          throw new Error('capture interrupted stage');
-        }
-      }),
-    ).toThrow('capture interrupted stage');
-    const record = JSON.parse(prepared);
-    renameSync(file, join(path, record.backup, 'room.sqlite'));
-    writeFileSync(file + '.migration.json', prepared);
-    recoverSaveMigration(file);
-    expect(readFileSync(file)).toEqual(original);
-    expect(existsSync(file + '.migration.json')).toBe(false);
-  });
-  it('preserves pending WAL bytes in the v1 backup and reads its committed latest value', () => {
+  it('preserves pending old WAL and SHM bytes without recovery', () => {
     const originalPath = directory();
     legacy(originalPath, [save()]);
     const writer = new DatabaseSync(join(originalPath, 'room.sqlite'));
@@ -381,40 +303,37 @@ describe('normalized SQLite save storage', () => {
         join(path, 'room.sqlite' + suffix),
       );
     writer.close();
-    const original = readFileSync(join(path, 'room.sqlite')),
-      wal = readFileSync(join(path, 'room.sqlite-wal'));
-    const repository = new SqliteSaveRepository(path);
-    expect(repository.load()).toEqual(save(8));
-    repository.save(save(9));
-    repository.close();
-    const backup = readdirSync(path).find((name) =>
-      name.startsWith('room-v1-backup-'),
-    )!;
-    expect(readFileSync(join(path, backup, 'room.sqlite'))).toEqual(original);
-    expect(readFileSync(join(path, backup, 'room.sqlite-wal'))).toEqual(wal);
+    const files = readdirSync(path);
+    const originals = files.map((name) => readFileSync(join(path, name)));
+    expect(() => new SqliteSaveRepository(path)).toThrow('data-origin-missing');
+    expect(readdirSync(path)).toEqual(files);
+    files.forEach((name, index) =>
+      expect(readFileSync(join(path, name))).toEqual(originals[index]),
+    );
   });
-  it('does not modify incompatible versions or damaged legacy JSON on constructor/load', () => {
-    for (const mode of ['version', 'json']) {
+  it.each(['version', 'json'])(
+    'rejects a marked database with %s damage before write access',
+    (mode) => {
       const path = directory();
-      legacy(path, [save()]);
-      const file = join(path, 'room.sqlite');
-      const database = new DatabaseSync(file);
+      const repository = new SqliteSaveRepository(path);
+      repository.save(save());
+      repository.close();
+      const database = new DatabaseSync(join(path, 'room.sqlite'));
       if (mode === 'version') database.exec('PRAGMA user_version=99');
       else database.prepare('UPDATE saves SET data=?').run('{broken');
       database.close();
-      const original = readFileSync(file);
-      if (mode === 'version')
-        expect(() => new SqliteSaveRepository(path)).toThrow(
-          'incompatible-save-database',
-        );
-      else {
-        const repository = new SqliteSaveRepository(path);
-        expect(() => repository.load()).toThrow('damaged-save-json');
-        repository.close();
-      }
-      expect(readFileSync(file)).toEqual(original);
-    }
-  });
+      const files = readdirSync(path);
+      const originals = files.map((name) => readFileSync(join(path, name)));
+      expect(files).toContain(DATA_IDENTITY_FILE);
+      expect(() => new SqliteSaveRepository(path)).toThrow(
+        mode === 'version' ? 'data-format-future' : 'damaged-save-database',
+      );
+      expect(readdirSync(path)).toEqual(files);
+      files.forEach((name, index) =>
+        expect(readFileSync(join(path, name))).toEqual(originals[index]),
+      );
+    },
+  );
   it('versions changed checkpoint content with the same public id without overwriting an old revision', () => {
     const path = directory(),
       repository = new SqliteSaveRepository(path),
@@ -440,58 +359,23 @@ describe('normalized SQLite save storage', () => {
     database.close();
     repository.close();
   });
-  it('rejects a concurrent recovery while the original replacement transaction owns the migration lock', () => {
+  it('does not recover an interrupted legacy replacement, even when its database is absent', () => {
     const path = directory();
-    legacy(path, [save()]);
-    const file = join(path, 'room.sqlite'),
-      source = new DatabaseSync(file, { readOnly: true });
-    const database = migrateSaveStorage(
-      file,
-      source,
-      save(1),
-      undefined,
-      (stage) => {
-        if (stage === 'backed-up')
-          expect(() => new SqliteSaveRepository(path)).toThrow(
-            'save-migration-busy',
-          );
-      },
+    const marker = 'room.sqlite.migration.json';
+    const staging = 'room-v2-staging-123.sqlite';
+    writeFileSync(join(path, marker), 'historical transaction');
+    writeFileSync(join(path, staging), 'historical source bytes');
+    const files = readdirSync(path);
+    const originals = files.map((name) => readFileSync(join(path, name)));
+    expect(() => new SqliteSaveRepository(path)).toThrow('data-origin-missing');
+    expect(readdirSync(path)).toEqual(files);
+    files.forEach((name, index) =>
+      expect(readFileSync(join(path, name))).toEqual(originals[index]),
     );
-    expect(readCurrentSave(database)).toEqual(save(1));
-    expect(database.prepare('PRAGMA foreign_keys').get()?.foreign_keys).toBe(1);
-    expect(database.prepare('PRAGMA synchronous').get()?.synchronous).toBe(2);
-    database.close();
-  });
-  it('finishes an interrupted already-installed, verified replacement without losing its original backup', () => {
-    const path = directory();
-    legacy(path, [save()]);
-    const file = join(path, 'room.sqlite'),
-      source = new DatabaseSync(file, { readOnly: true });
-    let prepared = '';
-    expect(() =>
-      migrateSaveStorage(file, source, save(1), undefined, (stage) => {
-        if (stage === 'installed') {
-          prepared = readFileSync(file + '.migration.json', 'utf8');
-          throw new Error('capture installed state');
-        }
-      }),
-    ).toThrow('capture installed state');
-    const record = JSON.parse(prepared);
-    renameSync(file, join(path, record.backup, 'room.sqlite'));
-    renameSync(join(path, record.temporary), file);
-    writeFileSync(file + '.migration.json', prepared);
-    recoverSaveMigration(file);
-    const database = new DatabaseSync(file, { readOnly: true });
-    expect(readCurrentSave(database)).toEqual(save(1));
-    expect(existsSync(join(path, record.backup, 'room.sqlite'))).toBe(true);
-    database.close();
   });
   it('has near-linear disk growth for 500, 1000 and 2000 fixed-state saves', () => {
-    const evidence = join(
-      process.cwd(),
-      'artifacts/maintenance/v1.0.2/pokemon-expansion-completion-20261006/storage',
-    );
-    mkdirSync(evidence, { recursive: true });
+    const evidence = process.env.TABLEMAX_STORAGE_EVIDENCE;
+    if (evidence) mkdirSync(evidence, { recursive: true });
     const results = [];
     for (const count of [500, 1000, 2000]) {
       const path = directory(),
@@ -527,18 +411,19 @@ describe('normalized SQLite save storage', () => {
     }
     expect(results[1]!.bytes / results[0]!.bytes).toBeLessThan(2.2);
     expect(results[2]!.bytes / results[1]!.bytes).toBeLessThan(2.2);
-    writeFileSync(
-      join(evidence, 'fixed-load.json'),
-      JSON.stringify(
-        {
-          scope:
-            'Fixed 512-byte checkpoint snapshot and one cumulative receipt per save; disk growth only, not arbitrary game-state bounds.',
-          results,
-        },
-        null,
-        2,
-      ),
-    );
+    if (evidence)
+      writeFileSync(
+        join(evidence, 'fixed-load.json'),
+        JSON.stringify(
+          {
+            scope:
+              'Fixed 512-byte checkpoint snapshot and one cumulative receipt per save; disk growth only, not arbitrary game-state bounds.',
+            results,
+          },
+          null,
+          2,
+        ),
+      );
   }, 120000);
 });
 

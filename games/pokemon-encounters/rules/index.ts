@@ -489,4 +489,19 @@ export const rules: GameRules = {
 
 // Keep actions and views JSON-only at the SDK boundary.
 export const jsonAction = (action: Action): JsonValue => action;
-export const rulesByVariant = { original: rules, expansion: pokemonExpansion };
+export const rulesByVariant = {
+  original: rules,
+  expansion: {
+    ...pokemonExpansion,
+    validateState(input: unknown, seats: readonly string[]) {
+      if (
+        !input ||
+        typeof input !== 'object' ||
+        !('rulesProfile' in input) ||
+        input.rulesProfile !== 'events-research-v3'
+      )
+        throw new Error('扩展玩法存档规则配置不受此构建支持。');
+      return pokemonExpansion.validateState(input, seats);
+    },
+  } satisfies typeof pokemonExpansion,
+};

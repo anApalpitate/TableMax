@@ -1,7 +1,12 @@
 import { canonical } from './game-package-format.mjs';
+import { releaseCompatibilityIssue } from '../../packages/game-sdk/src/compatibility.mjs';
 
-/** Current entries first; signed historical identities and archive bytes never change. */
-export function mergeCatalogHistory(current, histories) {
+// Records written before this policy can include unselected releases, even
+// when every game unit in a new snapshot has exactly the same fingerprint.
+export const catalogPolicy = 'current-closure-v1';
+
+/** History authenticates reused identities. Only the selected build is signed. */
+export function runtimeCatalog(current, histories = []) {
   const releases = new Map(),
     blobs = new Map();
   for (const catalog of [current, ...histories]) {
@@ -9,7 +14,7 @@ export function mergeCatalogHistory(current, histories) {
       const previous = releases.get(release.releaseId);
       if (previous && canonical(previous) !== canonical(release))
         throw new Error('Historical release identity conflict');
-      if (!previous) releases.set(release.releaseId, release);
+      releases.set(release.releaseId, release);
     }
     for (const blob of catalog.blobs) {
       const previous = blobs.get(blob.id);
@@ -19,42 +24,28 @@ export function mergeCatalogHistory(current, histories) {
           canonical(previous.files) !== canonical(blob.files))
       )
         throw new Error('Historical blob identity conflict');
-      // Historical URLs remain valid even when a new release shares the same content.
       blobs.set(blob.id, blob);
     }
   }
-  return {
-    schemaVersion: 1,
-    releases: [...releases.values()],
-    blobs: [...blobs.values()],
-  };
-}
-
-export function legacyCatalog(payload) {
-  const retired = new Set(
-    payload.releases.flatMap((r) =>
-      (r.module.retiredVariantIds ?? []).map((id) => `${r.gameId}:${id}`),
-    ),
-  );
-  const releases = payload.releases.filter((r) => {
-    const compatible = (c) =>
-      c?.sdk === 1 &&
-      c.protocol === 7 &&
-      c.webHost === 1 &&
-      !c.requiredCapabilities?.length;
-    return (
-      !retired.has(`${r.gameId}:${r.variantId}`) &&
-      compatible(r.module.compatibility) &&
-      (r.variantId === undefined ||
-        compatible(
-          r.module.variants?.find((v) => v.id === r.variantId)?.compatibility,
-        ))
+  const games = new Set(),
+    needed = new Set();
+  for (const release of current.releases) {
+    const issue = releaseCompatibilityIssue(release);
+    if (issue) throw new Error('Incompatible game module: ' + issue);
+    const key = release.gameId + ':' + (release.variantId ?? '');
+    if (games.has(key)) throw new Error('Ambiguous current release: ' + key);
+    games.add(key);
+    needed.add(release.code);
+    for (const resource of release.resources) needed.add(resource);
+  }
+  if (
+    !games.size ||
+    current.blobs.length !== needed.size ||
+    current.blobs.some((b) => !needed.delete(b.id)) ||
+    needed.size
+  )
+    throw new Error(
+      'Internal catalog must contain exactly the current archive closure',
     );
-  });
-  const ids = new Set(releases.flatMap((r) => [r.code, ...r.resources]));
-  return {
-    schemaVersion: 1,
-    releases,
-    blobs: payload.blobs.filter((b) => ids.has(b.id)),
-  };
+  return current;
 }

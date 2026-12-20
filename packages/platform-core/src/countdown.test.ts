@@ -305,20 +305,17 @@ it('restores paused at the last committed sample, excluding the closed interval,
   expect(restored.view().countdownSeconds).toBe(100);
 });
 
-it('migrates missing old metadata once and rejects damaged explicit numbers or clocks', async () => {
+it('rejects missing or damaged current countdown metadata', async () => {
   clock();
   const { repository } = await fixture();
+  const valid = structuredClone(repository.value!);
   delete repository.value!.countdownSeconds;
   delete repository.value!.decisionClocks;
-  const oldRevision = repository.value!.revision;
-  const migrated = new RoomCoordinator(rules, bot, repository);
-  expect(migrated.view().countdownSeconds).toBe(100);
-  expect(migrated.view().decisionClock).toMatchObject({
-    remainingMs: 100_000,
-    running: false,
-  });
-  expect(repository.value!.revision).toBe(oldRevision + 1);
-  const valid = structuredClone(repository.value!);
+  const missing = structuredClone(repository.value);
+  expect(() => new RoomCoordinator(rules, bot, repository)).toThrow(
+    'damaged-save',
+  );
+  expect(repository.value).toEqual(missing);
   for (const seconds of [4, 6, 121, 20.5, null, '20']) {
     repository.value = { ...valid, countdownSeconds: seconds } as Save;
     expect(() => new RoomCoordinator(rules, bot, repository)).toThrow(
@@ -384,7 +381,7 @@ it('keeps configuration across game switch, replay and new-room while creating f
   expect(switching.view().countdownSeconds).toBe(75);
 });
 
-it('hides Pokemon reminders without changing independent initial-flip decisions or legacy clock storage', async () => {
+it('hides Pokemon reminders without changing independent initial-flip decisions or current clock storage', async () => {
   const time = clock();
   const { room, repository, players } = await fixture(
     pokemonRules,

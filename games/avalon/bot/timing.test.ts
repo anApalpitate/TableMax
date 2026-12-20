@@ -34,11 +34,7 @@ async function command(
     command,
   });
 }
-async function prepare(
-  variant: 'classic' | 'court' | 'configured',
-  human = false,
-  count = 5,
-) {
+async function prepare(variant: 'configured', human = false, count = 5) {
   const repository = new Repository();
   const room = new RoomCoordinator(
     rulesByVariant[variant],
@@ -119,7 +115,7 @@ async function until(check: () => boolean, limit = 500) {
 }
 
 describe('Avalon immediate discussion confirmation in ordinary play mode', () => {
-  for (const variant of ['classic', 'court'] as const)
+  for (const variant of ['configured'] as const)
     it(`${variant}: all three tiers finish discussion immediately, but votes retain normal delay`, async () => {
       const { room } = await prepare(variant);
       expect(botsByVariant[variant].immediateActions).toEqual([
@@ -141,7 +137,7 @@ describe('Avalon immediate discussion confirmation in ordinary play mode', () =>
       }
     });
   it('waits for the current human speaker and never finishes on their behalf', async () => {
-    const { room, person } = await prepare('classic', true);
+    const { room, person } = await prepare('configured', true);
     const scheduler = new BotScheduler(room);
     try {
       await until(() => !!room.view(person!.token).decisionId);
@@ -172,7 +168,7 @@ describe('Avalon immediate discussion confirmation in ordinary play mode', () =>
     }
   });
   it('does not execute while paused and resumes immediate confirmations through the save queue', async () => {
-    const { room } = await prepare('court');
+    const { room } = await prepare('configured');
     expect((await command(room, { type: 'pause' })).ok).toBe(true);
     const before = room.view().revision;
     const scheduler = new BotScheduler(room);
@@ -187,7 +183,7 @@ describe('Avalon immediate discussion confirmation in ordinary play mode', () =>
     }
   });
   it('failed saves leave discussion progress unchanged and surface the existing bot error', async () => {
-    const { room, repository } = await prepare('classic');
+    const { room, repository } = await prepare('configured');
     const before = structuredClone(repository.value);
     const view = structuredClone(room.view().gameView);
     repository.fail = true;

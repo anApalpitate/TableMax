@@ -47,7 +47,7 @@ const sources = [
   'apps/desktop/installation-runtime/UpdateProtocol.cs',
   'apps/desktop/installation-runtime/TrustRoots.cs',
   'apps/desktop/installation-runtime/UpdateHelper.cs',
-  'apps/desktop/native/LegacyGames.cs',
+  'apps/desktop/installation-runtime/DataCompatibility.cs',
   'tools/test/installation/native-long-path-harness.cs',
 ];
 const references = join(

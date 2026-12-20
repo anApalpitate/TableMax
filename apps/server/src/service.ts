@@ -2,13 +2,7 @@ import Fastify from 'fastify';
 import staticFiles from '@fastify/static';
 import { Server, type Socket } from 'socket.io';
 import QRCode from 'qrcode';
-import {
-  appendFileSync,
-  mkdirSync,
-  readdirSync,
-  existsSync,
-  createReadStream,
-} from 'node:fs';
+import { appendFileSync, mkdirSync, createReadStream } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
@@ -42,6 +36,11 @@ import { LocalBotModels } from './local-bot-models';
 import { LocalBotLearning } from './local-bot-learning';
 import { IdleTrainingLease } from './idle-training-lease';
 import { openFoundationDatabase } from './database';
+import {
+  DataCompatibilityError,
+  prepareDataDirectory,
+} from './data-compatibility';
+import { preflightService } from './service-preflight';
 import { NetworkDirectory } from './network-directory';
 import { normalizeAvatar, AVATAR_HTTP_LIMIT } from './avatar-images';
 import { NetworkSettings, normalizeUrl } from './network-settings';
@@ -76,51 +75,51 @@ const retiredPublicScreen = `<!doctype html>
 export async function createService(
   input: ServiceConfig,
   game?: LoadedGame | GameRegistry,
-  migrationProgress?: () => void,
+  progress?: () => void,
 ) {
   const config = ServiceConfigSchema.parse(input);
-  mkdirSync(join(config.dataDir, 'logs'), { recursive: true });
-  const log = (event: string) =>
+  const {
+    identity,
+    inspected,
+    development: developmentBuild,
+  } = await preflightService(config, game, progress);
+  prepareDataDirectory(config.dataDir, identity, inspected);
+  const log = (event: string) => {
+    mkdirSync(join(config.dataDir, 'logs'), { recursive: true });
     appendFileSync(
       join(config.dataDir, 'logs', 'service.log'),
       `${JSON.stringify({ at: new Date().toISOString(), event })}\n`,
     );
-  const storage = openFoundationDatabase(config.dataDir);
+  };
+  const storage = openFoundationDatabase(config.dataDir, identity, true);
   const botModels = new LocalBotModels(config.dataDir);
   let repository: SqliteSaveRepository;
   let room: RoomCoordinator;
-  const developmentBuild = existsSync(
-    join(config.webDir, '..', '.tablemax-development.json'),
-  );
-  const packages: PackageStore | undefined = config.gamesDir
-    ? new PackageStore({
+  let packages: PackageStore | undefined;
+  try {
+    if (config.gamesDir)
+      packages = new PackageStore({
         root: config.gamesDir,
         publicKey: PROJECT_GAME_PUBLIC_KEY,
         development: developmentBuild,
-        protectedReleaseIds: () => [
-          ...(repository?.referencedReleases() ?? []),
-          ...(repository?.hasUnpinnedHistory() && packages
-            ? packages
-                .installedReleases()
-                .filter((r) => r.legacy)
-                .map((r) => r.releaseId)
-            : []),
-        ],
-      })
-    : undefined;
+        protectedReleaseIds: () =>
+          repository?.referencedReleases() ??
+          inspected.bindings.flatMap((binding) =>
+            binding.releaseRef ? [binding.releaseRef] : [],
+          ),
+      });
+  } catch (error) {
+    storage.close();
+    throw error;
+  }
   let freshFullInitialGame: string | undefined;
   if (packages) {
-    const legacyRoot = join(packages.root, '.legacy');
-    if (existsSync(legacyRoot))
-      for (const name of readdirSync(legacyRoot))
-        if (/^[a-f0-9]{64}$/.test(name))
-          packages.migrateLegacy(join(legacyRoot, name));
-    if (developmentBuild) packages.loadDevelopment(join(config.webDir, '..'));
-    if (!developmentBuild) {
-      try {
+    try {
+      if (developmentBuild) packages.loadDevelopment(join(config.webDir, '..'));
+      else {
         const preinstalled = await packages.importPreinstalled(
           join(config.webDir, '..', 'preinstalled-games'),
-          migrationProgress,
+          progress,
         );
         const original = packages.current('pokemon-encounters', 'original');
         if (
@@ -129,43 +128,25 @@ export async function createService(
           packages.resolveModule(original.releaseId)
         )
           freshFullInitialGame = original.gameId;
-      } catch (error) {
-        // Never substitute cached games for a damaged current executable payload.
-        log(
-          `preinstalled-games-failed:${error instanceof Error ? error.message : 'unknown'}`,
-        );
-        storage.close();
-        throw new Error(
-          '完整程序的预装游戏无法初始化，请重新获取完整 EXE；原存档和旧游戏已保留。',
-          { cause: error },
-        );
       }
+    } catch (error) {
+      // Never substitute cached games for a damaged current executable payload.
+      storage.close();
+      throw new DataCompatibilityError('data-payload-invalid', error);
     }
     const original = packages.current('pokemon-encounters', 'original');
     if (original && packages.resolveModule(original.releaseId))
       freshFullInitialGame = original.gameId;
   }
-  const registry =
-    game instanceof GameRegistry ? game : createGameRegistry(false, packages);
-  if (packages)
-    registry.resolveSavedRelease = (saved) => {
-      if (!saved.manifest) return undefined;
-      const module = registry
-        .catalog()
-        .find((item) => item.id === saved.manifest!.id);
-      const selected = saved.variantId ?? module?.defaultVariantId;
-      const bot = Object.values(saved.snapshot?.bots ?? {})[0];
-      const release = packages.findLegacyRelease(saved.manifest.id, selected, {
-        gameVersion: saved.manifest.gameVersion,
-        rulesVersion: saved.manifest.rulesVersion,
-        stateVersion: saved.manifest.stateVersion,
-        ...(bot ? { strategyVersion: bot.version } : {}),
-      });
-      if (!release) throw new Error('missing-game-release');
-      return release.releaseId;
-    };
+  let registry: GameRegistry | undefined;
   try {
-    repository = new SqliteSaveRepository(config.dataDir, migrationProgress);
+    registry =
+      game instanceof GameRegistry
+        ? game
+        : game
+          ? undefined
+          : createGameRegistry(false, packages);
+    repository = new SqliteSaveRepository(config.dataDir, identity, true);
     try {
       room =
         game && !(game instanceof GameRegistry)
@@ -183,14 +164,14 @@ export async function createService(
               botModels,
             )
           : await RoomCoordinator.open(
-              registry,
+              registry!,
               repository,
               undefined,
               config.playMode,
               game === undefined
                 ? !packages
                   ? process.env.TABLEMAX_AUTHOR_MODE === '1'
-                    ? registry.catalog()[0]?.id
+                    ? registry!.catalog()[0]?.id
                     : 'pokemon-encounters'
                   : process.env.TABLEMAX_AUTHOR_MODE === '1'
                     ? undefined
@@ -198,6 +179,8 @@ export async function createService(
                 : undefined,
               botModels,
             );
+      if (room.missingRelease)
+        throw new DataCompatibilityError('data-release-mismatch');
     } catch (error) {
       repository.close();
       throw error;
@@ -463,7 +446,7 @@ export async function createService(
   };
   const unsubscribe = room.subscribe(broadcast);
   const unsubscribePackages = packages?.subscribe(() => {
-    registry.refresh(createGameRegistry(false, packages).registrations());
+    registry?.refresh(createGameRegistry(false, packages).registrations());
     broadcast();
   });
   const beginShutdown = () => {

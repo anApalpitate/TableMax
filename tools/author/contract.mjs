@@ -2,7 +2,7 @@ import { readFile, readdir, realpath, lstat } from 'node:fs/promises';
 import { resolve, relative, extname, sep } from 'node:path';
 import ts from 'typescript';
 import { createHash } from 'node:crypto';
-import { compatibleModule } from '../../packages/game-sdk/src/compatibility.mjs';
+import { compatibleManifest } from '../../packages/game-sdk/src/compatibility.mjs';
 
 const publicImports = new Set([
   '@tablemax/game-sdk',
@@ -54,7 +54,7 @@ export async function checkAuthorProject(directory) {
     manifest.schemaVersion !== 1 ||
     !/^[a-z][a-z0-9-]{0,63}$/.test(manifest.id) ||
     manifest.catalog?.id !== manifest.id ||
-    !compatibleModule(manifest.compatibility)
+    !compatibleManifest(manifest)
   )
     throw new Error(
       'Incompatible author module contract or required platform capabilities',

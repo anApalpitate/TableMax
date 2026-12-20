@@ -12,7 +12,7 @@
   },
   "compatibility": {
     "sdk": 1,
-    "protocol": 7,
+    "protocol": 8,
     "webHost": 1,
     "rulesVersion": "example-1",
     "stateVersion": 1,

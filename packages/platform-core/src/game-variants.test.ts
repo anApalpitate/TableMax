@@ -99,7 +99,7 @@ describe('authoritative game variants', () => {
           ]),
       ).toThrow('invalid-game-variants');
   });
-  it('defaults legacy saves to original and refuses uninstalled variants', async () => {
+  it('defaults new selections to original and refuses unbound saves or uninstalled variants', async () => {
     const games = registry();
     expect((await games.load(rules.manifest.id)).variantId).toBe('original');
     await expect(games.load(rules.manifest.id, 'unknown')).rejects.toThrow();
@@ -110,9 +110,11 @@ describe('authoritative game variants', () => {
       envelope(room, { type: 'select-game', gameId: rules.manifest.id }),
     );
     delete repository.value!.variantId;
-    const restored = await RoomCoordinator.open(games, repository);
-    expect(restored.view().game?.variantId).toBe('original');
-    expect(repository.value!.variantId).toBe('original');
+    const before = structuredClone(repository.value);
+    const refused = await RoomCoordinator.open(games, repository);
+    expect(refused.missingRelease).not.toBeNull();
+    expect(repository.value).toEqual(before);
+    expect(repository.value!.variantId).toBeUndefined();
   });
   it('preserves identities and owner, clears readiness, and saves switching atomically', async () => {
     const repository = new Repository();

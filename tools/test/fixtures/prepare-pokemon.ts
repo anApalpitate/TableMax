@@ -1,11 +1,16 @@
 import { RoomCoordinator } from '../../../packages/platform-core/src/room';
+import type { Command } from '../../../packages/protocol/src';
 import { SqliteSaveRepository } from '../../../apps/server/src/save-repository';
-import { rules, bot } from '../../../games/pokemon-encounters';
 import {
-  validateState,
-  type State,
-} from '../../../games/pokemon-encounters/rules/state';
+  rules as sourceRules,
+  bot as sourceBot,
+} from '../../../games/pokemon-encounters';
+import type { State } from '../../../games/pokemon-encounters/rules/state';
 import fixtures from '../../../docs/games/pokemon-encounters/scenarios.json';
+import {
+  fixtureRuntime,
+  type DesktopFixtureGameBinding,
+} from './fixture-game-binding';
 
 // Verification-only saved scenarios, consumed by the unmodified production rules.
 // No scene selector or full-state endpoint is included in the shipped service.
@@ -14,7 +19,14 @@ export async function prepare(
   dataDir: string,
   seed?: number,
   count = 2,
+  binding?: DesktopFixtureGameBinding,
 ) {
+  const { rules, bot, dataIdentity, variantId, releaseRef } = fixtureRuntime(
+    sourceRules,
+    sourceBot,
+    'original',
+    binding,
+  );
   const f = fixtures.scenarios.find((entry) => entry.id === id)?.fixture;
   const sixPlayerMew = id === 'L6-mew';
   if (!f && id !== 'layout' && !sixPlayerMew)
@@ -48,7 +60,7 @@ export async function prepare(
           slot.instanceId = outgoing;
         }
         base.deck[top] = mew;
-        return validateState(base, seats);
+        return rules.validateState(base, seats);
       }
       if (!f) return base;
       return {
@@ -69,13 +81,20 @@ export async function prepare(
       };
     },
   };
-  const repository = new SqliteSaveRepository(dataDir),
-    room = new RoomCoordinator(game, bot, repository);
+  const repository = new SqliteSaveRepository(dataDir, dataIdentity),
+    room = new RoomCoordinator(
+      game,
+      bot,
+      repository,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      variantId,
+      releaseRef,
+    );
   const players = [];
-  const command = (
-    token: string,
-    command: Parameters<RoomCoordinator['command']>[1],
-  ) => {
+  const command = (token: string, command: Command['command']) => {
     const view = room.view(token);
     return room.command(token, {
       actionId: crypto.randomUUID(),

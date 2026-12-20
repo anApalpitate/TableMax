@@ -85,7 +85,7 @@ const report = {
 const plannedChecks = [
   'current-development-assembly-and-loopback',
   'one-host-window-and-retired-menu',
-  'legacy-display-read-without-write-or-profile-reset',
+  'current-display-read-without-write-or-profile-reset',
   'window-modes-keys-menu-and-screen-move',
   'host-audio-dedupe-and-box-release',
   'bridge-rejects-retired-player-and-child-frame-authority',
@@ -116,12 +116,11 @@ const runtimeRoot = join(work, 'runtime-root');
 const displayPath = join(data, 'display-settings.json');
 const markerPath = join(data, 'desktop', 'profile-preservation.txt');
 const oldHost = { resolution: '1920x1080', interfaceScale: 125 };
-const legacy =
+const initialSettings =
   JSON.stringify(
     {
-      version: 1,
+      version: 2,
       host: oldHost,
-      public: { resolution: '3840x2160', interfaceScale: 150 },
     },
     null,
     2,
@@ -388,8 +387,11 @@ try {
     await readFile(assemblyPath),
   );
   await prepareDevelopmentCache();
+  await launch(false);
+  await desktop.close();
+  desktop = undefined;
   await mkdir(join(data, 'desktop'), { recursive: true });
-  await writeFile(displayPath, legacy, { flag: 'wx' });
+  await writeFile(displayPath, initialSettings, { flag: 'wx' });
   await writeFile(markerPath, 'retained profile marker\n', { flag: 'wx' });
   await launch();
   await check('current-development-assembly-and-loopback', async () => {
@@ -428,13 +430,13 @@ try {
     return { menu, id: before.id };
   });
   await check(
-    'legacy-display-read-without-write-or-profile-reset',
+    'current-display-read-without-write-or-profile-reset',
     async () => {
       assert.deepEqual(
         (await host.evaluate(() => window.tablemaxDisplay.read())).preferences,
         oldHost,
       );
-      assert.equal(await readFile(displayPath, 'utf8'), legacy);
+      assert.equal(await readFile(displayPath, 'utf8'), initialSettings);
       assert.equal(
         await readFile(markerPath, 'utf8'),
         'retained profile marker\n',

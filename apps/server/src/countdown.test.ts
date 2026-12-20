@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { io, type Socket } from 'socket.io-client';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { readCurrentSave } from './save-audit';
@@ -225,47 +225,37 @@ it('synchronizes HTTP players and Socket.IO viewers from saved platform timing; 
   }
 });
 
-it('migrates an old SQLite save to default 100 exactly once and protects explicitly corrupt timing', async () => {
-  const config = dirs();
-  let service = await createService(config, { rules, bot });
-  const player = await service.room.join('原玩家');
-  const revision = service.room.view().revision;
-  await service.close();
-  const edit = (change: (value: Save) => void) => {
-    const database = new DatabaseSync(join(config.dataDir, 'room.sqlite'));
-    try {
-      const value = readCurrentSave(database) as Save;
-      change(value);
-      database
-        .prepare('UPDATE saves SET data=? WHERE id=1')
-        .run(JSON.stringify(value));
-    } finally {
-      database.close();
-    }
-  };
-  edit((value) => {
-    delete value.countdownSeconds;
-    delete value.decisionClocks;
-  });
-  try {
+it('restores current countdown settings exactly and refuses missing or corrupt timing metadata', async () => {
+  for (const mode of ['missing', 'invalid']) {
+    const config = dirs();
+    let service = await createService(config, { rules, bot });
+    const player = await service.room.join('原玩家');
+    const revision = service.room.view().revision;
+    await service.close();
     service = await createService(config, { rules, bot });
     expect(service.room.view(player.token).self.role).toBe('player');
     expect(service.room.view().countdownSeconds).toBe(100);
-    expect(service.room.view().revision).toBe(revision + 1);
-    expect(readSave(config.dataDir).value.countdownSeconds).toBe(100);
+    expect(service.room.view().revision).toBe(revision);
     await service.close();
-    service = await createService(config, { rules, bot });
-    expect(service.room.view().revision).toBe(revision + 1);
-    await service.close();
-    edit((value) => {
-      value.countdownSeconds = 6;
-    });
-    const invalid = readSave(config.dataDir);
-    await expect(createService(config, { rules, bot })).rejects.toThrow(
-      'damaged-save',
+    const path = join(config.dataDir, 'room.sqlite');
+    const database = new DatabaseSync(path);
+    const stored = JSON.parse(
+      String(database.prepare('SELECT data FROM saves').get()!.data),
     );
-    expect(readSave(config.dataDir)).toEqual(invalid);
-  } finally {
-    await service.close();
+    if (mode === 'missing') {
+      delete stored.value.countdownSeconds;
+      delete stored.value.decisionClocks;
+    } else stored.value.countdownSeconds = 6;
+    const serialized = JSON.stringify(stored);
+    database
+      .prepare('UPDATE journal SET data=? WHERE instance=? AND revision=?')
+      .run(serialized, stored.value.instanceId, stored.value.revision);
+    database.prepare('UPDATE saves SET data=?').run(serialized);
+    database.close();
+    const original = readFileSync(path);
+    await expect(createService(config, { rules, bot })).rejects.toThrow(
+      'damaged-save-database',
+    );
+    expect(readFileSync(path)).toEqual(original);
   }
 });

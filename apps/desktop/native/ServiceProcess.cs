@@ -78,15 +78,17 @@ namespace TableMax.Desktop
                         }
                         else if (Json.String(message, "type") == "startup-progress")
                         {
-                            if (message.Count != 2 || Json.String(message, "stage") != "save-migration")
+                            if (message.Count != 2 || Json.String(message, "stage") != "data-validation")
                                 throw new IOException("Invalid service startup progress.");
                             System.Threading.Interlocked.Exchange(ref migrationProgressTicks, Stopwatch.GetTimestamp());
-                            diagnostics("正在迁移并核验旧存档，请等待完成。不会删除原存档。");
+                            diagnostics("正在核验存档来源与数据完整性，请等待完成。");
                         }
                         else if (Json.String(message, "type") == "error")
                         {
                             responseFailed = true;
-                            ready.TrySetException(new IOException(Json.String(message, "message", "Local service startup failed.") + " " + Json.String(message, "code", "")));
+                            var reason = Json.String(message, "message", "Local service startup failed.");
+                            var compatibility = new TableMax.Installation.CompatibilityException(reason);
+                            ready.TrySetException(compatibility.CanStartIndependent || reason == "data-directory-in-use" || reason == "data-payload-invalid" ? compatibility : new IOException(reason + " " + Json.String(message, "code", "")));
                         }
                         else if (Json.String(message, "type") == "stopped")
                         {
@@ -128,7 +130,7 @@ namespace TableMax.Desktop
                 if (progress == 0 && waiting.Elapsed.TotalSeconds >= 20)
                     throw new TimeoutException("Local service startup timed out.");
                 if (progress != 0 && ((Stopwatch.GetTimestamp() - progress) / (double)Stopwatch.Frequency >= 120 || waiting.Elapsed.TotalMinutes >= 30))
-                    throw new TimeoutException("Save migration startup timed out.");
+                    throw new TimeoutException("Save validation startup timed out.");
             }
             return await ready.Task;
         }

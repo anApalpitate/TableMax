@@ -117,9 +117,7 @@ function savedReferences(databaseRecord, refs) {
   const database = new DatabaseSync(copy, { readOnly: true });
   try {
     check(
-      [1, 2].includes(
-        Number(database.prepare('PRAGMA user_version').get()?.user_version),
-      ),
+      Number(database.prepare('PRAGMA user_version').get()?.user_version) === 3,
     );
     check(database.prepare('PRAGMA quick_check').get()?.quick_check === 'ok');
     let count = 0;

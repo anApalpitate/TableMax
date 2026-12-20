@@ -276,37 +276,22 @@ it('keeps seat avatars through order, compatible game switch, replay and rollbac
   expect(room.view(a.token).self.role).toBe('player');
 });
 
-it('migrates missing legacy avatars deterministically, preserving explicit ownership and saving once', async () => {
+it('rejects missing stored avatars without filling them or saving another revision', async () => {
   const { room, repository } = fixture();
-  await room.join('甲');
+  const first = await room.join('甲');
   await room.join('乙');
-  repository.value!.seats[0]!.id = 'a';
-  repository.value!.seats[1]!.id = 'g';
-  for (const seat of repository.value!.seats) delete seat.avatarId;
-  const original = structuredClone(repository.value);
-  const revision = original!.revision;
+  const valid = avatars(room);
   const writes = repository.writes;
-  const migrated = new RoomCoordinator(rules, bot, repository);
-  expect(migrated.view().seats.map((seat) => seat.avatarId)).toEqual([
-    'avatar-2',
-    'avatar-1',
-  ]);
-  expect(migrated.view().revision).toBe(revision + 1);
-  expect(repository.writes).toBe(writes + 1);
-  expect(original!.seats.every((seat) => seat.avatarId === undefined)).toBe(
-    true,
-  );
-  const first = avatars(migrated);
-  const again = new RoomCoordinator(rules, bot, repository);
-  expect(avatars(again)).toEqual(first);
-  expect(repository.writes).toBe(writes + 1);
-  repository.value!.seats[1]!.avatarId = 'avatar-2';
+  const restored = new RoomCoordinator(rules, bot, repository);
+  expect(avatars(restored)).toEqual(valid);
+  expect(restored.view(first.token).self.role).toBe('player');
   delete repository.value!.seats[0]!.avatarId;
-  const reserved = new RoomCoordinator(rules, bot, repository);
-  expect(reserved.view().seats.map((seat) => seat.avatarId)).toEqual([
-    'avatar-1',
-    'avatar-2',
-  ]);
+  const before = structuredClone(repository.value);
+  expect(() => new RoomCoordinator(rules, bot, repository)).toThrow(
+    'damaged-save',
+  );
+  expect(repository.writes).toBe(writes);
+  expect(repository.value).toEqual(before);
 });
 
 it('protects explicit duplicate, invalid and null saved avatars without modifying storage', async () => {

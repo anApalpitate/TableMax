@@ -8,7 +8,7 @@ import {
 import { context, fixture, reveal } from './test-fixtures';
 import type { State } from './state';
 describe('逆时针讨论、管理员跳过及旧存档', () => {
-  for (const variant of ['classic', 'court'] as const)
+  for (const variant of ['configured'] as const)
     for (const count of [5, 6, 7, 8, 9, 10])
       it(`${variant} ${count}人逐人发言后才密投`, () => {
         const rules = rulesByVariant[variant];
@@ -62,13 +62,13 @@ describe('逆时针讨论、管理员跳过及旧存档', () => {
         expect(s.discussion!.completed).toEqual([]);
         validateState(s, s.seats);
       });
-  it('旧字段补齐且不倒退投票，伪造进度拒绝恢复', () => {
+  it('缺少当前存档字段或伪造进度均拒绝恢复', () => {
     const s = reveal(fixture());
     const legacy = structuredClone(s) as Partial<State>;
     delete legacy.discussion;
     delete legacy.discussionActions;
-    expect(validateState(legacy, s.seats)).toEqual(s);
-    const rules = rulesByVariant.classic;
+    expect(() => validateState(legacy, s.seats)).toThrow();
+    const rules = rulesByVariant.configured;
     const d = rules.apply(s, legalActions(s, s.leader)[0]!, s.leader, context())
       .state as State;
     const bad = structuredClone(d);
@@ -81,8 +81,6 @@ describe('逆时针讨论、管理员跳过及旧存档', () => {
       actionSerial: s.actionSerial + 1,
       latest: d.latest,
     };
-    const restored = validateState(oldVote, s.seats);
-    expect(restored.phase).toBe('vote');
-    expect(restored.discussion).toBeNull();
+    expect(() => validateState(oldVote, s.seats)).toThrow();
   });
 });

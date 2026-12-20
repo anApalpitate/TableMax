@@ -32,10 +32,14 @@ import type {
 
 const run = `run-${Date.now()}-${randomUUID().slice(0, 8)}`;
 const evidence = resolve(
-  'artifacts/maintenance/v1.0.6/pokemon-events-v3-verification/integration',
+  process.env.TABLEMAX_EXPANSION_EVIDENCE ??
+    'artifacts/maintenance/v1.0.6/pokemon-events-v3-verification/integration',
   run,
 );
-const temporary = resolve('tmp/pokemon-expansion-verification', run);
+const temporary = resolve(
+  process.env.TABLEMAX_TEST_TMP_ROOT ?? 'tmp/pokemon-expansion-verification',
+  run,
+);
 const sourceFiles = [
   'apps/server/src/module-loader.ts',
   'apps/server/src/game-registry.ts',
@@ -43,7 +47,8 @@ const sourceFiles = [
   'apps/server/src/service.ts',
   'apps/server/src/save-repository.ts',
   'apps/server/src/save-storage.ts',
-  'apps/server/src/save-storage-migration.ts',
+  'apps/server/src/data-compatibility.ts',
+  'apps/server/src/service-preflight.ts',
   'apps/server/src/save-codec.mjs',
   'apps/server/src/bot-executor.ts',
   'packages/platform-core/src/room.ts',
@@ -511,57 +516,56 @@ describe('actual installed expansion and authoritative persistence', () => {
     }
   });
 
-  it('normalizes the exact legacy original fingerprint and preserves unrestorable missing-variant expansion saves without replacing them', async () => {
-    const repository = new Repository('legacy');
-    try {
-      const room = await RoomCoordinator.open(createGameRegistry(), repository);
-      await ok(room, { type: 'select-game', gameId: 'pokemon-encounters' });
-      const original = saved(repository);
-      delete original.variantId;
-      original.revision++;
-      repository.save(original);
-      const legacy = await RoomCoordinator.open(
-        createGameRegistry(),
-        repository,
-        room.hostToken,
-      );
-      expect(legacy.view().game?.variantId).toBe('original');
-      expect(saved(repository).variantId).toBe('original');
-      await ok(legacy, { type: 'select-variant', variantId: 'expansion' });
-      const ambiguous = saved(repository);
-      delete ambiguous.variantId;
-      ambiguous.revision++;
-      ambiguous.manifest!.rulesVersion = 'missing-expansion-fingerprint';
-      repository.save(ambiguous);
-      const unavailable = await RoomCoordinator.open(
-        createGameRegistry(),
-        repository,
-        room.hostToken,
-      );
-      expect(unavailable.view().botError).toContain('原存档已保留');
-      expect(unavailable.view().gameView).toBeNull();
-      expect(unavailable.view().actions).toEqual([]);
-      expect(saved(repository)).toEqual(ambiguous);
-      results.push({
-        scenario: 'legacy original and ambiguous missing variant',
-        detail: 'passed',
-      });
-    } finally {
-      repository.close();
+  it('rejects an unbound original or expansion variant without inferring it or replacing the save', async () => {
+    for (const variantId of ['original', 'expansion'] as const) {
+      const repository = new Repository('unbound-' + variantId);
+      try {
+        const room = await RoomCoordinator.open(
+          createGameRegistry(),
+          repository,
+        );
+        await ok(room, { type: 'select-game', gameId: 'pokemon-encounters' });
+        if (variantId === 'expansion')
+          await ok(room, { type: 'select-variant', variantId });
+        const unbound = saved(repository);
+        expect(unbound.variantId).toBe(variantId);
+        delete unbound.variantId;
+        unbound.revision++;
+        if (variantId === 'expansion')
+          unbound.manifest!.rulesVersion = 'missing-expansion-fingerprint';
+        repository.save(unbound);
+        const unavailable = await RoomCoordinator.open(
+          createGameRegistry(),
+          repository,
+          room.hostToken,
+        );
+        expect(unavailable.missingRelease).toBe('unbound');
+        expect(unavailable.view().botError).toContain('原存档已保留');
+        expect(unavailable.view().gameView).toBeNull();
+        expect(unavailable.view().actions).toEqual([]);
+        expect(saved(repository)).toEqual(unbound);
+        expect(saved(repository).variantId).toBeUndefined();
+        results.push({
+          scenario: 'missing explicit ' + variantId + ' variant rejected',
+          detail: 'saved state preserved without inferred variant',
+        });
+      } finally {
+        repository.close();
+      }
     }
   });
 
-  it('continues a legacy original six-slot game, checkpoint history and original Worker after two SQLite reopens', async () => {
-    const repository = new Repository('legacy-playing');
+  it('continues the explicitly bound current original six-slot game, checkpoint history and original Worker after two SQLite reopens', async () => {
+    let repository = new Repository('original-playing');
     try {
       let room = await RoomCoordinator.open(createGameRegistry(), repository);
       await ok(room, { type: 'select-game', gameId: 'pokemon-encounters' });
-      await ok(room, { type: 'add-bot', name: '旧原版默认' });
-      await ok(room, { type: 'add-bot', name: '旧原版默认二' });
-      await ok(room, { type: 'add-bot', name: '旧原版默认三' });
+      await ok(room, { type: 'add-bot', name: '原版默认' });
+      await ok(room, { type: 'add-bot', name: '原版默认二' });
+      await ok(room, { type: 'add-bot', name: '原版默认三' });
       await ok(room, {
         type: 'add-bot',
-        name: '旧原版绝悟',
+        name: '原版绝悟',
         difficulty: 'juewu',
       });
       await ok(room, { type: 'start' });
@@ -578,12 +582,13 @@ describe('actual installed expansion and authoritative persistence', () => {
           ),
         ).toMatchObject({ ok: true });
       }
-      const legacy = saved(repository);
-      delete legacy.variantId;
-      legacy.revision++;
-      repository.save(legacy);
-      const gameState = structuredClone(legacy.snapshot!.state),
-        history = structuredClone(legacy.history);
+      const current = saved(repository);
+      expect(current.variantId).toBe('original');
+      const gameState = structuredClone(current.snapshot!.state),
+        botMemory = structuredClone(current.snapshot!.bots),
+        history = structuredClone(current.history);
+      repository.close();
+      repository = new Repository('original-playing');
       room = await RoomCoordinator.open(
         createGameRegistry(),
         repository,
@@ -591,7 +596,9 @@ describe('actual installed expansion and authoritative persistence', () => {
       );
       expect(room.view().game?.variantId).toBe('original');
       expect(saved(repository).snapshot!.state).toEqual(gameState);
+      expect(saved(repository).snapshot!.bots).toEqual(botMemory);
       expect(saved(repository).history).toEqual(history);
+      expect(room.view().paused).toBe(true);
       expect(
         Object.values(
           (room.view().gameView as { boards: Record<string, unknown[]> })
@@ -607,6 +614,8 @@ describe('actual installed expansion and authoritative persistence', () => {
         await room.submitBot(task, result.action, result.memory, result.random),
       ).toMatchObject({ ok: true });
       const continued = saved(repository);
+      repository.close();
+      repository = new Repository('original-playing');
       room = await RoomCoordinator.open(
         createGameRegistry(),
         repository,
@@ -615,10 +624,13 @@ describe('actual installed expansion and authoritative persistence', () => {
       expect(saved(repository).snapshot!.state).toEqual(
         continued.snapshot!.state,
       );
+      expect(saved(repository).snapshot!.bots).toEqual(
+        continued.snapshot!.bots,
+      );
       expect(saved(repository).history).toEqual(continued.history);
       expect(room.view().paused).toBe(true);
       results.push({
-        scenario: 'legacy original active save and original Worker',
+        scenario: 'current original active save and original Worker',
         detail: {
           checkpoints: continued.history.length,
           originalRulesVersion: task.rulesVersion,

@@ -10,19 +10,33 @@ import type {
 import { validateSave } from '../../../packages/platform-core/src/save-validation';
 import { SqliteSaveRepository } from '../../../apps/server/src/save-repository';
 import { readCurrentSave } from '../../../apps/server/src/save-audit';
-import { rules, bot } from '../../../games/modern-art';
+import {
+  rules as sourceRules,
+  bot as sourceBot,
+} from '../../../games/modern-art';
+import {
+  fixtureRuntime,
+  type DesktopFixtureGameBinding,
+} from './fixture-game-binding';
 import type {
   Action,
   AuctionKind,
   ModernArtView,
 } from '../../../games/modern-art/ui/view';
 import type { Command } from '../../../packages/protocol/src';
+import { AvatarIdSchema } from '../../../packages/protocol/src';
+type GameCommand = Command['command'];
+type FixtureCountdownSeconds = Extract<
+  GameCommand,
+  { type: 'set-countdown' }
+>['seconds'];
 import { prepare as preparePokemon } from './prepare-pokemon';
 import {
-  rules as pokemonRules,
-  bot as pokemonBot,
+  rules as sourcePokemonRules,
+  bot as sourcePokemonBot,
 } from '../../../games/pokemon-encounters';
 import type { PokemonView } from '../../../games/pokemon-encounters/rules/project';
+import type { Action as PokemonAction } from '../../../games/pokemon-encounters/rules';
 
 class FixtureSnapshotRepository implements SaveRepository {
   private saved: Save | null = null;
@@ -44,9 +58,28 @@ export async function clonePreparedEnded(
     players: { token: string; id: string; name: string }[];
     steps: number;
   }[],
+  binding?: DesktopFixtureGameBinding,
 ) {
+  const { rules, bot, dataIdentity, variantId, releaseRef } = fixtureRuntime(
+    sourceRules,
+    sourceBot,
+    undefined,
+    binding,
+  );
   const copied = [];
   for (const fixture of fixtures.filter((entry) => !entry.publicOnly)) {
+    if (binding) {
+      const origin = JSON.parse(
+        await readFile(join(fixture.sourceDir, '.tablemax-data.json'), 'utf8'),
+      );
+      if (
+        origin.buildVersion !== binding.dataIdentity.buildVersion ||
+        origin.buildSha256 !== binding.dataIdentity.buildSha256
+      )
+        throw new Error(
+          'Prepared ended fixture belongs to a different desktop build',
+        );
+    }
     const database = new DatabaseSync(join(fixture.sourceDir, 'room.sqlite'), {
       readOnly: true,
     });
@@ -56,7 +89,13 @@ export async function clonePreparedEnded(
     } finally {
       database.close();
     }
-    const saved = validateSave(JSON.parse(bytes), rules, bot);
+    const saved = validateSave(
+      JSON.parse(bytes),
+      rules,
+      bot,
+      variantId,
+      releaseRef,
+    );
     const state = saved.snapshot!.state as { phase?: string; round?: number };
     if (
       saved.status !== 'ended' ||
@@ -72,10 +111,20 @@ export async function clonePreparedEnded(
     );
     const dataDir = join(work, `${fixture.count}-ended-reused`);
     await mkdir(dataDir, { recursive: true });
-    const repository = new SqliteSaveRepository(dataDir);
+    const repository = new SqliteSaveRepository(dataDir, dataIdentity);
     try {
       repository.save(saved);
-      const room = new RoomCoordinator(rules, bot, repository);
+      const room = new RoomCoordinator(
+        rules,
+        bot,
+        repository,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        variantId,
+        releaseRef,
+      );
       for (const player of fixture.players)
         if (room.view(player.token).self?.seatId !== player.id)
           throw new Error(
@@ -101,7 +150,18 @@ export async function clonePreparedEnded(
   return copied;
 }
 
-export async function prepareThreeDigit(work: string, count: 4 | 5) {
+export async function prepareThreeDigit(
+  work: string,
+  count: 4 | 5,
+  binding?: DesktopFixtureGameBinding,
+  countdownSeconds?: FixtureCountdownSeconds,
+) {
+  const { rules, bot, dataIdentity, variantId, releaseRef } = fixtureRuntime(
+    sourceRules,
+    sourceBot,
+    undefined,
+    binding,
+  );
   const dataDir = join(work, `${count}-three-digit`);
   await mkdir(dataDir, { recursive: true });
   // A valid Fisher-Yates random source keeps the catalog order. All sixteen
@@ -116,10 +176,20 @@ export async function prepareThreeDigit(work: string, count: 4 | 5) {
       });
     },
   };
-  const repository = new SqliteSaveRepository(dataDir);
-  const room = new RoomCoordinator(fixtureRules, bot, repository);
+  const repository = new SqliteSaveRepository(dataDir, dataIdentity);
+  const room = new RoomCoordinator(
+    fixtureRules,
+    bot,
+    repository,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    variantId,
+    releaseRef,
+  );
   const players: { token: string; id: string; name: string }[] = [];
-  const command = async (token: string, value: Command) => {
+  const command = async (token: string, value: GameCommand) => {
     const view = room.view(token);
     const reply = await room.command(token, {
       actionId: crypto.randomUUID(),
@@ -134,7 +204,11 @@ export async function prepareThreeDigit(work: string, count: 4 | 5) {
   try {
     for (let index = 0; index < count; index++) {
       const name = index === 0 ? '现代艺术玩家甲乙' : `美术馆 ${index + 1}`;
-      const player = await room.join(name, undefined, `avatar-${20 + index}`);
+      const player = await room.join(
+        name,
+        undefined,
+        AvatarIdSchema.parse(`avatar-${20 + index}`),
+      );
       players.push({
         ...player,
         id: room.view(player.token).self!.seatId!,
@@ -142,6 +216,11 @@ export async function prepareThreeDigit(work: string, count: 4 | 5) {
       });
       await command(player.token, { type: 'ready', ready: true });
     }
+    if (countdownSeconds !== undefined)
+      await command(room.hostToken, {
+        type: 'set-countdown',
+        seconds: countdownSeconds,
+      });
     await command(room.hostToken, { type: 'start' });
     while (steps < 450) {
       const publicView = room.view(room.hostToken).gameView as ModernArtView;
@@ -185,7 +264,10 @@ export async function prepareThreeDigit(work: string, count: 4 | 5) {
           );
         const action = room.view(room.hostToken).lifecycleActions[0];
         if (!action) throw new Error('Next round is not authorized');
-        await command(room.hostToken, { type: 'lifecycle', action });
+        await command(room.hostToken, {
+          type: 'lifecycle',
+          action: rules.validateAction(action),
+        });
         steps++;
         continue;
       }
@@ -238,6 +320,8 @@ export async function prepareThreeDigit(work: string, count: 4 | 5) {
 }
 
 export async function prepareNaturalEnded(work: string, source: string) {
+  const rules = sourceRules,
+    bot = sourceBot;
   const bytes = await readFile(source);
   const provenance = JSON.parse(
     await readFile(join(dirname(source), 'provenance.json'), 'utf8'),
@@ -290,7 +374,15 @@ export async function prepare<Count extends 3 | 4 | 5>(
   count: Count,
   includeEnded = false,
   capturedAuctionKinds: readonly AuctionKind[] = ['open', 'sealed'],
+  binding?: DesktopFixtureGameBinding,
+  countdownSeconds?: FixtureCountdownSeconds,
 ) {
+  const { rules, bot, dataIdentity, variantId, releaseRef } = fixtureRuntime(
+    sourceRules,
+    sourceBot,
+    undefined,
+    binding,
+  );
   const sourceDir = join(work, `source-${count}`);
   await mkdir(sourceDir, { recursive: true });
   let seed = 38117 + count;
@@ -312,13 +404,23 @@ export async function prepare<Count extends 3 | 4 | 5>(
   };
   const repository = includeEnded
     ? new FixtureSnapshotRepository()
-    : new SqliteSaveRepository(sourceDir);
-  const room = new RoomCoordinator(deterministicRules, bot, repository);
+    : new SqliteSaveRepository(sourceDir, dataIdentity);
+  const room = new RoomCoordinator(
+    deterministicRules,
+    bot,
+    repository,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    variantId,
+    releaseRef,
+  );
   const players: { token: string; id: string; name: string }[] = [];
   const cases: { id: string; dataDir: string; phase: string; steps: number }[] =
     [];
   let steps = 0;
-  async function command(credential: string, command: Command) {
+  async function command(credential: string, command: GameCommand) {
     const view = room.view(credential);
     const result = await room.command(credential, {
       actionId: crypto.randomUUID(),
@@ -341,7 +443,7 @@ export async function prepare<Count extends 3 | 4 | 5>(
     );
     const dataDir = join(work, `${count}-${id}`);
     await mkdir(dataDir, { recursive: true });
-    const target = new SqliteSaveRepository(dataDir);
+    const target = new SqliteSaveRepository(dataDir, dataIdentity);
     target.save(saved);
     target.close();
     const game = room.view(room.hostToken).gameView as ModernArtView;
@@ -354,7 +456,7 @@ export async function prepare<Count extends 3 | 4 | 5>(
       const admission = await room.join(
         name,
         undefined,
-        `avatar-${20 + index}`,
+        AvatarIdSchema.parse(`avatar-${20 + index}`),
       );
       const identity = room.view(admission.token).self!;
       players.push({ token: admission.token, id: identity.seatId!, name });
@@ -364,6 +466,11 @@ export async function prepare<Count extends 3 | 4 | 5>(
       type: 'set-owner',
       seatId: players[0]!.id,
     });
+    if (countdownSeconds !== undefined)
+      await command(room.hostToken, {
+        type: 'set-countdown',
+        seconds: countdownSeconds,
+      });
     await command(room.hostToken, { type: 'start' });
     await remember('offer');
     const wantedKinds = [...capturedAuctionKinds];
@@ -376,7 +483,10 @@ export async function prepare<Count extends 3 | 4 | 5>(
         if (!includeEnded) break;
         const action = host.lifecycleActions[0];
         if (!action) throw new Error('Next round is not authorized');
-        await command(room.hostToken, { type: 'lifecycle', action });
+        await command(room.hostToken, {
+          type: 'lifecycle',
+          action: rules.validateAction(action),
+        });
         steps++;
         continue;
       }
@@ -481,7 +591,7 @@ export async function prepare<Count extends 3 | 4 | 5>(
         throw new Error(`${count}-player legal fixture did not reach ${id}`);
     }
     if (includeEnded) {
-      const finalRepository = new SqliteSaveRepository(sourceDir);
+      const finalRepository = new SqliteSaveRepository(sourceDir, dataIdentity);
       try {
         finalRepository.save(repository.load() as Save);
       } finally {
@@ -497,13 +607,37 @@ export async function prepare<Count extends 3 | 4 | 5>(
 export async function preparePokemonCompatibility(
   work: string,
   includeResult = false,
+  binding?: DesktopFixtureGameBinding,
 ) {
+  const {
+    rules: pokemonRules,
+    bot: pokemonBot,
+    dataIdentity,
+    variantId,
+    releaseRef,
+  } = fixtureRuntime(sourcePokemonRules, sourcePokemonBot, 'original', binding);
   const dataDir = join(work, 'pokemon-six-draw');
   await mkdir(dataDir, { recursive: true });
-  const players = await preparePokemon('layout', dataDir, undefined, 6);
-  const repository = new SqliteSaveRepository(dataDir);
-  const room = new RoomCoordinator(pokemonRules, pokemonBot, repository);
-  async function command(token: string, command: Command) {
+  const players = await preparePokemon(
+    'layout',
+    dataDir,
+    undefined,
+    6,
+    binding,
+  );
+  const repository = new SqliteSaveRepository(dataDir, dataIdentity);
+  const room = new RoomCoordinator(
+    pokemonRules,
+    pokemonBot,
+    repository,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    variantId,
+    releaseRef,
+  );
+  async function command(token: string, command: GameCommand) {
     const view = room.view(token);
     const reply = await room.command(token, {
       actionId: crypto.randomUUID(),
@@ -518,9 +652,9 @@ export async function preparePokemonCompatibility(
     await command(room.hostToken, { type: 'resume' });
     for (const player of players) {
       const view = room.view(player.token);
-      const action = view.actions.find(
-        (action) => action.type === 'initial-flip',
-      );
+      const action = view.actions
+        .map((action) => pokemonRules.validateAction(action) as PokemonAction)
+        .find((action) => action.type === 'initial-flip');
       if (!view.decisionId || !action)
         throw new Error(
           'Pokemon initialization must expose a legal initial flip',
@@ -542,10 +676,20 @@ export async function preparePokemonCompatibility(
     if (includeResult) {
       resultDataDir = join(work, 'pokemon-six-result');
       await mkdir(resultDataDir, { recursive: true });
-      const target = new SqliteSaveRepository(resultDataDir);
+      const target = new SqliteSaveRepository(resultDataDir, dataIdentity);
       target.save(saved);
-      const resultRoom = new RoomCoordinator(pokemonRules, pokemonBot, target);
-      const act = async (token: string, value: Command) => {
+      const resultRoom = new RoomCoordinator(
+        pokemonRules,
+        pokemonBot,
+        target,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        variantId,
+        releaseRef,
+      );
+      const act = async (token: string, value: GameCommand) => {
         const view = resultRoom.view(token);
         const reply = await resultRoom.command(token, {
           actionId: crypto.randomUUID(),
@@ -571,14 +715,15 @@ export async function preparePokemonCompatibility(
             const hidden = own.boards[view.self!.seatId!]!.findIndex(
               (slot) => slot.card === null,
             );
+            const actions = view.actions.map(
+              (action) => pokemonRules.validateAction(action) as PokemonAction,
+            );
             const action =
-              view.actions.find(
+              actions.find(
                 (action) => action.type === 'replace' && action.slot === hidden,
               ) ??
-              view.actions.find(
-                (action) => action.type === 'decline-ability',
-              ) ??
-              view.actions[0]!;
+              actions.find((action) => action.type === 'decline-ability') ??
+              actions[0]!;
             await act(player.token, {
               type: 'game',
               decisionId: view.decisionId,

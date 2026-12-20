@@ -273,14 +273,7 @@ function AvalonScreen({ session }: { session: GameHost }) {
           <Crown />
           <span>阿瓦隆</span>
         </strong>
-        <span className="av-edition">
-          {(game?.variant ?? view?.game?.variantId ?? 'configured') ===
-          'configured'
-            ? '经典配置'
-            : (game?.variant ?? view?.game?.variantId) === 'court'
-              ? '旧局：宫廷迷局'
-              : '旧局：经典圆桌'}
-        </span>
+        <span className="av-edition">经典配置</span>
         <div className="av-toolbar-tools">
           <PlayModeBadge mode={view?.playMode} />
           <AvalonSoundControl
@@ -639,6 +632,4 @@ export const client: GameClient = {
 };
 export const clientsByVariant = {
   configured: client,
-  classic: client,
-  court: client,
 };

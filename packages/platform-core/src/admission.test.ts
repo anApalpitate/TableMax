@@ -15,23 +15,22 @@ class Repository implements SaveRepository {
     this.value = structuredClone(value);
   }
 }
-it('rejects new oversized names without changing seats and restores legacy long names unchanged', async () => {
+it('rejects oversized names and unsupported stored names without changing seats', async () => {
   const repository = new Repository();
   let room = new RoomCoordinator(rules, bot, repository);
   await expect(room.join('中文名字一共九个字')).rejects.toThrow('invalid-name');
   expect(room.view().seats).toHaveLength(0);
   const key = token();
   const original = await room.join('中文名字一共八字', key);
-  const legacyName = '这是已有存档中保留的较长姓名';
-  repository.value!.seats[0]!.name = legacyName;
-  repository.value!.sessionReceipts![hash(key)]!.fingerprint = hash(
-    `join:${legacyName}`,
-  );
   room = new RoomCoordinator(rules, bot, repository);
-  expect(room.view().seats[0]!.name).toBe(legacyName);
-  expect(await room.join(legacyName, key)).toEqual(original);
-  await expect(room.join(legacyName, token())).rejects.toThrow('invalid-name');
+  expect(await room.join('中文名字一共八字', key)).toEqual(original);
   expect(room.view().seats).toHaveLength(1);
+  repository.value!.seats[0]!.name = '这是已有存档中保留的较长姓名';
+  const before = structuredClone(repository.value);
+  expect(() => new RoomCoordinator(rules, bot, repository)).toThrow(
+    'damaged-save',
+  );
+  expect(repository.value).toEqual(before);
 });
 function run(
   room: RoomCoordinator,
@@ -83,7 +82,7 @@ it('does not occupy a seat when persisting admission fails and can retry the sam
   expect(await room.join('朋友', key)).toEqual(result);
   expect(room.view().seats).toHaveLength(1);
 });
-it('normalizes new names before duplicate checks while preserving receipts and legacy names', async () => {
+it('normalizes new names before duplicate checks and preserves normalized names and receipts', async () => {
   const repository = new Repository();
   let room = new RoomCoordinator(rules, bot, repository);
   const key = token();
@@ -92,22 +91,28 @@ it('normalizes new names before duplicate checks while preserving receipts and l
   const duplicate = await room.join('儿子');
   expect(duplicate.duplicateName).toBe(true);
   expect(room.view().seats.map((seat) => seat.name)).toEqual(['儿子', '儿子']);
-  repository.value!.seats[0]!.name = '爸爸';
   room = new RoomCoordinator(rules, bot, repository);
-  expect(room.view(original.token).seats[0]!.name).toBe('爸爸');
+  expect(room.view(original.token).seats[0]!.name).toBe('儿子');
   expect(await room.join('  爸爸  ', key)).toEqual(original);
   expect(room.view().seats).toHaveLength(2);
-  expect(room.view().seats[0]!.name).toBe('爸爸');
+  expect(room.view().seats[0]!.name).toBe('儿子');
 });
-it('ignores legacy bindings while preserving current phone identity and admission recovery', async () => {
+it('rejects legacy bindings without altering them and restores valid current phone identity', async () => {
   const repository = new Repository();
   let room = new RoomCoordinator(rules, bot, repository);
   const joinKey = token();
   const original = await room.join('朋友', joinKey);
   const seatId = room.view(original.token).self.seatId!;
+  const valid = structuredClone(repository.value);
   repository.value!.bindings = {
     [hash(token())]: { seatId, expires: Date.now() + 120000 },
   };
+  const legacy = structuredClone(repository.value);
+  expect(() => new RoomCoordinator(rules, bot, repository)).toThrow(
+    'damaged-save',
+  );
+  expect(repository.value).toEqual(legacy);
+  repository.value = valid;
   room = new RoomCoordinator(rules, bot, repository);
   expect(room.view(original.token).self.seatId).toBe(seatId);
   expect(await room.join('朋友', joinKey)).toEqual(original);

@@ -178,7 +178,7 @@ it('does not replace the price window, consume confirmations, or publish feedbac
   });
 });
 
-it('restores old open-auction per-seat clocks without resetting their remaining time or accepting damaged keys', async () => {
+it('restores the shared open-auction clock and refuses obsolete per-seat clocks or damaged keys without writing', async () => {
   const { room, repository, players } = await openAuction();
   const state = repository.value!.snapshot!.state;
   const pending = rules.decisions(state);
@@ -191,7 +191,7 @@ it('restores old open-auction per-seat clocks without resetting their remaining 
     key: decisionClockKey({ id: decision.id, seatId: decision.seatId }),
     remainingMs: 17_000 - index * 1000,
   }));
-  repository.value = structuredClone(valid);
+  repository.value!.decisionClocks![0]!.remainingMs = 15_000;
   const restored = new RoomCoordinator(rules, bot, repository);
   expect(restored.view().paused).toBe(true);
   expect(restored.view(players[0]!.token).gameView).toEqual(
@@ -201,6 +201,7 @@ it('restores old open-auction per-seat clocks without resetting their remaining 
   expect(repository.value!.decisionClocks).toHaveLength(1);
   expect(repository.value!.gameWindow).toBeNull();
   for (const corrupt of [
+    valid.decisionClocks,
     valid.decisionClocks.slice(1),
     [
       ...valid.decisionClocks,
@@ -211,8 +212,10 @@ it('restores old open-auction per-seat clocks without resetting their remaining 
     ),
   ]) {
     repository.value = { ...structuredClone(valid), decisionClocks: corrupt };
+    const original = structuredClone(repository.value);
     expect(() => new RoomCoordinator(rules, bot, repository)).toThrow(
       'damaged-save',
     );
+    expect(repository.value).toEqual(original);
   }
 });

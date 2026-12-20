@@ -43,17 +43,41 @@ namespace TableMax.Desktop
                 {
                     startupFeedback = new StartupFeedback(updateRequest); startupFeedback.Show(); startupFeedback.Refresh(); Application.DoEvents();
                 }
-                var storage = new TableMax.Portable.StorageConfiguration(boxDirectory);
-                dataDirectory = Path.GetFullPath(Environment.GetEnvironmentVariable("TABLEMAX_DATA_DIR") ?? storage.DataDirectory);
-                Directory.CreateDirectory(dataDirectory);
                 InstallationManifest installation = null;
-                var installedRoot = Path.GetDirectoryName(storage.Root);
-                if (File.Exists(Path.Combine(storage.Root, ".install.json")))
+                boxDirectory = Path.GetFullPath(boxDirectory);
+                var installedRoot = Path.GetDirectoryName(boxDirectory);
+                if (File.Exists(Path.Combine(boxDirectory, ".install.json")))
                 {
                     installation = InstallationManifest.Load(installedRoot);
-                    if (!InstallationCore.Equal(AppDomain.CurrentDomain.BaseDirectory, Path.Combine(storage.Root, "app"))) throw new IOException("已安装程序入口与安装身份不匹配。");
+                    if (!InstallationCore.Equal(AppDomain.CurrentDomain.BaseDirectory, Path.Combine(boxDirectory, "app"))) throw new IOException("已安装程序入口与安装身份不匹配。");
                     installation.Verify(installedRoot);
                 }
+                var application = AppDomain.CurrentDomain.BaseDirectory;
+                var identity = installation == null ? DataIdentity.Development(application) : DataIdentity.Installed(installation);
+                var overrideData = Environment.GetEnvironmentVariable("TABLEMAX_DATA_DIR");
+                var installingIndependent = installation != null && !String.IsNullOrEmpty(Environment.GetEnvironmentVariable("TABLEMAX_INSTALLATION_HEALTH_PIPE")) && !String.IsNullOrEmpty(Environment.GetEnvironmentVariable("TABLEMAX_INSTALLATION_HEALTH_TOKEN")) && Environment.GetEnvironmentVariable("TABLEMAX_INSTALLATION_INDEPENDENT") == "1" && !String.IsNullOrEmpty(overrideData);
+                var independent = false;
+                TableMax.Portable.StorageConfiguration storage;
+                try
+                {
+                    storage = installingIndependent
+                        ? new TableMax.Portable.StorageConfiguration(boxDirectory, DataCompatibility.IndependentConfiguration(boxDirectory, identity), overrideData)
+                        : new TableMax.Portable.StorageConfiguration(boxDirectory, DataCompatibility.Configuration(boxDirectory, identity));
+                    dataDirectory = Path.GetFullPath(overrideData ?? storage.DataDirectory);
+                }
+                catch (Exception cause) when (!installingIndependent && (cause is IOException || cause is ArgumentException || cause is InvalidOperationException))
+                {
+                    var mismatch = new CompatibilityException("data-origin-ambiguous");
+                    var separate = DataCompatibility.IndependentDirectory(boxDirectory, identity, boxDirectory);
+                    var confirmed = testing && arguments.Contains("--tablemax-test-start-independent");
+                    if (!testing && !checking && String.IsNullOrEmpty(Environment.GetEnvironmentVariable("TABLEMAX_INSTALLATION_HEALTH_PIPE")))
+                        confirmed = MessageBox.Show("原数据配置指针无法唯一确认。" + "\n" + mismatch.Preserved + "\n\n新目录：" + separate + "\n\n是否在此新目录开始独立牌桌？", "TableMax 存档兼容性", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+                    if (!confirmed) { if (testing || checking || !String.IsNullOrEmpty(Environment.GetEnvironmentVariable("TABLEMAX_INSTALLATION_HEALTH_PIPE"))) throw mismatch; return 1; }
+                    independent = true; dataDirectory = separate;
+                    storage = new TableMax.Portable.StorageConfiguration(boxDirectory, DataCompatibility.IndependentConfiguration(boxDirectory, identity), separate);
+                }
+                while (true)
+                {
                 string key;
                 using (var hash = SHA256.Create()) key = BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(dataDirectory.ToUpperInvariant()))).Replace("-", "").Substring(0, 32);
                 using (var mutex = new Mutex(true, "Local\\TableMax-" + key, out var first))
@@ -82,9 +106,31 @@ namespace TableMax.Desktop
                         if (updateRequest && installation != null && UpdateActivation.TryActivate(installation)) { mutex.ReleaseMutex(); return 0; }
                         throw new IOException("这个安装实例已在其他窗口或 Windows 会话运行，请先退出。");
                     }
-                    try { using (var context = new DesktopContext(dataDirectory, arguments, testing, checking, reopen, storage, installation, startupFeedback)) Application.Run(context); }
+                    try
+                    {
+                        var prototype = testing && !String.IsNullOrEmpty(Environment.GetEnvironmentVariable("TABLEMAX_PROTOTYPE_URL"));
+                        if (!prototype)
+                        {
+                            try { DataCompatibility.Preflight(application, DataCompatibility.ServiceConfiguration(application, storage.Root, dataDirectory, identity, "127.0.0.1", 0, testing ? "test" : "play")); }
+                            catch (CompatibilityException cause) when (!independent && cause.CanStartIndependent && String.IsNullOrEmpty(Environment.GetEnvironmentVariable("TABLEMAX_INSTALLATION_HEALTH_PIPE")))
+                            {
+                                var separate = DataCompatibility.IndependentDirectory(storage.Root, identity, dataDirectory);
+                                var confirmed = testing && arguments.Contains("--tablemax-test-start-independent");
+                                if (!testing && !checking)
+                                    confirmed = MessageBox.Show(cause.Preserved + "\n\n原目录：" + dataDirectory + "\n新目录：" + separate + "\n\n是否在此新目录开始独立牌桌？", "TableMax 存档兼容性", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+                                if (!confirmed) { if (testing || checking) throw; return 1; }
+                                independent = true;
+                                dataDirectory = separate;
+                                mutex.ReleaseMutex();
+                                continue;
+                            }
+                        }
+                        using (var context = new DesktopContext(dataDirectory, arguments, testing, checking, reopen, storage, identity, independent, installation, startupFeedback)) Application.Run(context);
+                    }
                     finally { installedRun?.ReleaseMutex(); }
                     mutex.ReleaseMutex();
+                    break;
+                }
                 }
             }
             catch (Exception cause)
@@ -95,8 +141,6 @@ namespace TableMax.Desktop
                     ? "无法打开程序更新。\n已经运行的 TableMax 和对局不会因此关闭，请查看诊断日志后重试。"
                     : StartupError.Describe(cause, dataDirectory);
                 var diagnostic = cause.GetType().FullName + " HResult=0x" + cause.HResult.ToString("X8", System.Globalization.CultureInfo.InvariantCulture) + "\n" + cause.StackTrace;
-                try { Directory.CreateDirectory(Path.Combine(dataDirectory, "logs")); File.AppendAllText(Path.Combine(dataDirectory, "logs", "desktop.log"), DateTime.UtcNow.ToString("o") + " " + detail + "\n" + diagnostic + "\n"); }
-                catch { detail += "\n\n诊断日志无法写入。请检查数据目录的写入权限和磁盘剩余空间，再重新启动。"; }
                 Console.Error.WriteLine(detail + "\n" + diagnostic);
                 if (!testing && !checking) MessageBox.Show(detail, updateRequest ? "TableMax 更新入口" : "TableMax 启动失败", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
@@ -108,6 +152,7 @@ namespace TableMax.Desktop
     {
         public static string Describe(Exception cause, string dataDirectory)
         {
+            if (cause is CompatibilityException compatibility) return compatibility.Preserved + "\n\n数据目录：" + dataDirectory;
             var message = cause.Message;
             var reason = "本地服务无法启动。";
             var remedy = "请查看日志中的具体原因，然后重新启动。";
@@ -117,7 +162,7 @@ namespace TableMax.Desktop
             else if (new[] { "damaged", "SQLITE_CORRUPT", "malformed", "not a database" }.Any(message.Contains)) { reason = "存档损坏或无法通过校验。"; remedy = "请备份整个数据目录（包括 WAL／SHM）后检查；不要删除原存档。"; }
             else if (new[] { "EEXIST", "ENOTDIR" }.Any(message.Contains)) { reason = "数据目录路径不是可用的文件夹。"; remedy = "请检查该路径是否被同名文件占用；保留原文件，改用可写的数据目录。"; }
             else if (cause is UnauthorizedAccessException || new[] { "EACCES", "EPERM", "ENOSPC", "read-only", "unable to open database" }.Any(message.Contains)) { reason = "数据目录不可写，或磁盘空间不足。"; remedy = "请检查目录权限和磁盘剩余空间，再重新启动。"; }
-            else if (cause is TimeoutException && cause.Message == "Save migration startup timed out.") { reason = "旧存档迁移长时间没有进展，启动已停止。"; remedy = "原存档及迁移备份保留。请检查磁盘空间和日志，然后重新启动。"; }
+            else if (cause is TimeoutException && cause.Message == "Save validation startup timed out.") { reason = "存档核验长时间没有进展，启动已停止。"; remedy = "原存档保留。请检查磁盘空间和日志，然后重新启动。"; }
             else if (cause is TimeoutException) { reason = "本地服务在 20 秒内没有完成启动。"; remedy = "请检查磁盘、安全软件和日志，然后重新启动。"; }
             return reason + "\n" + remedy + "\n\n数据目录：" + dataDirectory + "\n日志目录：" + Path.Combine(dataDirectory, "logs");
         }

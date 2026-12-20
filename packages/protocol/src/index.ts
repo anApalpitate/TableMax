@@ -75,6 +75,13 @@ export type EchoReply = z.infer<typeof EchoReplySchema>;
 
 export const PlayModeSchema = z.enum(['play', 'test']);
 export type PlayMode = z.infer<typeof PlayModeSchema>;
+export const DataIdentitySchema = z
+  .object({
+    buildVersion: z.string().regex(/^\d+\.\d+\.\d+\.\d+$/),
+    buildSha256: z.string().regex(/^[a-f0-9]{64}$/),
+  })
+  .strict();
+export type DataIdentity = z.infer<typeof DataIdentitySchema>;
 export const ServiceConfigSchema = z.object({
   host: z.string().min(1),
   port: z.number().int().min(0).max(65535),
@@ -83,6 +90,7 @@ export const ServiceConfigSchema = z.object({
   gamesDir: z.string().min(1).optional(),
   botWorkerPath: z.string().min(1).optional(),
   playMode: PlayModeSchema.optional(),
+  dataIdentity: DataIdentitySchema.optional(),
 });
 export type ServiceConfig = z.infer<typeof ServiceConfigSchema>;
 export const ServiceReadySchema = z.object({

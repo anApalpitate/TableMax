@@ -1,16 +1,15 @@
 import { shuffleInPlace, type RuleContext } from '@tablemax/game-sdk';
+import { configuredRoles } from '../config';
 import type { Action, Alignment, Variant } from '../types';
 import {
-  alignment,
   discussionOrder,
   nextSeat,
-  roleDeck,
   questFailThreshold,
   type State,
 } from './state';
 export function initialize(
   context: RuleContext,
-  variant: Variant = 'classic',
+  variant: Variant = 'configured',
 ): State {
   const seats = [...context.seats];
   if (
@@ -19,7 +18,7 @@ export function initialize(
     new Set(seats).size !== seats.length
   )
     throw new Error('阿瓦隆需要 5–10 位玩家。');
-  const deck = roleDeck(seats.length, variant);
+  const deck = configuredRoles(seats.length);
   shuffleInPlace(deck, context.random);
   const leader = seats[Math.floor(context.random.next() * seats.length)]!;
   return {
@@ -197,5 +196,3 @@ export function applyAction(
 }
 export const assassinSeat = (s: State) =>
   s.seats.find((seat) => s.roles[seat] === 'assassin')!;
-export const goodSeats = (s: State) =>
-  s.seats.filter((seat) => alignment(s.roles[seat]!) === 'good');

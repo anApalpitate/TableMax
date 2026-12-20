@@ -15,12 +15,6 @@ export const memoryProfiles = {
     rounds: Number.MAX_SAFE_INTEGER,
   },
 } as const;
-type LegacyMemory = {
-  version: 1;
-  roundNumber: number;
-  seatId: string;
-  cards: (string | null)[];
-};
 type History = {
   id: number;
   actor: string | null;
@@ -33,34 +27,30 @@ type Summary = {
   winners: string[];
   scores: Record<string, number>;
 };
-export type StrategyMemory =
-  | LegacyMemory
-  | {
-      version: 2;
-      roundNumber: number;
-      seatId: string;
-      cards: (string | null)[];
-      ages: number[];
-      turn: number;
-      lastEvent: number;
-      turnSeat: string;
-      phase: string;
-      history: History[];
-      summaries: Summary[];
-    };
+export type StrategyMemory = {
+  version: 2;
+  roundNumber: number;
+  seatId: string;
+  cards: (string | null)[];
+  ages: number[];
+  turn: number;
+  lastEvent: number;
+  turnSeat: string;
+  phase: string;
+  history: History[];
+  summaries: Summary[];
+};
 
 export function validateMemory(input: unknown): JsonValue {
   if (input === null) return null;
   const value = input as StrategyMemory;
   const keys =
-    value?.version === 2
-      ? 'ages,cards,history,lastEvent,phase,roundNumber,seatId,summaries,turn,turnSeat,version'
-      : 'cards,roundNumber,seatId,version';
+    'ages,cards,history,lastEvent,phase,roundNumber,seatId,summaries,turn,turnSeat,version';
   if (
     !value ||
     typeof value !== 'object' ||
     Object.keys(value).sort().join(',') !== keys ||
-    ![1, 2].includes(value.version) ||
+    value.version !== 2 ||
     !Number.isInteger(value.roundNumber) ||
     value.roundNumber < 1 ||
     typeof value.seatId !== 'string' ||
@@ -78,43 +68,42 @@ export function validateMemory(input: unknown): JsonValue {
   )
     throw new Error('Invalid strategy memory');
   if (
-    value.version === 2 &&
-    (!Array.isArray(value.ages) ||
-      value.ages.length !== grid.count ||
-      value.ages.some(
-        (age) => !Number.isInteger(age) || age < 0 || age > value.turn,
-      ) ||
-      !Number.isInteger(value.turn) ||
-      value.turn < 0 ||
-      !Number.isInteger(value.lastEvent) ||
-      value.lastEvent < -1 ||
-      typeof value.turnSeat !== 'string' ||
-      typeof value.phase !== 'string' ||
-      !Array.isArray(value.history) ||
-      value.history.length > 128 ||
-      value.history.some(
-        (h) =>
-          !h ||
-          !Number.isInteger(h.id) ||
-          typeof h.verb !== 'string' ||
-          !(h.actor === null || typeof h.actor === 'string') ||
-          !(h.card === null || categories.some((c) => c.categoryId === h.card)),
-      ) ||
-      !Array.isArray(value.summaries) ||
-      value.summaries.some(
-        (s) =>
-          !s ||
-          !Number.isInteger(s.round) ||
-          s.round < 1 ||
-          !Number.isInteger(s.turns) ||
-          s.turns < 0 ||
-          !Array.isArray(s.winners) ||
-          s.winners.some((w) => typeof w !== 'string') ||
-          !s.scores ||
-          Object.values(s.scores).some(
-            (score) => typeof score !== 'number' || !Number.isFinite(score),
-          ),
-      ))
+    !Array.isArray(value.ages) ||
+    value.ages.length !== grid.count ||
+    value.ages.some(
+      (age) => !Number.isInteger(age) || age < 0 || age > value.turn,
+    ) ||
+    !Number.isInteger(value.turn) ||
+    value.turn < 0 ||
+    !Number.isInteger(value.lastEvent) ||
+    value.lastEvent < -1 ||
+    typeof value.turnSeat !== 'string' ||
+    typeof value.phase !== 'string' ||
+    !Array.isArray(value.history) ||
+    value.history.length > 128 ||
+    value.history.some(
+      (h) =>
+        !h ||
+        !Number.isInteger(h.id) ||
+        typeof h.verb !== 'string' ||
+        !(h.actor === null || typeof h.actor === 'string') ||
+        !(h.card === null || categories.some((c) => c.categoryId === h.card)),
+    ) ||
+    !Array.isArray(value.summaries) ||
+    value.summaries.some(
+      (s) =>
+        !s ||
+        !Number.isInteger(s.round) ||
+        s.round < 1 ||
+        !Number.isInteger(s.turns) ||
+        s.turns < 0 ||
+        !Array.isArray(s.winners) ||
+        s.winners.some((w) => typeof w !== 'string') ||
+        !s.scores ||
+        Object.values(s.scores).some(
+          (score) => typeof score !== 'number' || !Number.isFinite(score),
+        ),
+    )
   )
     throw new Error('Invalid strategy memory');
   return structuredClone(value);
@@ -126,50 +115,42 @@ export function observeMemory(
   view: PokemonView,
   seatId: string,
   difficulty: BotDifficulty = 'juewu',
-): Extract<StrategyMemory, { version: 2 }> {
+): StrategyMemory {
   const previous = validateMemory(input) as StrategyMemory | null;
   const same =
     previous?.roundNumber === view.roundNumber && previous.seatId === seatId;
-  const memory: Extract<StrategyMemory, { version: 2 }> =
-    same && previous.version === 2
-      ? previous
-      : {
-          version: 2,
-          roundNumber: view.roundNumber,
-          seatId,
-          cards: same
-            ? [...previous.cards]
-            : Array<string | null>(grid.count).fill(null),
-          ages: Array<number>(grid.count).fill(0),
-          turn: 0,
-          lastEvent:
-            previous?.version === 2 && previous.seatId === seatId
-              ? previous.lastEvent
-              : previous
-                ? (view.events.at(-1)?.id ?? -1)
-                : (view.events.at(-1)?.id ?? 0) - 1,
-          turnSeat: view.turnSeat,
-          phase: view.phase,
-          history:
-            previous?.version === 2 &&
-            previous.seatId === seatId &&
-            view.roundNumber > previous.roundNumber
-              ? previous.history
-              : [],
-          summaries:
-            previous?.version === 2 &&
-            previous.seatId === seatId &&
-            view.roundNumber > previous.roundNumber
-              ? previous.summaries
-              : [],
-        };
+  const memory: StrategyMemory = same
+    ? previous
+    : {
+        version: 2,
+        roundNumber: view.roundNumber,
+        seatId,
+        cards: Array<string | null>(grid.count).fill(null),
+        ages: Array<number>(grid.count).fill(0),
+        turn: 0,
+        lastEvent:
+          previous?.seatId === seatId
+            ? previous.lastEvent
+            : previous
+              ? (view.events.at(-1)?.id ?? -1)
+              : (view.events.at(-1)?.id ?? 0) - 1,
+        turnSeat: view.turnSeat,
+        phase: view.phase,
+        history:
+          previous?.seatId === seatId && view.roundNumber > previous.roundNumber
+            ? previous.history
+            : [],
+        summaries:
+          previous?.seatId === seatId && view.roundNumber > previous.roundNumber
+            ? previous.summaries
+            : [],
+      };
   if (difficulty === 'mischief')
     throw new Error('Unsupported Pokémon bot style');
   const profile = memoryProfiles[difficulty];
   const fresh = view.events.filter((e) => e.id > memory.lastEvent);
   if (
     same &&
-    previous.version === 2 &&
     memory.turnSeat === seatId &&
     memory.phase !== 'initial-flip' &&
     !['round-result', 'match-result'].includes(memory.phase) &&

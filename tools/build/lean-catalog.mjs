@@ -1,6 +1,7 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { projectGameCatalog } from '../../packages/game-sdk/src/metadata.mjs';
+import { compatibleManifest } from '../../packages/game-sdk/src/compatibility.mjs';
 
 /** Development transforms the descriptors before Vite can import full JSON. */
 export function leanCatalogPlugin(workspaceRoot = resolve('.')) {
@@ -31,6 +32,8 @@ export function leanCatalogPlugin(workspaceRoot = resolve('.')) {
           throw error;
         }
         this.addWatchFile(path);
+        if (!compatibleManifest(module))
+          throw new Error('Incompatible development game: ' + entry.name);
         modules.push(module);
       }
       const covers = [];

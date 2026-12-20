@@ -1,18 +1,24 @@
 import { DatabaseSync } from 'node:sqlite';
 import type { Save, SaveExtras } from '@tablemax/platform-core';
+import type { DataIdentity } from '@tablemax/protocol';
 import { readCurrentSave, storageHash } from './save-codec.mjs';
+import { createDatabaseIdentity, ROOM_FORMAT } from './data-compatibility';
 
-export function createSaveStorage(database: DatabaseSync) {
+export function createSaveStorage(
+  database: DatabaseSync,
+  identity: DataIdentity,
+) {
+  database.exec('PRAGMA foreign_keys=ON; BEGIN IMMEDIATE;');
   database.exec(`
-    PRAGMA foreign_keys=ON;
     CREATE TABLE saves(id INTEGER PRIMARY KEY CHECK(id=1),data TEXT NOT NULL) STRICT;
     CREATE TABLE journal(instance TEXT NOT NULL,revision INTEGER NOT NULL,data TEXT NOT NULL,PRIMARY KEY(instance,revision)) STRICT;
     CREATE TABLE checkpoint_nodes(id TEXT PRIMARY KEY,instance TEXT NOT NULL,checkpoint_id TEXT NOT NULL,previous TEXT REFERENCES checkpoint_nodes(id),data TEXT NOT NULL) STRICT;
     CREATE INDEX checkpoint_identity ON checkpoint_nodes(instance,checkpoint_id);
     CREATE TABLE receipt_nodes(id TEXT PRIMARY KEY,previous TEXT REFERENCES receipt_nodes(id),data TEXT NOT NULL) STRICT;
     CREATE TABLE avatar_images(id TEXT PRIMARY KEY,png BLOB NOT NULL) STRICT;
-    PRAGMA user_version=2;
   `);
+  createDatabaseIdentity(database, identity, ROOM_FORMAT);
+  database.exec('COMMIT');
 }
 
 interface ReceiptCache {
@@ -87,7 +93,7 @@ export class SaveStorageWriter {
       .run(head, previous.head, data);
     return { head, values: current };
   }
-  write(value: Save, extras?: SaveExtras, journal = true) {
+  write(value: Save, extras?: SaveExtras) {
     let receiptCache = this.receipts;
     let sessionCache = this.sessions;
     const addedCheckpoints = new Set<string>();
@@ -173,12 +179,9 @@ export class SaveStorageWriter {
           hasSessionReceipts: sessionReceipts !== undefined,
           sessionReceiptsHead: sessionCache.head,
         });
-        if (journal)
-          this.database
-            .prepare(
-              'INSERT INTO journal(instance,revision,data) VALUES(?,?,?)',
-            )
-            .run(saved.instanceId, saved.revision, json);
+        this.database
+          .prepare('INSERT INTO journal(instance,revision,data) VALUES(?,?,?)')
+          .run(saved.instanceId, saved.revision, json);
         if (saved === value)
           this.database
             .prepare(

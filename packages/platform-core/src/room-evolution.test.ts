@@ -512,7 +512,7 @@ it('delegates only common match controls, persists ownership and never exposes a
   expect(room.view().ownerSeatId).toBeNull();
 });
 
-it('labels administrator termination correctly and blocks next rounds for both new and legacy termination saves', async () => {
+it('labels administrator termination correctly and blocks next rounds for current termination saves and rejects the legacy marker', async () => {
   const repository = new Repository();
   const game = { ...templateRules, ended: () => false };
   let room = new RoomCoordinator(game, templateBot, repository);
@@ -539,12 +539,14 @@ it('labels administrator termination correctly and blocks next rounds for both n
   expect(
     await send(room, { type: 'lifecycle', action: { type: 'next-round' } }),
   ).toEqual({ ok: false, reason: 'not-actionable' });
-  repository.value!.endReason = '房主结束';
   room = new RoomCoordinator(game, templateBot, repository);
   expect(room.view(room.hostToken).lifecycleActions).toEqual([]);
-  expect(
-    await send(room, { type: 'lifecycle', action: { type: 'next-round' } }),
-  ).toEqual({ ok: false, reason: 'not-actionable' });
+  repository.value!.endReason = '房主结束';
+  const original = structuredClone(repository.value);
+  expect(() => new RoomCoordinator(game, templateBot, repository)).toThrow(
+    'damaged-save',
+  );
+  expect(repository.value).toEqual(original);
 });
 
 function registry() {
@@ -621,7 +623,7 @@ it('serializes a delayed game load with later commands and publishes nothing unt
   expect(room.view().seats).toEqual([]);
 });
 
-it('does not grant unsaved ownership and never selects a bot or legacy hostSeat as the phone owner', async () => {
+it('does not grant unsaved ownership, select a bot, or infer owners from old hostSeat fields', async () => {
   const { room, repository, players } = await pokemon();
   await send(room, { type: 'add-bot', name: '人机' });
   const botSeat = room.view().seats.find((seat) => seat.controller === 'bot')!;
@@ -639,9 +641,11 @@ it('does not grant unsaved ownership and never selects a bot or legacy hostSeat 
   repository.fail = false;
   delete repository.value!.ownerSeatId;
   repository.value!.hostSeat = human;
-  const legacy = new RoomCoordinator(rules, bot, repository);
-  expect(legacy.view(players[1]!.token).capabilities.control).toBe(false);
-  expect(legacy.view().ownerSeatId).toBeNull();
+  const original = structuredClone(repository.value);
+  expect(() => new RoomCoordinator(rules, bot, repository)).toThrow(
+    'damaged-save',
+  );
+  expect(repository.value).toEqual(original);
 });
 it('loads only the chosen game, retains ordered identities on switching and restores by saved manifest', async () => {
   const repository = new Repository(),
@@ -978,16 +982,15 @@ it.each([true, false])(
   },
 );
 
-it('uses the existing open-join fallback for legacy matches without a start preference', async () => {
+it('rejects playing saves missing the original lobby join preference', async () => {
   const { room, repository, players } = await pokemon();
   await start(room, players);
   delete repository.value!.joinOpenBeforeStart;
-  const restored = new RoomCoordinator(rules, bot, repository);
-  expect((await send(restored, { type: 'end', returnToLobby: true })).ok).toBe(
-    true,
+  const original = structuredClone(repository.value);
+  expect(() => new RoomCoordinator(rules, bot, repository)).toThrow(
+    'damaged-save',
   );
-  expect(restored.view().status).toBe('lobby');
-  expect(restored.view().joinOpen).toBe(true);
+  expect(repository.value).toEqual(original);
 });
 
 it('preserves a closed lobby join setting through ordinary end and replay', async () => {

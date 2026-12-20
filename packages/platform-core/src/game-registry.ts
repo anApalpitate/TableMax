@@ -29,7 +29,6 @@ export interface GameRegistration {
 
 /** Metadata is available without importing any game's rules, cards or strategy. */
 export class GameRegistry {
-  resolveSavedRelease?: (save: Save) => string | undefined;
   constructor(private entries: readonly GameRegistration[]) {
     if (
       new Set(entries.map((entry) => entry.catalog.id)).size !== entries.length
@@ -89,11 +88,22 @@ export class GameRegistry {
       (candidate) => candidate.catalog.id === save.manifest!.id,
     );
     if (!entry) throw new Error('unknown-game');
-    const ref = save.releaseRef ?? this.resolveSavedRelease?.(save);
-    if (!entry.loadSaved)
-      return this.load(save.manifest.id, save.variantId, ref);
+    const ref = save.releaseRef;
+    if (entry.catalog.variants?.length && save.variantId === undefined)
+      throw new Error('incompatible-save');
+    if (!entry.loadSaved) {
+      const game = await this.load(save.manifest.id, save.variantId, ref);
+      if (game.releaseRef !== ref || game.variantId !== save.variantId)
+        throw new Error('incompatible-save');
+      return game;
+    }
     const game = await entry.loadSaved(save, ref);
-    const selected = game.variantId ?? save.variantId;
+    if (
+      game.releaseRef !== ref ||
+      (game.variantId !== undefined && game.variantId !== save.variantId)
+    )
+      throw new Error('incompatible-save');
+    const selected = save.variantId;
     const loaded = this.validateLoaded(entry, game, selected, ref);
     if (
       ['id', 'gameVersion', 'rulesVersion', 'stateVersion'].some(

@@ -26,17 +26,6 @@ it('exports the configured web entry and renders all six public configurations w
   expect(view).toEqual(before);
   expect(view.self).toBeNull();
 });
-it('restored old matches show their own configuration instead of the new table', () => {
-  for (const variant of ['classic', 'court'] as const) {
-    const view = project(fixture(variant), { role: 'public' });
-    const chapter = avalonRulebookFor(view).chapters.find(
-      (chapter) => chapter.id === 'av-roles',
-    )!;
-    const markup = renderToStaticMarkup(
-      createElement('div', null, chapter.content),
-    );
-    expect(markup).toContain('本局恢复自旧配置');
-    expect(markup).not.toContain('av-rule-configurations');
-    expect(markup.includes('宫廷迷局')).toBe(variant === 'court');
-  }
+it('exports only the configured gameplay', () => {
+  expect(Object.keys(clientsByVariant)).toEqual(['configured']);
 });

@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -336,10 +337,23 @@ it('restricts external entry settings to the desktop administrator, pushes the s
 });
 
 it('keeps root and legacy player links reloadable while protecting saved identities, secrets and administrator authority', async () => {
+  const unmarked = await fixture();
+  const settings = '{"externalJoinUrl":"https://mapped.example:8443/player"}\n';
+  writeFileSync(join(unmarked.dataDir, 'network-settings.json'), settings);
+  await expect(createService(unmarked, { rules, bot })).rejects.toThrow(
+    'data-origin-missing',
+  );
+  expect(readdirSync(unmarked.dataDir)).toEqual(['network-settings.json']);
+  expect(
+    readFileSync(join(unmarked.dataDir, 'network-settings.json'), 'utf8'),
+  ).toBe(settings);
+
   const config = await fixture();
-  const legacySettings =
-    '{"externalJoinUrl":"https://mapped.example:8443/player"}\n';
-  writeFileSync(join(config.dataDir, 'network-settings.json'), legacySettings);
+  const initialized = await start(config);
+  await stop(initialized.service);
+  // Current-origin settings still accept a valid /player external URL and
+  // canonicalize it when loaded without altering the persisted text.
+  writeFileSync(join(config.dataDir, 'network-settings.json'), settings);
   const { service, origin } = await start(config);
   expect(
     NetworkSchema.parse(
@@ -348,7 +362,7 @@ it('keeps root and legacy player links reloadable while protecting saved identit
   ).toBe('https://mapped.example:8443');
   expect(
     readFileSync(join(config.dataDir, 'network-settings.json'), 'utf8'),
-  ).toBe(legacySettings);
+  ).toBe(settings);
   await assertQr(origin, 'external=1', 'https://mapped.example:8443');
 
   const playerToken = await joinPlayer(origin, '根入口玩家');

@@ -97,8 +97,6 @@ export async function createReleaseExecutable({
     `/resource:${resolve(archivePath)},payload.zip`,
     `/resource:${resolve(manifestPath)},payload.json`,
     resolve('apps/desktop/release/Launcher.cs'),
-    resolve('apps/desktop/native/LegacyGames.cs'),
-    resolve('apps/desktop/native/StorageConfiguration.cs'),
     metadata,
   ]);
   timings.compilationMs = performance.now() - compilationStarted;

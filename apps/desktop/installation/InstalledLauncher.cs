@@ -55,16 +55,7 @@ namespace TableMax.Installation
         {
             var detail = error.GetType().FullName + " HResult=0x" + error.HResult.ToString("X8", System.Globalization.CultureInfo.InvariantCulture) + "\n" + error.StackTrace;
             Console.Error.WriteLine(detail);
-            var message = updateRequest ? "无法打开程序更新。已有的 TableMax 和对局不会因此关闭，请稍后重试。" : "TableMax 未能启动。请查看诊断日志后重试；不要删除原数据。";
-            try
-            {
-                var directory = Path.Combine(InstallationCore.Box(InstallationCore.Root(AppDomain.CurrentDomain.BaseDirectory)), "logs");
-                InstallationCore.Safe(directory); System.IO.Directory.CreateDirectory(InstallationCore.IO(directory));
-                var path = Path.Combine(directory, "launcher.log"); InstallationCore.Safe(path);
-                System.IO.File.AppendAllText(InstallationCore.IO(path), DateTime.UtcNow.ToString("o") + " " + detail + "\n", InstallationCore.Utf8);
-                return message + "\n\n诊断日志：" + path;
-            }
-            catch { return message + "\n\n诊断日志无法写入。请检查安装目录的写入权限和磁盘剩余空间，再重新启动。"; }
+            return updateRequest ? "无法打开程序更新。已有的 TableMax 和对局不会因此关闭，请稍后重试。" : "TableMax 未能启动。请检查安装文件和目录权限后重试；原存档保留。";
         }
         private static int Launch(string[] args)
         {

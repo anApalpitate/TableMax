@@ -1,4 +1,6 @@
 import { createService } from './service';
+import { preflightService } from './service-preflight';
+import { DataCompatibilityError } from './data-compatibility';
 import { DEFAULT_SERVICE_PORT, ServiceConfigSchema } from '@tablemax/protocol';
 import type { ServiceConfig } from '@tablemax/protocol';
 import { join } from 'node:path';
@@ -31,9 +33,9 @@ async function start(config: ServiceConfig) {
     () => {
       if (!privatePipe || performance.now() - lastProgress < 1000) return;
       lastProgress = performance.now();
-      // Migration is synchronous: a timer/queued stream write cannot deliver
-      // heartbeats while SQLite imports and verifies the historical journal.
-      writeSync(1, '{"type":"startup-progress","stage":"save-migration"}\n');
+      // SQLite and signed package checks are synchronous; write the heartbeat
+      // directly during validation instead of waiting on the event loop.
+      writeSync(1, '{"type":"startup-progress","stage":"data-validation"}\n');
     },
   );
   const port = await service.listen();
@@ -80,6 +82,8 @@ async function stop() {
 function safeError(error: unknown) {
   if (error instanceof DesktopPipeError)
     return { message: error.message, code: error.code };
+  if (error instanceof DataCompatibilityError)
+    return { message: error.reason, code: null };
   const detail = error instanceof Error ? error.message : '';
   const rawCode =
     error && typeof error === 'object' && 'code' in error
@@ -88,7 +92,12 @@ function safeError(error: unknown) {
   const code = /^[A-Z][A-Z0-9_]{0,63}$/.test(rawCode) ? rawCode : null;
   // Keep actionable categories without echoing config, paths, JSON, or secrets.
   let message = 'Service startup failed';
-  if (detail === 'data-directory-in-use') message = 'data-directory-in-use';
+  if (
+    detail === 'data-directory-in-use' ||
+    detail === 'data-release-mismatch' ||
+    detail === 'data-origin-ambiguous'
+  )
+    message = detail;
   else if (/incompatible|Unsupported foundation database version/.test(detail))
     message = 'incompatible-save-database';
   else if (/damaged|SQLITE_CORRUPT|malformed|not a database/.test(detail))
@@ -116,7 +125,33 @@ async function fail(error: unknown) {
 process.on('SIGINT', () => void stop().catch(fail));
 process.on('SIGTERM', () => void stop().catch(fail));
 
-if (privatePipe) {
+async function desktopPreflight() {
+  try {
+    const chunks: Buffer[] = [];
+    let bytes = 0;
+    for await (const chunk of process.stdin) {
+      const buffer = Buffer.from(chunk);
+      bytes += buffer.length;
+      if (bytes > 16 * 1024)
+        throw new DesktopPipeError('DESKTOP_MESSAGE_TOO_LARGE');
+      chunks.push(buffer);
+    }
+    const config = ServiceConfigSchema.strict().parse(
+      JSON.parse(Buffer.concat(chunks).toString('utf8')),
+    );
+    const { inspected } = await preflightService(config);
+    console.log(
+      JSON.stringify({ type: 'preflight', status: inspected.status }),
+    );
+  } catch (error) {
+    console.log(JSON.stringify({ type: 'error', ...safeError(error) }));
+    process.exitCode = 1;
+  }
+}
+
+if (process.argv.includes('--desktop-preflight')) {
+  void desktopPreflight();
+} else if (privatePipe) {
   process.stdout.on('error', () => void stop().catch(fail));
   pipe = new DesktopPipe(
     process.stdin,

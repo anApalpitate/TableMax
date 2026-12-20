@@ -13,10 +13,7 @@ const encryptionKey = (requestKey: string) =>
     .update(requestKey)
     .digest();
 export function isSealedCredential(value: unknown): value is string {
-  return (
-    typeof value === 'string' &&
-    /^(?:[0-9a-f]{120}|02[0-9a-f]{120})$/.test(value)
-  );
+  return typeof value === 'string' && /^02[0-9a-f]{120}$/.test(value);
 }
 export function sealCredential(credential: string, requestKey: string) {
   const nonce = randomBytes(12);
@@ -35,13 +32,8 @@ export function sealCredential(credential: string, requestKey: string) {
 }
 export function openCredential(sealed: string, requestKey: string) {
   if (!isSealedCredential(sealed)) throw new Error('invalid-sealed-credential');
-  const versioned = sealed.length === 122;
-  const bytes = Buffer.from(versioned ? sealed.slice(2) : sealed, 'hex');
-  // Existing unversioned receipts remain readable so a lost old reply does not
-  // discard a seat. They retain their original at-rest security limitation.
-  const key = versioned
-    ? encryptionKey(requestKey)
-    : createHash('sha256').update(requestKey).digest();
+  const bytes = Buffer.from(sealed.slice(2), 'hex');
+  const key = encryptionKey(requestKey);
   const cipher = createDecipheriv('aes-256-gcm', key, bytes.subarray(0, 12));
   cipher.setAuthTag(bytes.subarray(12, 28));
   return Buffer.concat([

@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -13,6 +14,11 @@ import { join, resolve, dirname, basename } from 'node:path';
 import { createInterface } from 'node:readline';
 import { createServer } from 'node:net';
 import { DatabaseSync } from 'node:sqlite';
+import {
+  DATA_IDENTITY_FILE,
+  FOUNDATION_FORMAT,
+  ROOM_FORMAT,
+} from './data-compatibility';
 import { io } from 'socket.io-client';
 import {
   ServiceReadySchema,
@@ -106,7 +112,8 @@ function launch(config?: ServiceConfig) {
     .setEncoding('utf8')
     .on('data', (text: string) => (stderr += text));
   createInterface({ input: child.stdout }).on('line', (line) => {
-    messages.push(JSON.parse(line));
+    const message = JSON.parse(line);
+    if (message.type !== 'startup-progress') messages.push(message);
   });
   const first = async () => {
     await expect
@@ -385,6 +392,19 @@ it('reports a port conflict safely and preserves a damaged save file', async () 
   const config = configuration();
   const file = join(config.dataDir, 'room.sqlite');
   const corrupted = Buffer.from('intentionally damaged SQLite original');
+  config.dataIdentity = {
+    buildVersion: '1.0.9.3',
+    buildSha256: 'a'.repeat(64),
+  };
+  writeFileSync(
+    join(config.dataDir, DATA_IDENTITY_FILE),
+    JSON.stringify({
+      schemaVersion: 1,
+      ...config.dataIdentity,
+      foundationFormat: FOUNDATION_FORMAT,
+      roomFormat: ROOM_FORMAT,
+    }) + '\n',
+  );
   writeFileSync(file, corrupted);
   const running = launch();
   running.send({ type: 'start', config });
@@ -443,55 +463,65 @@ it('correlates private update inspection and confirms preparation only after ser
   });
 });
 
-it('reports synchronous legacy migration progress over the private pipe before readiness', async () => {
+it('rejects unmarked legacy saves through both read-only preflight and ordinary startup, preserving all bytes', async () => {
   const config = configuration();
   const database = new DatabaseSync(join(config.dataDir, 'room.sqlite'));
   database.exec(
-    'CREATE TABLE saves(id INTEGER PRIMARY KEY,data TEXT NOT NULL); CREATE TABLE journal(instance TEXT,revision INTEGER,data TEXT,PRIMARY KEY(instance,revision)); PRAGMA user_version=1;',
+    'CREATE TABLE saves(id INTEGER PRIMARY KEY,data TEXT NOT NULL); PRAGMA user_version=1;',
   );
-  const saved = {
-    formatVersion: 1,
-    manifest: null,
-    instanceId: crypto.randomUUID(),
-    revision: 0,
-    branch: 0,
-    status: 'lobby',
-    paused: false,
-    joinOpen: true,
-    seats: [],
-    snapshot: null,
-    history: [],
-    receipts: {},
-    botError: null,
-    endReason: null,
-    playMode: 'play',
-  };
-  database.prepare('INSERT INTO saves VALUES(1,?)').run(JSON.stringify(saved));
-  database
-    .prepare('INSERT INTO journal VALUES(?,?,?)')
-    .run(saved.instanceId, 0, JSON.stringify(saved));
+  database.prepare('INSERT INTO saves VALUES(1,?)').run('old save');
   database.close();
+  writeFileSync(
+    join(config.dataDir, 'display-settings.json'),
+    'old display settings',
+  );
+  const files = readdirSync(config.dataDir).filter((name) => name !== 'web');
+  const before = files.map((name) => readFileSync(join(config.dataDir, name)));
+  const preflight = spawn(process.execPath, [bundle, '--desktop-preflight'], {
+    windowsHide: true,
+    cwd: directory,
+  });
+  children.push(preflight);
+  preflight.stdin.end(JSON.stringify(config));
+  let output = '';
+  preflight.stdout.on('data', (chunk: Buffer) => {
+    output += chunk.toString();
+  });
+  expect(await new Promise((done) => preflight.once('close', done))).toBe(1);
+  expect(JSON.parse(output)).toEqual({
+    type: 'error',
+    message: 'data-origin-missing',
+    code: null,
+  });
   const running = launch();
   running.send({ type: 'start', config });
   expect(await running.first()).toEqual({
-    type: 'startup-progress',
-    stage: 'save-migration',
+    type: 'error',
+    message: 'data-origin-missing',
+    code: null,
   });
-  await expect
-    .poll(
-      () =>
-        running.messages.some((value) =>
-          ['ready', 'error'].includes((value as { type?: string }).type ?? ''),
-        ),
-      { timeout: 5000 },
-    )
-    .toBe(true);
-  const failure = running.messages.find(
-    (value) => (value as { type?: string }).type === 'error',
+  expect(await running.exited).toBe(1);
+  expect(readdirSync(config.dataDir).filter((name) => name !== 'web')).toEqual(
+    files,
   );
-  if (failure) throw new Error('Migration startup: ' + JSON.stringify(failure));
-  const ready = ServiceReadySchema.parse(running.messages.at(-1));
-  expect(running.output().stderr).not.toContain(ready.hostToken);
-  running.send({ type: 'stop' });
-  expect(await running.exited).toBe(0);
-}, 15000);
+  files.forEach((name, index) =>
+    expect(readFileSync(join(config.dataDir, name))).toEqual(before[index]),
+  );
+});
+
+it('runs the empty preflight without creating a marker or touching the config', async () => {
+  const config = configuration();
+  const preflight = spawn(process.execPath, [bundle, '--desktop-preflight'], {
+    windowsHide: true,
+    cwd: directory,
+  });
+  children.push(preflight);
+  preflight.stdin.end(JSON.stringify(config));
+  let output = '';
+  preflight.stdout.on('data', (chunk: Buffer) => {
+    output += chunk.toString();
+  });
+  expect(await new Promise((done) => preflight.once('close', done))).toBe(0);
+  expect(JSON.parse(output)).toEqual({ type: 'preflight', status: 'empty' });
+  expect(readdirSync(config.dataDir)).toEqual(['web']);
+});

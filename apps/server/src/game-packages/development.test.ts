@@ -24,6 +24,7 @@ import {
 } from './verification';
 import type { Command } from '@tablemax/protocol';
 import type { ModuleManifest } from '@tablemax/game-sdk/module-manifest';
+import { projectGameDetails } from '@tablemax/game-sdk/metadata';
 
 type Service = Awaited<ReturnType<typeof createService>>;
 async function fixture() {
@@ -41,13 +42,18 @@ async function fixture() {
   const module = JSON.parse(
     readFileSync('games/manila/game-module.json', 'utf8'),
   ) as ModuleManifest;
+  const sourceEntries = { ...module.entries };
   module.entries = {
     rules: 'games/manila.cjs',
     bot: 'bots/manila.cjs',
     web: '/games/manila/web/entry.js',
   };
   module.styles = [];
-  delete module.details;
+  module.details = '/games/manila/web/details.json';
+  writeFileSync(
+    join(app, 'web/games/manila/web/details.json'),
+    JSON.stringify(projectGameDetails(module)),
+  );
   writeFileSync(join(app, 'modules.json'), JSON.stringify([module]));
   writeFileSync(
     join(app, '.tablemax-development.json'),
@@ -69,7 +75,7 @@ async function fixture() {
   await Promise.all(
     ['rules', 'bot'].map((part) =>
       build({
-        entryPoints: [resolve(`games/manila/${part}/index.ts`)],
+        entryPoints: [resolve(sourceEntries[part as 'rules' | 'bot'])],
         outfile: join(app, part === 'rules' ? 'games' : 'bots', 'manila.cjs'),
         bundle: true,
         platform: 'node',
@@ -104,7 +110,7 @@ async function command(
     branch: view.branch,
     command,
   });
-  expect(reply).toMatchObject({ ok: true });
+  expect(reply, JSON.stringify(reply)).toMatchObject({ ok: true });
 }
 it('loads Manila on the first source startup and serves the current browser entry', async () => {
   const f = await fixture();
@@ -163,66 +169,35 @@ it('loads Manila on the first source startup and serves the current browser entr
     await service.close();
   }
 }, 30000);
-it('uses the rebuilt source for new games while an existing SQLite match stays pinned across restarts', async () => {
+it('refuses a rebuilt source while keeping the saved match and original release bytes', async () => {
   const f = await fixture();
-  let service = await createService(f.config);
+  const service = await createService(f.config);
   try {
     await command(service, service.hostToken, {
       type: 'select-game',
       gameId: 'manila',
     });
-    const tokens: string[] = [];
     for (const name of ['源码甲', '源码乙', '源码丙']) {
       const player = await service.room.join(name);
-      tokens.push(player.token);
       await command(service, player.token, { type: 'ready', ready: true });
     }
     await command(service, service.hostToken, { type: 'start' });
-    const original = service.room.view();
-    const oldRef = original.game!.releaseRef!;
+    const oldRef = service.room.view().game!.releaseRef!;
     await service.close();
+    const bytes = readFileSync(join(f.config.gamesDir, 'index.json'));
     writeFileSync(
       join(f.app, 'web/games/manila/web/entry.js'),
       'export const sourceRevision = 2;',
     );
-    service = await createService(f.config);
-    expect(service.room.view().instanceId).toBe(original.instanceId);
-    expect(service.room.view().game!.releaseRef).toBe(oldRef);
-    expect(service.room.view().gameView).toEqual(original.gameView);
-    expect(service.room.view(tokens[0]!).self.role).toBe('player');
-    const restoredImage = await service.app.inject({
-      method: 'GET',
-      url: `/game-packages/${oldRef}/resources/manila/boat-v1.webp`,
+    await expect(createService(f.config)).rejects.toThrow();
+    expect(readFileSync(join(f.config.gamesDir, 'index.json'))).toEqual(bytes);
+    const store = new PackageStore({
+      root: f.config.gamesDir,
+      publicKey: PROJECT_GAME_PUBLIC_KEY,
+      protectedReleaseIds: () => [],
+      development: true,
     });
-    expect(restoredImage.statusCode).toBe(200);
-    expect(restoredImage.rawPayload).toEqual(
-      readFileSync('assets/games/manila/boat-v1.webp'),
-    );
-    await command(service, service.hostToken, {
-      type: 'select-game',
-      gameId: 'manila',
-      endCurrent: true,
-    });
-    const newRef = service.room.view().game!.releaseRef!;
-    expect(newRef).not.toBe(oldRef);
-    const oldEntry = await service.app.inject({
-      method: 'GET',
-      url: `/game-packages/${oldRef}/web/web/entry.js`,
-    });
-    const newEntry = await service.app.inject({
-      method: 'GET',
-      url: `/game-packages/${newRef}/web/web/entry.js`,
-    });
-    expect(oldEntry.body).toContain('sourceRevision = 1');
-    expect(newEntry.body).toContain('sourceRevision = 2');
-    await service.close();
-    service = await createService(f.config);
-    expect(service.room.view().game!.releaseRef).toBe(newRef);
-    await command(service, service.hostToken, {
-      type: 'select-game',
-      gameId: 'manila',
-    });
-    expect(service.room.view().game!.releaseRef).toBe(newRef);
+    expect(store.resolveModule(oldRef)).toBeDefined();
   } finally {
     await service.close();
   }
@@ -251,7 +226,7 @@ it('keeps non-legacy resource resolution bound to its explicit inventory map', a
   const index = development.snapshot().index;
   const original = development.current('manila')!;
   const unmapped = structuredClone(original);
-  delete unmapped.legacy;
+  delete unmapped.development;
   unmapped.releaseId = releaseIdentity(unmapped);
   const mapped = structuredClone(unmapped);
   const resource = structuredClone(index.blobs[mapped.code]!);
@@ -283,7 +258,7 @@ it('keeps non-legacy resource resolution bound to its explicit inventory map', a
   index.releases[unmapped.releaseId] = unmapped;
   index.releases[mapped.releaseId] = mapped;
   writeFileSync(join(f.config.gamesDir, 'index.json'), JSON.stringify(index));
-  const store = new PackageStore(options);
+  const store = new PackageStore({ ...options, development: true });
   expect(
     store.resolvePublicFile(unmapped.releaseId, 'manila/boat-v1.webp'),
   ).toBeUndefined();
@@ -330,8 +305,10 @@ it('restores a materialized local runtime over the historical transfer limit and
     await service.close();
     service = undefined;
 
-    // No development option: proof belongs to the existing local record itself.
-    const restored = new PackageStore(options);
+    expect(() => new PackageStore(options)).toThrow(
+      'invalid-development-release',
+    );
+    const restored = new PackageStore({ ...options, development: true });
     const index = restored.snapshot().index;
     const release = index.releases[ref]!;
     const code = index.blobs[release.code]!;
@@ -345,7 +322,9 @@ it('restores a materialized local runtime over the historical transfer limit and
       releases: Object.values(index.releases),
       blobs: Object.values(index.blobs),
     };
-    expect(() => validateCatalog(catalog)).toThrow('game-package-size-limit');
+    expect(() => validateCatalog(catalog)).toThrow(
+      'invalid-development-release',
+    );
     const keys = generateKeyPairSync('ed25519');
     expect(() =>
       verifyCatalog(
@@ -359,7 +338,7 @@ it('restores a materialized local runtime over the historical transfer limit and
         },
         keys.publicKey,
       ),
-    ).toThrow('game-package-size-limit');
+    ).toThrow('invalid-development-release');
 
     service = await createService(f.config);
     expect(service.room.view().game!.releaseRef).toBe(ref);
@@ -375,12 +354,12 @@ it('restores a materialized local runtime over the historical transfer limit and
     forgedReceipt.blobs[code.id]!.archiveSha256 = '0'.repeat(64);
     writeFileSync(indexPath, JSON.stringify(forgedReceipt));
     expect(() => new PackageStore({ ...options, development: true })).toThrow(
-      'game-package-size-limit',
+      'invalid-development-release',
     );
 
     const notLocal = structuredClone(index);
     const ordinary = notLocal.releases[ref]!;
-    delete ordinary.legacy;
+    delete ordinary.development;
     ordinary.releaseId = releaseIdentity(ordinary);
     delete notLocal.releases[ref];
     notLocal.releases[ordinary.releaseId] = ordinary;
@@ -402,7 +381,7 @@ it('restores a materialized local runtime over the historical transfer limit and
     } finally {
       closeSync(file);
     }
-    expect(() => new PackageStore(options)).toThrow(
+    expect(() => new PackageStore({ ...options, development: true })).toThrow(
       'installed-package-corrupt',
     );
   } finally {

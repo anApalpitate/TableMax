@@ -7,10 +7,6 @@ export const unoSetupDefaults: Readonly<UnoSetup> = Object.freeze({
   drawPenaltyStacking: true,
   catchUnoDelayMs: 500,
 });
-export const legacyUnoSetup: Readonly<UnoSetup> = Object.freeze({
-  drawPenaltyStacking: false,
-  catchUnoDelayMs: 0,
-});
 
 export const unoPilotMatch = Object.freeze({
   seatCount: 4,
@@ -40,7 +36,6 @@ export function validateUnoSetup(input: unknown): UnoSetup {
   };
 }
 
-/** Absence is a saved classic match, never a request to migrate its settings. */
-export function unoSetupFor(state: { setup?: UnoSetup }): Readonly<UnoSetup> {
-  return state.setup ?? legacyUnoSetup;
+export function unoSetupFor(state: { setup: UnoSetup }): Readonly<UnoSetup> {
+  return state.setup;
 }

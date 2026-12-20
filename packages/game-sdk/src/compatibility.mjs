@@ -17,7 +17,7 @@ export function moduleCompatibilityIssue(
   const issues = [];
   for (const [key, label, supported] of [
     ['sdk', 'SDK', [1]],
-    ['protocol', '通信协议', [7, 8]],
+    ['protocol', '模块协议', [8]],
     ['webHost', '页面接口', [1]],
   ]) {
     const required = value[key];
@@ -36,8 +36,7 @@ export function moduleCompatibilityIssue(
   if (
     !Array.isArray(required) ||
     new Set(required).size !== required.length ||
-    required.some((capability) => typeof capability !== 'string') ||
-    (required.length && value.protocol === 7)
+    required.some((capability) => typeof capability !== 'string')
   )
     return '游戏包的能力声明无效，请更换正确的游戏包。';
   const missing = required.filter(
@@ -51,6 +50,16 @@ export function moduleCompatibilityIssue(
 }
 export function compatibleModule(value, capabilities = PLATFORM_CAPABILITIES) {
   return moduleCompatibilityIssue(value, capabilities) === undefined;
+}
+export function compatibleManifest(manifest) {
+  return (
+    compatibleModule(manifest?.compatibility) &&
+    (manifest.variants === undefined ||
+      (Array.isArray(manifest.variants) &&
+        manifest.variants.every((variant) =>
+          compatibleModule(variant?.compatibility),
+        )))
+  );
 }
 export function releaseCompatibilityIssue(release) {
   const issue = moduleCompatibilityIssue(release?.module?.compatibility);

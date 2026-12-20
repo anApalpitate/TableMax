@@ -290,7 +290,7 @@ it('passes each saved level to scheduling and preserves it through rollback, res
   ).toEqual(seen);
 });
 
-it('normalizes legacy seats and checkpoints to default without changing the old strategy', async () => {
+it('rejects missing saved seat and checkpoint difficulties without selecting defaults', async () => {
   const repository = new Repository();
   const room = new RoomCoordinator(rules, bot, repository);
   await add(room, 'default');
@@ -306,21 +306,24 @@ it('normalizes legacy seats and checkpoints to default without changing the old 
     signal: new AbortController().signal,
   });
   await room.submitBot(task, action.action, action.memory, task.data.random);
+  const valid = structuredClone(repository.value!);
   for (const seat of repository.value!.seats) delete seat.botDifficulty;
+  const missingSeats = structuredClone(repository.value);
+  expect(() => new RoomCoordinator(rules, bot, repository)).toThrow(
+    'incompatible-strategy',
+  );
+  expect(repository.value).toEqual(missingSeats);
+  repository.value = valid;
   for (const snap of [
     repository.value!.snapshot!,
     ...repository.value!.history.map((h) => h.before),
   ])
     for (const data of Object.values(snap.bots)) delete data.difficulty;
-  const restored = new RoomCoordinator(rules, bot, repository);
-  expect(
-    restored.view().seats.every((s) => s.botDifficulty === 'default'),
-  ).toBe(true);
-  expect(
-    Object.values(repository.value!.snapshot!.bots).every(
-      (b) => b.difficulty === 'default',
-    ),
-  ).toBe(true);
+  const missingMemory = structuredClone(repository.value);
+  expect(() => new RoomCoordinator(rules, bot, repository)).toThrow(
+    'incompatible-strategy',
+  );
+  expect(repository.value).toEqual(missingMemory);
 });
 
 it('refuses incompatible or inconsistent saved levels without replacing the save', async () => {

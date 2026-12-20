@@ -26,6 +26,7 @@ export function fixture(
     throw new Error('Fixture duplicates a card');
   const zero = Object.fromEntries(seats.map((seat) => [seat, 0]));
   return {
+    setup: { drawPenaltyStacking: false, catchUnoDelayMs: 0 },
     rulesVersion: RULES_VERSION,
     stateVersion: 1,
     seats,

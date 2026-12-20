@@ -20,7 +20,7 @@ export interface PackageBlob {
   releaseTag: string;
 }
 export interface GameRelease {
-  legacy?: true;
+  development?: true;
   releaseId: string;
   gameId: string;
   variantId?: string;

@@ -19,7 +19,7 @@ export function context(
     },
   };
 }
-export function fixture(variant: Variant = 'classic', count = 5): State {
+export function fixture(variant: Variant = 'configured', count = 5): State {
   const seats = Array.from({ length: count }, (_, i) =>
     String.fromCharCode(97 + i),
   );

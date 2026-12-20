@@ -50,9 +50,7 @@ describe('SQLite runtime adapter', () => {
     );
     fixture.close();
     const original = readFileSync(file);
-    expect(() => openFoundationDatabase(dir)).toThrow(
-      'Unsupported foundation database version',
-    );
+    expect(() => openFoundationDatabase(dir)).toThrow('data-origin-missing');
     expect(readFileSync(file)).toEqual(original);
   });
 });

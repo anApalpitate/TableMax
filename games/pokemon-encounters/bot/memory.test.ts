@@ -82,7 +82,7 @@ describe('saved observation version 2', () => {
       expect(validateMemory(bounded)).toEqual(bounded);
     });
   }
-  it('migrates legacy memory without inventing history and clears positions on a new round', () => {
+  it('rejects legacy memory and clears current memory positions on a new round', () => {
     const current = view();
     current.peek = null;
     current.events = [
@@ -105,9 +105,10 @@ describe('saved observation version 2', () => {
       seatId: 'S1',
       cards: ['ordinary-9', null, null, null, null, null],
     };
-    const memory = observeMemory(legacy, current, 'S1');
-    expect(memory.cards[0]).toBe('ordinary-9');
-    expect(memory.history).toEqual([]);
+    expect(() => observeMemory(legacy, current, 'S1')).toThrow(
+      'Invalid strategy memory',
+    );
+    const memory = observeMemory(null, current, 'S1');
     current.roundNumber = 2;
     expect(observeMemory(memory, current, 'S1').cards).toEqual(
       Array(6).fill(null),

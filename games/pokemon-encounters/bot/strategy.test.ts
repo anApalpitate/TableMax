@@ -626,10 +626,17 @@ describe('Authorized observations and serializable memory', () => {
       { held: 'ordinary-0' },
     );
     const memory: StrategyMemory = {
-      version: 1,
+      version: 2,
       roundNumber: 1,
       seatId: 'S1',
       cards: ['ordinary-9', null, 'ordinary--2', null, null, null],
+      ages: [0, 0, 0, 0, 0, 0],
+      turn: 0,
+      lastEvent: -1,
+      turnSeat: 'S1',
+      phase: 'place',
+      history: [],
+      summaries: [],
     };
     expect((await choose(state, 'juewu', memory)).action).not.toEqual({
       type: 'replace',

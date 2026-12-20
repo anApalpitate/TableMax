@@ -23,7 +23,7 @@ export type Evidence = {
   guilty: boolean;
 };
 export type State = {
-  setup?: UnoSetup;
+  setup: UnoSetup;
   drawPenalty?: { count: number; kind: 'draw-two' | 'wild-draw-four' } | null;
   rulesVersion: string;
   stateVersion: 1;
@@ -100,18 +100,16 @@ export function validateState(input: unknown, seats: readonly string[]): State {
       'results',
       'winners',
       'latest',
-      ...(Object.hasOwn(input, 'setup') ? ['setup'] : []),
+      'setup',
       ...(Object.hasOwn(input, 'drawPenalty') ? ['drawPenalty'] : []),
     ])
   )
     fail();
   const s = input as State;
-  if (Object.hasOwn(s, 'setup')) {
-    try {
-      validateUnoSetup(s.setup);
-    } catch {
-      fail();
-    }
+  try {
+    validateUnoSetup(s.setup);
+  } catch {
+    fail();
   }
   if (
     Object.hasOwn(s, 'drawPenalty') !==

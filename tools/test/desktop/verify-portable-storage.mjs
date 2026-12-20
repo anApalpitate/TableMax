@@ -1,243 +1,251 @@
-import {
-  assertWorkspaceRoot,
-  isDirectExecution,
-} from '../../shared/workspace-root.mjs';
-if (isDirectExecution(import.meta.url)) assertWorkspaceRoot();
-
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import {
   copyFile,
   mkdir,
   mkdtemp,
   readFile,
-  writeFile,
-  stat,
   readdir,
+  stat,
+  writeFile,
 } from 'node:fs/promises';
-import { createReadStream } from 'node:fs';
-import { createHash } from 'node:crypto';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
-import { resolve, join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { dirname, join, resolve, sep } from 'node:path';
+import { assertWorkspaceRoot } from '../../shared/workspace-root.mjs';
 import { launchDesktop } from '../support/desktop-test.mjs';
-import { assertReleaseIdle } from '../../release/release-executable.mjs';
 
-const { version } = JSON.parse(await readFile('package.json', 'utf8'));
-const evidenceName =
-  process.argv.find((value) => value.startsWith('--evidence='))?.slice(11) ??
-  'portable-storage';
-assert.match(evidenceName, /^[a-z0-9-]{1,48}$/);
-const output = resolve('artifacts/maintenance', `v${version}`, evidenceName);
-await mkdir(output, { recursive: true });
-const work = await mkdtemp(resolve('tmp/portable-storage-'));
-const extracted = join(work, 'extracted');
-const run = promisify(execFile);
-const shipping = resolve(`artifacts/releases/TableMax-${version}-win-x64.exe`);
-const manifest = JSON.parse(
-  await readFile(
-    `artifacts/releases/TableMax-${version}-win-x64-manifest.json`,
-    'utf8',
-  ),
+assertWorkspaceRoot();
+const option = (key) =>
+  process.argv
+    .find((value) => value.startsWith('--' + key + '='))
+    ?.slice(key.length + 3);
+const application = resolve(option('desktop') ?? 'build/desktop');
+const workParent = resolve(option('work-parent') ?? 'tmp');
+const evidence = resolve(
+  option('evidence') ?? 'artifacts/maintenance/portable-storage-baseline',
 );
+assert(
+  workParent === resolve('tmp') || workParent.startsWith(resolve('tmp') + sep),
+);
+assert(evidence.startsWith(resolve('artifacts/maintenance') + sep));
+await mkdir(workParent, { recursive: true });
+const work = await mkdtemp(join(workParent, 'storage-'));
+await mkdir(evidence, { recursive: true });
+const marker = '.tablemax-data.json';
+const configName = 'TableMax.config.json';
+const hash = (value) => createHash('sha256').update(value).digest('hex');
+for (const key of [
+  'TABLEMAX_DATA_DIR',
+  'TABLEMAX_INSTALLATION_HEALTH_PIPE',
+  'TABLEMAX_INSTALLATION_HEALTH_TOKEN',
+])
+  delete process.env[key];
+process.env.TABLEMAX_AUTO_MAINTENANCE = '0';
 const env = {
   ...process.env,
-  TABLEMAX_HOST: '127.0.0.1',
   TABLEMAX_PORT: '0',
+  TABLEMAX_HOST: '127.0.0.1',
+  TABLEMAX_AUTO_MAINTENANCE: '0',
+  TABLEMAX_TEST_MAINTENANCE: '0',
   TABLEMAX_TEST_AUDIO: '0',
-};
-delete env.TABLEMAX_DATA_DIR;
-delete env.TABLEMAX_BOX_DIRECTORY;
-delete process.env.TABLEMAX_DATA_DIR;
-delete process.env.TABLEMAX_BOX_DIRECTORY;
-await run(shipping, [`--extract-only=${extracted}`], {
-  windowsHide: true,
-  timeout: 120000,
-  env,
-});
-const hash = async (path) => {
-  const digest = createHash('sha256');
-  for await (const chunk of createReadStream(path)) digest.update(chunk);
-  return digest.digest('hex');
+  TMP: work,
+  TEMP: work,
 };
 const report = {
   result: 'running',
-  portable: true,
-  archiveSha256: manifest.archive.sha256,
+  application,
   work,
   checks: [],
   allOwnedProcessesStopped: false,
 };
 let desktop;
-try {
-  const boot = (extra = {}) =>
-    launchDesktop({
-      executablePath: join(extracted, 'TableMax.exe'),
-      args: ['--foundation-test'],
-      env: { ...env, ...extra },
-      timeout: 1800000,
-    });
-  desktop = await boot();
-  await assert.rejects(
-    assertReleaseIdle(join(extracted, 'blocked-export.exe')),
-    /busy/,
-  );
-  report.checks.push(
-    'release target guard refuses an active native program in the output directory',
-  );
-  const info = await desktop.request('storage.info');
-  assert.equal(info.active.toLowerCase(), extracted.toLowerCase());
-  assert.equal(info.configured.toLowerCase(), extracted.toLowerCase());
-  assert.deepEqual(JSON.parse(await readFile(info.configPath, 'utf8')), {
-    dataDirectory: '.',
+const boot = (box, args = []) =>
+  launchDesktop({
+    executablePath: join(application, 'TableMax.exe'),
+    args: ['--foundation-test', ...args],
+    env: { ...env, TABLEMAX_BOX_DIRECTORY: box },
+    timeout: 120000,
   });
-  await stat(join(extracted, 'room.sqlite'));
-  await stat(join(extracted, 'desktop/webview2'));
-  const custom = join(work, 'custom-data');
-  await desktop.request('storage.set', { directory: custom });
-  assert.equal((await desktop.request('storage.info')).active, info.active);
+const close = async () => {
   await desktop.close();
   desktop = undefined;
-  const before = await hash(join(extracted, 'room.sqlite'));
-  desktop = await boot();
+};
+const json = (value) => JSON.stringify(value) + '\n';
+async function inventory(root) {
+  const result = {};
+  async function visit(directory, relative = '') {
+    for (const entry of await readdir(directory, { withFileTypes: true })) {
+      const name = relative + entry.name;
+      const path = join(directory, entry.name);
+      assert(!entry.isSymbolicLink());
+      if (entry.isDirectory()) await visit(path, name + '/');
+      else result[name] = hash(await readFile(path));
+    }
+  }
+  await visit(root);
+  return result;
+}
+async function configure(box, data) {
+  await mkdir(box, { recursive: true });
+  await writeFile(join(box, configName), json({ dataDirectory: data }));
+}
+async function copySave(original, target) {
+  await mkdir(target, { recursive: true });
+  for (const name of ['room.sqlite', 'foundation.sqlite'])
+    await copyFile(join(original, name), join(target, name));
+}
+try {
+  const box = join(work, 'current-box');
+  const current = join(work, 'current-data');
+  await configure(box, current);
+  const configBefore = await readFile(join(box, configName), 'utf8');
+  desktop = await boot(box);
   assert.equal(
     (await desktop.request('storage.info')).active.toLowerCase(),
-    custom.toLowerCase(),
+    current.toLowerCase(),
   );
-  await desktop.close();
-  desktop = undefined;
-  assert.equal(await hash(join(extracted, 'room.sqlite')), before);
-  report.checks.push(
-    'native defaults to EXE sibling and writes explicit config',
-    'custom directory applies on restart',
-    'old save retained byte-for-byte',
-    'WebView2 cache uses selected directory',
-  );
-
-  const box = join(work, 'single-exe');
-  await mkdir(box);
-  const launcher = join(box, 'TableMax.exe');
-  await copyFile(shipping, launcher);
-  await run(launcher, ['--foundation-check'], {
-    windowsHide: true,
-    timeout: 180000,
-    env,
-  });
-  const boxRoot = join(box, 'TableMax');
+  await (await desktop.firstWindow()).locator('.connection.online').waitFor();
+  await close();
+  const origin = JSON.parse(await readFile(join(current, marker), 'utf8'));
+  assert.equal(origin.foundationFormat, 2);
+  assert.equal(origin.roomFormat, 3);
+  assert.match(origin.buildSha256, /^[a-f0-9]{64}$/);
+  assert.equal(await readFile(join(box, configName), 'utf8'), configBefore);
+  desktop = await boot(box);
+  await (await desktop.firstWindow()).locator('.connection.online').waitFor();
+  await close();
   assert.deepEqual(
-    JSON.parse(await readFile(join(boxRoot, 'TableMax.config.json'), 'utf8')),
-    { dataDirectory: '.' },
+    JSON.parse(await readFile(join(current, marker), 'utf8')),
+    origin,
   );
-  await stat(join(boxRoot, 'room.sqlite'));
-  await stat(join(boxRoot, 'desktop/webview2'));
-  await stat(join(boxRoot, 'app/node.exe'));
-  assert.deepEqual((await readdir(box)).sort(), ['TableMax', 'TableMax.exe']);
-  const firstRuntimeWrite = (await stat(join(boxRoot, 'app/node.exe'))).mtimeMs;
-  await run(launcher, ['--foundation-check'], {
-    windowsHide: true,
-    timeout: 180000,
-    env,
-  });
-  assert.equal(
-    (await stat(join(boxRoot, 'app/node.exe'))).mtimeMs,
-    firstRuntimeWrite,
-  );
-  assert.deepEqual((await readdir(box)).sort(), ['TableMax', 'TableMax.exe']);
-  const configured = join(work, 'launcher-custom');
-  await writeFile(
-    join(boxRoot, 'TableMax.config.json'),
-    JSON.stringify({ dataDirectory: configured }),
-  );
-  await run(launcher, ['--foundation-check'], {
-    windowsHide: true,
-    timeout: 180000,
-    env,
-  });
-  await stat(join(configured, 'room.sqlite'));
   report.checks.push(
-    'single EXE creates one dedicated sibling TableMax folder for config and data',
-    'single EXE runtime and browser cache stay inside dedicated folder',
-    'repeat initialization reuses resources without loose sibling files',
-    'shipping EXE honors custom configuration',
+    'same-build startup and restart use exact external data and retain the marker and config',
   );
 
-  const source = process.argv
-    .find((value) => value.startsWith('--source='))
-    ?.slice(9);
-  if (source) {
-    const original = join(resolve(source), 'room.sqlite');
-    const wal = join(resolve(source), 'room.sqlite-wal');
-    try {
-      assert.equal(
-        (await stat(wal)).size,
-        0,
-        'Only copy an idle checkpointed original',
-      );
-    } catch (error) {
-      if (error.code !== 'ENOENT') throw error;
-    }
-    const data = join(work, 'legacy-copy');
-    await mkdir(data);
-    const originalHash = await hash(original);
-    await copyFile(original, join(data, 'room.sqlite'));
-    assert.equal(await hash(join(data, 'room.sqlite')), originalHash);
+  const rejectedCases = [
+    { name: 'unmarked', expected: /缺少原构建标记/, marker: null },
+    {
+      name: 'cross-build',
+      expected: /不受当前构建支持/,
+      marker: { ...origin, buildSha256: 'f'.repeat(64) },
+    },
+    {
+      name: 'future-format',
+      expected: /较新格式/,
+      marker: { ...origin, roomFormat: origin.roomFormat + 1 },
+    },
+    { name: 'damaged', expected: /损坏|不兼容/, marker: origin, damaged: true },
+  ];
+  for (const item of rejectedCases) {
+    const old = join(work, item.name + '-data');
+    const oldBox = join(work, item.name + '-box');
+    await copySave(current, old);
+    if (item.marker) await writeFile(join(old, marker), json(item.marker));
+    if (item.damaged)
+      await writeFile(join(old, 'foundation.sqlite'), 'damaged original data');
+    await mkdir(join(old, 'logs'));
+    await writeFile(join(old, 'logs', 'desktop.log'), 'original log bytes');
     await writeFile(
-      join(extracted, 'TableMax.config.json'),
-      JSON.stringify({ dataDirectory: data }),
+      join(old, 'display-settings.json'),
+      '{"version":2,"value":"retain"}',
     );
-    const started = performance.now();
-    desktop = await boot();
-    const elapsed = Math.round(performance.now() - started);
-    const page = await desktop.firstWindow();
-    await page.locator('.connection.online').waitFor();
-    await desktop.close();
-    desktop = undefined;
-    const database = new DatabaseSync(join(data, 'room.sqlite'), {
-      readOnly: true,
-    });
-    assert.equal(database.prepare('PRAGMA user_version').get().user_version, 2);
-    assert.equal(
-      database.prepare('PRAGMA quick_check').get().quick_check,
-      'ok',
-    );
-    const revisions = database
-      .prepare('SELECT count(*) AS n FROM journal')
-      .get().n;
-    database.close();
-    const backup = (await readdir(data)).find((name) =>
-      name.startsWith('room-v1-backup-'),
-    );
-    assert.ok(backup);
-    assert.equal(await hash(join(data, backup, 'room.sqlite')), originalHash);
-    assert.equal(await hash(original), originalHash);
-    desktop = await boot();
-    await desktop.close();
-    desktop = undefined;
-    report.legacy = {
-      originalBytes: (await stat(original)).size,
-      originalSha256: originalHash,
-      startupMs: elapsed,
-      migratedBytes: (await stat(join(data, 'room.sqlite'))).size,
-      revisions,
-      originalUnchanged: true,
-      backupExact: true,
-      restartPassed: true,
-    };
+    await configure(oldBox, old);
+    const originalFiles = await inventory(old);
+    const originalConfiguration = await inventory(oldBox);
+    await assert.rejects(boot(oldBox), item.expected);
+    assert.deepEqual(await inventory(old), originalFiles);
+    assert.deepEqual(await inventory(oldBox), originalConfiguration);
     report.checks.push(
-      'actual large v1 save copy migrates past 20 seconds and restarts',
-      'original and retained migration backup hashes unchanged',
+      item.name +
+        ': startup rejected before any original data or pointer changes',
     );
+
+    if (item.name === 'unmarked') {
+      desktop = await boot(box);
+      await assert.rejects(
+        desktop.request('storage.set', { directory: old }),
+        /缺少原构建标记/,
+      );
+      assert.equal(await readFile(join(box, configName), 'utf8'), configBefore);
+      await close();
+      desktop = await boot(oldBox, ['--tablemax-test-start-independent']);
+      const selected = await desktop.request('storage.info');
+      assert.notEqual(selected.active.toLowerCase(), old.toLowerCase());
+      assert.equal(dirname(selected.active).toLowerCase(), work.toLowerCase());
+      assert.match(selected.configPath, /TableMax\.data-[a-f0-9]{64}\.json$/);
+      await (
+        await desktop.firstWindow()
+      )
+        .locator('.connection.online')
+        .waitFor();
+      await close();
+      await stat(join(selected.active, 'desktop', 'webview2'));
+      assert.deepEqual(
+        JSON.parse(await readFile(join(selected.active, marker), 'utf8')),
+        origin,
+      );
+      assert.deepEqual(await inventory(old), originalFiles);
+      assert.equal(
+        hash(await readFile(join(oldBox, configName))),
+        originalConfiguration[configName],
+      );
+      desktop = await boot(oldBox);
+      assert.equal(
+        (await desktop.request('storage.info')).active.toLowerCase(),
+        selected.active.toLowerCase(),
+      );
+      await close();
+      assert.deepEqual(await inventory(old), originalFiles);
+      report.checks.push(
+        'setting change rejects unsupported data; explicit independent startup and restart preserve original external data and config',
+      );
+    }
   }
+  const ambiguousBox = join(work, 'ambiguous-box');
+  const firstPath = join(work, 'first-ambiguous-data');
+  const secondPath = join(work, 'second-ambiguous-data');
+  await copySave(current, firstPath);
+  await copySave(current, secondPath);
+  await mkdir(ambiguousBox);
+  const ambiguousConfig =
+    '{"dataDirectory":' +
+    JSON.stringify(firstPath) +
+    ',"dataDirectory":' +
+    JSON.stringify(secondPath) +
+    '}\n';
+  await writeFile(join(ambiguousBox, configName), ambiguousConfig);
+  const firstBefore = await inventory(firstPath);
+  const secondBefore = await inventory(secondPath);
+  await assert.rejects(boot(ambiguousBox), /无法唯一确认/);
+  assert.equal(
+    await readFile(join(ambiguousBox, configName), 'utf8'),
+    ambiguousConfig,
+  );
+  assert.deepEqual(await inventory(firstPath), firstBefore);
+  assert.deepEqual(await inventory(secondPath), secondBefore);
+  desktop = await boot(ambiguousBox, ['--tablemax-test-start-independent']);
+  const separate = await desktop.request('storage.info');
+  assert(![firstPath, secondPath].includes(separate.active));
+  await close();
+  assert.equal(
+    await readFile(join(ambiguousBox, configName), 'utf8'),
+    ambiguousConfig,
+  );
+  assert.deepEqual(await inventory(firstPath), firstBefore);
+  assert.deepEqual(await inventory(secondPath), secondBefore);
+  report.checks.push(
+    'ambiguous storage pointer is rejected; explicit independent startup leaves both possible originals and raw pointer unchanged',
+  );
+  report.origin = origin;
   report.result = 'passed';
 } catch (error) {
   report.result = 'failed';
-  report.failure = error.message;
+  report.failure = error.stack;
   throw error;
 } finally {
-  if (desktop) await desktop.close();
+  if (desktop) await close();
   report.allOwnedProcessesStopped = true;
   await writeFile(
-    join(output, 'results.json'),
+    join(evidence, 'results.json'),
     JSON.stringify(report, null, 2) + '\n',
   );
 }

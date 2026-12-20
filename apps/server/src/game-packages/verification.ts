@@ -78,8 +78,6 @@ export function verifyCatalog(
   )
     throw new Error('invalid-catalog-signature');
   validateCatalog(envelope.payload);
-  if (envelope.payload.releases.some((release) => release.legacy))
-    throw new Error('remote-legacy-release-rejected');
   return envelope.payload;
 }
 export function validateCatalog(catalog: PackageCatalog): void {
@@ -141,6 +139,8 @@ function validateCatalogContents(
       refs.has(release.releaseId) ||
       !/^[a-z][a-z0-9-]*$/.test(release.gameId) ||
       release.module.id !== release.gameId ||
+      Object.hasOwn(release, 'legacy') ||
+      (Object.hasOwn(release, 'development') && release.development !== true) ||
       (release.variantId !== undefined &&
         !/^[a-z][a-z0-9-]*$/.test(release.variantId))
     )
@@ -156,13 +156,15 @@ function validateCatalogContents(
     )
       throw new Error('missing-package-dependency');
     const code = blobs.get(release.code)!;
+    if (release.development && !verifyLocalRuntime?.(release, code))
+      throw new Error('invalid-development-release');
     if (
       (['archiveBytes', 'installedBytes'] as const).some(
         (metric) =>
           closure.reduce((n, b) => n + (b?.[metric] ?? 0), 0) >=
           GAME_SIZE_LIMIT,
       ) &&
-      !verifyLocalRuntime?.(release, code)
+      !release.development
     )
       throw new Error('game-package-size-limit');
     if (

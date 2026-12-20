@@ -27,6 +27,7 @@ import type {
 import { releaseKey } from './types';
 import {
   canonical,
+  GAME_SIZE_LIMIT,
   readZip,
   safePath,
   sha256,
@@ -39,6 +40,7 @@ import type { ModuleManifest } from '../../../../packages/game-sdk/src/module-ma
 import { releaseCompatible } from './catalog';
 import {
   compatibleModule,
+  compatibleManifest,
   releaseCompatibilityIssue,
 } from '../../../../packages/game-sdk/src/compatibility.mjs';
 
@@ -60,6 +62,92 @@ interface ResourceArchive {
   path: string;
   blob: PackageBlob;
   verifiedSha256?: string;
+}
+
+/** Validate the exact current signed release mapping without touching user storage. */
+export function readPreinstalledMapping(
+  directory: string,
+  publicKey: KeyLike,
+  verifyArchives = true,
+) {
+  const source = resolve(directory);
+  if (!existsSync(source)) throw new Error('missing-preinstalled-games');
+  const readLocal = (path: string): Buffer => {
+    let cursor = resolve(path);
+    for (;;) {
+      if (existsSync(cursor) && lstatSync(cursor).isSymbolicLink())
+        throw new Error('preinstalled-link-rejected');
+      const parent = dirname(cursor);
+      if (parent === cursor) break;
+      cursor = parent;
+    }
+    if (!lstatSync(path).isFile()) throw new Error('invalid-preinstalled-file');
+    return readFileSync(path);
+  };
+  if (
+    readdirSync(source).sort().join(',') !== 'blobs,bootstrap.json,catalog.json'
+  )
+    throw new Error('extra-preinstalled-file');
+  const envelope = JSON.parse(
+    readLocal(join(source, 'catalog.json')).toString(),
+  ) as SignedCatalog;
+  const catalog = verifyCatalog(envelope, publicKey);
+  const bootstrapBytes = readLocal(join(source, 'bootstrap.json'));
+  const bootstrap = JSON.parse(bootstrapBytes.toString()) as {
+    schemaVersion: number;
+    releaseIds: string[];
+  };
+  if (
+    Object.keys(bootstrap).sort().join(',') !== 'releaseIds,schemaVersion' ||
+    bootstrap.schemaVersion !== 1 ||
+    !Array.isArray(bootstrap.releaseIds) ||
+    bootstrap.releaseIds.length === 0 ||
+    new Set(bootstrap.releaseIds).size !== bootstrap.releaseIds.length ||
+    bootstrap.releaseIds.some(
+      (id) => typeof id !== 'string' || !/^[a-f0-9]{64}$/.test(id),
+    )
+  )
+    throw new Error('invalid-preinstalled-bootstrap');
+  const releases = bootstrap.releaseIds.map((id) => {
+    const release = catalog.releases.find(
+      (release) => release.releaseId === id,
+    );
+    if (!release) throw new Error('unknown-preinstalled-release');
+    return release;
+  });
+  if (releases.some((release) => !releaseCompatible(release)))
+    throw new Error('incompatible-preinstalled-release');
+  if (new Set(releases.map(releaseKey)).size !== releases.length)
+    throw new Error('duplicate-preinstalled-variant');
+  const closure = new Set(
+    releases.flatMap((release) => [release.code, ...release.resources]),
+  );
+  const expected = [...closure].map((id) => `${id}.zip`).sort();
+  if (lstatSync(join(source, 'blobs')).isSymbolicLink())
+    throw new Error('preinstalled-link-rejected');
+  const actual = readdirSync(join(source, 'blobs')).sort();
+  if (actual.join(',') !== expected.join(','))
+    throw new Error('invalid-preinstalled-closure');
+  if (verifyArchives)
+    for (const id of closure) {
+      const blob = catalog.blobs.find((blob) => blob.id === id)!;
+      const bytes = readLocal(join(source, 'blobs', `${id}.zip`));
+      if (
+        bytes.length !== blob.archiveBytes ||
+        sha256(bytes) !== blob.archiveSha256
+      )
+        throw new Error('archive-hash-mismatch');
+    }
+  return {
+    source,
+    envelope,
+    catalog,
+    bootstrap,
+    bootstrapBytes,
+    releases,
+    closure,
+    readLocal,
+  };
 }
 
 export class PackageStore {
@@ -148,7 +236,7 @@ export class PackageStore {
     releaseId: string,
   ): { release: GameRelease; root: string } | undefined {
     const release = this.index.releases[releaseId];
-    if (release) {
+    if (release && releaseCompatible(release)) {
       try {
         for (const blobId of [release.code, ...release.resources]) {
           const archive = this.resourceArchives.get(blobId);
@@ -178,11 +266,12 @@ export class PackageStore {
     if (!release) return undefined;
     const resource = release.resourceMap[path];
     const blobId = resource?.blobId ?? release.code;
-    // Preserved flat runtimes keep assets beside web code, rather than in
-    // signed resource blobs. Resolve only their own inventoried namespace.
+    // Development builds keep assets beside web code. Resolve only their inventoried namespace.
     const relative =
       resource?.path ??
-      (release.legacy && path.startsWith(release.gameId + '/')
+      (this.options.development &&
+      release.development &&
+      path.startsWith(release.gameId + '/')
         ? 'web/resources/' + path
         : path);
     if (
@@ -362,67 +451,21 @@ export class PackageStore {
     directory: string,
     progress?: () => void,
   ): Promise<string[]> {
-    const source = resolve(directory);
-    if (!existsSync(source)) throw new Error('missing-preinstalled-games');
-    const readLocal = (path: string): Buffer => {
-      let cursor = resolve(path);
-      for (;;) {
-        if (existsSync(cursor) && lstatSync(cursor).isSymbolicLink())
-          throw new Error('preinstalled-link-rejected');
-        const parent = dirname(cursor);
-        if (parent === cursor) break;
-        cursor = parent;
-      }
-      if (!lstatSync(path).isFile())
-        throw new Error('invalid-preinstalled-file');
-      return readFileSync(path);
-    };
-    if (
-      readdirSync(source).sort().join(',') !==
-      'blobs,bootstrap.json,catalog.json'
-    )
-      throw new Error('extra-preinstalled-file');
-    const envelope = JSON.parse(
-      readLocal(join(source, 'catalog.json')).toString(),
-    ) as SignedCatalog;
-    const catalog = verifyCatalog(envelope, this.options.publicKey);
-    const bootstrapBytes = readLocal(join(source, 'bootstrap.json'));
-    const bootstrap = JSON.parse(bootstrapBytes.toString()) as {
-      schemaVersion: number;
-      releaseIds: string[];
-    };
-    if (
-      Object.keys(bootstrap).sort().join(',') !== 'releaseIds,schemaVersion' ||
-      bootstrap.schemaVersion !== 1 ||
-      !Array.isArray(bootstrap.releaseIds) ||
-      bootstrap.releaseIds.length === 0 ||
-      new Set(bootstrap.releaseIds).size !== bootstrap.releaseIds.length ||
-      bootstrap.releaseIds.some(
-        (id) => typeof id !== 'string' || !/^[a-f0-9]{64}$/.test(id),
-      )
-    )
-      throw new Error('invalid-preinstalled-bootstrap');
-    const releases = bootstrap.releaseIds.map((id) => {
-      const release = catalog.releases.find(
-        (release) => release.releaseId === id,
-      );
-      if (!release) throw new Error('unknown-preinstalled-release');
-      return release;
-    });
-    if (new Set(releases.map(releaseKey)).size !== releases.length)
-      throw new Error('duplicate-preinstalled-variant');
+    const {
+      source,
+      envelope,
+      catalog,
+      bootstrap,
+      bootstrapBytes,
+      releases,
+      closure,
+      readLocal,
+    } = readPreinstalledMapping(directory, this.options.publicKey, false);
     const receipt = join(
       this.root,
       '.preinstalled',
       sha256(canonical(bootstrap)) + '.json',
     );
-    const closure = new Set(
-      releases.flatMap((release) => [release.code, ...release.resources]),
-    );
-    const expected = [...closure].map((id) => `${id}.zip`).sort();
-    const actual = readdirSync(join(source, 'blobs')).sort();
-    if (actual.join(',') !== expected.join(','))
-      throw new Error('invalid-preinstalled-closure');
     const archives = new Map<string, Buffer>();
     for (const id of closure) {
       const blob = catalog.blobs.find((blob) => blob.id === id)!;
@@ -745,14 +788,6 @@ export class PackageStore {
       }
     }
   }
-  /** Native upgrade entry only: unsigned legacy bytes must originate in a preserved local runtime. */
-  migrateLegacy(snapshotRoot: string): string[] {
-    const source = resolve(snapshotRoot);
-    if (!source.startsWith(join(this.root, '.legacy') + requireSeparator()))
-      throw new Error('invalid-legacy-snapshot');
-    this.assertSafe(source);
-    return this.registerLocalRuntime(source);
-  }
   /** The current source build, rather than a previous cache selection, owns new development games. */
   loadDevelopment(directory: string): void {
     if (!this.options.development) throw new Error('not-development-build');
@@ -795,9 +830,9 @@ export class PackageStore {
     for (const original of modules) {
       if (
         !/^[a-z][a-z0-9-]*$/.test(original.id) ||
-        !compatibleModule(original.compatibility)
+        !compatibleManifest(original)
       )
-        throw new Error('invalid-legacy-module');
+        throw new Error('invalid-development-module');
       const files: { path: string; data: Buffer }[] = [];
       for (const part of ['rules', 'bot'] as const) {
         const entry = original.entries[part];
@@ -805,7 +840,7 @@ export class PackageStore {
           !safePath(entry) ||
           !entry.startsWith(part === 'rules' ? 'games/' : 'bots/')
         )
-          throw new Error('invalid-legacy-entry');
+          throw new Error('invalid-development-entry');
         files.push({ path: entry, data: readSource(join(source, entry)) });
         if (existsSync(join(source, entry + '.br')))
           files.push({
@@ -816,16 +851,17 @@ export class PackageStore {
       const visit = (directory: string, relative: string): void => {
         assertSource(directory);
         for (const entry of readdirSync(directory, { withFileTypes: true })) {
-          if (entry.isSymbolicLink()) throw new Error('legacy-link-rejected');
+          if (entry.isSymbolicLink())
+            throw new Error('development-link-rejected');
           const next = relative + '/' + entry.name;
-          if (!safePath(next)) throw new Error('invalid-legacy-path');
+          if (!safePath(next)) throw new Error('invalid-development-path');
           if (entry.isDirectory()) visit(join(directory, entry.name), next);
           else if (entry.isFile())
             files.push({
               path: next,
               data: readSource(join(directory, entry.name)),
             });
-          else throw new Error('legacy-special-file');
+          else throw new Error('development-special-file');
         }
       };
       visit(join(source, 'web', 'games', original.id), 'web');
@@ -843,8 +879,8 @@ export class PackageStore {
           canonical(inventory.map(({ path, sha256 }) => ({ path, sha256 }))),
         ),
         installedBytes: files.reduce((n, f) => n + f.data.length, 0),
-        assetName: 'legacy.zip',
-        releaseTag: 'legacy',
+        assetName: 'development.zip',
+        releaseTag: 'development',
       };
       blob.id = blobIdentity(blob);
       const target = join(this.root, original.id, 'blobs', blob.id);
@@ -905,14 +941,14 @@ export class PackageStore {
             original.details.replace(/^\/?(?:web\/)?games\/[^/]+\//, '');
         const release: GameRelease = {
           releaseId: '',
-          legacy: true,
+          development: true,
           gameId: original.id,
           ...(variant.id ? { variantId: variant.id } : {}),
           module,
           code: blob.id,
           resources: [],
           resourceMap: {},
-          releaseTag: 'legacy',
+          releaseTag: 'development',
         };
         release.releaseId = releaseIdentity(release);
         const next = structuredClone(this.index);
@@ -926,31 +962,6 @@ export class PackageStore {
     }
     this.emit();
     return registered;
-  }
-  findLegacyRelease(
-    gameId: string,
-    variantId: string | undefined,
-    tuple: {
-      gameVersion: string;
-      rulesVersion: string;
-      stateVersion: number;
-      strategyVersion?: string;
-    },
-  ): GameRelease | undefined {
-    const matches = Object.values(this.index.releases).filter((release) => {
-      const version = release.module.compatibility;
-      return (
-        release.gameId === gameId &&
-        release.variantId === (variantId ?? release.module.defaultVariantId) &&
-        version.gameVersion === tuple.gameVersion &&
-        version.rulesVersion === tuple.rulesVersion &&
-        version.stateVersion === tuple.stateVersion &&
-        (tuple.strategyVersion === undefined ||
-          version.strategyVersion === tuple.strategyVersion)
-      );
-    });
-    if (matches.length > 1) throw new Error('ambiguous-legacy-release');
-    return matches[0] ? structuredClone(matches[0]) : undefined;
   }
   private recover(): void {
     const uuid = '[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}';
@@ -1048,17 +1059,17 @@ export class PackageStore {
         blobs: Object.values(index.blobs),
       },
       (release, code) => {
-        // Recognize registerLocalRuntime's content-derived receipt, then prove
-        // its materialized files. Development mode or legacy labels alone grant nothing.
+        // Only development builds accept a local runtime receipt. Prove its materialized files.
         if (
-          release.legacy !== true ||
-          release.releaseTag !== 'legacy' ||
+          !this.options.development ||
+          release.development !== true ||
+          release.releaseTag !== 'development' ||
           release.resources.length !== 0 ||
           Object.keys(release.resourceMap).length !== 0 ||
           !compatibleModule(release.module.compatibility) ||
           code.archiveBytes !== 1 ||
-          code.assetName !== 'legacy.zip' ||
-          code.releaseTag !== 'legacy' ||
+          code.assetName !== 'development.zip' ||
+          code.releaseTag !== 'development' ||
           code.archiveSha256 !==
             sha256(
               canonical(
@@ -1068,7 +1079,10 @@ export class PackageStore {
         )
           return false;
         const target = join(this.root, release.gameId, 'blobs', code.id);
-        if (!verifiedLocalDirectories.has(target)) {
+        if (
+          code.installedBytes >= GAME_SIZE_LIMIT &&
+          !verifiedLocalDirectories.has(target)
+        ) {
           this.verifyInstalled(target, code);
           verifiedLocalDirectories.add(target);
         }

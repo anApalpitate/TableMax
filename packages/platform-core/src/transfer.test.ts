@@ -158,7 +158,7 @@ it('does not revoke a credential on failed approval and recovers a lost approval
   );
 });
 
-it('handles cancellation, rejection, expiration, races, deleted seats and legacy saves', async () => {
+it('handles cancellation, rejection, expiration, races, deleted seats and rejects missing transfer history', async () => {
   const { repository, room, a, seatId } = await setup();
   const canceled = token();
   await room.requestTransfer(seatId, canceled);
@@ -205,8 +205,11 @@ it('handles cancellation, rejection, expiration, races, deleted seats and legacy
   await command(room, { type: 'remove-seat', seatId });
   expect(room.transferStatus(first).status).toBe('revoked');
   delete repository.value!.transferRequests;
-  const legacy = new RoomCoordinator(rules, bot, repository);
-  expect(legacy.view(legacy.hostToken).transferRequests).toEqual([]);
+  const before = structuredClone(repository.value);
+  expect(() => new RoomCoordinator(rules, bot, repository)).toThrow(
+    'damaged-save',
+  );
+  expect(repository.value).toEqual(before);
 });
 
 it('does not restore revoked devices through rollback or subsequent replacement', async () => {

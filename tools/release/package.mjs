@@ -47,7 +47,7 @@ import {
 import { assemble, assertIdle } from '../build/assemble.mjs';
 import { assertReleaseIdle } from './release-executable.mjs';
 import { createInstallationExecutable } from './installation-package.mjs';
-import { preferredCatalogReleases } from '../../packages/game-sdk/src/compatibility.mjs';
+import { runtimeCatalog } from './catalog-history.mjs';
 import { gameReleaseAssets } from './game-release-assets.mjs';
 import { prepareInternalGames } from './prepare-internal-games.mjs';
 import { createRetainedPlatformSnapshot } from './game-packages.mjs';
@@ -343,17 +343,7 @@ await lock('package-win', async () => {
         publicKey,
         includeOffline: false,
       });
-      const retired = new Set(
-        envelope.payload.releases.flatMap((r) =>
-          (r.module.retiredVariantIds ?? []).map((id) => `${r.gameId}:${id}`),
-        ),
-      );
-      const catalog = {
-        ...envelope.payload,
-        releases: preferredCatalogReleases(envelope.payload.releases).filter(
-          (release) => !retired.has(`${release.gameId}:${release.variantId}`),
-        ),
-      };
+      const catalog = runtimeCatalog(envelope.payload);
       const selectedCatalogBytes = catalogBytes;
       const expectedVariants = (await discover())
         .filter((module) => !module.internal)

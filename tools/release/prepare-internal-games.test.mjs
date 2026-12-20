@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { catalogPolicy } from './catalog-history.mjs';
 import test from 'node:test';
 import { randomUUID } from 'node:crypto';
 import {
@@ -175,6 +176,11 @@ test('equal game caches cannot return an old-tag directory or a missing target c
   );
   await writeFile(catalog, '{}\n', { flag: 'wx' });
   catalogCreated = true;
+  assert.equal(
+    await canReuseInternalGames(f.snapshot, directory, prior),
+    false,
+  );
+  prior.catalogPolicy = catalogPolicy;
   assert.equal(await canReuseInternalGames(f.snapshot, directory, prior), true);
   assert.equal(
     await canReuseInternalGames(

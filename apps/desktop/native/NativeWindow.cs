@@ -305,7 +305,7 @@ namespace TableMax.Desktop
                 browse.Click += (_, __) => { using (var folder = new FolderBrowserDialog { Description = "选择 TableMax 存储目录", SelectedPath = path.Text }) if (folder.ShowDialog(dialog) == DialogResult.OK) path.Text = folder.SelectedPath; };
                 var note = new Label { Text = "重启后生效。旧存档不会自动搬移或删除；继续旧对局请先复制完整数据。", Left = 20, Top = 100, Width = 610, Height = 55 };
                 var save = new Button { Text = "保存配置", Left = 500, Top = 160, Width = 130, Height = 38 };
-                save.Click += (_, __) => { try { context.Storage.Save(path.Text); dialog.Close(); } catch (Exception cause) { MessageBox.Show(dialog, cause.Message, "配置未保存", MessageBoxButtons.OK, MessageBoxIcon.Error); } };
+                save.Click += (_, __) => { try { context.SelectDataDirectory(path.Text); dialog.Close(); } catch (Exception cause) { MessageBox.Show(dialog, cause.Message, "配置未保存", MessageBoxButtons.OK, MessageBoxIcon.Error); } };
                 dialog.Controls.AddRange(new Control[] { label, path, browse, note, save }); dialog.AcceptButton = save; dialog.ShowDialog(this);
             }
         }

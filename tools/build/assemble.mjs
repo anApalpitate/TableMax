@@ -20,7 +20,7 @@ import { promisify } from 'node:util';
 import { createRequire } from 'node:module';
 import { json, inventory, lock, validateCached } from './module-build.mjs';
 import { createReadPhase } from './read-phase.mjs';
-import { compatibleModule } from '../../packages/game-sdk/src/compatibility.mjs';
+import { compatibleManifest } from '../../packages/game-sdk/src/compatibility.mjs';
 import {
   projectGameCatalog,
   projectGameDetails,
@@ -221,7 +221,7 @@ export async function assemble(
       }
       const metadataStarted = performance.now();
       const modules = snapshot.modules.map((item) => {
-        if (!compatibleModule(item.compatibility))
+        if (!compatibleManifest(item))
           throw new Error('Incompatible module ' + item.id);
         const web = snapshot.units.find(
           (unit) => unit.id === `game-${item.id}-web`,

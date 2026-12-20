@@ -19,7 +19,7 @@ import {
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { applicationVersion } from '../shared/application-version.mjs';
-import { compatibleModule } from '../../packages/game-sdk/src/compatibility.mjs';
+import { compatibleManifest } from '../../packages/game-sdk/src/compatibility.mjs';
 import {
   readFile,
   writeFile,
@@ -211,7 +211,7 @@ export async function discover(gameId) {
       item.id !== entry.name ||
       !/^[a-z][a-z0-9-]*$/.test(item.id) ||
       item.catalog.id !== item.id ||
-      !compatibleModule(item.compatibility)
+      !compatibleManifest(item)
     )
       throw new Error('Invalid or incompatible module ' + entry.name);
     for (const [part, input] of Object.entries(item.entries))

@@ -12,7 +12,7 @@ using TableMax.Installation;
 
 internal static class NativeRecoveryHarness
 {
-    private static readonly string[] Members = { "foundation.sqlite", "foundation.sqlite-wal", "foundation.sqlite-shm", "foundation.sqlite-journal", "room.sqlite", "room.sqlite-wal", "room.sqlite-shm", "room.sqlite-journal", "room.sqlite.migration.json", "room.sqlite.migration.lock" };
+    private static readonly string[] Members = { DataCompatibility.Marker, "foundation.sqlite", "foundation.sqlite-wal", "foundation.sqlite-shm", "foundation.sqlite-journal", "room.sqlite", "room.sqlite-wal", "room.sqlite-shm", "room.sqlite-journal", "room.sqlite.migration.json", "room.sqlite.migration.lock" };
     private static string lastRejection;
     private static void Require(bool condition, string message) { if (!condition) throw new IOException(message); }
     private static object Invoke(string name, params object[] arguments)
@@ -61,7 +61,7 @@ internal static class NativeRecoveryHarness
         File.WriteAllText(Path.Combine(identity.boxRoot, member), "Changed owned fixture " + member, InstallationCore.Utf8);
         Require((string)Invoke("DatabaseFingerprint", identity.boxRoot) != before, "Database-only change did not affect fingerprint"); var snapshots = Snapshot(root);
         Require(RejectedRecovery(root, "recover") == 40, "Changed database did not fail closed on same-target health");
-        Unchanged(snapshots, root); Require(File.Exists(Path.Combine(journal, "state.json")), "Pending transaction was removed"); checks.Add(member == "foundation.sqlite" ? "foundation-only-change-keeps-target-and-data" : "room-journal-only-change-keeps-target-and-data");
+        Unchanged(snapshots, root); Require(File.Exists(Path.Combine(journal, "state.json")), "Pending transaction was removed"); checks.Add(member + "-only-change-keeps-target-and-data");
     }
     private static int PlayingPeer(string root, string evidence)
     {
@@ -133,7 +133,7 @@ internal static class NativeRecoveryHarness
         {
             if (args.Length == 3 && args[0] == "--playing-peer") return PlayingPeer(InstallationCore.Root(args[1]), InstallationCore.Full(args[2]));
             Require(args.Length == 1 && (args[0] == "--run" || args[0] == "--playing-only"), "Use only the private managed harness"); var work = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "fixtures"); Require(!Directory.Exists(work), "Use a fresh fixture root"); Directory.CreateDirectory(work);
-            if (args[0] == "--run") { ChangedDatabaseCase(work, "foundation.sqlite", checks); ChangedDatabaseCase(work, "room.sqlite-journal", checks); }
+            if (args[0] == "--run") { ChangedDatabaseCase(work, "foundation.sqlite", checks); ChangedDatabaseCase(work, "room.sqlite-journal", checks); ChangedDatabaseCase(work, DataCompatibility.Marker, checks); }
             PlayingCase(work, "commit", checks); PlayingCase(work, "recover", checks);
             Console.WriteLine(InstallationCore.Encode(new { passed = true, checks, boundary = "Actual production Recover/Stop methods, Windows run mutex, current-user pipe and OS peer identity; raw DB files and a controlled playing-refusal peer, not an actual game or database schema migration; no formal data/registry" })); return 0;
         }

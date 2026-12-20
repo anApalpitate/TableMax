@@ -189,7 +189,7 @@ export function preliminaryEvaluation(
   const boardScore = (board: BeliefBoard) =>
     preliminaryScore(board, distribution);
   const opponents = view.seatOrder.filter((seat) => seat !== seatId);
-  const lastRound = memory.version === 2 ? memory.summaries.at(-1) : undefined;
+  const lastRound = memory.summaries.at(-1);
   const pace = lastRound
     ? Math.max(0.5, Math.min(1.5, 8 / Math.max(1, lastRound.turns)))
     : 1;
@@ -209,10 +209,7 @@ export function preliminaryEvaluation(
   const endingRisk = Math.max(
     ...opponents.map((seat) => {
       const hidden = view.boards[seat]!.filter((slot) => !slot.faceUp).length;
-      const history =
-        memory.version === 2
-          ? memory.history.filter((event) => event.actor === seat)
-          : [];
+      const history = memory.history.filter((event) => event.actor === seat);
       const discardRate = history.length
         ? history.filter((event) => event.verb === 'discard').length /
           history.length

@@ -1,24 +1,44 @@
 import { DatabaseSync } from 'node:sqlite';
-import { mkdirSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import type { DataIdentity } from '@tablemax/protocol';
+import {
+  createDatabaseIdentity,
+  defaultDataIdentity,
+  FOUNDATION_FORMAT,
+  prepareDataDirectory,
+  validateDatabaseIdentity,
+} from './data-compatibility';
 
-export function openFoundationDatabase(dataDir: string) {
-  mkdirSync(dataDir, { recursive: true });
-  const database = new DatabaseSync(join(dataDir, 'foundation.sqlite'));
+export function openFoundationDatabase(
+  dataDir: string,
+  identity: DataIdentity = defaultDataIdentity(),
+  prepared = false,
+) {
+  if (!prepared) prepareDataDirectory(dataDir, identity);
+  const path = join(dataDir, 'foundation.sqlite');
+  const existing = existsSync(path);
+  const database = new DatabaseSync(path);
   try {
     // Keep one service authoritative for D across Windows sessions and even
     // frozen portable versions, which also open this database before saves.
     // Set the mode before the first WAL access. ROLLBACK releases the validation
     // transaction but EXCLUSIVE keeps its locks until this connection closes.
     database.exec('PRAGMA locking_mode=EXCLUSIVE; BEGIN EXCLUSIVE;');
-    const version = database.prepare('PRAGMA user_version').get()?.user_version;
-    if (version !== 0 && version !== 1)
-      throw new Error('Unsupported foundation database version');
+    if (existing)
+      validateDatabaseIdentity(database, identity, FOUNDATION_FORMAT);
+    else if (database.prepare('PRAGMA user_version').get()?.user_version !== 0)
+      throw new Error('data-origin-ambiguous');
     database.exec('ROLLBACK;');
     database.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL;');
-    database.exec(
-      'CREATE TABLE IF NOT EXISTS foundation (key TEXT PRIMARY KEY, value INTEGER NOT NULL) STRICT; PRAGMA user_version = 1;',
-    );
+    if (!existing) {
+      database.exec('BEGIN IMMEDIATE');
+      database.exec(
+        'CREATE TABLE foundation (key TEXT PRIMARY KEY, value INTEGER NOT NULL) STRICT;',
+      );
+      createDatabaseIdentity(database, identity, FOUNDATION_FORMAT);
+      database.exec('COMMIT');
+    }
   } catch (error) {
     database.close();
     const sqliteCode = (error as { errcode?: unknown }).errcode;

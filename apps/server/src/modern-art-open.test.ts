@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readdirSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { io, type Socket } from 'socket.io-client';
@@ -195,91 +196,115 @@ it('serializes open bids while accepting concurrent confirmations of the same sa
   }
 }, 30000);
 
-it('opens a durable predecessor save with per-seat open-auction clocks and keeps its players and price', async () => {
-  const dataDir = mkdtempSync(join(tmpdir(), 'tablemax-open-migration-'));
-  const webDir = mkdtempSync(join(tmpdir(), 'tablemax-open-web-'));
-  writeFileSync(join(webDir, 'index.html'), '<html>local</html>');
-  const repository = new SqliteSaveRepository(dataDir);
-  const predecessor = new RoomCoordinator(
-    {
-      ...rules,
-      initialize: (context) =>
-        rules.initialize({ ...context, random: { next: () => 0.999999 } }),
-      // This is the previous released decision generator for open auctions.
-      decisions: (state) =>
-        rules.decisions(state).map(({ id, seatId }) => ({ id, seatId })),
-    },
-    bot,
-    repository,
-  );
-  const send = (token: string, command: Command['command']) => {
-    const view = predecessor.view(token);
-    return predecessor.command(token, {
-      actionId: crypto.randomUUID(),
-      instanceId: view.instanceId,
-      revision: view.revision,
-      branch: view.branch,
-      command,
-    });
-  };
-  const players = [];
-  for (let index = 0; index < 3; index++) {
-    const player = await predecessor.join(`旧存档玩家 ${index + 1}`);
-    players.push(player);
-    expect((await send(player.token, { type: 'ready', ready: true })).ok).toBe(
+it.each(['current', 'obsolete'])(
+  'open auction with %s clocks restores exactly or rejects without rewriting',
+  async (format) => {
+    const dataDir = mkdtempSync(join(tmpdir(), 'tablemax-open-migration-'));
+    const webDir = mkdtempSync(join(tmpdir(), 'tablemax-open-web-'));
+    writeFileSync(join(webDir, 'index.html'), '<html>local</html>');
+    const repository = new SqliteSaveRepository(dataDir);
+    const predecessor = new RoomCoordinator(
+      {
+        ...rules,
+        initialize: (context) =>
+          rules.initialize({ ...context, random: { next: () => 0.999999 } }),
+        // This is the previous released decision generator for open auctions.
+        decisions: (state) =>
+          format === 'current'
+            ? rules.decisions(state)
+            : rules.decisions(state).map(({ id, seatId }) => ({ id, seatId })),
+      },
+      bot,
+      repository,
+    );
+    const send = (token: string, command: Command['command']) => {
+      const view = predecessor.view(token);
+      return predecessor.command(token, {
+        actionId: crypto.randomUUID(),
+        instanceId: view.instanceId,
+        revision: view.revision,
+        branch: view.branch,
+        command,
+      });
+    };
+    const players = [];
+    for (let index = 0; index < 3; index++) {
+      const player = await predecessor.join(`旧存档玩家 ${index + 1}`);
+      players.push(player);
+      expect(
+        (await send(player.token, { type: 'ready', ready: true })).ok,
+      ).toBe(true);
+    }
+    expect((await send(predecessor.hostToken, { type: 'start' })).ok).toBe(
       true,
     );
-  }
-  expect((await send(predecessor.hostToken, { type: 'start' })).ok).toBe(true);
-  const first = players[0]!.token;
-  const offered = (
-    predecessor.view(first).gameView as ModernArtView
-  ).self!.hand.find((card) => card.auctionKind === 'open')!;
-  expect(
-    (
-      await send(first, {
-        type: 'game',
-        decisionId: predecessor.view(first).decisionId!,
-        action: { type: 'offer', cardId: offered.id },
-      })
-    ).ok,
-  ).toBe(true);
-  expect(
-    (
-      await send(first, {
-        type: 'game',
-        decisionId: predecessor.view(first).decisionId!,
-        action: { type: 'bid', amount: 23 },
-      })
-    ).ok,
-  ).toBe(true);
-  const before = players.map((player) => predecessor.view(player.token));
-  const clocks = (repository.load() as Save).decisionClocks!;
-  expect(clocks).toHaveLength(2);
-  repository.close();
-  const service = await createService({
-    dataDir,
-    webDir,
-    host: '127.0.0.1',
-    port: 0,
-  });
-  try {
-    await service.listen();
-    expect(service.room.view().paused).toBe(true);
-    const remainingMs = Math.min(...clocks.map((clock) => clock.remainingMs));
-    expect(service.room.view().decisionClock!.remainingMs).toBe(remainingMs);
-    for (let index = 0; index < players.length; index++) {
-      const response = await service.app.inject({
-        method: 'POST',
-        url: '/api/session/view',
-        payload: { token: players[index]!.token },
-      });
-      expect(response.json().view.gameView).toEqual(before[index]!.gameView);
-    }
+    const first = players[0]!.token;
+    const offered = (
+      predecessor.view(first).gameView as ModernArtView
+    ).self!.hand.find((card) => card.auctionKind === 'open')!;
     expect(
-      (service.room.view().gameView as ModernArtView).auction!.currentBid,
-    ).toBe(23);
-  } finally {
-    await service.close();
-  }
-});
+      (
+        await send(first, {
+          type: 'game',
+          decisionId: predecessor.view(first).decisionId!,
+          action: { type: 'offer', cardId: offered.id },
+        })
+      ).ok,
+    ).toBe(true);
+    expect(
+      (
+        await send(first, {
+          type: 'game',
+          decisionId: predecessor.view(first).decisionId!,
+          action: { type: 'bid', amount: 23 },
+        })
+      ).ok,
+    ).toBe(true);
+    const before = players.map((player) => predecessor.view(player.token));
+    const clocks = (repository.load() as Save).decisionClocks!;
+    expect(clocks).toHaveLength(format === 'current' ? 1 : 2);
+    repository.close();
+    if (format === 'obsolete') {
+      const digest = () =>
+        readdirSync(dataDir)
+          .sort()
+          .map((file) => [
+            file,
+            createHash('sha256')
+              .update(readFileSync(join(dataDir, file)))
+              .digest('hex'),
+          ]);
+      const original = digest();
+      await expect(
+        createService({ dataDir, webDir, host: '127.0.0.1', port: 0 }),
+      ).rejects.toThrow('damaged-save-database');
+      expect(digest()).toEqual(original);
+      return;
+    }
+    const service = await createService({
+      dataDir,
+      webDir,
+      host: '127.0.0.1',
+      port: 0,
+    });
+    try {
+      await service.listen();
+      expect(service.room.view().paused).toBe(true);
+      const remainingMs = Math.min(...clocks.map((clock) => clock.remainingMs));
+      expect(service.room.view().decisionClock!.remainingMs).toBe(remainingMs);
+      for (let index = 0; index < players.length; index++) {
+        const response = await service.app.inject({
+          method: 'POST',
+          url: '/api/session/view',
+          payload: { token: players[index]!.token },
+        });
+        expect(response.json().view.gameView).toEqual(before[index]!.gameView);
+      }
+      expect(
+        (service.room.view().gameView as ModernArtView).auction!.currentBid,
+      ).toBe(23);
+    } finally {
+      await service.close();
+    }
+  },
+);

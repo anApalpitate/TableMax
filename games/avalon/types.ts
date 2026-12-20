@@ -1,5 +1,3 @@
-export const RULES_VERSION = 'classic-2012-1';
-export const COURT_RULES_VERSION = 'classic-2012-court-1';
 export const ROLES = [
   'merlin',
   'percival',
@@ -12,7 +10,7 @@ export const ROLES = [
 ] as const;
 export type Role = (typeof ROLES)[number];
 export type Alignment = 'good' | 'evil';
-export type Variant = 'configured' | 'classic' | 'court';
+export type Variant = 'configured';
 export type Phase =
   'reveal' | 'team' | 'discussion' | 'vote' | 'quest' | 'assassinate' | 'ended';
 export type Vote = 'approve' | 'reject';

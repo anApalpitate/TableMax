@@ -151,7 +151,7 @@ function samplePosition(
   const privateEvidence = self.challengeEvidence;
   return validateState(
     {
-      ...(view.setup === undefined ? {} : { setup: view.setup }),
+      setup: view.setup,
       ...(view.setup?.drawPenaltyStacking ? { drawPenalty: null } : {}),
       rulesVersion: view.rulesVersion,
       stateVersion: 1,

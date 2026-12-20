@@ -45,7 +45,7 @@ namespace TableMax.Installation
         private static string Get(string key, bool required = true) => options.TryGetValue(key, out var value) && !String.IsNullOrEmpty(value) ? value : required ? throw new HelperError(10, "安装参数缺少 " + key + "。") : null;
         private static string Quote(string value) { if (value.Contains("\"") || value.EndsWith("\\", StringComparison.Ordinal)) throw new HelperError(10, "安装路径不能安全传递。"); return "\"" + value + "\""; }
         private static string TransactionRoot(string root) => Path.Combine(InstallationCore.Box(root), ".installation-transactions");
-        private static readonly string[] DatabaseMembers = { "foundation.sqlite", "foundation.sqlite-wal", "foundation.sqlite-shm", "foundation.sqlite-journal", "room.sqlite", "room.sqlite-wal", "room.sqlite-shm", "room.sqlite-journal", "room.sqlite.migration.json", "room.sqlite.migration.lock" };
+        private static readonly string[] DatabaseMembers = { DataCompatibility.Marker, "foundation.sqlite", "foundation.sqlite-wal", "foundation.sqlite-shm", "foundation.sqlite-journal", "room.sqlite", "room.sqlite-wal", "room.sqlite-shm", "room.sqlite-journal", "room.sqlite.migration.json", "room.sqlite.migration.lock" };
         private static string Fingerprint(Func<string, string> hash) => InstallationCore.Hash(InstallationCore.Utf8.GetBytes(String.Join("\n", DatabaseMembers.Select(name => name + ":" + hash(name)))));
         private sealed class MigrationLease : IDisposable
         {
@@ -56,6 +56,7 @@ namespace TableMax.Installation
             private readonly List<string> databasePaths = new List<string>();
             private readonly List<SourceFile> sourceFiles = new List<SourceFile>();
             private readonly string installationRoot;
+            private readonly string configurationPath;
             private string[] recoveryShape;
             private Mutex mutex; private bool acquired, disposed;
             public string SourceRoot { get; }
@@ -63,7 +64,8 @@ namespace TableMax.Installation
             public string DestinationDataDirectory { get; }
             public IReadOnlyList<SourceFile> SourceFiles => sourceFiles;
             public bool RecoveryUncertain { get; private set; }
-            public MigrationLease(string root, string migration)
+            public MigrationLease(string root, string migration) : this(root, migration, null, null, null) { }
+            public MigrationLease(string root, string migration, string config, string independentData, Action<string> preflight)
             {
                 installationRoot = InstallationCore.Full(root);
                 SourceRoot = migration == null ? null : InstallationCore.Full(migration);
@@ -73,16 +75,23 @@ namespace TableMax.Installation
                     var sameRoot = InstallationCore.Equal(SourceRoot, root);
                     if (!sameRoot && (InstallationCore.Equal(SourceRoot, box) || SourceRoot.StartsWith(box + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) || box.StartsWith(SourceRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))) throw new HelperError(10, "便携迁移根与安装目标重叠。");
                     if (Directory.Exists(box) && Directory.GetFileSystemEntries(box).Length != 0) throw new HelperError(10, "迁移目标 data 已有内容，未覆盖。");
-                    SourceDataDirectory = ReadDataDirectory(SourceRoot, true);
+                    configurationPath = config ?? Path.Combine(SourceRoot, "TableMax.config.json");
+                    SourceDataDirectory = ReadDataDirectory(SourceRoot, true, configurationPath);
                     if (InstallationCore.Equal(SourceDataDirectory, box) || SourceDataDirectory.StartsWith(box + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) throw new HelperError(10, "原数据指针位于迁移目标内，已保留并停止。");
                     DestinationDataDirectory = InstallationCore.Equal(SourceDataDirectory, SourceRoot) ? box : SourceDataDirectory;
                 }
-                else { SourceDataDirectory = ReadDataDirectory(InstallationCore.Box(root), false); DestinationDataDirectory = SourceDataDirectory; }
+                else
+                {
+                    configurationPath = independentData == null ? config ?? Path.Combine(InstallationCore.Box(root), "TableMax.config.json") : null;
+                    SourceDataDirectory = independentData ?? ReadDataDirectory(InstallationCore.Box(root), false, configurationPath);
+                    DestinationDataDirectory = SourceDataDirectory;
+                }
                 var key = InstallationCore.Hash(InstallationCore.Utf8.GetBytes(SourceDataDirectory.ToUpperInvariant())).Substring(0, 32).ToUpperInvariant();
                 mutex = new Mutex(false, "Local\\TableMax-" + key);
                 try
                 {
                     if (!(acquired = InstallationCore.Acquire(mutex, 0))) throw new HelperError(20, "原数据目录仍被 TableMax 使用；未写入迁移目标。");
+                    preflight?.Invoke(SourceDataDirectory);
                     databasePaths.AddRange(DatabaseMembers.Select(name => Path.Combine(SourceDataDirectory, name)));
                     recoveryShape = RecoveryShape();
                     if (Directory.Exists(SourceDataDirectory))
@@ -95,7 +104,7 @@ namespace TableMax.Installation
                     RecoveryUncertain = RecoveryUncertain || File.Exists(Path.Combine(SourceDataDirectory, "room.sqlite.migration.json")) || File.Exists(Path.Combine(SourceDataDirectory, "room.sqlite.migration.lock")) || recoveryShape.Any(name => !DatabaseMembers.Contains(name) && !System.Text.RegularExpressions.Regex.IsMatch(name, @"^room-v1-backup-[a-f0-9-]{36}(/(room\.sqlite(-wal|-shm|-journal)?|migration-completed\.json|migration-rolled-back\.json))?$"));
                     paths.AddRange(databasePaths);
                     var configurationRoot = SourceRoot ?? InstallationCore.Box(root);
-                    if (SourceRoot != null || File.Exists(Path.Combine(configurationRoot, "TableMax.config.json"))) paths.Add(Path.Combine(configurationRoot, "TableMax.config.json"));
+                    if (configurationPath != null && (SourceRoot != null || File.Exists(configurationPath))) paths.Add(configurationPath);
                     foreach (var path in paths)
                     {
                         InstallationCore.Safe(path); if (Directory.Exists(path)) throw new HelperError(20, "数据库成员被文件夹占用；原内容已保留。");
@@ -103,10 +112,10 @@ namespace TableMax.Installation
                         var stream = new FileStream(InstallationCore.IO(path), FileMode.Open, FileAccess.Read, FileShare.None);
                         var record = new Held { Path = path, Stream = stream }; held.Add(path, record); record.Bytes = stream.Length; record.Sha256 = Hash(stream);
                     }
-                    if (held.TryGetValue(Path.Combine(configurationRoot, "TableMax.config.json"), out var config))
+                    if (configurationPath != null && held.TryGetValue(configurationPath, out var heldConfig))
                     {
-                        config.Stream.Position = 0;
-                        using (var reader = new StreamReader(config.Stream, InstallationCore.Utf8, false, 4096, true))
+                        heldConfig.Stream.Position = 0;
+                        using (var reader = new StreamReader(heldConfig.Stream, InstallationCore.Utf8, false, 4096, true))
                             if (!InstallationCore.Equal(ParseDataDirectory(configurationRoot, reader.ReadToEnd()), SourceDataDirectory)) throw new HelperError(20, "原数据目录配置在租约建立前变化；未迁移。");
                     }
                     if (SourceRoot != null)
@@ -118,7 +127,7 @@ namespace TableMax.Installation
                     }
                     Verify();
                 }
-                catch (IOException cause) { Dispose(); if (cause is HelperError) throw; throw new HelperError(20, "数据目录仍被其他实例使用，或文件尚未释放；未写入迁移目标。"); }
+                catch (IOException cause) { Dispose(); if (cause is HelperError || cause is CompatibilityException) throw; throw new HelperError(20, "数据目录仍被其他实例使用，或文件尚未释放；未写入迁移目标。"); }
                 catch { Dispose(); throw; }
             }
             private static string Hash(FileStream stream) { stream.Position = 0; using (var sha = SHA256.Create()) return BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").ToLowerInvariant(); }
@@ -159,7 +168,8 @@ namespace TableMax.Installation
             }
             public string BindDestinationConfiguration(string box)
             {
-                var path = Path.Combine(box, "TableMax.config.json");
+                var path = SourceRoot == null ? configurationPath : Path.Combine(box, "TableMax.config.json");
+                if (path == null) return DestinationDataDirectory;
                 if (!File.Exists(path)) InstallationCore.Atomic(path, new { dataDirectory = "." });
                 if (!held.TryGetValue(path, out var record))
                 {
@@ -210,7 +220,8 @@ namespace TableMax.Installation
                 options = new Dictionary<string, string>(StringComparer.Ordinal);
                 foreach (var arg in arguments) { if (!arg.StartsWith("--", StringComparison.Ordinal)) throw new HelperError(10, "安装参数无效。"); var separator = arg.IndexOf('='); var key = separator < 0 ? arg.Substring(2) : arg.Substring(2, separator - 2); if (options.ContainsKey(key)) throw new HelperError(10, "安装参数重复。"); options.Add(key, separator < 0 ? "true" : arg.Substring(separator + 1)); }
                 var modes = new[] { "commit", "uninstall", "recover", "inspect-install", "apply-installer", "verify-vectors" }.Where(options.ContainsKey).ToArray();
-                if (modes.Length != 1 || options.Keys.Any(key => !new[] { "commit", "uninstall", "recover", "inspect-install", "apply-installer", "verify-vectors", "root", "candidate", "manifest", "target", "installer", "installer-source", "parent-pid", "migration-root", "health-timeout", "vectors", "progress" }.Contains(key))) throw new HelperError(10, "安装操作或参数无效。");
+                if (modes.Length != 1 || options.Keys.Any(key => !new[] { "commit", "uninstall", "recover", "inspect-install", "apply-installer", "verify-vectors", "root", "candidate", "manifest", "target", "installer", "installer-source", "parent-pid", "migration-root", "independent-data", "health-timeout", "vectors", "progress" }.Contains(key))) throw new HelperError(10, "安装操作或参数无效。");
+                if (options.ContainsKey("independent-data") && (modes[0] != "commit" || Get("independent-data") != "true")) throw new HelperError(10, "独立数据选择无效。");
                 progressRequested = options.ContainsKey("progress");
                 if (progressRequested && (modes[0] != "commit" || Get("progress") != "true")) throw new HelperError(10, "安装进度参数仅适用于完整安装。");
                 if (modes[0] == "verify-vectors") return VerifyVectors();
@@ -441,23 +452,46 @@ namespace TableMax.Installation
             else foreach (var file in next.files) { var destination = InstallationCore.Member(root, file.path); if (File.Exists(destination) || Directory.Exists(destination)) throw new HelperError(10, "首次安装的受管目标已有未知内容，已保留。"); }
             Progress("stop"); CheckUnknownApp(root, previous); Stop(root, true);
             var migration = Get("migration-root", false);
-            Progress("preserve");
-            using (var lease = new MigrationLease(root, migration))
+            var box = InstallationCore.Box(root);
+            var application = Path.Combine(candidate, "data", "app");
+            var dataIdentity = DataIdentity.Installed(next);
+            var sourceBox = migration ?? box;
+            var sourceIdentity = previous == null ? dataIdentity : DataIdentity.Installed(previous);
+            var sourceConfig = DataCompatibility.Configuration(sourceBox, sourceIdentity);
+            var independent = options.ContainsKey("independent-data");
+            string sourceData;
+            try { sourceData = ReadDataDirectory(sourceBox, migration != null, sourceConfig); }
+            catch (Exception cause) when (cause is IOException || cause is ArgumentException || cause is UnauthorizedAccessException)
             {
-            TableMax.Portable.LegacyGames.Preserve(Path.Combine(InstallationCore.Box(root), "app"), Path.Combine(InstallationCore.Box(root), "games"));
-            if (migration != null) Migrate(root, migration, lease);
-            Directory.CreateDirectory(InstallationCore.Box(root));
-            var activeData = lease.BindDestinationConfiguration(InstallationCore.Box(root)); InstallationCore.ValidateStartupPaths(root, activeData); lease.Verify();
+                if (!independent) { Console.Error.WriteLine("TABLEMAX-DATA-COMPATIBILITY|原数据配置指针缺失或无法确认。"); throw new HelperError(41, "原数据配置指针缺失或无法确认，原配置及数据已保留。"); }
+                sourceData = sourceBox;
+            }
+            var separate = independent ? DataCompatibility.IndependentDirectory(box, dataIdentity, sourceData) : null;
+            Action<string> checkData = directory => DataCompatibility.Preflight(application, DataCompatibility.ServiceConfiguration(application, box, directory, dataIdentity, "127.0.0.1", 0, "play"));
+            Progress("preserve");
+            MigrationLease selectedLease;
+            try { selectedLease = new MigrationLease(root, independent ? null : migration, sourceConfig, separate, checkData); }
+            catch (CompatibilityException cause)
+            {
+                Console.Error.WriteLine("TABLEMAX-DATA-COMPATIBILITY|" + cause.Reason);
+                throw new HelperError(cause.CanStartIndependent && !independent ? 41 : 20, cause.Preserved);
+            }
+            using (var lease = selectedLease)
+            {
+            if (migration != null && !independent) Migrate(root, migration, lease);
+            Directory.CreateDirectory(box);
+            var activeData = lease.BindDestinationConfiguration(box); InstallationCore.ValidateStartupPaths(root, activeData); lease.Verify();
             var transaction = Path.Combine(TransactionRoot(root), Guid.NewGuid().ToString("D")); InstallationCore.Safe(transaction); Directory.CreateDirectory(transaction);
             next.installationId = previous?.installationId ?? Guid.NewGuid().ToString("D"); next.root = root; next.boxRoot = InstallationCore.Box(root); next.ownerSid = WindowsIdentity.GetCurrent().User.Value;
             newReceipt.installationId = next.installationId;
             InstallationCore.Atomic(Path.Combine(transaction, "target.json"), next);
             InstallationCore.Atomic(Path.Combine(transaction, "target-receipt.json"), newReceipt);
-            if (previousReceipt != null) InstallationCore.Atomic(Path.Combine(transaction, "previous-receipt.json"), previousReceipt);
-            if (previous != null) InstallationCore.Atomic(Path.Combine(transaction, "previous.json"), previous);
+            if (previousReceipt != null) CopyVerified(InstallationCore.ReceiptPath(root), Path.Combine(transaction, "previous-receipt.json"), IdentityRecord(InstallationCore.ReceiptPath(root)));
+            if (previous != null) CopyVerified(InstallationCore.IdentityPath(root), Path.Combine(transaction, "previous.json"), IdentityRecord(InstallationCore.IdentityPath(root)));
+            if (independent) InstallationCore.Atomic(Path.Combine(transaction, "independent-data.json"), new { dataDirectory = activeData, buildSha256 = dataIdentity.buildSha256 });
             State(transaction, "preparing", root);
             Dictionary<string, ManagedFile> snapshot = null;
-            if (previous != null) CleanupResources(previous, lease, next, candidate, true);
+            if (previous != null && !independent) CleanupResources(previous, lease, next, candidate, true);
             if (previous != null) snapshot = Snapshot(root, transaction, previous);
             var staged = 0; Progress("stage", 0, next.files.Length);
             foreach (var file in next.files) { CopyVerified(InstallationCore.Member(candidate, file.path), InstallationCore.Member(Path.Combine(transaction, "next-files"), file.path), file); Progress("stage", ++staged, next.files.Length); }
@@ -486,13 +520,28 @@ namespace TableMax.Installation
                 // foundation exclusive lock decides this bounded handoff; a
                 // competing old process makes health fail, never two hosts.
                 lease.Verify(); lease.Dispose();
-                Confirm(next, dataDirectory);
+                ConfirmCore(next, dataDirectory, independent);
                 State(transaction, "completed", root, dataDirectory, before);
             }
             catch (Exception cause)
             {
                 var state = ReadState(transaction); var phase = InstallationCore.Text(state, "phase");
                 if (phase != "launching") { Rollback(root, transaction, next, previous); State(transaction, "rolled-back", root); throw new HelperError(30, "程序切换失败，已恢复原程序文件；数据未回退。" ); }
+                if (independent && !DataCompatibility.UsesIndependent(box, dataIdentity, InstallationCore.Text(state, "dataDirectory")))
+                {
+                    try
+                    {
+                        Stop(root, true);
+                        using (var run = InstallationCore.Mutex("Run", root))
+                        {
+                            if (!InstallationCore.Acquire(run, 0)) throw new IOException("新版尚未完全退出。");
+                            try { Rollback(root, transaction, next, previous); State(transaction, "rolled-back", root); }
+                            finally { run.ReleaseMutex(); }
+                        }
+                    }
+                    catch (Exception) { State(transaction, "health-failed", root, InstallationCore.Text(state, "dataDirectory"), InstallationCore.Text(state, "databaseFingerprint")); throw new HelperError(40, "独立牌桌未通过健康确认。旧数据指针、新目录和原程序恢复文件均保留；原生进程退出后可执行恢复。"); }
+                    throw new HelperError(40, "独立牌桌未通过健康确认，已恢复原程序和原数据指针。新目录及原数据均保留。");
+                }
                 State(transaction, "health-failed", root, InstallationCore.Text(state, "dataDirectory"), InstallationCore.Text(state, "databaseFingerprint"));
                 throw new HelperError(40, "新版未通过完整健康确认；原程序文件、数据与事务已保留，不自动启动旧版。" + (cause is TimeoutException ? "确认超时。" : ""));
             }
@@ -507,9 +556,10 @@ namespace TableMax.Installation
             var value = InstallationCore.Object(StrictJson.Parse(json)); InstallationCore.Keys(value, "dataDirectory"); var configured = InstallationCore.Text(value, "dataDirectory"); if (String.IsNullOrWhiteSpace(configured)) throw new HelperError(10, "数据目录配置无效。");
             var result = InstallationCore.Full(Path.IsPathRooted(configured) ? configured : Path.Combine(box, configured)); InstallationCore.Safe(result); return result;
         }
-        private static string ReadDataDirectory(string box, bool required)
+        private static string ReadDataDirectory(string box, bool required, string configurationPath = null)
         {
-            var config = Path.Combine(box, "TableMax.config.json"); InstallationCore.Safe(config);
+            var config = configurationPath ?? Path.Combine(box, "TableMax.config.json"); InstallationCore.Safe(config);
+            if (Directory.Exists(config)) throw new HelperError(10, "数据配置路径已被目录占用。");
             if (!File.Exists(config)) { if (required) throw new HelperError(10, "原便携配置目录缺少 TableMax.config.json。"); return InstallationCore.Full(box); }
             return ParseDataDirectory(box, File.ReadAllText(config, InstallationCore.Utf8));
         }
@@ -556,7 +606,7 @@ namespace TableMax.Installation
                 if (!InstallationCore.Acquire(run, 0)) throw new HelperError(20, "安装实例在协调器修复前再次运行，未替换程序。");
                 try
                 {
-                    using (var lease = new MigrationLease(root, null))
+                    using (var lease = new MigrationLease(root, null, DataCompatibility.Configuration(current.boxRoot, DataIdentity.Installed(current)), null, null))
                     {
                         if (!InstallationCore.Equal(lease.DestinationDataDirectory, data)) throw new HelperError(20, "协调器修复期间数据目录已变化，原内容已保留。");
                         lease.Verify(); var before = lease.Fingerprint(data);
@@ -611,6 +661,19 @@ namespace TableMax.Installation
                 if (phase == "launching" || phase == "health-failed")
                 {
                     var data = InstallationCore.Text(state, "dataDirectory");
+                    var isolationPath = Path.Combine(path, "independent-data.json");
+                    if (File.Exists(isolationPath))
+                    {
+                        var isolation = InstallationCore.Object(StrictJson.Parse(File.ReadAllText(isolationPath, InstallationCore.Utf8)));
+                        InstallationCore.Keys(isolation, "dataDirectory", "buildSha256");
+                        if (!InstallationCore.Equal(InstallationCore.Text(isolation, "dataDirectory"), data) || InstallationCore.Text(isolation, "buildSha256") != next.payloadManifestSha256) throw new HelperError(40, "独立牌桌恢复身份不匹配，原数据已保留。");
+                        if (!DataCompatibility.UsesIndependent(next.boxRoot, DataIdentity.Installed(next), data))
+                        {
+                            // The old pointer and original data were never changed.
+                            // Retain any partially initialized new data as well.
+                            Rollback(root, path, next, previous); State(path, "rolled-back", root); continue;
+                        }
+                    }
                     if (DatabaseFingerprint(data) != InstallationCore.Text(state, "databaseFingerprint"))
                     {
                         // A restart of the same verified target can finish a lost
@@ -646,11 +709,15 @@ namespace TableMax.Installation
             foreach (var file in next.files) { var current = InstallationCore.Member(root, file.path); snapshot.TryGetValue(file.path, out var old); if (File.Exists(current) && InstallationCore.HashFile(current) != file.sha256 && (old == null || InstallationCore.HashFile(current) != old.sha256)) throw new HelperError(30, "恢复目标包含已改变文件，未覆盖未知内容。"); }
             foreach (var file in snapshot.Values) ReplaceVerified(InstallationCore.Member(Path.Combine(transaction, "previous-files"), file.path), InstallationCore.Member(root, file.path), file, next.files.FirstOrDefault(item => String.Equals(item.path, file.path, StringComparison.OrdinalIgnoreCase)), true);
             foreach (var file in next.files) if (!snapshot.ContainsKey(file.path)) DeleteVerified(InstallationCore.Member(root, file.path), file);
-            if (previous != null) InstallationCore.Atomic(InstallationCore.IdentityPath(root), previous); else if (File.Exists(InstallationCore.IdentityPath(root))) { var actual = InstallationManifest.Load(root); if (actual.installationId != next.installationId) throw new HelperError(30, "安装身份已改变，未删除。"); File.Delete(InstallationCore.IdentityPath(root)); }
+            var previousIdentity = Path.Combine(transaction, "previous.json"); var nextIdentity = Path.Combine(transaction, "target.json");
+            if (previous != null) ReplaceVerified(previousIdentity, InstallationCore.IdentityPath(root), IdentityRecord(previousIdentity), IdentityRecord(nextIdentity), true);
+            else if (File.Exists(InstallationCore.IdentityPath(root))) DeleteVerified(InstallationCore.IdentityPath(root), IdentityRecord(nextIdentity));
             var receipt = Path.Combine(transaction, "previous-receipt.json");
-            if (previous != null) InstallationCore.Atomic(InstallationCore.ReceiptPath(root), InstallerReceipt.Read(receipt, previous));
-            else if (File.Exists(InstallationCore.ReceiptPath(root))) { InstallerReceipt.Read(InstallationCore.ReceiptPath(root), next); File.Delete(InstallationCore.ReceiptPath(root)); }
+            var nextReceipt = Path.Combine(transaction, "target-receipt.json");
+            if (previous != null) { InstallerReceipt.Read(receipt, previous); ReplaceVerified(receipt, InstallationCore.ReceiptPath(root), IdentityRecord(receipt), IdentityRecord(nextReceipt), true); }
+            else if (File.Exists(InstallationCore.ReceiptPath(root))) DeleteVerified(InstallationCore.ReceiptPath(root), IdentityRecord(nextReceipt));
         }
+        private static ManagedFile IdentityRecord(string path) => new ManagedFile { bytes = checked((int)new FileInfo(InstallationCore.IO(path)).Length), sha256 = InstallationCore.HashFile(path) };
         private static void CopyVerified(string source, string target, ManagedFile file)
         {
             if (!File.Exists(source) || new FileInfo(InstallationCore.IO(source)).Length != file.bytes || InstallationCore.HashFile(source) != file.sha256) throw new HelperError(30, "复制源身份不匹配。"); InstallationCore.Safe(target); Directory.CreateDirectory(Path.GetDirectoryName(target)); File.Copy(source, target, false); if (InstallationCore.HashFile(target) != file.sha256) throw new HelperError(30, "复制结果校验失败。");
@@ -736,7 +803,14 @@ namespace TableMax.Installation
                 if (!InstallationCore.Acquire(run, 0)) throw new HelperError(20, "卸载实例仍在运行。");
                 try
                 {
-                    using (var dataLease = new MigrationLease(root, null))
+                    var dataIdentity = DataIdentity.Installed(identity);
+                    var config = DataCompatibility.Configuration(identity.boxRoot, dataIdentity);
+                    var activeData = ReadDataDirectory(identity.boxRoot, false, config);
+                    var safeCleanup = !Directory.GetFileSystemEntries(identity.boxRoot).Any(path => Path.GetFileName(path).StartsWith("TableMax.data-", StringComparison.OrdinalIgnoreCase));
+                    if (safeCleanup)
+                        try { var application = Path.Combine(identity.boxRoot, "app"); DataCompatibility.Preflight(application, DataCompatibility.ServiceConfiguration(application, identity.boxRoot, activeData, dataIdentity, "127.0.0.1", 0, "play")); }
+                        catch (Exception) { safeCleanup = false; }
+                    using (var dataLease = new MigrationLease(root, null, config, null, null))
                     {
                     var quarantine = Path.Combine(identity.boxRoot, "updates", "uninstall-quarantine-" + Guid.NewGuid().ToString("N"));
                     var actual = new List<ManagedFile>();
@@ -751,7 +825,7 @@ namespace TableMax.Installation
                     }
                     Stage("uninstall.quarantine-inventory");
                     if (Directory.Exists(quarantine)) InstallationCore.Atomic(Path.Combine(quarantine, "inventory.json"), new { schemaVersion = 1, installationId = identity.installationId, root, files = actual.Where(file => identity.files.Any(original => original.path == file.path && (original.bytes != file.bytes || original.sha256 != file.sha256))).ToArray() });
-                    Stage("uninstall.resource-plan"); CleanupResources(identity, dataLease);
+                    Stage("uninstall.resource-plan"); if (safeCleanup) CleanupResources(identity, dataLease); else RetainUnconfirmedResources(identity, dataLease);
                     foreach (var file in actual.OrderBy(file => file.path == "UpdateHelper.exe" ? 1 : 0)) { Stage("uninstall.delete", file.path); DeleteVerified(InstallationCore.Member(root, file.path), file); }
                     RemoveEmptyDirectories(Path.Combine(identity.boxRoot, "app"), actual.Where(file => file.path.StartsWith("data/app/", StringComparison.Ordinal)).Select(file => InstallationCore.Member(root, file.path)));
                     Stage("uninstall.finalize-marker"); InstallationCore.Atomic(Path.Combine(identity.boxRoot, ".uninstalled.json"), identity);
@@ -867,6 +941,15 @@ namespace TableMax.Installation
                 }
             }
             InstallationCore.Atomic(audit, value, ResourceAuditLimit); InstallationCore.Atomic(stable, value, ResourceAuditLimit);
+        }
+        private static void RetainUnconfirmedResources(InstallationManifest identity, MigrationLease lease)
+        {
+            const string reason = "存档来源或兼容性尚未确认，或配置曾隔离多个数据目录；全部游戏缓存原位保留。";
+            var audit = Path.Combine(identity.boxRoot, "updates", "uninstall-cleanup-" + Guid.NewGuid().ToString("N"), "receipt.json");
+            var retained = new List<object>(); var entries = new List<object>();
+            RetainedInventory(identity.boxRoot, retained, entries, reason);
+            var receipt = new Dictionary<string, object> { ["schemaVersion"] = 1, ["productId"] = identity.productId, ["installationId"] = identity.installationId, ["ownerSid"] = identity.ownerSid, ["root"] = identity.root, ["boxRoot"] = identity.boxRoot, ["dataDirectory"] = lease.SourceDataDirectory, ["buildVersion"] = identity.buildVersion, ["databaseFingerprint"] = lease.Fingerprint(lease.SourceDataDirectory), ["auditPath"] = audit, ["result"] = "retained", ["reason"] = reason, ["deleted"] = new object[0], ["retained"] = retained, ["deferred"] = new object[0], ["entries"] = entries, ["referencedReleaseIds"] = new string[0], ["retainedBlobIds"] = new string[0], ["analysisWork"] = new { result = "not-created", reason } };
+            WriteResourceReceipt(identity, audit, receipt);
         }
         private static void PreserveArchiveFile(string source, string target, ManagedFile expected)
         {
@@ -1081,8 +1164,6 @@ namespace TableMax.Installation
                 }
             }
             lease.Verify();
-            TableMax.Portable.LegacyGames.Preserve(source, Path.Combine(box, "games"));
-            TableMax.Portable.LegacyGames.Preserve(Path.Combine(source, "app"), Path.Combine(box, "games"));
             InstallationCore.Atomic(Path.Combine(box, "TableMax.config.json"), new { dataDirectory = InstallationCore.Equal(data, source) ? "." : data });
         }
         private static string StreamHash(FileStream stream)
@@ -1105,7 +1186,8 @@ namespace TableMax.Installation
             };
             visit(source); return files.OrderBy(path => path, StringComparer.OrdinalIgnoreCase).ToArray();
         }
-        private static void Confirm(InstallationManifest target, string dataDirectory)
+        private static void Confirm(InstallationManifest target, string dataDirectory) => ConfirmCore(target, dataDirectory, false);
+        private static void ConfirmCore(InstallationManifest target, string dataDirectory, bool independent)
         {
             Progress("health");
             var name = "TableMax.Health." + Guid.NewGuid().ToString("N"); var token = new byte[32]; using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(token); var secret = BitConverter.ToString(token).Replace("-", "").ToLowerInvariant();
@@ -1114,6 +1196,9 @@ namespace TableMax.Installation
             {
                 var start = new ProcessStartInfo(Path.Combine(target.root, "TableMax.exe")) { UseShellExecute = false, WorkingDirectory = target.root };
                 start.EnvironmentVariables["TABLEMAX_INSTALLATION_HEALTH_PIPE"] = name; start.EnvironmentVariables["TABLEMAX_INSTALLATION_HEALTH_TOKEN"] = secret;
+                start.EnvironmentVariables["TABLEMAX_DATA_DIR"] = dataDirectory;
+                if (independent) start.EnvironmentVariables["TABLEMAX_INSTALLATION_INDEPENDENT"] = "1";
+                else start.EnvironmentVariables.Remove("TABLEMAX_INSTALLATION_INDEPENDENT");
 #if TABLEMAX_INSTALLATION_TEST && TABLEMAX_INSTALLATION_HANDOFF_TEST
                 start.Arguments = "--foundation-test --application-handoff-persistent";
                 start.CreateNoWindow = true; start.EnvironmentVariables["TABLEMAX_HOST"] = "127.0.0.1"; start.EnvironmentVariables["TABLEMAX_PORT"] = "0";
@@ -1136,6 +1221,7 @@ namespace TableMax.Installation
                         foreach (var item in new[] { new { Key = "desktopPid", File = "TableMax.exe" }, new { Key = "servicePid", File = "node.exe" } })
                             using (var process = Process.GetProcessById(InstallationCore.Number(actual, item.Key))) if (!InstallationCore.Equal(process.MainModule.FileName, Path.Combine(target.boxRoot, "app", item.File)) || process.StartTime.ToUniversalTime() < began.AddSeconds(-1)) throw new HelperError(40, "健康确认进程不属于实际新版实例。");
                         target.Verify(target.root);
+                        if (independent) DataCompatibility.SaveIndependent(target.boxRoot, DataIdentity.Installed(target), dataDirectory);
                         using (var output = new StreamWriter(pipe, InstallationCore.Utf8, 4096, true) { AutoFlush = true }) output.WriteLine("{\"accepted\":true}");
                     }
                 }

@@ -21,7 +21,6 @@ function Diagram({
 }
 
 export function avalonRulebookFor(game?: AvalonView | null) {
-  const configured = !game || game.variant === 'configured';
   return {
     className: 'av-rules',
     summary: (
@@ -66,144 +65,113 @@ export function avalonRulebookFor(game?: AvalonView | null) {
         title: '同坐圆桌，各自知晓不同秘密',
         content: (
           <>
-            {configured ? (
-              <>
-                <div className="av-rule-configurations">
-                  {Object.entries(PLAYER_SETUPS).map(([count, setup]) => (
-                    <details
-                      open={Number(count) === game?.seatOrder.length}
-                      key={count}
-                      data-current={Number(count) === game?.seatOrder.length}
-                    >
-                      <summary>
-                        {count} 人
-                        {Number(count) === game?.seatOrder.length
-                          ? '（本局）'
-                          : ''}
-                      </summary>
-                      <div>
-                        <b>忠诚阵营</b>
-                        <span>梅林、派西维尔、忠臣 × {setup.servants}</span>
-                      </div>
-                      <div>
-                        <b>邪恶阵营</b>
-                        <span>
-                          {setup.evil
-                            .map((role) => ROLE_NAMES[role])
-                            .join('、')}
-                        </span>
-                      </div>
-                    </details>
-                  ))}
-                </div>
-                <table className="av-rule-knowledge">
-                  <caption>角色的初始知识；不对应本局实际玩家</caption>
-                  <thead>
-                    <tr>
-                      <th>角色</th>
-                      <th>能看见</th>
-                      <th>不能分辨</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr>
-                      <th>梅林</th>
-                      <td>除莫德雷德外的邪恶（包括奥伯伦）</td>
-                      <td>具体邪恶角色</td>
-                    </tr>
-                    <tr>
-                      <th>派西维尔</th>
-                      <td>梅林与莫甘娜两名候选</td>
-                      <td>谁是真正梅林</td>
-                    </tr>
-                    <tr>
-                      <th>刺客／莫甘娜／爪牙／莫德雷德</th>
-                      <td>除奥伯伦外的邪恶同伴</td>
-                      <td>同伴具体角色、奥伯伦</td>
-                    </tr>
-                    <tr>
-                      <th>奥伯伦</th>
-                      <td>无其他人的初始身份</td>
-                      <td>其他邪恶；其他邪恶也不认识他</td>
-                    </tr>
-                    <tr>
-                      <th>忠臣</th>
-                      <td>无其他人的初始身份</td>
-                      <td>所有其他角色</td>
-                    </tr>
-                  </tbody>
-                </table>
-                <div className="av-rule-roles">
-                  {(
-                    [
-                      'merlin',
-                      'percival',
-                      'servant',
-                      'morgana',
-                      'assassin',
-                      'minion',
-                      'mordred',
-                      'oberon',
-                    ] as Role[]
-                  ).map((role) => (
-                    <details key={role}>
-                      <summary>{ROLE_NAMES[role]}</summary>
-                      <RoleCard role={role} compact />
-                      <p>
-                        {
-                          (
-                            {
-                              merlin:
-                                '看见除莫德雷德外的邪恶，包括奥伯伦；不知道具体角色，须隐藏本人身份。',
-                              percival:
-                                '看见梅林与莫甘娜两名候选，无法分辨真假。',
-                              servant: '没有其他人的初始身份知识。',
-                              morgana:
-                                '可冒充梅林；认识除奥伯伦外的邪恶同伴，不知道具体角色。',
-                              assassin:
-                                '认识除奥伯伦外的邪恶同伴，不知道具体角色；最后负责刺杀。',
-                              minion:
-                                '认识除奥伯伦外的邪恶同伴，不知道具体角色。',
-                              mordred:
-                                '梅林看不到他；与除奥伯伦外的邪恶互认，不知道具体角色。',
-                              oberon:
-                                '与其他邪恶互不认识，但梅林能看见他；7人与10人局使用。',
-                            } satisfies Record<Role, string>
-                          )[role]
-                        }
-                      </p>
-                    </details>
-                  ))}
-                </div>
-              </>
-            ) : (
-              <>
-                <p>
-                  本局恢复自旧配置，继续使用原身份与规则；下一局采用按人数配置。
-                </p>
-                <div className="av-rule-roles">
-                  <RoleCard role="merlin" compact />
-                  <RoleCard role="assassin" compact />
-                  <RoleCard role="servant" compact />
-                </div>
-                <p>
-                  <strong>基础经典：</strong>
-                  梅林、刺客，按人数补足爪牙，其余是亚瑟的忠臣。梅林知道所有邪恶玩家；刺客与爪牙互相认识；普通忠臣不知道其他角色。梅林不要公开身份，否则最后可能被刺杀。
-                </p>
-                {game?.variant === 'court' && (
-                  <>
-                    <div className="av-rule-roles">
-                      <RoleCard role="percival" compact />
-                      <RoleCard role="morgana" compact />
+            <>
+              <div className="av-rule-configurations">
+                {Object.entries(PLAYER_SETUPS).map(([count, setup]) => (
+                  <details
+                    open={Number(count) === game?.seatOrder.length}
+                    key={count}
+                    data-current={Number(count) === game?.seatOrder.length}
+                  >
+                    <summary>
+                      {count} 人
+                      {Number(count) === game?.seatOrder.length
+                        ? '（本局）'
+                        : ''}
+                    </summary>
+                    <div>
+                      <b>忠诚阵营</b>
+                      <span>梅林、派西维尔、忠臣 × {setup.servants}</span>
                     </div>
+                    <div>
+                      <b>邪恶阵营</b>
+                      <span>
+                        {setup.evil.map((role) => ROLE_NAMES[role]).join('、')}
+                      </span>
+                    </div>
+                  </details>
+                ))}
+              </div>
+              <table className="av-rule-knowledge">
+                <caption>角色的初始知识；不对应本局实际玩家</caption>
+                <thead>
+                  <tr>
+                    <th>角色</th>
+                    <th>能看见</th>
+                    <th>不能分辨</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <th>梅林</th>
+                    <td>除莫德雷德外的邪恶（包括奥伯伦）</td>
+                    <td>具体邪恶角色</td>
+                  </tr>
+                  <tr>
+                    <th>派西维尔</th>
+                    <td>梅林与莫甘娜两名候选</td>
+                    <td>谁是真正梅林</td>
+                  </tr>
+                  <tr>
+                    <th>刺客／莫甘娜／爪牙／莫德雷德</th>
+                    <td>除奥伯伦外的邪恶同伴</td>
+                    <td>同伴具体角色、奥伯伦</td>
+                  </tr>
+                  <tr>
+                    <th>奥伯伦</th>
+                    <td>无其他人的初始身份</td>
+                    <td>其他邪恶；其他邪恶也不认识他</td>
+                  </tr>
+                  <tr>
+                    <th>忠臣</th>
+                    <td>无其他人的初始身份</td>
+                    <td>所有其他角色</td>
+                  </tr>
+                </tbody>
+              </table>
+              <div className="av-rule-roles">
+                {(
+                  [
+                    'merlin',
+                    'percival',
+                    'servant',
+                    'morgana',
+                    'assassin',
+                    'minion',
+                    'mordred',
+                    'oberon',
+                  ] as Role[]
+                ).map((role) => (
+                  <details key={role}>
+                    <summary>{ROLE_NAMES[role]}</summary>
+                    <RoleCard role={role} compact />
                     <p>
-                      <strong>宫廷迷局：</strong>
-                      加入派西维尔与莫甘娜。派西维尔看到梅林和莫甘娜两名候选，但无法分辨谁是谁；莫甘娜属于邪恶，与刺客互相认识。梅林仍知道所有邪恶玩家；按人数补足爪牙与忠臣。
+                      {
+                        (
+                          {
+                            merlin:
+                              '看见除莫德雷德外的邪恶，包括奥伯伦；不知道具体角色，须隐藏本人身份。',
+                            percival:
+                              '看见梅林与莫甘娜两名候选，无法分辨真假。',
+                            servant: '没有其他人的初始身份知识。',
+                            morgana:
+                              '可冒充梅林；认识除奥伯伦外的邪恶同伴，不知道具体角色。',
+                            assassin:
+                              '认识除奥伯伦外的邪恶同伴，不知道具体角色；最后负责刺杀。',
+                            minion:
+                              '认识除奥伯伦外的邪恶同伴，不知道具体角色。',
+                            mordred:
+                              '梅林看不到他；与除奥伯伦外的邪恶互认，不知道具体角色。',
+                            oberon:
+                              '与其他邪恶互不认识，但梅林能看见他；7人与10人局使用。',
+                          } satisfies Record<Role, string>
+                        )[role]
+                      }
                     </p>
-                  </>
-                )}
-              </>
-            )}
+                  </details>
+                ))}
+              </div>
+            </>
             <p>
               不加入湖中女神或其他扩展。管理员只能看到公开信息。刺杀阶段显示当前刺客的行动席位，其他角色在整局结束后才公开；这是数字操作的适配。
             </p>
@@ -303,11 +271,9 @@ export function avalonRulebookFor(game?: AvalonView | null) {
             <p>
               完成第三次成功任务时，邪恶势力可公开讨论谁是梅林，最终由刺客作出一次指认。只能选择一个人，不能要求其他玩家展示角色；目标提交后立即结算并公开全员身份。
             </p>
-            {configured && (
-              <p>
-                刺客可选择自己尚未确知为邪恶的其他席位；未知的奥伯伦也在候选中，不能通过按钮猜出其身份。刺中奥伯伦或其他非梅林角色，均为梅林幸存、忠诚阵营获胜。
-              </p>
-            )}
+            <p>
+              刺客可选择自己尚未确知为邪恶的其他席位；未知的奥伯伦也在候选中，不能通过按钮猜出其身份。刺中奥伯伦或其他非梅林角色，均为梅林幸存、忠诚阵营获胜。
+            </p>
           </>
         ),
       },

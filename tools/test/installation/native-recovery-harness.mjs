@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { assertWorkspaceRoot } from '../../shared/workspace-root.mjs';
 
 assertWorkspaceRoot();
@@ -11,8 +11,12 @@ assert.ok(
   'Only the focused playing gate selection is supported',
 );
 const workspace = resolve('.');
-await mkdir('tmp', { recursive: true });
-const work = await mkdtemp(join(workspace, 'tmp', 'native-recovery-'));
+const workRoot = resolve(process.env.TABLEMAX_PACKAGE_TASK_ROOT ?? 'tmp');
+assert(
+  workRoot === resolve('tmp') || workRoot.startsWith(resolve('tmp') + sep),
+);
+await mkdir(workRoot, { recursive: true });
+const work = await mkdtemp(join(workRoot, 'native-recovery-'));
 const executable = join(work, 'NativeRecoveryHarness.exe');
 async function run(program, args) {
   return new Promise((done, reject) => {
@@ -51,7 +55,7 @@ const sources = [
   'apps/desktop/installation-runtime/UpdateProtocol.cs',
   'apps/desktop/installation-runtime/TrustRoots.cs',
   'apps/desktop/installation-runtime/UpdateHelper.cs',
-  'apps/desktop/native/LegacyGames.cs',
+  'apps/desktop/installation-runtime/DataCompatibility.cs',
   'tools/test/installation/native-recovery-harness.cs',
 ];
 const references = join(

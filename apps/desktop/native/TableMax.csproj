@@ -34,6 +34,7 @@
     <EmbeddedResource Include="Bridge.js" />
     <EmbeddedResource Include="ApplicationUpdateKeys.json" />
     <Compile Include="../installation-runtime/InstallationCore.cs" Link="InstallationCore.cs" />
+    <Compile Include="../installation-runtime/DataCompatibility.cs" Link="DataCompatibility.cs" />
     <Compile Include="../installation-runtime/UpdateProtocol.cs" Link="UpdateProtocol.cs" />
     <Compile Include="../installation-runtime/TrustRoots.cs" Link="TrustRoots.cs" />
   </ItemGroup>

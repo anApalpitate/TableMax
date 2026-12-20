@@ -17,6 +17,11 @@ import { promisify } from 'node:util';
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { launchDesktop, desktopExecutable } from '../support/desktop-test.mjs';
+import {
+  desktopFixtureEnvironment,
+  inspectDesktopFixtureBuild,
+} from '../support/desktop-fixture-binding.mjs';
+import { playerFrame } from '../support/player-test.mjs';
 
 const require = createRequire(import.meta.url);
 const { io } = createRequire(resolve('apps/web/package.json'))(
@@ -45,6 +50,10 @@ assert.ok(
   'Verify natural host/public scope separately from mobile-only scope',
 );
 const portable = process.argv.includes('--portable');
+const requestedExecutable = process.argv
+  .find((arg) => arg.startsWith('--executable='))
+  ?.slice(13);
+assert.ok(!requestedExecutable || !portable);
 const skipClock = process.argv.includes('--skip-clock');
 const clockEvidence = process.argv
   .find((argument) => argument.startsWith('--clock-evidence='))
@@ -95,14 +104,18 @@ if (requestedStages)
     'Only known legal saved stages may be selected',
   );
 const output = resolve(
-  'artifacts/maintenance/v1.0.1/modern-art-polish-20261004/verification',
+  process.env.TABLEMAX_TEST_EVIDENCE_ROOT ??
+    'artifacts/maintenance/v1.0.1/modern-art-polish-20261004/verification',
   name,
 );
 await mkdir(output, { recursive: true });
-await mkdir('tmp', { recursive: true });
-const work = await mkdtemp(resolve('tmp/modern-art-polish-'));
+const workRoot = resolve(process.env.TABLEMAX_TEST_TMP_ROOT ?? 'tmp');
+await mkdir(workRoot, { recursive: true });
+const work = await mkdtemp(join(workRoot, 'modern-art-polish-'));
 const started = performance.now();
-let executablePath = desktopExecutable;
+let executablePath = requestedExecutable
+  ? resolve(requestedExecutable)
+  : desktopExecutable;
 let archiveSha256;
 if (portable) {
   const { version } = JSON.parse(await readFile('package.json', 'utf8'));
@@ -165,11 +178,13 @@ const evidence = {
   externalRequests: [],
 };
 let desktop;
+let desktopBinding;
 let origin;
 let host;
 let hostToken;
 let hostSocket;
 let phone;
+let phonePage;
 let publicPage;
 let phoneToken;
 const sockets = [];
@@ -250,7 +265,8 @@ async function settle(page) {
   await page.waitForTimeout(80);
 }
 async function resize(page, width, height, mobile = false) {
-  const window = await desktop.browserWindow(page);
+  const outer = page === phone ? phonePage : page;
+  const window = await desktop.browserWindow(outer);
   const density = mobile
     ? 1
     : await window.evaluate(
@@ -265,10 +281,10 @@ async function resize(page, width, height, mobile = false) {
     },
   );
   if (mobile) {
-    let cdp = cdpSessions.get(page);
+    let cdp = cdpSessions.get(outer);
     if (!cdp) {
-      cdp = await page.context().newCDPSession(page);
-      cdpSessions.set(page, cdp);
+      cdp = await outer.context().newCDPSession(outer);
+      cdpSessions.set(outer, cdp);
     }
     await cdp.send('Emulation.setDeviceMetricsOverride', {
       width,
@@ -281,7 +297,7 @@ async function resize(page, width, height, mobile = false) {
       maxTouchPoints: 5,
     });
     await page.waitForTimeout(150);
-    const actual = await page.evaluate(() => ({
+    const actual = await outer.evaluate(() => ({
       width: innerWidth,
       height: innerHeight,
       visualWidth: visualViewport.width,
@@ -344,7 +360,8 @@ async function scale(page, percent) {
 }
 async function capture(page, label) {
   await settle(page);
-  const window = await desktop.browserWindow(page);
+  const outer = page === phone ? phonePage : page;
+  const window = await desktop.browserWindow(outer);
   assert.equal(await window.evaluate((window) => window.isVisible()), false);
   const screenshot = await captureMatrixScreenshot(
     join(output, label + '.png'),
@@ -356,7 +373,7 @@ async function capture(page, label) {
         'base64',
       ),
     await browserScreenshotMetrics(
-      page,
+      outer,
       await window.evaluate((w) => w.webContents.getZoomFactor()),
     ),
     { state: label },
@@ -668,17 +685,18 @@ async function openPhone(
     },
     { origin, partition: 'persist:ma-polish-' + randomUUID() },
   );
-  const page = await next;
-  observe(page);
-  await page.waitForURL('**/player');
-  await page.evaluate(
+  phonePage = await next;
+  observe(phonePage);
+  await phonePage.waitForURL('**/player');
+  await phonePage.evaluate(
     (token) => localStorage.setItem('tablemax-player', token),
     token,
   );
-  await page.goto(origin + '/player/game');
-  await resize(page, ...dimensions, true);
-  await page.locator(selector).waitFor();
-  return page;
+  await phonePage.goto(origin + '/player/game');
+  phone = await playerFrame(phonePage);
+  await resize(phone, ...dimensions, true);
+  await phone.locator(selector).waitFor();
+  return phone;
 }
 async function stop() {
   for (const socket of sockets.splice(0)) socket.disconnect();
@@ -687,15 +705,19 @@ async function stop() {
   if (desktop) await desktop.close();
   desktop = null;
   phone = null;
+  phonePage = null;
   publicPage = null;
 }
 async function startFixture(fixture, entry) {
-  const env = {
-    ...process.env,
-    TABLEMAX_DATA_DIR: entry.dataDir,
-    TABLEMAX_PORT: '0',
-    TABLEMAX_HOST: '127.0.0.1',
-  };
+  const env =
+    desktopBinding && !fixture.publicOnly
+      ? desktopFixtureEnvironment(desktopBinding, entry.dataDir)
+      : {
+          ...process.env,
+          TABLEMAX_DATA_DIR: entry.dataDir,
+          TABLEMAX_PORT: '0',
+          TABLEMAX_HOST: '127.0.0.1',
+        };
   delete env.TABLEMAX_WEB_DEV_URL;
   delete env.NODE_PATH;
   desktop = await launchDesktop({
@@ -960,7 +982,8 @@ async function clockChecks() {
       running: element.dataset.clockRunning,
     }));
   const before = await read(phone);
-  await phone.reload();
+  await phonePage.reload();
+  phone = await playerFrame(phonePage);
   await phone.locator('.ma-wallet').waitFor();
   const after = await read(phone);
   assert.equal(after.id, before.id);
@@ -1031,7 +1054,7 @@ async function historyChecks(page, label, mobile) {
   );
   await trigger.click();
   await dialog.waitFor();
-  await page.keyboard.press('Escape');
+  await (page === phone ? phonePage : page).keyboard.press('Escape');
   await dialog.waitFor({ state: 'detached' });
   assert.equal(
     await trigger.evaluate((element) => document.activeElement === element),
@@ -1047,7 +1070,11 @@ async function historyChecks(page, label, mobile) {
 }
 
 async function pokemonCompatibility(preparePokemon) {
-  const entry = await preparePokemon(work, pokemonResult);
+  const entry = await preparePokemon(
+    work,
+    pokemonResult,
+    desktopBinding?.games['pokemon-encounters'],
+  );
   evidence.checks.push({
     check: 'Pokemon legal result fixture preparation',
     resultSteps: entry.resultSteps,
@@ -1059,12 +1086,14 @@ async function pokemonCompatibility(preparePokemon) {
       ? [{ id: 'round-result', dataDir: entry.resultDataDir }]
       : []),
   ]) {
-    const env = {
-      ...process.env,
-      TABLEMAX_DATA_DIR: scene.dataDir,
-      TABLEMAX_PORT: '0',
-      TABLEMAX_HOST: '127.0.0.1',
-    };
+    const env = desktopBinding
+      ? desktopFixtureEnvironment(desktopBinding, scene.dataDir)
+      : {
+          ...process.env,
+          TABLEMAX_DATA_DIR: scene.dataDir,
+          TABLEMAX_PORT: '0',
+          TABLEMAX_HOST: '127.0.0.1',
+        };
     delete env.TABLEMAX_WEB_DEV_URL;
     delete env.NODE_PATH;
     desktop = await launchDesktop({
@@ -1100,7 +1129,9 @@ async function pokemonCompatibility(preparePokemon) {
     );
     const view = await current(credential);
     assert.equal(view.gameView.phase, scene.id);
-    if (scene.id === 'draw') assert.ok(view.decisionClock?.running);
+    assert.equal(view.decisionClock, null);
+    if (scene.id === 'draw')
+      assert.ok(view.decisionId && view.actions.length > 0);
     await resize(host, 1280, 720);
     for (const [page, label, selector] of [
       [
@@ -1186,7 +1217,7 @@ async function pokemonCompatibility(preparePokemon) {
         };
       }, selector);
       evidence.checks.push({
-        check: 'Pokemon shared compact countdown real draw compatibility',
+        check: 'Pokemon current six-card layout and hidden reminders',
         label,
         metrics,
       });
@@ -1209,7 +1240,7 @@ async function pokemonCompatibility(preparePokemon) {
         metrics.images.some((image) => !image.decoded || image.height < 20) ||
         metrics.avatars.length !== (page === host ? 6 : 1) ||
         metrics.avatars.some((image) => !image.decoded || image.height < 20) ||
-        (scene.id === 'draw' && !metrics.countdown) ||
+        metrics.countdown !== null ||
         (scene.id === 'round-result' &&
           (metrics.scoreButtons.length !== (page === host ? 6 : 1) ||
             metrics.scoreButtons.some(
@@ -1222,7 +1253,8 @@ async function pokemonCompatibility(preparePokemon) {
       )
         evidence.failures.push({
           label,
-          check: 'Pokemon compact countdown clips six-card screen or overflows',
+          check:
+            'Pokemon six-card layout clips, overflows or exposes a hidden reminder',
           data: metrics,
         });
       if (page === host) {
@@ -1267,6 +1299,26 @@ try {
     prepareNaturalEnded,
     clonePreparedEnded,
   } = require(join(work, 'prepare.cjs'));
+  if (!portable && (!onlyNaturalEnded || poke)) {
+    desktopBinding = await inspectDesktopFixtureBuild(executablePath, work, [
+      ...(!onlyPokemon && !onlyNaturalEnded ? [{ id: 'modern-art' }] : []),
+      ...(poke ? [{ id: 'pokemon-encounters', variantId: 'original' }] : []),
+    ]);
+    evidence.desktopFixtureBinding = {
+      dataIdentity: desktopBinding.dataIdentity,
+      games: Object.fromEntries(
+        Object.entries(desktopBinding.games).map(([id, game]) => [
+          id,
+          {
+            manifest: game.manifest,
+            releaseRef: game.releaseRef,
+            variantId: game.variantId,
+          },
+        ]),
+      ),
+      probe: desktopBinding.root,
+    };
+  }
   if (skipClock) {
     const previous = resolve(
       'artifacts/maintenance/v1.0.1/modern-art-polish-20261004/verification',
@@ -1312,13 +1364,23 @@ try {
           work,
           count,
           !requestedStages || requestedStages.includes('ended'),
+          undefined,
+          desktopBinding?.games['modern-art'],
+          20,
         ),
       );
     if (
       !highRisk &&
       (!requestedStages || requestedStages.includes('three-digit'))
     )
-      prepared.push(await prepareThreeDigit(work, count));
+      prepared.push(
+        await prepareThreeDigit(
+          work,
+          count,
+          desktopBinding?.games['modern-art'],
+          20,
+        ),
+      );
     for (const fixture of prepared) {
       fixtures.push(fixture);
       evidence.fixtures.push({
@@ -1346,6 +1408,7 @@ try {
     const prepared = await clonePreparedEnded(
       work,
       JSON.parse(await readFile(privateFile, 'utf8')),
+      desktopBinding?.games['modern-art'],
     );
     for (const fixture of prepared.filter(
       (entry) => !highRisk || entry.count === 5,

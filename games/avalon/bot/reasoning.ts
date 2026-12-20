@@ -32,12 +32,6 @@ export function hypotheses(
     )
       continue;
     if (
-      view.variant !== 'configured' &&
-      self.role === 'merlin' &&
-      evil.some((seat) => !known.has(seat))
-    )
-      continue;
-    if (
       self.role === 'percival' &&
       self.knowledge.merlinCandidates.filter((seat) => evil.includes(seat))
         .length !== 1
@@ -138,8 +132,6 @@ export function chooseAction(
     throw new Error('阿瓦隆策略没有本人合法选择。');
   if (signal?.aborted) throw new Error('阿瓦隆策略已取消。');
   const mischief = difficulty === 'mischief';
-  if (mischief && view.variant !== 'configured')
-    throw new Error('历史阿瓦隆玩法不支持此人机风格。');
   difficulty = mischief ? 'juewu' : difficulty;
   const self = view.self;
   const threshold = view.questFailThresholds[view.questNumber - 1]!;
@@ -210,24 +202,7 @@ export function chooseAction(
           (seat) =>
             seat === self.seatId || self.knowledge.evilSeats.includes(seat),
         ).length;
-        if (view.variant === 'configured')
-          return (1 - clean(team)) * 100 + (ownEvil === threshold ? 2 : 0);
-        return ownEvil === threshold
-          ? 100 +
-              cleanProbability(
-                team.filter(
-                  (seat) =>
-                    seat !== self.seatId &&
-                    !self.knowledge.evilSeats.includes(seat),
-                ),
-                beliefs,
-              ) *
-                2
-          : ownEvil > threshold
-            ? difficulty === 'default'
-              ? 99
-              : 65
-            : 0;
+        return (1 - clean(team)) * 100 + (ownEvil === threshold ? 2 : 0);
       }
       const success = clean(team);
       if (difficulty === 'default')
@@ -271,13 +246,7 @@ export function chooseAction(
   );
   if (votes.length) {
     const success = clean(view.team);
-    const evilOnTeam =
-      view.variant === 'configured'
-        ? 1 - success >= 0.5
-        : view.team.filter(
-            (seat) =>
-              seat === self.seatId || self.knowledge.evilSeats.includes(seat),
-          ).length >= threshold;
+    const evilOnTeam = 1 - success >= 0.5;
     const approve =
       self.alignment === 'evil'
         ? evilOnTeam

@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components -- The rulebook is composed by the game screen. */
 import type { ReactNode } from 'react';
 import { Card, type CardFace } from './Card';
-import { legacyUnoSetup, type UnoSetup } from '../config';
+import { unoSetupDefaults, type UnoSetup } from '../config';
 
 function Diagram({
   caption,
@@ -27,7 +27,7 @@ const effect = (
   color: CardFace['color'] = null,
 ): CardFace => ({ color, kind, value: null });
 
-export function unoRulebook(setup: Readonly<UnoSetup> = legacyUnoSetup) {
+export function unoRulebook(setup: Readonly<UnoSetup> = unoSetupDefaults) {
   return {
     className: 'uno-rules',
     summary: (

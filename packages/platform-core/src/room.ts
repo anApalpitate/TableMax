@@ -171,7 +171,7 @@ export class RoomCoordinator {
       );
       this.data = structuredClone(repairSave);
       this.data.paused = true;
-      this.missingRelease = repairSave.releaseRef ?? 'legacy';
+      this.missingRelease = repairSave.releaseRef ?? 'unbound';
       return;
     }
     const saved = loadedSave === undefined ? repository.load() : loadedSave;
@@ -196,19 +196,7 @@ export class RoomCoordinator {
         'damaged-avatar-image',
       );
     }
-    let persist =
-      saved !== null &&
-      (this.data.seats.some(
-        (_, index) => (saved as Save).seats[index]!.avatarId === undefined,
-      ) ||
-        (saved as Save).countdownSeconds === undefined ||
-        (saved as Save).decisionClocks === undefined ||
-        ((saved as Save).variantId === undefined &&
-          this.game?.variantId !== undefined) ||
-        ((saved as Save).releaseRef === undefined &&
-          this.game?.releaseRef !== undefined));
-    // SQLite journal revisions are unique; migrate an old lobby exactly once.
-    if (persist && this.data.status !== 'playing') this.data.revision++;
+    let persist = false;
     if (initialPlayMode !== undefined) {
       requireThat(
         initialPlayMode === 'play' || initialPlayMode === 'test',
@@ -293,7 +281,6 @@ export class RoomCoordinator {
           'missing-game-release',
           'uninstalled-game',
           'unknown-game',
-          'ambiguous-legacy-release',
           'incompatible-save',
           'incompatible-game',
           'incompatible-game-module',
@@ -429,7 +416,7 @@ export class RoomCoordinator {
     fresh.joinOpen =
       this.data.status === 'lobby'
         ? this.data.joinOpen
-        : (this.data.joinOpenBeforeStart ?? true);
+        : this.data.joinOpenBeforeStart!;
     const sameRelease =
       !!game &&
       game.rules.manifest.id === this.data.manifest?.id &&
@@ -441,7 +428,7 @@ export class RoomCoordinator {
         : this.data.nextGameSetup;
     if (sameRelease && game?.rules.setup && setup !== undefined)
       fresh.gameSetup = game.rules.setup.validate(structuredClone(setup));
-    fresh.playMode = this.data.playMode ?? 'play';
+    fresh.playMode = this.data.playMode!;
     fresh.countdownSeconds =
       (sameRelease ? this.data.nextCountdownSeconds : undefined) ??
       this.data.countdownSeconds ??
@@ -450,9 +437,9 @@ export class RoomCoordinator {
       ...seat,
       ready: seat.controller === 'bot',
     }));
-    fresh.ownerSeatId = this.data.ownerSeatId ?? null;
-    fresh.sessionReceipts = this.data.sessionReceipts ?? {};
-    fresh.transferRequests = this.data.transferRequests ?? {};
+    fresh.ownerSeatId = this.data.ownerSeatId!;
+    fresh.sessionReceipts = this.data.sessionReceipts!;
+    fresh.transferRequests = this.data.transferRequests!;
     return fresh;
   }
   identity(credential?: string): Identity {
@@ -800,7 +787,7 @@ export class RoomCoordinator {
       } else if (
         before.status === 'playing' &&
         (before.instanceId !== this.data.instanceId ||
-          ['管理员结束', '房主结束'].includes(this.data.endReason ?? ''))
+          this.data.endReason === '管理员结束')
       ) {
         event = {
           ...position,
@@ -1374,7 +1361,6 @@ export class RoomCoordinator {
         );
         if (next.status === 'ended') next = this.lobbyWithSeats();
         next.seats = next.seats.filter((s) => s.id !== c.seatId);
-        if (next.hostSeat === c.seatId) next.hostSeat = null;
         if (next.ownerSeatId === c.seatId) next.ownerSeatId = null;
         break;
       case 'order':
@@ -1599,9 +1585,7 @@ export class RoomCoordinator {
         if (c.type === 'lifecycle') {
           control();
           requireThat(
-            next.snapshot &&
-              !next.paused &&
-              !['房主结束', '管理员结束'].includes(next.endReason ?? ''),
+            next.snapshot && !next.paused && next.endReason !== '管理员结束',
             'not-actionable',
           );
         } else

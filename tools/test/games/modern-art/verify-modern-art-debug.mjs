@@ -20,6 +20,11 @@ import {
   desktopExecutable,
   launchDesktop,
 } from '../../support/desktop-test.mjs';
+import {
+  desktopFixtureEnvironment,
+  inspectDesktopFixtureBuild,
+} from '../../support/desktop-fixture-binding.mjs';
+import { playerFrame } from '../../support/player-test.mjs';
 
 const require = createRequire(import.meta.url);
 const { io } = createRequire(resolve('apps/web/package.json'))(
@@ -27,6 +32,10 @@ const { io } = createRequire(resolve('apps/web/package.json'))(
 );
 const captureRules = process.argv.includes('--capture-rules');
 const portable = process.argv.includes('--portable');
+const requestedExecutable = process.argv
+  .find((arg) => arg.startsWith('--executable='))
+  ?.slice(13);
+assert.ok(!requestedExecutable || !portable);
 const seats = Number(
   process.argv.find((a) => a.startsWith('--seats='))?.slice(8) ?? 5,
 );
@@ -36,13 +45,15 @@ const name =
   (portable ? 'portable' : 'source');
 assert.match(name, /^[a-z0-9-]{1,48}$/);
 const output = resolve(
-  'artifacts/maintenance/v1.0.2/modern-art-debug-20261004',
+  process.env.TABLEMAX_TEST_EVIDENCE_ROOT ??
+    'artifacts/maintenance/v1.0.2/modern-art-debug-20261004',
   ...(portable ? ['delivery'] : []),
   name,
 );
 await mkdir(output, { recursive: true });
-await mkdir('tmp', { recursive: true });
-const work = await mkdtemp(resolve('tmp/modern-art-polish-'));
+const workRoot = resolve(process.env.TABLEMAX_TEST_TMP_ROOT ?? 'tmp');
+await mkdir(workRoot, { recursive: true });
+const work = await mkdtemp(join(workRoot, 'modern-art-polish-'));
 const evidence = {
   startedAt: new Date().toISOString(),
   work,
@@ -61,7 +72,9 @@ evidence.verifierSha256 = createHash('sha256')
   .digest('hex');
 await writeFile(join(output, 'verifier-start-source.mjs'), verifierSource);
 const { version } = JSON.parse(await readFile('package.json', 'utf8'));
-let executablePath = desktopExecutable;
+let executablePath = requestedExecutable
+  ? resolve(requestedExecutable)
+  : desktopExecutable;
 if (portable) {
   const archive = resolve(`artifacts/releases/TableMax-${version}-win-x64.zip`);
   const extracted = join(work, 'portable');
@@ -105,8 +118,25 @@ await build({
   logLevel: 'silent',
 });
 const { prepare } = require(compiled);
-const fixture = await prepare(work, seats);
-let desktop, origin, host, phone, hostToken;
+const desktopBinding = portable
+  ? undefined
+  : await inspectDesktopFixtureBuild(executablePath, work, [
+      { id: 'modern-art' },
+    ]);
+evidence.desktopFixtureBinding = desktopBinding && {
+  dataIdentity: desktopBinding.dataIdentity,
+  game: desktopBinding.games['modern-art'].manifest,
+  releaseRef: desktopBinding.games['modern-art'].releaseRef,
+  probe: desktopBinding.root,
+};
+const fixture = await prepare(
+  work,
+  seats,
+  false,
+  undefined,
+  desktopBinding?.games['modern-art'],
+);
+let desktop, origin, host, phone, phonePage, hostToken;
 const sockets = [];
 async function view(token = '') {
   const result = await (
@@ -148,7 +178,8 @@ async function send(token, command) {
   return reply;
 }
 async function resize(page, width, height, mobile = false, zoom = 1) {
-  const win = await desktop.browserWindow(page);
+  const outer = page === phone ? phonePage : page;
+  const win = await desktop.browserWindow(outer);
   await win.evaluate(
     (w, args) => {
       w.setContentSize(args.width, args.height);
@@ -156,7 +187,7 @@ async function resize(page, width, height, mobile = false, zoom = 1) {
     },
     { width, height, zoom },
   );
-  const cdp = await page.context().newCDPSession(page);
+  const cdp = await outer.context().newCDPSession(outer);
   await cdp.send('Emulation.setDeviceMetricsOverride', {
     width: Math.round(width / zoom),
     height: Math.round(height / zoom),
@@ -176,7 +207,7 @@ async function shot(page, label, selector) {
   if (selector)
     await captureBrowserScreenshot(page.locator(selector), { path });
   else {
-    const win = await desktop.browserWindow(page);
+    const win = await desktop.browserWindow(page === phone ? phonePage : page);
     const bytes = await win.evaluate(async (w) =>
       (await w.webContents.capturePage()).toPNG().toString('base64'),
     );
@@ -196,12 +227,14 @@ async function captureAsset(page, selector, assetName) {
 async function startCase(id) {
   const entry = fixture.cases.find((c) => c.id === id);
   assert.ok(entry, id);
-  const env = {
-    ...process.env,
-    TABLEMAX_DATA_DIR: entry.dataDir,
-    TABLEMAX_HOST: '127.0.0.1',
-    TABLEMAX_PORT: '0',
-  };
+  const env = desktopBinding
+    ? desktopFixtureEnvironment(desktopBinding, entry.dataDir)
+    : {
+        ...process.env,
+        TABLEMAX_DATA_DIR: entry.dataDir,
+        TABLEMAX_HOST: '127.0.0.1',
+        TABLEMAX_PORT: '0',
+      };
   delete env.TABLEMAX_WEB_DEV_URL;
   delete env.NODE_PATH;
   if (portable)
@@ -216,8 +249,11 @@ async function startCase(id) {
   origin = new URL(host.url()).origin;
   assert.equal(new URL(origin).hostname, '127.0.0.1');
   const runtime = await desktop.request('runtime');
-  assert.equal(runtime.packaged, portable);
-  assert.equal(runtime.appVersion, version);
+  assert.equal(runtime.packaged, desktopBinding?.runtime.packaged ?? portable);
+  assert.equal(
+    runtime.appVersion,
+    desktopBinding?.runtime.appVersion ?? version,
+  );
   assert.equal(runtime.versions.node, '22.14.0');
   const windows = await desktop.request('windows');
   assert.ok(windows.every((w) => !w.visible && w.rendered));
@@ -272,15 +308,16 @@ async function startCase(id) {
     },
     { id: randomUUID(), url: origin + '/player' },
   );
-  phone = await next;
-  await phone.waitForURL('**/player');
-  await phone.evaluate(
+  phonePage = await next;
+  await phonePage.waitForURL('**/player');
+  await phonePage.evaluate(
     (token) => localStorage.setItem('tablemax-player', token),
     token,
   );
-  await phone.goto(origin + '/player/game');
+  await phonePage.goto(origin + '/player/game');
+  phone = await playerFrame(phonePage);
   await phone.locator('.ma-player').waitFor();
-  for (const page of [host, phone])
+  for (const page of [host, phonePage])
     page.on('pageerror', (error) => evidence.pageErrors.push(error.message));
   await send(hostToken, { type: 'resume' });
   await resize(phone, 390, 844, true);
@@ -424,7 +461,7 @@ try {
   }
   await dialog.getByText('四轮结束，现金最多获胜').scrollIntoViewIfNeeded();
   await shot(phone, 'rules-phone');
-  await phone.keyboard.press('Escape');
+  await phonePage.keyboard.press('Escape');
   await dialog.waitFor({ state: 'hidden' });
   assert.equal(
     await phone

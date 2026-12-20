@@ -46,15 +46,15 @@ async function bots(strategy = bot) {
 }
 afterEach(() => vi.useRealTimers());
 
-it('defaults legacy saves to play without writing or mutating the loaded legacy value', async () => {
+it('rejects missing play mode without writing and accepts an explicit current startup mode', async () => {
   const repository = new Repository();
   const room = new RoomCoordinator(rules, bot, repository);
   await room.join('手机玩家');
   delete repository.value!.playMode;
   const writes = repository.writes;
-  const restored = new RoomCoordinator(rules, bot, repository);
-  expect(restored.playMode).toBe('play');
-  expect(restored.view().playMode).toBe('play');
+  expect(() => new RoomCoordinator(rules, bot, repository)).toThrow(
+    'damaged-save',
+  );
   expect(repository.writes).toBe(writes);
   expect(repository.value!.playMode).toBeUndefined();
   repository.value!.playMode = 'test';

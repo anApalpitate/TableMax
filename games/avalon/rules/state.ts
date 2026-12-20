@@ -63,25 +63,6 @@ export function discussionOrder(s: Pick<State, 'seats' | 'leader'>): string[] {
     (_, i) => s.seats[(start - i - 1 + s.seats.length) % s.seats.length]!,
   );
 }
-export function roleDeck(count: number, variant: Variant): Role[] {
-  if (variant === 'configured') return configuredRoles(count);
-  const evil = evilCount(count);
-  return variant === 'court'
-    ? [
-        'merlin',
-        'percival',
-        'assassin',
-        'morgana',
-        ...Array<Role>(evil - 2).fill('minion'),
-        ...Array<Role>(count - evil - 2).fill('servant'),
-      ]
-    : [
-        'merlin',
-        'assassin',
-        ...Array<Role>(evil - 1).fill('minion'),
-        ...Array<Role>(count - evil - 1).fill('servant'),
-      ];
-}
 const stateKeys = [
   'variant',
   'phase',
@@ -114,12 +95,6 @@ export function validateState(
   const fail = (): never => {
     throw new Error('阿瓦隆存档不变量无效。');
   };
-  if (
-    object(input) &&
-    !Object.hasOwn(input, 'discussion') &&
-    !Object.hasOwn(input, 'discussionActions')
-  )
-    input = { ...input, discussion: null, discussionActions: 0 };
   if (!object(input) || !exact(input, stateKeys)) fail();
   const s = input as unknown as State;
   if (
@@ -132,7 +107,7 @@ export function validateState(
         typeof seat === 'string' && seat.length > 0 && seat.length <= 128,
     ) ||
     JSON.stringify(s.seats) !== JSON.stringify(seats) ||
-    !['configured', 'classic', 'court'].includes(s.variant) ||
+    s.variant !== 'configured' ||
     (expectedVariant !== undefined && s.variant !== expectedVariant) ||
     ![
       'reveal',
@@ -162,10 +137,10 @@ export function validateState(
         allowedSeats.includes(seat) && allowedValues.includes(card),
     );
   if (
-    !record(s.roles, s.seats, roleDeck(s.seats.length, s.variant)) ||
+    !record(s.roles, s.seats, configuredRoles(s.seats.length)) ||
     Object.keys(s.roles).length !== s.seats.length ||
     JSON.stringify(Object.values(s.roles).sort()) !==
-      JSON.stringify(roleDeck(s.seats.length, s.variant).sort()) ||
+      JSON.stringify(configuredRoles(s.seats.length).sort()) ||
     !validSeats(s.acknowledged) ||
     !validSeats(s.team) ||
     !record(s.votes, s.seats, ['approve', 'reject']) ||
@@ -338,9 +313,7 @@ export function validateState(
       if (
         !s.assassinationTarget ||
         !s.seats.includes(s.assassinationTarget) ||
-        (s.variant === 'configured'
-          ? !assassinationTargets(s).includes(s.assassinationTarget)
-          : alignment(s.roles[s.assassinationTarget]!) !== 'good')
+        !assassinationTargets(s).includes(s.assassinationTarget)
       )
         fail();
       const hit = s.roles[s.assassinationTarget!] === 'merlin';

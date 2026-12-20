@@ -241,7 +241,7 @@ export class PositionEvaluator {
         own * 0.1 + (ownMatch ? -180 : rivalMatch ? 180 : losing ? 90 : -90)
       );
     }
-    const summaries = this.memory.version === 2 ? this.memory.summaries : [];
+    const summaries = this.memory.summaries;
     const endingSpeed = summaries.length
       ? summaries.reduce(
           (sum, s, i) =>
@@ -534,10 +534,7 @@ export class PositionEvaluator {
               : null,
         );
         const baseline = this.beliefScore(visible);
-        const history =
-          this.memory.version === 2
-            ? this.memory.history.filter((h) => h.actor === seat)
-            : [];
+        const history = this.memory.history.filter((h) => h.actor === seat);
         const discardHabit = history.length
           ? history.filter((h) => h.verb === 'discard').length / history.length
           : 0;

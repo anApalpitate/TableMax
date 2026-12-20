@@ -22,6 +22,7 @@ const validScopes = ['box', 'shared', 'tooling', ...gameScopes];
 
 // Classify what a test actually exercises, rather than its containing app.
 const unitScopes = {
+  'apps/server/src/data-compatibility.test.ts': ['shared'],
   'packages/platform-core/src/automatic-timing.test.ts': ['shared'],
   'apps/server/src/game-packages/development.test.ts': [
     'shared',
@@ -198,6 +199,20 @@ const verificationScopes = {
   'tools/release/installation-publication.test.mjs': ['tooling'],
   'tools/release/installation-verifier.test.mjs': ['tooling'],
   'tools/release/installation-catalog-retention.test.mjs': ['tooling'],
+  'tools/release/catalog-history.test.mjs': ['tooling', 'shared'],
+  'tools/author/author.test.mjs': ['tooling', 'shared'],
+  'tools/test/platform/prepare-baseline-runtime.mjs': [
+    'shared',
+    'box',
+    'tooling',
+    ...gameScopes,
+  ],
+  'tools/test/platform/verify-save-storage-games.mjs': [
+    'shared',
+    'box',
+    'tooling',
+    ...gameScopes,
+  ],
   'tools/release/prepare-internal-games.test.mjs': ['tooling'],
   'tools/release/installation-verifier.mjs': ['box', 'shared', 'tooling'],
   'tools/test/installation/native-confirm-harness.cs': ['shared', 'tooling'],
@@ -546,6 +561,17 @@ const verificationScopes = {
     ...gameScopes,
   ],
   'tools/test/platform/verify-orb-layout.mjs': ['shared', ...gameScopes],
+  'tools/test/games/modern-art/verify-modern-art-debug.mjs': [
+    'box',
+    'shared',
+    'game:modern-art',
+  ],
+  'tools/test/platform/verify-modern-art-polish.mjs': [
+    'box',
+    'shared',
+    'game:modern-art',
+    'game:pokemon-encounters',
+  ],
   'tools/test/platform/verify-viewport-regressions.mjs': ['tooling'],
   'tools/test/platform/verify-modern-art.mjs': [
     'game:modern-art',

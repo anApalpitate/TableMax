@@ -6,6 +6,10 @@ import {
 } from './module-loader';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import {
+  compatibleModule,
+  releaseCompatible,
+} from '../../../packages/game-sdk/src/compatibility.mjs';
 import type { PackageStore } from './game-packages/store';
 import type { GameRules, BotStrategy } from '@tablemax/game-sdk';
 import type { Save } from '@tablemax/platform-core';
@@ -27,18 +31,8 @@ export function createGameRegistry(
   const seed = store ? availableModules() : installedModules();
   const policies = retiredVariantPolicies(seed);
   const current = currentCatalogModules(seed, policies);
-  const currentIds = new Set(current.map((item) => item.id));
-  const historical = store
-    ? store
-        .installedReleases()
-        .filter((release) => !currentIds.has(release.gameId))
-        .map((release) => release.module)
-    : [];
-  const entries = new Map(
-    [...historical, ...current].map((item) => [item.id, item]),
-  );
   return new GameRegistry(
-    [...entries.values()]
+    current
       .filter((item) => includeTemplate || !item.internal)
       .map((item) => {
         const defaultVariantId = item.defaultVariantId;
@@ -47,15 +41,26 @@ export function createGameRegistry(
           releaseRef?: string,
           saved?: Save,
         ) => {
-          const ref =
-            releaseRef ?? store?.current(item.id, variantId)?.releaseId;
+          if (
+            saved &&
+            store &&
+            (!saved.releaseRef ||
+              (releaseRef && releaseRef !== saved.releaseRef))
+          )
+            throw new Error('missing-game-release');
+          const ref = saved
+            ? saved.releaseRef
+            : (releaseRef ?? store?.current(item.id, variantId)?.releaseId);
           const installed = ref ? store?.resolveModule(ref) : undefined;
           if (store && !installed) throw new Error('missing-game-release');
           if (
-            !saved &&
-            store &&
-            ref !== store.current(item.id, variantId)?.releaseId
+            installed &&
+            (!releaseCompatible(installed.release) ||
+              installed.release.gameId !== item.id ||
+              installed.release.variantId !== variantId)
           )
+            throw new Error('incompatible-game-variant');
+          if (store && ref !== store.current(item.id, variantId)?.releaseId)
             throw new Error('incompatible-game-release');
           const descriptor = installed?.release.module ?? item;
           if (!isRuntimeModule(descriptor))
@@ -77,23 +82,6 @@ export function createGameRegistry(
             rulesByVariant?: Record<string, GameRules>;
             botsByVariant?: Record<string, BotStrategy>;
           };
-          if (saved && variantId === undefined) {
-            variantId =
-              installed?.release.variantId ??
-              Object.entries(exports.rulesByVariant ?? {}).find(
-                ([, rules]) =>
-                  rules.manifest.rulesVersion ===
-                    saved.manifest?.rulesVersion &&
-                  rules.manifest.gameVersion === saved.manifest?.gameVersion &&
-                  rules.manifest.stateVersion === saved.manifest?.stateVersion,
-              )?.[0];
-          }
-          if (
-            installed &&
-            (installed.release.gameId !== item.id ||
-              installed.release.variantId !== variantId)
-          )
-            throw new Error('incompatible-game-variant');
           const selected =
             variantId === undefined
               ? module
@@ -109,38 +97,27 @@ export function createGameRegistry(
               : descriptor.variants?.find((v) => v.id === variantId)
                   ?.compatibility;
           const actual = selected.rules.manifest;
-          // Source-only legacy exports are checked against the saved exact fingerprint.
           if (
-            !expected &&
-            !(
-              saved &&
-              !installed &&
-              policies.get(item.id)?.has(variantId!) &&
-              saved.manifest?.rulesVersion === actual.rulesVersion &&
-              saved.manifest?.gameVersion === actual.gameVersion &&
-              saved.manifest?.stateVersion === actual.stateVersion
-            )
+            !expected ||
+            !compatibleModule(expected) ||
+            !compatibleModule(descriptor.compatibility)
           )
+            throw new Error('incompatible-game-variant');
+          if (saved && item.variants?.length && variantId === undefined)
             throw new Error('incompatible-game-variant');
           if (
             actual.id !== item.id ||
             actual.players.min !== descriptor.catalog.min ||
             actual.players.max !== descriptor.catalog.max ||
-            (expected &&
-              (actual.rulesVersion !== expected.rulesVersion ||
-                actual.stateVersion !== expected.stateVersion ||
-                actual.sdkVersion !== expected.sdk ||
-                actual.gameVersion !== expected.gameVersion ||
-                selected.bot.version !== expected.strategyVersion)) ||
+            actual.rulesVersion !== expected.rulesVersion ||
+            actual.stateVersion !== expected.stateVersion ||
+            actual.sdkVersion !== expected.sdk ||
+            actual.gameVersion !== expected.gameVersion ||
+            selected.bot.version !== expected.strategyVersion ||
             selected.bot.rulesVersion !== actual.rulesVersion
           )
             throw new Error('incompatible-game-module');
           return {
-            ...(saved &&
-            store &&
-            store.current(item.id, variantId)?.releaseId !== ref
-              ? { restoreOnly: true }
-              : {}),
             rules: selected.rules,
             bot: selected.bot,
             ...(variantId ? { variantId } : {}),
@@ -148,7 +125,6 @@ export function createGameRegistry(
           };
         };
         return {
-          ...(!currentIds.has(item.id) ? { restoreOnly: true } : {}),
           catalog: {
             ...item.catalog,
             ...(defaultVariantId === undefined

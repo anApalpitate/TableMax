@@ -5,9 +5,9 @@ import { rulesByVariant, decisions } from './index';
 import { alignment } from './state';
 import { apply, approve, fixture, quest, reveal } from './test-fixtures';
 describe('阿瓦隆秘密投影与保存反馈', () => {
-  it('public和陌生玩家零秘密；本人角色/知识精确，court派西维尔候选无真假标记', () => {
+  it('public和陌生玩家零秘密；本人角色/知识精确，派西维尔候选无真假标记', () => {
     for (const count of [5, 6, 7, 8, 9, 10])
-      for (const variant of ['classic', 'court'] as const) {
+      for (const variant of ['configured'] as const) {
         const s = fixture(variant, count);
         const publicView = project(s, { role: 'public' });
         expect(publicView.self).toBeNull();
@@ -26,15 +26,24 @@ describe('阿瓦隆秘密投影与保存反馈', () => {
           expect(self.role).toBe(s.roles[seat]);
           if (self.role === 'merlin')
             expect(self.knowledge.evilSeats).toEqual(
-              s.seats.filter((id) => alignment(s.roles[id]!) === 'evil'),
+              s.seats.filter(
+                (id) =>
+                  alignment(s.roles[id]!) === 'evil' &&
+                  s.roles[id] !== 'mordred',
+              ),
             );
           else if (self.role === 'percival') {
             expect(self.knowledge.merlinCandidates).toHaveLength(2);
             expect(self.knowledge.evilSeats).toEqual([]);
-          } else if (self.alignment === 'evil')
+          } else if (self.role === 'oberon')
+            expect(self.knowledge.evilSeats).toEqual([]);
+          else if (self.alignment === 'evil')
             expect(self.knowledge.evilSeats).toEqual(
               s.seats.filter(
-                (id) => id !== seat && alignment(s.roles[id]!) === 'evil',
+                (id) =>
+                  id !== seat &&
+                  alignment(s.roles[id]!) === 'evil' &&
+                  s.roles[id] !== 'oberon',
               ),
             );
           else
@@ -68,39 +77,41 @@ describe('阿瓦隆秘密投影与保存反馈', () => {
     const good = s.seats.find((seat) => alignment(s.roles[seat]!) === 'good')!;
     s = apply(s, { type: 'propose-team', team: [evil, good] }, s.leader);
     s = discuss(s);
-    const a = rulesByVariant.classic.apply(
+    const a = rulesByVariant.configured.apply(
       s,
       { type: 'vote-team', vote: 'approve' },
       evil,
       { seats: s.seats, random: { next: () => 0.5 } },
     );
-    const b = rulesByVariant.classic.apply(
+    const b = rulesByVariant.configured.apply(
       s,
       { type: 'vote-team', vote: 'reject' },
       evil,
       { seats: s.seats, random: { next: () => 0.5 } },
     );
-    expect(rulesByVariant.classic.project(a.state, { role: 'public' })).toEqual(
-      rulesByVariant.classic.project(b.state, { role: 'public' }),
-    );
+    expect(
+      rulesByVariant.configured.project(a.state, { role: 'public' }),
+    ).toEqual(rulesByVariant.configured.project(b.state, { role: 'public' }));
     expect(a.events).toEqual(b.events);
     expect(a.decision).toEqual(b.decision);
     s = approve(reveal(fixture()), [evil, good]);
-    const success = rulesByVariant.classic.apply(
+    const success = rulesByVariant.configured.apply(
       s,
       { type: 'quest-card', card: 'success' },
       evil,
       { seats: s.seats, random: { next: () => 0.5 } },
     );
-    const fail = rulesByVariant.classic.apply(
+    const fail = rulesByVariant.configured.apply(
       s,
       { type: 'quest-card', card: 'fail' },
       evil,
       { seats: s.seats, random: { next: () => 0.5 } },
     );
     expect(
-      rulesByVariant.classic.project(success.state, { role: 'public' }),
-    ).toEqual(rulesByVariant.classic.project(fail.state, { role: 'public' }));
+      rulesByVariant.configured.project(success.state, { role: 'public' }),
+    ).toEqual(
+      rulesByVariant.configured.project(fail.state, { role: 'public' }),
+    );
     expect(success.events).toEqual(fail.events);
     expect(success.decision).toEqual(fail.decision);
     expect(

@@ -2,32 +2,31 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, cp, writeFile, readFile, rm, mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { exportAuthorToolkit } from './export-toolkit.mjs';
 import { checkAuthorProject } from './contract.mjs';
 import { buildAuthorProject } from './build.mjs';
 import { verifyAuthorContract } from './harness.mjs';
 
-test('independent author builds and finishes a contract game without private workspace source', async () => {
-  const root = await mkdtemp(resolve('tmp/author-contract-'));
+test('protocol-8 author template builds and finishes a contract game without private workspace imports', async () => {
+  const root = await mkdtemp(
+    resolve(process.env.TABLEMAX_TASK_TMP ?? 'tmp', 'author-contract-'),
+  );
   try {
-    const toolkit = resolve(root, 'toolkit');
-    const exported = await exportAuthorToolkit(toolkit);
-    assert.ok(exported.files.length > 10);
-    const privateImport = /(?:from|import\s*)\s*['"][^'"]*apps\//;
-    for (const file of exported.files.filter((file) =>
-      /\.[cm]?[jt]sx?$/.test(file.path),
-    ))
-      assert.equal(
-        privateImport.test(await readFile(resolve(toolkit, file.path), 'utf8')),
-        false,
-        file.path,
-      );
     const project = resolve(root, 'project');
-    await cp(resolve(toolkit, 'template'), project, { recursive: true });
+    await cp(resolve('tools/author/template'), project, { recursive: true });
     const sourceManifestPath = resolve(project, 'game-module.json');
     const sourceManifest = JSON.parse(
       await readFile(sourceManifestPath, 'utf8'),
+    );
+    await writeFile(
+      sourceManifestPath,
+      JSON.stringify({
+        ...sourceManifest,
+        compatibility: { ...sourceManifest.compatibility, protocol: 7 },
+      }),
+    );
+    await assert.rejects(
+      checkAuthorProject(project),
+      /Incompatible author module/,
     );
     sourceManifest.guidance = true;
     sourceManifest.introduction = {
@@ -37,11 +36,8 @@ test('independent author builds and finishes a contract game without private wor
       goal: 'Finish',
     };
     await writeFile(sourceManifestPath, JSON.stringify(sourceManifest));
-    const independentBuild = await import(
-      pathToFileURL(resolve(toolkit, 'build.mjs')).href
-    );
-    const built = await independentBuild.buildAuthorProject(project);
-    assert.equal(built.manifest.compatibility.protocol, 7);
+    const built = await buildAuthorProject(project);
+    assert.equal(built.manifest.compatibility.protocol, 8);
     assert.equal('introduction' in built.manifest, false);
     assert.equal('guidance' in built.manifest, false);
     assert.equal(built.manifest.details, 'web/details.json');
@@ -62,7 +58,9 @@ test('independent author builds and finishes a contract game without private wor
   }
 });
 test('author contract rejects private, sibling and computed imports including type-only imports', async () => {
-  const root = await mkdtemp(resolve('tmp/author-boundary-'));
+  const root = await mkdtemp(
+    resolve(process.env.TABLEMAX_TASK_TMP ?? 'tmp', 'author-boundary-'),
+  );
   try {
     await cp(resolve('tools/author/template'), root, { recursive: true });
     const entry = resolve(root, 'games/author-example/web.tsx');
@@ -82,7 +80,9 @@ test('author contract rejects private, sibling and computed imports including ty
   }
 });
 test('media changes leave author code unchanged and remain separately hashed', async () => {
-  const root = await mkdtemp(resolve('tmp/author-media-'));
+  const root = await mkdtemp(
+    resolve(process.env.TABLEMAX_TASK_TMP ?? 'tmp', 'author-media-'),
+  );
   try {
     await cp(resolve('tools/author/template'), root, { recursive: true });
     const entry = resolve(root, 'games/author-example/web.tsx');

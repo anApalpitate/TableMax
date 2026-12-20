@@ -1,5 +1,5 @@
 import type { Viewer } from '@tablemax/game-sdk';
-import { rulesVersionFor } from '../config';
+import { CONFIGURED_RULES_VERSION } from '../config';
 import { type AvalonView, type Knowledge, type Role } from '../types';
 import {
   alignment,
@@ -50,7 +50,7 @@ export function project(s: State, viewer: Viewer): AvalonView {
   const winner = s.winner;
   return structuredClone({
     gameId: 'avalon',
-    rulesVersion: rulesVersionFor(s.variant),
+    rulesVersion: CONFIGURED_RULES_VERSION,
     variant: s.variant,
     phase: s.phase,
     seatOrder: s.seats,

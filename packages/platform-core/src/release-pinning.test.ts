@@ -317,7 +317,7 @@ it.each([
       expect(room.botTask()?.releaseRef).toBe(expectedRef);
   },
 );
-it('keeps unmatched legacy versions and incompatible releases read-only without writing saved data', async () => {
+it('keeps missing or incompatible exact releases read-only without writing saved data', async () => {
   const repository = new Repository();
   const first = await RoomCoordinator.open(
     new GameRegistry([registration(a)]),
@@ -330,7 +330,7 @@ it('keeps unmatched legacy versions and incompatible releases read-only without 
   const before = structuredClone(repository.value),
     writes = repository.writes;
   for (const reason of [
-    'ambiguous-legacy-release',
+    'missing-game-release',
     'incompatible-game-module',
     'incompatible-save',
   ]) {

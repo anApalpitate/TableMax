@@ -1,10 +1,9 @@
 import { expect, it } from 'vitest';
 import { io, type Socket } from 'socket.io-client';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { readCurrentSave } from './save-audit';
 import { randomBytes, randomUUID } from 'node:crypto';
 import {
   RoomProjectionSchema,
@@ -194,50 +193,35 @@ it('claims avatars through real HTTP and Socket.IO, broadcasts occupancy, and re
   }
 });
 
-it('persists a legacy-avatar migration at a fresh journal revision and refuses damaged explicit ownership', async () => {
-  const config = dirs();
-  let service = await createService(config, { rules, bot });
-  const first = await service.room.join('甲');
-  await service.room.join('乙');
-  const oldRevision = service.room.view().revision;
-  await service.close();
-  const databasePath = join(config.dataDir, 'room.sqlite');
-  const editSave = (
-    edit: (value: { seats: { avatarId?: string }[]; revision: number }) => void,
-  ) => {
+it('restores current avatars exactly and safely rejects a missing or duplicate stored avatar', async () => {
+  for (const mode of ['missing', 'duplicate']) {
+    const config = dirs();
+    let service = await createService(config, { rules, bot });
+    const first = await service.room.join('甲');
+    await service.room.join('乙');
+    const before = service.room.view(first.token);
+    await service.close();
+    service = await createService(config, { rules, bot });
+    expect(service.room.view(first.token).self.seatId).toBe(before.self.seatId);
+    expect(service.room.view(first.token).seats).toEqual(before.seats);
+    await service.close();
+    const databasePath = join(config.dataDir, 'room.sqlite');
     const database = new DatabaseSync(databasePath);
-    try {
-      const value = readCurrentSave(database) as {
-        seats: { avatarId?: string }[];
-        revision: number;
-      };
-      edit(value);
-      database
-        .prepare('UPDATE saves SET data=? WHERE id=1')
-        .run(JSON.stringify(value));
-    } finally {
-      database.close();
-    }
-  };
-  editSave((value) => {
-    for (const seat of value.seats) delete seat.avatarId;
-  });
-  service = await createService(config, { rules, bot });
-  const migrated = service.room.view(first.token);
-  expect(migrated.self.role).toBe('player');
-  expect(migrated.revision).toBe(oldRevision + 1);
-  expect(new Set(migrated.seats.map((seat) => seat.avatarId)).size).toBe(2);
-  await service.close();
-  service = await createService(config, { rules, bot });
-  expect(service.room.view().revision).toBe(migrated.revision);
-  expect(service.room.view().seats.map((seat) => seat.avatarId)).toEqual(
-    migrated.seats.map((seat) => seat.avatarId),
-  );
-  await service.close();
-  editSave((value) => {
-    value.seats[1]!.avatarId = value.seats[0]!.avatarId!;
-  });
-  await expect(createService(config, { rules, bot })).rejects.toThrow(
-    'damaged-save',
-  );
+    const stored = JSON.parse(
+      String(database.prepare('SELECT data FROM saves').get()!.data),
+    );
+    if (mode === 'missing') delete stored.value.seats[0].avatarId;
+    else stored.value.seats[1].avatarId = stored.value.seats[0].avatarId;
+    const serialized = JSON.stringify(stored);
+    database
+      .prepare('UPDATE journal SET data=? WHERE instance=? AND revision=?')
+      .run(serialized, stored.value.instanceId, stored.value.revision);
+    database.prepare('UPDATE saves SET data=?').run(serialized);
+    database.close();
+    const corrupt = readFileSync(databasePath);
+    await expect(createService(config, { rules, bot })).rejects.toThrow(
+      'damaged-save-database',
+    );
+    expect(readFileSync(databasePath)).toEqual(corrupt);
+  }
 });

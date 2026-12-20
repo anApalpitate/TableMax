@@ -1,0 +1,180 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import {
+  constants,
+  mkdir,
+  readFile,
+  writeFile,
+  mkdtemp,
+  lstat,
+  copyFile,
+} from 'node:fs/promises';
+import { join, resolve, dirname, sep } from 'node:path';
+import { assertWorkspaceRoot } from '../../shared/workspace-root.mjs';
+import { applicationVersion } from '../../shared/application-version.mjs';
+import {
+  buildUnit,
+  discover,
+  unitsFor,
+  validateInputs,
+  inventory,
+} from '../../build/module-build.mjs';
+import { packageGames } from '../../release/game-packages.mjs';
+import { runtimeCatalog } from '../../release/catalog-history.mjs';
+import { verifyGamePackages } from '../../release/verify-game-packages.mjs';
+import { projectGameCatalog } from '../../../packages/game-sdk/src/metadata.mjs';
+
+// Build only isolated test inputs. Do not write any release, development desktop
+// or latest-snapshot pointer, and do not borrow a historical install identity.
+assertWorkspaceRoot();
+const [, , task, history] = process.argv;
+assert.match(
+  task ?? '',
+  /^tmp\/[a-z0-9][a-z0-9-]{0,95}$/,
+  'Expected tmp/<task-id> and optionally one internal build directory',
+);
+assert(process.argv.length <= 5);
+if (history)
+  assert.match(
+    history,
+    /^artifacts\/package-payloads\/v\d+\.\d+\.\d+\/internal-games-[a-zA-Z0-9]{6}$/,
+  );
+for (const parent of ['tmp', task]) {
+  await mkdir(parent, { recursive: true });
+  const st = await lstat(parent);
+  assert(st.isDirectory() && !st.isSymbolicLink());
+}
+process.env.TABLEMAX_PACKAGE_TASK_ROOT = task;
+const root = await mkdtemp(resolve(task, 'source-runtime-'));
+const app = join(root, 'app');
+const out = join(root, 'signed');
+const target = join(app, 'preinstalled-games');
+const { releaseVersion: version, buildVersion } = await applicationVersion();
+const modules = (await discover()).filter((m) => !m.internal);
+const inputs = await unitsFor(modules, undefined, { production: true });
+const units = [];
+for (const unit of inputs) units.push(await buildUnit(unit));
+const snapshot = { modules, units, version, buildVersion };
+const releaseTag = 'v' + version;
+await packageGames({
+  out,
+  releaseTag,
+  snapshot,
+  history: history ? [resolve(history)] : [],
+  keyPath:
+    process.env.TABLEMAX_GAME_SIGNING_KEY ??
+    resolve('secrets/game-release-ed25519.pem'),
+});
+const verification = await verifyGamePackages({ out, tag: releaseTag });
+assert(verification.passed);
+const bytes = await readFile(
+  join(out, 'TableMax-game-catalog-' + releaseTag + '.json'),
+);
+const catalog = runtimeCatalog(JSON.parse(bytes.toString()).payload);
+const declared = modules.flatMap((m) =>
+  (m.variants?.length ? m.variants : [{}]).map(
+    (v) => m.id + ':' + (v.id ?? ''),
+  ),
+);
+assert.deepEqual(
+  catalog.releases.map((r) => r.gameId + ':' + (r.variantId ?? '')).sort(),
+  declared.sort(),
+);
+const sha = (data) => createHash('sha256').update(data).digest('hex');
+await mkdir(join(target, 'blobs'), { recursive: true });
+for (const blob of catalog.blobs) {
+  const data = await readFile(join(out, blob.assetName));
+  assert.equal(sha(data), blob.archiveSha256);
+  await writeFile(join(target, 'blobs', blob.id + '.zip'), data, {
+    flag: 'wx',
+  });
+}
+await writeFile(join(target, 'catalog.json'), bytes, { flag: 'wx' });
+await writeFile(
+  join(target, 'bootstrap.json'),
+  JSON.stringify(
+    { schemaVersion: 1, releaseIds: catalog.releases.map((r) => r.releaseId) },
+    null,
+    2,
+  ) + '\n',
+  { flag: 'wx' },
+);
+let links = '';
+for (const unit of units) {
+  const isGame = unit.id.startsWith('game-');
+  if (isGame && !unit.id.endsWith('-metadata')) continue;
+  for (const f of unit.files) {
+    if (isGame && f.path !== 'cover.webp') continue;
+    const prefix =
+      unit.id === 'platform-box'
+        ? 'web'
+        : unit.id === 'platform-runtime'
+          ? 'web/runtime/v1'
+          : isGame
+            ? 'web/games/' + unit.id.slice(5, -9) + '/metadata'
+            : '';
+    const path = resolve(app, prefix, f.path);
+    assert(path.startsWith(app + sep));
+    await mkdir(dirname(path), { recursive: true });
+    await copyFile(
+      join(unit.directory, 'files', f.path),
+      path,
+      constants.COPYFILE_EXCL,
+    );
+    assert.equal(sha(await readFile(path)), f.sha256);
+    if (unit.id === 'platform-runtime' && f.path.endsWith('.css'))
+      links += '<link rel="stylesheet" href="/runtime/v1/' + f.path + '">';
+  }
+}
+const index = join(app, 'web/index.html');
+await writeFile(
+  index,
+  (await readFile(index, 'utf8')).replace('</head>', links + '</head>'),
+);
+await writeFile(
+  join(app, 'package.json'),
+  JSON.stringify(
+    {
+      name: 'tablemax-desktop',
+      version,
+      buildVersion,
+      private: true,
+      desktopRuntime: 'net48-webview2',
+      nodeVersion: '22.14.0',
+    },
+    null,
+    2,
+  ) + '\n',
+  { flag: 'wx' },
+);
+await writeFile(
+  join(app, 'web/catalog.json'),
+  JSON.stringify(modules.map(projectGameCatalog)) + '\n',
+  { flag: 'wx' },
+);
+for (const unit of units) await validateInputs(unit);
+assert.deepEqual(
+  (await discover()).filter((m) => !m.internal),
+  modules,
+);
+const record = {
+  kind: 'isolated-source-test',
+  app,
+  version,
+  buildVersion,
+  verification,
+  files: await inventory(app),
+  units: units.map(({ id, fingerprint }) => ({ id, fingerprint })),
+};
+await writeFile(
+  join(root, 'source-runtime.json'),
+  JSON.stringify(record, null, 2) + '\n',
+  { flag: 'wx' },
+);
+console.log(
+  JSON.stringify({
+    app,
+    TABLEMAX_TEST_SOURCE_PACKAGES: target,
+    TABLEMAX_TEST_SOURCE_WORKER: join(app, 'bot-worker.cjs'),
+  }),
+);

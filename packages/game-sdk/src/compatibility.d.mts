@@ -11,6 +11,13 @@ export function compatibleModule(
   capabilities?: readonly string[],
 ): boolean;
 
+export function compatibleManifest(manifest?: {
+  compatibility?: Parameters<typeof compatibleModule>[0];
+  variants?: readonly {
+    compatibility?: Parameters<typeof compatibleModule>[0];
+  }[];
+}): boolean;
+
 type CompatibleRelease = {
   gameId: string;
   variantId?: string;
