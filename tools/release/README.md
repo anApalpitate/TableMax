@@ -2,6 +2,8 @@
 
 `pnpm package:win`增量构建并导出预装全部正式游戏与玩法的唯一完整EXE和本地清单；`pnpm package:release`只重新封装当前已验证内部载荷，不分配新修订号。`--edition`已退役并明确拒绝，部分游戏载荷不能交付。新构建EXE／sidecar按构建分组，历史交付按记录的精确路径读取，布局与旧路径边界见[目录职责](../../docs/reference/project-structure.md#交付文件布局与历史元数据)；内部payload／manifest／指针不随之移动，内部ZIP不是用户下载包。
 
+新签名构建采用 `current-closure-v1`，每个玩法只保留当前发行及其实际依赖。历史清单仅用于核实原件身份与复用完全一致的归档，不能把未选中的发行或旧协议目录带入新包。旧目录的签名、公开附件备份及恢复证明仍按其原始字节核验。验收方式见[当前构建测试](../test/README.md#当前构建的存档与兼容性验证)。
+
 本页维护打包、签名和推广的精确操作参数；当前已验交付及线上边界统一见[验收](../../docs/reference/acceptance.md#当前源码与本地交付)，产品发布规则见[Release流程](../../docs/reference/release.md)。
 
 完整 installer 使用 `lzma2/ultra64` 固实压缩。载荷通配项按扩展名、文件名排序，设置 `LZMANumFastBytes=192`，单列的安装清单仍放最后。新内容 ID 的游戏代码 ZIP 使用 STORE，让安装器跨游戏压缩相同代码。资源 ZIP 保持 DEFLATE 9，已有 ID 继续逐字节复用可信归档。记录内部归档、实际提取和首次启动占用的变化。最终 EXE 仍执行 50,000,000 字节门禁。重封和旧版证明必须匹配各自冻结配方。
@@ -86,7 +88,7 @@ node tools/release/installation-promote.mjs "--candidate=<封包输出candidateP
 | [blob-reuse.mjs](blob-reuse.mjs)                                                                  | 生产信任与ZIP验证器驱动的逐blob复用                                                                                                                                                                                                      |
 | [blob-reuse.test.mjs](blob-reuse.test.mjs)                                                        | 通过 tooling 计划运行。验证签名、目录、成员、旧归档复用及新代码 STORE 归档的完整性                                                                                                                                                       |
 | [game-release-assets.mjs](game-release-assets.mjs)                                                | 内部目录精确成员／哈希核验，兼容原历史资产                                                                                                                                                                                               |
-| [catalog-history.mjs](catalog-history.mjs)                                                        | 内部签名历史合并及旧协议目录兼容                                                                                                                                                                                                         |
+| [catalog-history.mjs](catalog-history.mjs)                                                        | 校验当前玩法唯一性、依赖闭包与历史身份冲突                                                                                                                                                                                               |
 | [catalog-history.test.mjs](catalog-history.test.mjs)                                              | `node --import tsx --test tools/release/catalog-history.test.mjs`                                                                                                                                                                        |
 | [windows-executable-name.mjs](windows-executable-name.mjs)                                        | 当前installer EXE命名及历史便携／box名称的显式识别                                                                                                                                                                                       |
 | [release-executable.mjs](release-executable.mjs)                                                  | EXE封装辅助，由打包入口调用                                                                                                                                                                                                              |

@@ -1,6 +1,6 @@
 # 代码结构与工程边界
 
-2026-10-30现行源码。产品为管理兼展示与玩家两类入口；服务端权威、按身份投影秘密、游戏独立构建、旧局绑定原发行。此次内部拆分不新增公共API、协议或存档字段，不调整版本、安装器或冻结发行。实施状态见[架构优化](architecture-improvements.md)，历史说明见[整理前原文](../archive/architecture-before-optimization-20261030.md)。
+2026-10-30现行架构及2026-12-20兼容基线源码切换。产品为管理兼展示与玩家两类入口；服务端权威、按身份投影秘密、游戏独立构建、原局绑定原构建与发行。2026-10-30内部拆分未新增公共API、协议或存档字段，实施状态见[架构优化](architecture-improvements.md)。较早说明见[整理前原文](../archive/architecture-before-optimization-20261030.md)，最新数据兼容范围见[版本兼容基线](../requirements.md#版本兼容基线)。
 
 ## 当前职责与依赖
 
@@ -40,7 +40,7 @@ flowchart TB
 
 内部职责拆分为[RoomOperations](../../packages/platform-core/src/room-operations.ts)（串行、关闭屏障和保存失败标记）、[room-projection](../../packages/platform-core/src/room-projection.ts)（无状态授权视图组合）及[save-draft](../../packages/platform-core/src/save-draft.ts)（原有草稿复制）。前两者分别只接收操作回调或投影上下文，没有第二个仓储／commit入口。管理员只获公开游戏投影，玩家只获本人授权投影；投影调用保留克隆边界。
 
-存档仍为普通JSON数据，不保存函数、定时器、连接或Promise。SQLite去重、迁移和持久事务由仓储维护，平台规格维护[换机身份与授权](phase-02-platform-spec.md#浏览器入座换机与外部连接2026-10-07)、[提交、回退与恢复语义](phase-02-platform-spec.md#提交回退与恢复语义)和[旧绑定字段兼容](phase-02-platform-spec.md#160游戏选择手机房主与独立提交)。发行匹配与兼容失败见[旧局恢复](../games/README.md#模块交付与旧局恢复)。策略、取消和Worker隔离归[人机规格](bot-players.md)。
+存档仍为普通JSON数据，不保存函数、定时器、连接或Promise。SQLite去重和持久事务由仓储维护，启动／安装的兼容预检在真实数据库打开前校验构建标记、数据库身份、格式及当前签名发行，拒绝自动迁移基线前旧存档。平台规格维护[换机身份与授权](phase-02-platform-spec.md#浏览器入座换机与外部连接2026-10-07)和[提交、回退与恢复语义](phase-02-platform-spec.md#提交回退与恢复语义)；旧绑定字段属于[早期阶段记录](phase-02-platform-spec.md#160游戏选择手机房主与独立提交)。发行匹配与兼容失败见[旧局恢复](../games/README.md#模块交付与旧局恢复)。策略、取消和Worker隔离归[人机规格](bot-players.md)。
 
 ## 游戏呈现的当前分层
 
@@ -56,7 +56,7 @@ flowchart TB
 
 [dependency-boundaries](../../tools/build/dependency-boundaries.mjs)同时被ESLint和独立构建消费，覆盖静态导入、导出、动态导入及私有路径。共享包不得读取games／游戏assets／apps；游戏只能依赖本游戏和已允许的公开契约。测试的Node夹具有精确位置例外，生产构建不接受该例外，防止测试便利进入运行载荷。
 
-游戏由`game-module.json`发现，不增加中心注册表；规则、策略、网页与资源继续独立构建。React／宿主共享运行时保持既有固定本地ESM路径和旧ABI；版本、冻结及缓存机制见[开发说明](development.md)与[Release](release.md)。
+游戏由`game-module.json`发现，不增加中心注册表；规则、策略、网页与资源继续独立构建。React／宿主共享运行时保持既有固定本地ESM路径；新源码要求SDK 1、模块协议8和页面接口1，兼容边界、版本、冻结及缓存见[开发说明](development.md)与[Release](release.md)。
 
 资源先按实际源码引用发现，再检查已有来源manifest中的可选`runtimePolicy`。当前漫画资源组启用：白名单、SHA、实际字节、PNG／WebP尺寸及单图／总量预算。清单与检查器纳入构建指纹，来源JSON不复制进运行包；未引用素材不因登记而自动打包。尺寸头检查不等于完整解码，源素材授权与审美核验仍归[素材方法](../games/pokemon-encounters/assets.md)。其他资源组尚未自动补齐来源预算，后续按实际缺口接入。
 
@@ -64,7 +64,7 @@ flowchart TB
 
 管理路由`/host`、`/host/game`要求真实管理员；`/`、`/player`及`/player/game`为玩家；旧`/public`路由返回410及玩家入口，不授予管理权限。原生只通过可信顶层桥接和私有管道持有管理能力，Job Object负责服务后代生命周期。当前共性见[平台规格](phase-02-platform-spec.md)，窗口和DPI见[盒子视觉](box-visual-design.md)。
 
-Windows仅交付完整installer EXE，C# WinForms／.NET Framework4.8、共享WebView2和包内Node22.14.0。历史模块只用于精确原局恢复，新局使用当前完整EXE核验映射；签名、安装身份、更新屏障、字节上限和旧发行保护归[构建与运行](build-and-run.md)及[Release](release.md)，本页不复制第二份流程。
+Windows仅交付完整installer EXE，C# WinForms／.NET Framework4.8、共享WebView2和包内Node22.14.0。当前源码的内部目录按现行签名发行及实际归档闭包装配，新局与同构建原局均使用对应精确映射。历史模块原件继续保护，基线前来源不兼容时提供原完整 EXE 或独立新局指引。签名、安装身份、更新屏障、字节上限和旧发行保护归[构建与运行](build-and-run.md)及[Release](release.md)，本页不复制第二份流程。
 
 本轮适用证明包括权限／保存／关闭／恢复单测、构建约束反例、源码浏览器合法局面及连续演出。结果和历史失败见[实施记录](../archive/architecture-optimization-20261030.md)。性能收益尚未实测；源码验证不替代真实设备、网络持久化或完整安装器验收。检查选择与失败预算归[验证](validation.md)。
 

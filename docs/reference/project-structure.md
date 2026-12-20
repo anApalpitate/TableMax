@@ -24,7 +24,7 @@
 
 ## 已创建结构
 
-根目录 `build-version.json` 维护所属三位公开版本与本地修订y；分配逻辑和回归在 `tools/shared/application-version.*`。`packages/game-sdk/src/compatibility.*` 维护平台真实能力及兼容选择，历史目录合并与协议7目录生成在 `tools/release/catalog-history.*`；操作和版本规则见[Release流程](release.md#三位公开版本与四位本地构建2026-10-12)。
+根目录 `build-version.json` 维护所属三位公开版本与本地修订y；分配逻辑和回归在 `tools/shared/application-version.*`。`packages/game-sdk/src/compatibility.*` 维护平台真实能力与模块协议8校验，`tools/release/catalog-history.*` 维护 `current-closure-v1` 及与历史目录的发行／归档身份冲突检查。操作和版本规则见[Release流程](release.md#三位公开版本与四位本地构建2026-10-12)。
 
 [历史手写改动单](../archive/手写改动单-20261217.md)保留用户原始记录。后续任务由[任务索引](../tasks/README.md)接续，完成行为与证据分别进入对应规格和验收页。
 

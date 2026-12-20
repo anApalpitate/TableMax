@@ -2,6 +2,23 @@
 
 正常流程昵称夹具使用最多8个中文字或16个半角字符，混合计长；布局边界覆盖8字中文、16字符无空格英文及混合输入，长度判断复用协议实现。超限拒绝与旧存档兼容测试须明确保留理由，历史报告不改写。统一要求见[昵称测试输入](../../docs/reference/validation.md#按变更范围选择检查)。
 
+## 当前构建的存档与兼容性验证
+
+使用 [隔离构建入口](platform/prepare-baseline-runtime.mjs)按正式资源规则构建服务、Worker、桌面程序和游戏。项目签名密钥沿用既有本地配置。命令在任务目录创建独立输入，不写正式交付、开发桌面或 latest 指针。第二个参数可选，只接受经验证的历史内部构建目录作为相同内容归档的来源。
+
+```powershell
+$env:TABLEMAX_AUTO_MAINTENANCE = '0'
+$env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $PWD '.cache/playwright'
+node --import tsx tools/test/platform/prepare-baseline-runtime.mjs tmp/<任务标识>
+node tools/test/platform/verify-save-storage-games.mjs <上一步最后一行JSON中的app路径>
+```
+
+[编译服务验证](platform/verify-save-storage-games.mjs)在本机回环地址逐玩法运行签名 Worker 并保存，核对同版重启、回退、签名网页入口加载、无头浏览器渲染、跨构建拒绝和原始数据保全。运行前后核对完整文件清单。报告写入任务目录下的 `save-verification-*/verification.json`。不记录宿主令牌。
+
+预装单测可把构建输出中的 `TABLEMAX_TEST_SOURCE_PACKAGES` 和 `TABLEMAX_TEST_SOURCE_WORKER` 传给同一测试进程。正式交付验证只能使用相应的安装证据和原始指针。不要把源码夹具的成功计为实际安装验收。
+
+[原生目录验证](desktop/verify-portable-storage.mjs)接受 `--desktop=<隔离运行目录>`、`--work-parent=tmp/<任务标识>` 和 `--evidence=artifacts/maintenance/<任务标识>/<新目录>`。覆盖同构建重启、异常指针与不支持数据拒绝、独立新局和旧数据保全。旧便携成功迁移、旧发行自动续局及旧公共屏工具只适用于各自的历史冻结输入。
+
 <a id="管理兼展示的工具迁移2026-10-24待实施"></a>
 
 ## 管理兼展示的工具迁移（2026-10-24）
@@ -224,7 +241,7 @@ version 1、version 2 和准确文件 Vitest 入口均关闭子项自动维护�
 | [platform/verify-room-levels.mjs](platform/verify-room-levels.mjs)                                                                       | `pnpm verify:room-levels`                                                            |
 | [platform/verify-root-entry.mjs](platform/verify-root-entry.mjs)                                                                         | `node tools/test/platform/verify-root-entry.mjs`                                     |
 | [platform/verify-rules-guides.mjs](platform/verify-rules-guides.mjs)                                                                     | `node tools/test/platform/verify-rules-guides.mjs`                                   |
-| [platform/verify-save-storage-games.mjs](platform/verify-save-storage-games.mjs)                                                         | `node tools/test/platform/verify-save-storage-games.mjs`                             |
+| [platform/verify-save-storage-games.mjs](platform/verify-save-storage-games.mjs)                                                         | `node tools/test/platform/verify-save-storage-games.mjs <app>`                       |
 | [platform/verify-speech-panel.mjs](platform/verify-speech-panel.mjs)                                                                     | `node tools/test/platform/verify-speech-panel.mjs`                                   |
 | [platform/verify-test-silence.mjs](platform/verify-test-silence.mjs)                                                                     | `node tools/test/platform/verify-test-silence.mjs`                                   |
 | [runner/history-runner.mjs](runner/history-runner.mjs)                                                                                   | 内部辅助／声明／夹具；由对应入口调用                                                 |
@@ -288,7 +305,7 @@ node tools/test/runner/test-scoped.mjs --scope=tooling --plan=<version-2.json> -
 
 可用 `TABLEMAX_TEST_APPLICATION_POINTER` 明确指定冻结的 current 或 candidate.json。候选包装须为 schema 1 的 installation-candidate。另行指定 `TABLEMAX_TEST_GAME_PACKAGES` 时，使用该目录中按 assetName 命名的签名包，`TABLEMAX_TEST_GAME_CATALOG` 指定目录文件名（默认 `catalog.json`）。所选发行仍须与冻结映射一致。
 
-预装修复、实际 Worker 和[旧存档恢复](../../apps/server/src/game-packages/legacy-save.test.ts)共用[预装夹具](../../apps/server/src/game-packages/preinstalled.fixture.ts)。验证候选时给本轮子进程指定同一指针，避免旧档测试读取另一版的 current。真实目录应另按安装验收核验。
+预装修复、实际 Worker 和[不支持存档的拒绝检查](../../apps/server/src/game-packages/legacy-save.test.ts)共用[预装夹具](../../apps/server/src/game-packages/preinstalled.fixture.ts)。验证候选时给本轮子进程指定同一指针，避免旧档测试读取另一版的 current。真实目录应另按安装验收核验。
 
 存档垃圾回收回归使用测试即时生成的数据库，验证迁移、逐条记录和原始备份，不需要旧便携版故障样本。缓存选择与旧玩法仅限恢复的边界由独立的存储和注册表测试验证。
 
@@ -397,7 +414,7 @@ node tools/test/desktop/verify-shutdown.mjs --native=<已编译原生目录> --s
 - [native-launch-harness.mjs](installation/native-launch-harness.mjs)：编译实际 `InstallationLaunch`，以不可执行的合成字节核验新短目录ACL、原件／副本／元数据绑定，拒绝磁盘根TEMP、非私有目录、目标或元数据篡改及未知成员，并验证仅清理自建且摘要相同的文件。`--only=<已知caseID[,]> --prior-failures=<小于当前失败预算的非负整数>` 定向执行，登记 shared,tooling；进程内TEMP恢复、历史失败和未知文件保全均留报告。原目录创建／副本验证组件之外，`completed-cleanup`、`completed-cleanup-pending`、`completed-cleanup-unknown`、`completed-cleanup-tamper`、`completed-cleanup-in-use`共5项覆盖同版／历史成功目标、幂等、pending／未知／篡改／占用保全及按原句柄删除。新增项用进程内临时RSA真实验签，进程观察是合成的不存在PID记录，canonical下载实际保留并计缓存；不运行helper、Native、installer或账户管理，不能替代实际进程模块路径、签名交接和下一启动证明。
 - [native-long-path-harness.mjs](installation/native-long-path-harness.mjs)、[native-migration-lease-harness.mjs](installation/native-migration-lease-harness.mjs)、[native-recovery-harness.mjs](installation/native-recovery-harness.mjs)：实际内部长路径、持续文件租约、完整数据库指纹与恢复门禁；后者可 `--playing-only` 定向复验。原生私有pipe跨进程验证须在普通用户token中执行，AppContainer连接超时不通过弱化ACL解决；登记 shared,tooling。
 - [native-confirm-harness.mjs](installation/native-confirm-harness.mjs)／[C#夹具](installation/native-confirm-harness.cs)：编译实际helper选择新Native启动方式的4项专项，C#源SHA记录在证据中。生产路径持续运行新主机；只有隔离验收显式设置 `TABLEMAX_INSTALLATION_HEALTH_CHECK=1` 时使用已有静音、后台、loopback健康检查出口。测试分支不替代真实持续新主机的Apply链；两文件登记 shared,tooling，无独立preset。
-- [verify-installed-legacy-save.mjs](installation/verify-installed-legacy-save.mjs)：`--delivery=<fixture冻结JSON> --helper=<实际fixture helper>`；复制真实1063旧档，核验原玩家／checkpoint／发行恢复、actual playing拒绝pending恢复及新局当前映射。固定隔离D、清继承注入环境并保留原件；登记 box,shared,tooling,game:pokemon-encounters。组合输入／helper证明不代替外层installer系统验收。
+- 历史冻结版本专用 [verify-installed-legacy-save.mjs](installation/verify-installed-legacy-save.mjs)：`--delivery=<fixture冻结JSON> --helper=<实际fixture helper>`；复制真实1063旧档，核验原玩家／checkpoint／发行恢复、actual playing拒绝pending恢复及新局当前映射。固定隔离D、清继承注入环境并保留原件；登记 box,shared,tooling,game:pokemon-encounters。组合输入／helper证明不代替外层installer系统验收。
 - [verify-application-handoff.mjs](installation/verify-application-handoff.mjs) 先用 `--prepare-only --evidence=<新目录>` 生成两个不同四位 PE 和进程内 RSA 签名的测试安装程序。实际隔离账户通过 `--prepared-report=<原准备报告> --evidence=<新目录>` 精确复验后执行旧 Native 检查、下载、应用、正常关闭、同 Inno 升级和新宿主持续运行。`--verify-prepared-only` 只核哈希。登记 box,shared,tooling。单独编译的测试入口也要嵌入生产默认端口和桥接资源，仅替换测试信任根。[回归测试](installation/prepare/handoff-fixture.test.mjs)核对生产工程与夹具的资源清单。夹具输入变化时按原候选另建测试材料，保留失败现场与原始摘要。
   从launchDesktop返回后原字节保存旧Native双流，各限2MiB并记录实际退出码，超限或未到EOF不能称完整捕获；早期启动字节不可重放。readline关闭可能暂停原流，最终等待前恢复仍连接归档的双流；提前脱离归档会锁存为不完整，晚到EOF不能覆盖。实际卸载前及finally结束前回存实际D下desktop.log原字节／SHA，默认D仍为B；日志可能包含新旧主机记录，不能据此补推间接启动新版主机的退出码。先执行真实active卸载，失败不重试或提前关闭绕过；后续正常关闭也须退出0。
   完整正向默认使用私有工作目录下普通长度的 `安装 根` 和默认D=B；`--long-root-external-data --prepared-report=<原准备报告>` 使用I198与同一私有工作目录内全新短D，G仍在B，配置指针原字节须保持。两条均要求8个唯一passed步骤：`verify-prepared-materials`、`actual-old-inno-install`、`actual-old-host-transport`、`actual-check-download`、`real-apply-parent-handoff`、`actual-new-persistent-host`、`handoff-helper-and-data`、`exact-fixture-uninstall-cleanup`。首装明确 `/TASKS=!desktopicon`，旧装及新installer完成后分别核验桌面入口缺失、开始菜单启动及卸载入口存在。长根模式仅允许真实profile和prepared输入，与prepare／compile／reverify／active／framework互斥；不是较短启动诊断的别名。
@@ -431,7 +448,7 @@ node tools/test/desktop/verify-shutdown.mjs --native=<已编译原生目录> --s
   可选 `-FixtureScenario active-uninstall|startup-external-data|long-root-external-data|chains`，要求同时提供 `-UseProfileAcceptance` 和prepared报告，与迁移模式互斥；前三者分别执行活动卸载4步、启动分类4步、长I／短外D完整正向8步，`chains`严格串行执行默认正向、长I／短外D正向、框架恢复三链，均不执行正式候选。三链报告依次为 `application-handoff/report.json`、`application-handoff-long-root-external-data/report.json`、`application-framework-recovery/report.json`。driver核验实际报告、精确双EXE副本、Medium SID／profile及账户清理后，才创建绑定原报告与隔离报告rawSHA的 `fixture-only-evidence.json`，明确 `formalInstallerExecuted:false`，不能生成正式shipping证明。省略模式时仍强制三链，不提供跳过其中一链的正式验收入口。
   当工程或输入EXE继承Low完整性标记时，正常标准用户也会以Low运行，不能写正常HKCU卸载登记。profile模式仅在本次验收创建的实际新用户LocalAppData/TableMaxAcceptance/随机32hex根中按原始字节物化Node和outer，源SHA保留；根、工作目录、实际SID及Node／系统PS两个Medium token都须核验。安装、Native／helper、下载与卸载临时执行均在该私有根，源码和冻结输入仍在原工程；不修改源标签、token或DACL。三条fixture链及正式证明记录executionProfile与精确执行副本，日志原字节回存工程，最后删除新账户与整个新profile。原环境失败与当前结果统一见[安装归档](../../docs/archive/windows-installation-update-2026-10-15.md)和[验收](../../docs/reference/acceptance.md#当前源码与本地交付)，不由fixture通过推定全部正式证明完成。
 
-- [verify-portable-migration.mjs](installation/verify-portable-migration.mjs)：`--delivery=<1.0.6.21交付JSON> --portable-pointer=<便携current原始字节冻结副本> --evidence=<全新工程maintenance目录> --prior-failures=<小于当前失败预算的非负整数>`；登记 box,shared,tooling。当前工具输入固定为便携1.0.6.10→候选安装器1.0.6.21，冻结SHA白名单限制原指针及两份EXE；这说明输入与方法，不代表候选已经通过验收。未来候选变化须重新审查输入和方法，不能直接传另一个版本，也不表示更旧存档格式均兼容。历史候选与原证据范围统一见[验收](../../docs/reference/acceptance.md#当前源码与本地交付)，不随新输入改写。
+- 历史冻结版本专用 [verify-portable-migration.mjs](installation/verify-portable-migration.mjs)：`--delivery=<1.0.6.21交付JSON> --portable-pointer=<便携current原始字节冻结副本> --evidence=<全新工程maintenance目录> --prior-failures=<小于当前失败预算的非负整数>`；登记 box,shared,tooling。当前工具输入固定为便携1.0.6.10→候选安装器1.0.6.21，冻结SHA白名单限制原指针及两份EXE；这说明输入与方法，不代表候选已经通过验收。未来候选变化须重新审查输入和方法，不能直接传另一个版本，也不表示更旧存档格式均兼容。历史候选与原证据范围统一见[验收](../../docs/reference/acceptance.md#当前源码与本地交付)，不随新输入改写。
   工具先实际启动冻结便携程序，用真实服务API保存玩家并正常关闭，再调用同SHA完整installer的 `/TABLEMAXMIGRATION=<原B>`，安装根I就是原便携B，新B为I/data。两个case串行运行：`defaultD`核对默认D及G复制、原件保留；`externalD`通过真实存储设置保留外置D指针并复制G。各自核验新版本恢复原玩家身份／发行、原B冻结成员SHA及实际默认卸载后的数据、配置、旧局依赖与未知资料保全，并核对资源删留receipt；原模块由真实便携启动物化，不合成非法目录。报告为 `<evidence>/report.json`，要求schema1、`scenario:portable-migration`、两个唯一case及各自实际安装／默认卸载通过，绑定原输入、四份执行副本、源码、实际SID和profile。旧便携启动前按冻结manifest校验传统路径预算，不把新安装器的长路径支持倒推给旧EXE。工具准备或静态检查不能替代这两项系统验收。
   独立账户模式使用 `verify-production-user.ps1 -DeliveryPath <1.0.6.21交付JSON> -OutputDirectory <新目录> -AllowTemporaryAccount -UseProfileAcceptance -PortableMigrationOnly -PortablePointer <冻结指针副本> -PriorFailures <小于当前失败预算的非负整数>`，不传 `-HandoffPreparedReport`；原完整链仍要求该prepared报告。迁移模式必须使用真实Medium profile能力，`TABLEMAX_INSTALLATION_MIGRATION_TMP`为同一私有根的 `work`，不在日常用户的个人目录运行。每个case前后须无该产品登记，失败先诊断修复，再按统一失败门禁定向复验；原始日志回存工程，账户／profile清理成功后由driver绑定隔离报告SHA。driver的通用编排不扩大此迁移工具的版本或证明范围，不外推到其他旧版本或候选；实际结果见[验收](../../docs/reference/acceptance.md#当前源码与本地交付)。
 
