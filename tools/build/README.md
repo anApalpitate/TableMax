@@ -37,6 +37,19 @@ Apple Silicon 原型可用 `node tools/build/stage-apple-silicon-runtime.mjs --r
 | [verify-module-build.mjs](verify-module-build.mjs)                                                   | `node tools/build/verify-module-build.mjs`                                           |
 | [verify-module-runtime-input.mjs](verify-module-runtime-input.mjs)                                   | `node tools/build/verify-module-runtime-input.mjs`                                   |
 
+## 低频原型工具链的离线恢复
+
+使用本地 Tauri 实验环境前，从项目根目录运行 [恢复脚本](restore-tauri-toolchain.ps1)。项目的常规 Windows 桌面构建不需要 Rust。普通开发者使用已配置的系统 Rust 环境时无需本步骤。
+
+```powershell
+pwsh -NoProfile -File tools/build/restore-tauri-toolchain.ps1 -VerifyOnly
+pwsh -NoProfile -File tools/build/restore-tauri-toolchain.ps1
+```
+
+第一条只读核实 6 个原包、独有汇编器和现存成员，`missingBefore` 为待恢复数。第二条按[固定配方](tauri-toolchain-manifest.json)在隔离暂存中解包、校验、补齐原相对路径，再核对结果。需要约 1.35 GB 展开空间及临时解包空间。已有相同文件保留，发现字节不同、缺包、路径链接、工具忙碌或互斥冲突时停止。不会自动联网下载或修改全局 PATH。缓存位于 `.cache/tauri-toolchain`，在其他副本使用前须另行备齐相同本地原包和独有文件。
+
+专用[隔离测试](restore-tauri-toolchain.test.ps1)使用 `-WorkParent tmp/<任务标识>` 与 `-Report artifacts/maintenance/<任务标识>/tauri/verified.json`，两个父目录须预先存在。更换工具版本须同步复核清单、恢复脚本和[清理门禁](../maintenance/README.md#人工深度瘦身)。Windows 与 Apple Silicon 两个目标的离线检查不能替代完整原型构建或 Mac 原生验收。
+
 ## 依赖与资源政策
 
 [dependency-boundaries.mjs](dependency-boundaries.mjs)为ESLint和生产构建的同一依赖政策。测试夹具例外只在lint测试上下文生效；生产扫描不启用例外。公共导出或目录边界变化时，同步核对[反例测试](dependency-boundaries.test.mjs)，不复制另一份允许列表。

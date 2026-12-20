@@ -266,6 +266,40 @@ try {
     Check ((Test-Path -LiteralPath $archivePath) -and (Test-Path -LiteralPath (Join-Path $workspace $current.path)) -and (Test-Path -LiteralPath (Join-Path $workspace $latest.path))) 'complete archive and current pointers retained'
   }
 
+  Scenario 'offline-toolchain' {
+    $base='.cache/tauri-toolchain/cargo-1.95.0-x86_64-pc-windows-gnu'
+    $file=File ($base+'/cargo/bin/cargo.exe') 'fixture cargo'
+    $member=[pscustomobject]@{archive='cargo.tar.xz';member='cargo/bin/cargo.exe';sha256=$file.sha256;bytes=$file.bytes}
+    $entry=[pscustomobject]@{origin='generated-copy';path=$base}
+    foreach ($invalid in @('.cache/tauri-toolchain','.cache/tauri-toolchain/cargo-registry/registry',
+        ($base+'.tar.xz'),($base+'-other'),'.cache/tauri-toolchain/rustup-init-gnu.exe')) {
+      Refused { Resolve-ReviewedPath $invalid } 'unapproved tool or archive stays protected'
+    }
+    Check (-not [TableMax.ReviewedFileGuardV1]::PlainEntry($base,@($file))) 'toolchain cannot bypass specialized guard'
+    Plan 'cold-unbound' $base @($file)
+    Refused { Invoke-ReviewedFilesRetirement } 'missing recipe is rejected'
+    $fake=File 'tools/build/tauri-toolchain-manifest.json' '{"files":[]}'
+    $plan.references=@($fake); Save-Plan
+    Refused { Invoke-ReviewedFilesRetirement } 'self-declared recipe is rejected'
+    Check (-not (Test-Path -LiteralPath (Journal))) 'invalid expansion does not consume the journal'
+    $reviewedToolchain.Add($file.path,$member)
+    Refused { Assert-ReviewedToolchainMember $file $entry } 'archive binding is mandatory'
+    $file | Add-Member -NotePropertyName toolchainMember -NotePropertyValue ([pscustomobject]@{archive=$member.archive;member=$member.member})
+    Assert-ReviewedToolchainMember $file $entry
+    Check $true 'exact archive, member, path and bytes match'
+    $file.toolchainMember.member='wrong'
+    Refused { Assert-ReviewedToolchainMember $file $entry } 'wrong archive member rejected'
+    $file.toolchainMember.member=$member.member
+    $file.sha256='f'*64
+    Refused { Assert-ReviewedToolchainMember $file $entry } 'changed bytes rejected'
+    $unlisted=File ($base+'/unique') 'only copy'
+    Refused { Assert-ReviewedToolchainMember $unlisted $entry } 'unlisted input is protected'
+    Refused { Assert-ReviewedToolchainProof $plan ('a'*64) } 'no isolated restore proof'
+    $other=File 'tmp/toolchain-attached.tmp'
+    $other | Add-Member -NotePropertyName toolchainMember -NotePropertyValue $file.toolchainMember
+    Plan 'cold-wrong-root' 'tmp/toolchain-attached.tmp' @($other)
+    Refused { Invoke-ReviewedFilesRetirement } 'toolchain field outside cache is rejected'
+  }
   Scenario 'apple-runtime-duplicates' {
     $base='build/apple-silicon-runtime/runtime-Ab1234'
     $keep='build/apple-silicon-runtime/runtime-CD5678'

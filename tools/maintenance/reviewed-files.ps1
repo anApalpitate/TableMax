@@ -16,13 +16,14 @@ namespace TableMax {
     private static readonly Regex DisallowedPath = new Regex(@"[\\:*?]|[. ](?:/|$)|(?:^|/)(?:\.|\.\.|\.git|)(?:/|$)", RegexOptions.IgnoreCase);
     private static readonly Regex ReviewedRoots = new Regex(@"^(tmp/|artifacts/|\.cache/build-modules/v1/|build/(?:desktop|native|native-obj|apple-silicon-runtime/runtime-[A-Za-z0-9]{6}|snapshots|tauri-prototype|tauri-prototype-size)(?:/|$))", RegexOptions.IgnoreCase);
     private static readonly Regex DevelopmentRoot = new Regex(@"^\.cache/development/sessions/session-[A-Za-z0-9]{6}(?:/|$)");
+    private static readonly Regex ToolchainRoot = new Regex(@"^\.cache/tauri-toolchain/(?:(?:cargo|rustc|rustfmt|rust-mingw|rust-std)-1\.95\.0-x86_64-pc-windows-gnu|rust-std-1\.95\.0-aarch64-apple-darwin)(?:/|$)");
     private static string NativePath(string path) {
       if (path.StartsWith(@"\\?\", StringComparison.Ordinal)) return path;
       return path.StartsWith(@"\\", StringComparison.Ordinal) ? @"\\?\UNC\" + path.Substring(2) : @"\\?\" + path;
     }
     public static string Resolve(string root, string relative, bool anyRoot) {
       if (String.IsNullOrWhiteSpace(relative) || DisallowedPath.IsMatch(relative) ||
-          (!anyRoot && !ReviewedRoots.IsMatch(relative) && !DevelopmentRoot.IsMatch(relative))) throw new IOException("Invalid reviewed path: " + relative);
+          (!anyRoot && !ReviewedRoots.IsMatch(relative) && !DevelopmentRoot.IsMatch(relative) && !ToolchainRoot.IsMatch(relative))) throw new IOException("Invalid reviewed path: " + relative);
       var path = Path.GetFullPath(Path.Combine(root, relative));
       if (!path.StartsWith(root + "\\", StringComparison.OrdinalIgnoreCase)) throw new IOException("Reviewed file escapes workspace.");
       return path;
@@ -68,11 +69,12 @@ namespace TableMax {
       return property == null ? "" : Convert.ToString(property.Value);
     }
     public static bool PlainEntry(string entry, System.Management.Automation.PSObject[] files) {
+      if (ToolchainRoot.IsMatch(entry)) return false;
       // Entries with specialized origin or preservation rules use the existing
       // dedicated PowerShell validators for every member.
       if (Regex.IsMatch(entry, @"^(?:\.cache/development/|build/(?:apple-silicon-runtime|snapshots|tauri-prototype(?:-size)?)(?:/|$)|artifacts/pages(?:/|$))", RegexOptions.IgnoreCase)) return false;
       foreach (var file in files) {
-        if (file.Properties["preservedArchive"] != null || file.Properties["retainedCopy"] != null || file.Properties["developmentDuplicate"] != null || file.Properties["bundleDuplicate"] != null || file.Properties["appleRuntimeDuplicate"] != null ||
+        if (file.Properties["toolchainMember"] != null || file.Properties["preservedArchive"] != null || file.Properties["retainedCopy"] != null || file.Properties["developmentDuplicate"] != null || file.Properties["bundleDuplicate"] != null || file.Properties["appleRuntimeDuplicate"] != null ||
             Regex.IsMatch(Field(file,"path"), @"^(?:build/(?:apple-silicon-runtime|snapshots|tauri-prototype(?:-size)?)/|artifacts/pages/)", RegexOptions.IgnoreCase)) return false;
       }
       return true;
@@ -291,10 +293,10 @@ function Get-ReviewedCargoFingerprint($File) {
 
 function Assert-ReviewedIdle {
   Assert-Idle
-  if (-not $reviewedCargoEntries.Count) { return }
+  if (-not $reviewedCargoEntries.Count -and -not $reviewedToolchain.Count) { return }
   # Cargo/rustc can use a relative target directory and need not expose the
   # workspace path in arguments. An unresolved compiler or prototype is busy.
-  if (@([Diagnostics.Process]::GetProcesses() | Where-Object { $_.ProcessName -in @('cargo','rustc','rustdoc','rustup','tablemax-tauri-prototype') }).Count) {
+  if (@([Diagnostics.Process]::GetProcesses() | Where-Object { $_.ProcessName -in @('cargo','rustc','rustdoc','rustup','rustfmt','cargo-fmt','rust-analyzer','tablemax-tauri-prototype') }).Count) {
     throw 'Cargo or prototype processes are active; close them before retirement.'
   }
   foreach ($entry in $reviewedCargoEntries) {
@@ -557,11 +559,96 @@ function Assert-ReviewedAppleDuplicate($File, $Entry) {
   }
 }
 
+function Assert-ReviewedToolchainProof($Plan, [string]$ManifestSha) {
+  $scriptPath = 'tools/build/restore-tauri-toolchain.ps1'
+  $proofs = @($Plan.references | Where-Object { $_.path -cmatch '^artifacts/maintenance/[a-z0-9-]+/tauri/verified\.json$' })
+  if ($proofs.Count -ne 1) { throw 'One isolated toolchain recovery proof is required.' }
+  $source = Resolve-ReviewedPath $proofs[0].path -AnyRoot
+  $raw = [IO.File]::ReadAllBytes($source)
+  $digest = [Security.Cryptography.SHA256]::Create()
+  try { $hash = [BitConverter]::ToString($digest.ComputeHash($raw)).Replace('-', '').ToLowerInvariant() }
+  finally { $digest.Dispose() }
+  if ($hash -cne $proofs[0].sha256) { throw 'Toolchain recovery proof changed.' }
+  $proof = [Text.Encoding]::UTF8.GetString($raw) | ConvertFrom-Json
+  if ($proof.schemaVersion -ne 1 -or $proof.result -cne 'passed' -or $proof.manifestSha256 -ne $ManifestSha -or
+      -not (Test-ReviewedReference $scriptPath $proof.restoreScriptSha256 -ExactPath) -or
+      $proof.cacheRoot -cne '.cache/tauri-toolchain' -or $proof.memberCount -ne $reviewedToolchain.Count -or
+      $proof.restoredBytes -ne 1348507783 -or $proof.restoredMembers.Count -ne $reviewedToolchain.Count -or
+      $proof.isolation.realCacheMutated -isnot [bool] -or $proof.isolation.realCacheMutated -or
+      $proof.isolation.cleanupComplete -isnot [bool] -or -not $proof.isolation.cleanupComplete -or
+      $proof.isolation.restoredInto -cnotmatch '^tmp/[a-z0-9-]+/.+' -or -not $proof.checks.Count -or
+      @($proof.checks | Where-Object { $_.result -cne 'passed' }).Count) {
+    throw 'Toolchain expansion requires a successful isolated restore with the current script and recipe.'
+  }
+  foreach ($case in @('full-member-byte-sha-timestamp-restoration','repeated-restore-no-overwrite-or-timestamp-change',
+    'selective-member-restoration','existing-mismatched-destination-no-overwrite','reparse-ancestor-rejected',
+    'cache-mutex-conflict-rejected','changed-archive-sha-same-length','cargo-offline-check-x86_64-pc-windows-gnu',
+    'cargo-offline-check-aarch64-apple-darwin','self-contained-host-link-and-run','real-originals-unique-file-and-unrelated-cache-preserved')) {
+    if (@($proof.checks | Where-Object { $_.name -ceq $case }).Count -ne 1) {
+      throw ('Missing or ambiguous offline toolchain check: ' + $case)
+    }
+  }
+  $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+  foreach ($actual in $proof.restoredMembers) {
+    $target = '.cache/tauri-toolchain/' + $actual.path
+    if (-not $seen.Add($target) -or -not $reviewedToolchain.ContainsKey($target)) { throw 'Unexpected restored member.' }
+    $expected = $reviewedToolchain[$target]
+    if ($actual.bytes -ne $expected.bytes -or $actual.sha256 -cne $expected.sha256 -or $actual.lastWriteTimeUtcTicks -ne $expected.lastWriteTimeUtcTicks -or
+        $actual.member -cne $expected.member -or $actual.archive -cne $expected.archive) {
+      throw 'Isolated toolchain recovery differs from the pinned mapping.'
+    }
+  }
+}
+
+function Initialize-ReviewedToolchain($Plan) {
+  $script:reviewedToolchain = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
+  $roots = @($Plan.entries | Where-Object { $_.path -like '.cache/tauri-toolchain/*' })
+  if (-not $roots.Count) { return }
+  $manifest = 'tools/build/tauri-toolchain-manifest.json'
+  $expected = '893a9a39bba69b28d14c7b459890527d02f489486e961e84403ab6554f20034e'
+  $path = Resolve-ReviewedPath $manifest -AnyRoot
+  $bytes = [IO.File]::ReadAllBytes($path)
+  $digest = [Security.Cryptography.SHA256]::Create()
+  try { $hash = [BitConverter]::ToString($digest.ComputeHash($bytes)).Replace('-', '').ToLowerInvariant() }
+  finally { $digest.Dispose() }
+  if ($hash -cne $expected -or -not (Test-ReviewedReference $manifest $expected -ExactPath)) {
+    throw 'The pinned recovery recipe must be present, unchanged and retained.'
+  }
+  $recipe = [Text.Encoding]::UTF8.GetString($bytes) | ConvertFrom-Json
+  $prefix = $recipe.cacheRoot + '/'
+  foreach ($retained in @($recipe.packages) + @($recipe.preservedFiles)) {
+    if (-not (Test-ReviewedReference ($prefix + $retained.path) $retained.sha256 -ExactPath)) {
+      throw 'All offline archives and unique toolchain inputs must stay in place.'
+    }
+  }
+  foreach ($member in $recipe.files) { $reviewedToolchain.Add(($prefix + $member.path),$member) }
+  if ($roots.Count -ne $recipe.packages.Count -or @($roots.files).Count -ne $reviewedToolchain.Count) {
+    throw 'Cold storage requires a complete, verified set of expanded toolchain members.'
+  }
+  Assert-ReviewedToolchainProof $Plan $expected
+}
+
+function Assert-ReviewedToolchainMember($File, $Entry) {
+  $target = [string]$File.path
+  if ($Entry.origin -cne 'generated-copy' -or -not $reviewedToolchain.ContainsKey($target) -or
+      $Entry.path -cne ('.cache/tauri-toolchain/' + $target.Split('/')[2])) {
+    throw 'Only the exact pinned toolchain expansion may be retired.'
+  }
+  $member = $reviewedToolchain[$target]
+  if ($File.toolchainMember.archive -cne $member.archive -or $File.toolchainMember.member -cne $member.member -or
+      $File.sha256 -cne $member.sha256 -or [long]$File.bytes -ne $member.bytes) {
+    throw 'Toolchain recovery archive or member binding mismatch.'
+  }
+}
+
 function Assert-ReviewedAllowed($File, $Entry) {
   $absolute = Resolve-ReviewedPath $File.path -SyntaxOnly
   # A root may itself be one exact ordinary file. The compiled guard still
   # rejects directories, links, changed metadata and changed content.
   if (-not (Test-ReviewedPrefix $File.path $Entry.path)) { throw 'Reviewed file escapes its exact generated root.' }
+  if ($File.path.StartsWith('.cache/tauri-toolchain/', [StringComparison]::OrdinalIgnoreCase)) {
+    Assert-ReviewedToolchainMember $File $Entry
+  } elseif ($File.PSObject.Properties['toolchainMember']) { throw 'Toolchain bindings require a locked expansion root.' }
   if ($Entry.path -cmatch $reviewedDevelopmentRootPattern) {
     Assert-ReviewedDevelopmentFile $File $Entry
   } elseif ($File.PSObject.Properties['developmentDuplicate']) {
@@ -646,6 +733,7 @@ function Invoke-ReviewedFilesRetirement {
   $script:reviewedPlan = Get-Content -LiteralPath $reviewedManifestPath -Raw -Encoding utf8 | ConvertFrom-Json
   Initialize-ReviewedReferenceLookup $reviewedPlan
   Initialize-ReviewedPokemonBundleRoots $reviewedPlan
+  Initialize-ReviewedToolchain $reviewedPlan
   $script:reviewedArchivedMembers = @{}
   $script:reviewedFrozenPrograms = @{}
   if ($reviewedPlan.version -ne 1 -or $reviewedPlan.authorization -ne 'retire-reviewed-generated-once' -or
@@ -749,9 +837,20 @@ function Invoke-ReviewedFilesRetirement {
   finally { $digest.Dispose() }
   $mutex = New-Object Threading.Mutex($false, ('Local\TableMax-Cleanup-' + $lockId))
   $held = $false
+  $restoreLock = $null
+  $restoreHeld = $false
   try {
     try { $held = $mutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { $held = $true }
     if (-not $held) { throw 'Another cleanup is already using this workspace.' }
+    if ($reviewedToolchain.Count) {
+      $cache = Resolve-ReviewedPath '.cache/tauri-toolchain' -AnyRoot
+      $digest = [Security.Cryptography.SHA256]::Create()
+      try { $key = [BitConverter]::ToString($digest.ComputeHash([Text.Encoding]::UTF8.GetBytes($cache.ToUpperInvariant()))).Replace('-', '') }
+      finally { $digest.Dispose() }
+      $restoreLock = [Threading.Mutex]::new($false, 'Global\TableMax.TauriRestore.' + $key)
+      try { $restoreHeld = $restoreLock.WaitOne(0) } catch [Threading.AbandonedMutexException] { $restoreHeld=$true }
+      if (-not $restoreHeld) { throw 'Toolchain recovery is active.' }
+    }
     Assert-ReviewedIdle
     Assert-ReviewedBindings
     if (Test-Path -LiteralPath $journal) { throw 'Reviewed retirement already consumed.' }
@@ -802,5 +901,10 @@ function Invoke-ReviewedFilesRetirement {
     finally { $record | Add-Member -NotePropertyName finishedAt -NotePropertyValue ([DateTime]::UtcNow.ToString('o')); Write-ReviewedJournal $record $journal }
     Write-Host ('Single reviewed cleanup completed: ' + $record.deletedFiles + ' files, ' + $record.deletedBytes + ' bytes. Report: ' + $journal)
   }
-  finally { if ($held) { $mutex.ReleaseMutex() }; $mutex.Dispose() }
+  finally {
+    if ($restoreHeld) { $restoreLock.ReleaseMutex() }
+    if ($restoreLock) { $restoreLock.Dispose() }
+    if ($held) { $mutex.ReleaseMutex() }
+    $mutex.Dispose()
+  }
 }

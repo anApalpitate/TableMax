@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Security.Cryptography;
 
@@ -20,6 +21,16 @@ namespace TableMax
             public int Depth, Top;
             public long Limit, GoalLow, GoalHigh, AdditionalBytes, HashMin;
             public string[] HashScopes = Array.Empty<string>();
+            public string[] HashExtensions = Array.Empty<string>();
+            internal readonly HashSet<string> TrialReports = new HashSet<string>(Paths);
+            public void AddTrialReport(string path)
+            {
+                path = ExactRelative(path);
+                if (!Within(path, "artifacts/maintenance") || Sensitive(path) ||
+                    !Paths.Equals(Path.GetExtension(path), ".json") || Within(path, "artifacts/maintenance/test-history"))
+                    throw new ArgumentException("Select only reviewed maintenance JSON files for the compression trial.");
+                TrialReports.Add(path);
+            }
             public bool VerifyManifest;
             public object CurrentDelivery;
             public readonly List<string> ProtectionIssues = new List<string>();
@@ -116,6 +127,11 @@ namespace TableMax
                 part.Equals("secrets", StringComparison.OrdinalIgnoreCase) ||
                 part.Equals("credentials", StringComparison.OrdinalIgnoreCase) ||
                 part.Equals("private-keys", StringComparison.OrdinalIgnoreCase) ||
+                part.StartsWith("Login Data", StringComparison.OrdinalIgnoreCase) ||
+                part.StartsWith("Cookies", StringComparison.OrdinalIgnoreCase) ||
+                part.Equals("Local State", StringComparison.OrdinalIgnoreCase) ||
+                part.Equals("secrets.json", StringComparison.OrdinalIgnoreCase) ||
+                part.Equals("credentials.json", StringComparison.OrdinalIgnoreCase) ||
                 part.StartsWith(".env", StringComparison.OrdinalIgnoreCase) ||
                 part.EndsWith(".key", StringComparison.OrdinalIgnoreCase) ||
                 part.EndsWith(".pem", StringComparison.OrdinalIgnoreCase) ||
@@ -205,6 +221,38 @@ namespace TableMax
                 protectionErrors.Add(error.Message);
             }
             return tracked;
+        }
+
+        // These are mutually exclusive storage categories, not a list of approved retirements.
+        private static string EvidenceKind(string path)
+        {
+            switch (Path.GetExtension(path).ToLowerInvariant()) {
+                case ".png": return "png";
+                case ".jpg": case ".jpeg": case ".webp": case ".mp4": case ".webm": return "other-media";
+                case ".json": return "json";
+                case ".csv": case ".log": case ".ndjson": case ".jsonl": return "logs-and-tables";
+                case ".sqlite": case ".sqlite-shm": case ".sqlite-wal": case ".db": case ".db-wal": case ".db-shm": return "database";
+                case ".zip": case ".gz": case ".xz": case ".7z": return "archives";
+                case ".exe": case ".dll": return "executables";
+                default: return "other";
+            }
+        }
+
+        private static long TrialSize(string root, Observed file)
+        {
+            if (file.NestedGit || Sensitive(file.Path) || file.Bytes > 128L * 1024 * 1024)
+                throw new IOException("Trial requires a non-sensitive report outside nested Git, at most 128 MiB.");
+            var path = CheckPath(Path.Combine(root, file.Path), false);
+            using var stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            if (stream.Length != file.Bytes || File.GetLastWriteTimeUtc(path).Ticks != file.Ticks)
+                throw new IOException("Trial input changed after inventory.");
+            using var buffer = new MemoryStream();
+            using (var gzip = new GZipStream(buffer, CompressionLevel.Optimal, true))
+                stream.CopyTo(gzip);
+            CheckPath(path, false);
+            if (stream.Length != file.Bytes || File.GetLastWriteTimeUtc(path).Ticks != file.Ticks)
+                throw new IOException("Trial input changed during compression.");
+            return buffer.Length;
         }
 
         private static string StableHash(string root, Observed file)
@@ -303,6 +351,11 @@ namespace TableMax
             var purposes = new Dictionary<string, Totals>(Paths);
             var groups = new Dictionary<string, Totals>(Paths);
             var possibleDuplicates = new Dictionary<long, List<Observed>>();
+            var evidence = new Dictionary<string, Totals>(Paths);
+            var extensions = new HashSet<string>(o.HashExtensions, Paths);
+            var pending = new HashSet<string>(o.TrialReports, Paths);
+            long trialBytes = 0, trialCompressed = 0;
+            var trials = new List<object>();
             var protectedOrRecent = 0L;
             var availableUnknown = 0L;
             var manifestMatched = 0L;
@@ -315,6 +368,16 @@ namespace TableMax
                 if (guarded || recent) protectedOrRecent += file.Bytes;
                 else availableUnknown += file.Bytes;
                 Count(purposes, purpose, file, recent, guarded);
+                if (Within(file.Path, "artifacts/maintenance") || Within(file.Path, "tmp")) {
+                    var bucket = Within(file.Path, "tmp") ? "tmp/" : "artifacts/maintenance/";
+                    Count(evidence, bucket + EvidenceKind(file.Path), file, recent, guarded);
+                }
+                if (pending.Remove(file.Path)) {
+                    var compressed = TrialSize(o.Root, file);
+                    trialBytes += file.Bytes;
+                    trialCompressed += compressed;
+                    trials.Add(new { path = file.Path, bytes = file.Bytes, gzipBytes = compressed });
+                }
                 var slash = -1;
                 for (var level = 1; level <= o.Depth; level++) {
                     slash = file.Path.IndexOf('/', slash + 1);
@@ -351,7 +414,8 @@ namespace TableMax
                             candidate.Status == "metadata-and-sha-match") manifestMatched += file.Bytes;
                     }
                 }
-                if (file.Bytes >= o.HashMin && Includes(hashPrefixes, file.Path) && !Sensitive(file.Path) &&
+                if (file.Bytes >= o.HashMin && (extensions.Count == 0 || extensions.Contains(Path.GetExtension(file.Path))) &&
+                    Includes(hashPrefixes, file.Path) && !Sensitive(file.Path) &&
                     !file.NestedGit && !Within(file.Path, ".git")) {
                     if (!possibleDuplicates.TryGetValue(file.Bytes, out var matching))
                         possibleDuplicates.Add(file.Bytes, matching = new List<Observed>());
@@ -359,6 +423,7 @@ namespace TableMax
                 }
             }
 
+            if (pending.Count > 0) throw new IOException("A trial input is missing, inaccessible or linked.");
             var hashes = new Dictionary<string, List<Observed>>(Paths);
             var hashedFiles = 0L;
             var hashedBytes = 0L;
@@ -425,6 +490,13 @@ namespace TableMax
                 version = 1, root = o.Root, startedUtc = started.ToString("O"), finishedUtc = DateTime.UtcNow.ToString("O"),
                 recentCutoffUtc = new DateTime(recentCutoff, DateTimeKind.Utc).ToString("O"),
                 inventory, budget, rootFiles, directoryLevels, currentDelivery = o.CurrentDelivery,
+                evidenceByType = evidence.OrderByDescending(pair => pair.Value.bytes)
+                    .Select(pair => new { category = pair.Key, totals = pair.Value }).ToArray(),
+                compressionTrial = new {
+                    files = trials.Count, bytes = trialBytes, gzipBytes = trialCompressed,
+                    differenceBytes = trialBytes - trialCompressed, samples = trials.Take(o.Top).ToArray(),
+                    note = "Explicit input only. In-memory GZip samples are not archives or savings. No budget deduction."
+                },
                 purposes = purposes.OrderByDescending(pair => pair.Value.bytes)
                     .Select(pair => new { purpose = pair.Key, totals = pair.Value }).ToArray(),
                 skippedLinks = links.Take(o.Top).ToArray(), nestedRepositoryRoots = nested.Take(o.Top).ToArray(),
@@ -440,7 +512,7 @@ namespace TableMax
                     }).ToArray()
                 },
                 duplicateScan = new {
-                    scopes = o.HashScopes.Select(Display).ToArray(), minimumBytes = o.HashMin, hashedFiles, hashedBytes,
+                    scopes = o.HashScopes.Select(Display).ToArray(), extensions = o.HashExtensions, minimumBytes = o.HashMin, hashedFiles, hashedBytes,
                     duplicateGroupCount = duplicates.Length, duplicateReferenceBytes,
                     groups = duplicates.Take(o.Top).Select(pair => new {
                         bytesEach = pair.Value[0].Bytes, sha256 = pair.Key.Substring(pair.Key.IndexOf(':') + 1),

@@ -6,6 +6,10 @@
 
 ## 人工深度瘦身
 
+证据取舍见[工作区维护](../../docs/reference/workspace-maintenance.md#证据留存与低频工具)。`-TrialReports` 在内存中逐项试压已复核的机器 JSON，`-HashExtensions` 可将同尺寸比对限制到指定后缀。试压、重复字节和已审候选不重复累加。
+
+Tauri 离线展开件仅接受 [固定配方](../build/tauri-toolchain-manifest.json)的 6 个确切目录和 502 个普通文件。清单使用 `generated-copy`，逐项提供 `toolchainMember.archive` 和 `toolchainMember.member`。绑定原包、独有文件、恢复脚本、配方和 `artifacts/maintenance/<任务标识>/tauri/verified.json` 的 SHA。隔离还原及实际编译验证缺一不可。执行时与[恢复命令](../build/README.md#低频原型工具链的离线恢复)共享互斥，保护活动编译进程。Cargo 注册表、其他版本和原包均不适用此入口。
+
 先用[瘦身技能的只读盘点](../../.agents/skills/tablemax-workspace-slimming/SKILL.md#内置只读盘点)测量全库，按用户指定的字节上限计算缺口。需要预估净收益时，用 `-Manifest` 读取逐文件清单，用 `-AdditionalBytes` 计入尚未写入的归档和审计文件。估算不能代替下方预览。
 
 精确生成根也可为单个普通文件；仍逐文件执行全部保护。目录不能冒充文件，未列兄弟成员不受影响。

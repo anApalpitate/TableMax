@@ -12,6 +12,8 @@ param(
     [string[]]$Protect = @(),
     [ValidateRange(0, [long]::MaxValue)][long]$AdditionalBytes = 0,
     [string[]]$HashScopes = @(),
+    [ValidatePattern('^\.[a-zA-Z0-9]{1,16}$')][string[]]$HashExtensions,
+    [string[]]$TrialReports = @(),
     [ValidateRange(1, [long]::MaxValue)][long]$HashMinBytes = 1048576,
     [switch]$VerifyManifest,
     [switch]$BindCurrentDelivery
@@ -22,6 +24,7 @@ if (($GoalHighBytes -eq 0 -and $GoalLowBytes -ne 0) -or
     throw 'Goal range must be inside the exclusive limit.'
 }
 if ($VerifyManifest -and -not $Manifest) { throw '-VerifyManifest requires -Manifest.' }
+if ($HashExtensions -and -not $HashScopes) { throw '-HashExtensions requires -HashScopes.' }
 if (-not ('TableMax.SlimInventory' -as [type])) {
     Add-Type -Path (Join-Path $PSScriptRoot 'SlimInventory.cs')
 }
@@ -35,6 +38,8 @@ $options.GoalLow = $GoalLowBytes
 $options.GoalHigh = $GoalHighBytes
 $options.AdditionalBytes = $AdditionalBytes
 $options.HashScopes = $HashScopes
+if ($HashExtensions) { $options.HashExtensions = $HashExtensions }
+foreach ($sample in $TrialReports) { $options.AddTrialReport($sample) }
 $options.HashMin = $HashMinBytes
 $options.VerifyManifest = $VerifyManifest
 foreach ($path in $Protect) { $options.AddProtection($path) }
