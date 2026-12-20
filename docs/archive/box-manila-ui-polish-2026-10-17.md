@@ -39,4 +39,4 @@
 
 ## 真实设备边界
 
-上述为本机隐藏WebView2及宿主Edge实际更新渲染，手机尺寸和应用显示缩放为模拟。实体手机／Safari、真实LAN、物理4K／Windows DPI、真人多人长局及线上更新正向下载未在本轮认证；与已有[设备接续](../tasks/manila-development.md)共用入口。普通commit／push不发布、不部署，也未生成发布source ZIP。其他工作区改动保持原状。
+上述为本机隐藏WebView2及宿主Edge实际更新渲染，手机尺寸和应用显示缩放为模拟。实体手机／Safari、真实LAN、物理4K／Windows DPI、真人多人长局及线上更新正向下载未在本轮认证；与已有[设备接续](manila-development-20261217.md)共用入口。普通commit／push不发布、不部署，也未生成发布source ZIP。其他工作区改动保持原状。

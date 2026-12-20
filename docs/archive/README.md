@@ -1,5 +1,7 @@
 # 归档索引
 
+[2026-12-17 任务整理与原文对照](task-consolidation-20261217.md)列出原始摘要、保留的历史文件与现行接续位置。
+
 [人机崛起首轮 UNO 试点](bot-rise-first-pilot-20261201.md)保留冻结条件、分批校准和首轮行为对照。当前结论见[人机任务](../tasks/bot-rise.md)。
 
 [2026-10-23 至 11-16 交付与验收](acceptance-2026-10-23-to-11-16.md)：保留本地 1.0.8.9／1.0.8.10、公共屏退役、游戏移除和宝可梦源码专项的原证明。现行状态见[验收](../reference/acceptance.md#当前源码与本地交付)。
@@ -8,9 +10,9 @@
 
 [架构整理前原文](architecture-before-optimization-20261030.md)与[实施前建议](architecture-improvements-plan-20261030.md)：保留原判断、参数与历史证明边界；不作为第二份当前架构。
 
-[全部游戏布局完成记录（2026-10-29）](all-games-layout-rollout-completed-20261029.md)：保留源码冻结快照、失败纠正与原证据；真人和新安装器等未完成项仍见[接续](../tasks/all-games-layout-rollout.md)。
+[全部游戏布局完成记录（2026-10-29）](all-games-layout-rollout-completed-20261029.md)：保留源码冻结快照、失败纠正与原证据；真人和新安装器等未完成项仍见[接续](../tasks/mobile-room-sync.md#仍需独立接续)。
 
-[全部游戏布局实施前计划（2026-10-29）](all-games-layout-rollout-plan-2026-10-29.md)：保留八游戏九玩法的原实施方案、批次与门槛；源码结果和真机等剩余项见[接续](../tasks/all-games-layout-rollout.md)，当前复用职责归界面与架构正文。
+[全部游戏布局实施前计划（2026-10-29）](all-games-layout-rollout-plan-2026-10-29.md)：保留八游戏九玩法的原实施方案、批次与门槛；源码结果和真机等剩余项见[接续](../tasks/mobile-room-sync.md#仍需独立接续)，当前复用职责归界面与架构正文。
 
 [德国小强UI全面重做（2026-10-24）](cockroach-poker-ui-redesign-20261024.md)：已完成三布局、弱文字动作、64张独立精修与统一灰背、完整状态验证及实际前后变化HTML；当前行为归游戏主题，未导出新安装器。
 
@@ -34,7 +36,7 @@
 
 [完整安装器34与深度瘦身审计（2026-10-18）](installer34-deep-audit-2026-10-18.md)：候选构建、原EXE标签归一化、容量补计及缺少current正式证明导致的清理门禁；未执行删除。
 
-[文档深度优化实施与原计划（2026-10-18）](documentation-optimization-2026-10-18.md)：正文重组、来源复核、文档工具、项目技能及实际失败和收益；剩余观察见[接续](../tasks/documentation-wiki-and-skills.md)。
+[文档深度优化实施与原计划（2026-10-18）](documentation-optimization-2026-10-18.md)：正文重组、来源复核、文档工具、项目技能及实际失败和收益；剩余观察见[接续](../tasks/development-efficiency.md#收益观察与接续标准)。
 
 [需求历史来源整合（2026-10-18）](requirements-history-2026-10-18.md)：首版范围、早期研究及已覆盖分发建议；现行要求归[需求基线](../requirements.md)。
 
@@ -54,7 +56,7 @@
 
 [设置修复与马尼拉体验深化（2026-10-16）](manila-experience-deepening-2026-10-16.md)：三端港湾、图形操作、素材与声画、全部失败及独立视觉审查、最终完整installer与系统验收；长期规格和当前交付进入对应主题。
 
-[马尼拉完整开发与安装验收（2026-10-16）](manila-2026-10-16.md)：经典规则、三档策略、原创写实沙盘、体验优化、系统安装与原EXE安全／原路径启动补证的完成过程；长期规格进入[游戏主题](../games/manila/README.md)，实体设备与未来发布进入[任务](../tasks/manila-development.md)。
+[马尼拉完整开发与安装验收（2026-10-16）](manila-2026-10-16.md)：经典规则、三档策略、原创写实沙盘、体验优化、系统安装与原EXE安全／原路径启动补证的完成过程；长期规格进入[游戏主题](../games/manila/README.md)，实体设备与未来发布进入[任务](../games/manila/validation-scenarios.md#待验的实体对局)。
 
 [v1.0.7发布后的本地旧交付退役](local-release-retirement-2026-10-16.md)：旧文件原路径、SHA及原文档入链映射；实际回收和目录占用维护在[瘦身结果](../reference/project-slimming.md#v107发布后旧本地交付退役2026-10-16)。
 

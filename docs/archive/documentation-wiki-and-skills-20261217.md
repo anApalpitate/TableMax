@@ -6,12 +6,12 @@
 - 启动基线：2026-10-18公开版本1.0.7，仅说明原任务起点；当前交付引用[当前验收](../reference/acceptance.md#当前源码与本地交付)。本任务只改文档及相关工具，不导出、安装、推广或发布新EXE。
 - 所属范围：现行方法见[维护规则](../reference/maintenance.md)，接口见[维护工具](../../tools/maintenance/README.md#定向markdown读取与迁移审计)，本试点涉及[文档维护](../../.agents/skills/tablemax-doc-maintenance/SKILL.md)与[范围验证](../../.agents/skills/tablemax-scoped-validation/SKILL.md)两项技能。
 - 有效证据：实施、原计划和失败记录见[实施归档](../archive/documentation-optimization-2026-10-18.md)；本轮证据在artifacts/maintenance/documentation-optimization/2026-10-18/。
-- 剩余缺口：2026-10-18 的固定夹具没有达到原目标；本轮三题有改善，真实任务累计进度见[实际任务采样](development-efficiency.md#实际任务采样)。
-- 下一步：[实际任务采样](development-efficiency.md#实际任务采样)已接入范围验收和收尾，第 5 个合格样本完成时评估收益并归档。
+- 剩余缺口：2026-10-18 的固定夹具没有达到原目标；本轮三题有改善，真实任务累计进度见[实际任务采样](../tasks/development-efficiency.md#实际任务采样)。
+- 下一步：[实际任务采样](../tasks/development-efficiency.md#实际任务采样)已接入范围验收和收尾，第 5 个合格样本完成时评估收益并归档。
 
 ## 收益观察与接续标准
 
-采样、复核与归档统一按[实际任务采样](development-efficiency.md#实际任务采样)执行。缩小查找路径并按准确标题／SHA 补读，避免减少调用却批量通读更多正文。保留固定 8 题输出反增与 6 题小幅下降两组原值。新会话的受限环境仅证明已声明的窄路径检索回退，全库枚举不可用时记录覆盖边界。
+采样、复核与归档统一按[实际任务采样](../tasks/development-efficiency.md#实际任务采样)执行。缩小查找路径并按准确标题／SHA 补读，避免减少调用却批量通读更多正文。保留固定 8 题输出反增与 6 题小幅下降两组原值。新会话的受限环境仅证明已声明的窄路径检索回退，全库枚举不可用时记录覆盖边界。
 
 ## 固定问题回放（2026-11-16）
 
@@ -39,4 +39,4 @@
 
 同日第三轮验收／验证职责整理、旧锚点、原24处地址核查及原件缺口见[本轮整理记录](../archive/historical-evidence-audit-2026-10-23.md#本轮整理与检查)。2026-11-16 已按现行运行器修正工具 README 的默认失败预算注释。真实任务收益仍待采样；原件可用性核查的证明范围保留。
 
-返回[任务索引](README.md)。
+返回[任务索引](../tasks/README.md)。

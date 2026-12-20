@@ -1,6 +1,6 @@
 # 文档深度优化实施与原计划（2026-10-18）
 
-性质：文档、工具与技能的实施记录及原计划来源；不证明任何新EXE、实体设备或安装流程通过。现行维护约定归[维护规则](../reference/maintenance.md)，剩余工作归[接续任务](../tasks/documentation-wiki-and-skills.md)。
+性质：文档、工具与技能的实施记录及原计划来源；不证明任何新EXE、实体设备或安装流程通过。现行维护约定归[维护规则](../reference/maintenance.md)，剩余工作归[接续任务](documentation-wiki-and-skills-20261217.md)。
 
 ## 已落地范围与验证边界
 

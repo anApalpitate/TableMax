@@ -116,7 +116,7 @@ React、React DOM 和宿主组件在 `/runtime/v1/` 只构建一份，独立入�
 
 ## 面向本轮适配的架构优化计划
 
-2026-10-29已开始落地，逐批证据见[全部游戏计划](../tasks/all-games-layout-rollout.md)。五项重复控件／偏好实现已由平台旧路径转发`web-host`已有导出：RulesGuide、DecisionCountdown、PlayModeBadge、useDecisionClock、useGuidancePreference；保留旧导入路径与盒子OverlayPanel特有上下文。共享测量收在`web-host/src/viewport/`，手机策略与非关闭式门禁留`apps/web`。控件去重的8项实际浏览器检查及测量的单测／浏览器检查通过，未修改规则、SDK契约版本、保存格式或冻结发行。
+2026-10-29已开始落地，逐批证据见[全部游戏计划](all-games-layout-rollout-20261217.md)。五项重复控件／偏好实现已由平台旧路径转发`web-host`已有导出：RulesGuide、DecisionCountdown、PlayModeBadge、useDecisionClock、useGuidancePreference；保留旧导入路径与盒子OverlayPanel特有上下文。共享测量收在`web-host/src/viewport/`，手机策略与非关闭式门禁留`apps/web`。控件去重的8项实际浏览器检查及测量的单测／浏览器检查通过，未修改规则、SDK契约版本、保存格式或冻结发行。
 
 下表保留改进动机与下一步门槛；不是所有候选都已实现。游戏大组件与锚点公共化只在有重复消费者和证据时推进，不附带批量搬目录。界面小接口的语义只在[界面复用](../reference/ui-composition.md)维护。
 

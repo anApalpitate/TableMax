@@ -149,10 +149,10 @@ python -B tools/analysis/bots/train-rl.py avalon tmp/<任务ID> --campaign 0 --w
 
 ## UNO 真人试跑的存档核对
 
-试跑结束后关闭本次房间应用，保留一份 `room.sqlite` 副本。命令使用只读连接，接受排表、参与编号和场次。默认读取副本中的当前房间，给出 `--match-id=<对局编号>` 时也可读取 SQLite 日志中的对应对局。将输出的单场记录放入试跑模板副本的 `matches`，补填实际构建和参与者反馈。[冻结排表](../../docs/tasks/uno-human-pilot-slots.md) · [记录模板](bots/uno-human-pilot/record-template.json)
+试跑结束后关闭本次房间应用，保留一份 `room.sqlite` 副本。命令使用只读连接，接受排表、参与编号和场次。默认读取副本中的当前房间，给出 `--match-id=<对局编号>` 时也可读取 SQLite 日志中的对应对局。将输出的单场记录放入试跑模板副本的 `matches`，补填实际构建和参与者反馈。[冻结排表](../../docs/archive/uno-human-pilot-slots-20261217.md) · [记录模板](bots/uno-human-pilot/record-template.json)
 
 ```powershell
-node --import tsx tools/analysis/bots/capture-uno-pilot.ts --roster=docs/tasks/uno-human-pilot-slots.md --save-copy=E:/pilot/room.sqlite --participant=UNO-01 --play=1 --duration-seconds=900
+node --import tsx tools/analysis/bots/capture-uno-pilot.ts --roster=docs/archive/uno-human-pilot-slots-20261217.md --save-copy=E:/pilot/room.sqlite --participant=UNO-01 --play=1 --duration-seconds=900
 node tools/analysis/bots/uno-human-pilot/summarize-pilot.mjs --input=E:/pilot/record.json
 ```
 

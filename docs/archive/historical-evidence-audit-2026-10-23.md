@@ -14,7 +14,7 @@
 
 本地current1.0.8.9的原EXE、payload、安装清单及原正式证明只读匹配，原件／隔离证据摘要匹配；本轮未再次安装、启动或联网复核发布状态，不把旧证明升级为当前源码或实体设备通过。所有本轮报告在`artifacts/maintenance/documentation-round3-20261023/`；没有临时输出，不需要任务删除脚本。
 
-用户2026-10-23明确暂缓修改其它活动任务拥有的`tools/test/README.md`，其默认失败阈值旧注释5待文件释放后改为实际10，已进入[文档接续](../tasks/documentation-wiki-and-skills.md)。本轮不混入该文件其它改动；现行验证政策、根入口及实际`failure-policy.mjs`仍采用默认10。
+用户2026-10-23明确暂缓修改其它活动任务拥有的`tools/test/README.md`，其默认失败阈值旧注释5待文件释放后改为实际10，已进入[文档接续](documentation-wiki-and-skills-20261217.md)。本轮不混入该文件其它改动；现行验证政策、根入口及实际`failure-policy.mjs`仍采用默认10。
 
 ## H01：TableMax-1.0.7.26-installer-win-x64-manifest.json
 

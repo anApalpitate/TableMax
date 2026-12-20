@@ -26,7 +26,7 @@
 
 根目录 `build-version.json` 维护所属三位公开版本与本地修订y；分配逻辑和回归在 `tools/shared/application-version.*`。`packages/game-sdk/src/compatibility.*` 维护平台真实能力及兼容选择，历史目录合并与协议7目录生成在 `tools/release/catalog-history.*`；操作和版本规则见[Release流程](release.md#三位公开版本与四位本地构建2026-10-12)。
 
-用户手写待办保存在 `docs/tasks/手写改动单.md`，只保留未完成原文与任务量标记；完成行为与证据分别进入对应规格和验收页。
+[历史手写改动单](../archive/手写改动单-20261217.md)保留用户原始记录。后续任务由[任务索引](../tasks/README.md)接续，完成行为与证据分别进入对应规格和验收页。
 
 `tools/build/`维护专属 Node 运行时指纹；`tools/maintenance/`维护构建／验证退出后的单次维护、截图策略与产物登记，安全删除复用同目录清理实现，见[自动维护](../../tools/maintenance/README.md)。其余工具已按用途归入 `tools/`，完整入口见[工具索引](../../tools/README.md)。
 
@@ -126,7 +126,9 @@ UNO 的经典 108 牌数据、规则／计分／秘密投影、策略、三端 U
 
 ## 外部美术素材工作区
 
-`E:\Proj\TMP\TableMaxMaterial` 用于本机美术资源搜索、原始资料保存、加工和交付候选核验；工作入口为 [AGENTS.md](../../../TMP/TableMaxMaterial/AGENTS.md)，内部分类见其 [目录职责](../../../TMP/TableMaxMaterial/docs/reference/project-structure.md)。该目录不创建 Git，也不属于本项目源码、构建输入或运行包。
+本机外部素材工作区约定为 `E:\Proj\TMP\TableMaxMaterial`。启用时先读取该目录的 `AGENTS.md` 和 `docs/reference/project-structure.md`。该目录不创建 Git，也不属于本项目源码、构建输入或运行包。
+
+2026-12-17 复核时，本机未找到该目录。仓库内可查[位图制作与核验](../subagent/imagegen.md#制作与核验)及[材料与产物边界](#材料与产物边界)。追溯旧清单时，`originals/` 指原件，`work/` 指制作过程和核验记录，`exports/` 指交付候选。核对具体文件时以已迁入的清单和哈希为准。
 
 后续素材任务可按明确派工将新原图、候选及处理证据放入该工作区；已存在于本项目 `artifacts/` 的原图、规则资料和验收证据保留原位置。核验后仅将实际采用的运行资源导入本项目 `assets/platform/` 或 `assets/games/<id>/`，同步对应来源／版本清单及必要 UI 引用；外部交付候选不代表已导入 UI 或通过产品验收。跨目录链接依赖当前本机布局，其他检出与运行程序不依赖此外部目录。
 

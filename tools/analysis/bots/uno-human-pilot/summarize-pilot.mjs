@@ -11,7 +11,10 @@ const { values } = parseArgs({
   options: { input: { type: 'string' }, 'verify-only': { type: 'boolean' } },
 });
 const { allowed, rosterSha256, schedule } = readUnoPilotRoster(
-  new URL('../../../../docs/tasks/uno-human-pilot-slots.md', import.meta.url),
+  new URL(
+    '../../../../docs/archive/uno-human-pilot-slots-20261217.md',
+    import.meta.url,
+  ),
 );
 const states = ['ended', 'interrupted', 'error', 'not-started'];
 const recordFields = new Set([

@@ -1,4 +1,4 @@
-> 2026-10-30归档。布局源码阶段已完成；当前仅保留[真人及后续接续](../tasks/all-games-layout-rollout.md)。 原文件：`docs/tasks/all-games-layout-rollout.md`，归档前UTF-8 SHA-256：`caf2bc1f0ee012c99451569fc12375c655a81ac199a2628fcb93fd09bfe97809`。修正搬迁后的相对链接并采用项目格式化，历史结论与未验范围保持。
+> 2026-10-30归档。布局源码阶段已完成；当前仅保留[真人及后续接续](all-games-layout-rollout-20261217.md)。 原文件：`docs/tasks/all-games-layout-rollout.md`，归档前UTF-8 SHA-256：`caf2bc1f0ee012c99451569fc12375c655a81ac199a2628fcb93fd09bfe97809`。修正搬迁后的相对链接并采用项目格式化，历史结论与未验范围保持。
 
 # 全部游戏布局接续
 

@@ -26,7 +26,7 @@
 - [唯一退役记录](../../artifacts/maintenance/reviewed-retirements/deep-slim-20261021-reviewed-once.json)、[保护复验](../../artifacts/maintenance/deep-slim-20261021/preservation-after.json)、[容量结果](../../artifacts/maintenance/deep-slim-20261021/capacity-result.json)。
 - [原生前采样（原件已退役）](history-cleanup-20261024.md)、[原生后采样（原件已退役）](history-cleanup-20261024.md)。
 
-现行边界见[工作区维护](../reference/workspace-maintenance.md)，未达目标的剩余工作见[接续](../tasks/installer-and-deep-slimming.md)。
+现行边界见[工作区维护](../reference/workspace-maintenance.md)，未达目标的剩余工作见[接续](installer-and-deep-slimming-20261217.md)。
 
 ## 同轮取名反馈精简
 
