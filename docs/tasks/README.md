@@ -2,11 +2,11 @@
 
 本页只列未完成事项。项目范围见[需求基线](../requirements.md)，交付和验收证据见[当前验收](../reference/acceptance.md#当前源码与本地交付)。
 
-按优先级选工作见[开发路线图](roadmap.md)。各任务页维护具体做法和证据，路线图维护先后关系。
+按优先级选工作见[开发路线图](roadmap.md)。各任务页维护具体做法和证据，路线图维护先后关系。需要分阶段执行时参照[Goal 提示词模板](../reference/goal-prompts.md#可复制模板)。
 
 ## 下一项首先做
 
-**[电力公司六人密集局改造](../games/power-grid/interaction.md#六人密集局改造验收计划)**。先做二维可读性与浅浮雕对照，再补[马尼拉一段航行小样](../games/manila/visual-design.md#微缩港湾试点)。按[三组对照](game-3d-adaptation.md#开发与验收顺序)验收，随任务[记录开发效率](development-efficiency.md#下一轮实测)。
+**[电力公司六人密集局改造](../games/power-grid/interaction.md#六人密集局改造验收计划)**。先做二维可读性与浅浮雕对照，再补[马尼拉一段航行小样](../games/manila/visual-design.md#微缩港湾试点)。按[最终方案](game-3d-adaptation.md#开发与验收顺序)验收，按需留存中间成果，随任务[记录开发效率](development-efficiency.md#下一轮实测)。
 
 ## 后续开发接续入口
 

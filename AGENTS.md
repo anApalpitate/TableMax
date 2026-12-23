@@ -8,6 +8,7 @@ Windows 全数字桌游平台，电脑管理兼展示，真人用玩家端，支
 
 验收需查文档时按[范围与试点](docs/reference/validation.md#按变更范围选择检查)先锁定采样。已注入的入口只补 diff。已知章节直读，否则查[索引](docs/README.md#开始开发)或[定向查询](docs/README.md#定向查询)。默认 8 KiB，MORE 按游标续读。归档仅追溯，生成物只查已知证据。
 
+- 起草或审阅 `/goal` 时查[Goal 提示词指导](docs/reference/goal-prompts.md)，每条提示词都写明先复核官方用法与当前环境。
 - 整合文档、复核来源用 `tablemax-doc-maintenance`，按改动选检查与复验用 `tablemax-scoped-validation`，项目容量与历史产物复审用 `tablemax-workspace-slimming`。可组合，不扩大授权。
 - UI／声画先查[用户偏好](docs/reference/art-preferences.md#agent-使用入口)和[通用视觉](docs/reference/visual-design.md)，再查[盒子](docs/reference/box-visual-design.md)或游戏。视觉设计与审查用本地 `frontend-design`。手机横屏只验[遮罩与恢复](docs/reference/visual-design.md#手机仅竖屏与横屏提示2026-10-28)。
 - 设置、相关权限与落盘从[统一设置](docs/reference/box-visual-design.md#统一设置)进入。运行栈、锁定依赖、配置根、资源根和迁移查[构建与运行](docs/reference/build-and-run.md)，命令查[工具索引](tools/README.md)。
