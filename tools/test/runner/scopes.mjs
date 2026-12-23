@@ -398,6 +398,11 @@ const verificationScopes = {
   'tools/test/support/screenshots.test.mjs': ['tooling'],
   'tools/test/support/installation-fixture.test.mjs': ['tooling'],
   'tools/test/desktop/verify-service-stop.mjs': ['shared', 'tooling'],
+  'tools/test/desktop/verify-portable-storage.mjs': [
+    'box',
+    'shared',
+    'tooling',
+  ],
   'tools/test/desktop/verify-window-startup.mjs': ['box', 'shared', 'tooling'],
   'tools/test/desktop/verify-host-only-native.mjs': [
     'box',
@@ -435,6 +440,11 @@ const verificationScopes = {
   'tools/test/desktop/verify-shutdown.mjs': ['box', 'shared', 'tooling'],
   'tools/maintenance/coordinator.test.mjs': ['tooling'],
   'tools/analysis/storage/space-analysis.test.mjs': ['tooling'],
+  'tools/analysis/desktop-upgrade/measure-operability.mjs': [
+    'box',
+    'shared',
+    'tooling',
+  ],
   'tools/analysis/desktop-upgrade/measure-tauri-restart.mjs': [
     'shared',
     'tooling',
@@ -554,6 +564,11 @@ const verificationScopes = {
   ],
   'tools/test/platform/verify-orb-layout.mjs': ['shared', ...gameScopes],
   'tools/test/games/modern-art/verify-modern-art-debug.mjs': [
+    'box',
+    'shared',
+    'game:modern-art',
+  ],
+  'tools/test/games/modern-art/verify-room-resume.mjs': [
     'box',
     'shared',
     'game:modern-art',

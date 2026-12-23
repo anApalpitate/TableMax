@@ -37,6 +37,7 @@ function setup() {
   const confirmed = vi.fn();
   const commandReply = vi.fn();
   let hasCommand = false;
+  let actionId: string | undefined;
   let connected = true;
   const sync = new ReliableRoomSync<View>({
     connected: () => connected,
@@ -49,6 +50,7 @@ function setup() {
     confirmed,
     commandReply,
     hasCommand: () => hasCommand,
+    actionId: () => actionId,
     now: () => Date.now(),
     random: () => 0.5,
   });
@@ -74,8 +76,9 @@ function setup() {
     commandReply,
     reply,
     unchanged,
-    pending: () => {
+    pending: (id = 'ongoing') => {
       hasCommand = true;
+      actionId = id;
     },
     offline: () => {
       connected = false;
@@ -158,6 +161,81 @@ describe('authorized room synchronization', () => {
     expect(s.applied).toEqual([]);
     s.reply(1, projection(10));
     expect(s.sync.ready).toBe(true);
+  });
+  it('retires a lightweight probe on a blocking wake instead of unlocking with a pre-wake acknowledgement', () => {
+    const s = setup();
+    s.sync.transportConnected();
+    s.reply(0);
+    vi.advanceTimersByTime(500);
+    expect(s.requests[1]!.kind).toBe('probe');
+    s.sync.request(true);
+    s.sync.request(true);
+    expect(s.requests.map((x) => x.kind)).toEqual(['full', 'probe', 'full']);
+    s.unchanged(1);
+    expect(s.sync.ready).toBe(false);
+    expect(s.confirmed).toHaveBeenCalledTimes(1);
+    s.reply(2, projection(3));
+    expect(s.sync.ready).toBe(true);
+    expect(s.applied.at(-1)).toMatchObject({
+      restoring: true,
+      view: { revision: 3 },
+    });
+  });
+  it('does not retry a disconnected transport while hidden; coalesces wake events into one immediate reconnect', () => {
+    const s = setup();
+    s.sync.transportConnected();
+    s.reply(0);
+    s.sync.setForeground(false);
+    s.offline();
+    s.sync.transportDisconnected();
+    vi.advanceTimersByTime(60000);
+    expect(s.reconnect).not.toHaveBeenCalled();
+    s.sync.setForeground(true);
+    s.sync.request(true);
+    s.sync.request(true);
+    expect(s.reconnect.mock.calls).toEqual([[0]]);
+    s.sync.transportDisconnected();
+    expect(s.reconnect).toHaveBeenLastCalledWith(500);
+    expect(s.sync.ready).toBe(false);
+  });
+  it('coalesces repeated checks while an action outcome is still in flight', () => {
+    const s = setup();
+    s.sync.transportConnected();
+    s.reply(0);
+    s.pending();
+    s.sync.queryCommand();
+    s.sync.queryCommand();
+    s.sync.queryCommand();
+    s.reply(1, projection(2));
+    expect(s.commandReply).toHaveBeenCalledOnce();
+    expect(s.requests.map((x) => x.kind)).toEqual(['full', 'command']);
+  });
+  it('does not accept an internally inconsistent recovery snapshot as confirmation of the current room', () => {
+    const s = setup();
+    s.sync.transportConnected();
+    s.reply(0);
+    s.sync.request(true);
+    const bad = projection(2);
+    bad.view.branch = 9;
+    s.reply(1, bad);
+    expect(s.sync.ready).toBe(false);
+    expect(s.confirmed).toHaveBeenCalledTimes(1);
+    expect(s.reconnect).toHaveBeenCalledOnce();
+  });
+  it('does not coalesce a new action with an old status query that outlived its acknowledgement', () => {
+    const s = setup();
+    s.sync.transportConnected();
+    s.reply(0);
+    s.pending('one');
+    s.sync.queryCommand();
+    s.pending('two');
+    s.sync.queryCommand();
+    s.reply(1, projection(20));
+    expect(s.commandReply).not.toHaveBeenCalled();
+    expect(s.sync.stamp?.viewSeq).toBe(1);
+    s.reply(2, projection(2));
+    expect(s.commandReply).toHaveBeenCalledOnce();
+    expect(s.sync.stamp?.viewSeq).toBe(2);
   });
   it('keeps a saved update newer than the sync snapshot without replaying presentation', () => {
     const s = setup();

@@ -12,6 +12,8 @@ import {
 import { join, resolve, dirname, sep } from 'node:path';
 import { assertWorkspaceRoot } from '../../shared/workspace-root.mjs';
 import { applicationVersion } from '../../shared/application-version.mjs';
+import { createReadPhase } from '../../build/read-phase.mjs';
+import { runUnitPool } from '../../build/unit-scheduler.mjs';
 import {
   buildUnit,
   discover,
@@ -50,10 +52,17 @@ const app = join(root, 'app');
 const out = join(root, 'signed');
 const target = join(app, 'preinstalled-games');
 const { releaseVersion: version, buildVersion } = await applicationVersion();
+const started = performance.now();
 const modules = (await discover()).filter((m) => !m.internal);
-const inputs = await unitsFor(modules, undefined, { production: true });
-const units = [];
-for (const unit of inputs) units.push(await buildUnit(unit));
+// Reuse reads within a phase, never across the final verification boundary.
+// The same scheduler as the production build keeps native tool use exclusive.
+const inputPhase = createReadPhase('source-runtime-inputs');
+const inputs = await unitsFor(modules, inputPhase, { production: true });
+const units = await runUnitPool(inputs, {
+  jobs: 2,
+  run: (unit) => buildUnit(unit, false, { inputPhase }),
+});
+const built = performance.now();
 const snapshot = { modules, units, version, buildVersion };
 const releaseTag = 'v' + version;
 await packageGames({
@@ -152,7 +161,9 @@ await writeFile(
   JSON.stringify(modules.map(projectGameCatalog)) + '\n',
   { flag: 'wx' },
 );
-for (const unit of units) await validateInputs(unit);
+const assembled = performance.now();
+const verificationPhase = createReadPhase('source-runtime-verification');
+for (const unit of units) await validateInputs(unit, verificationPhase);
 assert.deepEqual(
   (await discover()).filter((m) => !m.internal),
   modules,
@@ -165,6 +176,13 @@ const record = {
   verification,
   files: await inventory(app),
   units: units.map(({ id, fingerprint }) => ({ id, fingerprint })),
+  timings: {
+    buildMs: built - started,
+    packageAndCopyMs: assembled - built,
+    verificationMs: performance.now() - assembled,
+    cacheHits: units.filter((unit) => unit.cached).length,
+    phases: [inputPhase.stats, verificationPhase.stats],
+  },
 };
 await writeFile(
   join(root, 'source-runtime.json'),

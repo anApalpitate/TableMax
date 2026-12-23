@@ -52,6 +52,14 @@ test('source auction, restart and package baselines only run in their declared s
       ['shared', ...gameIds.map((id) => 'game:' + id)],
     ],
     [
+      'tools/analysis/desktop-upgrade/measure-operability.mjs',
+      ['box', 'shared', 'tooling'],
+    ],
+    [
+      'tools/test/desktop/verify-portable-storage.mjs',
+      ['box', 'shared', 'tooling'],
+    ],
+    [
       'tools/analysis/desktop-upgrade/measure-tauri-restart.mjs',
       ['shared', 'tooling'],
     ],

@@ -33,6 +33,7 @@ type Ticket = {
   kind: SyncRequestKind;
   startedAt: number;
   timeout: number;
+  actionId: string | undefined;
 };
 type Options<View> = {
   connected(): boolean;
@@ -49,6 +50,7 @@ type Options<View> = {
   confirmed?(projection: RoomProjection<View>, restoring: boolean): void;
   commandReply?(reply: RoomSyncReply<View>): void;
   hasCommand?(): boolean;
+  actionId?(): string | undefined;
   now?(): number;
   random?(): number;
 };
@@ -69,6 +71,7 @@ export class ReliableRoomSync<View extends RoomVersion> {
   private leaseUntil = 0;
   private failures = 0;
   private reconnectAttempts = 0;
+  private wakeConnecting = false;
   private rtt = 0;
   private samples = 0;
   private needsFull = false;
@@ -118,6 +121,7 @@ export class ReliableRoomSync<View extends RoomVersion> {
   }
   transportConnected() {
     if (this.disposed) return;
+    this.wakeConnecting = false;
     this.epoch++;
     this.inFlight = null;
     this.failures = 0;
@@ -128,11 +132,13 @@ export class ReliableRoomSync<View extends RoomVersion> {
   }
   transportDisconnected() {
     if (this.disposed) return;
+    this.wakeConnecting = false;
     this.epoch++;
     this.inFlight = null;
     this.cancelTimer();
     this.restoring = true;
     this.phase('reconnecting');
+    if (!this.foreground) return;
     const delay = Math.min(
       4000,
       500 * 2 ** Math.min(this.reconnectAttempts++, 3),
@@ -143,6 +149,7 @@ export class ReliableRoomSync<View extends RoomVersion> {
     if (this.disposed || value === this.foreground) return;
     this.foreground = value;
     if (!value) {
+      this.wakeConnecting = false;
       this.epoch++;
       this.inFlight = null;
       this.cancelTimer();
@@ -169,11 +176,25 @@ export class ReliableRoomSync<View extends RoomVersion> {
     if (this.disposed) return;
     if (block) {
       this.restoring = true;
+      // Online, pageshow and visibilitychange may all describe the same wake.
+      // Do not compound the retry delay or queue multiple socket handshakes.
+      if (this.foreground && !this.options.connected()) {
+        if (this.wakeConnecting) return;
+        this.wakeConnecting = true;
+        this.epoch++;
+        this.inFlight = null;
+        this.cancelTimer();
+        this.phase('reconnecting');
+        this.options.reconnect(0);
+        return;
+      }
       this.phase('syncing');
-      // A wake can precede the suspended request's timeout callback.
+      // A lightweight acknowledgement issued before the wake cannot restore
+      // the room. Reuse complete requests only while their deadline is valid.
       if (
         this.inFlight &&
-        this.now() - this.inFlight.startedAt >= this.inFlight.timeout
+        (this.inFlight.kind === 'probe' ||
+          this.now() - this.inFlight.startedAt >= this.inFlight.timeout)
       ) {
         this.epoch++;
         this.inFlight = null;
@@ -184,8 +205,13 @@ export class ReliableRoomSync<View extends RoomVersion> {
   }
   queryCommand() {
     if (this.disposed || !this.options.hasCommand?.()) return;
+    if (
+      this.inFlight?.kind === 'command' &&
+      this.inFlight.actionId === this.options.actionId?.()
+    )
+      return;
     this.needsCommand = true;
-    if (this.inFlight && !this.restoring && this.inFlight.kind !== 'command') {
+    if (this.inFlight && !this.restoring) {
       // Retire a routine ticket so an 800 ms action check need not wait for it.
       // Its eventual callback is fenced by the new ticket's id.
       this.inFlight = null;
@@ -255,6 +281,7 @@ export class ReliableRoomSync<View extends RoomVersion> {
       kind,
       startedAt: now,
       timeout: kind === 'probe' ? this.probeTimeout : ROOM_SYNC_TIMEOUT,
+      actionId: kind === 'command' ? this.options.actionId?.() : undefined,
     };
     this.inFlight = ticket;
     this.options.request(kind, this.stamp, ticket.timeout, (error, reply) => {
@@ -296,7 +323,12 @@ export class ReliableRoomSync<View extends RoomVersion> {
           this.pump();
           return;
         }
-        this.accept(reply, 'sync');
+        // Older replies may cross a push. An inconsistent context must
+        // never renew the lease or unlock the action controls.
+        if (!this.accept(reply, 'sync') && !staleRecovery) {
+          this.failed(ticket.kind);
+          return;
+        }
       } else if (!old || !sameRoomStamp(incoming, old)) {
         if (
           !old ||

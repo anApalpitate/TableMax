@@ -329,6 +329,7 @@ export function useRoomSession(role: ScreenRole) {
         }
       },
       hasCommand: () => Boolean(pending.current && !pendingImage.current),
+      actionId: () => pending.current?.actionId,
       commandReply: (input) => {
         if (!currentSession()) return;
         const parsed = RoomCommandStatusReplySchema.safeParse(input);
@@ -369,6 +370,8 @@ export function useRoomSession(role: ScreenRole) {
       },
       confirmed: (projection, restoring) => {
         if (!currentSession()) return;
+        if (reconnectTimer) clearTimeout(reconnectTimer);
+        reconnectTimer = null;
         recordRoomSyncDiagnostic({ phase: 'connection', kind: 'confirmed' });
         const next = projection.view;
         setMessage((current) =>
@@ -687,6 +690,8 @@ export function useRoomSession(role: ScreenRole) {
     }, ROOM_SYNC_INTERVAL);
     const wake = () => {
       if (document.visibilityState === 'hidden') {
+        if (reconnectTimer) clearTimeout(reconnectTimer);
+        reconnectTimer = null;
         synchronization.setForeground(false);
         return;
       }
