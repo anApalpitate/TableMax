@@ -265,11 +265,11 @@
       "id": "ra/tiles/art",
       "file": "tiles/art.webp",
       "purpose": "牌桌、特效与悬停共用石板",
-      "version": 4,
+      "version": 5,
       "width": 640,
       "height": 725,
-      "bytes": 425892,
-      "sha256": "fdf92142457d3ea79eb51bc92d31e271bfe9926c54f064ed0318dfb724a930c8",
+      "bytes": 425558,
+      "sha256": "12c5e0ef1cd05d66d7407e2af59a38aa0ee2bfb45e880c111787150a8274ca80",
       "transparent": true,
       "source": "OpenAI ImageGen built-in edit with reference to the existing publisher-derived face",
       "sourceTitle": "艺术板块",
@@ -285,7 +285,9 @@
       "rights": "Owner directs local game use. Publisher-derived reference art; redistribution rights unverified.",
       "processing": "Transparent crop from the high-resolution master, proportionally downsampled with Lanczos to both dimensions at or above 640×720. Lossless WebP with exact RGBA round trip.",
       "originalFile": "work/ra/component-review/tile-civilization-art.png",
-      "originalSha256": "2b093346c20a82b29d2e596e92d6f0786feb5b3067096e49233dc2ffe13cef8d"
+      "originalSha256": "2b093346c20a82b29d2e596e92d6f0786feb5b3067096e49233dc2ffe13cef8d",
+      "previousRuntimeSha256": "fdf92142457d3ea79eb51bc92d31e271bfe9926c54f064ed0318dfb724a930c8",
+      "rgbaSha256": "5fefcc002830b2dd4e7f983f0706af22f7edc3e9832e4c18e1db2c3735d147a9"
     },
     {
       "id": "ra/tiles/religion",
@@ -317,11 +319,11 @@
       "id": "ra/tiles/writing",
       "file": "tiles/writing.webp",
       "purpose": "牌桌、特效与悬停共用石板",
-      "version": 3,
+      "version": 4,
       "width": 646,
       "height": 720,
-      "bytes": 463954,
-      "sha256": "14e2de0a655de3e421f2940dff3d68028d1832125c703b8c322201d8947e8cc2",
+      "bytes": 444212,
+      "sha256": "b6c687aebf0d960eaea47b8c8aa6e4273b06c7bf77c03593a5e9d3e205cc0688",
       "transparent": true,
       "source": "TableMaxMaterial flat-review-v2",
       "sourceTitle": "书写板块",
@@ -338,17 +340,19 @@
       "rights": "Owner directs local game use. Publisher-derived reference art; redistribution rights unverified.",
       "processing": "Byte-for-byte adoption of the verified lossless source previously used for inspecting this tile.",
       "originalFile": "work/ra/component-review/tile-civilization-writing.png",
-      "originalSha256": "05dfe4d9750c4ceca4a8cc4eb03c2bc3b9ade933a6a0c017ecee8c22a4718a72"
+      "originalSha256": "05dfe4d9750c4ceca4a8cc4eb03c2bc3b9ade933a6a0c017ecee8c22a4718a72",
+      "previousRuntimeSha256": "14e2de0a655de3e421f2940dff3d68028d1832125c703b8c322201d8947e8cc2",
+      "rgbaSha256": "96b9857f8afe40c665be10bc5bc92e14332d00a38eefd5a05ba82a3c29cb7be3"
     },
     {
       "id": "ra/tiles/agriculture",
       "file": "tiles/agriculture.webp",
       "purpose": "牌桌、特效与悬停共用石板",
-      "version": 4,
+      "version": 5,
       "width": 640,
       "height": 778,
-      "bytes": 552050,
-      "sha256": "a00500e66eebb2dc6de5ed48f39ef0da80f0505555692af2575b1b982b13d032",
+      "bytes": 551868,
+      "sha256": "4a7780ef295d27b1b41bcb9ab2805481d1d945fd2d05f5a7aa2da6353d4abb0b",
       "transparent": true,
       "source": "OpenAI ImageGen built-in edit with reference to the existing publisher-derived face",
       "sourceTitle": "农业板块",
@@ -364,7 +368,9 @@
       "rights": "Owner directs local game use. Publisher-derived reference art; redistribution rights unverified.",
       "processing": "Transparent crop from the high-resolution master, proportionally downsampled with Lanczos to both dimensions at or above 640×720. Lossless WebP with exact RGBA round trip.",
       "originalFile": "work/ra/component-review/tile-civilization-agriculture.png",
-      "originalSha256": "eb857252482ffa4687d378b628ca3c7dc7f6057a4bf1585db4d7bb76697bde46"
+      "originalSha256": "eb857252482ffa4687d378b628ca3c7dc7f6057a4bf1585db4d7bb76697bde46",
+      "previousRuntimeSha256": "a00500e66eebb2dc6de5ed48f39ef0da80f0505555692af2575b1b982b13d032",
+      "rgbaSha256": "fc7f91d1182b2af603ecde3030ce4431705f65da9f15a2796d32f00fb8342cd0"
     },
     {
       "id": "ra/tiles/astronomy",
@@ -397,11 +403,11 @@
       "id": "ra/tiles/sphinx",
       "file": "tiles/sphinx.webp",
       "purpose": "牌桌、特效与悬停共用石板",
-      "version": 3,
+      "version": 4,
       "width": 640,
       "height": 720,
-      "bytes": 404444,
-      "sha256": "0f9ad1cf88f4328c7d0e22c33bc44df9e7233d4fb76553e56e315d42a627e485",
+      "bytes": 384564,
+      "sha256": "1be6b73ebe37e35268a14fc49809186f71ad1e62fa246ed5d3453856d9a30e9b",
       "transparent": true,
       "source": "TableMaxMaterial flat-review-v2",
       "sourceTitle": "狮身人面像板块",
@@ -418,7 +424,9 @@
       "rights": "Owner directs local game use. Publisher-derived reference art; redistribution rights unverified.",
       "processing": "Byte-for-byte adoption of the verified lossless source previously used for inspecting this tile.",
       "originalFile": "work/ra/component-review/tile-monument-sphinx.png",
-      "originalSha256": "35da1608f2b885a619ea016f19f2c4f63ddd269221e27c64d7b66a7766f29d3d"
+      "originalSha256": "35da1608f2b885a619ea016f19f2c4f63ddd269221e27c64d7b66a7766f29d3d",
+      "previousRuntimeSha256": "0f9ad1cf88f4328c7d0e22c33bc44df9e7233d4fb76553e56e315d42a627e485",
+      "rgbaSha256": "e58275f4726c2d1be7ed046daeb766919241ce320ac6fe0d941f7666719a4bec"
     },
     {
       "id": "ra/tiles/pyramid",
@@ -476,11 +484,11 @@
       "id": "ra/tiles/statue",
       "file": "tiles/statue.webp",
       "purpose": "牌桌、特效与悬停共用石板",
-      "version": 4,
+      "version": 5,
       "width": 640,
       "height": 724,
-      "bytes": 419724,
-      "sha256": "0e7a01ac08148bbfda081cdb23b0a983dd1f8d15b554b0d84fc2eb84e516d0f5",
+      "bytes": 419492,
+      "sha256": "d4c7ee1c85dcac7003dcab1b541ef45bab12b4a8703ccf4c98f22d5c420e3eae",
       "transparent": true,
       "source": "OpenAI ImageGen built-in edit with reference to the existing publisher-derived face",
       "sourceTitle": "雕像板块",
@@ -496,17 +504,19 @@
       "rights": "Owner directs local game use. Publisher-derived reference art; redistribution rights unverified.",
       "processing": "Transparent crop from the high-resolution master, proportionally downsampled with Lanczos to both dimensions at or above 640×720. Lossless WebP with exact RGBA round trip.",
       "originalFile": "work/ra/component-review/tile-monument-statues.png",
-      "originalSha256": "2c343aefbabcec7ea6c338d10f0bd28ab8bd99f0a472714b7fc6850196594a0f"
+      "originalSha256": "2c343aefbabcec7ea6c338d10f0bd28ab8bd99f0a472714b7fc6850196594a0f",
+      "previousRuntimeSha256": "0e7a01ac08148bbfda081cdb23b0a983dd1f8d15b554b0d84fc2eb84e516d0f5",
+      "rgbaSha256": "c3fbb28a1f9ae9cba386bef5144de0b483eb9fb4166218e11bb422d93c578536"
     },
     {
       "id": "ra/tiles/mortuary",
       "file": "tiles/mortuary.webp",
       "purpose": "牌桌、特效与悬停共用石板",
-      "version": 4,
+      "version": 5,
       "width": 640,
       "height": 721,
-      "bytes": 440840,
-      "sha256": "f9f1300674d3acdbc235c394f46035c8cfca9aedb7d0a5ac74c5f076857bd60a",
+      "bytes": 440528,
+      "sha256": "006b65c8cc61f5c83b18d59489ee34535c9d717d9164882537332a50f58440f3",
       "transparent": true,
       "source": "TableMaxMaterial flat-review-v2",
       "sourceTitle": "陵墓板块",
@@ -523,17 +533,19 @@
       "rights": "Owner directs local game use. Publisher-derived reference art; redistribution rights unverified.",
       "processing": "Transparent crop from the high-resolution master, proportionally downsampled with Lanczos to both dimensions at or above 640×720. Lossless WebP with exact RGBA round trip.",
       "originalFile": "work/ra/component-review/tile-monument-mortuary.png",
-      "originalSha256": "836fec90bbd79907b04dd6776837a4e5b47e185665e071062508352c4bf0e406"
+      "originalSha256": "836fec90bbd79907b04dd6776837a4e5b47e185665e071062508352c4bf0e406",
+      "previousRuntimeSha256": "f9f1300674d3acdbc235c394f46035c8cfca9aedb7d0a5ac74c5f076857bd60a",
+      "rgbaSha256": "f5a04ee13250cef0de3ed1150dbab32690cc3251ad6c09488b34233738041ae7"
     },
     {
       "id": "ra/tiles/shrine",
       "file": "tiles/shrine.webp",
       "purpose": "牌桌、特效与悬停共用石板",
-      "version": 4,
+      "version": 5,
       "width": 640,
       "height": 756,
-      "bytes": 360956,
-      "sha256": "a39d340a57bca87d4d80285c06819d55e9973315b462aaebca3f9df1a3789a0e",
+      "bytes": 360826,
+      "sha256": "fcb1e7eee9ab7c2d7dd7c5abd49982bd0948decc0d6baba81e4f8a966ed57543",
       "transparent": true,
       "source": "OpenAI ImageGen built-in edit with reference to the existing publisher-derived face",
       "sourceTitle": "圣龛板块",
@@ -549,17 +561,19 @@
       "rights": "Owner directs local game use. Publisher-derived reference art; redistribution rights unverified.",
       "processing": "Transparent crop from the high-resolution master, proportionally downsampled with Lanczos to both dimensions at or above 640×720. Lossless WebP with exact RGBA round trip.",
       "originalFile": "work/ra/component-review/tile-monument-shrine.png",
-      "originalSha256": "2739e2a5b2c59e31375e324e77958774dc9ff3eaab2ff5ebc47221a40e2c22e7"
+      "originalSha256": "2739e2a5b2c59e31375e324e77958774dc9ff3eaab2ff5ebc47221a40e2c22e7",
+      "previousRuntimeSha256": "a39d340a57bca87d4d80285c06819d55e9973315b462aaebca3f9df1a3789a0e",
+      "rgbaSha256": "671463033d023cd6289293b457ef0a9a1761b6d29d2852c4e55c58bfa2556b86"
     },
     {
       "id": "ra/tiles/temple",
       "file": "tiles/temple.webp",
       "purpose": "牌桌、特效与悬停共用石板",
-      "version": 4,
+      "version": 5,
       "width": 640,
       "height": 721,
-      "bytes": 516608,
-      "sha256": "22719131c09d4ebfa18dbf92caf13573613b2eff4f3239199e624114fc7c1246",
+      "bytes": 516348,
+      "sha256": "e68d023b35ce57233a6296b98dc2c6f5ea247863f327195b8f75a326310bf5c3",
       "transparent": true,
       "source": "TableMaxMaterial flat-review-v2",
       "sourceTitle": "神庙板块",
@@ -576,7 +590,9 @@
       "rights": "Owner directs local game use. Publisher-derived reference art; redistribution rights unverified.",
       "processing": "Transparent crop from the high-resolution master, proportionally downsampled with Lanczos to both dimensions at or above 640×720. Lossless WebP with exact RGBA round trip.",
       "originalFile": "work/ra/component-review/tile-monument-temple.png",
-      "originalSha256": "d3d9860ec3c696ad0a602aba83a09ef19bcec3344238b48b1386d6509453a123"
+      "originalSha256": "d3d9860ec3c696ad0a602aba83a09ef19bcec3344238b48b1386d6509453a123",
+      "previousRuntimeSha256": "22719131c09d4ebfa18dbf92caf13573613b2eff4f3239199e624114fc7c1246",
+      "rgbaSha256": "f6b42cd9399b57a6b52a86301dff1f4b6684c974f9580fb8b52c906ef63955d0"
     },
     {
       "id": "ra/tiles/step-pyramid",
@@ -634,11 +650,11 @@
       "id": "ra/tiles/nile",
       "file": "tiles/nile.webp",
       "purpose": "牌桌、特效与悬停共用石板",
-      "version": 4,
+      "version": 5,
       "width": 640,
       "height": 736,
-      "bytes": 520636,
-      "sha256": "a40efa2a5e9a7e8ecb04b5f35b1f10cbe56c1705af5b2d7ac66f67ef2c1787eb",
+      "bytes": 520332,
+      "sha256": "54cdc788daa0a35640d094835c5cff16a8cf7735f41d0b86959b72c5e456b224",
       "transparent": true,
       "source": "OpenAI ImageGen built-in edit with reference to the existing publisher-derived face",
       "sourceTitle": "尼罗河板块",
@@ -654,7 +670,9 @@
       "rights": "Owner directs local game use. Publisher-derived reference art; redistribution rights unverified.",
       "processing": "Transparent crop from the high-resolution master, proportionally downsampled with Lanczos to both dimensions at or above 640×720. Lossless WebP with exact RGBA round trip.",
       "originalFile": "work/ra/component-review/tile-nile.png",
-      "originalSha256": "b37a178b262c163d28fe2081c3f63dcab23941589244c6a7b16df9e85e00e53e"
+      "originalSha256": "b37a178b262c163d28fe2081c3f63dcab23941589244c6a7b16df9e85e00e53e",
+      "previousRuntimeSha256": "a40efa2a5e9a7e8ecb04b5f35b1f10cbe56c1705af5b2d7ac66f67ef2c1787eb",
+      "rgbaSha256": "e8145ac370ac8a1d3299d220d18784781d9590a749282fd1e5e88cdb65b98508"
     },
     {
       "id": "ra/tiles/flood",
@@ -686,11 +704,11 @@
       "id": "ra/tiles/god",
       "file": "tiles/god.webp",
       "purpose": "牌桌、特效与悬停共用石板",
-      "version": 4,
+      "version": 5,
       "width": 640,
       "height": 729,
-      "bytes": 566520,
-      "sha256": "1dc72c313ade64e8a5fcb9514374c1bf8b52ec5ee75a4bf9197e610470ed47be",
+      "bytes": 566476,
+      "sha256": "84083b10967b1d5251c2efdf70e3aab71817b6b2160efb8788f47b370606b65b",
       "transparent": true,
       "source": "OpenAI ImageGen built-in edit with reference to the existing publisher-derived face",
       "sourceTitle": "神明板块",
@@ -706,7 +724,9 @@
       "rights": "Owner directs local game use. Publisher-derived reference art; redistribution rights unverified.",
       "processing": "Transparent crop from the high-resolution master, proportionally downsampled with Lanczos to both dimensions at or above 640×720. Lossless WebP with exact RGBA round trip.",
       "originalFile": "work/ra/component-review/tile-god.png",
-      "originalSha256": "4ac67fa2c2e11e4a18f6ac4dd58c03692403f093642b90e06a34f39b3fab7998"
+      "originalSha256": "4ac67fa2c2e11e4a18f6ac4dd58c03692403f093642b90e06a34f39b3fab7998",
+      "previousRuntimeSha256": "1dc72c313ade64e8a5fcb9514374c1bf8b52ec5ee75a4bf9197e610470ed47be",
+      "rgbaSha256": "f8bbcbf1a47c975ca6f9cf696fbf806e12bc4516184de5870ca3ed66439ff121"
     },
     {
       "id": "ra/tiles/gold",
@@ -764,11 +784,11 @@
       "id": "ra/tiles/war",
       "file": "tiles/war.webp",
       "purpose": "牌桌、特效与悬停共用石板",
-      "version": 4,
+      "version": 5,
       "width": 640,
       "height": 768,
-      "bytes": 458590,
-      "sha256": "55fc4f9365ff3bdb54f239d3cae568c7a2316952de31d3bbe74dd0fbc1e0fd7f",
+      "bytes": 458532,
+      "sha256": "59eb4ba25d0b1e9af960f218f5fd03306aa8d6aa14d7bbb03210287913673af1",
       "transparent": true,
       "source": "OpenAI ImageGen built-in edit with reference to the existing publisher-derived face",
       "sourceTitle": "战争板块",
@@ -784,17 +804,19 @@
       "rights": "Owner directs local game use. Publisher-derived reference art; redistribution rights unverified.",
       "processing": "Transparent crop from the high-resolution master, proportionally downsampled with Lanczos to both dimensions at or above 640×720. Lossless WebP with exact RGBA round trip.",
       "originalFile": "work/ra/component-review/tile-disaster-war.png",
-      "originalSha256": "cb1d2b84a34b7306a6297ea6d9fd8beef5f118e8793f1eef0477f7f4dcadd73f"
+      "originalSha256": "cb1d2b84a34b7306a6297ea6d9fd8beef5f118e8793f1eef0477f7f4dcadd73f",
+      "previousRuntimeSha256": "55fc4f9365ff3bdb54f239d3cae568c7a2316952de31d3bbe74dd0fbc1e0fd7f",
+      "rgbaSha256": "3294a9777178f3bac283b43a0e1be61fa0293e24f051493048340eefe18087b0"
     },
     {
       "id": "ra/tiles/earthquake",
       "file": "tiles/earthquake.webp",
       "purpose": "牌桌、特效与悬停共用石板",
-      "version": 4,
+      "version": 5,
       "width": 640,
       "height": 730,
-      "bytes": 557220,
-      "sha256": "c3a06d3be20b086e7fa24ab013f67503ecc35e65603ec307a438b14eae8dadf9",
+      "bytes": 557200,
+      "sha256": "fe854a053247142804ef0de6800ca6344784dca385e8b2f3107985b611f65b8e",
       "transparent": true,
       "source": "TableMaxMaterial flat-review-v2",
       "sourceTitle": "地震板块",
@@ -811,7 +833,9 @@
       "rights": "Owner directs local game use. Publisher-derived reference art; redistribution rights unverified.",
       "processing": "Transparent crop from the high-resolution master, proportionally downsampled with Lanczos to both dimensions at or above 640×720. Lossless WebP with exact RGBA round trip.",
       "originalFile": "work/ra/component-review/tile-disaster-earthquake.png",
-      "originalSha256": "e2699457a9505ffddfa0c71698582f9371df89c5aef389031ae12c92cd075e94"
+      "originalSha256": "e2699457a9505ffddfa0c71698582f9371df89c5aef389031ae12c92cd075e94",
+      "previousRuntimeSha256": "c3a06d3be20b086e7fa24ab013f67503ecc35e65603ec307a438b14eae8dadf9",
+      "rgbaSha256": "0684c6d0ac27501f28f552b75bf30d5f177fbefc0f9ef0378a0d93de55be7f7d"
     },
     {
       "id": "ra/tiles/funeral",
@@ -843,11 +867,11 @@
       "id": "ra/tiles/drought",
       "file": "tiles/drought.webp",
       "purpose": "牌桌、特效与悬停共用石板",
-      "version": 4,
+      "version": 5,
       "width": 640,
       "height": 729,
-      "bytes": 452602,
-      "sha256": "811ac92e13e65e9913e3ba9955f20f14c8a1bf8a04413baf8662612ca95bcdfd",
+      "bytes": 452524,
+      "sha256": "fb47eb29f7a61f60a092ffc90409ac44eae685084d84be8572bd6d9e82041d2d",
       "transparent": true,
       "source": "TableMaxMaterial flat-review-v2",
       "sourceTitle": "旱灾板块",
@@ -864,7 +888,9 @@
       "rights": "Owner directs local game use. Publisher-derived reference art; redistribution rights unverified.",
       "processing": "Transparent crop from the high-resolution master, proportionally downsampled with Lanczos to both dimensions at or above 640×720. Lossless WebP with exact RGBA round trip.",
       "originalFile": "work/ra/component-review/tile-disaster-drought.png",
-      "originalSha256": "e9cdbf39a8d531fe96f7a70735b1108ef7d55284d90b6aa4fdbebe2130df2b8a"
+      "originalSha256": "e9cdbf39a8d531fe96f7a70735b1108ef7d55284d90b6aa4fdbebe2130df2b8a",
+      "previousRuntimeSha256": "811ac92e13e65e9913e3ba9955f20f14c8a1bf8a04413baf8662612ca95bcdfd",
+      "rgbaSha256": "99e5d31bad480718120bbb579f7a6167d791c815807e31ac6aa27be441e6be23"
     },
     {
       "id": "ra/table/auction-board",
@@ -1235,5 +1261,11 @@
       "rights": "Original TableMax cue",
       "processing": "FLAC level 12; decoded signed 16-bit PCM verified sample-exact."
     }
-  ]
+  ],
+  "losslessRepack": {
+    "date": "2026-12-23",
+    "encoding": "cwebp 1.6.0 -lossless -exact -m 6 -q 100",
+    "scope": "Tiles with previousRuntimeSha256. Exact RGBA including transparent pixels. Original processing and source hashes describe the previous runtime images.",
+    "previousCommit": "e10bc3b7b018ff6a8aad57477a6412b6af4e8387"
+  }
 }
