@@ -20,7 +20,6 @@ namespace TableMax.Desktop
         private readonly WebView2 browser = new WebView2();
         private readonly Icon applicationIcon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         private readonly string profile;
-        private readonly string approvedOrigin;
         private readonly bool lanPhone;
         private readonly MenuStrip menu = new MenuStrip();
         private Rectangle normalBounds;
@@ -49,9 +48,9 @@ namespace TableMax.Desktop
         {
             get { var value = base.CreateParams; if (context?.Testing == true || context?.Background == true) value.ExStyle |= 0x08000000; if (context?.Background == true) value.ExStyle |= 0x80; return value; }
         }
-        public NativeWindow(DesktopContext context, int id, string role, int width, int height, bool managed, string profile, string approvedOrigin, bool lanPhone)
+        public NativeWindow(DesktopContext context, int id, string role, int width, int height, bool managed, string profile, bool lanPhone)
         {
-            this.context = context; Id = id; Role = role; Managed = managed; this.profile = profile; this.approvedOrigin = approvedOrigin; this.lanPhone = lanPhone;
+            this.context = context; Id = id; Role = role; Managed = managed; this.profile = profile; this.lanPhone = lanPhone;
             initialWidth = width; initialHeight = height;
             Preferences = context.Displays.Read();
             Text = "TableMax";
@@ -83,8 +82,20 @@ namespace TableMax.Desktop
             base.Dispose(disposing);
             if (disposing) applicationIcon?.Dispose();
         }
-        public async Task Initialize(string url)
+        // A prepared controller stays on its empty document. The origin,
+        // bridge and management URL are supplied only after service readiness.
+        internal async Task PrepareController()
         {
+            _ = Handle;
+            _ = browser.Handle;
+            var options = context.Environment.CreateCoreWebView2ControllerOptions();
+            options.ProfileName = profile;
+            await browser.EnsureCoreWebView2Async(context.Environment, options);
+        }
+        public async Task Initialize(string url, string approvedOrigin)
+        {
+            var target = new Uri(url);
+            if (target.GetLeftPart(UriPartial.Authority) != approvedOrigin) throw new UnauthorizedAccessException("Unexpected window origin.");
             // An offscreen, nonactivating native HWND lets WebView2 render actual frames.
             // A never-shown WebView2 controller does not render screenshots reliably.
             if (!context.Background)
@@ -94,9 +105,7 @@ namespace TableMax.Desktop
                 if (Managed && Role == "host") WindowState = FormWindowState.Maximized;
             }
             Show();
-            var options = context.Environment.CreateCoreWebView2ControllerOptions();
-            options.ProfileName = profile;
-            await browser.EnsureCoreWebView2Async(context.Environment, options);
+            if (browser.CoreWebView2 == null) await PrepareController();
             var core = browser.CoreWebView2;
             // Automated verification remains silent even when it exercises play mode.
             core.IsMuted = context.Checking || (context.Testing && System.Environment.GetEnvironmentVariable("TABLEMAX_TEST_AUDIO") != "1");
@@ -111,9 +120,9 @@ namespace TableMax.Desktop
             core.DownloadStarting += (_, args) => { args.Cancel = true; };
             core.NavigationStarting += (_, args) =>
             {
-                if (!AllowedNavigation(args.Uri)) { args.Cancel = true; return; }
+                if (!AllowedNavigation(args.Uri, approvedOrigin)) { args.Cancel = true; return; }
             };
-            core.FrameNavigationStarting += (_, args) => { if (args.Uri != "about:blank" && !AllowedNavigation(args.Uri)) { args.Cancel = true; if (context.Testing) blockedFrameNavigations++; } };
+            core.FrameNavigationStarting += (_, args) => { if (args.Uri != "about:blank" && !AllowedNavigation(args.Uri, approvedOrigin)) { args.Cancel = true; if (context.Testing) blockedFrameNavigations++; } };
             core.SourceChanged += (_, args) =>
             {
                 // Only a committed document clears the old game audio membership.
@@ -127,18 +136,37 @@ namespace TableMax.Desktop
             using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("TableMax.Desktop.Bridge.js"))
             using (var reader = new StreamReader(stream))
                 await core.AddScriptToExecuteOnDocumentCreatedAsync(reader.ReadToEnd().Replace("__WINDOW_ID__", Id.ToString()).Replace("__MANAGED__", Managed ? "true" : "false").Replace("__TESTING__", context.Testing ? "true" : "false").Replace("__UPDATE_ALLOWED__", Managed && Role == "host" ? "true" : "false"));
-            var loaded = new TaskCompletionSource<bool>();
-            EventHandler<CoreWebView2NavigationCompletedEventArgs> load = null;
-            load = (_, args) =>
+            var loaded = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            // Initial blank-document notifications must not complete the host
+            // navigation. WebView2 keeps the same ID across redirects.
+            ulong? initialNavigation = null;
+            EventHandler<CoreWebView2NavigationStartingEventArgs> start = (_, args) =>
             {
-                core.NavigationCompleted -= load;
+                if (!initialNavigation.HasValue && Uri.TryCreate(args.Uri, UriKind.Absolute, out var requested) && target.Equals(requested))
+                    initialNavigation = args.NavigationId;
+            };
+            EventHandler<CoreWebView2NavigationCompletedEventArgs> load = (_, args) =>
+            {
+                if (args.NavigationId != initialNavigation) return;
                 if (args.IsSuccess) loaded.TrySetResult(true);
                 else loaded.TrySetException(new IOException("WebView2 页面无法加载：" + args.WebErrorStatus));
             };
+            core.NavigationStarting += start;
             core.NavigationCompleted += load;
-            core.Navigate(url);
-            if (await Task.WhenAny(loaded.Task, Task.Delay(20000)) != loaded.Task) throw new TimeoutException("WebView2 page load timed out.");
-            await loaded.Task;
+            try
+            {
+                core.Navigate(url);
+                if (await Task.WhenAny(loaded.Task, Task.Delay(20000)) != loaded.Task) throw new TimeoutException("WebView2 page load timed out.");
+                await loaded.Task;
+            }
+            finally
+            {
+                if (!browser.IsDisposed)
+                {
+                    core.NavigationStarting -= start;
+                    core.NavigationCompleted -= load;
+                }
+            }
             // Managed window content geometry is physical pixels divided by monitor DPI.
             // Test windows have no chrome, so requested fixture dimensions are exact.
             if (context.Background)
@@ -227,7 +255,7 @@ namespace TableMax.Desktop
                 }
             });
         }
-        private bool AllowedNavigation(string url)
+        private bool AllowedNavigation(string url, string approvedOrigin)
         {
             if (!Uri.TryCreate(url, UriKind.Absolute, out var parsed) || parsed.UserInfo.Length != 0 || parsed.GetLeftPart(UriPartial.Authority) != approvedOrigin) return false;
             return !lanPhone || new[] { "/player", "/player/game" }.ContainsValue(parsed.AbsolutePath);

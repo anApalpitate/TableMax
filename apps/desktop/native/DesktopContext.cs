@@ -30,6 +30,7 @@ namespace TableMax.Desktop
         private readonly RegisteredWaitHandle reopen;
         private ServiceProcess service;
         private NativeWindow hostWindow;
+        private NativeWindow preparedHost;
         private Task<NativeWindow> hostOpening;
         private string hostUrl;
         private int servicePort;
@@ -101,6 +102,7 @@ namespace TableMax.Desktop
                 throw new MissingRuntimeException(detail);
             }
             var prototype = Testing ? System.Environment.GetEnvironmentVariable("TABLEMAX_PROTOTYPE_URL") : null;
+            var controllerPrepared = false;
             if (!string.IsNullOrEmpty(prototype))
             {
                 if (!Uri.TryCreate(prototype, UriKind.Absolute, out var address) || address.Scheme != "http" || !IPAddress.TryParse(address.Host, out var ip) || !IPAddress.IsLoopback(ip)) throw new ArgumentException("Prototype test URL must use loopback HTTP.");
@@ -127,9 +129,20 @@ namespace TableMax.Desktop
                 System.Environment.SetEnvironmentVariable("NODE_OPTIONS", null);
                 System.Environment.SetEnvironmentVariable("NODE_PATH", null);
                 StartupStage("service.start.await");
-                var ready = await service.Start(directory, DataCompatibility.ServiceConfiguration(directory, Storage.Root, DataDirectory, dataIdentity,
+                var starting = service.Start(directory, DataCompatibility.ServiceConfiguration(directory, Storage.Root, DataDirectory, dataIdentity,
                     System.Environment.GetEnvironmentVariable("TABLEMAX_HOST") ?? "0.0.0.0", port,
                     arguments.Contains("--tablemax-play-mode") ? "play" : Testing || arguments.Contains("--tablemax-test-mode") ? "test" : "play"));
+                // Program has completed the read-only compatibility check. Overlap
+                // only an existing desktop profile with service startup. Do not
+                // touch a fresh data directory or the installer health sequence.
+                if (!starting.IsCompleted && !independentData && String.IsNullOrEmpty(healthPipe) &&
+                    File.Exists(Path.Combine(DataDirectory, DataCompatibility.Marker)) &&
+                    Directory.Exists(Path.Combine(DataDirectory, "desktop", "webview2", "EBWebView")))
+                {
+                    await Task.WhenAll(starting, PrepareHost(options));
+                    controllerPrepared = true;
+                }
+                var ready = await starting;
                 dataReady = true;
                 StartupStage("service.start.ready");
                 EnsureServiceAlive();
@@ -141,28 +154,7 @@ namespace TableMax.Desktop
                 Origin = parsed.GetLeftPart(UriPartial.Authority);
                 hostUrl = Origin + "/host#host=" + Uri.EscapeDataString(Json.String(ready, "hostToken"));
             }
-            var browserArguments = "--autoplay-policy=no-user-gesture-required";
-            if (Testing)
-            {
-                var cdp = System.Environment.GetEnvironmentVariable("TABLEMAX_TEST_CDP_PORT");
-                if (cdp == null)
-                {
-                    var listener = new TcpListener(IPAddress.Loopback, 0); listener.Start(); CdpPort = ((IPEndPoint)listener.LocalEndpoint).Port; listener.Stop();
-                }
-                else if (!int.TryParse(cdp, out var selected) || selected < 1 || selected > 65535) throw new ArgumentException("Invalid test CDP port.");
-                else CdpPort = selected;
-                browserArguments += " --remote-debugging-port=" + CdpPort + " --remote-debugging-address=127.0.0.1 --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows";
-            }
-            options.AdditionalBrowserArguments = browserArguments;
-            StartupStage("webview.environment.await");
-            Environment = await CoreWebView2Environment.CreateAsync(null, Path.Combine(DataDirectory, "desktop", "webview2"), options);
-            StartupStage("webview.environment.ready");
-            if (Checking)
-            {
-                try { var actualFolder = Environment.UserDataFolder; Log("WebView2 environment: userDataFolder=" + actualFolder + " utf16Length=" + actualFolder.Length + " browserVersion=" + Environment.BrowserVersionString); }
-                catch (Exception diagnostic) { Log("WebView2 environment diagnostic unavailable: type=" + diagnostic.GetType().FullName + " HResult=0x" + diagnostic.HResult.ToString("X8", System.Globalization.CultureInfo.InvariantCulture)); }
-            }
-            Environment.BrowserProcessExited += (_, __) => browserReleased.TrySetResult(true);
+            if (Environment == null) await CreateEnvironment(options);
             EnsureServiceAlive();
             // ShowHost awaits NativeWindow.Initialize, including controller creation
             // (EnsureCoreWebView2Async) and the initial page navigation.
@@ -193,11 +185,42 @@ namespace TableMax.Desktop
             }
             else if (Testing)
             {
-                Write(new { type = "desktop-ready", origin = Origin, servicePid = service?.Id ?? 0, desktopPid = Process.GetCurrentProcess().Id, packaged = IsPackaged, cdpPort = CdpPort });
+                Write(new { type = "desktop-ready", origin = Origin, servicePid = service?.Id ?? 0, desktopPid = Process.GetCurrentProcess().Id, packaged = IsPackaged, cdpPort = CdpPort, controllerPrepared });
                 _ = Task.Run(ReadTestCommands);
             }
             startupFeedback?.Close();
             if (!Checking && updateRequested) await OpenUpdatePanel();
+        }
+        private async Task CreateEnvironment(CoreWebView2EnvironmentOptions options)
+        {
+            var browserArguments = "--autoplay-policy=no-user-gesture-required";
+            if (Testing)
+            {
+                var cdp = System.Environment.GetEnvironmentVariable("TABLEMAX_TEST_CDP_PORT");
+                if (cdp == null)
+                {
+                    var listener = new TcpListener(IPAddress.Loopback, 0); listener.Start(); CdpPort = ((IPEndPoint)listener.LocalEndpoint).Port; listener.Stop();
+                }
+                else if (!int.TryParse(cdp, out var selected) || selected < 1 || selected > 65535) throw new ArgumentException("Invalid test CDP port.");
+                else CdpPort = selected;
+                browserArguments += " --remote-debugging-port=" + CdpPort + " --remote-debugging-address=127.0.0.1 --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows";
+            }
+            options.AdditionalBrowserArguments = browserArguments;
+            StartupStage("webview.environment.await");
+            Environment = await CoreWebView2Environment.CreateAsync(null, Path.Combine(DataDirectory, "desktop", "webview2"), options);
+            StartupStage("webview.environment.ready");
+            if (Checking)
+            {
+                try { var actualFolder = Environment.UserDataFolder; Log("WebView2 environment: userDataFolder=" + actualFolder + " utf16Length=" + actualFolder.Length + " browserVersion=" + Environment.BrowserVersionString); }
+                catch (Exception diagnostic) { Log("WebView2 environment diagnostic unavailable: type=" + diagnostic.GetType().FullName + " HResult=0x" + diagnostic.HResult.ToString("X8", System.Globalization.CultureInfo.InvariantCulture)); }
+            }
+            Environment.BrowserProcessExited += (_, __) => browserReleased.TrySetResult(true);
+        }
+        private async Task PrepareHost(CoreWebView2EnvironmentOptions options)
+        {
+            await CreateEnvironment(options);
+            preparedHost = new NativeWindow(this, nextId++, "host", 1080, 800, true, "desktop", false);
+            await preparedHost.PrepareController();
         }
         private async Task OpenUpdatePanel()
         {
@@ -263,7 +286,10 @@ namespace TableMax.Desktop
             var lanPhone = !managed && role == "player" && AllowedTestPhone(url);
             if (!SameOrigin(url) && !lanPhone) throw new ArgumentException("Only the local TableMax origin may be opened.");
             var approvedOrigin = new Uri(url).GetLeftPart(UriPartial.Authority);
-            var window = new NativeWindow(this, nextId++, role, width, height, managed, ProfileName(partition), approvedOrigin, lanPhone);
+            var window = managed && preparedHost != null
+                ? preparedHost
+                : new NativeWindow(this, nextId++, role, width, height, managed, ProfileName(partition), lanPhone);
+            if (window == preparedHost) preparedHost = null;
             windows.Add(window);
             window.FormClosed += (_, __) =>
             {
@@ -272,7 +298,7 @@ namespace TableMax.Desktop
                 BroadcastAudio(); BroadcastInteractionAudio(); UpdatePower();
                 if (!quitting && windows.Count == 0) Post(async () => { await Quit(); });
             };
-            try { await window.Initialize(url); }
+            try { await window.Initialize(url, approvedOrigin); }
             catch { window.Close(); throw; }
             UpdatePower(); return window;
         }
@@ -474,6 +500,9 @@ namespace TableMax.Desktop
             try
             {
                 CaptureBrowserProcesses();
+                try { preparedHost?.Dispose(); }
+                catch (Exception cause) { Log("Prepared window disposal: " + cause.GetType().Name); Program.ExitCode = 1; }
+                preparedHost = null;
                 foreach (var window in windows.ToArray())
                     try { window.Close(); }
                     catch (Exception cause) { Log("Window shutdown: " + cause.Message); try { window.Dispose(); } catch (Exception cleanup) { Log("Window dispose: " + cleanup.Message); } }

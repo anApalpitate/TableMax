@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { once } from 'node:events';
+import { createServer } from 'node:net';
 import {
   copyFile,
   mkdir,
@@ -58,11 +60,11 @@ const report = {
   allOwnedProcessesStopped: false,
 };
 let desktop;
-const boot = (box, args = []) =>
+const boot = (box, args = [], port = 0) =>
   launchDesktop({
     executablePath: join(application, 'TableMax.exe'),
     args: ['--foundation-test', ...args],
-    env: { ...env, TABLEMAX_BOX_DIRECTORY: box },
+    env: { ...env, TABLEMAX_BOX_DIRECTORY: box, TABLEMAX_PORT: String(port) },
     timeout: 120000,
   });
 const close = async () => {
@@ -99,6 +101,7 @@ try {
   await configure(box, current);
   const configBefore = await readFile(join(box, configName), 'utf8');
   desktop = await boot(box);
+  assert.equal(desktop.startup.controllerPrepared, false);
   assert.equal(
     (await desktop.request('storage.info')).active.toLowerCase(),
     current.toLowerCase(),
@@ -110,9 +113,38 @@ try {
   assert.equal(origin.roomFormat, 3);
   assert.match(origin.buildSha256, /^[a-f0-9]{64}$/);
   assert.equal(await readFile(join(box, configName), 'utf8'), configBefore);
+  // A service failure can race the empty controller on a warm start. The
+  // original listener and the existing data binding must both survive.
+  const busy = createServer();
+  busy.listen(0, '127.0.0.1');
+  await once(busy, 'listening');
+  try {
+    await assert.rejects(async () => {
+      desktop = await boot(box, [], busy.address().port);
+    }, /EADDRINUSE|已被其他程序占用/);
+    assert.ok(busy.listening);
+  } finally {
+    await new Promise((done) => busy.close(done));
+  }
+  assert.equal(await readFile(join(box, configName), 'utf8'), configBefore);
+  assert.deepEqual(
+    JSON.parse(await readFile(join(current, marker), 'utf8')),
+    origin,
+  );
   desktop = await boot(box);
-  await (await desktop.firstWindow()).locator('.connection.online').waitFor();
+  assert.equal(desktop.startup.controllerPrepared, true);
+  const page = await desktop.firstWindow();
+  await page.locator('.connection.online').waitFor();
+  const [host] = await desktop.request('windows');
+  assert.ok(host.managed && host.rendered && !host.visible && host.audioMuted);
+  assert.equal((await desktop.request('show-host')).id, host.id);
+  assert.equal((await desktop.request('windows')).length, 1);
+  await page.getByRole('button', { name: /^(切换游戏|游戏库)$/ }).click();
+  await page.getByRole('searchbox', { name: '搜索游戏' }).waitFor();
   await close();
+  report.checks.push(
+    'warm controller handles a port conflict, reopens one muted host and accepts a library click',
+  );
   assert.deepEqual(
     JSON.parse(await readFile(join(current, marker), 'utf8')),
     origin,
@@ -168,6 +200,7 @@ try {
       assert.equal(await readFile(join(box, configName), 'utf8'), configBefore);
       await close();
       desktop = await boot(oldBox, ['--tablemax-test-start-independent']);
+      assert.equal(desktop.startup.controllerPrepared, false);
       const selected = await desktop.request('storage.info');
       assert.notEqual(selected.active.toLowerCase(), old.toLowerCase());
       assert.equal(dirname(selected.active).toLowerCase(), work.toLowerCase());
