@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { Skiff, Mooring } from './HarborPieces';
 import { avatarFor, type GameHost } from '@tablemax/web-host';
 import type { Action, ManilaView, ShareView, SpaceView } from '../rules/view';
 import { cargoColors, cargoNames, seatColors, spaceName } from './labels';
@@ -350,25 +351,32 @@ export function HarborBoard({
               ? work.positions[index]!
               : boat.position + delta;
             const image = (
-              <picture>
-                {!compactHeading && (
-                  <source
-                    media="(max-width:620px)"
-                    srcSet={manilaAsset('boat-portrait-v2.webp')}
-                  />
+              <Skiff
+                cargo={cargo}
+                loaded={Boolean(
+                  !setup && !boat.plundered && boat.destination !== 'shipyard',
                 )}
-                <img
-                  src={manilaAsset('boat-v1.webp')}
-                  alt={
-                    cargo
-                      ? `${cargoNames[cargo]}木船，第${index + 1}航道`
-                      : '等待装载的空木船'
-                  }
-                  width="220"
-                  height="60"
-                  draggable={false}
-                />
-              </picture>
+              >
+                <picture>
+                  {!compactHeading && (
+                    <source
+                      media="(max-width:620px)"
+                      srcSet={manilaAsset('boat-portrait-v2.webp')}
+                    />
+                  )}
+                  <img
+                    src={manilaAsset('boat-v1.webp')}
+                    alt={
+                      cargo
+                        ? `${cargoNames[cargo]}木船，第${index + 1}航道`
+                        : '等待装载的空木船'
+                    }
+                    width="220"
+                    height="60"
+                    draggable={false}
+                  />
+                </picture>
+              </Skiff>
             );
             return (
               <section
@@ -496,6 +504,8 @@ export function HarborBoard({
                   </div>
                   <div
                     className="mn-boat"
+                    data-mn-destination={boat.destination}
+                    data-mn-saved-cell={boat.position}
                     data-mn-cargo={cargo ?? undefined}
                     data-mn-preview={
                       (setup && work.setupStep === 2) || pilot
@@ -508,16 +518,7 @@ export function HarborBoard({
                       } as CSSProperties
                     }
                   >
-                    {cargo && laneState === 'sea' && (
-                      <svg
-                        className="mn-bow-water"
-                        aria-hidden="true"
-                        viewBox="0 0 110 44"
-                      >
-                        <path d="M3 3Q30 11 56 8T106 18M6 40Q34 34 63 36T106 25" />
-                        <path d="M15 2 31 4 M5 9l12 2M22 39l22-2M71 6q17 0 25 5M76 37l18-4" />
-                      </svg>
-                    )}
+                    {boat.destination === 'port' && <Mooring />}
                     {setup && work.setupStep === 1 ? (
                       <DropTarget
                         target={`cargo:${index}`}
@@ -578,11 +579,6 @@ export function HarborBoard({
                       </DropTarget>
                     ) : (
                       image
-                    )}
-                    {cargo && !setup && boat.destination === 'sea' && (
-                      <span className="mn-freight" aria-hidden="true">
-                        <CargoArt cargo={cargo} />
-                      </span>
                     )}
                     {(setup && work.setupStep === 2) || pilot ? (
                       <span className="mn-boat-preview">

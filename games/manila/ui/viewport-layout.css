@@ -215,13 +215,46 @@
   }
   .mn-screen.mn-screen--player[data-mn-layout]
     .mn-layout
+    > .mn-main
     .mn-harbor
     .mn-lanes
     > .mn-lane {
-    grid-template-columns: minmax(168px, 1fr) minmax(290px, 3fr) minmax(
+    grid-template-columns: minmax(158px, 1fr) minmax(382px, 3fr) minmax(
         126px,
         1fr
       );
+  }
+  /* Leave space for 10–13 at 16px plus the borders between cells.
+     Keep the die square below the cargo instead of shrinking the scale. */
+  @media (max-width: 749px) {
+    .mn-screen.mn-screen--player[data-mn-layout]
+      .mn-layout
+      > .mn-main
+      .mn-harbor
+      .mn-lanes
+      > .mn-lane {
+      grid-template-columns: 100px minmax(0, 1fr) 112px;
+    }
+    .mn-screen--player .mn-harbor .mn-lane .mn-lane-heading {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 3px;
+      justify-items: center;
+    }
+    .mn-screen--player .mn-harbor .mn-lane-heading > .mn-detail-button {
+      width: 100%;
+      grid-template-columns: 26px minmax(0, 1fr);
+      padding: 4px;
+    }
+    .mn-screen--player .mn-harbor .mn-lane-heading .mn-dice {
+      grid-area: 2 / 1;
+    }
+    .mn-screen--player .mn-harbor .mn-lane-heading .mn-cargo-payout {
+      display: flex;
+      grid-column: 1 / -1;
+      align-items: baseline;
+      justify-content: space-between;
+    }
   }
   .mn-screen[data-mn-layout]
     .mn-layout

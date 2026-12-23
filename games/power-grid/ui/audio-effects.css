@@ -284,3 +284,29 @@
     display: none;
   }
 }
+/* Highlights attach to the saved object. No line on the board is a
+   persistent company asset or a simulated power distribution path. */
+.pg-screen:has([data-power-grid-theme='supply']) .pg-supply-receipt {
+  background: #124b46;
+  color: #ffdf83;
+  box-shadow: 0 0 0 2px #f7bf41;
+}
+.pg-screen:has([data-power-grid-theme='buy-resource']) .pg-board-latest,
+.pg-screen:has([data-power-grid-theme='purchase-plant']) .pg-board-latest,
+.pg-screen:has([data-power-grid-theme='build']) .pg-board-latest,
+.pg-screen:has([data-power-grid-theme='supply']) .pg-board-latest {
+  background: #fff9db;
+  box-shadow: inset 0 0 0 2px #d49c42;
+}
+.pg-screen:has([data-power-grid-theme='run'])
+  .pg-generator-lights
+  i[data-powered='true'] {
+  background: #fff8b8;
+  box-shadow: 0 0 6px #ffc94b;
+}
+.pg-screen:has([data-power-grid-theme='bid']) .pg-bid-price {
+  text-shadow: 0 0 10px #ffd17a99;
+}
+.pg-screen:has([data-power-grid-theme='offer']) .pg-auction-price {
+  box-shadow: inset 0 0 0 2px #ffca6e;
+}

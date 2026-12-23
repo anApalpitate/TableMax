@@ -1114,10 +1114,16 @@ try {
             lane.label.right <= lane.boat.x - 4,
           'Loading label has at least four actual image-bbox pixels of separation from the ship',
         );
+      const cargoTargets = page.locator('.mn-boat-cargo-target');
+      assert.equal(await cargoTargets.locator(':scope > .mn-model').count(), 3);
       assert.equal(
-        await page.locator('.mn-boat-cargo-target > span').count(),
+        await cargoTargets.locator(':scope > span:not(.mn-model)').count(),
         0,
-        'No duplicate floating boat loading hint',
+      );
+      assert.deepEqual(
+        (await cargoTargets.allTextContents()).map((text) => text.trim()),
+        ['', '', ''],
+        'No duplicate floating boat loading hint, including inside the model',
       );
       await shot('setup-top');
     });

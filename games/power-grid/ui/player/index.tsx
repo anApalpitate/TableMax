@@ -7,7 +7,9 @@ import type { Action, PowerGridView, Resource } from '../../types';
 import { PlantCard, ResourceIcon } from '../components';
 import { FUEL_LABELS } from '../labels';
 import { IncomeCard } from '../IncomeCard';
+import { BoardIcon } from '../BoardIcon';
 import { ResourcePurchase } from './ResourcePurchase';
+import { ResourceMarket } from '../ResourceMarket';
 import { SpendPreview } from './SpendPreview';
 
 type Props = {
@@ -17,6 +19,8 @@ type Props = {
   choose(action: Action): void;
   city: string | null;
   selectCity(city: string): void;
+  submitting?: boolean;
+  errorId?: string;
   selectedPlant: number | null;
   selectPlant(plant: number): void;
   dock?: HTMLElement | null;
@@ -153,6 +157,12 @@ function OfferControls({
       <ActionDock target={dock ?? null}>
         <div className="pg-offer-confirm">
           {plantId != null && (
+            <div className="pg-dispatch-title">
+              <BoardIcon name="market" />
+              {plantId} 号电厂<span>{FUEL_LABELS[getPlant(plantId).fuel]}</span>
+            </div>
+          )}
+          {plantId != null && (
             <>
               <AmountPicker
                 locked={locked}
@@ -201,6 +211,10 @@ function BidControls({ view, actions, locked, choose, dock }: Props) {
         className="pg-controls pg-bid-controls"
         aria-label={`竞拍 ${view.auction?.plantId} 号电厂`}
       >
+        <div className="pg-dispatch-title">
+          <BoardIcon name="market" />
+          {view.auction?.plantId} 号电厂<span>报价</span>
+        </div>
         {bids.length > 0 && (
           <>
             <AmountPicker
@@ -388,6 +402,9 @@ function ResourceControls({
       </div>
       {finish && (
         <ActionDock target={dock ?? null}>
+          <div className="pg-purchase-market">
+            <ResourceMarket view={view} compact />
+          </div>
           <button
             className="pg-primary"
             disabled={locked}
@@ -431,7 +448,7 @@ function ReplacementControls({ view, actions, locked, choose, artFor }: Props) {
             action.type === 'discard-salvage' && action.resource === resource,
         );
         return (
-          <div className="pg-salvage" key={resource}>
+          <div className="pg-salvage" data-resource={resource} key={resource}>
             <header>
               <ResourceIcon resource={resource} />
               <strong>
@@ -476,14 +493,31 @@ function BuildControls({
   city,
   selectCity,
   dock,
+  submitting,
+  errorId,
 }: Props) {
+  const [request, setRequest] = useState<{
+    city: string;
+    error: string | undefined;
+  } | null>(null);
   const builds = actions.filter((action) => action.type === 'build');
   const option = view.buildOptions.find((entry) => entry.cityId === city);
   const action = builds.find((entry) => entry.cityId === city);
   const finish = actions.find((entry) => entry.type === 'finish');
+  const retry = Boolean(
+    errorId && request?.city === city && request?.error !== errorId,
+  );
+  const legal = new Set(builds.map((b) => b.cityId));
   return (
     <ActionDock target={dock ?? null}>
-      <section className="pg-controls pg-build-controls">
+      <section
+        className="pg-controls pg-build-controls"
+        data-map-selection-preserve
+      >
+        <div className="pg-build-count" data-legal-count={builds.length}>
+          <i aria-hidden="true" />
+          可建 {builds.length} 城
+        </div>
         <h2>扩建电网</h2>
         <select
           aria-label="可建设城市"
@@ -491,17 +525,51 @@ function BuildControls({
           value={city ?? ''}
           onChange={(event) => selectCity(event.target.value)}
         >
-          <option value="">选择城市查看费用</option>
+          <option value="">
+            {builds.length ? '点图或选择城市' : '没有可建目标'}
+          </option>
+          {city && !option && (
+            <option value={city}>{getCity(city).name}（仅查看）</option>
+          )}
           {view.buildOptions.map((entry) => (
             <option key={entry.cityId} value={entry.cityId}>
               {getCity(entry.cityId).name} {entry.cost} E
+              {legal.has(entry.cityId) ? '' : '（余额不足）'}
             </option>
           ))}
         </select>
+        {!city && builds.length > 0 && builds.length <= 6 && (
+          <div className="pg-build-targets" aria-label="当前可建城市">
+            {builds.map(({ cityId }) => (
+              <button
+                type="button"
+                disabled={locked}
+                key={cityId}
+                onClick={() => selectCity(cityId)}
+              >
+                <span>{getCity(cityId).name}</span>
+                <b>
+                  {view.buildOptions.find((o) => o.cityId === cityId)?.cost} E
+                </b>
+              </button>
+            ))}
+          </div>
+        )}
         {city && (
-          <div className="pg-build-preview">
+          <div className="pg-build-preview" data-retry={retry || undefined}>
             <div className="pg-build-selection">
-              <strong>{getCity(city).name}</strong>
+              <div className="pg-build-link">
+                {option && (
+                  <span>
+                    {option.path.length > 1 ? '计费线路' : '首座城市'}
+                  </span>
+                )}
+                <strong>
+                  {option && option.path.length > 1
+                    ? option.path.map((id) => getCity(id).name).join(' → ')
+                    : getCity(city).name}
+                </strong>
+              </div>
               <button
                 type="button"
                 disabled={locked}
@@ -514,7 +582,7 @@ function BuildControls({
               <>
                 <dl className="pg-build-costs">
                   <div>
-                    <dt>城市位置</dt>
+                    <dt>城位费</dt>
                     <dd>{option.buildingCost} 电币</dd>
                   </div>
                   <div>
@@ -531,13 +599,27 @@ function BuildControls({
                 <button
                   className="pg-primary"
                   disabled={locked || !action}
-                  onClick={() => action && choose(action)}
+                  onClick={() => {
+                    if (!action || locked) return;
+                    setRequest({ city, error: errorId });
+                    choose(action);
+                  }}
                 >
-                  建设 {getCity(city).name}
+                  {submitting && request?.city === city
+                    ? '正在保存'
+                    : retry
+                      ? '重试建设'
+                      : '建设'}{' '}
+                  {getCity(city).name}
                 </button>
               </>
             ) : (
-              <span>当前不能在这座城市建设</span>
+              <span>
+                {view.self &&
+                view.players[view.self.seatId]?.cities.includes(city)
+                  ? '你的公司已在这里建房'
+                  : '当前阶段没有空城位'}
+              </span>
             )}
           </div>
         )}
@@ -565,6 +647,23 @@ function PowerControls({ view, actions, locked, choose, artFor, dock }: Props) {
   return (
     <section className="pg-controls">
       <h2>启动电厂</h2>
+      {own && (
+        <div className="pg-capacity" aria-label="本次发电">
+          <span>
+            <BoardIcon name="city" />
+            已连接 <b>{own.cities.length}</b> 城
+          </span>
+          <span>
+            <BoardIcon name="supply" />
+            可供电 <b>{maximum}</b> 城
+          </span>
+          <div className="pg-generator-lights" aria-hidden="true">
+            {Array.from({ length: own.cities.length }, (_, i) => (
+              <i key={i} data-powered={i < maximum} />
+            ))}
+          </div>
+        </div>
+      )}
       <div className="pg-own-plants">
         {own?.plants.map((plant) => {
           const runs = actions.filter(
@@ -576,6 +675,8 @@ function PowerControls({ view, actions, locked, choose, artFor, dock }: Props) {
             <button
               className="pg-primary"
               key={action.coal}
+              data-run-plant={plant.id}
+              data-run-coal={action.coal}
               disabled={locked}
               onClick={() => choose(action)}
             >
@@ -586,7 +687,9 @@ function PowerControls({ view, actions, locked, choose, artFor, dock }: Props) {
               ) : (
                 <span>启动 {FUEL_LABELS[spec.fuel]}</span>
               )}
-              <strong>⚡ {spec.output} 城</strong>
+              <strong>
+                <BoardIcon name="supply" /> {spec.output} 城
+              </strong>
             </button>
           ));
           return (

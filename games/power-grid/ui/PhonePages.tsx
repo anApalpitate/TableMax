@@ -12,7 +12,10 @@ export function PhonePages({
   stage: string;
   turn: boolean;
   blocked: boolean;
-  children(dock: HTMLElement | null): readonly ReactNode[];
+  children(
+    dock: HTMLElement | null,
+    openAction: () => void,
+  ): readonly ReactNode[];
 }) {
   const [page, setPage] = useState(0);
   const [dock, setDock] = useState<HTMLDivElement | null>(null);
@@ -46,12 +49,12 @@ export function PhonePages({
       window.removeEventListener('orientationchange', cancel);
     };
   }, []);
-  const contents = children(dock);
+  const contents = children(dock, () => setPage(0));
   return (
     <div
       className={`pg-phone-pages${editing ? ' pg-phone-pages--editing' : ''}`}
       onFocusCapture={(event) => {
-        if (event.target.matches('input,select,textarea,[contenteditable]')) {
+        if (event.target.matches('input,textarea,[contenteditable]')) {
           setEditing(true);
           gesture.current = null;
         }

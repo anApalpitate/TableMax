@@ -17,12 +17,24 @@ export function ResourceIcon({ resource }: { resource: Resource }) {
       aria-hidden="true"
     >
       {resource === 'coal' ? (
-        <path
-          d="m6 11 8-7 12 6 3 13-12 6L3 22Z"
-          fill="#38352e"
-          stroke="#161613"
-          strokeWidth="2"
-        />
+        <g strokeLinejoin="round">
+          <path
+            d="M3 12 10 4 21 3 29 11 27 24 17 29 4 24Z"
+            fill="#333431"
+            stroke="#1e211d"
+            strokeWidth="2"
+          />
+          <path d="M3 12 10 4 21 3 17 12 10 16Z" fill="#7a7770" />
+          <path d="M17 12 21 3 29 11 24 17Z" fill="#535658" />
+          <path d="M10 16 17 12 24 17 17 29Z" fill="#464544" />
+          <path d="M24 17 29 11 27 24 17 29Z" fill="#242523" />
+          <path
+            d="M6 11 11 6 17 5"
+            stroke="#bbb9ad"
+            strokeWidth="1.6"
+            fill="none"
+          />
+        </g>
       ) : resource === 'oil' ? (
         <>
           <rect
@@ -35,7 +47,30 @@ export function ResourceIcon({ resource }: { resource: Resource }) {
             stroke="#201b17"
             strokeWidth="2"
           />
-          <path d="M7 10H25M7 22H25" stroke="#caa269" strokeWidth="3" />
+          <path d="M9 6H13V26H9Z" fill="#b67948" />
+          <path d="M21 5H24V26H21Z" fill="#33221e" />
+          <path
+            d="M6 10H26M6 22H26"
+            stroke="#2c1d11"
+            strokeWidth="5"
+            strokeLinecap="round"
+          />
+          <path
+            d="M6 9H26M6 21H26"
+            stroke="#f1b961"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+          />
+          <ellipse
+            cx="16"
+            cy="5"
+            rx="8.4"
+            ry="2.4"
+            fill="#ad743a"
+            stroke="#201b17"
+            strokeWidth="1.6"
+          />
+          <path d="M11 4.5H16" stroke="#fff0b9" strokeLinecap="round" />
         </>
       ) : resource === 'garbage' ? (
         <>
@@ -48,6 +83,18 @@ export function ResourceIcon({ resource }: { resource: Resource }) {
             fill="#dbc02b"
             stroke="#746413"
             strokeWidth="2"
+          />
+          <path d="M4 9H27L24 12H6Z" fill="#ffef99" />
+          <path d="M4 25H28V29H4Z" fill="#997216" />
+          <rect
+            x="2"
+            y="3"
+            width="28"
+            height="6"
+            rx="2"
+            stroke="#684918"
+            strokeWidth="1.5"
+            fill="#ffda39"
           />
           <path
             d="m12 13 4-5 4 5m0 6-3 6-4-5m-4-6-3 5h7"
@@ -65,6 +112,19 @@ export function ResourceIcon({ resource }: { resource: Resource }) {
             fill="#da3834"
             stroke="#7b1d1b"
             strokeWidth="2"
+          />
+          <path
+            d="M6 14Q9 3 21 6"
+            stroke="#ff9281"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            fill="none"
+          />
+          <path
+            d="M10 26Q23 31 27 18"
+            stroke="#942720"
+            strokeWidth="2"
+            fill="none"
           />
           <circle cx="16" cy="16" r="3" fill="#ffe9bb" />
           <path
@@ -325,7 +385,7 @@ export function PlantCard({
       {contents}
     </button>
   ) : (
-    <article className={className} aria-label={label}>
+    <article data-plant-id={id} className={className} aria-label={label}>
       {contents}
     </article>
   );
@@ -598,7 +658,7 @@ export function AuctionDisplay({
           id={auction.plantId}
           {...(artFor ? { art: artFor(auction.plantId) } : {})}
         />
-        <div>
+        <div className="pg-auction-register">
           <h2>当前最高价</h2>
           <strong className="pg-bid-price">
             {auction.amount}

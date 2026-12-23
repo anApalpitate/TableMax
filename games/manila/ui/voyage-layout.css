@@ -323,10 +323,12 @@
     0 1px 3px #10261588;
   font-weight: 800;
 }
-.mn-screen
+/* During adjustment, legal targets take priority over both the saved
+   brass marker and the alternating backgrounds on compact tracks. */
+.mn-screen[data-mn-layout]
   .mn-layout
   .mn-main
-  .mn-harbor
+  .mn-harbor[data-mn-axis]
   .mn-lane[data-mn-adjust-active='true']
   .mn-track-cells
   [data-mn-legal='true'] {
@@ -334,10 +336,10 @@
   color: #fffdf4;
   box-shadow: inset 0 0 0 2px #f4c55b;
 }
-.mn-screen
+.mn-screen[data-mn-layout]
   .mn-layout
   .mn-main
-  .mn-harbor
+  .mn-harbor[data-mn-axis]
   .mn-lane[data-mn-adjust-active='true']
   .mn-track-cells
   [data-mn-legal='true'][data-mn-cell-hovered='true'] {

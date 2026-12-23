@@ -578,5 +578,27 @@
       "portableEvidence": "artifacts/maintenance/v1.0.2/power-grid-polish-20261005/rules/rules-portable-final/results.json"
     }
   },
-  "runtimeMainWebpBytes": 630240
+  "runtimeMainWebpBytes": 630240,
+  "savedSupply": {
+    "file": "supply-v3.flac",
+    "cue": "supply",
+    "source": "Original synthesized contact and tuned metal chime",
+    "generator": "tools/assets/games/power-grid/prepare-supply-audio.mjs",
+    "rate": 32000,
+    "duration": 0.83,
+    "peak": 0.19671630859375,
+    "rms": 0.037449990873685814,
+    "strikes": [
+      [0.015, 124, 0.116, 48],
+      [0.074, 783.99, 0.134, 8.2],
+      [0.202, 1046.5, 0.102, 7.4],
+      [0.222, 392, 0.064, 6.5]
+    ],
+    "sha256": "d2d9e12d8745a953df64fb3251b2f7c3fc96dea964b8500de932359d077d1182",
+    "pcmSha256": "e13f0e864e4d545ce2091378b4ca73ddf9d6e8d9de65e84a4d8b81220b1e0327",
+    "bytes": 10929,
+    "sourceTask": "tabletop-relief-20261224",
+    "role": "Supply settlement only. Plant start still uses run-v2.flac.",
+    "verified": "PCM round-trip, SHA-256 and individual clip review"
+  }
 }

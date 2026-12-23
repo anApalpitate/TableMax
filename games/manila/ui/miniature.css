@@ -1,0 +1,297 @@
+/* A fixed rail holds the actionable target. Only the optical model moves. */
+.mn-screen[data-mn-layout] .mn-harbor .mn-model {
+  display: block;
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  pointer-events: none;
+  width: 100%;
+  height: 100%;
+  transform-origin: center 58%;
+  overflow: visible;
+}
+.mn-screen .mn-model *,
+.mn-screen .mn-mooring,
+.mn-screen .mn-mooring * {
+  pointer-events: none;
+}
+.mn-screen[data-mn-layout] .mn-harbor .mn-boat picture {
+  position: relative;
+  z-index: 1;
+  filter: drop-shadow(0 1px 0 #7c4f28) drop-shadow(0 1.5px 0 #492b1a)
+    drop-shadow(2px 4px 2px #0636379c);
+}
+.mn-screen .mn-model::before {
+  content: '';
+  position: absolute;
+  inset: 39% 1% 2% 4%;
+  border-radius: 48% 45% 68% 65%;
+  background: radial-gradient(
+    ellipse,
+    #042d2fd6 28%,
+    #053e4585 57%,
+    transparent 74%
+  );
+  transform: translate(3%, 12%) rotate(-2deg);
+  pointer-events: none;
+}
+.mn-screen .mn-model .mn-waterline {
+  position: absolute;
+  top: -18%;
+  left: -60%;
+  width: 168%;
+  height: 139%;
+  z-index: 0;
+}
+.mn-screen .mn-waterline svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.mn-screen .mn-waterline .mn-wake,
+.mn-screen .mn-waterline .mn-spray {
+  opacity: 0;
+  transform-origin: 55% 50%;
+}
+.mn-screen .mn-waterline .mn-wavelets {
+  opacity: 0.78;
+}
+.mn-screen .mn-boat[data-mn-destination='port'] .mn-wavelets,
+.mn-screen .mn-boat[data-mn-destination='shipyard'] .mn-wavelets {
+  opacity: 0.23;
+}
+.mn-screen .mn-mooring {
+  display: block;
+  position: absolute;
+  right: -5px;
+  top: -5px;
+  bottom: 2px;
+  height: 106%;
+  aspect-ratio: 1;
+  filter: drop-shadow(2px 3px 2px #032f35a8);
+}
+.mn-screen .mn-mooring svg {
+  height: 100%;
+  width: 100%;
+}
+.mn-screen .mn-boat[data-mn-destination='port'] .mn-model {
+  left: -8%;
+}
+.mn-screen .mn-harbor .mn-model .mn-freight {
+  z-index: 2;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.mn-screen .mn-freight .mn-stowage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 55%;
+  height: 74%;
+  margin: -5% 0 0 -5%;
+}
+.mn-screen .mn-model .mn-freight .mn-cargo-art {
+  position: relative;
+  z-index: 2;
+  width: 56%;
+  height: 100%;
+  filter: drop-shadow(0 1px 0 #281506bd) drop-shadow(2px 2px 1px #421d0c88);
+}
+.mn-screen .mn-model .mn-freight .mn-bale {
+  position: absolute;
+  left: 0;
+  top: 17%;
+  width: 36%;
+  height: 62%;
+  transform: rotate(-5deg) skewY(-3deg);
+  border-radius: 2px;
+  background:
+    linear-gradient(
+      90deg,
+      transparent 16%,
+      #51351d 17%,
+      #eed091 23% 28%,
+      #58391f 30%,
+      transparent 31% 70%,
+      #5f4023 70%,
+      #f2cd7a 74% 80%,
+      #724924 83%,
+      transparent 83%
+    ),
+    linear-gradient(#fff4b590, transparent 50%, #23120673 50%),
+    var(--cargo-color);
+  border: 1px solid #573b20;
+  box-shadow:
+    inset 0 1px #fff5b0ab,
+    0 2px #482b17,
+    1px 4px 2px #2a120ad9;
+}
+.mn-screen .mn-model .mn-coil {
+  position: absolute;
+  right: 2%;
+  width: 23%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  top: 35%;
+  background: repeating-radial-gradient(circle, #7b4826 0 1px, #f0d097 1px 2px);
+  border: 1px solid #664123;
+  box-shadow:
+    0 2px 0 #623915,
+    1px 3px 2px #2819059c;
+}
+.mn-screen .mn-harbor .mn-lanes > .mn-lane {
+  background-image:
+    radial-gradient(ellipse at 69% 40%, #b8ffde36, transparent 42%),
+    linear-gradient(104deg, #042e3447, #45d8e213 43%, #09383755);
+  border-color: #fff6ce99;
+  box-shadow:
+    inset 0 -2px 0 #184c5266,
+    inset 0 1px #ffffeed4,
+    inset 0 0 20px #00343940;
+}
+.mn-screen .mn-harbor .mn-lanes > .mn-lane[data-selected-space] {
+  box-shadow:
+    inset 0 0 0 3px #ffdd69,
+    inset 0 0 22px #fff09d52;
+}
+.mn-screen[data-mn-layout]
+  .mn-harbor[data-mn-axis='horizontal']
+  .mn-track-cells
+  > span {
+  color: #fff8e4;
+  border: 1px solid #96c7bf66;
+  line-height: 1.25;
+  background: linear-gradient(#174f50ed, #0b353bed);
+  box-shadow:
+    inset 0 1px #92bcb433,
+    0 2px 0 #032b2c77;
+}
+.mn-screen[data-mn-layout]
+  .mn-layout
+  .mn-main
+  .mn-harbor
+  .mn-lane
+  .mn-track-cells
+  span.mn-cell-current {
+  background: var(--mn-brass);
+  color: #36210a;
+  font-weight: 800;
+  box-shadow:
+    inset 0 0 0 2px #fff4c9,
+    0 2px 0 #754122;
+  border-color: #a15e18;
+}
+.mn-screen
+  .mn-harbor[data-mn-axis='horizontal']
+  .mn-lane
+  .mn-track-cells::before {
+  height: 5px;
+  top: -8px;
+  opacity: 0.94;
+}
+.mn-screen
+  .mn-harbor[data-mn-axis='horizontal']
+  .mn-lane[data-mn-lane-state='docked']
+  .mn-track-cells {
+  opacity: 0.86;
+}
+.mn-screen .mn-harbor[data-mn-axis='vertical'] .mn-lanes > .mn-lane {
+  background:
+    radial-gradient(ellipse at 55% 55%, #baefd621, transparent 64%),
+    linear-gradient(#fff8e020, #00636930 20%, #03636143 60%, #03464580);
+  border-top-color: var(--cargo-color);
+}
+.mn-screen .mn-harbor[data-mn-axis='vertical'] .mn-model .mn-waterline {
+  width: 140px;
+  height: 55px;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -19%) rotate(-90deg);
+}
+.mn-screen .mn-harbor[data-mn-axis='vertical'] .mn-model::before {
+  inset: 0 16% 0 22%;
+  transform: translate(12%, 6%);
+}
+.mn-screen .mn-harbor[data-mn-axis='vertical'] .mn-mooring {
+  inset: -3px auto auto 50%;
+  height: 38px;
+  transform: translateX(-50%) rotate(-90deg);
+}
+.mn-screen
+  .mn-harbor[data-mn-axis='vertical']
+  .mn-boat[data-mn-destination='port']
+  .mn-model {
+  left: 0;
+  top: 6%;
+}
+.mn-screen .mn-harbor[data-mn-axis='vertical'] .mn-freight .mn-stowage {
+  width: 56%;
+  height: 56%;
+  margin: 5% 0 0;
+}
+.mn-screen
+  .mn-harbor[data-mn-axis='vertical']
+  .mn-model
+  .mn-freight
+  .mn-cargo-art {
+  width: 88%;
+  height: 60%;
+}
+.mn-screen .mn-harbor[data-mn-axis='vertical'] .mn-freight .mn-bale {
+  top: 3%;
+  left: 22%;
+  width: 57%;
+  height: 32%;
+}
+.mn-screen .mn-harbor[data-mn-axis='vertical'] .mn-freight .mn-coil {
+  width: 37%;
+  right: 28%;
+  top: 71%;
+}
+.mn-screen[data-motion='sail'] .mn-harbor .mn-boat {
+  transition: none;
+}
+.mn-screen[data-motion='sail'] .mn-boat[data-mn-local-effect~='wake']::before,
+.mn-screen[data-motion='sail'] .mn-boat[data-mn-local-effect~='arrive']::after {
+  display: none;
+}
+.mn-screen[data-motion='sail']
+  .mn-boat[data-mn-local-effect~='arrive']
+  picture {
+  animation: none;
+}
+.mn-screen .mn-harbor .mn-boat[data-mn-preview] .mn-wavelets {
+  display: none;
+}
+@media (min-width: 1150px) and (min-height: 660px) {
+  .mn-screen[data-mn-layout='H']
+    .mn-layout
+    .mn-main
+    .mn-harbor[data-mn-axis='horizontal']
+    .mn-lanes
+    > .mn-lane
+    .mn-boat {
+    width: clamp(122px, 11vw, 204px);
+    height: clamp(48px, 4.2vw, 65px);
+    top: -7px;
+  }
+  .mn-screen[data-mn-layout='H']
+    .mn-layout
+    .mn-main
+    .mn-harbor[data-mn-axis='horizontal']
+    .mn-lanes
+    > .mn-lane
+    .mn-track {
+    margin-inline: clamp(72px, 6vw, 124px);
+  }
+}
+@media (max-width: 355px) {
+  .mn-screen .mn-harbor[data-mn-axis='vertical'] .mn-model .mn-waterline {
+    height: 45px;
+  }
+}

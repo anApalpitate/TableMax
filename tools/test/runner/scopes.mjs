@@ -342,6 +342,8 @@ const verificationScopes = {
   'tools/test/games/avalon/verify-host-layout.mjs': ['game:avalon'],
   'tools/test/games/avalon/verify-council.mjs': ['game:avalon', 'shared'],
   'tools/test/games/manila/verify-manila.mjs': ['game:manila'],
+  'tools/test/games/manila/verify-voyage.mjs': ['game:manila', 'shared'],
+  'tools/test/games/power-grid/verify-match.mjs': ['game:power-grid', 'shared'],
   'tools/test/games/manila/verify-manila-design.mjs': ['game:manila'],
   'tools/test/games/manila/verify-manila-touch.mjs': ['game:manila'],
   'tools/test/games/manila/verify-manila-harbor.mjs': ['game:manila'],
@@ -421,6 +423,10 @@ const verificationScopes = {
   'tools/test/platform/verify-viewport-measurement.mjs': ['shared', 'tooling'],
   'tools/test/support/viewport-matrix.test.mjs': ['tooling'],
   'tools/test/games/power-grid/verify-power-grid-ui.mjs': ['game:power-grid'],
+  'tools/test/games/power-grid/verify-construction.mjs': [
+    'game:power-grid',
+    'shared',
+  ],
   'tools/test/games/pokemon-encounters/pokemon-layout-debug.mjs': [
     'game:pokemon-encounters',
     'shared',

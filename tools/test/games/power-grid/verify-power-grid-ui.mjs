@@ -331,6 +331,7 @@ const server = createServer(async (request, response) => {
       '.json': 'application/json',
       '.webp': 'image/webp',
       '.wav': 'audio/wav',
+      '.flac': 'audio/flac',
       '.svg': 'image/svg+xml',
     };
     response.writeHead(200, {
@@ -1195,14 +1196,16 @@ try {
     const stages = Object.keys(fixtures);
     for (const [width, height, role] of [
       [854, 480, 'host'],
-      [1280, 720, 'public'],
+      [1280, 720, 'host'],
       [1920, 1080, 'host'],
-      [2560, 1440, 'public'],
+      [2560, 1440, 'host'],
       [3840, 2160, 'host'],
       [320, 568, 'player'],
       [360, 640, 'player'],
       [390, 844, 'player'],
-      [844, 390, 'player'],
+      // Landscape on phones is checked in the actual outer frame by
+      // verify-construction, never as an unguarded playable table.
+      [390, 660, 'player'],
     ]) {
       await page.setViewportSize({ width, height });
       for (const stage of stages) {
@@ -1699,7 +1702,17 @@ try {
     const audioFiles = (await readdir(join(directory, 'assets'))).filter(
       (file) => /\.(wav|flac)$/.test(file),
     );
-    assert.equal(audioFiles.length, 6);
+    assert.equal(audioFiles.length, 7);
+    for (const name of [
+      'bid-v2',
+      'plant-v2',
+      'build-v2',
+      'fuel-v2',
+      'run-v2',
+      'supply-v3',
+      'end-v2',
+    ])
+      assert(audioFiles.some((file) => file.startsWith(name + '-')));
     report.audio.push(
       await page.evaluate(async (files) => {
         const audio = new AudioContext();

@@ -1,7 +1,8 @@
 import type { RoomFeedback } from '@tablemax/web-host';
 import type { PowerGridView } from '../types';
 
-export type SoundCue = 'bid' | 'fuel' | 'build' | 'plant' | 'run' | 'end';
+export type SoundCue =
+  'bid' | 'fuel' | 'build' | 'plant' | 'run' | 'supply' | 'end';
 export type SavedPresentation = {
   theme: string;
   cue: SoundCue | null;
@@ -18,7 +19,7 @@ const themes: Record<string, [SoundCue | null, number, string]> = {
   end: ['end', 100, '电网结算'],
   step: ['run', 90, 'STEP 生效'],
   'purchase-plant': ['plant', 80, '电厂入网'],
-  supply: ['run', 70, '供电到账'],
+  supply: ['supply', 70, '供电到账'],
   build: ['build', 60, '电网连接'],
   offer: ['bid', 50, '电厂开拍'],
   run: ['run', 40, '电厂启动'],
@@ -76,7 +77,14 @@ export function classifySaved(
     cue,
     priority,
     major,
-    duration: chosen.verb === 'end' ? 1800 : major ? 750 : 350,
+    duration:
+      chosen.verb === 'end'
+        ? 1800
+        : major
+          ? 920
+          : chosen.verb === 'build' || chosen.verb === 'run'
+            ? 680
+            : 430,
     actor: log?.actor ?? chosen.event.action?.actor ?? null,
     plantId: log?.plantId ?? null,
     cityId: log?.cityId ?? null,

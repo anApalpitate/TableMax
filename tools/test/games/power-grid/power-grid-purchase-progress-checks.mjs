@@ -364,6 +364,11 @@ export async function verifyPurchaseProgress(page, fixtures, report, output) {
     { width: 844, height: 390 },
   ]) {
     await page.setViewportSize(viewport);
+    await page.evaluate((wide) => {
+      document.documentElement.dataset.playerDisplay = wide
+        ? 'wide'
+        : 'portrait';
+    }, viewport.width > viewport.height);
     await page.evaluate((name) => window.setFixture(name, 'player'), name);
     await waitForRender(page);
     const row = page.locator(
@@ -458,7 +463,10 @@ export async function verifyPurchaseProgress(page, fixtures, report, output) {
       browsing,
     });
   }
+  await page.evaluate(() => {
+    document.documentElement.dataset.playerDisplay = 'portrait';
+  });
   report.actions.push(
-    'Single-line income tiers and full-width 20+; classic city progress and Step labels; stable saved-feedback geometry without duplicate message; centered accessible sound icon and themed scrollbars; legal batch quantity quotes preserve drafts and submit exactly one command across four phone layouts',
+    'Single-line income tiers and full-width 20+; classic city progress and Step labels; stable saved-feedback geometry without duplicate message; centered accessible sound icon and themed scrollbars; legal batch quantity quotes preserve drafts and submit exactly one command across three portrait phones and one compact desktop layout',
   );
 }

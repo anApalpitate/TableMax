@@ -1748,9 +1748,6 @@
     width: 34px;
     height: 34px;
   }
-  .pg-screen .pg-results article > span:nth-last-child(-n + 2) {
-    grid-column: 3;
-  }
   .pg-screen .pg-results h1 {
     font-size: 24px;
   }

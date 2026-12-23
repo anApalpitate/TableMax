@@ -137,25 +137,6 @@
 .mn-screen .mn-boat {
   isolation: isolate;
 }
-.mn-bow-water {
-  position: absolute;
-  pointer-events: none;
-  inset: 0;
-  height: 100%;
-  width: 100%;
-  z-index: -1;
-  fill: none;
-  stroke: #ecffffbc;
-  stroke-width: 1.6px;
-  stroke-linecap: round;
-}
-.mn-harbor[data-mn-axis='vertical'] .mn-bow-water {
-  width: 82px;
-  height: 38px;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%) rotate(-90deg);
-}
 .mn-screen .mn-boat picture {
   filter: drop-shadow(0 3px 2px #072f3766);
 }

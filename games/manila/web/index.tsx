@@ -52,6 +52,7 @@ import '../ui/player-layout.css';
 import '../ui/stock-layout.css';
 import '../ui/viewport-layout.css';
 import '../ui/harbor-finish.css';
+import '../ui/miniature.css';
 
 function ManilaScreen({ session }: { session: GameHost }) {
   const { view, role, command, connected, locked, canControl } = session;

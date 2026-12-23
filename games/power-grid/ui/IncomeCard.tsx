@@ -229,6 +229,13 @@ export function IncomeGuide({
           return (
             <div
               key={cities}
+              {...(capability
+                ? {
+                    title: preview?.completed
+                      ? '已完成供电'
+                      : '按现有电厂与燃料可供电',
+                  }
+                : {})}
               data-income-cities={cities}
               data-income-value={amount}
               className={`${cities === 20 ? 'pg-income-tier--maximum' : ''}${capability ? ' pg-income-tier--capability' : ''}`}

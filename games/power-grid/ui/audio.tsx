@@ -14,6 +14,7 @@ import fuel from '../../../assets/games/power-grid/audio/fuel-v2.flac';
 import build from '../../../assets/games/power-grid/audio/build-v2.flac';
 import plant from '../../../assets/games/power-grid/audio/plant-v2.flac';
 import run from '../../../assets/games/power-grid/audio/run-v2.flac';
+import supply from '../../../assets/games/power-grid/audio/supply-v3.flac';
 import end from '../../../assets/games/power-grid/audio/end-v2.flac';
 import './audio-effects.css';
 import {
@@ -22,7 +23,7 @@ import {
   type SavedPresentation,
 } from './saved-presentation';
 
-const sources = { bid, fuel, build, plant, run, end };
+const sources = { bid, fuel, build, plant, run, supply, end };
 type Cue = keyof typeof sources;
 function feedbackKey(feedback: RoomFeedback | null) {
   return feedback
@@ -312,26 +313,51 @@ export function PowerGridSavedEffects({
     });
   }, [feedback, game, disabled, reduced]);
   if (!effect || disabled || !feedback) return null;
-  const { item } = effect;
+  const { item, cue } = effect;
   const animation = 'pg_saved_' + effect.key.replace(/[^a-zA-Z0-9_]/g, '_');
+  const company = item.actor
+    ? '[data-company-seat="' + CSS.escape(item.actor) + '"]'
+    : null;
   const target =
     item.plantId != null
       ? '[data-plant-id="' + item.plantId + '"]'
       : item.cityId
         ? '[data-city="' + CSS.escape(item.cityId) + '"]'
-        : item.actor
-          ? '[data-company-seat="' + CSS.escape(item.actor) + '"]'
-          : null;
+        : company;
+  const light =
+    cue === 'build' ? '#ffe98b' : cue === 'run' ? '#94eaab' : '#ffcb6b';
+  const selector =
+    item.cityId && company
+      ? target +
+        ' .pg-map-house-marker[data-owner="' +
+        CSS.escape(item.actor!) +
+        '"]'
+      : target;
+  const focus = item.cityId ? ' .pg-piece' : '';
+  const motion = item.cityId
+    ? '0%{transform:translateY(-8px);opacity:.5}50%{transform:translateY(1px);filter:brightness(1.25)}75%{transform:translateY(-1px)}100%{transform:none;opacity:1}'
+    : '0%,100%{filter:none}35%{filter:brightness(1.15) drop-shadow(0 0 6px ' +
+      light +
+      ')}';
+  const local =
+    !item.major || ['offer', 'supply', 'purchase-plant'].includes(item.theme);
   return (
     <div
       key={effect.key}
       aria-hidden="true"
       data-power-grid-effect={effect.cue}
       data-power-grid-theme={item.theme}
-      className={`pg-saved-fx pg-saved-fx--${effect.cue}${reduced ? ' pg-saved-fx--reduced' : ''}${item.major ? '' : ' pg-saved-fx--local'}`}
+      data-effect-city={item.cityId ?? undefined}
+      data-effect-plant={item.plantId ?? undefined}
+      data-effect-company={item.actor ?? undefined}
+      className={`pg-saved-fx pg-saved-fx--${effect.cue}${reduced ? ' pg-saved-fx--reduced' : ''}${local ? ' pg-saved-fx--local' : ''}`}
     >
-      {target && !reduced && (
-        <style>{`@keyframes ${animation} {0%,100%{filter:none}35%{filter:drop-shadow(0 0 5px #ba8c29)}} .pg-screen ${target}{animation:${animation} ${item.duration}ms ease-out}`}</style>
+      {selector && (
+        <style>
+          {reduced
+            ? `.pg-screen ${selector}{filter:drop-shadow(0 0 4px ${light})}`
+            : `@keyframes ${animation}{${motion}}.pg-screen ${selector}${focus}{animation:${animation} ${item.duration}ms ease-out}`}
+        </style>
       )}
       <div className="pg-saved-fx__current" />
       <div className="pg-saved-fx__ring" />

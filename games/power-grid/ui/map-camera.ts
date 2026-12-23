@@ -105,6 +105,64 @@ export function focusCamera(
       return next;
   }
 }
+/** Fit the complete set, never one cheapest or otherwise preferred target. */
+export function constructionCamera(
+  camera: MapCamera,
+  surface: MapSurface,
+  points: readonly MapPoint[],
+  draft: boolean,
+  origin?: MapPoint,
+) {
+  if (!points.length) return clampCamera(camera, surface);
+  const rect = safeMapRect(surface);
+  const span = (values: number[]) => Math.max(...values) - Math.min(...values);
+  const fit = Math.min(
+    (rect.right - rect.left - 110) / Math.max(1, span(points.map((p) => p.x))),
+    (rect.bottom - rect.top - 106) / Math.max(1, span(points.map((p) => p.y))),
+  );
+  // Leave room for explicit zoom increments on compact screens, but never
+  // shrink an existing close inspection just because a city was tapped.
+  const target = (draft ? 1.42 : Math.min(1.23, fit)) / cameraScale(surface, 1);
+  const zoom = Math.max(draft ? camera.zoom : 1, Math.min(3.4, target));
+  if (draft && origin) {
+    const destination = points[0]!;
+    const scale = cameraScale(surface, zoom);
+    // Keep both ends of a short connection visible without pulling
+    // the destination off screen for long paths.
+    const close =
+      Math.abs(origin.x - destination.x) * scale <
+        rect.right - rect.left - 112 &&
+      Math.abs(origin.y - destination.y) * scale < rect.bottom - rect.top - 84;
+    if (close) {
+      const frame = focusCamera({ ...camera, zoom }, surface, [
+        origin,
+        destination,
+      ]);
+      const originY = surface.height / 2 + (origin.y - frame.center.y) * scale;
+      // Reserve a nameplate above the northern end even between adjacent
+      // Ruhr cities. Preserve the selected foundation at the other end.
+      const clearance = Math.min(
+        66,
+        rect.bottom -
+          rect.top -
+          Math.abs(origin.y - destination.y) * scale -
+          22,
+      );
+      const shift =
+        Math.max(0, rect.top + clearance - originY) -
+        Math.max(0, originY - rect.bottom + clearance);
+      return clampCamera(
+        {
+          ...frame,
+          center: { x: frame.center.x, y: frame.center.y - shift / scale },
+        },
+        surface,
+      );
+    }
+  }
+  return focusCamera({ ...camera, zoom }, surface, points);
+}
+
 export function panCamera(
   camera: MapCamera,
   surface: MapSurface,

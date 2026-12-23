@@ -9,7 +9,6 @@ import {
 import {
   BOARD_HEIGHT,
   BOARD_WIDTH,
-  GERMANY_CITIES,
   GERMANY_EDGES,
   GERMANY_REGIONS,
 } from '../data/germany';
@@ -23,6 +22,7 @@ import {
   cameraScale,
   clampCamera,
   focusCamera,
+  constructionCamera,
   panCamera,
   zoomCamera,
   safeMapRect,
@@ -31,18 +31,20 @@ import {
   type MapCamera,
   type MapSurface,
 } from './map-camera';
+import {
+  MAP_CITIES,
+  POSITIONS,
+  layoutHouses,
+  mapLabels,
+  onPreview,
+  visibleRect,
+} from './map-layout';
 import './map-polish.css';
 import { classicMapTerrain } from '../../../assets/games/power-grid/catalog';
 
 // The classic board rotates; decorative terrain extends beyond its unchanged coordinates.
 const MAP_WIDTH = MAP_FRAME.width;
 const MAP_HEIGHT = MAP_FRAME.height;
-const MAP_CITIES = GERMANY_CITIES.map((city) => ({
-  ...city,
-  x: BOARD_HEIGHT - city.y,
-  y: city.x,
-}));
-const POSITIONS = Object.fromEntries(MAP_CITIES.map((city) => [city.id, city]));
 const TERRAIN_ROTATION = `translate(${BOARD_HEIGHT} 0) rotate(90)`;
 type MapView = 'board' | 'clear';
 type MapRole = 'host' | 'public' | 'player';
@@ -79,219 +81,6 @@ function subscribeView(update: () => void) {
     window.removeEventListener(VIEW_EVENT, update);
   };
 }
-type LabelBox = { x: number; y: number; width: number; height: number };
-type MapLabel = LabelBox & { anchorX: number; anchorY: number };
-function overlap(a: LabelBox, b: LabelBox) {
-  return (
-    Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) *
-    Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y))
-  );
-}
-function layoutHouses(
-  networks: readonly MapNetwork[],
-  regions: readonly string[],
-  displayScale: number,
-) {
-  const houseScale = Math.max(1, 16 / (20 * displayScale));
-  const placed: LabelBox[] = [];
-  const layouts = new Map<string, { x: number; y: number }[]>();
-  const nodes = MAP_CITIES.filter((city) => regions.includes(city.region));
-  for (const city of nodes) {
-    const count = networks.filter((network) =>
-      network.cities.includes(city.id),
-    ).length;
-    if (!count) continue;
-    const row = Array.from({ length: count }, (_, index) => ({
-      x: (index - (count - 1) / 2) * 25 * houseScale,
-      y: -3 * houseScale,
-    }));
-    const column = row.map((point) => ({ x: 0, y: point.x - 3 * houseScale }));
-    const neighbors = nodes
-      .filter((other) => other.id !== city.id)
-      .map((other) => ({
-        x: other.x - 31,
-        y: other.y - 16,
-        width: 62,
-        height: 32,
-      }));
-    let best = row;
-    let bestScore = Infinity;
-    for (const shape of [row, column]) {
-      for (const offset of [
-        { x: 0, y: 0 },
-        { x: 0, y: -8 / displayScale },
-        { x: 0, y: 8 / displayScale },
-        { x: -8 / displayScale, y: 0 },
-        { x: 8 / displayScale, y: 0 },
-      ]) {
-        const positions = shape.map((point) => ({
-          x: point.x + offset.x,
-          y: point.y + offset.y,
-        }));
-        const boxes = positions.map((point) => ({
-          x: city.x + point.x - 13 * houseScale,
-          y: city.y + point.y - 12 * houseScale,
-          width: 26 * houseScale,
-          height: 28 * houseScale,
-        }));
-        const score =
-          boxes.reduce(
-            (sum, box) =>
-              sum +
-              (box.width * box.height - overlap(box, MAP_FRAME)) * 8 +
-              neighbors.reduce((n, node) => n + overlap(box, node) * 3, 0) +
-              placed.reduce((n, other) => n + overlap(box, other), 0),
-            0,
-          ) +
-          (Math.abs(offset.x) + Math.abs(offset.y)) * houseScale;
-        if (score < bestScore) {
-          bestScore = score;
-          best = positions;
-        }
-      }
-    }
-    layouts.set(city.id, best);
-    placed.push(
-      ...best.map((point) => ({
-        x: city.x + point.x - 13 * houseScale,
-        y: city.y + point.y - 12 * houseScale,
-        width: 26 * houseScale,
-        height: 28 * houseScale,
-      })),
-    );
-  }
-  return { houseScale, layouts, bounds: placed };
-}
-function placeLabel(
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  candidates: readonly { x: number; y: number }[],
-  reserved: LabelBox[],
-  required: boolean,
-  bounds: LabelBox = MAP_FRAME,
-): MapLabel | null {
-  let best: LabelBox | null = null;
-  let leastOverlap = Infinity;
-  for (const candidate of candidates) {
-    const box = {
-      x: Math.max(
-        bounds.x + 6,
-        Math.min(candidate.x, bounds.x + bounds.width - width - 6),
-      ),
-      y: Math.max(
-        bounds.y + 6,
-        Math.min(candidate.y, bounds.y + bounds.height - height - 6),
-      ),
-      width,
-      height,
-    };
-    const collision = reserved.reduce(
-      (sum, other) => sum + overlap(box, other),
-      0,
-    );
-    if (collision < leastOverlap) {
-      leastOverlap = collision;
-      best = box;
-    }
-    if (collision === 0) break;
-  }
-  if (!best || (!required && leastOverlap > 0)) return null;
-  reserved.push(best);
-  return { ...best, anchorX: x, anchorY: y };
-}
-function mapLabels(
-  selected: string | null,
-  regions: readonly string[],
-  fontSize: number,
-  displayScale: number,
-  view: MapView,
-  building: boolean,
-  houseBounds: readonly LabelBox[],
-  visible: LabelBox = MAP_FRAME,
-  routeFontSize = fontSize,
-) {
-  const cities = new Map<string, MapLabel>();
-  const routes = new Map<number, MapLabel>();
-  const reserved: LabelBox[] = MAP_CITIES.filter((city) =>
-    regions.includes(city.region),
-  ).map((city) => ({ x: city.x - 31, y: city.y - 15, width: 62, height: 30 }));
-  reserved.push(...houseBounds);
-  const cityThreshold = view === 'clear' ? 0.62 : building ? 0.78 : 0.9;
-  const inView = (x: number, y: number) =>
-    x >= visible.x &&
-    x <= visible.x + visible.width &&
-    y >= visible.y &&
-    y <= visible.y + visible.height;
-  const addCity = (city: (typeof MAP_CITIES)[number], required: boolean) => {
-    if (!required && !inView(city.x, city.y)) return;
-    const width = city.name.length * fontSize * 1.02 + fontSize * 0.6;
-    const height = fontSize * 1.35,
-      gap = fontSize * 0.3;
-    const label = placeLabel(
-      city.x,
-      city.y,
-      width,
-      height,
-      [
-        { x: city.x - width / 2, y: city.y + 16 + gap },
-        { x: city.x - width / 2, y: city.y - 16 - gap - height },
-        { x: city.x + 32 + gap, y: city.y - height / 2 },
-        { x: city.x - 32 - gap - width, y: city.y - height / 2 },
-      ],
-      reserved,
-      required,
-      required ? visible : MAP_FRAME,
-    );
-    if (label) cities.set(city.id, label);
-  };
-  const selectedCity = selected ? POSITIONS[selected] : null;
-  if (selectedCity && regions.includes(selectedCity.region))
-    addCity(selectedCity, true);
-  const addRoute = (index: number, required: boolean) => {
-    const edge = GERMANY_EDGES[index]!;
-    const a = POSITIONS[edge.from]!,
-      b = POSITIONS[edge.to]!;
-    if (!regions.includes(a.region) || !regions.includes(b.region)) return;
-    const x = (a.x + b.x) / 2,
-      y = (a.y + b.y) / 2;
-    if (!required && !inView(x, y)) return;
-    const width = routeFontSize * 1.6,
-      height = routeFontSize * 1.35;
-    const length = Math.hypot(b.x - a.x, b.y - a.y);
-    const normal = { x: -(b.y - a.y) / length, y: (b.x - a.x) / length };
-    const label = placeLabel(
-      x,
-      y,
-      width,
-      height,
-      [0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4, 3.2, -3.2].map((distance) => ({
-        x: x - width / 2 + normal.x * routeFontSize * distance,
-        y: y - height / 2 + normal.y * routeFontSize * distance,
-      })),
-      reserved,
-      required,
-      required ? visible : MAP_FRAME,
-    );
-    if (label) routes.set(index, label);
-  };
-  GERMANY_EDGES.forEach((edge, index) => {
-    if (selected === edge.from || selected === edge.to) addRoute(index, true);
-  });
-  // At a fitted short-screen size show a sparse, collision-free sample;
-  // selected neighbours remain available regardless of density.
-  if (building || displayScale >= 1.08)
-    GERMANY_EDGES.forEach((edge, index) => {
-      if (selected !== edge.from && selected !== edge.to)
-        addRoute(index, false);
-    });
-  if (building || view === 'clear' || displayScale >= cityThreshold)
-    MAP_CITIES.filter(
-      (city) => regions.includes(city.region) && city.id !== selected,
-    ).forEach((city) => addCity(city, false));
-  return { cities, routes };
-}
 export interface MapNetwork {
   seatId: string;
   cities: readonly string[];
@@ -312,7 +101,14 @@ function SeatSymbol({ seatNumber }: { seatNumber: number }) {
     case 5:
       return <path d="M-1-4H1V-1H4V1H1V4H-1V1H-4V-1H-1Z" />;
     default:
-      return <path d="M-3-3 3 3M3-3-3 3" fill="none" strokeWidth="2" />;
+      return (
+        <path
+          d="M-3-3 3 3M3-3-3 3"
+          fill="none"
+          stroke="#fffce6"
+          strokeWidth="2"
+        />
+      );
   }
 }
 export function House({
@@ -333,16 +129,41 @@ export function House({
       transform={`translate(${x} ${y})`}
       className={current ? 'pg-map-house--current' : undefined}
     >
-      {current && <path d="M-10 15H10" stroke="#243d34" strokeWidth="3" />}
+      <path d="M-10 3 1-7 13 3 13 14 9 16H-9Z" fill="#261c13" opacity=".3" />
       <path
-        d="M-10 1 0-9 10 1V12H-10Z"
+        d="M-11 0 0-10 8-11 13 0 13 11 8 14H-10Z"
         fill={color}
-        stroke="#17221d"
-        strokeWidth="1.7"
+        stroke="#2b271c"
+        strokeWidth="1.4"
       />
+      <path d="M-10 1-2-8 8 1V13H-10Z" fill={color} />
+      <path d="M8 1 13-1V11L8 14Z" fill="#230e00" opacity=".35" />
+      <path
+        d="M-11 1-2-9 4-12 14-2 8 2-2-7-11 3Z"
+        fill={color}
+        stroke="#25241c"
+        strokeLinejoin="round"
+        strokeWidth="1.25"
+      />
+      <path d="M-2-9 4-12 13-2 8 0Z" fill="#ffedb8" opacity=".45" />
+      <path
+        d="M-9 1-2-6 6 1M-8 3V11"
+        stroke="white"
+        opacity=".45"
+        strokeWidth="1.2"
+        fill="none"
+      />
+      {current && (
+        <path
+          d="M-11 16H11"
+          stroke="#173844"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+        />
+      )}
       {seatNumber ? (
         <g
-          transform="translate(0 4)"
+          transform="translate(-1 5) scale(1.08)"
           fill="#fffdf0"
           stroke="#17221d"
           strokeWidth=".6"
@@ -361,6 +182,9 @@ export function GermanyMap({
   selected,
   select,
   available = [],
+  preview = [],
+  planning = false,
+  frozen = false,
   terrain,
   phase,
   step = 1,
@@ -383,6 +207,9 @@ export function GermanyMap({
   selected: string | null;
   select(city: string): void;
   available?: readonly string[];
+  preview?: readonly string[];
+  planning?: boolean;
+  frozen?: boolean;
   terrain?: string;
   phase?: Phase;
   step?: 1 | 2 | 3;
@@ -405,8 +232,7 @@ export function GermanyMap({
   onFocusOccluded?(): void;
 }) {
   const definitionId = useId().replace(/:/g, '');
-  const paperId = `${definitionId}-paper`,
-    shadowId = `${definitionId}-house-shadow`;
+  const paperId = `${definitionId}-paper`;
   const terrainBlendId = `${definitionId}-terrain-blend`;
   const terrainEdgeId = `${definitionId}-terrain-edge`;
   const mapView = useSyncExternalStore(
@@ -571,10 +397,12 @@ export function GermanyMap({
   }, [avoidDrawers]);
   const focusKey = focus?.key ?? '';
   const focusCities = focus?.cities?.join(',') ?? '';
+  const routeOrigin = preview.length > 1 ? preview[0] : undefined;
+  const legalCities = planning && !selected ? available.join(',') : '';
   const focusRegions = focus?.regions?.join(',') ?? '';
   useEffect(() => {
     if (!surface.width || !surface.height) return;
-    const memory = `${contextKey}:${focusKey}:${surface.width}:${surface.height}:${JSON.stringify(surface.insets)}:${camera.follow}:${selectionRequest}`;
+    const memory = `${contextKey}:${focusKey}:${legalCities}:${surface.width}:${surface.height}:${JSON.stringify(surface.insets)}:${camera.follow}:${selectionRequest}`;
     if (focusMemory.current === memory) return;
     const newContext = contextMemory.current !== contextKey;
     const first = !focusMemory.current || newContext;
@@ -599,10 +427,30 @@ export function GermanyMap({
               focusRegions.split(',').includes(city.region),
             )
           : [];
+    const targets = legalCities
+      ? legalCities
+          .split(',')
+          .map((id) => POSITIONS[id]!)
+          .filter(Boolean)
+      : [];
+    const focusDraft =
+      planning && selected && (explicitSelection || camera.follow);
     const next =
-      !clearedSelection && (camera.follow || explicitSelection) && points.length
-        ? focusCamera(camera, surface, points)
-        : clampCamera(camera, surface);
+      !clearedSelection && focusDraft
+        ? constructionCamera(
+            camera,
+            surface,
+            [POSITIONS[selected]!],
+            true,
+            routeOrigin ? POSITIONS[routeOrigin] : undefined,
+          )
+        : !clearedSelection && camera.follow && targets.length
+          ? constructionCamera(camera, surface, targets, false)
+          : !clearedSelection &&
+              (camera.follow || explicitSelection) &&
+              points.length
+            ? focusCamera(camera, surface, points)
+            : clampCamera(camera, surface);
     const request = requestAnimationFrame(() => {
       contextMemory.current = contextKey;
       focusMemory.current = memory;
@@ -614,7 +462,13 @@ export function GermanyMap({
         !focusVisible(next, surface, points[0]!)
       )
         onFocusOccluded?.();
-      setMoving(!first && animateFocus && camera.follow && points.length > 0);
+      setMoving(
+        !first &&
+          !planning &&
+          animateFocus &&
+          camera.follow &&
+          points.length > 0,
+      );
       if (
         next.center.x !== camera.center.x ||
         next.center.y !== camera.center.y ||
@@ -628,6 +482,9 @@ export function GermanyMap({
     focusKey,
     focusCities,
     focusRegions,
+    legalCities,
+    routeOrigin,
+    planning,
     surface,
     camera,
     setCamera,
@@ -638,12 +495,13 @@ export function GermanyMap({
   ]);
   const displayScale = Math.max(0.01, cameraScale(surface, scale));
   const pickCity = (id: string, toggle = false) => {
+    if (frozen) return;
     setMoving(false);
     if (toggle && id === selected && id) {
       select('');
       return;
     }
-    if (POSITIONS[id] && surface.width && surface.height)
+    if (!planning && POSITIONS[id] && surface.width && surface.height)
       setCamera(focusCamera(camera, surface, [POSITIONS[id]!]));
     select(id);
   };
@@ -651,45 +509,54 @@ export function GermanyMap({
   const routeLabelSize =
     (16 + 2.5 * Math.log2(Math.max(1, camera.zoom))) / displayScale;
   const safe = safeMapRect(surface);
-  const labelLeft = Math.max(
-    MAP_FRAME.x,
-    camera.center.x + (safe.left - surface.width / 2) / displayScale,
-  );
-  const labelTop = Math.max(
-    MAP_FRAME.y,
-    camera.center.y + (safe.top - surface.height / 2) / displayScale,
-  );
-  const labelBounds =
-    surface.width && surface.height
-      ? {
-          x: labelLeft,
-          y: labelTop,
-          width:
-            Math.min(
-              MAP_FRAME.x + MAP_FRAME.width,
-              camera.center.x + (safe.right - surface.width / 2) / displayScale,
-            ) - labelLeft,
-          height:
-            Math.min(
-              MAP_FRAME.y + MAP_FRAME.height,
-              camera.center.y +
-                (safe.bottom - surface.height / 2) / displayScale,
-            ) - labelTop,
-        }
-      : MAP_FRAME;
+  const labelBounds = visibleRect(surface, camera.center, displayScale, safe);
   const houses = layoutHouses(networks, regions, displayScale);
   const building = phase === undefined || phase === 'building';
-  const labels = mapLabels(
+  const labels = mapLabels({
     selected,
     regions,
-    labelSize,
+    available,
+    preview,
     displayScale,
-    mapView,
+    clear: mapView === 'clear',
     building,
-    houses.bounds,
-    labelBounds,
-    routeLabelSize,
-  );
+    houseBounds: houses.bounds,
+    visible: labelBounds,
+    routeFontSize: routeLabelSize,
+    regionMode: phase === 'regions',
+    obstacles: avoidDrawers
+      ? [
+          {
+            x: labelBounds.x,
+            y: labelBounds.y,
+            width: 128 / displayScale,
+            height: 65 / displayScale,
+          },
+          ...(surface.insets.bottom
+            ? []
+            : [
+                {
+                  x: labelBounds.x + labelBounds.width * 0.28,
+                  y: labelBounds.y,
+                  width: labelBounds.width * 0.44,
+                  height: 64 / displayScale,
+                },
+              ]),
+          {
+            x: labelBounds.x,
+            y: labelBounds.y + labelBounds.height - 66 / displayScale,
+            width: 304 / displayScale,
+            height: 66 / displayScale,
+          },
+          {
+            x: labelBounds.x + labelBounds.width - 225 / displayScale,
+            y: labelBounds.y + labelBounds.height - 62 / displayScale,
+            width: 225 / displayScale,
+            height: 62 / displayScale,
+          },
+        ]
+      : [],
+  });
   const occupantsFor = (cityId: string) =>
     networks.filter((network) => network.cities.includes(cityId));
   const zoom = (value: number) => {
@@ -719,11 +586,13 @@ export function GermanyMap({
         points.length === 2
           ? Math.hypot(points[0]!.x - points[1]!.x, points[0]!.y - points[1]!.y)
           : 0,
-      moved: false,
+      moved: points.length > 1,
       houseCity:
         event.target instanceof Element
           ? (event.target
-              .closest('.pg-map-house-marker')
+              .closest(
+                '.pg-map-house-marker,.pg-map-city-label,.pg-map-city-frame,.pg-map-base',
+              )
               ?.closest('[data-city]')
               ?.getAttribute('data-city') ?? null)
           : null,
@@ -765,9 +634,29 @@ export function GermanyMap({
     }
   };
   const pointerUp = (event: PointerEvent<SVGSVGElement>) => {
-    const moved = drag.current?.moved;
+    if (!pointers.current.has(event.pointerId)) return;
+    const moved =
+      !drag.current ||
+      drag.current.moved ||
+      pointers.current.size > 1 ||
+      Math.hypot(
+        event.clientX - drag.current.startX,
+        event.clientY - drag.current.startY,
+      ) > 5;
     pointers.current.delete(event.pointerId);
-    if (!moved && event.type !== 'pointercancel') {
+    if (pointers.current.size) {
+      const point = [...pointers.current.values()][0]!;
+      drag.current = {
+        camera,
+        startX: point.x,
+        startY: point.y,
+        distance: 0,
+        moved: true,
+        houseCity: null,
+      };
+      return;
+    }
+    if (!moved && !frozen && event.type !== 'pointercancel') {
       const houseCity = drag.current?.houseCity;
       if (houseCity && regions.includes(POSITIONS[houseCity]!.region)) {
         pickCity(houseCity, true);
@@ -865,11 +754,57 @@ export function GermanyMap({
       </div>
     </div>
   );
+  const linkPrices = selectedCity && (
+    <dl className="pg-adjacent">
+      {GERMANY_EDGES.flatMap(({ from, to, cost }) => {
+        const other = from === selected ? to : to === selected ? from : null;
+        if (!other || !regions.includes(POSITIONS[other]!.region)) return [];
+        return [
+          <div key={other} data-connection={other}>
+            <dt>{POSITIONS[other]!.name}</dt>
+            <dd>{cost} E</dd>
+          </div>,
+        ];
+      })}
+    </dl>
+  );
+  const switchView = (
+    <div className="pg-map-view-switch" role="group" aria-label="地图视图">
+      <button
+        type="button"
+        aria-pressed={mapView === 'board'}
+        onClick={() => changeView('board')}
+      >
+        棋盘
+      </button>
+      <button
+        type="button"
+        aria-pressed={mapView === 'clear'}
+        onClick={() => changeView('clear')}
+      >
+        清晰
+      </button>
+    </div>
+  );
+  const detailsButton = selectedCity && (
+    <button
+      type="button"
+      className="pg-map-detail-trigger"
+      title="城位与相邻线路费用"
+      aria-label={selectedCity.name + '城市详情'}
+      onClick={() => setCityDetailOpen(true)}
+    >
+      城位
+    </button>
+  );
   const zoomControls = (
     <div className="pg-map-zoom" aria-label="地图缩放">
+      {zoomInFooter && switchView}
+      {planning && detailsButton}
       <button
         type="button"
         aria-label="放大地图"
+        disabled={scale >= 4}
         onClick={() => zoom(scale + 0.4)}
       >
         ＋
@@ -913,6 +848,7 @@ export function GermanyMap({
       className="pg-map-panel pg-map-polished"
       aria-label="德国电网地图"
       data-map-view={mapView}
+      data-map-plan={planning}
       data-map-phase={phase ?? 'building'}
       data-map-follow={camera.follow}
       data-map-zoom={scale}
@@ -929,7 +865,7 @@ export function GermanyMap({
       <div className="pg-map-frame" ref={frame}>
         <svg
           className="pg-map"
-          role="img"
+          role="group"
           aria-label="德国地图，42座城市和连接费用"
           viewBox={`${MAP_FRAME.x} ${MAP_FRAME.y} ${MAP_FRAME.width} ${MAP_FRAME.height}`}
           onPointerDown={pointerDown}
@@ -988,14 +924,16 @@ export function GermanyMap({
               <rect width="12" height="12" fill="#e6d6aa" />
               <path d="M0 6H12M6 0V12" stroke="#9e8657" strokeOpacity=".05" />
             </pattern>
-            <filter id={shadowId}>
-              <feDropShadow
-                dx="1"
-                dy="2"
-                stdDeviation="1.5"
-                floodOpacity=".3"
-              />
-            </filter>
+            <linearGradient id={definitionId + '-base'} x2="0" y2="1">
+              <stop stopColor="#fffef1" />
+              <stop offset=".5" stopColor="#f6e8c2" />
+              <stop offset="1" stopColor="#ceb78a" />
+            </linearGradient>
+            <linearGradient id={definitionId + '-sky'} x2=".4" y2="1">
+              <stop stopColor="#fff5c2" stopOpacity=".16" />
+              <stop offset=".6" stopColor="#fff6d4" stopOpacity="0" />
+              <stop offset="1" stopColor="#172f33" stopOpacity=".15" />
+            </linearGradient>
           </defs>
           <rect
             x={MAP_FRAME.x}
@@ -1070,49 +1008,86 @@ export function GermanyMap({
                 transform={TERRAIN_ROTATION}
               />
             ))}
+          {mapView === 'board' && terrain && (
+            <>
+              <rect
+                x={MAP_FRAME.x}
+                y={MAP_FRAME.y}
+                width={MAP_WIDTH}
+                height={MAP_HEIGHT}
+                fill={'url(#' + definitionId + '-sky)'}
+                pointerEvents="none"
+              />
+              {phase !== 'regions' &&
+                GERMANY_REGIONS.filter((r) => !regions.includes(r.id)).map(
+                  (r) => (
+                    <path
+                      key={r.id}
+                      d={r.path}
+                      transform={TERRAIN_ROTATION}
+                      fill="#f3efe3"
+                      fillOpacity=".55"
+                      stroke="#554d41"
+                      strokeDasharray="5 6"
+                      strokeOpacity=".38"
+                      strokeWidth="2"
+                    />
+                  ),
+                )}
+            </>
+          )}
           <g className="pg-map-routes">
             {GERMANY_EDGES.map((edge) => {
               const a = POSITIONS[edge.from]!,
                 b = POSITIONS[edge.to]!;
               const active =
                   regions.includes(a.region) && regions.includes(b.region),
-                selectedEdge = selected === a.id || selected === b.id;
+                paid = onPreview(preview, a.id, b.id);
+              const d = 'M' + a.x + ' ' + a.y + 'L' + b.x + ' ' + b.y;
               return (
                 <g
                   key={`${edge.from}-${edge.to}`}
-                  opacity={active ? 1 : 0.18}
+                  opacity={active ? 1 : 0.12}
+                  data-charge={paid || undefined}
+                  data-rate={edge.cost}
                   data-map-edge={`${edge.from}:${edge.to}`}
                 >
                   <path
-                    d={`M${a.x} ${a.y}L${b.x} ${b.y}`}
-                    stroke={
-                      selectedEdge
-                        ? '#fffdf0'
-                        : building
-                          ? '#f8e8a8'
-                          : '#e3c765'
-                    }
-                    strokeWidth={selectedEdge ? 10 : building ? 7 : 5}
+                    d={d}
+                    stroke={paid ? '#2b2118' : '#453427'}
+                    strokeWidth={paid ? 11 : building ? 6 : 4}
                     fill="none"
+                    strokeLinecap="round"
                   />
                   <path
-                    d={`M${a.x} ${a.y}L${b.x} ${b.y}`}
-                    stroke={selectedEdge ? selectionColor : '#534932'}
-                    strokeWidth={selectedEdge ? 3 : 2}
+                    d={d}
+                    stroke={paid ? '#fff4c4' : building ? '#fbe3a0' : '#f2d697'}
+                    strokeWidth={paid ? 8 : building ? 3.4 : 2.2}
                     strokeLinecap="round"
                     fill="none"
                   />
+                  {paid && (
+                    <path
+                      d={d}
+                      stroke={selectionColor}
+                      strokeWidth="4.5"
+                      strokeDasharray="9 5"
+                      fill="none"
+                    />
+                  )}
                 </g>
               );
             })}
             {GERMANY_EDGES.map((edge, index) => {
               const label = labels.routes.get(index);
-              const selectedEdge =
-                selected === edge.from || selected === edge.to;
+              const selectedEdge = onPreview(preview, edge.from, edge.to);
+              const adjacent = selected === edge.from || selected === edge.to;
               return (
                 label && (
                   <g
                     key={`${edge.from}-${edge.to}`}
+                    data-tariff={edge.from + ':' + edge.to}
+                    data-adjacent={adjacent || undefined}
                     className={`pg-map-route-label ${selectedEdge ? 'pg-map-route-label--selected' : ''}`}
                   >
                     <line
@@ -1120,17 +1095,29 @@ export function GermanyMap({
                       y1={label.anchorY}
                       x2={label.x + label.width / 2}
                       y2={label.y + label.height / 2}
-                      stroke="#51482f"
-                      strokeWidth={1 / displayScale}
+                      stroke={selectedEdge ? '#5c3414' : '#51482f'}
+                      strokeWidth={(selectedEdge ? 2 : 1) / displayScale}
                     />
                     <rect
                       x={label.x}
                       y={label.y}
                       width={label.width}
                       height={label.height}
-                      rx={routeLabelSize * 0.25}
-                      fill={selectedEdge ? '#ffdf88' : '#fffef7'}
-                      stroke={selectedEdge ? selectionColor : '#736b51'}
+                      rx={label.height * 0.48}
+                      fill={
+                        selectedEdge
+                          ? '#ffd553'
+                          : adjacent
+                            ? '#fff9dc'
+                            : '#fffdf2'
+                      }
+                      stroke={
+                        selectedEdge
+                          ? '#342715'
+                          : adjacent
+                            ? '#66441f'
+                            : '#765935'
+                      }
                       strokeWidth={(selectedEdge ? 2 : 1) / displayScale}
                     />
                     <text
@@ -1154,20 +1141,23 @@ export function GermanyMap({
               active = regions.includes(city.region),
               isSelected = selected === city.id,
               enabled = available.includes(city.id);
+            const slim = !isSelected && !enabled && occupants.length < 2;
             const label = labels.cities.get(city.id);
             return (
               <g
                 key={city.id}
                 data-city={city.id}
+                data-buildable={enabled || undefined}
+                data-occupied={occupants.length}
                 role="button"
                 tabIndex={active ? 0 : -1}
-                aria-label={`${city.name} ${city.nameDe}，${occupants.length}家已建设${occupants.length ? `：${occupants.map((network) => `${network.seatNumber ?? networks.indexOf(network) + 1}号 ${network.name}`).join('、')}` : ''}`}
+                aria-label={`${city.name} ${city.nameDe}，${enabled ? '可建，' : ''}${occupants.length}家已建设${occupants.length ? `：${occupants.map((network) => `${network.seatNumber ?? networks.indexOf(network) + 1}号 ${network.name}`).join('、')}` : ''}`}
                 aria-pressed={isSelected}
                 className={`pg-map-city ${isSelected ? 'pg-map-city--selected' : ''}`}
                 onKeyDown={(event) => {
                   if (active && (event.key === 'Enter' || event.key === ' ')) {
                     event.preventDefault();
-                    pickCity(city.id, true);
+                    if (!event.repeat) pickCity(city.id, true);
                   }
                 }}
                 transform={`translate(${city.x},${city.y})`}
@@ -1179,42 +1169,97 @@ export function GermanyMap({
                 <circle
                   r={Math.max(35, 22 / displayScale)}
                   fill="transparent"
+                  pointerEvents="none"
                 />
+                <g
+                  className="pg-map-base"
+                  transform={slim ? 'scale(.82 1)' : undefined}
+                >
+                  <rect
+                    x="-29"
+                    y="-10"
+                    width="59"
+                    height="27"
+                    rx="7"
+                    fill="#422d1c"
+                    opacity=".48"
+                  />
+                  <rect
+                    x="-29"
+                    y="-12"
+                    width="58"
+                    height="27"
+                    rx="6"
+                    fill="#896942"
+                    stroke="#4b3525"
+                    strokeWidth="1.25"
+                  />
+                </g>
                 <rect
                   className="pg-map-city-frame"
-                  x="-29"
-                  y="-13"
-                  width="58"
+                  x={slim ? -24 : -29}
+                  y="-14"
+                  width={slim ? 48 : 58}
                   height="26"
-                  rx="5"
+                  rx="6"
                   fill={
                     isSelected
-                      ? '#fff9de'
-                      : building && enabled
-                        ? '#fffef5'
-                        : '#eee8d4'
+                      ? '#fff5ca'
+                      : enabled
+                        ? '#124a46'
+                        : 'url(#' + definitionId + '-base)'
                   }
                   stroke={
                     isSelected
                       ? selectionColor
-                      : building && enabled
-                        ? '#847653'
-                        : '#635d48'
+                      : enabled
+                        ? '#f6bd3e'
+                        : '#513b26'
                   }
-                  strokeWidth={isSelected ? 4 : 2.5}
+                  strokeWidth={isSelected ? 4 : enabled ? 3 : 1.65}
                 />
-                <path
-                  d="M-26 10H26"
-                  stroke="#79633d"
-                  opacity=".32"
-                  strokeWidth="3"
-                />
-                <path
-                  d="M-10-12V11M10-12V11"
-                  stroke="#776b4e"
-                  strokeOpacity=".45"
-                  strokeWidth="1.5"
-                />
+                <g
+                  className="pg-map-base"
+                  transform={slim ? 'scale(.82 1)' : undefined}
+                >
+                  <path
+                    d="M-23-11H23"
+                    stroke="#fffae1"
+                    opacity=".8"
+                    strokeWidth="1.4"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d="M-10-10V9M10-10V9"
+                    stroke={enabled ? '#d8e8b3' : '#826644'}
+                    strokeOpacity=".56"
+                    strokeWidth="1.1"
+                  />
+                  <path
+                    d="M-23-1H-17M-3-1H3M17-1H23"
+                    stroke={enabled ? '#fbd456' : '#8e7952'}
+                    strokeLinecap="round"
+                    opacity=".66"
+                    strokeWidth="3"
+                  />
+                  {enabled && !isSelected && (
+                    <path
+                      d="M-25-9H-16M25-9H16M-25 7H-16M25 7H16"
+                      stroke="#ffda63"
+                      strokeWidth="3"
+                      strokeLinecap="round"
+                    />
+                  )}
+                  {isSelected && (
+                    <path
+                      d="M-7-26H7L0-17Z"
+                      fill={selectionColor}
+                      stroke="#fffeea"
+                      strokeLinejoin="round"
+                      strokeWidth="1.5"
+                    />
+                  )}
+                </g>
                 {occupants.length > 1 &&
                   (() => {
                     const positions = houses.layouts.get(city.id)!;
@@ -1250,31 +1295,40 @@ export function GermanyMap({
                     key={network.seatId}
                     className="pg-map-house-marker"
                     transform={`translate(${houses.layouts.get(city.id)?.[index]?.x ?? 0} ${houses.layouts.get(city.id)?.[index]?.y ?? 0}) scale(${houses.houseScale})`}
-                    filter={`url(#${shadowId})`}
+                    data-house-seat={network.seatNumber}
+                    data-owner={network.seatId}
                   >
                     <title>
                       {network.seatNumber ?? networks.indexOf(network) + 1}号{' '}
                       {network.name}
                       {actor === network.seatId ? '，当前行动公司' : ''}
                     </title>
-                    <House
-                      color={network.color}
-                      seatNumber={
-                        network.seatNumber ?? networks.indexOf(network) + 1
-                      }
-                      current={active && actor === network.seatId}
-                    />
+                    <g className="pg-piece">
+                      <House
+                        color={network.color}
+                        seatNumber={
+                          network.seatNumber ?? networks.indexOf(network) + 1
+                        }
+                        current={active && actor === network.seatId}
+                      />
+                    </g>
                   </g>
                 ))}
                 {label && (
-                  <g pointerEvents="none" className="pg-map-city-label">
+                  <g className="pg-map-city-label">
                     <line
                       x1="0"
                       y1="0"
+                      pointerEvents="none"
+                      opacity={
+                        isSelected || preview.includes(city.id) ? '.9' : '.35'
+                      }
                       x2={label.x + label.width / 2 - city.x}
                       y2={label.y + label.height / 2 - city.y}
-                      stroke="#786f58"
-                      strokeWidth={1 / displayScale}
+                      stroke="#705730"
+                      strokeWidth={
+                        (preview.includes(city.id) ? 1.6 : 1) / displayScale
+                      }
                     />
                     <rect
                       x={label.x - city.x}
@@ -1282,10 +1336,18 @@ export function GermanyMap({
                       width={label.width}
                       height={label.height}
                       rx={labelSize * 0.2}
-                      fill={isSelected ? '#143b3f' : '#fffef7'}
+                      fill={isSelected || enabled ? '#123f40' : '#fffbed'}
                       fillOpacity=".97"
-                      stroke={isSelected ? selectionColor : '#b2aa91'}
-                      strokeWidth={(isSelected ? 2 : 1) / displayScale}
+                      stroke={
+                        isSelected
+                          ? selectionColor
+                          : enabled
+                            ? '#ffc446'
+                            : '#94764b'
+                      }
+                      strokeWidth={
+                        (isSelected || enabled ? 2 : 1) / displayScale
+                      }
                     />
                     <text
                       className="pg-map-city-name"
@@ -1294,7 +1356,9 @@ export function GermanyMap({
                       textAnchor="middle"
                       dominantBaseline="central"
                       fontSize={labelSize}
-                      fill={isSelected ? '#fffced' : '#272b22'}
+                      fill={
+                        isSelected ? '#fffced' : enabled ? '#ffe588' : '#24332e'
+                      }
                       fontWeight="700"
                     >
                       {city.name}
@@ -1306,13 +1370,10 @@ export function GermanyMap({
           })}
           {phase === 'regions' &&
             GERMANY_REGIONS.map((region) => {
-              const cities = MAP_CITIES.filter(
-                (city) => city.region === region.id,
-              );
-              const x =
-                cities.reduce((sum, city) => sum + city.x, 0) / cities.length;
-              const y =
-                cities.reduce((sum, city) => sum + city.y, 0) / cities.length;
+              const regionLabel = labels.regions.get(region.id);
+              if (!regionLabel) return null;
+              const x = regionLabel.x + regionLabel.width / 2,
+                y = regionLabel.y + regionLabel.height / 2;
               const width = (region.name.length + 1) * labelSize;
               return (
                 <g
@@ -1345,22 +1406,7 @@ export function GermanyMap({
               );
             })}
         </svg>
-        <div className="pg-map-view-switch" role="group" aria-label="地图视图">
-          <button
-            type="button"
-            aria-pressed={mapView === 'board'}
-            onClick={() => changeView('board')}
-          >
-            棋盘
-          </button>
-          <button
-            type="button"
-            aria-pressed={mapView === 'clear'}
-            onClick={() => changeView('clear')}
-          >
-            清晰
-          </button>
-        </div>
+        {!zoomInFooter && switchView}
         {!zoomInFooter && zoomControls}
       </div>
       {zoomInFooter && zoomControls}
@@ -1375,44 +1421,48 @@ export function GermanyMap({
           </span>
         </p>
       )}
-      <div className="pg-city-picker">
-        {role === 'host' && (
-          <select
-            aria-label="选择城市"
-            value={selected ?? ''}
-            onChange={(event) => pickCity(event.target.value)}
-          >
-            <option value="">选择城市</option>
-            {GERMANY_CITIES.filter((city) => regions.includes(city.region)).map(
-              (city) => (
-                <option key={city.id} value={city.id}>
-                  {city.name} {city.nameDe}
-                </option>
-              ),
-            )}
-          </select>
-        )}
-        {selectedCity &&
-          (role === 'player' ? (
-            cityInfo
-          ) : (
-            <button
-              type="button"
-              aria-label={selectedCity.name + '城市详情'}
-              onClick={() => setCityDetailOpen(true)}
+      {!planning && (
+        <div className="pg-city-picker">
+          {role === 'host' && (
+            <select
+              aria-label="选择城市"
+              value={selected ?? ''}
+              onChange={(event) => pickCity(event.target.value)}
             >
-              城位
-            </button>
-          ))}
-      </div>
+              <option value="">定位城市</option>
+              {MAP_CITIES.filter((city) => regions.includes(city.region)).map(
+                (city) => (
+                  <option key={city.id} value={city.id}>
+                    {city.name} {city.nameDe}
+                  </option>
+                ),
+              )}
+            </select>
+          )}
+          {selectedCity &&
+            (role === 'player' ? (
+              <>
+                {cityInfo}
+                {linkPrices}
+              </>
+            ) : (
+              detailsButton
+            ))}
+        </div>
+      )}
       {cityDetailOpen && selectedCity && (
         <OverlayPanel
           title={selectedCity.name + '城市详情'}
           close={() => setCityDetailOpen(false)}
         >
           <div className="pg-screen pg-panel">
-            <section className="pg-map-panel pg-map-polished">
+            <section
+              className="pg-map-panel pg-map-polished pg-map-details"
+              data-map-selection-preserve
+            >
               {cityInfo}
+              <h3>相邻线路费用</h3>
+              {linkPrices}
             </section>
           </div>
         </OverlayPanel>

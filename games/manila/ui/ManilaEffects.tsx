@@ -1,5 +1,5 @@
 import { setPlaybackVolume, trackPlaybackVolume } from '@tablemax/web-host';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { SoundIcon } from '@tablemax/web-host';
 import {
@@ -29,6 +29,7 @@ import pirate from '../../../assets/games/manila/audio/pirate-v1.flac';
 import celebration from '../../../assets/games/manila/audio/celebration-v1.flac';
 import boatImage from '../../../assets/games/manila/boat-v1.webp';
 import { seatColors } from './labels';
+import { useVoyageMotion } from './useVoyageMotion';
 import './effects.css';
 
 const sources: Record<ManilaCue, string> = {
@@ -233,6 +234,22 @@ function localPresentation(
   };
 }
 
+// The system preference can change between the first render and subscription.
+// Read the same live query again before starting a saved voyage.
+function motionPreference() {
+  const query =
+    typeof matchMedia === 'undefined'
+      ? null
+      : matchMedia('(prefers-reduced-motion: reduce)');
+  return {
+    read: () => query?.matches ?? false,
+    subscribe(listener: () => void) {
+      query?.addEventListener('change', listener);
+      return () => query?.removeEventListener('change', listener);
+    },
+  };
+}
+
 export function ManilaEffects({ session }: { session: GameHost }) {
   const { view, feedback, motion, connected, role } = session;
   const game = view?.gameView as ManilaView | null;
@@ -240,10 +257,11 @@ export function ManilaEffects({ session }: { session: GameHost }) {
   const [enabled, setEnabled] = useSoundPreference();
   const [unlocked, setUnlocked] = useState(false);
   const [blocked, setBlocked] = useState(false);
-  const [reduced, setReduced] = useState(
-    () =>
-      typeof matchMedia !== 'undefined' &&
-      matchMedia('(prefers-reduced-motion: reduce)').matches,
+  const [preference] = useState(motionPreference);
+  const reduced = useSyncExternalStore(
+    preference.subscribe,
+    preference.read,
+    () => false,
   );
   const canPlay = useAudioOutput();
   const disabled =
@@ -258,8 +276,9 @@ export function ManilaEffects({ session }: { session: GameHost }) {
     feedback.branch === view.branch &&
     feedback.revision === view.revision;
   const active = !disabled && fresh && motion.length > 0;
-  const media = useRef<HTMLAudioElement | null>(null);
   const control = useRef<HTMLButtonElement | null>(null);
+  useVoyageMotion(session, control, reduced, disabled);
+  const media = useRef<HTMLAudioElement | null>(null);
   const seen = useRef(new SavedFeedback(feedback));
   const generation = useRef(0);
   useEffect(() => {
@@ -279,9 +298,6 @@ export function ManilaEffects({ session }: { session: GameHost }) {
         audio.pause();
       }
     };
-    const query = matchMedia('(prefers-reduced-motion: reduce)');
-    const change = () => setReduced(query.matches);
-    query.addEventListener('change', change);
     document.addEventListener('visibilitychange', hide);
     return () => {
       untrackVolume();
@@ -289,7 +305,6 @@ export function ManilaEffects({ session }: { session: GameHost }) {
       generation.current++;
       unsubscribeSound();
       document.removeEventListener('visibilitychange', hide);
-      query.removeEventListener('change', change);
       audio.pause();
       audio.removeAttribute('src');
       audio.load();

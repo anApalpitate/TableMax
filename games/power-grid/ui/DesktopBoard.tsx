@@ -138,6 +138,12 @@ export function DesktopBoard({
     setManualRevision((value) => value + 1);
     setCompanyChoice({ instance, open });
   };
+  const receipt = view.latest && (
+    <div className="pg-board-latest" role="status">
+      <strong>{view.latest.actor ? names[view.latest.actor] : '电网'}</strong>
+      <span>{view.latest.text}</span>
+    </div>
+  );
   return (
     <div
       ref={board}
@@ -262,7 +268,7 @@ export function DesktopBoard({
         hidden={incomeHidden}
       >
         <header>
-          <h2>发电收益</h2>
+          <h2 title="绿色标出当前公司的可供电档位">发电收益</h2>
           <button aria-label="关闭收益边栏" onClick={() => toggle('right')}>
             <BoardIcon name="right" />
           </button>
@@ -282,6 +288,7 @@ export function DesktopBoard({
       >
         <header>
           <h2>玩家公司</h2>
+          {companies && receipt}
           <button
             type="button"
             className="pg-company-inspect-entry"
@@ -326,14 +333,7 @@ export function DesktopBoard({
           <BoardIcon name="up" />
         </button>
       )}
-      {view.latest && (
-        <div className="pg-board-latest" role="status">
-          <strong>
-            {view.latest.actor ? names[view.latest.actor] : '电网'}
-          </strong>
-          <span>{view.latest.text}</span>
-        </div>
-      )}
+      {!companies && receipt}
     </div>
   );
 }

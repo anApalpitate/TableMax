@@ -42,6 +42,19 @@ describe('Power Grid saved presentation', () => {
       classifySaved(feedback(['supply', 'round', 'end']), game, game)?.theme,
     ).toBe('end');
   });
+  it('separates the generator latch from the settlement chime and never projects a fictitious city or line', () => {
+    const game = view();
+    const supply = classifySaved(feedback(['supply', 'round']), game, game);
+    expect(supply).toMatchObject({
+      theme: 'supply',
+      cue: 'supply',
+      actor: 'a',
+      cityId: null,
+      plantId: null,
+    });
+    expect(classifySaved(feedback(['run']), game, game)?.cue).toBe('run');
+    expect(classifySaved(feedback(['build']), game, game)?.cue).toBe('build');
+  });
   it('distinguishes pending third step from saved activation, including direct first to third', () => {
     const before = view(),
       pending = { ...before, step3Pending: true };

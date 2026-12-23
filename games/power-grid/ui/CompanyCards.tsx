@@ -5,6 +5,7 @@ import { PlantCard, ResourceIcon } from './components';
 import { PLAYER_COLORS } from './labels';
 import './company-cards.css';
 import { BoardIcon } from './BoardIcon';
+import { House } from './map';
 
 function PlantSummary({
   id,
@@ -115,6 +116,10 @@ export function CompanyCards({
         {view.playerOrder.map((seatId, rank) => {
           const player = view.players[seatId]!;
           const index = view.seatOrder.indexOf(seatId);
+          const supplied =
+            view.latest?.actor === seatId && view.latest.verb === 'supply'
+              ? view.latest.amount
+              : null;
           const salvage =
             view.replacement?.buyer === seatId
               ? view.replacement.salvage
@@ -144,10 +149,21 @@ export function CompanyCards({
                   aria-label={`已接入 ${player.cities.length} 城`}
                   title={`已接入 ${player.cities.length} 城`}
                 >
-                  <BoardIcon name="city" />
+                  <svg
+                    aria-hidden="true"
+                    className="pg-network-piece"
+                    viewBox="-15 -15 31 34"
+                  >
+                    <House
+                      color={PLAYER_COLORS[index]!}
+                      seatNumber={index + 1}
+                    />
+                  </svg>
                   {player.cities.length}
                 </span>
-                {active && view.actor === seatId ? (
+                {supplied != null ? (
+                  <b className="pg-supply-receipt">供电 {supplied} 城</b>
+                ) : active && view.actor === seatId ? (
                   <b>行动中</b>
                 ) : (
                   <span
@@ -170,14 +186,22 @@ export function CompanyCards({
                         <span
                           className="pg-company-overview-plant"
                           key={id}
+                          data-plant-id={id}
+                          data-running={
+                            (view.phase === 'powering' &&
+                              player.ran.includes(id)) ||
+                            undefined
+                          }
                           role="img"
                           aria-label={label}
                           title={label}
                         >
-                          <span className="pg-overview-metric">
-                            <BoardIcon name="market" />
-                            {id}
-                          </span>
+                          <span
+                            className="pg-mini-plant"
+                            style={artFor(id)}
+                            aria-hidden="true"
+                          />
+                          <span className="pg-overview-metric">{id}</span>
                           <span className="pg-overview-metric">
                             <BoardIcon name="supply" />
                             {output}

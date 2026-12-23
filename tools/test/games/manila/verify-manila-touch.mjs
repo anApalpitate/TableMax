@@ -40,19 +40,26 @@ const widths = process.argv
 assert(
   !widths ||
     widths.every((value) =>
-      [320, 390, 430, 620, 621, 844, 932].includes(value),
+      [320, 390, 430, 620, 621, 749, 750, 844, 932].includes(value),
     ),
 );
-await mkdir(
-  resolve('artifacts/maintenance/manila-touch-layout-20261017/touch'),
-  { recursive: true },
+const task = process.argv.find((arg) => arg.startsWith('--task='))?.slice(7);
+if (task !== undefined) assert.match(task, /^tmp\/[a-z0-9][a-z0-9-]{1,90}$/);
+const parent = resolve(
+  task
+    ? join('artifacts/maintenance', task.slice(4), 'manila')
+    : 'artifacts/maintenance/manila-touch-layout-20261017/touch',
 );
-const output = resolve(
-  'artifacts/maintenance/manila-touch-layout-20261017/touch',
-  evidence,
-);
+await mkdir(parent, { recursive: true });
+const output = join(parent, evidence);
 await mkdir(output, { recursive: false });
-const work = join(output, 'fixture');
+const work = task ? resolve(task, 'manila', evidence) : join(output, 'fixture');
+if (task) {
+  await mkdir(resolve(task, 'manila'), { recursive: true });
+  const browserTemp = resolve(task, 'browser-temp');
+  await mkdir(browserTemp, { recursive: true });
+  process.env.TEMP = process.env.TMP = browserTemp;
+}
 await mkdir(work);
 const verifier = await readFile(new URL(import.meta.url));
 await writeFile(join(output, 'verifier-source.mjs'), verifier, { flag: 'wx' });
@@ -236,6 +243,8 @@ const sizes = [
   [430, 932],
   [620, 900],
   [621, 900],
+  ...(widths?.includes(749) ? [[749, 980]] : []),
+  ...(widths?.includes(750) ? [[750, 980]] : []),
   [844, 390],
   [932, 430],
 ];
@@ -458,6 +467,57 @@ try {
                 .tap();
             else await arrow(0, 1).tap();
             await settle();
+            if (width >= 621) {
+              const tracks = await page
+                .locator('.mn-lane')
+                .evaluateAll((lanes) =>
+                  lanes.map((lane) => {
+                    const cells = [...lane.querySelectorAll('[data-mn-cell]')];
+                    const digits = cells.map((cell) => {
+                      const range = document.createRange();
+                      range.selectNodeContents(cell);
+                      return range.getBoundingClientRect();
+                    });
+                    const heading = lane.querySelector(
+                      '.mn-lane-heading button > strong',
+                    );
+                    return {
+                      legible: cells.filter(
+                        (cell, i) =>
+                          digits[i].width > 0 &&
+                          getComputedStyle(cell).visibility === 'visible' &&
+                          parseFloat(getComputedStyle(cell).fontSize) >= 16,
+                      ).length,
+                      gap: Math.min(
+                        ...digits
+                          .slice(1)
+                          .map((digit, i) => digit.left - digits[i].right),
+                      ),
+                      name: heading?.textContent,
+                      wraps: heading
+                        ? heading.getBoundingClientRect().height >
+                          parseFloat(getComputedStyle(heading).lineHeight) + 1
+                        : false,
+                    };
+                  }),
+                );
+              report.metrics.push({
+                phase,
+                width,
+                kind: 'rail-readability',
+                tracks,
+              });
+              assert.equal(tracks.length, 3);
+              for (const track of tracks) {
+                assert.equal(track.legible, 14);
+                assert(
+                  track.gap >= 1,
+                  'Horizontal numbers must be separated by at least one CSS pixel: ' +
+                    track.gap,
+                );
+                assert(!track.wraps, 'Cargo name wrapped: ' + track.name);
+              }
+            }
             const labels = await page
               .locator('.mn-position-controls output')
               .evaluateAll((nodes) =>

@@ -9,7 +9,7 @@ import {
 } from 'react';
 import type { JsonValue } from '@tablemax/game-sdk';
 import type { Action, PowerGridView } from '../types';
-import { AuctionDisplay, PlantMarket } from '../ui/components';
+import { AuctionDisplay, PlantMarket, PlantCard } from '../ui/components';
 import { ResourceMarket } from '../ui/ResourceMarket';
 import { IncomeCard } from '../ui/IncomeCard';
 import { DesktopBoard } from '../ui/DesktopBoard';
@@ -25,6 +25,8 @@ import '../ui/toolbar-refinement.css';
 import '../ui/player-wide.css';
 import '../ui/viewport-layout.css';
 import '../ui/substation.css';
+import '../ui/dispatch.css';
+import '../ui/power-station.css';
 import { GridEmblem, TransmissionLine } from '../ui/GridScene';
 import { PHASE_LABELS, PLAYER_COLORS } from '../ui/labels';
 import { PlayerControls } from '../ui/player';
@@ -191,6 +193,31 @@ function PowerGridScreen({ session }: { session: RoomSession }) {
     focus: { scope: string; key: string; city: string } | null;
   }>({ key: savedKey, scope: '', focus: null });
   const focusScope = contextKey + ':' + layoutPhase + ':' + game?.actor;
+  const planning = Boolean(
+    role === 'player' &&
+    active &&
+    game?.phase === 'building' &&
+    game.self &&
+    game.self.seatId === game.actor &&
+    view?.decisionId,
+  );
+  const available = planning
+    ? (view!.actions as Action[]).flatMap((action) =>
+        action.type === 'build' ? [action.cityId] : [],
+      )
+    : [];
+  const draftKey = [
+    contextKey,
+    game?.self?.seatId,
+    game?.phase,
+    game?.actor,
+    view?.selectionToken,
+  ].join(':');
+  const [cityKey, setCityKey] = useState(draftKey);
+  if (cityKey !== draftKey) {
+    setCityKey(draftKey);
+    if (role === 'player') setCity(null);
+  }
   const selectMapCity = useCallback(
     (id: string) => {
       setCity(id || null);
@@ -213,7 +240,7 @@ function PowerGridScreen({ session }: { session: RoomSession }) {
         return;
       if (
         event.target.closest(
-          '.pg-map-panel,[data-map-selection-preserve],.pg-build-controls select,.pg-build-preview .pg-primary',
+          '.pg-map-panel,[data-map-selection-preserve],.pg-build-controls,.session-feedback',
         )
       )
         return;
@@ -305,7 +332,15 @@ function PowerGridScreen({ session }: { session: RoomSession }) {
                   game.seatOrder.indexOf(game.latest?.actor ?? '')
                 ] ?? '#167b85')
               : '#167b85',
-        available: game.buildOptions.map((option) => option.cityId),
+        available,
+        planning,
+        frozen:
+          role === 'player' && Boolean(locked || session.awaitingConfirmation),
+        preview:
+          planning && city
+            ? (game.buildOptions.find((option) => option.cityId === city)
+                ?.path ?? [])
+            : [],
         terrain: mapTerrain,
         phase: game.phase,
         step: game.step,
@@ -343,12 +378,26 @@ function PowerGridScreen({ session }: { session: RoomSession }) {
           ? view.endReason || '对局已结束'
           : '';
   const results = game?.phase === 'ended' && (
-    <section className="pg-results">
-      <h1>德国电网结算</h1>
+    <section
+      className="pg-results"
+      style={{ '--pg-final-map': 'url(' + mapTerrain + ')' } as CSSProperties}
+    >
+      <h1>
+        <GridEmblem />
+        德国电网结算
+      </h1>
       <div>
         {game.finalResults.map((result, index) => (
           <article
             key={result.seatId}
+            data-final-powered={result.powered}
+            data-final-connected={result.cities}
+            style={
+              {
+                '--pg-seat-color':
+                  PLAYER_COLORS[game.seatOrder.indexOf(result.seatId)],
+              } as CSSProperties
+            }
             className={
               game.winners.includes(result.seatId) ? 'pg-result-winner' : ''
             }
@@ -358,10 +407,14 @@ function PowerGridScreen({ session }: { session: RoomSession }) {
             </span>
             <img src={portraits[result.seatId]} alt="" />
             <strong>{names[result.seatId]}</strong>
-            <span>
-              <b>⚡ {result.powered}</b> 城
-            </span>
-            <span>现金 {result.cash} E</span>
+            <div className="pg-final-ledger">
+              <b>
+                <BoardIcon name="supply" />
+                供电 {result.powered} 城
+              </b>
+              <span>现金 {result.cash} E</span>
+              <span>接入 {result.cities} 城</span>
+            </div>
           </article>
         ))}
       </div>
@@ -416,6 +469,22 @@ function PowerGridScreen({ session }: { session: RoomSession }) {
             </span>
           )}
         </strong>
+        {game &&
+          role === 'player' &&
+          !['regions', 'ended'].includes(game.phase) && (
+            <ol className="pg-phase-track" aria-label="本轮操作顺序">
+              {(['auction', 'resources', 'building', 'powering'] as const).map(
+                (key, i) => (
+                  <li
+                    key={key}
+                    aria-current={key === layoutPhase ? 'step' : undefined}
+                  >
+                    {['竞拍', '采购', '建设', '发电'][i]}
+                  </li>
+                ),
+              )}
+            </ol>
+          )}
         {game && role !== 'player' && (
           <div
             className="pg-turn-heading"
@@ -449,7 +518,7 @@ function PowerGridScreen({ session }: { session: RoomSession }) {
           <PlayModeBadge mode={view?.playMode} />
           {role !== 'player' && (
             <PowerGridSoundControl
-              feedback={session.feedback}
+              feedback={currentFeedback}
               game={game}
               disabled={feedbackDisabled}
               canPlay={canPlay}
@@ -492,6 +561,12 @@ function PowerGridScreen({ session }: { session: RoomSession }) {
                 )}
                 {role === 'player' && actor && (
                   <span
+                    style={
+                      {
+                        '--pg-actor-color':
+                          PLAYER_COLORS[game.seatOrder.indexOf(game.actor!)],
+                      } as CSSProperties
+                    }
                     className={`pg-status-actor${ownTurn ? ' pg-own-turn' : ''}`}
                     data-current-actor={game.actor ?? ''}
                     title={actor}
@@ -502,6 +577,14 @@ function PowerGridScreen({ session }: { session: RoomSession }) {
                 )}
                 {notice && <span role="status">{notice}</span>}
               </div>
+              {role === 'player' && game.self && !ended && (
+                <span className="pg-status-network">
+                  <BoardIcon name="city" /> 已连接{' '}
+                  <b>{game.players[game.self.seatId]!.cities.length}</b> 城
+                  <BoardIcon name="supply" /> 总产能{' '}
+                  <b>{game.players[game.self.seatId]!.capacity}</b> 城
+                </span>
+              )}
               {game.self && !ended && (
                 <strong
                   className="pg-cash"
@@ -543,7 +626,7 @@ function PowerGridScreen({ session }: { session: RoomSession }) {
               turn={Boolean(ownTurn)}
               blocked={Boolean(panel || detailSeat || notice)}
             >
-              {(dock) => [
+              {(dock, openAction) => [
                 <div key="action" className="pg-phone-table">
                   <GameProgress view={game} names={names} mobile />
                   {['building', 'regions'].includes(game.phase) && (
@@ -569,6 +652,10 @@ function PowerGridScreen({ session }: { session: RoomSession }) {
                       view={game}
                       actions={view.actions as Action[]}
                       locked={locked || !active}
+                      submitting={locked && session.messageKind === 'progress'}
+                      errorId={
+                        session.messageKind === 'error' ? session.errorId : ''
+                      }
                       choose={choose}
                       city={city}
                       selectCity={selectMapCity}
@@ -599,6 +686,22 @@ function PowerGridScreen({ session }: { session: RoomSession }) {
                         </span>
                       )}
                       <IncomeCard view={game} mobile />
+                      {game.self &&
+                        !['building', 'regions'].includes(game.phase) &&
+                        game.players[game.self.seatId]!.plants.length > 0 && (
+                          <section aria-label="我的电厂" className="pg-standby">
+                            {game.players[game.self.seatId]!.plants.map(
+                              (plant) => (
+                                <PlantCard
+                                  key={plant.id}
+                                  id={plant.id}
+                                  art={artFor(plant.id)}
+                                  owned={plant}
+                                />
+                              ),
+                            )}
+                          </section>
+                        )}
                     </div>
                   )}
                   {game.phase === 'resources' && (
@@ -636,6 +739,16 @@ function PowerGridScreen({ session }: { session: RoomSession }) {
                 </div>,
                 <div key="map" className="pg-phone-map pg-phone-map--browse">
                   {map}
+                  {planning && city && (
+                    <button
+                      type="button"
+                      className="pg-primary pg-map-to-action"
+                      data-map-selection-preserve
+                      onClick={openAction}
+                    >
+                      查看建设费用
+                    </button>
+                  )}
                 </div>,
                 <CompanyCards
                   artFor={artFor}
@@ -669,7 +782,7 @@ function PowerGridScreen({ session }: { session: RoomSession }) {
         </>
       )}
       <PowerGridSavedEffects
-        feedback={session.feedback}
+        feedback={currentFeedback}
         game={game}
         disabled={feedbackDisabled}
       />
