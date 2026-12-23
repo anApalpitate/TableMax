@@ -84,7 +84,6 @@ const choices =
         { gameId: 'modern-art' },
         { gameId: 'power-grid' },
         { gameId: 'pokemon-encounters', variantId: 'original' },
-        { gameId: 'pokemon-encounters', variantId: 'expansion' },
         ...(menusOnly
           ? [{ gameId: 'uno' }, { gameId: 'avalon' }, { gameId: 'rummikub' }]
           : []),

@@ -41,7 +41,7 @@ const hash = (buf) => createHash('sha256').update(buf).digest('hex');
 const archive = join(home, 'preinstalled-games');
 const catalog = runtimeCatalog(read(join(archive, 'catalog.json')).payload);
 const selected = read(join(archive, 'bootstrap.json')).releaseIds;
-assert.equal(catalog.releases.length, 9);
+assert.equal(catalog.releases.length, 8);
 assert.deepEqual(
   [...selected].sort(),
   catalog.releases.map((r) => r.releaseId).sort(),

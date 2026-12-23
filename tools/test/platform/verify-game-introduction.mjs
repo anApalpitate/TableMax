@@ -25,7 +25,9 @@ const sourcePreview = process.argv.includes('--source-preview');
 assert.match(evidence, /^[a-z0-9-]{1,40}$/);
 const output = verificationOutput('game-introduction', evidence);
 await mkdir(output, { recursive: true });
-const work = await mkdtemp(resolve('tmp/gameplay-introduction-'));
+const work = await mkdtemp(
+  resolve(process.env.TABLEMAX_TEST_TMP ?? 'tmp', 'gameplay-introduction-'),
+);
 await writeFile(
   join(work, 'index.html'),
   '<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><div id="root"></div><script type="module" src="./entry.tsx"></script></html>',
@@ -38,11 +40,12 @@ import {BoxScreen} from ${JSON.stringify(resolve('apps/web/src/screens/BoxScreen
 import ${JSON.stringify(resolve('apps/web/src/styles.css'))};
 import ${JSON.stringify(resolve('apps/web/src/screens/box-screen.css'))};
 const root=createRoot(document.getElementById('root'));window.commands=[];
-const games=[{id:'power-grid',name:'电力公司',min:2,max:6},{id:'modern-art',name:'现代艺术',min:3,max:5},{id:'pokemon-encounters',name:'宝可梦奇遇：皮卡丘和朋友们',min:2,max:6},{id:'pokemon-encounters',variantId:'expansion',name:'宝可梦奇遇：九宫格扩展版',min:2,max:6},{id:'uno',name:'UNO',min:2,max:6},{id:'rummikub',name:'拉密',min:2,max:4},{id:'avalon',name:'阿瓦隆',min:5,max:10},{id:'manila',name:'马尼拉',min:3,max:5}];
+const games=[{id:'power-grid',name:'电力公司',min:2,max:6},{id:'modern-art',name:'现代艺术',min:3,max:5},{id:'pokemon-encounters',name:'宝可梦奇遇：皮卡丘和朋友们',min:2,max:6},{id:'uno',name:'UNO',min:2,max:6},{id:'rummikub',name:'拉密',min:2,max:4},{id:'avalon',name:'阿瓦隆',min:5,max:10},{id:'manila',name:'马尼拉',min:3,max:5}];
 const seat={id:'S1',name:'介绍查看者',controller:'human',ready:true,online:true,avatarId:'avatar-1',botDifficulty:null};
+window.gameCount=games.length;
 window.renderBox=(index,role,releaseRef)=>{
  const game={...games[index],...(releaseRef?{releaseRef}:{})};window.boxData={revision:12,branch:0,status:'lobby',game,catalog:games,seats:[seat],ownerSeatId:null,joinOpen:true,gameView:null,history:[],lifecycleActions:[],playMode:'play',decisionClock:null,capabilities:{manage:false}};
- const session={role,view:window.boxData,self:role==='player'?seat:null,isHost:role==='host',canControl:false,canManageSeats:false,locked:false,busy:false,connected:true,credential:'fixture',name:'玩家',message:'',errorId:'',admissionPending:false,awaitingConfirmation:false,command:c=>window.commands.push(c),retry(){},setName(){},join(){}};
+ const session={addresses:[],adapters:[],address:'',port:38473,networkMessage:'',externalJoinUrl:null,role,view:window.boxData,self:role==='player'?seat:null,isHost:role==='host',canControl:false,canManageSeats:false,locked:false,busy:false,connected:true,credential:'fixture',name:'玩家',message:'',errorId:'',admissionPending:false,awaitingConfirmation:false,command:c=>window.commands.push(c),retry(){},setName(){},join(){}};
  flushSync(()=>root.render(<BoxScreen key={index+'-'+role+'-'+(releaseRef??'source')} session={session}/>));
 }; window.renderBox(0,'host');
 `,
@@ -147,7 +150,7 @@ try {
           },
     );
   });
-  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('pageerror', (error) => errors.push(error.stack ?? error.message));
   await page.goto(server.url);
   // Shared runtime CSS can arrive after the independently bundled box CSS.
   // Exercise that real production cascade rather than the fixture import order.
@@ -159,7 +162,8 @@ try {
   });
   await page.waitForFunction(() => typeof window.renderBox === 'function');
   for (const role of resourceOnly ? [] : ['host', 'player']) {
-    for (const index of [0, 1, 2, 3, 4, 5, 6, 7]) {
+    const count = await page.evaluate(() => window.gameCount);
+    for (let index = 0; index < count; index++) {
       for (const [width, height] of [
         [320, 640],
         [360, 640],
@@ -176,8 +180,9 @@ try {
           ({ index, role }) => window.renderBox(index, role),
           { index, role },
         );
+        assert.deepEqual(errors, []);
         const entry = page.getByRole('button', {
-          name: '游戏介绍',
+          name: '玩法说明',
           exact: true,
         });
         await entry.click();
@@ -330,7 +335,7 @@ try {
       (releaseRef) => window.renderBox(0, 'host', releaseRef),
       releaseRef,
     );
-    await page.getByRole('button', { name: '游戏介绍', exact: true }).click();
+    await page.getByRole('button', { name: '玩法说明', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: '游戏介绍', exact: true });
     await dialog.locator('.game-overview__goal').waitFor();
     return dialog;

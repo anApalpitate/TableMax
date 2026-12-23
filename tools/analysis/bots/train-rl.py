@@ -33,7 +33,6 @@ GAMES = {
     "power-grid": 4,
     "rummikub": 4,
     "pokemon-original": 4,
-    "pokemon-expansion": 4,
     "modern-art": 4,
     "ra": 4,
     "manila": 4,
@@ -135,9 +134,7 @@ def source_id(game):
         HERE / "rl-context.ts",
         HERE / "rl-catalog-anchors.json",
         HERE / "rl-rollout.ts",
-        HERE / "rl-expansion-clock.ts",
         HERE / "rl-pokemon-round.ts",
-        HERE / "rl-expansion-timing.py",
         HERE / "rl-worker.ts",
         HERE / "rl-evaluation.py",
         HERE / "uno-rl-baseline.json",
@@ -181,7 +178,6 @@ class Workers:
         greedy=False,
         decision_context=False,
         learned_role=None,
-        expansion_work=None,
         learned_phase=None,
         art_node=None,
         vote_likelihood=False,
@@ -195,7 +191,6 @@ class Workers:
         rack_endgame=False,
         original_horizon=False,
         rack_opening_layouts=False,
-        expansion_ranking=False,
         grid_terminal_progress=False,
         grid_release_supply=False,
     ):
@@ -208,7 +203,6 @@ class Workers:
         self.greedy = greedy
         self.decision_context = decision_context
         self.learned_role = learned_role
-        self.expansion_work = expansion_work
         self.learned_phase = learned_phase
         self.art_node = art_node
         self.vote_likelihood = vote_likelihood
@@ -222,7 +216,6 @@ class Workers:
         self.rack_endgame = rack_endgame
         self.original_horizon = original_horizon
         self.rack_opening_layouts = rack_opening_layouts
-        self.expansion_ranking = expansion_ranking
         self.grid_terminal_progress = grid_terminal_progress
         self.grid_release_supply = grid_release_supply
 
@@ -248,10 +241,6 @@ class Workers:
             packet = dict(packet, decisionContext=True)
         if self.learned_role:
             packet = dict(packet, learnedRole=self.learned_role)
-        if self.expansion_work:
-            packet = dict(packet, expansionWork=self.expansion_work)
-        if self.expansion_ranking:
-            packet = dict(packet, expansionRanking=True)
         if self.learned_phase:
             packet = dict(packet, learnedPhase=self.learned_phase)
         if self.art_node:
@@ -847,9 +836,6 @@ def main():
     parser.add_argument("--grid-terminal-progress", action="store_true")
     parser.add_argument("--grid-release-supply", action="store_true")
     parser.add_argument("--vote-likelihood", action="store_true")
-    parser.add_argument("--expansion-work", choices=["balanced"])
-    parser.add_argument("--expansion-ranking", action="store_true")
-    parser.add_argument("--expansion-production", action="store_true")
     parser.add_argument("--attribution-blocks", type=int, default=None)
     args = parser.parse_args()
     if args.rollout_greedy_prior is not None and not (
@@ -938,19 +924,6 @@ def main():
         parser.error("PPO continuation requires a paired residual policy and at least one new update")
     if args.attribution_blocks < 8 or args.attribution_blocks % 4:
         parser.error("Attribution requires 8+ blocks in multiples of four")
-    if args.expansion_work and args.game != "pokemon-expansion":
-        parser.error("Expansion work profiles require Pokémon expansion")
-    if args.expansion_ranking and not (
-        args.game == "pokemon-expansion"
-        and (args.expansion_work or args.expansion_production)
-        and args.residual_margin is not None
-    ):
-        parser.error("Expansion ranking requires bounded or timed residual comparisons")
-    if args.expansion_production and not (
-        args.game == "pokemon-expansion" and args.frozen_fit
-        and not args.expansion_work and args.fixed_opponents and args.evaluation_precision
-    ):
-        parser.error("Production expansion comparison requires frozen deployment weights and matched opponents")
     args.seats = GAMES[args.game]
     if args.rack_frontier and args.game != "rummikub":
         parser.error("Rack extensions require Rummikub")
@@ -964,13 +937,12 @@ def main():
         parser.error("Original horizon scoring requires a residual original Pokémon policy with decision context")
     if args.comparison_search_cache and not (
         args.game == "pokemon-original" or (args.game == "uno" and args.tuned)
-        or args.expansion_production
     ):
-        parser.error("Comparison caching requires original Pokémon, tuned UNO, or timed expansion")
+        parser.error("Comparison caching requires original Pokémon or tuned UNO")
     if args.rack_planning_cache and not (args.game == "rummikub" and args.counterfactuals):
         parser.error("Shared rack planning requires Rummikub counterfactual training")
     if args.pokemon_round_credit and not (
-        args.game in ("pokemon-original", "pokemon-expansion") and (args.counterfactuals or args.frozen_fit)
+        args.game == "pokemon-original" and (args.counterfactuals or args.frozen_fit)
     ):
         parser.error("Pokémon round credit requires counterfactual training or a frozen fit")
     if args.grid_procurement and not (
@@ -1030,14 +1002,12 @@ def frozen_fit(args):
         or bool(prior.get("rackEndgame")) != args.rack_endgame
         or bool(prior.get("rackOpeningLayouts")) != args.rack_opening_layouts
         or bool(prior.get("originalHorizon")) != args.original_horizon
-        or bool(prior.get("expansionRanking")) != args.expansion_ranking
         or bool(prior.get("rackRoundCredit")) != args.rack_round_credit
         or bool(prior.get("pokemonRoundCredit")) != args.pokemon_round_credit
         or (prior.get("gridProcurement") and not args.grid_procurement)
         or bool(prior.get("gridOpeningFuel")) != args.grid_opening_fuel
         or bool(prior.get("gridReleaseSupply")) != args.grid_release_supply
         or bool(prior.get("voteLikelihood")) != args.vote_likelihood
-        or (not args.expansion_production and prior.get("expansionWork") != args.expansion_work)
     ):
         raise ValueError(
             "Frozen fit has incompatible training inputs or reused opening partition"
@@ -1067,12 +1037,12 @@ def continued_fit(args, plan):
     semantics = (
         "game", "teacherPrior", "tuned", "greedy", "fixedOpponents", "pairedReward",
         "decisionContext", "pairedLeaves", "residualMargin", "learnedRole", "learnedPhase",
-        "voteLikelihood", "artNode", "artDemand", "expansionWork", "expansionRanking", "rackFrontier", "rackOuts",
+        "voteLikelihood", "artNode", "artDemand", "rackFrontier", "rackOuts",
         "gridProcurement", "gridOpeningFuel", "gridReleaseSupply", "gridMaxChanges", "gridTerminalProgress", "evaluationPrecision", "rackEndgame", "originalHorizon", "rackOpeningLayouts",
     )
     if (
         report["source"] != source or source["campaign"] == args.campaign
-        or source.get("assassinFit") or source.get("expansionProduction")
+        or source.get("assassinFit")
         or any(source.get(k) != plan.get(k) for k in semantics)
     ):
         raise ValueError("Incompatible PPO continuation or reused opening partition")
@@ -1213,12 +1183,6 @@ def run_campaign(args, folder):
         plan["gridSupplyAttributionReference"] = "fixed-supply-stop"
     if args.vote_likelihood:
         plan["voteLikelihood"] = True
-    if args.expansion_work:
-        plan["expansionWork"] = args.expansion_work
-    if args.expansion_ranking:
-        plan["expansionRanking"] = True
-    if args.expansion_production:
-        plan["expansionProduction"] = True
     if args.evaluation_precision:
         plan["evaluationPrecision"] = args.evaluation_precision
     if args.rollout_greedy_prior is not None:
@@ -1281,7 +1245,6 @@ def run_campaign(args, folder):
         args.greedy,
         args.decision_context,
         args.learned_role,
-        args.expansion_work,
         args.learned_phase,
         args.art_node,
         args.vote_likelihood,
@@ -1295,7 +1258,6 @@ def run_campaign(args, folder):
         args.rack_endgame,
         args.original_horizon,
         args.rack_opening_layouts,
-        args.expansion_ranking,
         grid_terminal_progress=args.grid_terminal_progress,
         grid_release_supply=args.grid_release_supply,
     )
@@ -1317,11 +1279,6 @@ def run_campaign(args, folder):
         evaluation = module_from_spec(spec)
         spec.loader.exec_module(evaluation)
         comparison_workers = workers
-        if args.expansion_production:
-            timing_spec = spec_from_file_location("rl_expansion_timing", HERE / "rl-expansion-timing.py")
-            timing = module_from_spec(timing_spec)
-            timing_spec.loader.exec_module(timing)
-            comparison_workers = timing.ProductionExpansionWorkers(workers, folder)
         evaluation.evaluate(
             args,
             comparison_workers,

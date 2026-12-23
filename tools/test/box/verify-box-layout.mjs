@@ -1507,7 +1507,6 @@ try {
           { id: 'modern-art' },
           { id: 'power-grid' },
           { id: 'pokemon-encounters', variant: 'original' },
-          { id: 'pokemon-encounters', variant: 'expansion' },
         ]) {
           await command({ type: 'select-game', gameId: selection.id });
           if (selection.variant)

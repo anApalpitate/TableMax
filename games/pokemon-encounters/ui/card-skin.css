@@ -10,25 +10,13 @@
   height: 100%;
   object-fit: contain;
 }
-.expansion-screen .ex-card .ex-ability-dot {
-  width: 22px;
-  height: 22px;
-}
-.expansion-screen .ex-source-face .ex-ability-dot {
-  width: 18px;
-  height: 18px;
-}
 
 /* A failed portrait leaves the card box and legal interaction unchanged.
    Show the authorized face name even on compact boards that suppress it. */
-:is(.pokemon-screen, .expansion-screen)
-  .pokemon-card[data-portrait-failed]
-  > :is(img, .card-portrait) {
+.pokemon-screen .pokemon-card[data-portrait-failed] > :is(img, .card-portrait) {
   visibility: hidden;
 }
-:is(.pokemon-screen, .expansion-screen)
-  .pokemon-card[data-portrait-failed]
-  > .card-name {
+.pokemon-screen .pokemon-card[data-portrait-failed] > .card-name {
   display: grid !important;
   position: absolute;
   inset: 25px 1px 1px;

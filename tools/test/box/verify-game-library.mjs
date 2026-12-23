@@ -250,18 +250,8 @@ try {
   );
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByText('正在继续旧版本对局', { exact: true }).waitFor();
-  await page.getByRole('button', { name: /^版本：/ }).click();
-  const variants = page.locator('.gameplay-selector-panel');
-  await variants.waitFor();
-  await variants.getByRole('button', { name: '扩展版', exact: true }).click();
-  assert.deepEqual(await page.evaluate(() => window.commands.at(-1)), {
-    type: 'select-variant',
-    variantId: 'expansion',
-  });
-  checked(
-    'Old sessions are labelled, and variant selection remains an authorized command.',
-  );
-  await page.keyboard.press('Escape');
+  assert.equal(await page.getByRole('button', { name: /^版本：/ }).count(), 0);
+  checked('Single gameplay hides the version selector in a restored session.');
   const commandsBeforePanels = await page.evaluate(
     () => window.commands.length,
   );

@@ -22,15 +22,6 @@ export function dependencyViolation(
 ) {
   const source = normalize(relative(root, resolve(file)));
   if (testContext && /\.(test|spec)\.[cm]?[jt]sx?$/.test(source)) return null;
-  // Existing deterministic compatibility fixture is consumed only by two tests.
-  // The build walk never enables testContext, so it cannot enter a runtime bundle.
-  if (
-    testContext &&
-    source ===
-      'games/pokemon-encounters/expansion/config/compatibility-fixture.ts' &&
-    specifier === 'node:crypto'
-  )
-    return null;
   const game = source.match(/^(?:assets\/)?games\/([^/]+)\//)?.[1];
   const shared = source.startsWith('packages/');
   if (!game && !shared) return null;

@@ -4,7 +4,6 @@ import type { Action } from '../rules';
 import { validateMemory, observeMemory } from './memory';
 import { preliminaryAction } from './strategy';
 import { PositionEvaluator, type OriginalRootScore } from './evaluation';
-import { bot as expansionBot } from '../expansion/bot';
 
 export const bot: BotStrategy = {
   id: 'pokemon-encounters/basic',
@@ -48,4 +47,4 @@ export async function decideOriginal(
         ).choose(actions, undefined, onRanking);
   return { action, memory: observed };
 }
-export const botsByVariant = { original: bot, expansion: expansionBot };
+export const botsByVariant = { original: bot };

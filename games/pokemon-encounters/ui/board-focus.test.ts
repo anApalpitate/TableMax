@@ -10,7 +10,7 @@ it('keeps horizontal travel on one row of the original six-card board', () => {
   expect(nextSelectableSlot(2, 'ArrowDown', grid, grid.slots)).toBe(5);
 });
 
-it('skips ineligible expansion targets without turning movement into a selection', () => {
+it('skips ineligible grid targets without turning movement into a selection', () => {
   const grid = topology({ columns: 3, rows: 3 });
   const legal = [1, 7, 8];
   expect(nextSelectableSlot(1, 'ArrowDown', grid, legal)).toBe(7);

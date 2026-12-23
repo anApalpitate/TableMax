@@ -31,7 +31,6 @@ const unitScopes = {
   'apps/server/src/manila.test.ts': ['game:manila'],
   'apps/server/src/manila-worker.test.ts': ['game:manila'],
   'apps/server/src/ra.test.ts': ['game:ra'],
-  'apps/server/src/events-integration.test.ts': ['game:pokemon-encounters'],
   'apps/server/src/game-packages/catalog.test.ts': ['box', 'shared', 'tooling'],
   'apps/server/src/registry-versions.test.ts': ['shared', 'tooling'],
   'apps/server/src/idle-training-lease.test.ts': ['shared'],
@@ -87,8 +86,6 @@ const unitScopes = {
   'apps/server/src/debug-connections.test.ts': ['box'],
   'apps/server/src/entry.test.ts': ['shared', 'game:pokemon-encounters'],
   'apps/server/src/desktop-update-pipe.test.ts': ['shared'],
-  'apps/server/src/expansion-integration.test.ts': ['game:pokemon-encounters'],
-  'apps/server/src/expansion-mischief.test.ts': ['game:pokemon-encounters'],
   'apps/server/src/game-registry.test.ts': ['shared', ...gameScopes],
   'apps/server/src/interaction-service.test.ts': ['shared'],
   'apps/server/src/interactions.test.ts': ['shared'],
@@ -238,12 +235,6 @@ const verificationScopes = {
     'shared',
     'tooling',
   ],
-  'tools/test/installation/verify-installed-legacy-save.mjs': [
-    'box',
-    'shared',
-    'tooling',
-    'game:pokemon-encounters',
-  ],
   'tools/test/installation/verify-update-ui.mjs': ['box', 'shared', 'tooling'],
   'tools/test/installation/verify-save-barrier.mjs': [
     'box',
@@ -330,11 +321,6 @@ const verificationScopes = {
     'box',
     'shared',
     ...gameScopes,
-  ],
-  'tools/analysis/games/pokemon-encounters/pokemon-expansion-flow-observer.test.mjs':
-    ['tooling'],
-  'tools/assets/games/pokemon-encounters/soften-pokemon-cries.test.mjs': [
-    'tooling',
   ],
   'tools/build/pokemon-bot-brotli.test.mjs': ['tooling'],
   'tools/build/service-brotli.test.mjs': ['tooling'],
@@ -586,18 +572,6 @@ const verificationScopes = {
   'tools/test/games/rummikub/verify-rummikub-runtime.mjs': ['game:rummikub'],
   'tools/test/games/uno/verify-uno.mjs': ['game:uno'],
   'tools/test/games/uno/verify-uno-source.mjs': ['box', 'shared', 'game:uno'],
-  'tools/test/games/pokemon-encounters/verify-pokemon-expansion.mjs': [
-    'game:pokemon-encounters',
-  ],
-  'tools/test/games/pokemon-encounters/verify-pokemon-expansion-effects.mjs': [
-    'game:pokemon-encounters',
-  ],
-  'tools/test/games/pokemon-encounters/verify-pokemon-expansion-awards.mjs': [
-    'game:pokemon-encounters',
-  ],
-  'tools/test/games/pokemon-encounters/verify-pokemon-expansion-play.mjs': [
-    'game:pokemon-encounters',
-  ],
 };
 const gameFilteredVerifiers = new Set([
   'tools/test/desktop/verify-player-display.mjs',

@@ -8,7 +8,6 @@ import react from '@vitejs/plugin-react';
 import { launchTestBrowser } from '../../support/browser-test.mjs';
 import { serveFixture } from '../../support/fixture-server.mjs';
 import { captureBrowserScreenshot } from '../../support/screenshots.mjs';
-import { auditOverlayLayout } from './overlay-layout-audit.mjs';
 
 process.env.TABLEMAX_AUTO_MAINTENANCE = '0';
 const option = (name) =>
@@ -17,7 +16,6 @@ const task = option('task');
 const evidence = option('evidence');
 const phase = option('phase') ?? 'after';
 const only = option('only')?.split(',');
-const cinematicCapture = option('cinematic-capture') === 'true';
 const contrastAudit = option('contrast-audit') === 'true';
 // Inspect actual inherited text colors on solid/light-gradient surfaces. Image
 // backgrounds are reported as unmeasured rather than guessed from CSS alone.
@@ -36,7 +34,7 @@ async function auditLightText(surface, variant) {
     const samples = [],
       unmeasured = [];
     for (const el of document.querySelectorAll(
-      'main.expansion-screen *, main.pokemon-screen *, .dialog-surface *',
+      'main.pokemon-screen *, .dialog-surface *',
     )) {
       const text = [...el.childNodes]
         .filter((node) => node.nodeType === Node.TEXT_NODE)
@@ -50,20 +48,10 @@ async function auditLightText(surface, variant) {
       )
         continue;
       const foreground = rgb(getComputedStyle(el).color);
-      if (
-        variant !== 'original' &&
-        luminance(foreground) < 0.45 &&
-        !el.matches('.ex-paused, .ex-wait, .ex-coin-result strong')
-      )
-        continue;
       let background = null,
         layer = [0, 0, 0, 0];
       for (let parent = el; parent; parent = parent.parentElement) {
-        // The arena paints its full viewport on ::before, above the pale body.
-        // Do not mistake that underlying body for a transparent panel's surface.
-        const style = parent.matches('main.expansion-screen')
-          ? getComputedStyle(parent, '::before')
-          : getComputedStyle(parent);
+        const style = getComputedStyle(parent);
         if (style.backgroundImage !== 'none') {
           const stops = [
             ...style.backgroundImage.matchAll(/rgba?\([^)]+\)/g),
@@ -158,7 +146,7 @@ const report = {
   arguments: process.argv.slice(2),
 };
 const cases = [];
-for (const variant of ['original', 'expansion']) {
+for (const variant of ['original']) {
   const add = (device, scene, extra = {}) => {
     if (cases.some((item) => item.id === `${variant}-${device}-${scene}`))
       return;
@@ -176,24 +164,8 @@ for (const variant of ['original', 'expansion']) {
   add('host-4k', 'draw');
   for (const device of ['host-1280', 'portrait-390', 'landscape'])
     add(device, 'zapdos-entrance', { scene: 'zapdos-self', entrance: true });
-  if (variant === 'expansion') {
-    for (const creature of [
-      'mewtwo',
-      'mew',
-      'arceus',
-      'groudon',
-      'kyogre',
-      'rayquaza',
-      'greninja',
-      'team-rocket',
-    ])
-      add('landscape', `${creature}-entrance`, {
-        scene: 'cinematic',
-        creature,
-        entrance: true,
-      });
-  }
-  if (variant === 'original') {
+
+  {
     for (const device of ['host-1280', 'portrait-390', 'landscape'])
       add(device, 'match-result');
     for (const device of ['host-1920', 'host-4k']) add(device, 'result');
@@ -234,20 +206,7 @@ for (const variant of ['original', 'expansion']) {
   ])
     add('landscape', scene);
   for (const scene of ['draw', 'place']) add('portrait-probe', scene);
-  if (variant === 'expansion') {
-    for (const device of ['host-1280', 'portrait-390', 'landscape'])
-      add(device, 'vote');
-    for (const scene of [
-      'rocket',
-      'lucario',
-      'weather',
-      'mew-target',
-      'mewtwo-target',
-      'buffer',
-      'buffer-take',
-    ])
-      add('portrait-390', scene);
-  } else {
+  {
     for (const device of ['portrait-390', 'landscape'])
       for (const scene of [
         'snorlax',
@@ -265,43 +224,11 @@ for (const variant of ['original', 'expansion']) {
   for (const scene of ['draw', 'place', 'peek', 'mew']) add('landscape', scene);
   for (const scene of ['draw', 'place', 'waiting'])
     add('landscape-1920', scene);
-  if (variant === 'expansion')
-    for (const scene of ['buffer', 'buffer-take', 'rocket', 'lucario'])
-      add('landscape', scene);
+
   for (const scene of ['draw', 'result']) add('host-tall', scene);
   add('frame-boundary', 'place', { outerFrame: true });
   for (const device of ['host-below-width', 'host-below-height'])
     add(device, 'place', { belowMinimum: true });
-  if (variant === 'expansion') {
-    for (const scene of [
-      'mew-target',
-      'mewtwo-target',
-      'mewtwo-private',
-      'weather',
-      'vote',
-    ])
-      add('landscape', scene);
-    for (const device of ['host-1280', 'portrait-390'])
-      add(device, 'mewtwo-private');
-    for (const device of ['host-1280', 'portrait-390', 'landscape'])
-      add(device, 'event-details');
-    add('host-1280', 'event-coin');
-    for (const device of ['portrait-390', 'landscape'])
-      add(device, 'overlay-layout');
-    add('host-1280', 'paused');
-    add('landscape', 'paused');
-    for (const device of ['host-1280', 'portrait-390', 'landscape'])
-      for (const scene of [
-        'menu',
-        'rules',
-        'score-details',
-        'research-details',
-      ])
-        add(device, scene);
-    for (const device of ['host-1280', 'portrait-390', 'landscape'])
-      for (const scene of ['trajectory-own', 'trajectory-other'])
-        add(device, scene);
-  }
 }
 if (only)
   assert(
@@ -325,12 +252,11 @@ const sizes = {
 let browser;
 const servers = [];
 try {
-  for (const variant of ['original', 'expansion']) {
+  for (const variant of ['original']) {
     if (!selected.some((c) => c.variant === variant)) continue;
     const root = join(work, variant);
     await mkdir(root);
-    const fixture =
-      variant === 'original' ? 'pokemon-polish-layout' : 'pokemon-ui-redesign';
+    const fixture = 'pokemon-polish-layout';
     await writeFile(
       join(root, 'entry.tsx'),
       `import ${JSON.stringify(resolve(`tools/test/fixtures/${fixture}.tsx`))};`,
@@ -397,9 +323,6 @@ try {
       deviceScaleFactor: item.device === 'host-4k' ? 2 : 1,
       isMobile: false,
       hasTouch: !item.device.startsWith('host'),
-      ...(cinematicCapture && item.entrance
-        ? { recordVideo: { dir: work, size: { width, height } } }
-        : {}),
     });
     const page = await context.newPage();
     let surface = page;
@@ -442,104 +365,27 @@ try {
       );
       const role = item.device.startsWith('host') ? 'host' : 'player';
       const scene = item.scene;
-      const settings =
-        item.variant === 'original'
-          ? {
-              seats: item.seats ?? 6,
-              role,
-              scene:
-                {
-                  result: 'round-result',
-                  paused: 'draw',
-                  friends: 'draw',
-                  menu: 'draw',
-                  rules: 'draw',
-                  history: 'place',
-                  mew: 'mew-other',
-                  'trajectory-isolation': 'draw',
-                }[scene] ?? scene,
-              paused: scene === 'paused',
-              animate: false,
-              longTargets: true,
-            }
-          : {
-              seats: item.seats ?? 6,
-              role,
-              scenario: ['vote', 'research-details'].includes(scene)
-                ? 'vote'
-                : ['result', 'score-details'].includes(scene)
-                  ? 'result'
-                  : [
-                        'cinematic',
-                        'trajectory-own',
-                        'trajectory-other',
-                        'place',
-                        'peek',
-                        'mew',
-                        'rocket',
-                        'lucario',
-                        'weather',
-                        'mew-target',
-                        'mewtwo-target',
-                        'mewtwo-private',
-                        'event-details',
-                        'event-coin',
-                        'buffer',
-                        'buffer-take',
-                        'zapdos-self',
-                      ].includes(scene)
-                    ? 'place'
-                    : 'draw',
-              initial: scene === 'initial',
-              terminal: ['result', 'score-details'].includes(scene),
-              ordinary: scene.startsWith('trajectory-')
-                ? 'piplup'
-                : [
-                      'place',
-                      'result',
-                      'score-details',
-                      'weather',
-                      'buffer',
-                      'buffer-take',
-                    ].includes(scene)
-                  ? '6'
-                  : undefined,
-              creature:
-                item.creature ??
-                {
-                  peek: 'charizard',
-                  mew: 'mew',
-                  rocket: 'team-rocket',
-                  lucario: 'lucario',
-                  weather: 'kyogre',
-                  'mew-target': 'mew',
-                  'mewtwo-target': 'mewtwo',
-                  'mewtwo-private': 'mewtwo',
-                  'event-details': 'kyogre',
-                  'event-coin': 'team-rocket',
-                  'zapdos-self': 'zapdos',
-                }[scene],
-              targetStage: ['mew-target', 'mewtwo-target'].includes(scene),
-              privateStage: scene === 'mewtwo-private',
-              event: ['weather', 'event-details', 'event-coin'].includes(scene)
-                ? 'rain'
-                : undefined,
-              buffer:
-                scene === 'buffer'
-                  ? 'occupied'
-                  : scene === 'buffer-take'
-                    ? 'take'
-                    : undefined,
-              waiting: scene === 'waiting' || scene === 'trajectory-other',
-              paused: scene === 'paused',
-              animate: false,
-            };
+      const settings = {
+        seats: item.seats ?? 6,
+        role,
+        scene:
+          {
+            result: 'round-result',
+            paused: 'draw',
+            friends: 'draw',
+            menu: 'draw',
+            rules: 'draw',
+            history: 'place',
+            mew: 'mew-other',
+            'trajectory-isolation': 'draw',
+          }[scene] ?? scene,
+        paused: scene === 'paused',
+        animate: false,
+        longTargets: true,
+      };
       check.fixture = await surface.evaluate(
-        ({ variant, settings }) =>
-          variant === 'original'
-            ? window.setPokemonFixture(settings)
-            : window.redesignShow(settings),
-        { variant: item.variant, settings },
+        (settings) => window.setPokemonFixture(settings),
+        settings,
       );
       await surface.waitForFunction(() =>
         Array.from(document.images).every(
@@ -555,10 +401,8 @@ try {
             requestAnimationFrame(() => requestAnimationFrame(done)),
           ),
       );
-      if (scene === 'event-details')
-        await surface.locator('.ex-event-status summary').click();
       const openAuditPanel = async () => {
-        if (item.variant === 'original') {
+        {
           if (scene === 'menu') await surface.locator('.toolbar-menu').click();
           if (scene === 'rules')
             await surface
@@ -568,24 +412,10 @@ try {
             await surface.locator('.toolbar-history').click();
           return;
         }
-        if (scene === 'menu') await surface.locator('.ex-menu-entry').click();
-        if (scene === 'rules')
-          await surface
-            .getByRole('button', { name: '规则', exact: true })
-            .click();
-        if (scene === 'score-details')
-          await surface.locator('.ex-score').first().click();
-        if (scene === 'research-details')
-          await surface
-            .locator('.ex-mission-option .secondary')
-            .first()
-            .click();
       };
       const measure = async () =>
         surface.evaluate(() => {
-          const main = document.querySelector(
-            'main.game-screen, main.expansion-screen',
-          );
+          const main = document.querySelector('main.game-screen');
           const rect = (e) => {
             const r = e.getBoundingClientRect();
             return {
@@ -607,7 +437,7 @@ try {
             );
           };
           const nameIssues = Array.from(
-            main.querySelectorAll('.card-name-text, .ex-source-name'),
+            main.querySelectorAll('.card-name-text'),
           )
             .filter(visible)
             .flatMap((e) => {
@@ -626,9 +456,7 @@ try {
                 ? [e.textContent]
                 : [];
             });
-          const grids = Array.from(
-            main.querySelectorAll('.game-seats, .ex-players'),
-          )
+          const grids = Array.from(main.querySelectorAll('.game-seats'))
             .filter(visible)
             .map((e) => ({
               ...rect(e),
@@ -678,17 +506,11 @@ try {
               };
             });
           const boardCards = Array.from(
-            main.querySelectorAll(
-              '.game-seat .pokemon-board .pokemon-card, .ex-player .pokemon-board .pokemon-card',
-            ),
+            main.querySelectorAll('.game-seat .pokemon-board .pokemon-card'),
           )
             .filter(visible)
             .map(rect);
-          const controls = Array.from(
-            main.querySelectorAll(
-              '.confirm-action, .ex-submit > button, .ex-held-options > button',
-            ),
-          )
+          const controls = Array.from(main.querySelectorAll('.confirm-action'))
             .filter(visible)
             .map((e) => ({
               ...rect(e),
@@ -697,20 +519,17 @@ try {
             }));
           const cards = Array.from(
             main.querySelectorAll(
-              '.card-piles .pokemon-card, .held-zone .pokemon-card, .ex-source .pokemon-card, .ex-public-piles .pokemon-card, .ex-public-held .pokemon-card, .ex-held > .pokemon-card',
+              '.card-piles .pokemon-card, .held-zone .pokemon-card',
             ),
           )
             .filter(visible)
             .map((e) => ({
               ...rect(e),
               face: e.classList.contains('face'),
-              presentation: e.closest('[data-layout="L"] .ex-buffer-source')
-                ? 'buffer-thumbnail'
-                : 'decision-card',
             }));
           const diagnostics = Array.from(
             main.querySelectorAll(
-              '.pile-display, .draw-pile, .decision-dashboard, .ex-round-banner, .ex-research-strip, .ex-buffer-card, .ex-table-layout, .ex-actions',
+              '.pile-display, .draw-pile, .decision-dashboard',
             ),
           ).map((e) => ({
             className: e.className,
@@ -724,7 +543,7 @@ try {
           }));
           const targets = Array.from(
             main.querySelectorAll(
-              'button.card-slot:not(:disabled), .target-tabs button, .ex-target-list button, .ex-research-summary, .ex-event-status summary, button.ex-event-status, .ex-event-status button, .ability-detail, .close-peek-action, .ex-private-peek button',
+              'button.card-slot:not(:disabled), .target-tabs button, .ability-detail, .close-peek-action',
             ),
           )
             .filter(visible)
@@ -739,15 +558,11 @@ try {
                 name: e.getAttribute('aria-label') || e.textContent,
                 className: e.className,
                 hit: Boolean(hit && (e === hit || e.contains(hit))),
-                horizontalChoice: Boolean(
-                  e.closest('.target-tabs, .ex-target-list'),
-                ),
+                horizontalChoice: Boolean(e.closest('.target-tabs')),
               };
             });
           const information = Array.from(
-            main.querySelectorAll(
-              '.card-name, .card-name-text, .slot-index, .ex-source-name, .ex-research-summary strong, .ex-event-status',
-            ),
+            main.querySelectorAll('.card-name, .card-name-text, .slot-index'),
           )
             .filter(visible)
             .map((e) => ({
@@ -779,18 +594,11 @@ try {
             targets,
             information,
             artwork,
-            eventDetails: Array.from(
-              main.querySelectorAll('.ex-event-status details[open] > p'),
-            )
-              .filter(visible)
-              .map(rect),
             privatePanels: Array.from(
-              main.querySelectorAll('.private-peek, .ex-private-peek'),
+              main.querySelectorAll('.private-peek'),
             ).filter(visible).length,
             seatRects: Array.from(
-              main.querySelectorAll(
-                '.game-seats > .game-seat, .ex-players > .ex-player',
-              ),
+              main.querySelectorAll('.game-seats > .game-seat'),
             )
               .filter(visible)
               .map(rect),
@@ -814,7 +622,7 @@ try {
         await surface.getByRole('button', { name: /朋友/ }).first().click();
         check.friends = await surface.locator('dialog[open]').evaluate((e) => ({
           width: e.getBoundingClientRect().width,
-          count: e.querySelectorAll('.friend-board, .ex-player').length,
+          count: e.querySelectorAll('.friend-board').length,
           overflow: e.scrollWidth - e.clientWidth,
         }));
       }
@@ -836,20 +644,11 @@ try {
         bytes: bytes.length,
       });
       if (item.entrance) {
-        if (item.variant === 'expansion')
-          assert.ok(
-            check.fixture.events.some(
-              (event) => event.effect?.entrance === (item.creature ?? 'zapdos'),
-            ),
-            'Expansion fixture must save the requested legal ability entrance',
-          );
         await page.emulateMedia({ reducedMotion: 'no-preference' });
         await surface.evaluate(
-          ({ variant, settings }) =>
-            variant === 'original'
-              ? window.setPokemonFixture({ ...settings, animate: true })
-              : window.redesignShow({ ...settings, animate: true }),
-          { variant: item.variant, settings },
+          (settings) =>
+            window.setPokemonFixture({ ...settings, animate: true }),
+          settings,
         );
         await surface.locator('.anime-entrance').waitFor({ state: 'visible' });
         check.entranceGeometry = await surface
@@ -900,11 +699,8 @@ try {
           .locator('.anime-entrance')
           .isVisible());
         await surface.evaluate(
-          ({ variant, settings }) =>
-            variant === 'original'
-              ? window.setPokemonFixture(settings)
-              : window.redesignShow(settings),
-          { variant: item.variant, settings },
+          (settings) => window.setPokemonFixture(settings),
+          settings,
         );
         check.entranceStaticSyncCount = await surface
           .locator('.anime-entrance')
@@ -1140,55 +936,7 @@ try {
             'Reduced-motion discard landing must respect player ownership while preserving host feedback',
           );
         }
-        if (item.variant === 'expansion' && scene.startsWith('trajectory-')) {
-          check.trajectory = await surface.evaluate(async (settings) => {
-            const observed = new Set();
-            const sample = () => {
-              document
-                .querySelectorAll(
-                  '.ex-board-transfer, .ex-ordinary-burst, .ex-discard-landing',
-                )
-                .forEach((element) =>
-                  observed.add(
-                    element.classList[0] +
-                      ':' +
-                      (element.getAttribute('data-from') ?? '') +
-                      ':' +
-                      (element.getAttribute('data-to') ?? ''),
-                  ),
-                );
-            };
-            const observer = new MutationObserver(sample);
-            observer.observe(document.body, { subtree: true, childList: true });
-            const result = window.redesignShow({ ...settings, animate: true });
-            sample();
-            await new Promise((done) => setTimeout(done, 900));
-            observer.disconnect();
-            return { observed: [...observed], events: result.events };
-          }, settings);
-          const shouldPlay = role !== 'player' || scene === 'trajectory-own';
-          expect(
-            shouldPlay
-              ? check.trajectory.observed.some((entry) =>
-                  entry.startsWith('ex-board-transfer:'),
-                ) &&
-                  check.trajectory.observed.some((entry) =>
-                    entry.startsWith('ex-ordinary-burst:'),
-                  )
-              : check.trajectory.observed.length === 0,
-            'Local trajectories/bursts must belong to the player; host must retain all public playback',
-          );
-          await surface.evaluate(
-            (settings) => window.redesignShow({ ...settings, animate: false }),
-            settings,
-          );
-          expect(
-            (await surface
-              .locator('.ex-board-effects, .ex-ordinary-burst')
-              .count()) === 0,
-            'Restored snapshots must not replay trajectories',
-          );
-        }
+
         const contentHeight = g.viewport.height;
         if (
           item.device.startsWith('landscape') &&
@@ -1198,14 +946,12 @@ try {
             const panel = document.querySelector('.player-decision-workbench');
             if (!panel) return null;
             const rect = panel.getBoundingClientRect();
-            const sources = [
-              ...panel.querySelectorAll('.draw-pile, .ex-source'),
-            ]
+            const sources = [...panel.querySelectorAll('.draw-pile')]
               .filter((e) => e.getClientRects().length)
               .map((e) => e.getBoundingClientRect());
             const card = panel
               .querySelector(
-                '.draw-pile .pokemon-card, .ex-source .pokemon-card, .held-pile .pokemon-card, .ex-held > .pokemon-card',
+                '.draw-pile .pokemon-card, .held-pile .pokemon-card',
               )
               ?.getBoundingClientRect();
             return {
@@ -1234,7 +980,7 @@ try {
             'Desktop source controls escape their decision workbench',
           );
           expect(
-            desk?.cardWidth >= (item.variant === 'original' ? 128 : 100),
+            desk?.cardWidth >= 128,
             'Desktop decision cards still use compact phone sizing',
           );
         }
@@ -1259,20 +1005,16 @@ try {
           ['draw', 'place', 'waiting'].includes(scene)
         ) {
           expect(
-            g.boards.every(
-              (r) =>
-                r.width >= (item.variant === 'original' ? 600 : 440) &&
-                r.height >= 450,
-            ),
+            g.boards.every((r) => r.width >= 600 && r.height >= 450),
             'Desktop field does not use its available space',
           );
           if (scene === 'place') {
             const decision = await surface.evaluate(() => {
               const source = document
-                .querySelector('.decision-dashboard, .ex-decision-context')
+                .querySelector('.decision-dashboard')
                 ?.getBoundingClientRect();
               const footer = document
-                .querySelector('.player-action-bar, .ex-decision-footer')
+                .querySelector('.player-action-bar')
                 ?.getBoundingClientRect();
               return source && footer ? footer.top - source.bottom : null;
             });
@@ -1394,54 +1136,6 @@ try {
           !g.nameIssues.length,
           `Card names clipped: ${g.nameIssues.join(',')}`,
         );
-        if (['weather', 'event-details', 'event-coin'].includes(scene)) {
-          expect(
-            await surface.locator('.ex-event-status').isVisible(),
-            'Weather status missing',
-          );
-          expect(
-            (await surface.locator('[data-score-effect="rain"]').count()) > 0,
-            'Rain effective-value marker missing',
-          );
-        }
-        if (scene === 'event-details') {
-          expect(
-            g.eventDetails.length === 1 &&
-              g.eventDetails.every(
-                (r) =>
-                  r.x >= 0 &&
-                  r.y >= 0 &&
-                  r.right <= g.viewport.width &&
-                  r.bottom <= contentHeight,
-              ),
-            'Opened event details are outside the game viewport',
-          );
-          await surface.locator('.ex-event-status summary').click();
-          expect(
-            await surface
-              .locator('.ex-event-status details')
-              .evaluate((e) => !e.open),
-            'Event details cannot be closed',
-          );
-        }
-        if (scene === 'event-coin')
-          expect(
-            (await surface.locator('.ex-coin-result').count()) > 0 &&
-              (await surface.locator('.ex-research-summary').count()) > 0,
-            'Combined event, coin and active research fixture is incomplete',
-          );
-        if (scene === 'buffer')
-          expect(
-            (await surface
-              .locator('.ex-buffer-source .pokemon-card.face')
-              .count()) > 0,
-            'Occupied buffer not displayed',
-          );
-        if (scene === 'buffer-take')
-          expect(
-            (await surface.locator('.ex-held-options').count()) === 0,
-            'Forced buffer placement offers discard/store',
-          );
         if (item.device !== 'below-minimum' && !item.belowMinimum)
           expect(
             g.controls.every(
@@ -1521,17 +1215,13 @@ try {
           );
         }
         if (role === 'player') {
-          const privateScene = scene === 'peek' || scene === 'mewtwo-private';
+          const privateScene = scene === 'peek';
           const desktopPeek =
             item.variant === 'original' &&
             item.device.startsWith('landscape') &&
             scene === 'peek';
           expect(
-            g.boards.length ===
-              (['vote', 'research-details'].includes(scene) ||
-              (privateScene && !desktopPeek)
-                ? 0
-                : 1),
+            g.boards.length === (privateScene && !desktopPeek ? 0 : 1),
             `Unexpected authorized field count: ${g.boards.length}`,
           );
           if (desktopPeek) {
@@ -1590,9 +1280,7 @@ try {
             'Below-minimum access warning missing',
           );
           const reachable = surface
-            .locator(
-              'button.card-slot:not(:disabled), .confirm-action, .ex-submit button',
-            )
+            .locator('button.card-slot:not(:disabled), .confirm-action')
             .last();
           if (await reachable.count()) {
             await reachable.scrollIntoViewIfNeeded();
@@ -1688,17 +1376,9 @@ try {
         }
         expect(
           g.cards.every((card) => {
-            // The desktop buffer is a labelled thumbnail, not a full source tile.
-            // Preserve equal front/back sizes within each presentation contract.
-            const peer = g.cards.find(
-              (c) => c.presentation === card.presentation,
-            );
             return (
-              Math.abs(card.width - peer.width) <= 0.5 &&
-              Math.abs(card.height - peer.height) <= 0.5 &&
-              (card.presentation !== 'buffer-thumbnail' ||
-                (card.width >= 44 &&
-                  Math.abs(card.width / card.height - 5 / 7) < 0.02))
+              Math.abs(card.width - g.cards[0].width) <= 0.5 &&
+              Math.abs(card.height - g.cards[0].height) <= 0.5
             );
           }),
           'Source / held front and back dimensions differ',
@@ -1723,13 +1403,7 @@ try {
         }
         if (scene === 'draw') {
           const update = async (next) =>
-            page.evaluate(
-              ({ variant, next }) =>
-                variant === 'original'
-                  ? window.updatePokemonSession(next)
-                  : window.redesignUpdate(next),
-              { variant: item.variant, next },
-            );
+            page.evaluate((next) => window.updatePokemonSession(next), next);
           await update({ message: '已保存', messageKind: 'saved' });
           expect(
             (await surface.getByText('已保存', { exact: true }).count()) === 0,
@@ -1785,13 +1459,7 @@ try {
             awaitingConfirmation: false,
           });
           if (role === 'player' && item.device === 'portrait-390') {
-            await surface
-              .locator(
-                item.variant === 'original'
-                  ? '.draw-pile.deck-pile-control'
-                  : '.ex-source[data-source="deck"]',
-              )
-              .click();
+            await surface.locator('.draw-pile.deck-pile-control').click();
             const afterDraw = await measure();
             check.drawGeometry = afterDraw;
             expect(
@@ -1826,114 +1494,14 @@ try {
             'Portrait/desktop layout switch lost selection draft',
           );
           await page.setViewportSize({ width, height });
-          const confirm = surface
-            .locator(
-              item.variant === 'original'
-                ? '.confirm-action'
-                : '.ex-submit > button',
-            )
-            .first();
+          const confirm = surface.locator('.confirm-action').first();
           await confirm.click();
           const count = await surface.evaluate(
-            (variant) =>
-              variant === 'original'
-                ? window.pokemonCommands.length
-                : window.redesignCommands.length,
-            item.variant,
+            () => window.pokemonCommands.length,
           );
           expect(count === 1, 'Expected one legal confirmed command');
         }
-        if (cinematicCapture && item.entrance && item.variant === 'expansion') {
-          // A second fresh saved transaction plays at real speed for video review.
-          // No CSS seeking, synthetic poses or rendering replacement in this run.
-          await page.emulateMedia({ reducedMotion: 'no-preference' });
-          await surface.evaluate(
-            (settings) => window.redesignShow({ ...settings, animate: true }),
-            settings,
-          );
-          await surface.locator('.ex-cinematic').waitFor({ state: 'visible' });
-          await surface.locator('.ex-cinematic').waitFor({ state: 'detached' });
-          check.liveCinematicCompleted = true;
-        }
-        if (item.variant === 'expansion' && scene === 'vote') {
-          const probeResearchText = () =>
-            surface.evaluate(() => {
-              const rgb = (value) => value.match(/[\d.]+/g)?.map(Number) ?? [];
-              const luminance = (color) =>
-                color.slice(0, 3).reduce((sum, c, i) => {
-                  const v = c / 255;
-                  return (
-                    sum +
-                    (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4) *
-                      [0.2126, 0.7152, 0.0722][i]
-                  );
-                }, 0);
-              return [
-                ...document.querySelectorAll(
-                  '.expansion-screen .ex-research-title b, .expansion-screen .ex-research-card h3, .expansion-screen .ex-research-copy p, .expansion-screen .ex-research-risk, .expansion-screen .ex-research-diagram figcaption, .expansion-screen .ex-diagram-notes, .expansion-screen .ex-diagram-roles',
-                ),
-              ]
-                .filter(
-                  (el) =>
-                    el.getClientRects().length &&
-                    getComputedStyle(el).visibility !== 'hidden',
-                )
-                .map((el) => {
-                  const foreground = rgb(getComputedStyle(el).color);
-                  let background;
-                  for (let parent = el; parent; parent = parent.parentElement) {
-                    const candidate = rgb(
-                      getComputedStyle(parent).backgroundColor,
-                    );
-                    if (candidate.length === 3 || candidate[3] === 1) {
-                      background = candidate;
-                      break;
-                    }
-                  }
-                  if (!background)
-                    throw Error(
-                      'Research text lacks a measurable opaque background',
-                    );
-                  const a = luminance(foreground),
-                    b = luminance(background);
-                  return {
-                    text: el.textContent.trim(),
-                    className: el.className,
-                    color: foreground,
-                    background,
-                    ratio: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05),
-                  };
-                });
-            });
-          check.researchContrast = await probeResearchText();
-          await surface
-            .locator('.ex-mission-option .secondary')
-            .first()
-            .click();
-          await surface
-            .locator('.ex-research-detail')
-            .waitFor({ state: 'visible' });
-          check.researchDetailContrast = await probeResearchText();
-          expect(
-            check.researchDetailContrast.length > 0,
-            'Research detail contrast coverage missing',
-          );
-          expect(
-            [...check.researchContrast, ...check.researchDetailContrast].every(
-              (row) => row.ratio >= 4.5,
-            ),
-            'Research copy/reward/risk/diagram text contrast below 4.5:1',
-          );
-          const detailPng = join(work, `${item.id}-research-detail.png`);
-          await captureBrowserScreenshot(page, { path: detailPng });
-          const detailBytes = await readFile(detailPng);
-          report.screenshots.push({
-            id: `${item.id}-research-detail`,
-            path: relative(resolve('.'), detailPng).replaceAll('\\', '/'),
-            sha256: hash(detailBytes),
-            bytes: detailBytes.length,
-          });
-        }
+
         if (contrastAudit) {
           check.lightTextAfterInteraction = await auditLightText(
             surface,
@@ -1949,35 +1517,7 @@ try {
               ]),
           );
         }
-        if (item.variant === 'expansion' && scene === 'overlay-layout') {
-          check.overlayLayout = await auditOverlayLayout(
-            page,
-            surface,
-            work,
-            item.device,
-            report,
-            option('overlay-kinds')?.split(','),
-          );
-          expect(
-            check.overlayLayout.every(
-              (c) =>
-                c.changes.length === 0 &&
-                c.blocked.length === 0 &&
-                c.restored === 0 &&
-                c.overlays.length > 0,
-            ),
-            'Overlay changed base content or intercepted input: ' +
-              JSON.stringify(
-                check.overlayLayout.filter(
-                  (c) =>
-                    c.changes.length ||
-                    c.blocked.length ||
-                    c.restored ||
-                    !c.overlays.length,
-                ),
-              ),
-          );
-        }
+
         check.result = check.failures.length ? 'failed' : 'passed';
       } else check.result = 'observed';
     } catch (error) {
@@ -1990,18 +1530,6 @@ try {
       `${check.result} ${item.id}${check.failures.length ? ': ' + check.failures.join('; ').slice(0, 900) : ''}`,
     );
     await context.close();
-    if (cinematicCapture && item.entrance) {
-      const path = join(work, `${item.id}-live.webm`);
-      await page.video().saveAs(path);
-      await page.video().delete();
-      const bytes = await readFile(path);
-      report.videos.push({
-        id: item.id,
-        path: relative(resolve('.'), path).replaceAll('\\', '/'),
-        bytes: bytes.length,
-        sha256: hash(bytes),
-      });
-    }
   }
   report.result = failed || report.errors.length ? 'failed' : 'passed';
 } catch (error) {

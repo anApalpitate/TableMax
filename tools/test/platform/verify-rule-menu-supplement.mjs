@@ -26,7 +26,7 @@ let entry = (
     /(from ['"][^'"]+\/(?:config|test-fixtures|project))(['"])/g,
     '$1.ts$2',
   );
-entry += `\nimport ${JSON.stringify('/@fs/' + src + '/apps/web/src/styles.css')};import{loadGameClient}from ${JSON.stringify('/@fs/' + src + '/apps/web/src/game-clients/registry.ts')};window.prepareSupplement=async(key)=>{const id=key.startsWith('expansion:')?'pokemon-encounters':key.split(':')[0];await loadGameClient(id,id==='pokemon-encounters'?'expansion':undefined);window.renderSupplement(key);};`;
+entry += `\nimport ${JSON.stringify('/@fs/' + src + '/apps/web/src/styles.css')};import{loadGameClient}from ${JSON.stringify('/@fs/' + src + '/apps/web/src/game-clients/registry.ts')};window.prepareSupplement=async(key)=>{const id=key.split(':')[0];await loadGameClient(id);window.renderSupplement(key);};`;
 await fs.writeFile(path.join(work, 'supplement-entry.tsx'), entry);
 await fs.writeFile(
   path.join(work, 'supplement.html'),
@@ -34,7 +34,7 @@ await fs.writeFile(
 );
 const cases = JSON.parse(
   await fs.readFile(path.join(task, 'supplement-fixtures.json'), 'utf8'),
-).cases.filter((key) => /^(expansion|uno|avalon):/.test(key));
+).cases.filter((key) => /^(uno|avalon):/.test(key));
 const browser = await chromium.launch({
   channel: 'msedge',
   headless: true,
@@ -71,9 +71,6 @@ try {
             ),
           );
         }
-        if (key === 'expansion:events-research-v3')
-          assert(text.includes('17项'));
-        if (key === 'expansion:legacy') assert(!text.includes('局内事件'));
         const file = key.replaceAll(':', '-') + '-' + width + '.png';
         await page.screenshot({ path: path.join(dir, file) });
         rows.push({ key, width, file, text, passed: true });

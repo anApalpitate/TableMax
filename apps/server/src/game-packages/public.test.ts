@@ -211,16 +211,16 @@ it('reports compatibility and canonical variant names without exposing module co
   const release = {
     ...f.release,
     gameId: pokemon.id,
-    variantId: 'expansion',
+    variantId: 'original',
     module: pokemon,
   };
   const summary = projectReleaseSummary(release);
   expect(summary).toMatchObject({
-    variantName: '扩展版',
+    variantName: '原版',
     defaultVariantId: 'original',
     compatible: true,
   });
-  pokemon.variants![1]!.compatibility.webHost = 2;
+  pokemon.variants![0]!.compatibility.webHost = 2;
   expect(projectReleaseSummary(release).compatible).toBe(false);
   expect(
     projectReleaseSummary({ ...release, variantId: 'unknown' }).compatible,

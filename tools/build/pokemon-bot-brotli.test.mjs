@@ -25,9 +25,10 @@ import { packService } from './service-brotli.mjs';
 
 // Reuse a frozen build's exact outputs; never rebuild or change delivery files.
 const require = createRequire(import.meta.url);
-await mkdir(resolve('tmp'), { recursive: true });
-const folder = await mkdtemp(resolve('tmp/service-brotli-test-'));
-const sourceRoot = resolve('build/desktop');
+const task = resolve(process.env.TABLEMAX_TEST_TMP ?? 'tmp');
+await mkdir(task, { recursive: true });
+const folder = await mkdtemp(join(task, 'service-brotli-test-'));
+const sourceRoot = resolve('build/shared-runtime');
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const results = [];
 async function fixture(name) {
@@ -55,8 +56,9 @@ async function fixture(name) {
   assert.equal(result.sourceBytes, source.length);
   assert.equal(result.sourceSha256, sha256(source));
   assert.ok(
-    result.savingBytes > 35481,
-    'One bot unit must close the measured engineering-budget gap',
+    result.sourceBytes < 35481 &&
+      3 * (result.payloadBytes + result.loaderBytes) <= result.sourceBytes,
+    'The original bot must fit within the old size gap even before compression, and compress to a third including its loader',
   );
   assert.ok(brotliDecompressSync(await readFile(entry + '.br')).equals(source));
   const loaded = require(entry);
@@ -66,6 +68,7 @@ async function fixture(name) {
     Object.keys(loaded.botsByVariant).sort(),
     Object.keys(original.botsByVariant).sort(),
   );
+  assert.deepEqual(Object.keys(loaded.botsByVariant), ['original']);
   const { rulesByVariant } = require(
     join(root, 'games/pokemon-encounters.cjs'),
   );
@@ -74,7 +77,10 @@ async function fixture(name) {
 function taskFor(fixture, variant, difficulty) {
   const rules = fixture.rulesByVariant[variant];
   const bot = fixture.loaded.botsByVariant[variant];
-  const context = { seats: ['a', 'b'], random: new RandomSource(54321) };
+  const context = {
+    seats: ['a', 'b', 'c', 'd'],
+    random: new RandomSource(54321),
+  };
   const state = rules.initialize(context);
   const decision = rules.decisions(state)[0];
   assert.ok(decision);
@@ -112,8 +118,8 @@ async function decide(fixture, task) {
 test('exact compiled bot bytes and all exports load and decide in real production 32MiB Workers without restored files', async (t) => {
   const fixtureData = await fixture('valid');
   const before = await readdir(join(fixtureData.root, 'bots'));
-  for (const variant of ['original', 'expansion']) {
-    for (const difficulty of ['default', 'doubao', 'juewu']) {
+  for (const variant of ['original']) {
+    for (const difficulty of ['default', 'juewu']) {
       const { task, rules, state, context } = taskFor(
         fixtureData,
         variant,
@@ -141,7 +147,7 @@ test('exact compiled bot bytes and all exports load and decide in real productio
   assert.deepEqual(await readdir(join(fixtureData.root, 'bots')), before);
   const evidence = {
     source:
-      'Current build/desktop outputs copied to isolation; no compilation or GUI',
+      'Current build/shared-runtime outputs copied to isolation; no compilation or GUI',
     runtime: process.versions.node,
     compressed: fixtureData.result,
     resourceLimitMiB: 32,
@@ -165,7 +171,7 @@ test('exact compiled bot bytes and all exports load and decide in real productio
 });
 test('missing compressed bot payload fails closed in the production Worker', async () => {
   const fixtureData = await fixture('missing');
-  const { task } = taskFor(fixtureData, 'expansion', 'default');
+  const { task } = taskFor(fixtureData, 'original', 'default');
   const payload = join(fixtureData.root, 'bots/pokemon-encounters.cjs.br');
   // Preserve the exact payload under a different name within the test fixture.
   await rename(payload, payload + '.preserved');
@@ -173,7 +179,7 @@ test('missing compressed bot payload fails closed in the production Worker', asy
 });
 test('corrupt compressed bot payload fails closed in the production Worker', async () => {
   const fixtureData = await fixture('corrupt');
-  const { task } = taskFor(fixtureData, 'expansion', 'default');
+  const { task } = taskFor(fixtureData, 'original', 'default');
   await writeFile(fixtureData.entry + '.br', Buffer.from('corrupt'));
   await assert.rejects(decide(fixtureData, task), /strategy-failed/);
 });

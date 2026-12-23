@@ -55,12 +55,6 @@ import {
   sealedDemandChoices,
   sellerChoices,
 } from '../../../games/modern-art/bot/demand';
-import { createFixedWorkExpansionBot } from '../../../games/pokemon-encounters/expansion/bot/evaluation';
-import {
-  timedExpansionPolicy,
-  type expansionReplayMemo,
-  type ExpansionTimingMode,
-} from './rl-expansion-clock';
 import type { AvalonView } from '../../../games/avalon/types';
 import {
   policyScores,
@@ -147,9 +141,6 @@ type Request = {
   decisionContext?: boolean;
   learnedRole?: 'merlin' | 'assassin';
   learnedPhase?: 'team' | 'vote' | 'assassinate';
-  expansionWork?: 'balanced';
-  expansionRanking?: boolean;
-  expansionTiming?: ExpansionTimingMode;
   artNode?: 'offer' | 'price' | 'fixed' | 'sealed' | 'seller';
   artDemand?: boolean;
   pairedLeafFeatures?: boolean;
@@ -200,7 +191,6 @@ function encodeGridSupply(choice: SupplyDecision['choice']) {
     faction: 'individual',
   };
 }
-const balancedExpansionBot = createFixedWorkExpansionBot('balanced');
 export async function episode(
   req: Request,
   onStep?: EvaluationOptions['onStep'],
@@ -208,7 +198,6 @@ export async function episode(
   sharedSearch?: {
     uno?: ReturnType<typeof unoOpeningSearch>;
     original?: ReturnType<typeof originalOpeningSearch>;
-    expansion?: ReturnType<typeof expansionReplayMemo>;
   },
 ) {
   const budget = req.branchSamples ?? 0;
@@ -288,44 +277,6 @@ export async function episode(
     throw Error(
       'Deployment-guided sampling requires a paired residual collection policy',
     );
-  if (
-    req.expansionWork &&
-    (req.game !== 'pokemon-expansion' || req.expansionWork !== 'balanced')
-  )
-    throw Error('Unsupported expansion work profile');
-  if (
-    req.expansionTiming &&
-    (req.game !== 'pokemon-expansion' ||
-      req.expansionWork ||
-      req.phase !== 'compare' ||
-      budget)
-  )
-    throw Error(
-      'Timed expansion comparison requires the live strategy and complete matches',
-    );
-  if (
-    req.expansionRanking &&
-    (req.game !== 'pokemon-expansion' ||
-      (!req.expansionTiming && !req.expansionWork))
-  )
-    throw Error(
-      'Expansion ranking requires the measured or balanced expansion strategy',
-    );
-  type ExpansionRoot = { action: JsonValue; value: number };
-  let rankedExpansion: readonly ExpansionRoot[] = [];
-  let rootSamples = 0;
-  const observeRanking = req.expansionRanking
-    ? (rows: readonly ExpansionRoot[], samples: number) => {
-        rankedExpansion = rows;
-        rootSamples = samples;
-      }
-    : undefined;
-  const expansionMemo = sharedSearch?.expansion;
-  if (expansionMemo && !req.expansionTiming)
-    throw Error('Expansion replay sharing requires recorded clocks');
-  const measured =
-    req.expansionTiming &&
-    timedExpansionPolicy(req.expansionTiming, observeRanking, expansionMemo);
   const sharedOriginal = sharedSearch?.original;
   const sharedUno = sharedSearch?.uno;
   if (
@@ -357,28 +308,19 @@ export async function episode(
       : undefined;
   const pilot: RlPilot = req.gridReleaseSupply
     ? { ...rlPilots['power-grid'], bot: currentGridBot }
-    : measured
-      ? { ...rlPilots['pokemon-expansion'], bot: measured.strategy }
-      : sharedOriginal
-        ? { ...rlPilots['pokemon-original'], bot: sharedOriginal.strategy }
-        : req.expansionWork
-          ? {
-              ...rlPilots['pokemon-expansion'],
-              bot: observeRanking
-                ? createFixedWorkExpansionBot('balanced', observeRanking)
-                : balancedExpansionBot,
-            }
-          : rackPlanner
-            ? {
-                ...rlPilots.rummikub,
-                bot: {
-                  ...rlPilots.rummikub.bot,
-                  decide(input) {
-                    return decideRackAction(input, rackPlanner.plan);
-                  },
-                },
-              }
-            : rlPilots[req.game];
+    : sharedOriginal
+      ? { ...rlPilots['pokemon-original'], bot: sharedOriginal.strategy }
+      : rackPlanner
+        ? {
+            ...rlPilots.rummikub,
+            bot: {
+              ...rlPilots.rummikub.bot,
+              decide(input) {
+                return decideRackAction(input, rackPlanner.plan);
+              },
+            },
+          }
+        : rlPilots[req.game];
   if (req.rackFrontier && req.game !== 'rummikub')
     throw Error('Unexpected rack frontier');
   if (req.rackOuts && !req.rackFrontier)
@@ -405,10 +347,7 @@ export async function episode(
     throw Error('Opening fuel learning requires the procurement reference');
   if (req.rackRoundCredit && (!req.rackFrontier || !budget))
     throw Error('Round credit requires paired Rummikub layout rollouts');
-  if (
-    req.pokemonRoundCredit &&
-    (!budget || !['pokemon-original', 'pokemon-expansion'].includes(req.game))
-  )
+  if (req.pokemonRoundCredit && (!budget || req.game !== 'pokemon-original'))
     throw Error('Pokémon round credit requires paired Pokémon counterfactuals');
   if (
     req.artNode &&
@@ -817,7 +756,6 @@ export async function episode(
           ? sharedOriginal.ranked(input)
           : originalScoredChoice(input))
       : undefined;
-    rankedExpansion = [];
     const reference =
       supply?.reference ??
       original?.reference ??
@@ -825,21 +763,6 @@ export async function episode(
         ? { action: endgame?.reference ?? rack.teacher, memory: input.memory }
         : await teacher.decide(input));
     if (original && original.roots.length < 2) return reference;
-    let expansion: readonly ExpansionRoot[] | undefined;
-    if (req.expansionRanking) {
-      const phase = (input.view as { phase: string }).phase;
-      if (phase !== 'draw' && phase !== 'place') return reference;
-      const roots = rankedExpansion as readonly ExpansionRoot[];
-      if (!roots.length) return reference;
-      if (!isDeepStrictEqual(roots[0]!.action, reference.action))
-        throw Error(
-          'Expansion ranking does not reproduce the actual reference action',
-        );
-      expansion = roots
-        .slice(0, 3)
-        .filter((root) => root.value - roots[0]!.value <= 2);
-      if (expansion.length < 2) return reference;
-    }
     if (req.rackOpeningLayouts && (!opening || opening.length < 2))
       return reference;
     const gridPhase = req.gridProcurement
@@ -906,7 +829,7 @@ export async function episode(
       focus && aligned
         ? (latestSearch as UnoSearchResult | undefined)
         : undefined;
-    const rankedRoots = expansion ?? original?.roots;
+    const rankedRoots = original?.roots;
     const actions = supply
       ? [reference.action, supply.choice.action]
       : search
@@ -932,17 +855,6 @@ export async function episode(
                     input.actions);
     const choice = { ...input, actions };
     const encoded = supply ? encodeGridSupply(supply.choice) : encode(choice);
-    if (expansion) {
-      const best = expansion[0]!.value;
-      encoded.features.forEach((features, index) => {
-        features.push(
-          (expansion![index]!.value - best) / 2,
-          index / 2,
-          rootSamples / 32,
-          Number((input.view as { phase: string }).phase === 'place'),
-        );
-      });
-    }
     if (opening)
       encoded.features = encoded.features.map((row, i) => [
         ...row,
@@ -1431,14 +1343,11 @@ export async function episode(
           ),
         }
       : {}),
-    ...(measured ? { expansionTiming: measured.finish() } : {}),
-    ...(expansionMemo ? { expansionReplayCache: expansionMemo.stats() } : {}),
     ...(req.learnedPhase ||
     req.artNode ||
     req.gridProcurement ||
     req.gridReleaseSupply ||
     req.originalHorizon ||
-    req.expansionRanking ||
     req.rackEndgame
       ? { correctionPhases }
       : {}),

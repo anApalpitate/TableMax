@@ -155,9 +155,6 @@ test('layered CSS imports keep game media in resource URLs and decode over HTTP'
       rolldownOptions: {
         input: {
           original: resolve('games/pokemon-encounters/ui/legacy.css'),
-          expansion: resolve(
-            'games/pokemon-encounters/expansion/web/theme.css',
-          ),
         },
         output: { assetFileNames: '[name]-[hash][extname]' },
       },
@@ -205,20 +202,6 @@ test('layered CSS imports keep game media in resource URLs and decode over HTTP'
     await browser?.close();
     await new Promise((done) => server.close(done));
   }
-});
-
-test('current cinematic runtime references match provenance, dimensions and declared budgets', async () => {
-  const folder = resolve('assets/games/pokemon-encounters/expansion/cinematic');
-  const manifest = JSON.parse(
-    await readFile(join(folder, 'manifest.json'), 'utf8'),
-  );
-  const inputs = await validateResourcePolicies(
-    manifest.assets.map((x) => join(folder, x.file)),
-    resolve('assets/games/pokemon-encounters'),
-  );
-  assert.deepEqual(inputs, [
-    'assets/games/pokemon-encounters/expansion/cinematic/manifest.json',
-  ]);
 });
 
 test('policy rejects changed bytes, missing provenance, undeclared files and excessive dimensions', async () => {

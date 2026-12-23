@@ -1,2 +1,0 @@
-/* Compatibility import; one appearance layer, no historical stylesheet chain. */
-@import './theme.css' layer(pokemon-expansion-theme);

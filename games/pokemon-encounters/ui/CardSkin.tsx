@@ -30,7 +30,6 @@ export function CardSkin({
       }
     | undefined;
 }) {
-  const expansion = className.includes('ex-card');
   const mark = abilityMark(face);
   // A missing optional portrait affects this face only. Keep its own slot,
   // public value and authorized name in place while the other seats proceed.
@@ -51,14 +50,10 @@ export function CardSkin({
       {face ? (
         <>
           <span className="card-heading">
-            <strong
-              className={`card-value${expansion ? ' ex-card-value' : ''}`}
-            >
-              {value ?? face.value ?? '?'}
-            </strong>
+            <strong className="card-value">{value ?? face.value ?? '?'}</strong>
             {mark && (
               <span
-                className={`ability-mark${expansion ? ' ex-ability-dot' : ''}`}
+                className="ability-mark"
                 role="img"
                 aria-label={mark.label}
                 title={mark.label}
@@ -93,17 +88,14 @@ export function CardSkin({
               />
             )
           )}
-          <span className={`card-name${expansion ? ' ex-card-name' : ''}`}>
+          <span className="card-name">
             <span className="card-name-text">
               {face.name.replace('外观', '')}
             </span>
           </span>
         </>
       ) : (
-        <span
-          className={`pokeball-mark${expansion ? ' ex-ball' : ''}`}
-          aria-hidden="true"
-        />
+        <span className="pokeball-mark" aria-hidden="true" />
       )}
     </span>
   );

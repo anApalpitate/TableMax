@@ -42,12 +42,8 @@ test('production server, game web and referenced resources build with enforced d
         built.files.every((f) => !f.path.endsWith('manifest.json')),
         'Provenance is build input, never runtime payload',
       );
-      if (unit.resourceManifests?.length)
-        assert.ok(
-          built.inputs.files.some((f) =>
-            f.path.endsWith('cinematic/manifest.json'),
-          ),
-        );
+      for (const path of unit.resourceManifests ?? [])
+        assert.ok(built.inputs.files.some((f) => f.path === path));
     }
     result.push({
       id: unit.id,
@@ -57,7 +53,11 @@ test('production server, game web and referenced resources build with enforced d
       resourceManifests: unit.resourceManifests ?? [],
     });
   }
-  assert.equal(result.length, 4);
+  assert.deepEqual(result.map((u) => u.id).sort(), [
+    'game-pokemon-encounters-resources-common',
+    'game-pokemon-encounters-web',
+    'platform-server',
+  ]);
   await mkdir(task, { recursive: true });
   await writeFile(
     resolve(task, 'build-integration.json'),

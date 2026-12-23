@@ -19,8 +19,11 @@ import {
   rules as powerGrid,
   bot as powerGridBot,
 } from '../../../games/power-grid';
-import { pokemonExpansion } from '../../../games/pokemon-encounters/expansion';
-import { bot as pokemonBot } from '../../../games/pokemon-encounters/expansion/bot';
+import {
+  rules as pokemonRules,
+  bot as pokemonBot,
+} from '../../../games/pokemon-encounters';
+
 import { SqliteSaveRepository } from './save-repository';
 import { readCurrentSave, readJournalSave } from './save-audit';
 import { ROOM_FORMAT } from './data-compatibility';
@@ -46,10 +49,10 @@ const games: GameFixture[] = [
   { id: 'modern-art', rules: modernArt, bot: modernArtBot },
   { id: 'power-grid', rules: powerGrid, bot: powerGridBot },
   {
-    id: 'pokemon-encounters/expansion',
-    rules: pokemonExpansion,
+    id: 'pokemon-encounters/original',
+    rules: pokemonRules,
     bot: pokemonBot,
-    variant: 'expansion',
+    variant: 'original',
   },
 ];
 function room(game: GameFixture, repository: SaveRepository) {

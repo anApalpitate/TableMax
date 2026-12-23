@@ -23,9 +23,6 @@ import {
   type Action as OriginalAction,
 } from '../../../games/pokemon-encounters/rules';
 import type { PokemonView } from '../../../games/pokemon-encounters/rules/project';
-import type { Action as ExpansionAction } from '../../../games/pokemon-encounters/expansion/state';
-import type { View as ExpansionView } from '../../../games/pokemon-encounters/expansion/project';
-import { createFixedWorkExpansionBot } from '../../../games/pokemon-encounters/expansion/bot/evaluation';
 import anchors from './rl-catalog-anchors.json';
 
 type Input = Parameters<BotStrategy['decide']>[0];
@@ -67,15 +64,12 @@ function anchored(
   };
 }
 
-// Both variants preserve the distinction between known card values and empty
-// information. Only the expansion contributes its reserved-card and research inputs.
-function pokemonEncode(input: Input, expansion: boolean) {
-  const v = input.view as PokemonView | ExpansionView;
+function pokemonEncode(input: Input) {
+  const v = input.view as PokemonView;
   const seat = input.decision.seatId,
     own = v.boards[seat]!;
   const cards = (board: typeof own) =>
     board.flatMap((slot) => (slot.card ? [slot.card] : []));
-  const expanded = expansion ? (v as ExpansionView) : undefined;
   const observation = [
     scale(v.roundNumber, 8),
     scale(v.deckCount, 144),
@@ -97,36 +91,25 @@ function pokemonEncode(input: Input, expansion: boolean) {
     scale(v.held?.value ?? 0, 16),
     Number(!!v.held?.ability),
     scale(v.discardTop?.value ?? 0, 16),
-    scale(expanded?.activeResearch.length ?? 0, 2),
+    scale(0, 2),
     ...hot(
       [
         'draw',
         'held',
         'initial-flip',
-        'research-vote',
+        // Reserved feature positions preserve trained model dimensions.
+        '',
         'charizard-view',
-        'mewtwo-choice',
+        '',
       ],
       v.phase,
     ),
   ];
-  const features = (
-    input.actions as readonly (OriginalAction | ExpansionAction)[]
-  ).map((a) => {
+  const features = (input.actions as readonly OriginalAction[]).map((a) => {
     const target = 'seat' in a ? a.seat : seat;
     const indexes = 'slot' in a ? [a.slot] : 'a' in a ? [a.a, a.b] : [];
     const targetCards = indexes.map((i) => v.boards[target]?.[i]?.card ?? null);
     const fromDiscard = a.type === 'draw' && a.source === 'discard';
-    const picked =
-      fromDiscard && 'discardIndex' in a
-        ? expanded?.discardOptions[a.discardIndex]
-        : v.discardTop;
-    const task =
-      a.type === 'vote-research'
-        ? expanded?.researchCandidates.find(
-            (candidate) => candidate.id === a.taskId,
-          )
-        : undefined;
     return [
       ...hot(
         [
@@ -135,26 +118,26 @@ function pokemonEncode(input: Input, expansion: boolean) {
           'peek',
           'mew-target',
           'draw',
-          'draw-buffer',
-          'store-buffer',
+          '',
+          '',
           'swap',
-          'reposition',
-          'mewtwo-target',
-          'mewtwo-exchange',
-          'ninja-target',
-          'row-target',
-          'pass-direction',
+          '',
+          '',
+          '',
+          '',
+          '',
+          '',
           'discard-held',
           'decline-ability',
           'close-peek',
-          'activate-arceus',
-          'extra-draw',
-          'vote-research',
+          '',
+          '',
+          '',
         ],
         a.type,
       ),
       Number(fromDiscard),
-      fromDiscard ? scale(picked?.value ?? 0, 16) : 0,
+      fromDiscard ? scale(v.discardTop?.value ?? 0, 16) : 0,
       Number(target === seat),
       scale(v.winsBySeat[target] ?? 0, 3),
       ...Array.from({ length: 2 }, (_, i) => [
@@ -163,15 +146,8 @@ function pokemonEncode(input: Input, expansion: boolean) {
         Number(!!targetCards[i]?.ability),
         (indexes[i] ?? -1) / 8,
       ]).flat(),
-      Number(a.type === 'ninja-target' && a.swap),
-      Number(a.type === 'pass-direction' && a.direction === 'clockwise'),
-      ...(expansion
-        ? [
-            task ? (expanded!.researchCandidates.indexOf(task) + 1) / 8 : 0,
-            scale(task?.reward ?? 0, 24),
-            scale(task?.failurePenalty ?? 0, 24),
-          ]
-        : []),
+      0,
+      0,
     ];
   });
   return { observation, features, ...individual };
@@ -182,14 +158,7 @@ export const catalogRlPilots = {
     rules: pokemonRules.original,
     bot: pokemonBots.original,
     seats: 4,
-    encode: (input: Input) => pokemonEncode(input, false),
-    winnerField: 'matchWinners',
-  },
-  'pokemon-expansion': {
-    rules: pokemonRules.expansion,
-    bot: createFixedWorkExpansionBot(),
-    seats: 4,
-    encode: (input: Input) => pokemonEncode(input, true),
+    encode: (input: Input) => pokemonEncode(input),
     winnerField: 'matchWinners',
   },
   'modern-art': {

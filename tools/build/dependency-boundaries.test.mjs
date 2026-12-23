@@ -23,7 +23,7 @@ test('public contracts, same-game variants and explicit test fixtures remain leg
   for (const [file, spec] of [
     ['games/uno/web/ok.ts', '@tablemax/game-sdk'],
     ['games/uno/web/ok.ts', '@tablemax/web-host'],
-    ['games/pokemon-encounters/expansion/web/ok.ts', '../../ui/BoardGrid'],
+    ['games/pokemon-encounters/alternate/web/ok.ts', '../../ui/BoardGrid'],
     ['games/uno/web/ok.ts', '../../../assets/games/uno/cards.webp'],
     ['packages/platform-core/src/room.test.ts', '@tablemax/game-uno'],
   ])
@@ -36,7 +36,7 @@ test('public contracts, same-game variants and explicit test fixtures remain leg
   assert.ok(
     dependencyViolation(
       resolve(
-        'games/pokemon-encounters/expansion/config/compatibility-fixture.ts',
+        'games/pokemon-encounters/alternate/config/compatibility-fixture.ts',
       ),
       'node:crypto',
     ),

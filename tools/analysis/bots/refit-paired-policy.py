@@ -111,7 +111,7 @@ def main(required_game=None):
     game = origin["game"]
     if required_game and game != required_game:
         raise ValueError(f"Expected a {required_game} fit")
-    if game not in ("uno", "pokemon-original", "pokemon-expansion") or not (
+    if game not in ("uno", "pokemon-original") or not (
         origin.get("pairedReward") and origin.get("counterfactuals")
         and origin.get("fixedOpponents") and origin.get("residualMargin") is not None
     ):

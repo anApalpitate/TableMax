@@ -29,7 +29,7 @@ Apple Silicon 原型可用 `node tools/build/stage-apple-silicon-runtime.mjs --r
 | [module-build.mjs](module-build.mjs)                                                                 | 内部辅助／声明／夹具；由对应入口调用                                                 |
 | [Move-BuildCache.ps1](Move-BuildCache.ps1)                                                           | `powershell -NoProfile -File tools/build/Move-BuildCache.ps1`                        |
 | [node-runtime-inputs.mjs](node-runtime-inputs.mjs)                                                   | 内部辅助／声明／夹具；由对应入口调用                                                 |
-| [pokemon-bot-brotli.test.mjs](pokemon-bot-brotli.test.mjs)                                           | 工具隔离回归：`node --import=tsx --test tools/build/pokemon-bot-brotli.test.mjs`     |
+| [pokemon-bot-brotli.test.mjs](pokemon-bot-brotli.test.mjs)                                           | 先构建 `node tools/build/build.mjs --shared-runtime`，再运行 `node --import=tsx --test tools/build/pokemon-bot-brotli.test.mjs`     |
 | [service-brotli.mjs](service-brotli.mjs)                                                             | 内部辅助／声明／夹具；由对应入口调用                                                 |
 | [service-brotli.test.mjs](service-brotli.test.mjs)                                                   | 工具隔离回归：`node --test tools/build/service-brotli.test.mjs`                      |
 | [setup-desktop.mjs](setup-desktop.mjs)                                                               | `pnpm setup:desktop`                                                                 |

@@ -27,6 +27,12 @@ const forbidden = [
 
 test('retirement is optional, copied, and cannot overlap current variants or the default', async () => {
   const module = await pokemon();
+  assert.deepEqual(
+    module.variants.map((v) => v.id),
+    ['original'],
+  );
+  assert.deepEqual(projectGameCatalog(module).retiredVariantIds, ['expansion']);
+  delete module.retiredVariantIds;
   assert.equal('retiredVariantIds' in projectGameCatalog(module), false);
   module.retiredVariantIds = ['retired-role-table'];
   const catalog = projectGameCatalog(module);
@@ -68,6 +74,13 @@ test('uninstalled catalog keeps only browsing fields and canonical variant summa
 
 test('details and runtime descriptors partition source metadata without changing compatibility', async () => {
   const manifest = await pokemon();
+  assert.equal(projectGameDetails(manifest).variants, undefined);
+  manifest.variants.push({
+    ...manifest.variants[0],
+    id: 'alternate',
+    introduction: structuredClone(manifest.introduction),
+    botIntroduction: structuredClone(manifest.botIntroduction),
+  });
   const details = projectGameDetails(manifest);
   const runtime = projectGameRuntime(manifest, {
     details: 'web/details.json',
@@ -102,7 +115,7 @@ test('details and runtime descriptors partition source metadata without changing
   assert.deepEqual(details.botIntroduction, manifest.botIntroduction);
   assert.deepEqual(details.variants, [
     {
-      id: 'expansion',
+      id: 'alternate',
       introduction: manifest.variants[1].introduction,
       botIntroduction: manifest.variants[1].botIntroduction,
     },

@@ -63,7 +63,6 @@ await mkdir(work, { recursive: true });
 const file = (path) => JSON.stringify(resolve(path));
 const games = [
   'pokemon-encounters',
-  'expansion',
   'modern-art',
   'power-grid',
   'rummikub',
@@ -78,8 +77,7 @@ const selectedGames =
     ?.slice(8)
     .split(',') ?? [];
 assert(selectedGames.every((game) => game === 'box' || games.includes(game)));
-const source = (id) =>
-  id === 'expansion' ? 'games/pokemon-encounters/expansion' : `games/${id}`;
+const source = (id) => `games/${id}`;
 await writeFile(
   join(work, 'index.html'),
   '<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><div id="root"></div><script type="module" src="./entry.tsx"></script></html>',
@@ -103,7 +101,7 @@ import {AbilityLegend} from ${file('games/pokemon-encounters/ui/RuleDiagrams.tsx
 import ${file('apps/web/src/styles.css')};
 import ${file('apps/web/src/screens/box-screen.css')};
 import ${file('apps/web/src/scrollbars.css')};
-${games.map((id, i) => `import {client as client${i}} from ${file(source(id) + '/web/index.tsx')};\nimport {rules as rules${i}} from ${file(source(id) + (id === 'expansion' ? '/index.ts' : '/rules/index.ts'))};`).join('\n')}
+${games.map((id, i) => `import {client as client${i}} from ${file(source(id) + '/web/index.tsx')};\nimport {rules as rules${i}} from ${file(source(id) + '/rules/index.ts')};`).join('\n')}
 const entries={${games.map((id, i) => `${JSON.stringify(id)}:{client:client${i},rules:rules${i}}`).join(',')}};
 const root=createRoot(document.getElementById('root'));
 window.makeVolumeProbe=()=>{const output=new Audio();setPlaybackVolume(output,0.4);const release=trackPlaybackVolume(output);window.probeVolume=()=>output.volume;window.releaseVolumeProbe=release;};
@@ -202,7 +200,7 @@ window.renderDiscard=key=>{
  }
  throw new Error('No legal direct discard fixture '+key);
 };
-window.renderIcons=()=>flushSync(()=>root.render(<main style={{background:'#fff8e8',padding:24}}><AbilityLegend expansion/>{[18,20,22].map(size=><div key={size} style={{display:'flex',gap:20,margin:16}}>{['mandatory','optional','mixed'].map(kind=><span key={kind} className="pokemon-card" style={{display:'block',width:size,height:size,minWidth:0,minHeight:0,border:0,padding:0,boxSizing:'content-box'}}><AbilityIcon kind={kind}/></span>)}</div>)}</main>));
+window.renderIcons=()=>flushSync(()=>root.render(<main style={{background:'#fff8e8',padding:24}}><AbilityLegend/>{[18,20,22].map(size=><div key={size} style={{display:'flex',gap:20,margin:16}}>{['mandatory','optional'].map(kind=><span key={kind} className="pokemon-card" style={{display:'block',width:size,height:size,minWidth:0,minHeight:0,border:0,padding:0,boxSizing:'content-box'}}><AbilityIcon kind={kind}/></span>)}</div>)}</main>));
 window.renderGame('box','host');
 `,
 );
@@ -2938,7 +2936,7 @@ try {
       }
     },
   );
-  for (const key of ['pokemon-encounters', 'expansion']) {
+  for (const key of ['pokemon-encounters']) {
     for (const reduced of [false, true])
       await check(
         `effects:${key}:${reduced ? 'reduced' : 'normal'}:saved-discard`,
@@ -2957,12 +2955,8 @@ try {
                 requestAnimationFrame(() => requestAnimationFrame(resolve)),
               ),
           );
-          const marker =
-            key === 'expansion' ? '.ex-discard-landing' : '.discarded-landing';
-          const trail =
-            key === 'expansion'
-              ? '.ex-discard-transfer .ex-board-trail'
-              : '.discarded-trail';
+          const marker = '.discarded-landing';
+          const trail = '.discarded-trail';
           assert.equal(
             await page.locator(marker).count(),
             0,
@@ -3036,7 +3030,7 @@ try {
         })),
       );
     assert(
-      icons.length >= 12 &&
+      icons.length === 9 &&
         icons.every(
           (icon) => icon.loaded && icon.width >= 18 && icon.height >= 18,
         ),

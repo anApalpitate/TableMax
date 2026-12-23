@@ -1,8 +1,5 @@
 import type { JsonValue } from '../../../packages/game-sdk/src/index';
-import {
-  encodeOriginalDraw,
-  encodeExpansionDraw,
-} from '../../../games/pokemon-encounters/bot/learning';
+import { encodeOriginalDraw } from '../../../games/pokemon-encounters/bot/learning';
 import { encodeAuctionBid } from '../../../games/modern-art/bot/learning';
 import {
   auctionDiskEncoder,
@@ -40,14 +37,6 @@ export const decisionLearningPilots = {
     4,
     'original-draw-v1',
     encodeOriginalDraw,
-    'matchWinners',
-  ),
-  'pokemon-expansion': pilot(
-    'pokemon-encounters',
-    'expansion',
-    4,
-    'expansion-draw-v1',
-    encodeExpansionDraw,
     'matchWinners',
   ),
   'modern-art': pilot(

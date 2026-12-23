@@ -5,19 +5,19 @@ vi.mock('../game-clients/registry', () => ({ getGameClient: lookup }));
 import { changedGameSlots, gameMotionDuration } from './presentation';
 
 describe('saved presentation variant dispatch', () => {
-  it('uses the expansion client for both changes and lifetime', () => {
+  it('uses the original client for both changes and lifetime', () => {
     const releaseRef = 'a'.repeat(64);
     const savedChanges = vi.fn(() => ['event:37', 'seat:4']);
     lookup.mockImplementation((id, variant, release) =>
       id === 'pokemon-encounters' &&
-      variant === 'expansion' &&
+      variant === 'original' &&
       release === releaseRef
         ? { savedChanges, motionDuration: () => 7300 }
         : { savedChanges: () => ['original'], motionDuration: 1200 },
     );
     const before = { gameView: { revision: 1 } } as unknown as RoomView;
     const after = {
-      game: { id: 'pokemon-encounters', variantId: 'expansion', releaseRef },
+      game: { id: 'pokemon-encounters', variantId: 'original', releaseRef },
       gameView: { revision: 2 },
     } as unknown as RoomView;
     expect(changedGameSlots(before, after)).toEqual(['event:37', 'seat:4']);
@@ -25,7 +25,7 @@ describe('saved presentation variant dispatch', () => {
     expect(gameMotionDuration(after)).toBe(7300);
     expect(lookup).toHaveBeenLastCalledWith(
       'pokemon-encounters',
-      'expansion',
+      'original',
       releaseRef,
     );
   });

@@ -1,7 +1,5 @@
 import type { PokemonView } from '../rules/project';
 import type { Action } from '../rules';
-import type { View } from '../expansion/project';
-import type { Action as ExpansionAction } from '../expansion/state';
 
 function drawFeatures(
   board: readonly { faceUp: boolean; card: { value: number | null } | null }[],
@@ -40,26 +38,6 @@ export function encodeOriginalDraw(
     board,
     action.source === 'discard',
     view.discardTop?.value ?? null,
-    view.roundNumber,
-    view.deckCount,
-  );
-}
-
-export function encodeExpansionDraw(
-  view: View,
-  action: ExpansionAction,
-  seat: string,
-) {
-  const board = view.boards[seat];
-  if (view.turnSeat !== seat || !board || action.type !== 'draw') return null;
-  const option =
-    action.source === 'discard'
-      ? view.discardOptions[action.discardIndex]
-      : null;
-  return drawFeatures(
-    board,
-    action.source === 'discard',
-    option?.value ?? null,
     view.roundNumber,
     view.deckCount,
   );

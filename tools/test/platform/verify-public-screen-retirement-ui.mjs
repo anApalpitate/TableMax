@@ -67,12 +67,6 @@ const variants = [
     'rules/index.ts',
     'bot/index.ts',
   ],
-  [
-    'expansion',
-    'games/pokemon-encounters/expansion',
-    'index.ts',
-    'bot/index.ts',
-  ],
   ['modern-art', 'games/modern-art', 'rules/index.ts', 'bot/index.ts'],
   ['power-grid', 'games/power-grid', 'rules/index.ts', 'bot/index.ts'],
   ['rummikub', 'games/rummikub', 'rules/index.ts', 'bot/index.ts'],

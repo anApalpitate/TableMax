@@ -273,9 +273,10 @@ export async function materializePokemonClients(shipping, work, destination) {
   const releases = catalog.releases.filter(
     (r) =>
       r.gameId === 'pokemon-encounters' &&
+      r.variantId === 'original' &&
       bootstrap.releaseIds.includes(r.releaseId),
   );
-  assert.equal(releases.length, 2);
+  assert.equal(releases.length, 1);
   const blobs = new Map(),
     written = new Map();
   const moduleDir = join(destination, 'games/pokemon-encounters');
@@ -313,12 +314,12 @@ export async function materializePokemonClients(shipping, work, destination) {
     for (const [logical, ref] of Object.entries(release.resourceMap))
       await write('resources/' + logical, blobs.get(ref.blobId).get(ref.path));
   }
-  const expansion = releases.find((r) => r.variantId === 'expansion');
+  const [original] = releases;
   return {
     moduleDir,
-    rulesPath: localFile(moduleDir, expansion.module.entries.rules),
-    botPath: localFile(moduleDir, expansion.module.entries.bot),
-    styles: expansion.module.styles.map(
+    rulesPath: localFile(moduleDir, original.module.entries.rules),
+    botPath: localFile(moduleDir, original.module.entries.bot),
+    styles: original.module.styles.map(
       (path) => '/games/pokemon-encounters/' + path,
     ),
     releaseIds: releases.map((r) => r.releaseId),

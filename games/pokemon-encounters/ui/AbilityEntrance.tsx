@@ -28,8 +28,7 @@ export function AbilityEntrance({
   const surface = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const scene = surface.current;
-    const screen =
-      scene?.closest('.expansion-screen') ?? scene?.closest('.pokemon-screen');
+    const screen = scene?.closest('.pokemon-screen');
     if (!scene || !screen) return;
     const measure = () => {
       const portraitPlayer =
@@ -38,18 +37,14 @@ export function AbilityEntrance({
           (!screen.hasAttribute('data-layout') && innerWidth <= innerHeight));
       // Only horizontal heading regions bound the character banner. The host
       // status dashboard and landscape player decisions live beside the board.
-      const heading = screen
-        .querySelector(
-          portraitPlayer
-            ? '.pokemon-status, .ex-round-banner'
-            : '.ex-round-banner',
-        )
-        ?.getBoundingClientRect();
+      const heading = portraitPlayer
+        ? screen.querySelector('.pokemon-status')?.getBoundingClientRect()
+        : undefined;
       const toolbar = screen
-        .querySelector('.game-toolbar, .ex-toolbar')
+        .querySelector('.game-toolbar')
         ?.getBoundingClientRect();
       const actions = screen
-        .querySelector('.player-action-bar, .ex-confirm-bar')
+        .querySelector('.player-action-bar')
         ?.getBoundingClientRect();
       const top = Math.min(
         innerHeight,

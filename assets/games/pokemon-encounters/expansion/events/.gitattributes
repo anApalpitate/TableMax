@@ -1,2 +1,0 @@
-# Preserve accepted SVG source bytes and their recorded SHA-256 on checkout.
-*.svg -text whitespace=cr-at-eol

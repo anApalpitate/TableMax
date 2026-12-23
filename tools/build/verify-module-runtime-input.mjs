@@ -13,12 +13,13 @@ import { buildUnit } from './module-build.mjs';
 const name = process.argv[2];
 assert.equal(process.argv.length, 3);
 assert.match(name, /^[a-zA-Z0-9_-]+$/);
-const output = resolve(
-  'artifacts/maintenance/v1.0.2/pokemon-expansion-completion-20261006',
-  name,
-);
+const base = resolve('artifacts/maintenance/module-runtime-input');
+await mkdir(base, { recursive: true });
+const output = resolve(base, name);
 await mkdir(output, { recursive: false });
-const fixture = await mkdtemp(resolve('tmp/module-runtime-input-'));
+const fixture = await mkdtemp(
+  resolve(process.env.TABLEMAX_TEST_TMP ?? 'tmp', 'module-runtime-input-'),
+);
 const entry = join(fixture, 'entry.ts'),
   runtime = join(fixture, 'value.mjs');
 await writeFile(entry, "export {value} from './value.mjs';\n");

@@ -46,7 +46,6 @@ const chapterChecks = [];
 const failures = [];
 const keys = [
   'pokemon-encounters',
-  'expansion',
   'modern-art',
   'power-grid',
   'rummikub',

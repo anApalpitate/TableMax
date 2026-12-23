@@ -7,10 +7,6 @@ export type GameIntroductionContent = NonNullable<
   ModuleManifest['introduction']
 >;
 export type IntroductionIcon = GameIntroductionContent['steps'][number]['icon'];
-const expansionSourceIllustrations = import.meta.glob<string>(
-  '../../../../assets/games/*/expansion/introduction-*.svg',
-  { eager: true, query: '?url', import: 'default' },
-);
 
 /** Current source previews and immutable installed releases use the same metadata. */
 export function gameIntroductionIllustration(
@@ -34,8 +30,7 @@ export function gameIntroductionIllustration(
       : undefined;
   return import.meta.env.PROD
     ? `/games/${gameId}/resources/${resource}`
-    : (commonSourceIllustrations[`../../../../${path}`] ??
-        expansionSourceIllustrations[`../../../../${path}`]);
+    : commonSourceIllustrations[`../../../../${path}`];
 }
 
 export const gameIntroduction = (

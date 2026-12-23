@@ -59,12 +59,11 @@ import {PlatformGame} from ${path('apps/web/src/session/gameHostAdapter.tsx')};
 import {BoxScreen} from ${path('apps/web/src/screens/BoxScreen.tsx')};
 import {rulesByVariant as pokemonRules} from ${path('games/pokemon-encounters/rules/index.ts')};
 import {client as pokemon} from ${path('games/pokemon-encounters/web/index.tsx')};
-import {client as expansion} from ${path('games/pokemon-encounters/expansion/web/index.tsx')};
 ${['manila', 'modern-art', 'power-grid', 'rummikub', 'uno', 'avalon', 'ra'].map((id, i) => `import {rules as rules${i}} from ${path(`games/${id}/rules/index.ts`)};\nimport {client as client${i}} from ${path(`games/${id}/web/index.tsx`)};`).join('\n')}
 import ${path('apps/web/src/styles.css')};
 import ${path('apps/web/src/screens/box-screen.css')};
 import ${path('apps/web/src/scrollbars.css')};
-const catalog={pokemon:{rules:pokemonRules.original,client:pokemon},expansion:{rules:pokemonRules.expansion,client:expansion},${['manila', 'modern-art', 'power-grid', 'rummikub', 'uno', 'avalon', 'ra'].map((id, i) => `${JSON.stringify(id)}:{rules:rules${i},client:client${i}}`).join(',')}};
+const catalog={pokemon:{rules:pokemonRules.original,client:pokemon},${['manila', 'modern-art', 'power-grid', 'rummikub', 'uno', 'avalon', 'ra'].map((id, i) => `${JSON.stringify(id)}:{rules:rules${i},client:client${i}}`).join(',')}};
 const noop=()=>{};
 let saveConfirmation=0;
 const root=createRoot(document.getElementById('root'));
@@ -168,7 +167,6 @@ try {
     'manila',
     'modern-art',
     'pokemon',
-    'expansion',
     'uno',
     'rummikub',
     'avalon',
@@ -348,7 +346,7 @@ try {
               before[key],
               `${id} saved changes ${key}`,
             );
-          if (!['pokemon', 'expansion'].includes(id)) {
+          if (id !== 'pokemon') {
             assert(after.overlay, `${id} saved marker missing`);
             assert.equal(after.overlay.position, 'fixed');
             assert.equal(after.overlay.pointerEvents, 'none');
@@ -708,7 +706,7 @@ try {
           );
           await render('none');
           await render('saved');
-          if (id === 'pokemon' || id === 'expansion') {
+          if (id === 'pokemon') {
             assert.equal(await marker.count(), 0);
             return;
           }

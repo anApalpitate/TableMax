@@ -5,7 +5,7 @@
   "internal": false,
   "library": {
     "tags": ["卡牌", "家庭", "运气"],
-    "searchTerms": ["Pokemon", "皮卡丘", "原版", "九宫格", "扩展版"],
+    "searchTerms": ["Pokemon", "皮卡丘", "原版"],
     "displayName": "宝可梦奇遇"
   },
   "catalog": {
@@ -73,6 +73,7 @@
   },
   "guidance": true,
   "defaultVariantId": "original",
+  "retiredVariantIds": ["expansion"],
   "variants": [
     {
       "id": "original",
@@ -88,62 +89,6 @@
         "gameVersion": "1.0.0",
         "strategyVersion": "3"
       }
-    },
-    {
-      "id": "expansion",
-      "name": "扩展版",
-      "description": "3×3，34类144张，17项研究、天气与戏法空间，三胜。",
-      "introduction": {
-        "tagline": "九宫格成线，研究挑战，天气改变局势。",
-        "lead": "换牌、调位，让九宫格三张同值成线；共同研究和随机事件让每局局势不同。",
-        "steps": [
-          {
-            "icon": "cards",
-            "title": "选研究，再翻开一格",
-            "text": "从3项候选研究中暗投选1项，再发9张暗牌，每人公开1格。",
-            "illustration": "assets/games/pokemon-encounters/expansion/introduction-1-v1.svg"
-          },
-          {
-            "icon": "swap",
-            "title": "取牌、缓冲，也能调位",
-            "text": "从牌库、弃牌顶或本人缓冲区取牌；合法暂持牌可放缓冲，也可用整回合交换自己的两格。",
-            "illustration": "assets/games/pokemon-encounters/expansion/introduction-2-v1.svg"
-          },
-          {
-            "icon": "pair",
-            "title": "三张同值成线归零",
-            "text": "行、列或主对角线的3张有效值相同便归零；达成研究可减分或折半，未达成不罚分。",
-            "illustration": "assets/games/pokemon-encounters/expansion/introduction-3-v1.svg"
-          }
-        ],
-        "goal": "最低最终分的玩家各得1胜，先累计3胜赢得大局。"
-      },
-      "botIntroduction": {
-        "default": {
-          "lead": "按九宫格的当前牌面选择取牌、换牌或重排。",
-          "details": ["把同值成线和当前天气计入场地得分。"]
-        },
-        "doubao": {
-          "lead": "比较九宫格接下来成线和降分的机会。",
-          "details": ["最多用 8 组未知牌假设，推演到自己的下一次行动。"]
-        },
-        "juewu": {
-          "lead": "结合九宫格与全桌比分，权衡继续换牌和结束小局。",
-          "details": [
-            "最多用 32 组未知牌假设和两次本人后续行动，考虑对手取得第三胜的风险。"
-          ]
-        }
-      },
-      "compatibility": {
-        "sdk": 1,
-        "protocol": 8,
-        "requiredCapabilities": ["bot-play-styles"],
-        "webHost": 1,
-        "rulesVersion": "tablemax-cn-expansion-v1",
-        "stateVersion": 1,
-        "gameVersion": "1.0.0",
-        "strategyVersion": "1.1.1"
-      }
     }
   ],
   "budgets": {
@@ -153,6 +98,6 @@
     "phoneHeapBytes": 25165824,
     "privateIncrementBytes": 898629632,
     "workerOldGenerationMiB": 32,
-    "basis": "2026-10-05 one-time baseline: independent payload ×1.10; maxima of three real scenario runs ×1.25, rounded up to MiB. Evidence: artifacts/maintenance/v1.0.4/incremental-build-20261005/budgets/results.json. Sampled WebView2 heaps and owned process-tree private-byte increase from first box sample; full-match service heap measured separately. 2026-10-12 explicit user authorization: increase Pokemon module payload budget from 4 MiB to 8 MiB for the new expansion design. Memory budgets are unchanged; the complete EXE, internal payload ZIP, and extracted contents must each remain strictly below 120,000,000 bytes."
+    "basis": "2026-10-05 one-time baseline: independent payload ×1.10; maxima of three real scenario runs ×1.25, rounded up to MiB. Evidence: artifacts/maintenance/v1.0.4/incremental-build-20261005/budgets/results.json. Sampled WebView2 heaps and owned process-tree private-byte increase from first box sample; full-match service heap measured separately."
   }
 }

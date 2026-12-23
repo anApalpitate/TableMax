@@ -1,3 +1,4 @@
+import { bot as originalBot } from './index';
 import { expect, it, vi } from 'vitest';
 import type {
   GameRules,
@@ -6,17 +7,13 @@ import type {
 import { RandomSource } from '../../../packages/platform-core/src/random';
 import { catalogRlPilots } from '../../../tools/analysis/bots/rl-catalog-adapters';
 import { decisionContext } from '../../../tools/analysis/bots/rl-context';
-import { createFixedWorkExpansionBot } from '../expansion/bot/evaluation';
-import { bot as expansionBot } from '../expansion/bot';
-import { timedExpansionPolicy } from '../../../tools/analysis/bots/rl-expansion-clock';
 import { trackPokemonRounds } from '../../../tools/analysis/bots/rl-pokemon-round';
-import { createInitialState, pokemonExpansion } from '../expansion';
 
 const seats = ['a', 'b', 'c', 'd'];
 it('uses awarded victories and the strongest rival score in a settled round', () => {
   const memory = { marker: 'old observation' };
   const observer = vi.fn(() => memory);
-  const tracker = trackPokemonRounds({ ...expansionBot, observe: observer });
+  const tracker = trackPokemonRounds({ ...originalBot, observe: observer });
   const input = {
     seatId: 'a',
     difficulty: 'juewu' as const,
@@ -49,7 +46,7 @@ it('uses awarded victories and the strongest rival score in a settled round', ()
   tracker.strategy.observe(input);
   expect(tracker.take().get(3)).toEqual({ lead: 1, scoreMargin: 6 });
 });
-for (const id of ['pokemon-original', 'pokemon-expansion'] as const) {
+for (const id of ['pokemon-original'] as const) {
   it(`${id} treats unseen cards as unknown in both policy heads`, () => {
     const { encode } = catalogRlPilots[id];
     const rules: GameRules = catalogRlPilots[id].rules;
@@ -90,101 +87,5 @@ for (const id of ['pokemon-original', 'pokemon-expansion'] as const) {
     expect(
       [...before.observation, ...before.features.flat()].every(Number.isFinite),
     ).toBe(true);
-    if (id === 'pokemon-expansion')
-      expect(
-        new Set(before.features.map((features) => JSON.stringify(features)))
-          .size,
-      ).toBe(actions.length);
   });
 }
-
-function expansionDrawInput() {
-  const random = new RandomSource(81673);
-  const context = { seats, random };
-  let state = createInitialState(context, 'events-research-v3');
-  for (let i = 0; i < 16 && state.phase !== 'draw'; i++) {
-    const decision = pokemonExpansion.decisions(state)[0]!;
-    const action = pokemonExpansion.legalActions(state, decision.seatId)[0]!;
-    state = pokemonExpansion.apply(
-      state,
-      action,
-      decision.seatId,
-      context,
-    ).state;
-  }
-  expect(state.phase).toBe('draw');
-  const decision = pokemonExpansion.decisions(state)[0]!;
-  const actions = pokemonExpansion.legalActions(state, decision.seatId);
-  const view = pokemonExpansion.project(state, {
-    role: 'player',
-    seatId: decision.seatId,
-  });
-  return {
-    view,
-    actions,
-    decision,
-    memory: null,
-    difficulty: 'juewu' as const,
-    signal: new AbortController().signal,
-  };
-}
-
-it('uses bounded expansion decisions without consulting the wall clock', async () => {
-  const input = expansionDrawInput();
-  const bot = createFixedWorkExpansionBot('balanced');
-  const clock = vi.spyOn(performance, 'now').mockImplementation(() => {
-    throw Error('Unexpected clock read');
-  });
-  try {
-    const sample = async () => {
-      const random = new RandomSource(475);
-      const result = await bot.decide({
-        ...input,
-        random,
-      });
-      return { ...result, random: random.state };
-    };
-    const first = await sample();
-    expect(first).toEqual(await sample());
-    expect(input.actions).toContainEqual(first.action);
-  } finally {
-    clock.mockRestore();
-  }
-}, 15000);
-
-it('recomputes a deadline-truncated production decision and rejects changed replay inputs', async () => {
-  const input = expansionDrawInput();
-  let readings = 0;
-  const clock = vi
-    .spyOn(performance, 'now')
-    .mockImplementation(() => 800 * readings++);
-  const recording = timedExpansionPolicy({ mode: 'record' });
-  const sample = (bot: typeof expansionBot, seed = 475) =>
-    bot.decide({ ...input, random: new RandomSource(seed) });
-  try {
-    const expected = await sample(expansionBot);
-    readings = 0;
-    expect(await sample(recording.strategy)).toEqual(expected);
-    const { decisions } = recording.finish();
-    expect(decisions[0]!.ticks).toContainEqual(['root', 800]);
-    clock.mockImplementation(() => {
-      throw Error('Replay consulted the live clock');
-    });
-    const replay = timedExpansionPolicy({ mode: 'replay', decisions });
-    expect(await sample(replay.strategy)).toEqual(expected);
-    expect(replay.finish().reused).toBe(1);
-    const changed = timedExpansionPolicy({ mode: 'replay', decisions });
-    await expect(sample(changed.strategy, 476)).rejects.toThrow(
-      'input mismatch',
-    );
-    const shortened = structuredClone(decisions);
-    shortened[0]!.ticks.pop();
-    await expect(
-      sample(
-        timedExpansionPolicy({ mode: 'replay', decisions: shortened }).strategy,
-      ),
-    ).rejects.toThrow('budget check');
-  } finally {
-    clock.mockRestore();
-  }
-});

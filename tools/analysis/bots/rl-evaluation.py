@@ -111,8 +111,6 @@ def evaluate(
                 result = read(path)
                 if result["identity"] != identity:
                     raise ValueError("Checkpoint mismatch")
-                if getattr(args, "expansion_production", False):
-                    workers.check_block(result)
                 output.append(result)
                 continue
             base_key = (seed, challenge)
@@ -167,9 +165,7 @@ def evaluate(
                     if getattr(args, "grid_procurement", False)
                     else {"powering"} if supply_compare else {permitted_phase} if permitted_phase else set()
                 )
-                if getattr(args, "original_horizon", False) or getattr(
-                    args, "expansion_ranking", False
-                ):
+                if getattr(args, "original_horizon", False):
                     permitted_phases = {"draw", "place"}
                 if getattr(args, "rack_endgame", False):
                     permitted_phases = {"opening-layout"} if getattr(args,"rack_opening_layouts",False) else {"endgame-layout"}
@@ -219,11 +215,6 @@ def evaluate(
                         faction=rl["faction"],
                         role=rl["role"],
                         **({"changedFuelRounds": rl["changedFuelRounds"]} if getattr(args,"grid_opening_fuel",False) else {}),
-                        **(
-                            {"productionTiming": [v["clockReceipt"] for v in (base[j], bc, rl)]}
-                            if getattr(args, "expansion_production", False)
-                            else {}
-                        ),
                         trace=[v["trace"] for v in (base[j], bc, rl)],
                         **(
                             {"correctionPhases": rl["correctionPhases"]}
@@ -244,8 +235,6 @@ def evaluate(
             result = dict(
                 identity=identity, seed=seed, pool=pool, block=i, seats=records
             )
-            if getattr(args, "expansion_production", False):
-                workers.check_block(result)
             save(path, result)
             output.append(result)
         return output
@@ -443,10 +432,6 @@ def evaluate(
         )
     ):
         return finish("learning-gain-unconfirmed")
-    # The expansion bot uses an offline deterministic work profile. An improvement
-    # here cannot authorize strength acceptance against the production strategy.
-    if args.game == "pokemon-expansion" and not getattr(args, "expansion_production", False):
-        return finish("offline-fixed-work-confirmation")
     if best["gain"]["variance"] <= 0:
         return finish("insufficient-development-variance")
     first = max(16, 8 * math.ceil(2.2414**2 * best["gain"]["variance"] / 0.02**2 / 8))

@@ -1,6 +1,5 @@
 import type { BotStrategy } from '../../../packages/game-sdk/src/index';
 import type { PokemonView } from '../../../games/pokemon-encounters/rules/project';
-import type { View as ExpansionView } from '../../../games/pokemon-encounters/expansion/project';
 
 export function trackPokemonRounds(strategy: BotStrategy) {
   let rounds = new Map<number, { lead: number; scoreMargin: number }>();
@@ -11,7 +10,7 @@ export function trackPokemonRounds(strategy: BotStrategy) {
     strategy: {
       ...strategy,
       observe(input) {
-        const view = input.view as PokemonView | ExpansionView;
+        const view = input.view as PokemonView;
         if (
           view.roundResult &&
           (view.phase === 'round-result' || view.phase === 'match-result')

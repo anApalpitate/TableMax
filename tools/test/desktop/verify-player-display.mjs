@@ -34,6 +34,7 @@ const onlyAuditPhase = argument('audit-phase');
 const auditMin = process.argv.includes('--audit-min');
 const onlyVariant = argument('variant');
 const onlyGame = argument('game');
+if (onlyVariant) assert.equal(onlyVariant, 'original');
 assert.ok(
   !onlyGame ||
     ['pokemon-encounters', 'modern-art', 'power-grid'].includes(onlyGame),
@@ -805,15 +806,6 @@ async function layouts(page, name, token, full) {
   }
   assert.equal((await view(token)).revision, before.revision);
   await stableDraft(page, token, name);
-  if (before.gameView?.rulesProfile === 'events-research-v3') {
-    const phone = await phonePage(token);
-    for (const [orientation, size] of [
-      ['portrait', [390, 844]],
-      ['landscape', [844, 390]],
-    ])
-      await geometry(phone, `${name}-phone-${orientation}`, size, 'mobile');
-    assert.equal((await view(token)).revision, before.revision);
-  }
 }
 async function phonePage(token) {
   return (
@@ -832,7 +824,7 @@ async function phonePage(token) {
 /** Record actual rendered operation heights and unobstructed touch points. */
 async function operationGeometry(page, frame, name) {
   const buttons = frame.locator(
-    '.expansion-screen.player .ex-actions button:enabled:visible',
+    '.pokemon-screen.player .player-action-bar button:enabled:visible',
   );
   const records = [];
   for (const button of await buttons.all()) {
@@ -840,9 +832,7 @@ async function operationGeometry(page, frame, name) {
     const record = await button.evaluate((element) => {
       const rect = element.getBoundingClientRect();
       const style = getComputedStyle(element);
-      const card =
-        element.classList.contains('card-slot') ||
-        element.classList.contains('ex-source');
+      const card = element.classList.contains('card-slot');
       let naturalHeight = null;
       if (!card) {
         const probe = element.cloneNode(true);
@@ -922,220 +912,6 @@ async function operationGeometry(page, frame, name) {
       );
   }
   return records;
-}
-async function prepareExpansionAction(page, state, action) {
-  const ui = playerUi(page);
-  const type = action.type;
-  if (type === 'vote-research')
-    return ui.locator(
-      `[data-action="vote-research"][data-research="${action.taskId}"]`,
-    );
-  if (type === 'draw')
-    return ui.locator(
-      `[data-action="draw"][data-source="${action.source}"]${action.source === 'discard' ? `[data-discard-index="${action.discardIndex}"]` : ''}`,
-    );
-  if (type === 'mewtwo-exchange')
-    return ui.locator(
-      `[data-action="mewtwo-exchange"][data-slot-index="${action.slot}"]`,
-    );
-  if (
-    type === 'reposition' &&
-    !(await ui.locator('.ex-reposition-source').getAttribute('class')).includes(
-      'selected',
-    )
-  )
-    await ui.locator('.ex-reposition-source').click();
-  if (action.seat)
-    await ui.locator(`[data-target-seat="${action.seat}"]`).click();
-  const slotIndexes =
-    'a' in action
-      ? [action.a, action.b]
-      : 'slot' in action
-        ? [action.slot]
-        : [];
-  if (slotIndexes.length) {
-    const board = ui.locator('.ex-target-board .pokemon-board');
-    const selectedSlots = await board
-      .locator('button[aria-pressed="true"]')
-      .evaluateAll((buttons) =>
-        buttons.map((button) => button.getAttribute('data-slot')),
-      );
-    for (const slot of selectedSlots)
-      await board.locator(`button[data-slot="${slot}"]`).click();
-    for (const index of slotIndexes) {
-      const slotId =
-        state.gameView.boards[action.seat ?? state.self.seatId][index].slotId;
-      await board.locator(`button[data-slot="${slotId}"]`).click();
-    }
-    if (type === 'ninja-target')
-      await ui
-        .locator('.ex-branch button')
-        .nth(action.swap ? 1 : 0)
-        .click();
-  }
-  const button = ui
-    .locator(
-      `[data-action="${type}"]${action.direction ? `[data-direction="${action.direction}"]` : ''}`,
-    )
-    .filter({ visible: true });
-  return (await button.count()) === 1 ? button : null;
-}
-async function clickExpansionAction(page, state, action, label) {
-  const type = action.type;
-  const button = await prepareExpansionAction(page, state, action);
-  if (!button) return false;
-  await operationGeometry(page, await playerFrame(page), label);
-  const before = state.revision;
-  await button.click();
-  const deadline = Date.now() + 10000;
-  let after;
-  do {
-    after = await view(page.__displayToken);
-    if (after.revision > before) break;
-    await page.waitForTimeout(50);
-  } while (Date.now() < deadline);
-  assert.ok(
-    after.revision > before,
-    `${label}: a real click must save the authorized action`,
-  );
-  await rendered(page, after);
-  const saved = after.gameView.events.findLast((event) => event.action);
-  const verb =
-    type === 'ninja-target'
-      ? action.swap
-        ? 'ninja-swap'
-        : 'ninja-cover'
-      : type;
-  assert.equal(
-    saved?.action?.verb,
-    verb,
-    `${label}: clicked action did not match its saved public record`,
-  );
-  if (type === 'mewtwo-target') {
-    assert.ok(
-      'slot' in action && !('a' in action),
-      'v3 Mewtwo target must have a single slot',
-    );
-    assert.equal(
-      after.gameView.peek?.cards.length,
-      1,
-      'v3 Mewtwo must reveal exactly one authorized card',
-    );
-  }
-  (report.actionsClicked ??= []).push({
-    label,
-    type,
-    mobile: page.__displayMobile === true,
-    viewport: page.viewportSize(),
-    revision: after.revision,
-  });
-  await save();
-  return true;
-}
-async function expansionDraftMatrix(page, state, action, name) {
-  const phone = await phonePage(page.__displayToken);
-  await rendered(phone, state);
-  const records = [];
-  for (const [client, display, width, height] of [
-    [page, 'portrait', 1280, 720],
-    [page, 'wide', 1280, 720],
-    [phone, 'mobile', 390, 844],
-    [phone, 'mobile', 844, 390],
-  ]) {
-    await client.setViewportSize({ width, height });
-    if (client === page) await mode(client, display);
-    const button = await prepareExpansionAction(client, state, action);
-    if (!button) return;
-    await button.scrollIntoViewIfNeeded();
-    await operationGeometry(
-      client,
-      await playerFrame(client),
-      `${name}-${display}-${width}-draft`,
-    );
-    assert.equal(
-      (await view(page.__displayToken)).revision,
-      state.revision,
-      `${name}: selecting a target must stay local until confirmation`,
-    );
-    if (action.type === 'mewtwo-target') {
-      assert.equal(
-        await playerUi(client)
-          .locator('.ex-target-board button[aria-pressed="true"]')
-          .count(),
-        1,
-      );
-      assert.match(await button.innerText(), /查看这一张牌/);
-    }
-    records.push({
-      display,
-      width,
-      height,
-      mobile: client.__displayMobile === true,
-    });
-    await capture(client, `${name}-${display}-${width}-draft`);
-  }
-  (report.actionDrafts ??= []).push({
-    name,
-    type: action.type,
-    matrix: records,
-  });
-  await save();
-}
-async function expansionWeatherGeometry(page, state, name) {
-  if (state.gameView.rulesProfile !== 'events-research-v3') return;
-  const ui = playerUi(page);
-  const expected = Object.values(state.gameView.boards)
-    .flat()
-    .filter((slot) => slot.card?.scoreEffect);
-  const faces = [];
-  for (const slot of expected) {
-    const stack = ui
-      .locator(`[data-slot="${slot.slotId}"] .ex-value-stack`)
-      .filter({ visible: true })
-      .first();
-    if (!(await stack.count())) continue;
-    const renderedValue = await stack.getAttribute('data-effective-value');
-    assert.equal(Number(renderedValue), slot.card.effectiveValue);
-    assert.equal(
-      await stack.getAttribute('data-score-effect'),
-      slot.card.scoreEffect.kind,
-    );
-    const card = stack
-      .locator(
-        'xpath=ancestor::*[contains(concat(" ",normalize-space(@class)," ")," ex-card ")]',
-      )
-      .first();
-    const background = await card
-      .locator('.card-value')
-      .evaluate((element) => getComputedStyle(element).backgroundColor);
-    if (slot.card.scoreEffect.kind === 'rain')
-      assert.equal(
-        background,
-        'rgb(215, 237, 249)',
-        'Rain score badge must use the pale blue effect background',
-      );
-    if (slot.card.scoreEffect.inherited)
-      assert.match(await stack.getAttribute('aria-label'), /复制继承/);
-    faces.push({
-      slot: slot.slotId,
-      effectiveValue: slot.card.effectiveValue,
-      source: await stack.getAttribute('aria-label'),
-      background,
-      inherited: slot.card.scoreEffect.inherited === true,
-    });
-  }
-  assert.equal(
-    await ui.locator('.ex-public-buffers').count(),
-    0,
-    'Public supply must not list player buffers',
-  );
-  (report.weatherGeometry ??= []).push({
-    name,
-    kind: state.gameView.currentEvent?.kind ?? null,
-    faces,
-    authorizedWeatherFaces: expected.length,
-    renderedWeatherFaces: faces.length,
-  });
 }
 async function pageControls(page, name, token) {
   await mode(page, 'wide');
@@ -1393,26 +1169,6 @@ async function auditDialogs(page, ui, frame, name, state, kinds = null) {
           frame,
           `${name}-${kind}-section-${index}`,
         );
-      }
-      if (name.endsWith('player-320-mobile')) {
-        const tasks = dialog.locator('.ex-research-card');
-        for (let index = 0; index < (await tasks.count()); index++) {
-          const task = tasks.nth(index);
-          const id = await task.getAttribute('data-research');
-          for (const selector of [
-            '.ex-research-title',
-            '.ex-research-condition',
-            '.ex-research-diagram',
-          ]) {
-            await task.locator(selector).scrollIntoViewIfNeeded();
-            await auditSnapshot(
-              page,
-              ui,
-              frame,
-              `${name}-${kind}-${id}-${selector.slice(1)}`,
-            );
-          }
-        }
       }
     }
     await dialog.evaluate((element) => {
@@ -1684,11 +1440,7 @@ try {
     (game) => !onlyGame || game.id === onlyGame,
   ))
     for (const variant of game.id === 'pokemon-encounters'
-      ? onlyVariant
-        ? [onlyVariant]
-        : scrollOnly
-          ? ['original']
-          : ['original', 'expansion']
+      ? ['original']
       : [null])
       for (const count of visualAudit &&
       onlyGame === 'pokemon-encounters' &&
@@ -1753,7 +1505,7 @@ try {
           await auditPublic.goto(origin + '/public/game');
         }
         await playerUi(page)
-          .locator('.pokemon-screen, .expansion-screen, .ma-screen, .pg-screen')
+          .locator('.pokemon-screen, .ma-screen, .pg-screen')
           .first()
           .waitFor();
         const module = createRequire(import.meta.url)(
@@ -1763,10 +1515,7 @@ try {
         );
         const bot = module.botsByVariant?.[variant] ?? module.bot;
         const memories = new Map(),
-          seen = new Set(),
-          bufferActions = new Set(),
-          clickedTypes = new Set(),
-          eventKinds = new Set();
+          seen = new Set();
         const wanted =
           game.id === 'power-grid'
             ? ['regions', 'auction', 'resources', 'building', 'powering']
@@ -1780,15 +1529,7 @@ try {
                   'auction-fixed',
                   'round-result',
                 ]
-              : variant === 'expansion'
-                ? [
-                    'research-vote',
-                    'initial-flip',
-                    'draw',
-                    'place',
-                    'round-result',
-                  ]
-                : ['initial-flip', 'draw', 'place', 'round-result'];
+              : ['initial-flip', 'draw', 'place', 'round-result'];
         for (let step = 0; step < (quick ? 35 : 1800); step++) {
           const views = await Promise.all(humans.map((h) => view(h.token)));
           const actor = views.findIndex((state) => state.actions.length),
@@ -1799,31 +1540,15 @@ try {
             phase === 'auction' && state.gameView.auction
               ? `auction-${state.gameView.auction.kind ?? 'plants'}`
               : phase;
-          if (variant === 'expansion') {
-            assert.equal(
-              state.gameView.rulesProfile,
-              'events-research-v3',
-              'Current expansion new game must use v3; restored legacy fixtures have separate validation',
-            );
-            const kind = state.gameView.currentEvent?.kind;
-            if (kind && !eventKinds.has(kind)) {
-              eventKinds.add(kind);
-              label += `-event-${kind}`;
-            }
-          }
           const current =
             pages.find((p) => p.__displayToken === humans[index].token) ??
             (await open(humans[index].token));
           current.__displayToken = humans[index].token;
           await rendered(current, state);
           await playerUi(current)
-            .locator(
-              '.pokemon-screen, .expansion-screen, .ma-screen, .pg-screen',
-            )
+            .locator('.pokemon-screen, .ma-screen, .pg-screen')
             .first()
             .waitFor();
-          if (variant === 'expansion')
-            await expansionWeatherGeometry(current, state, `${name}-${label}`);
           if (!seen.has(label)) {
             seen.add(label);
             if (visualAudit && (!onlyAuditPhase || label === onlyAuditPhase))
@@ -1848,7 +1573,7 @@ try {
           if (scrollOnly) break;
           if (visualAudit && onlyAuditPhase && seen.has(onlyAuditPhase)) break;
           if (
-            (quick && seen.size >= (variant === 'expansion' ? 4 : 3)) ||
+            (quick && seen.size >= 3) ||
             (!quick &&
               (wanted.every(
                 (p) =>
@@ -1899,144 +1624,19 @@ try {
             });
             if (missing) chosen.action = missing;
           }
-          if (variant === 'expansion') {
-            if (
-              ![
-                'research-vote',
-                'initial-flip',
-                'draw',
-                'place',
-                'round-result',
-              ].includes(phase)
-            ) {
-              const ability = state.actions.find(
-                (action) => action.type !== 'decline-ability',
-              );
-              if (ability) chosen.action = ability;
-            }
-            const buffer = state.actions.find(
-              (action) =>
-                ['store-buffer', 'draw-buffer'].includes(action.type) &&
-                !bufferActions.has(action.type),
-            );
-            if (buffer) {
-              chosen.action = buffer;
-              bufferActions.add(buffer.type);
-              await stableDraft(
-                current,
-                human.token,
-                `${name}-${buffer.type}-draft`,
-              );
-              await capture(current, `${name}-${buffer.type}-draft`);
-            }
-          }
           // Safely dispose any UI-only draft before advancing with an authorized action.
           memories.set(human.token, chosen.memory);
-          let clicked = false;
-          if (variant === 'expansion') {
-            if (!clickedTypes.has(chosen.action.type))
-              await expansionDraftMatrix(
-                current,
-                state,
-                chosen.action,
-                `${name}-${phase}-${chosen.action.type}`,
-              );
-            const phone = await phonePage(human.token);
-            const [clickPage, display, width, height] = [
-              [current, 'portrait', 1280, 720],
-              [current, 'wide', 1280, 720],
-              [phone, 'mobile', 390, 844],
-              [phone, 'mobile', 844, 390],
-            ][step % 4];
-            await clickPage.setViewportSize({ width, height });
-            if (clickPage === current) await mode(clickPage, display);
-            await rendered(clickPage, state);
-            clicked = await clickExpansionAction(
-              clickPage,
-              state,
-              chosen.action,
-              `${name}-${phase}-${display}-${width}`,
-            );
-            if (clicked) clickedTypes.add(chosen.action.type);
-          }
-          if (!clicked)
-            await command(
-              {
-                type: 'game',
-                decisionId: state.decisionId,
-                action: chosen.action,
-              },
-              human.token,
-              human.client,
-            );
+          await command(
+            {
+              type: 'game',
+              decisionId: state.decisionId,
+              action: chosen.action,
+            },
+            human.token,
+            human.client,
+          );
         }
         await checked(`${name}: authorized phases ${[...seen].join(', ')}`);
-        if (variant === 'expansion')
-          await checked(
-            `${name}: authorized buffer operations ${[...bufferActions].join(', ') || 'not offered before this scenario ended'}`,
-          );
-        if (variant === 'expansion') {
-          const requiredPhases = [
-            'research-vote',
-            'initial-flip',
-            'draw',
-            'place',
-            'charizard-choice',
-            'charizard-view',
-            'snorlax-choice',
-            'mewtwo-target',
-            'mewtwo-choice',
-            'lucario-choice',
-            'lucario-draw',
-            'greninja-choice',
-            'row-choice',
-            'round-result',
-          ];
-          const requiredActions = [
-            'vote-research',
-            'initial-flip',
-            'draw',
-            'replace',
-            'store-buffer',
-            'draw-buffer',
-            'peek',
-            'swap',
-            'mewtwo-target',
-            'mewtwo-exchange',
-            'extra-draw',
-            'ninja-target',
-            'row-target',
-          ];
-          const requiredEvents = [
-            'mega',
-            'rain',
-            'sandstorm',
-            'sun',
-            'snow',
-            'trick-room',
-          ];
-          (report.v3Coverage ??= []).push({
-            name,
-            observedPhases: [...seen],
-            clickedActions: [...clickedTypes],
-            observedEvents: [...eventKinds],
-            uncoveredPhases: requiredPhases.filter(
-              (phase) =>
-                ![...seen].some(
-                  (label) =>
-                    label === phase || label.startsWith(phase + '-event-'),
-                ),
-            ),
-            unclickedActions: requiredActions.filter(
-              (action) => !clickedTypes.has(action),
-            ),
-            uncoveredEvents: requiredEvents.filter(
-              (kind) => !eventKinds.has(kind),
-            ),
-            scope:
-              'Only observed authorized scenarios count. Natural random draws do not establish coverage of missing scenarios; deterministic rule/fixture validation remains separate.',
-          });
-        }
         for (const page of pages.splice(0)) await page.context().close();
         for (const human of humans) human.client.disconnect();
       }

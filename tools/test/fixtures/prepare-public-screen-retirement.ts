@@ -235,8 +235,7 @@ export async function preparePublicScreenRetirement(
     };
     const reached = () => {
       const object = stateObject(state);
-      if (entry.key === 'pokemon-encounters' || entry.key === 'expansion')
-        return object.phase === 'draw';
+      if (entry.key === 'pokemon-encounters') return object.phase === 'draw';
       if (entry.key === 'power-grid') return object.phase === 'building';
       if (entry.key === 'manila') return object.phase === 'place';
       if (entry.key === 'avalon') {

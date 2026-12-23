@@ -1,5 +1,0 @@
-/* Ordered geometry entry. Each area has one owner; theme/arena must not add responsive layout. */
-@import './layout-table.css';
-@import './layout-decision-flow.css';
-@import './layout-viewports.css';
-@import './layout-workbench.css';

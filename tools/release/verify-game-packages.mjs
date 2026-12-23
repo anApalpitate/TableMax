@@ -72,24 +72,8 @@ export async function verifyGamePackages({
       release.gameId === 'pokemon-encounters' &&
       release.variantId === 'original',
   );
-  const expansion = catalog.releases.find(
-    (release) =>
-      release.gameId === 'pokemon-encounters' &&
-      release.variantId === 'expansion',
-  );
-  if (original && expansion) {
-    assert.equal(original.code, expansion.code);
-    assert.ok(
-      !Object.keys(original.resourceMap).some((id) =>
-        id.includes('/expansion/'),
-      ),
-    );
-    assert.ok(
-      Object.keys(expansion.resourceMap).some((id) =>
-        id.includes('/expansion/'),
-      ),
-    );
-  }
+  if (catalog.releases.some((r) => r.gameId === 'pokemon-encounters'))
+    assert.ok(original);
   const source =
     "const images=import.meta.glob('../../../assets/games/modern-art/rules/illustrations-v2/*.webp',{eager:true,query:'?url',import:'default'});";
   const file = resolve('games/modern-art/ui/RulesGuide.tsx');

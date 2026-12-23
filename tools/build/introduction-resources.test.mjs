@@ -15,11 +15,20 @@ const manifest = async () =>
 
 test('variant diagrams survive detail projection and join frozen resource inputs', async () => {
   const module = await manifest();
+  module.variants[0].introduction = {
+    ...module.introduction,
+    steps: ['mandatory', 'optional'].map((kind) => ({
+      title: kind,
+      description: kind,
+      illustration:
+        'assets/games/pokemon-encounters/icons/ability-' + kind + '.svg',
+    })),
+  };
   const paths = await introductionResourceInputs(module);
-  assert.equal(paths.length, 3);
+  assert.equal(paths.length, 2);
   assert(
     paths.every((path) =>
-      path.startsWith('assets/games/pokemon-encounters/expansion/'),
+      path.startsWith('assets/games/pokemon-encounters/icons/'),
     ),
   );
   const frozen = JSON.parse(JSON.stringify(projectGameDetails(module)));
@@ -32,7 +41,7 @@ test('variant diagrams survive detail projection and join frozen resource inputs
   assert.equal('introduction' in projectGameCatalog(module), false);
   frozen.variants[0].introduction.steps[0].illustration = 'changed';
   assert.notEqual(
-    module.variants[1].introduction.steps[0].illustration,
+    module.variants[0].introduction.steps[0].illustration,
     'changed',
   );
 });
@@ -51,7 +60,7 @@ test('resource collector rejects remote, cross-game, escape and non-image paths'
     'https://example.com/introduction.svg',
     'assets/games/uno/introduction-1-v1.svg',
     'assets/games/pokemon-encounters/../uno/introduction-1-v1.svg',
-    'assets/games/pokemon-encounters/expansion/../../introduction-1-v1.svg',
+    'assets/games/pokemon-encounters/icons/../../introduction-1-v1.svg',
     'assets/games/pokemon-encounters/voice.wav',
     'assets/games/pokemon-encounters/voice.mp3',
     'assets/games/pokemon-encounters/rules.pdf',

@@ -1,7 +1,6 @@
 import { WinTrack } from '../ui/WinTrack';
 /* eslint-disable react-refresh/only-export-components -- Lazy adapters expose one platform client object. */
 import { useState } from 'react';
-import { client as expansionClient } from '../expansion/web';
 import type { JsonValue } from '@tablemax/game-sdk';
 import type { PokemonView } from '../rules/project';
 import { SeatResult, PublicLog } from '../ui/public';
@@ -380,5 +379,4 @@ export const client: GameClient = {
 };
 export const clientsByVariant = {
   original: client,
-  expansion: expansionClient,
 };

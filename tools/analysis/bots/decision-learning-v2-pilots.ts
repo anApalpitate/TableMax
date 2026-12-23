@@ -13,8 +13,6 @@ import type {
 import { evaluateJuewu } from '../../../games/manila/bot/juewu';
 import type { Action as OriginalAction } from '../../../games/pokemon-encounters/rules';
 import type { PokemonView } from '../../../games/pokemon-encounters/rules/project';
-import type { Action as ExpansionAction } from '../../../games/pokemon-encounters/expansion/state';
-import type { View as ExpansionView } from '../../../games/pokemon-encounters/expansion/project';
 import type {
   Action as GridAction,
   PowerGridView,
@@ -161,55 +159,6 @@ export const decisionLearningV2Pilots = {
         : 0,
     undefined,
     (view) => (view.deckCount > 24 ? 'early' : 'late'),
-  ),
-  'pokemon-expansion': pilot<ExpansionView, ExpansionAction>(
-    decisionLearningPilots['pokemon-expansion'],
-    (view, action, seat, previous) => {
-      if (!previous || action.type !== 'draw') return null;
-      const card =
-        action.source === 'discard'
-          ? view.discardOptions[action.discardIndex]
-          : undefined;
-      if (action.source === 'discard' && !card) return null;
-      const take = Number(Boolean(card));
-      const matches = card
-        ? view.boards[seat]!.filter(
-            ({ card: member }) => member && member.value === card.value,
-          ).length
-        : 0;
-      return [
-        ...previous,
-        (take * lead(view.winsBySeat, seat)) / 3,
-        (take * view.activeResearch.length) / 2,
-        Number(Boolean(card?.ability) && !card?.abilityUsed),
-        Number(Boolean(card?.copy)),
-        (card?.scoreEffect?.delta ?? 0) / 10,
-        matches / 9,
-        Number(action.source === 'discard' && action.discardIndex === 1),
-      ];
-    },
-    (view, action) =>
-      action.type === 'draw' && action.source === 'discard'
-        ? 2 - (view.discardOptions[action.discardIndex]?.value ?? 6)
-        : 0,
-    (view, baseline, actions) =>
-      actions.filter((action) => {
-        if (action.type !== 'draw' || baseline.type !== 'draw') return false;
-        const pairs = [action, baseline].flatMap((draw) =>
-          draw.source === 'discard'
-            ? [view.discardOptions[draw.discardIndex]]
-            : [],
-        );
-        return (
-          pairs.some(
-            (card) =>
-              card &&
-              (card.ability ||
-                card.copy ||
-                (card.value !== null && card.value <= 2)),
-          ) || view.activeResearch.length > 1
-        );
-      }),
   ),
   'power-grid': pilot<PowerGridView, GridAction>(
     decisionLearningPilots['power-grid'],
