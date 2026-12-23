@@ -6,7 +6,7 @@ import {
   mkdirSync,
   readFileSync,
   symlinkSync,
-  readlinkSync,
+  rmdirSync,
   unlinkSync,
   existsSync,
 } from 'node:fs';
@@ -19,7 +19,7 @@ import {
   auditEfficiencyDocs,
 } from './audit-efficiency-docs.mjs';
 import { sourceSha256 } from './markdown-source.mjs';
-import { auditTaskDelivery } from './task-delivery.mjs';
+import { auditTaskDelivery, fixtureTarget } from './task-delivery.mjs';
 
 const taskTemporary = resolve(
   process.env.TABLEMAX_TASK_TMP ?? `tmp/documentation-audit-${process.pid}`,
@@ -468,9 +468,13 @@ test('task delivery: a retained test junction binds a separate empty local targe
     link,
     process.platform === 'win32' ? 'junction' : 'dir',
   );
-  const raw = readlinkSync(link);
+  const raw = fixtureTarget(link);
+  assert.equal(resolve(raw), resolve(root, target));
   t.after(() => {
-    if (readlinkSync(link) === raw) unlinkSync(link);
+    if (fixtureTarget(link) === raw) {
+      if (process.platform === 'win32') rmdirSync(link);
+      else unlinkSync(link);
+    }
   });
   function check(records) {
     plan.protectedLinks = records;
@@ -494,7 +498,7 @@ test('task delivery: a retained test junction binds a separate empty local targe
   assert.equal(check([{ path: path + '-other', target }]), true);
   write(target + '/do-not-delete.txt', 'test');
   assert.equal(check([{ path, target }]), true);
-  assert.equal(readlinkSync(link), raw);
+  assert.equal(fixtureTarget(link), raw);
 });
 
 test('task delivery: nonvisual work has an explicit no-temporary-files reason', () => {
@@ -546,6 +550,40 @@ test('task delivery: remote media and path escapes fail', () => {
     input.write(input.base + '/index.html', '<img src="' + value + '">');
     assert.equal(auditTaskDelivery(input.root, input.delivery).failed, true);
   }
+});
+
+test('task delivery: account for WebView2 identity paths without including their bytes in cleanup', (t) => {
+  const { root, base, delivery, write } = deliveryFixture();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const cleanup = delivery.temporary.cleanup;
+  const plan = JSON.parse(readFileSync(join(root, cleanup.manifest)));
+  const name = base + '/webview/Default/Login Data-journal';
+  write(name, 'synthetic');
+  const check = (paths) => {
+    plan.protectedIdentityFiles = paths;
+    const text = JSON.stringify(plan);
+    write(cleanup.manifest, text);
+    cleanup.manifestSha256 = sourceSha256(Buffer.from(text));
+    return auditTaskDelivery(root, delivery);
+  };
+  assert.equal(check([]).failed, true);
+  assert.equal(check([name]).failed, false);
+  write(name, 'content intentionally not hashed');
+  assert.equal(check([name]).failed, false);
+  for (const invalid of [
+    name,
+    base + '/file.txt',
+    base + '/../Local State',
+    base + '/Cookies',
+    'tmp/other/.env',
+  ])
+    assert.equal(check([name, invalid]).failed, true);
+  plan.entries[0].files.push({ path: name, bytes: 0, sha256: 'invalid' });
+  assert.ok(
+    check([name]).failures.some((item) =>
+      item.reason.includes('Identity files cannot be selected'),
+    ),
+  );
 });
 
 test('task delivery: new members and changed controls invalidate cleanup', () => {

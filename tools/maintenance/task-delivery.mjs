@@ -1,8 +1,49 @@
-import { lstatSync, readdirSync, readFileSync, readlinkSync } from 'node:fs';
+import {
+  lstatSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  realpathSync,
+} from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
+// Match the reviewed-file guard before reading any temporary file bytes.
+const identityPath =
+  /(?:^|\/)(?:credentials|private-keys|secrets\.json|credentials\.json|local state|(?:cookies|login data|\.env)[^/]*)(?:\/|$)|\.(?:key|pem|pfx|p12)$/i;
+
+// On Windows a Global device junction can look like a plain directory to
+// Node 22. Check identity before enumerating a directory or reading a file.
+const redirected = (path) =>
+  process.platform === 'win32' &&
+  relative(path, realpathSync.native(path)) !== '';
+
+export function fixtureTarget(path) {
+  if (lstatSync(path).isSymbolicLink()) return readlinkSync(path);
+  if (!redirected(path)) throw new Error('Expected a junction');
+  // Check the direct target as well: a chain ending at the expected path
+  // is not the declared single local junction.
+  const target = execFileSync(
+    'pwsh.exe',
+    [
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
+      '$j=Get-Item -LiteralPath $env:TABLEMAX_FIXTURE_LINK -Force -ErrorAction Stop; if ($j.LinkType -ne "Junction") {exit 1}; [Console]::Write($j.LinkTarget)',
+    ],
+    {
+      env: { ...process.env, TABLEMAX_FIXTURE_LINK: path },
+      windowsHide: true,
+      encoding: 'utf8',
+      timeout: 10000,
+    },
+  );
+  if (!/^Global\\[A-Za-z]:\\/i.test(target))
+    throw new Error('Unexpected junction target');
+  return target.slice(7);
+}
 const inside = (root, path) => {
   const local = relative(root, path);
   return !isAbsolute(local) && local !== '..' && !local.startsWith('..' + sep);
@@ -29,7 +70,8 @@ export function auditTaskDelivery(root, delivery) {
       if (lstatSync(cursor).isSymbolicLink())
         throw new Error('Linked path is not accepted: ' + path);
     }
-    if (!lstatSync(absolute).isFile()) throw new Error('Not a file: ' + path);
+    if (redirected(absolute) || !lstatSync(absolute).isFile())
+      throw new Error('Not a regular file: ' + path);
     checked.add(path);
     return readFileSync(absolute);
   }
@@ -121,12 +163,27 @@ export function auditTaskDelivery(root, delivery) {
           'Cleanup controls do not name the existing cleanup path',
         );
       const expected = new Set();
+      const identities = new Set();
+      for (const path of plan.protectedIdentityFiles ?? []) {
+        if (
+          typeof path !== 'string' ||
+          !path.startsWith(temporaryRoot + '/') ||
+          !identityPath.test(path) ||
+          identities.has(path) ||
+          /[\\:*?]/.test(path) ||
+          path.split('/').some((part) => ['', '.', '..', '.git'].includes(part))
+        )
+          throw new Error('Invalid protected identity path');
+        identities.add(path);
+      }
       for (const item of plan.entries[0].files) {
         if (
           !item.path?.startsWith(temporaryRoot + '/') ||
           expected.has(item.path)
         )
           throw new Error('Duplicate or foreign temporary member');
+        if (identityPath.test(item.path))
+          throw new Error('Identity files cannot be selected for cleanup');
         expected.add(item.path);
         const bytes = file(item.path);
         if (bytes.length !== item.bytes || sha256(bytes) !== item.sha256)
@@ -167,7 +224,7 @@ export function auditTaskDelivery(root, delivery) {
         protectedTargets.add(target);
       }
       function inventory(directory) {
-        if (lstatSync(directory).isSymbolicLink())
+        if (lstatSync(directory).isSymbolicLink() || redirected(directory))
           throw new Error('Linked temporary directory is protected');
         for (const name of readdirSync(directory)) {
           if (name === '.git')
@@ -175,11 +232,14 @@ export function auditTaskDelivery(root, delivery) {
           const absolute = resolve(directory, name);
           const stat = lstatSync(absolute);
           const key = relative(root, absolute).split(sep).join('/');
-          if (stat.isSymbolicLink()) {
+          if (
+            stat.isSymbolicLink() ||
+            (stat.isDirectory() && redirected(absolute))
+          ) {
             const target = retained.get(key);
             if (
               !target ||
-              resolve(dirname(absolute), readlinkSync(absolute)) !== target
+              resolve(dirname(absolute), fixtureTarget(absolute)) !== target
             )
               throw new Error('Linked temporary member');
             retained.delete(key);
@@ -191,12 +251,18 @@ export function auditTaskDelivery(root, delivery) {
             protectedTargets.delete(key);
           }
           if (stat.isDirectory()) inventory(absolute);
+          else if (stat.isFile() && identities.delete(key)) continue;
           else if (!expected.delete(key))
             throw new Error('Unlisted temporary member');
         }
       }
       inventory(taskDirectory);
-      if (expected.size || retained.size || protectedTargets.size)
+      if (
+        expected.size ||
+        retained.size ||
+        protectedTargets.size ||
+        identities.size
+      )
         throw new Error('Temporary inventory is incomplete');
     });
   } else fail('Declare the task temporary root or a no-files reason');

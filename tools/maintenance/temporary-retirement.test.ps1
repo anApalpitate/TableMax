@@ -1,6 +1,19 @@
 $ErrorActionPreference = 'Stop'
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..')).TrimEnd('\')
-$workspace = Join-Path $root ('tmp/tmp-retirement-test-' + [Guid]::NewGuid().ToString('N'))
+$parent = 'tmp'
+if ($env:TABLEMAX_TASK_TMP) {
+  if ($env:TABLEMAX_TASK_TMP -cnotmatch '^tmp/[a-z0-9][a-z0-9-]{0,95}$') { throw 'Expected tmp/<task-id>.' }
+  $parent = $env:TABLEMAX_TASK_TMP
+}
+$testRoot = [IO.Path]::GetFullPath((Join-Path $root $parent))
+if ($parent -eq 'tmp' -and -not (Test-Path -LiteralPath $testRoot)) {
+  [void][IO.Directory]::CreateDirectory($testRoot)
+}
+foreach ($path in @((Join-Path $root 'tmp'), $testRoot)) {
+  $dir = Get-Item -LiteralPath $path -Force
+  if (-not $dir.PSIsContainer -or ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Unsafe test root.' }
+}
+$workspace = Join-Path $testRoot ('tmp-retirement-test-' + [Guid]::NewGuid().ToString('N'))
 $maintenance = Join-Path $workspace 'artifacts/maintenance'
 $temporary = Join-Path $workspace 'tmp'
 $releases = Join-Path $workspace 'artifacts/releases'
@@ -51,6 +64,16 @@ try {
   Save-Plan
   $verified=Read-TmpRetirementProof
   Check ($verified.archiveSha256 -eq $archiveHash -and $verified.files.Count -eq 2)
+  foreach ($name in @('Local State','login DATA-journal','Cookies','.env.local','keys/test.pem')) {
+    $privateFixture=Write-Fixture ('selected/' + $name)
+    $plan.entries[0].files=@($privateFixture)
+    Save-Plan
+    $refused=$false
+    try { Invoke-TemporaryRetirement } catch { $refused=$_.Exception.Message -like '*Protected identity*' }
+    Check ($refused -and (Test-Path -LiteralPath (Join-Path $workspace $privateFixture.path)))
+  }
+  $plan.entries[0].files=@($selected)
+  Save-Plan
   foreach ($mutation in @('hash','result','outside','old-version')) {
     if($mutation -eq 'hash'){$plan.archiveSha256='0'*64}
     if($mutation -eq 'result'){[IO.File]::WriteAllText($proofPath,'{"result":"failed","portable":true}')}
@@ -124,5 +147,5 @@ finally {
   if (Test-Path -LiteralPath $link) { [IO.Directory]::Delete($link) }
   $siblingLink=Join-Path $temporary 'siblings/link'
   if (Test-Path -LiteralPath $siblingLink) { [IO.Directory]::Delete($siblingLink) }
-  if ($workspace.StartsWith($root+'\tmp\tmp-retirement-test-') -and (Test-Path -LiteralPath $workspace)) { Remove-Item -LiteralPath $workspace -Recurse -Force }
+  if ([IO.Path]::GetDirectoryName($workspace) -ceq $testRoot -and [IO.Path]::GetFileName($workspace) -cmatch '^tmp-retirement-test-[a-f0-9]{32}$' -and (Test-Path -LiteralPath $workspace)) { Remove-Item -LiteralPath $workspace -Recurse -Force }
 }

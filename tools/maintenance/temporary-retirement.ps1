@@ -122,8 +122,10 @@ function Invoke-TemporaryRetirement {
         @($link.path.Split('/') | Where-Object { $_ -in @('', '.', '..', '.git') }).Count) { throw 'Invalid protected fixture link.' }
     $parent = Resolve-TmpRetirementPath $link.path.Substring(0, $link.path.LastIndexOf('/'))
     $junction = Get-Item -LiteralPath (Join-Path $parent ($link.path.Split('/')[-1])) -Force
+    $localTarget = [string]$junction.Target -replace '^Global\\(?=[A-Za-z]:\\)', ''
     if ($junction.LinkType -ne 'Junction' -or @($junction.Target).Count -ne 1 -or
-        [IO.Path]::GetFullPath([string]$junction.Target) -ne $target) { throw 'Protected fixture junction changed.' }
+        -not [IO.Path]::IsPathFullyQualified($localTarget) -or
+        [IO.Path]::GetFullPath($localTarget) -ne $target) { throw 'Protected fixture junction changed.' }
   }
   foreach ($entry in $plan.entries) {
     if (-not $entry.reason -or -not $entry.files.Count) { throw 'Every temporary selection requires a reason and files.' }
@@ -134,6 +136,9 @@ function Invoke-TemporaryRetirement {
     $failure = $null
     foreach ($file in $entry.files) {
       if ($file.path -ne ('tmp/' + $name) -and -not $file.path.StartsWith('tmp/' + $name + '/', [StringComparison]::Ordinal)) { throw 'Temporary file escapes selected child.' }
+      if ($file.path -match '(?:^|/)(?:credentials|private-keys|secrets\.json|credentials\.json|local state|(?:cookies|login data|\.env)[^/]*)(?:/|$)|\.(?:key|pem|pfx|p12)$') {
+        throw 'Protected identity or secret path in temporary cleanup.'
+      }
       foreach ($link in $plan.protectedLinks) {
         if ($file.path -eq $link.target -or $file.path.StartsWith(($link.target + '/'), [StringComparison]::OrdinalIgnoreCase)) { throw 'Protected fixture directory cannot be selected.' }
       }
