@@ -21,6 +21,7 @@ import { bot as localBot } from '../../../games/power-grid/bot';
 import { bot as productionBot } from '../../../games/power-grid/bot/production';
 import {
   pressureAuction,
+  denseBuilding,
   terminalBuildingFixture,
 } from '../../../games/power-grid/bot/test-fixtures';
 import { SqliteSaveRepository } from './save-repository';
@@ -379,6 +380,132 @@ it('persists classic auction, fuel, building and production through real sockets
   } finally {
     vi.restoreAllMocks();
     for (const client of clients) client.disconnect();
+    await service.close();
+  }
+}, 30000);
+
+it('persists one paid dense connection after a rejected write and restores the powered city', async () => {
+  const root = resolve(
+    process.env.TABLEMAX_TEST_TMP_ROOT ?? 'tmp/power-grid-bot-rise-20261126',
+  );
+  mkdirSync(root, { recursive: true });
+  const dataDir = mkdtempSync(join(root, 'dense-'));
+  const webDir = mkdtempSync(join(root, 'web-'));
+  writeFileSync(join(webDir, 'index.html'), '<html>local</html>');
+  const config = { dataDir, webDir, host: '127.0.0.1', port: 0 };
+  let prepared: Awaited<ReturnType<typeof denseBuilding>>;
+  let service = await createService(config, {
+    rules: {
+      ...rules,
+      initialize: ({ seats }) => rules.validateState(prepared.state, seats),
+    },
+    bot,
+  });
+  const tokens: string[] = [];
+  const view = (token: string) => service.room.view(token);
+  const game = (token: string) => view(token).gameView as PowerGridView;
+  const command = (token: string, action: Command['command']): Command => {
+    const { instanceId, branch, revision } = view(token);
+    return {
+      instanceId,
+      branch,
+      revision,
+      actionId: crypto.randomUUID(),
+      command: action,
+    };
+  };
+  const send = async (token: string, action: Command['command']) =>
+    expect((await service.room.command(token, command(token, action))).ok).toBe(
+      true,
+    );
+  const actor = () => tokens.find((token) => view(token).actions.length)!;
+  const take = async (action: Action) => {
+    const token = actor();
+    await send(token, {
+      type: 'game',
+      decisionId: view(token).decisionId!,
+      action,
+    });
+  };
+  try {
+    await service.listen();
+    for (let i = 0; i < 6; i++) {
+      const { token } = await service.room.join('电网' + (i + 1));
+      tokens.push(token);
+      await send(token, { type: 'ready', ready: true });
+    }
+    const seats = tokens.map((token) => view(token).self.seatId!);
+    prepared = await denseBuilding(seats, productionBot);
+    expect(prepared.target).toMatchObject({
+      cityId: 'koln',
+      connectionCost: 4,
+      buildingCost: 15,
+      cost: 19,
+    });
+    await send(service.hostToken, { type: 'start' });
+    if (view(service.hostToken).paused)
+      await send(service.hostToken, { type: 'resume' });
+    const owner = actor(),
+      seatId = view(owner).self.seatId!;
+    expect(seatId).toBe(seats[0]);
+    const before = game(owner);
+    expect(before.self?.cash).toBe(19);
+    for (const token of [service.hostToken, ...tokens]) {
+      const self = view(token).self.seatId;
+      const other = game(token);
+      for (const seat of seats)
+        if (self !== seat) expect(other.players[seat]!.cash).toBeNull();
+      if (token !== owner) expect(view(token).actions).toEqual([]);
+    }
+    const { cityId } = prepared.target;
+    const build = command(owner, {
+      type: 'game',
+      decisionId: view(owner).decisionId!,
+      action: { type: 'build', cityId },
+    });
+    const failure = vi
+      .spyOn(SqliteSaveRepository.prototype, 'save')
+      .mockImplementationOnce(() => {
+        throw new Error('injected-dense-save-failure');
+      });
+    try {
+      expect(await service.room.command(owner, build)).toMatchObject({
+        ok: false,
+        reason: 'save-or-action-failed',
+      });
+      expect(view(owner).revision).toBe(build.revision);
+      expect(game(owner)).toEqual(before);
+    } finally {
+      failure.mockRestore();
+    }
+    for (let i = 0; i < 2; i++)
+      expect((await service.room.command(owner, build)).ok).toBe(true);
+    expect(view(owner).revision).toBe(build.revision + 1);
+    expect(game(owner).self?.cash).toBe(0);
+    expect(game(service.hostToken).players[seatId]!.cities).toEqual([
+      ...before.players[seatId]!.cities,
+      cityId,
+    ]);
+    for (let i = 0; i < 6 && game(owner).phase === 'building'; i++)
+      await take({ type: 'finish' });
+    expect(game(owner).phase).toBe('powering');
+    const operator = actor();
+    const run = (view(operator).actions as Action[]).find(
+      (a) => a.type === 'run',
+    )!;
+    expect(run).toBeDefined();
+    await take(run);
+    await take({ type: 'finish', cities: 1 });
+    expect(game(operator).players[view(operator).self.seatId!]!.powered).toBe(
+      1,
+    );
+    const saved = tokens.map(game);
+    await service.close();
+    service = await createService(config, { rules, bot });
+    await service.listen();
+    expect(view(service.hostToken).paused).toBe(true);
+    expect(tokens.map(game)).toEqual(saved);
+  } finally {
     await service.close();
   }
 }, 30000);

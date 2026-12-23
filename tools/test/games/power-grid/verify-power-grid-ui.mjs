@@ -33,25 +33,42 @@ const amountOnly = process.argv.includes('--amount-only');
 const mapOnly = process.argv.includes('--map-only');
 const boardOnly = process.argv.includes('--board-only');
 const rollout = process.argv.includes('--rollout');
+const pilot = process.argv
+  .find((arg) => arg.startsWith('--pilot-from='))
+  ?.slice(13);
 const task = process.argv
   .find((value) => value.startsWith('--task='))
   ?.slice(7);
 if (task) assert.match(task, /^tmp\/[a-z0-9][a-z0-9-]{1,90}$/);
+const captureRulesOnly = process.argv.includes('--capture-rules-only');
+const captureRules =
+  captureRulesOnly || process.argv.includes('--capture-rules');
+if (pilot)
+  assert(
+    task &&
+      rollout &&
+      !cachedFixtures &&
+      !boardOnly &&
+      !mapOnly &&
+      !amountOnly &&
+      !captureRules,
+    'Pilot requires isolated rollout',
+  );
 process.env.TABLEMAX_AUTO_MAINTENANCE = '0';
 process.env.TABLEMAX_TEST_MAINTENANCE = '0';
 const seatCount = Number(
   process.argv.find((value) => value.startsWith('--seats='))?.slice(8) ?? 6,
 );
 assert.ok([2, 3, 4, 5, 6].includes(seatCount), 'Classic supported seat count');
-const captureRulesOnly = process.argv.includes('--capture-rules-only');
-const captureRules =
-  captureRulesOnly || process.argv.includes('--capture-rules');
 assert.match(name, /^[a-z0-9-]{1,40}$/);
 assert.match(maintenance, /^[a-z0-9-]{1,40}$/);
 const output = task
   ? resolve('artifacts/maintenance', task.slice(4), 'power-grid', name)
   : verificationOutput(maintenance, 'power-grid', name);
-await mkdir(output, { recursive: true });
+if (pilot) {
+  await mkdir(resolve(output, '..'), { recursive: true });
+  await mkdir(output);
+} else await mkdir(output, { recursive: true });
 const taskRoot = task ? resolve(task, 'power-grid', name) : output;
 await mkdir(taskRoot, { recursive: true });
 const work = await mkdtemp(join(taskRoot, 'work-'));
@@ -101,11 +118,15 @@ for (const file of [
   'tools/test/games/power-grid/power-grid-rollout-checks.mjs',
 ])
   await bindInput(resolve(file));
+if (pilot)
+  for (const name of ['power-grid-scene', 'power-grid-pilot'])
+    await bindInput(resolve('tools/test/games/power-grid/' + name + '.mjs'));
 const generator = `
 import { rules, bot } from ${JSON.stringify(resolve('games/power-grid/index.ts'))};
 import { getPlant } from ${JSON.stringify(resolve('games/power-grid/data/catalog.ts'))};
 import { BOARD_WIDTH, BOARD_HEIGHT, GERMANY_CITIES, GERMANY_EDGES } from ${JSON.stringify(resolve('games/power-grid/data/germany.ts'))};
 import { INCOME } from ${JSON.stringify(resolve('games/power-grid/data/economy.ts'))};
+export {rules};
 export const diagramData={income:INCOME,board:{width:BOARD_WIDTH,height:BOARD_HEIGHT,cities:GERMANY_CITIES,edges:GERMANY_EDGES}};
 function mixedBranch(source,seat,plantId,context){
  let state=structuredClone(source);const plant=getPlant(plantId);
@@ -193,23 +214,32 @@ report.generatorSha256 = sha(generator);
 const generated = await import(
   new URL('file:///' + join(work, 'generator.mjs').replaceAll('\\', '/'))
 );
-const { fixtures, board, income } = cachedFixtures
+const { fixtures, board, income } = pilot
   ? {
-      fixtures: JSON.parse(await readFile(cachedFixtures, 'utf8')),
+      fixtures: await (
+        await import('./power-grid-pilot.mjs')
+      ).loadPilot(task, pilot, generated.rules, report),
       ...generated.diagramData,
     }
-  : await generated.make();
+  : cachedFixtures
+    ? {
+        fixtures: JSON.parse(await readFile(cachedFixtures, 'utf8')),
+        ...generated.diagramData,
+      }
+    : await generated.make();
 assert.equal(fixtures.regions.game.seatOrder.length, seatCount);
-if (cachedFixtures) report.fixtureSource = resolve(cachedFixtures);
-else
-  report.fixtureSource = {
-    controller: 'games/power-grid/bot/production.ts',
-    difficulty: 'default',
-    seed: 728,
-    seats: seatCount,
-    scope:
-      'Deterministic legal UI fixture progression only. Mixed fuel and two-player retained fuel use explicit legal branches.',
-  };
+if (!pilot) {
+  if (cachedFixtures) report.fixtureSource = resolve(cachedFixtures);
+  else
+    report.fixtureSource = {
+      controller: 'games/power-grid/bot/production.ts',
+      difficulty: 'default',
+      seed: 728,
+      seats: seatCount,
+      scope:
+        'Deterministic legal UI fixture progression only. Mixed fuel and two-player retained fuel use explicit legal branches.',
+    };
+}
 await writeFile(join(work, 'fixtures.json'), JSON.stringify(fixtures));
 report.fixtureSha256 = sha(JSON.stringify(fixtures));
 const entry = `
@@ -224,6 +254,7 @@ HTMLMediaElement.prototype.pause=function(){};
 const names=['电力公司ABCDEFGH','蓝色莱茵电力','第三家电力公司','第四家绿色电网','五号原子动力','六号能源投资'];
 function Fixture(){const [setting,setSetting]=useState({name:'regions',role:'host',paused:false,serial:0});const [feedback,setFeedback]=useState(null);
 window.setFixture=(name,role='host',paused=false)=>{setFeedback(null);window.__commands=[];setSetting(s=>({name,role,paused,serial:s.serial+1}));};
+${pilot ? "window.mountPilot=(role,room)=>{const {publicGame,decision}=fixtures.regions;fixtures.regions={publicGame,decision,room,game:room.gameView,actions:room.actions};window.setFixture('regions',role)};" : ''}
 window.changeFixture=(name)=>{window.__commands=[];setSetting(s=>({...s,name}));};
 window.changeSavedFixture=(name,revision=2)=>{const target=fixtures[name].publicGame;setFeedback({instanceId:'00000000-0000-4000-8000-000000000001',branch:0,revision,events:[{kind:'effect-complete',text:target.latest?.text??'保存',action:{actor:target.latest?.actor??null,verb:target.latest?.verb??'round',cardCategory:null,ability:null,targets:[]}}]});setSetting(s=>({...s,name,revision}));};
 window.setTestMode=()=>setSetting(s=>({...s,test:true}));
@@ -232,8 +263,8 @@ window.syncFixture=()=>setSetting(s=>({...s,revision:(s.revision??1)+1}));
 const fixture=fixtures[setting.name];const game=setting.role==='player'?fixture.game:fixture.publicGame;
 window.advanceFeedback=(revision=2,verb=game.latest?.verb??'bid')=>{setSetting(s=>({...s,revision}));setFeedback({instanceId:'00000000-0000-4000-8000-000000000001',branch:0,revision,events:[{kind:verb==='end'?'game-ended':'effect-complete',text:game.latest?.text??'保存',action:{actor:game.latest?.actor??null,verb,cardCategory:null,ability:null,targets:[]}}]});};
 const seats=game.seatOrder.map((id,index)=>({id,name:names[index],avatarId:'avatar-'+(index+1),controller:'human',ready:true,online:true,botDifficulty:null}));
-const view={instanceId:'00000000-0000-4000-8000-000000000001',revision:setting.revision??1,branch:setting.branch??0,status:game.phase==='ended'?'ended':'playing',paused:setting.paused,restored:false,joinOpen:false,playMode:setting.test?'test':'play',countdownSeconds:20,decisionClock:game.phase==='ended'?null:{id:'clock-'+setting.serial,serverTime:Date.now(),remainingMs:20000,running:!setting.paused},game:{id:'power-grid',name:'电力公司',min:2,max:6},catalog:[],ownerSeatId:'p1',capabilities:{manage:setting.role==='host',control:setting.role==='host'||(setting.role==='player'&&game.self?.seatId==='p1')},seats,self:{role:setting.role,seatId:game.self?.seatId??null},gameView:game,actions:setting.role==='player'&&!setting.paused?fixture.actions:[],decisionId:fixture.decision?.id??null,selectionToken:fixture.decision?.id??null,history:[],lifecycleActions:[],botError:null,endReason:game.phase==='ended'?'游戏完成':null};
-const session={role:setting.role,view,connected:true,locked:false,canControl:view.capabilities.control,isHost:setting.role==='host',message:'',motion:[],feedback,busy:false,admissionPending:false,awaitingConfirmation:false,errorId:'',command(value){window.__commands.push(value);},retry(){}};
+const view=${pilot ? 'fixture.room??' : ''}{instanceId:'00000000-0000-4000-8000-000000000001',revision:setting.revision??1,branch:setting.branch??0,status:game.phase==='ended'?'ended':'playing',paused:setting.paused,restored:false,joinOpen:false,playMode:setting.test?'test':'play',countdownSeconds:20,decisionClock:game.phase==='ended'?null:{id:'clock-'+setting.serial,serverTime:Date.now(),remainingMs:20000,running:!setting.paused},game:{id:'power-grid',name:'电力公司',min:2,max:6},catalog:[],ownerSeatId:'p1',capabilities:{manage:setting.role==='host',control:setting.role==='host'||(setting.role==='player'&&game.self?.seatId==='p1')},seats,self:{role:setting.role,seatId:game.self?.seatId??null},gameView:game,actions:setting.role==='player'&&!setting.paused?fixture.actions:[],decisionId:fixture.decision?.id??null,selectionToken:fixture.decision?.id??null,history:[],lifecycleActions:[],botError:null,endReason:game.phase==='ended'?'游戏完成':null};
+const session={role:setting.role,view,${pilot ? 'self:view.seats.find(s=>s.id===view.self.seatId),' : ''}connected:true,locked:false,canControl:view.capabilities.control,isHost:setting.role==='host',message:'',motion:[],feedback,busy:false,admissionPending:false,awaitingConfirmation:false,errorId:'',command(value){window.__commands.push(value);},retry(){}};
 return <client.Screen key={setting.serial} session={session}/>;}
 createRoot(document.getElementById('root')).render(<Fixture/>);window.fixtureNames=Object.keys(fixtures);
 `;
@@ -270,7 +301,17 @@ await build({
 });
 await writeFile(
   join(work, 'bundle', 'fixtures.json'),
-  JSON.stringify(fixtures),
+  JSON.stringify(
+    pilot
+      ? {
+          ...fixtures,
+          regions: {
+            publicGame: fixtures.regions.publicGame,
+            decision: fixtures.regions.decision,
+          },
+        }
+      : fixtures,
+  ),
 );
 const directory = join(work, 'bundle');
 const server = createServer(async (request, response) => {
@@ -840,14 +881,19 @@ try {
   };
   if (rollout) {
     const { verifyRollout } = await import('./power-grid-rollout-checks.mjs');
-    await verifyRollout(
-      page,
-      fixtures,
-      report,
-      output,
-      choosePhoneCity,
-      process.argv.includes('--rollout-details-only'),
-    );
+    if (pilot)
+      await (
+        await import('./power-grid-pilot.mjs')
+      ).verifyPilot(page, fixtures, report, output);
+    else
+      await verifyRollout(
+        page,
+        fixtures,
+        report,
+        output,
+        choosePhoneCity,
+        process.argv.includes('--rollout-details-only'),
+      );
     for (const [file, hash] of Object.entries(report.inputs))
       assert.equal(
         sha(await readFile(resolve(file))),

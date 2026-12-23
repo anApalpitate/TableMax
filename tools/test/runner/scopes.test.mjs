@@ -81,6 +81,22 @@ test('source auction, restart and package baselines only run in their declared s
   }
 });
 
+test('dense Power Grid pilot requires both shared and game scope, without narrowing the mixed suite', () => {
+  const script = 'tools/test/platform/verify-public-screen-retirement-ui.mjs';
+  const args = ['--phase=layout-baseline', '--risk-density'];
+  const selected = plan(item(script, [...args, '--power-grid-pilot']));
+  assert.doesNotThrow(() =>
+    validateBatchScope(selected, 'shared,game:power-grid'),
+  );
+  for (const scope of ['game:power-grid', 'shared', 'shared,game:uno'])
+    assert.throws(() => validateBatchScope(selected, scope), /outside/);
+  assert.throws(
+    () =>
+      validateBatchScope(plan(item(script, args)), 'shared,game:power-grid'),
+    /outside/,
+  );
+});
+
 test('Pokemon layout mode is isolated without registering the legacy full polish matrix', () => {
   const script =
     'tools/test/games/pokemon-encounters/verify-pokemon-polish.mjs';

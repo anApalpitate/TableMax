@@ -1,8 +1,62 @@
-import type { RuleContext } from '@tablemax/game-sdk';
+import type { RuleContext, BotStrategy, JsonValue } from '@tablemax/game-sdk';
+import type { Action, PowerGridView } from '../types';
 import { emptyStock, PLANT_IDS, RESOURCES } from '../data/catalog';
 import { settingsFor } from '../data/economy';
 import { CITIES } from '../data/germany';
 import { initialize, regionChoices, rules, type State } from '../rules';
+
+// Match the specialist's six-seat, default-strategy stream. Stop at the
+// first actionable paid connection, without changing either layout fixture.
+export async function denseBuilding(seats: string[], bot: BotStrategy) {
+  if (seats.length !== 6) throw new Error('Six seats required');
+  let seed = 728;
+  const random = {
+    next() {
+      seed ^= seed << 13;
+      seed ^= seed >>> 17;
+      seed ^= seed << 5;
+      return (seed >>> 0) / 4294967296;
+    },
+  };
+  const context = { seats, random };
+  let state = rules.initialize(context);
+  const initial = structuredClone(state),
+    trace: { seat: string; action: JsonValue }[] = [];
+  const signal = new AbortController().signal;
+  for (let step = 0; step < 1500 && !rules.ended(state); step++) {
+    rules.validateState(state, seats);
+    const decision = rules.decisions(state)[0]!,
+      seat = decision.seatId;
+    const view = rules.project(state, {
+      role: 'player',
+      seatId: seat,
+    }) as PowerGridView;
+    const actions = rules.legalActions(state, seat) as Action[];
+    if (
+      view.phase === 'building' &&
+      Object.values(view.players).reduce((n, p) => n + p.cities.length, 0) > 30
+    ) {
+      const target = view.buildOptions.find(
+        (o) =>
+          o.connectionCost > 0 &&
+          actions.some((a) => a.type === 'build' && a.cityId === o.cityId),
+      );
+      if (target) return { state, trace, initial, seed, target };
+    }
+    const { action } = await bot.decide({
+      view,
+      actions,
+      decision,
+      memory: null,
+      difficulty: 'default',
+      random,
+      signal,
+    });
+    trace.push({ seat, action });
+    state = rules.apply(state, action, seat, context).state;
+  }
+  throw new Error('No actionable six-player dense scene in 1500 decisions');
+}
 
 export function pressureAuction(context: RuleContext, opening: number): State {
   const [own, rival, other] = context.seats as readonly [

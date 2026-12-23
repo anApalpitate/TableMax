@@ -18,6 +18,15 @@ const option = (name) =>
   process.argv
     .find((arg) => arg.startsWith(`--${name}=`))
     ?.slice(name.length + 3);
+const pilot = process.argv.includes('--power-grid-pilot');
+const reuse = option('pilot-from');
+const measure = process.argv.includes('--pilot-measure');
+if (measure) assert(pilot && !reuse);
+if (reuse !== undefined) {
+  assert(pilot);
+  assert.match(reuse, /^[a-z0-9][a-z0-9-]{1,70}$/);
+}
+if (pilot) assert(!process.argv.includes('--review-only'));
 if (process.argv.includes('--review-only')) {
   await verifyReview();
   process.exit(process.exitCode ?? 0);
@@ -44,6 +53,17 @@ const task = option('task');
 const evidence = option('evidence');
 const baselineReportPath = option('baseline-report');
 const only = option('only')?.split(',') ?? [];
+if (pilot) {
+  assert(
+    layoutBaseline && riskDensity && !prepareOnly && !only.length,
+    'Pilot requires --phase=layout-baseline --risk-density and the fixed three cases',
+  );
+  only.push(
+    ...['host-1280', 'player-1280', 'player-390'].map(
+      (x) => 'power-grid-dense-' + x,
+    ),
+  );
+}
 assert.match(task ?? '', /^tmp\/[a-z0-9][a-z0-9-]{1,90}$/);
 assert.match(evidence ?? '', /^[a-z0-9][a-z0-9-]{1,70}$/);
 const taskRoot = resolve(task);
@@ -74,6 +94,12 @@ const variants = [
   ['avalon', 'games/avalon', 'rules/index.ts', 'bot/index.ts'],
   ['manila', 'games/manila', 'rules/index.ts', 'bot/index.ts'],
 ];
+if (pilot)
+  variants.splice(
+    0,
+    variants.length,
+    ...variants.filter(([key]) => key === 'power-grid'),
+  );
 const sourceInputs = new Map();
 async function bind(path) {
   const absolute = resolve(path);
@@ -118,7 +144,9 @@ const fixturePath = join(
   frameSmoke
     ? 'legal-frame-fixtures.json'
     : riskDensity
-      ? 'legal-risk-fixtures.json'
+      ? pilot
+        ? (reuse ?? evidence) + '/legal-pg-pilot.json'
+        : 'legal-risk-fixtures.json'
       : 'legal-fixtures.json',
 );
 const report = {
@@ -140,6 +168,13 @@ const report = {
 let server;
 let browser;
 try {
+  const prepStarted = performance.now();
+  if (pilot)
+    assert.equal(
+      existsSync(fixturePath),
+      Boolean(reuse),
+      'Check pilot source or choose a new evidence name',
+    );
   if (!existsSync(fixturePath)) {
     assert.equal(
       layoutBaseline ? 'before' : phase,
@@ -154,9 +189,10 @@ import{allowsGameAction}from ${file(join(baseline, 'packages/platform-core/src/g
 import{RoomViewSchema}from ${file(join(baseline, 'packages/protocol/src/index.ts'))};
 import{preparePublicScreenRetirement}from ${file(resolve('tools/test/fixtures/prepare-public-screen-retirement.ts'))};
 ${variants.map(([, path, rules, bot], index) => `import{rules as r${index}}from ${file(join(baseline, path, rules))};import{bot as b${index}}from ${file(join(baseline, path, bot))};`).join('\n')}
+${pilot ? 'import{pilotScene}from ' + file(resolve('tools/test/games/power-grid/power-grid-scene.mjs')) + ';import{denseBuilding}from ' + file(resolve('games/power-grid/bot/test-fixtures.ts')) + ';' : ''}
 async function main(){
 const entries=[${variants.map(([key], index) => `{key:${JSON.stringify(key)},rules:r${index},bot:b${index}}`).join(',')}];
-const fixtures=await preparePublicScreenRetirement(${riskDensity ? "entries.filter(entry=>['rummikub','power-grid'].includes(entry.key))" : 'entries'},(entry,repository)=>new RoomCoordinator(entry.rules,entry.bot,repository),input=>RoomViewSchema.parse(input),allowsGameAction,${riskDensity ? "['rummikub','power-grid']" : frameSmoke ? "['frame-draft']" : '[]'});
+const fixtures=await preparePublicScreenRetirement(${riskDensity ? "entries.filter(entry=>['rummikub','power-grid'].includes(entry.key))" : 'entries'},(entry,repository)=>new RoomCoordinator(entry.rules,entry.bot,repository),input=>RoomViewSchema.parse(input),allowsGameAction,${riskDensity ? "['rummikub','power-grid']" : frameSmoke ? "['frame-draft']" : '[]'}${pilot ? ',pilotScene(' + file(work) + ',denseBuilding,' + measure + ')' : ''});
 writeFileSync(${file(fixturePath)},JSON.stringify(fixtures));console.log(JSON.stringify(fixtures.proof));
 }
 main().catch(error=>{console.error(error);process.exitCode=1});
@@ -189,8 +225,32 @@ main().catch(error=>{console.error(error);process.exitCode=1});
       `Legal preparation failed: ${prepared.stderr}`,
     );
   }
-  const fixtureBytes = await readFile(fixturePath);
-  const fixture = JSON.parse(fixtureBytes);
+  const cached = reuse
+    ? (await import('../games/power-grid/power-grid-pilot.mjs')).readPilot(
+        task,
+        reuse,
+      )
+    : null;
+  const fixtureBytes = cached?.raw ?? (await readFile(fixturePath));
+  const fixture = cached?.fixture ?? JSON.parse(fixtureBytes);
+  if (cached) {
+    for (const input of cached.fixedInputs) await bind(input.path);
+    await bind('tools/test/games/power-grid/power-grid-pilot.mjs');
+    report.scene = { origin: cached.origin, baseline: cached.baseline };
+    report.boundaries.push(
+      'Reused authorized projections only. Browser checks execute again. No test result is reused.',
+    );
+  } else if (pilot) {
+    const scene = JSON.parse(await readFile(join(work, 'scene.json'), 'utf8'));
+    const { checkScene } =
+      await import('../games/power-grid/power-grid-scene.mjs');
+    checkScene(fixture, scene.baseline);
+    report.scene = scene;
+    report.boundaries.push(
+      'Pilot uses coordinator room envelopes and a separate seeded legal continuation. Times cover generation and verified snapshot reload, excluding room setup and rendering.',
+    );
+  }
+  if (pilot) report.scene.preparationMs = performance.now() - prepStarted;
   const previous =
     phase === 'after'
       ? JSON.parse(await readFile(resolve(baselineReportPath ?? ''), 'utf8'))
@@ -228,7 +288,7 @@ main().catch(error=>{console.error(error);process.exitCode=1});
     };
     await writeFile(
       join(work, 'fixtures.json'),
-      JSON.stringify(browserFixtures),
+      JSON.stringify(pilot ? { games: {} } : browserFixtures),
     );
     await writeFile(
       join(work, 'index.html'),
@@ -248,11 +308,13 @@ ${phase === 'after' ? `import{ManagementEntry}from ${file(managementEntry)};` : 
 import fixtures from'./fixtures.json';
 import ${file(join(sourceRoot, 'apps/web/src/styles.css'))};import ${file(join(sourceRoot, 'apps/web/src/screens/box-screen.css'))};import ${file(join(sourceRoot, 'apps/web/src/scrollbars.css'))};
 ${variants.map(([, path], index) => `import{client as c${index}}from ${file(join(sourceRoot, path, 'web/index.tsx'))};`).join('\n')}
-const clients={${variants.map(([key], index) => `${JSON.stringify(key)}:c${index}`).join(',')},'avalon-ended':c6,'rummikub-dense':c4,'power-grid-dense':c3};
+const clients={${variants.map(([key], index) => `${JSON.stringify(key)}:c${index}`).join(',')}};
+clients['avalon-ended']=clients.avalon;clients['rummikub-dense']=clients.rummikub;clients['power-grid-dense']=clients['power-grid'];
+${pilot ? 'window.loadPilot=(key,role,view)=>{fixtures.games[key]={playing:{[role]:view}}};' : ''}
 const root=createRoot(document.getElementById('root'));const noop=()=>{};let seq=0;window.fixtureCommands=[];
 function session(key,role,status='playing',anonymous=false){const item=fixtures.games[key][status];const view=anonymous?item.anonymous:item[role];return{role,view,isHost:view.self.role==='host',canControl:view.capabilities.control,canManageSeats:view.capabilities.manageSeats,self:view.seats.find(seat=>seat.id===view.self.seatId),credential:anonymous?'':'fixture',connected:true,locked:false,busy:false,message:'',messageKind:'none',admissionPending:false,awaitingConfirmation:false,feedback:null,errorId:'',motion:[],saved:false,submitting:false,name:'',setName:noop,command:command=>window.fixtureCommands.push(command),retry:noop,retryAdmission:noop,subscribeInteractions:()=>noop,subscribeInteractionResets:()=>noop,addresses:['127.0.0.1'],adapters:[],port:38473,catalog:view.catalog,games:view.catalog,address:'127.0.0.1',joinUrl:'http://127.0.0.1:38473/',externalJoinUrl:null,networkMessage:'',refreshNetwork:noop,setAddress:noop,saveExternalJoinUrl:async()=>true,join:noop,setPlayerCredential:noop};}
 window.renderCase=({kind,key='uno',role='host',waiting=false})=>{window.fixtureCommands=[];history.replaceState(null,'','/'+role+(kind==='game'?'/game':''));document.documentElement.dataset.playerDisplay=role==='player'&&innerWidth>=640?'wide':'portrait';const s=session(key,role,kind==='game'?'playing':'lobby',kind==='entry');window.fixtureSession=s;const k=++seq;flushSync(()=>root.render(kind==='prototype'?<Prototype key={k}/>:kind==='entry'?${phase === 'after' ? '<ManagementEntry key={k} waiting={waiting}/>' : '<BoxScreen key={k} session={s}/>'}:kind==='game'?<PlatformGame key={k} session={s} client={clients[key]}/>:<BoxScreen key={k} session={s}/>));};
-${frameSmoke ? `const selectedGame=new URLSearchParams(location.search).get('frame-game')||'uno';if(window.top===window.self)flushSync(()=>root.render(<PlayerFrame initialUrl={location.origin+'/player/game?frame-game='+selectedGame}/>));else window.renderCase({kind:'game',key:selectedGame,role:'player'});` : "window.renderCase({kind:'box',key:Object.keys(fixtures.games)[0]});"}
+${pilot ? '' : frameSmoke ? `const selectedGame=new URLSearchParams(location.search).get('frame-game')||'uno';if(window.top===window.self)flushSync(()=>root.render(<PlayerFrame initialUrl={location.origin+'/player/game?frame-game='+selectedGame}/>));else window.renderCase({kind:'game',key:selectedGame,role:'player'});` : "window.renderCase({kind:'box',key:Object.keys(fixtures.games)[0]});"}
 `;
     await writeFile(join(work, 'entry.tsx'), entry);
     const browserAliases = Object.entries(aliases(sourceRoot)).map(
@@ -434,7 +496,9 @@ ${frameSmoke ? `const selectedGame=new URLSearchParams(location.search).get('fra
       cases.length = 0;
       await bind(resolve('tools/test/support/viewport-matrix.mjs'));
       const keys = riskDensity
-        ? ['rummikub-dense', 'power-grid-dense']
+        ? pilot
+          ? ['power-grid-dense']
+          : ['rummikub-dense', 'power-grid-dense']
         : variants.map(([key]) => key);
       cases.push(...selectLayoutCases(keys, only));
       report.boundaries.push(
@@ -527,6 +591,15 @@ ${frameSmoke ? `const selectedGame=new URLSearchParams(location.search).get('fra
       }
       try {
         await page.setViewportSize({ width: item.width, height: item.height });
+        if (pilot)
+          await page.evaluate(
+            ({ key, role, view }) => window.loadPilot(key, role, view),
+            {
+              key: item.key,
+              role: item.role,
+              view: fixture.games[item.key].playing[item.role],
+            },
+          );
         await page.evaluate((item) => window.renderCase(item), {
           ...item,
           kind: item.kind === 'management' ? 'box' : item.kind,

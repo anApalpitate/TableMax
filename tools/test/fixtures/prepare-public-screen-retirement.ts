@@ -49,6 +49,14 @@ export async function preparePublicScreenRetirement(
     seatId: string,
   ) => boolean,
   riskTargets: readonly string[] = [],
+  prepareScene?: (
+    entry: Entry,
+    seats: string[],
+  ) => Promise<{
+    state: JsonValue;
+    steps: number;
+    key: string;
+  }>,
 ) {
   const games: Record<string, GameFixture> = {};
   const proof: { method: string; entries: unknown[] } = {
@@ -134,7 +142,11 @@ export async function preparePublicScreenRetirement(
       const ended = entry.rules.ended(state);
       const make = (role: 'host' | 'player') =>
         parse({
-          ...(role === 'host' ? baseHost : basePlayer),
+          ...(role === 'host'
+            ? baseHost
+            : prepareScene
+              ? parse(room.view(players[seats.indexOf(actor)]!.token))
+              : basePlayer),
           status: ended ? 'ended' : 'playing',
           revision: steps + 100,
           paused: false,
@@ -177,6 +189,13 @@ export async function preparePublicScreenRetirement(
         validated: true,
       });
     };
+    if (prepareScene) {
+      const scene = await prepareScene(entry, seats);
+      state = entry.rules.validateState(scene.state, seats);
+      steps = scene.steps;
+      snapshot(scene.key);
+      continue;
+    }
     const step = async () => {
       const decision = entry.rules
         .decisions(state)
