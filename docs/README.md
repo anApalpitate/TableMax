@@ -2,6 +2,8 @@
 
 按任务直达正文。需求、源码实现和验收结果分别核对。
 
+**下一项优先做[电力公司六人密集局改造](games/power-grid/interaction.md#六人密集局改造验收计划)**。同轮[记录编码 Agent 开发效率](tasks/development-efficiency.md#下一轮实测)。
+
 [开发路线图](tasks/roadmap.md)列出优先级、当前进度和依赖。[产品品质与平台架构升级联合专项](tasks/product-upgrade.md)安排《现代艺术》和《太阳神》两轮试点，分别验收界面、桌面性能与完整安装包。
 
 [联合专项阶段报告](reports/product-upgrade-2026-12-16.md)逐轮核对三条线的输入、实测、失败、未验证项和下一步。
