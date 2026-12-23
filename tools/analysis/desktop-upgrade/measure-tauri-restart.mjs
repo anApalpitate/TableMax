@@ -33,6 +33,7 @@ const { values: options } = parseArgs({
       'pairs',
       'scheduling',
       'observe',
+      'children',
     ].map((name) => [name, { type: 'string' }]),
   ),
 });
@@ -59,6 +60,8 @@ const csharp = fileURLToPath(new URL('./BrowserLifetime.cs', import.meta.url));
 const helper = join(work, 'BrowserLifetime.exe');
 const tauri = host === 'tauri';
 const observe = options.observe ?? 'online';
+const children = options.children ?? 'off';
+assert.ok(['off', 'snapshot'].includes(children));
 assert.ok(
   observe === 'online' || (tauri && observe === 'window'),
   'Only Tauri reports the window and service before going online',
@@ -173,6 +176,7 @@ execFileSync(
 );
 const report = {
   observe,
+  children,
   scheduling,
   schedulingFlags: scheduleFlags,
   source: execFileSync('git', ['rev-parse', 'HEAD'], {
@@ -301,7 +305,11 @@ async function run(profile, dwell, previous) {
     });
     observer = spawn(
       helper,
-      [String(child.pid), String(sample.port), '--measure'],
+      [
+        String(child.pid),
+        String(sample.port),
+        children === 'snapshot' ? '--measure-tree' : '--measure',
+      ],
       {
         env,
         windowsHide: true,
@@ -311,6 +319,14 @@ async function run(profile, dwell, previous) {
     observer.stderr.resume();
     observed = once(observer, 'close');
     createInterface({ input: observer.stdout }).on('line', (line) => {
+      const descendant = /^child ([a-z]+) (pending|-?\d+)$/.exec(line);
+      if (descendant) {
+        (sample.browserChildren ??= []).push({
+          role: descendant[1],
+          exitRelativeToHostMs:
+            descendant[2] === 'pending' ? null : Number(descendant[2]) / 10000,
+        });
+      }
       const flags = /^scheduling ([0-7])$/.exec(line);
       if (flags) sample.schedulingMask = Number(flags[1]);
       const lifetime = /^lifetime (\d+) (\d+) (\d+)$/.exec(line);
@@ -395,6 +411,11 @@ try {
     const restart = await run(profile, 100, first);
     for (const result of [first, restart]) {
       assert.deepEqual(await result.observed, [0, null]);
+      if (children === 'snapshot')
+        assert.ok(
+          result.sample.browserChildren?.length,
+          'Empty child snapshot',
+        );
       assert.ok(Number.isFinite(result.sample.browserExitRelativeToHostMs));
       assert.equal(
         result.sample.schedulingMask,

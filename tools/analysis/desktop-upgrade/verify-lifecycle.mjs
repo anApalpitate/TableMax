@@ -20,12 +20,14 @@ const { io } = createRequire(resolve('apps/web/package.json'))(
   'socket.io-client',
 );
 const { values: options } = parseArgs({
-  options: Object.fromEntries(
-    ['task', 'series', 'baseline', 'runtime', 'debug', 'release'].map((key) => [
-      key,
-      { type: 'string' },
-    ]),
-  ),
+  options: {
+    ...Object.fromEntries(
+      ['task', 'series', 'baseline', 'runtime', 'debug', 'release'].map(
+        (key) => [key, { type: 'string' }],
+      ),
+    ),
+    'tauri-games': { type: 'boolean' },
+  },
 });
 const { task, series } = options;
 assert.match(task, /^[a-zA-Z0-9_-]+$/);
@@ -159,8 +161,7 @@ function start(binary, profile, args = []) {
     ...args,
   ]);
 }
-// Isolate persistence/recovery from the separately measured Tauri restart
-// tail. Only use the verified staging copy of the WinForms development host.
+// Keep the WinForms control independent of the optional prototype series.
 async function open(profile) {
   const native = await launchDesktop({
     executablePath: nativeHost,
@@ -222,6 +223,7 @@ async function portReleased(app) {
   );
 }
 async function shutdown(app, force = false) {
+  if (app.prototype) return shutdownPrototype(app, force);
   if (force) {
     assert.ok(app.child.kill());
     assert.deepEqual(await app.closed, [null, 'SIGTERM']);
@@ -261,6 +263,106 @@ async function shutdown(app, force = false) {
   sockets.clear();
   if (force) await app.native.close();
   sessions.delete(app.native);
+}
+
+async function openPrototype(profile) {
+  const app = start(options.release, profile);
+  const online = () =>
+    app.lines.some((s) => s.startsWith('management-online-ms='));
+  await waitFor(
+    () => online() || !live.has(app.child),
+    'Prototype launch timeout',
+  );
+  assert.ok(online() && app.lines.includes('controller-muted=true'));
+  const ready = app.lines.find((s) => s.startsWith('service-ready-ms='));
+  const port = ready.match(/ port=(\d+)$/)[1];
+  return { ...app, prototype: true, port, origin: 'http://127.0.0.1:' + port };
+}
+
+async function shutdownPrototype(app, force) {
+  if (force) {
+    assert.ok(app.child.kill());
+    assert.deepEqual(await app.closed, [null, 'SIGTERM']);
+  } else {
+    const probe = launch(helper, [String(app.child.pid), app.port]);
+    await waitFor(
+      () => probe.lines[0]?.startsWith('ready ') || !live.has(probe.child),
+      'Tauri window probe timeout',
+    );
+    assert.ok(live.has(probe.child));
+    probe.child.stdin.end('close\n');
+    assert.deepEqual(await app.closed, [0, null]);
+    assert.deepEqual(await probe.closed, [0, null]);
+    // The browser can finish after the Tauri host. A handle-based exit
+    // observation is mandatory here; timing belongs to the restart suite.
+    assert.ok(probe.lines.some((line) => /^exitTicks -?\d+$/.test(line)));
+  }
+  assert.equal(
+    app.lines.filter((line) => line === 'service-stopped=drained').length,
+    force ? 0 : 1,
+  );
+  await portReleased(app);
+  for (const socket of sockets) socket.disconnect();
+  sockets.clear();
+}
+
+// Seed via the same verified service and a private, one-use pipe. Release
+// never exposes CDP or its management credentials to the test runner.
+async function seedPrototype(profile, game) {
+  await shutdown(await openPrototype(profile));
+  const child = spawn(
+    join(runtime, 'node.exe'),
+    [join(runtime, 'server.cjs'), '--desktop-pipe'],
+    {
+      cwd: runtime,
+      env: { ...env, NODE_PATH: undefined, NODE_OPTIONS: undefined },
+      windowsHide: true,
+      timeout: 60000,
+      stdio: ['pipe', 'pipe', 'ignore'],
+    },
+  );
+  live.add(child);
+  const closed = once(child, 'close');
+  const input = createInterface({ input: child.stdout });
+  const replies = input[Symbol.asyncIterator]();
+  const receive = async (type) => {
+    for (;;) {
+      const frame = await replies.next();
+      assert.ok(!frame.done, 'Seed service closed its pipe early');
+      const message = JSON.parse(frame.value);
+      if (message.type === 'startup-progress') continue;
+      assert.equal(message.type, type);
+      return message;
+    }
+  };
+  try {
+    child.stdin.write(
+      JSON.stringify({
+        type: 'start',
+        config: {
+          host: '127.0.0.1',
+          port: 0,
+          dataDir: profile,
+          webDir: join(runtime, 'web'),
+          gamesDir: join(profile, 'games'),
+        },
+      }) + '\n',
+    );
+    const ready = await receive('ready');
+    const origin = 'http://127.0.0.1:' + ready.port;
+    const players = await setup({ origin, token: ready.hostToken }, game);
+    child.stdin.end('{"type":"stop"}\n');
+    assert.equal((await receive('stopped')).status, 'drained');
+    assert.deepEqual(await closed, [0, null]);
+    await portReleased({ origin });
+    return players.map((player) => player.token);
+  } finally {
+    input.close();
+    if (child.exitCode === null && child.signalCode === null) child.kill();
+    live.delete(child);
+    for (const socket of sockets) socket.disconnect();
+    sockets.clear();
+  }
 }
 async function post(app, path, body) {
   const response = await fetch(app.origin + '/api/session/' + path, {
@@ -375,11 +477,20 @@ function snapshot(profile) {
     reader.close();
   }
 }
-async function checkGame(game) {
-  const profile = join(work, game);
+async function checkGame(game, prototype = false) {
+  const profile = join(work, prototype ? 'tauri-' + game : game);
   await mkdir(profile);
-  let app = await open(profile);
-  const players = await setup(app, game);
+  const launchHost = prototype ? openPrototype : open;
+  const seated = prototype ? await seedPrototype(profile, game) : null;
+  let app = await launchHost(profile);
+  const players = seated
+    ? await Promise.all(seated.map((token) => connect(app, token)))
+    : await setup(app, game);
+  if (prototype) {
+    const restored = await view(app, players[0].token);
+    assert.ok(restored.paused && restored.restored);
+    await commit(app, players[0], { type: 'resume' });
+  }
   const { player, move } = await choose(app, players, game);
   const before = snapshot(profile);
   assert.ok(manifest.releaseIds.includes(before.release));
@@ -409,7 +520,7 @@ async function checkGame(game) {
   const privateViews = await projections();
   await shutdown(app);
   const recover = async (saved) => {
-    app = await open(profile);
+    app = await launchHost(profile);
     assert.deepEqual(snapshot(profile), {
       ...saved,
       revision: saved.revision + 1,
@@ -444,7 +555,9 @@ async function checkGame(game) {
     privateViewsRecoveredTwice: true,
     oldBranchRejectedTwice: true,
     forcedExitPortReleased: true,
-    repeatedCloseSingleDrain: true,
+    ...(prototype
+      ? { normalWindowCloseSingleDrain: true }
+      : { repeatedCloseSingleDrain: true }),
   };
 }
 
@@ -468,6 +581,13 @@ try {
   for (const game of ['uno', 'modern-art']) {
     console.log('Checking ' + game);
     report.cases.push(await checkGame(game));
+  }
+  if (options['tauri-games']) {
+    report.prototypeCases = [];
+    for (const game of ['uno', 'modern-art']) {
+      console.log('Checking Tauri Release ' + game);
+      report.prototypeCases.push(await checkGame(game, true));
+    }
   }
   report.result = 'passed';
 } finally {

@@ -76,7 +76,10 @@ chinese.UninstalledMost=部分程序文件未能删除。存档、设置、旧�
 Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "快捷方式："; Flags: {#DesktopTaskFlags}
 
 [Files]
-Source: "{#CandidateDirectory}\*"; DestDir: "{tmp}\candidate"; Excludes: "installation-manifest.json,*.AssemblyInfo.cs"; Flags: dontcopy ignoreversion recursesubdirs createallsubdirs sortfilesbyextension sortfilesbyname noencryption notimestamp
+; Start the solid stream with the unmodified x64 runtime. Keep the
+; manifest last and all original destination paths for ExtractTemporaryFiles.
+Source: "{#CandidateDirectory}\data\app\node.exe"; DestDir: "{tmp}\candidate\data\app"; Flags: dontcopy ignoreversion noencryption notimestamp
+Source: "{#CandidateDirectory}\*"; DestDir: "{tmp}\candidate"; Excludes: "\data\app\node.exe,installation-manifest.json,*.AssemblyInfo.cs"; Flags: dontcopy ignoreversion recursesubdirs createallsubdirs sortfilesbyextension sortfilesbyname noencryption notimestamp
 Source: "{#CandidateDirectory}\installation-manifest.json"; DestDir: "{tmp}\candidate"; Flags: dontcopy ignoreversion noencryption notimestamp
 
 [Icons]

@@ -21,6 +21,21 @@ use tauri::{
 const ONLINE_TITLE: &str = "TableMax prototype online";
 const BRIDGE_RESULT: &str = "TableMax prototype bridge:";
 const BRIDGE_PROBE: &str = include_str!("verify-bridge.js");
+#[cfg(windows)]
+const WINDOWS_STARTUP: &str = r#"
+  (() => {
+    if (window !== window.top || location.href !== 'about:blank' || !document.body) return false;
+    document.documentElement.lang = 'zh-CN';
+    const main = document.createElement('main');
+    const message = document.createElement('p');
+    message.setAttribute('role', 'status');
+    message.textContent = '正在启动 TableMax 服务…';
+    main.append(message);
+    document.body.replaceChildren(main);
+    document.title = 'TableMax';
+    return message.isConnected && !window.tablemaxDisplay;
+  })()
+"#;
 const HIDDEN_MEASUREMENT: &str = r#"
   if (window === window.top && location.hostname === '127.0.0.1' && location.pathname === '/host') {
     localStorage.setItem('tablemax-sound-muted', 'true');
@@ -143,6 +158,12 @@ fn management_page(url: &Url, port: u16) -> bool {
         && matches!(url.path(), "/host" | "/host/game")
 }
 
+#[cfg(windows)]
+fn bootstrap_page(url: &Url) -> bool {
+    url.as_str() == "about:blank"
+}
+
+#[cfg(not(windows))]
 fn bootstrap_page(url: &Url) -> bool {
     matches!(
         (url.scheme(), url.host_str()),
@@ -173,6 +194,23 @@ fn test_cdp_port(hidden: bool) -> io::Result<Option<u16>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn only_the_empty_document_can_bootstrap_and_it_has_no_management_access() {
+        let blank = Url::parse("about:blank").unwrap();
+        assert!(bootstrap_page(&blank));
+        assert!(!management_page(&blank, 38473));
+        for address in [
+            "about:blank#host=example",
+            "about:blank?next=host",
+            "about:srcdoc",
+            "http://tauri.localhost/",
+            "http://127.0.0.1:38473/host",
+        ] {
+            assert!(!bootstrap_page(&Url::parse(address).unwrap()));
+        }
+    }
 
     #[test]
     fn navigation_is_limited_to_the_current_loopback_management_routes() {
@@ -298,8 +336,14 @@ fn main() {
             #[cfg(not(windows))]
             let cdp: Option<u16> = None;
             let (width, height) = if cdp.is_some() { (1440., 960.) } else { (1080., 800.) };
+            // Start WebView2 without a provisional HTTP origin. Only the
+            // exact blank document gets the startup text, never a subframe.
+            #[cfg(windows)]
+            let initial = WebviewUrl::External(Url::parse("about:blank")?);
+            #[cfg(not(windows))]
+            let initial = WebviewUrl::App("index.html".into());
             let builder =
-                WebviewWindowBuilder::new(app, "management", WebviewUrl::App("index.html".into()))
+                WebviewWindowBuilder::new(app, "management", initial)
                     .title("TableMax 原型")
                     .inner_size(width, height)
                     .visible(!hidden)
@@ -370,6 +414,15 @@ fn main() {
                 }
             };
             let window = builder.build()?;
+            // WebView2 can already have a blank document before load
+            // handlers are attached. Don't wait for a navigation event or
+            // for the status callback before starting the management page.
+            #[cfg(windows)]
+            window.eval_with_callback(WINDOWS_STARTUP, move |result| {
+                if hidden && result == "true" {
+                    println!("bootstrap-status-ms={}", start.elapsed().as_millis());
+                }
+            })?;
             #[cfg(windows)]
             if hidden {
                 desktop::keep_hidden(&window)?;

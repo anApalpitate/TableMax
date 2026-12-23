@@ -32,11 +32,13 @@ Windows 的隐藏 Debug 复验可通过 `TABLEMAX_TAURI_TEST_CDP_PORT` 指定回
 
 ## Windows 正常关闭与快速重启
 
-Windows 隐藏测量保留浏览器静音参数，在静态启动页上通过 WebView2 原生接口再设置并读回静音状态，未确认即停止导航。只记录控制器可见属性、关闭请求、服务排空和退出请求的时间。控制器的 `IsVisible` 与宿主 HWND 的可见性不同，不能据此认定显示器已实际呈现。普通窗口沿用原有声画设置及关闭顺序。
+Windows 使用精确的 `about:blank` 启动文档，直接写入本地状态文字。服务端口确定后，只允许本次回环管理路由。空白页没有管理权限，启动提示回调不阻塞跳转。macOS 沿用包内启动页。隐藏测量在管理页导航前设置并读回原生静音状态，未确认即停止导航。`bootstrap-status-ms` 表示状态文字已接入空白文档且没有显示设置桥接。控制器的 `IsVisible` 与宿主 HWND 的可见性不同，不能据此认定显示器已实际呈现。普通窗口沿用原有声画设置及关闭顺序。
 
 1. 用[重启对照工具](../../../tools/analysis/desktop-upgrade/measure-tauri-restart.mjs)按 `shared,tooling` 计划先各运行一对，再按预先固定的组数比较。指定 `--task`、全新 `--series`、`--host=tauri` 或 `--host=winforms`、`--pairs`、已核验且只读的运行目录 `--runtime`、共享成员清单 `--manifest` 和 `--node-sha256`，Tauri 另传 `--prototype`。使用同一签名玩法映射、网页、服务与 Windows Node。每组新建配置，组内重启沿用该配置。报告保存在 `artifacts/maintenance/<task>/desktop/<series>.json`。
 2. 分开看原型内的 `close-requested-ms`、`service-drained-ms`、`exit-requested-ms`，外部关窗至再次联机的总时间，以及[探针](../../../tools/analysis/desktop-upgrade/BrowserLifetime.cs)记录的浏览器与宿主退出时间差。用前一浏览器的退出时刻减下一宿主的启动时刻，正值表示进程重叠。两者来自保留句柄的 Windows 时间戳，日志是否到达另列。联机信号只作诊断。探针运行成功说明采样有效，仍须单列热启动超标和浏览器残留。观察到旧浏览器滞留时，不能把等待提前到关窗阶段后只比较启动时间。
-3. 用[生命周期回归](../../../tools/analysis/desktop-upgrade/verify-lifecycle.mjs)按 `shared,tooling,game:uno,game:modern-art` 计划执行。传入同一 `--task`、新 `--series`、上一步 WinForms 报告 `--baseline`、该轮隔离副本 `--runtime=tmp/<task>/desktop/<WinForms 系列>/runtime` 和同一源码的 Tauri 原型 `--debug`、`--release`。工具核对源码后现场重编探针，临时运行目录已清理时先重新生成 WinForms 对照。Tauri 用于检查隐藏 Debug 桥接和 Release 拒绝调试。UNO 与现代艺术的 SQLite 写锁、重试、重复退出、强退和恢复使用同一输入的独立 WinForms 测试副本。各结论仅覆盖对应输入。
+3. 用[生命周期回归](../../../tools/analysis/desktop-upgrade/verify-lifecycle.mjs)按 `shared,tooling,game:uno,game:modern-art` 计划执行。传入同一 `--task`、新 `--series`、上一步 WinForms 报告 `--baseline`、该轮隔离副本 `--runtime=tmp/<task>/desktop/<WinForms 系列>/runtime` 和同一源码的 Tauri 原型 `--debug`、`--release`。工具核对源码后现场重编探针，临时运行目录已清理时先重新生成 WinForms 对照。默认检查隐藏 Debug 桥接、Release 拒绝调试及 WinForms 下两款游戏的保存恢复。加 `--tauri-games` 后，用同一服务的独立私有管道准备测试局，再由 Tauri Release 读回，实际执行写锁失败、重试、重复动作、正常关窗、强退和恢复。重复退出请求只在 WinForms 验证。
+
+重启测试可加 `--children=snapshot`。探针在关窗前记录本次浏览器的直接子进程角色，保留句柄，报告它们相对宿主的实际退出时间。取样时尚未获得退出时间的进程记为 `null`。快照不能覆盖后续新建进程，也不能定位浏览器内部等待原因。正式计时组与附加诊断组分列。
 
 对照已验收的 Windows 候选时，先用[运行清单工具](../../../tools/analysis/desktop-upgrade/prepare-windows-manifest.mjs)从同一候选和安装证明提取输入。按 `shared,tooling` 计划传 `--candidate=<candidate.json> --installation-proof=<sealed-proof.json> --task=<任务ID> --series=<新轮次>`。只读核验原件、安全记录、签名映射及保留目录，输出 `artifacts/maintenance/<任务ID>/desktop/<轮次>.json`。重启工具的 `--manifest` 传该文件，`--runtime` 传证明中 `verifiedRuntime.path` 对应的项目内目录，`--node-sha256` 使用清单中 `node.exe` 的摘要。临时宿主副本用于诊断，不能代替原件启动及安装。
 
