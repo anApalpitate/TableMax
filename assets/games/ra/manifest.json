@@ -1217,15 +1217,21 @@
       "file": "audio/open.flac",
       "purpose": "房主已保存结果音效",
       "version": 1,
-      "bytes": 6096,
-      "sha256": "540dc73df0cce073b97c095df4a5836851600dbc464cc334746b1633d34cd272",
+      "bytes": 5863,
+      "sha256": "bbf47a41ca335d1a293b4b65181d079f071cef9589b8f2c6d0e9d680b49169a0",
       "sampleRate": 32000,
       "samples": 14720,
       "decodedPcmSha256": "4e9e3d6ce3e17f0fb1c468e6441dc5e327abcab61d8a97caa487bb6035f638ae",
       "source": "Original procedural mono PCM for TableMax Ra",
       "sourceFile": "artifacts/maintenance/ra-table-polish-20261117/prepare-assets.py",
       "rights": "Original TableMax cue",
-      "processing": "FLAC level 12; signed 16-bit PCM verified sample-exact against the WAV master."
+      "processing": "FLAC level 12; signed 16-bit PCM verified sample-exact against the WAV master.",
+      "losslessRepack": {
+        "sourceSha256": "540dc73df0cce073b97c095df4a5836851600dbc464cc334746b1633d34cd272",
+        "blockSize": 4096,
+        "decodedPcmSha256": "4e9e3d6ce3e17f0fb1c468e6441dc5e327abcab61d8a97caa487bb6035f638ae",
+        "task": "platform-joint-20261224-0222"
+      }
     },
     {
       "id": "ra/audio/won",
@@ -1307,60 +1313,84 @@
       "file": "audio/score-neutral.flac",
       "purpose": "管理端逐类计分打点",
       "version": 1,
-      "bytes": 10946,
-      "sha256": "79296018b83d5c790b9fc2de2dc2b3d493c1ee6bb3d6835f9518ad7fa48b0fbe",
+      "bytes": 2740,
+      "sha256": "2bab893819e26a985a3c5c7b3f580a7e2b6b176d7734743496a263368d87b212",
       "sampleRate": 32000,
       "samples": 8320,
       "decodedPcmSha256": "a46960244dea1d31d6efc8f9205139a849b0d9e82ab0a2f62ccb541781d130b1",
       "source": "Original procedural ceramic strike and damped metal partials for TableMax Ra",
       "sourceFile": "artifacts/maintenance/ra-score-sample-20261117/synthesize.py",
       "rights": "Original TableMax cue",
-      "processing": "FLAC level 12; decoded signed 16-bit PCM verified sample-exact."
+      "processing": "FLAC level 12; decoded signed 16-bit PCM verified sample-exact.",
+      "losslessRepack": {
+        "sourceSha256": "79296018b83d5c790b9fc2de2dc2b3d493c1ee6bb3d6835f9518ad7fa48b0fbe",
+        "blockSize": 2048,
+        "decodedPcmSha256": "a46960244dea1d31d6efc8f9205139a849b0d9e82ab0a2f62ccb541781d130b1",
+        "task": "platform-joint-20261224-0222"
+      }
     },
     {
       "id": "ra/audio/score-gain",
       "file": "audio/score-gain.flac",
       "purpose": "管理端逐类计分打点",
       "version": 1,
-      "bytes": 11165,
-      "sha256": "633d0d436c7d770388550ca4fe4e3d21970a08bed2da25ac276c506f61eb0590",
+      "bytes": 2949,
+      "sha256": "1b11865df4b8650bc4c9d538e0b7a56076d40622cbac3216eb85201207b7aa86",
       "sampleRate": 32000,
       "samples": 8320,
       "decodedPcmSha256": "b2ee6d7c15ea9a3dfa49adf5d1aad1515253c65c7a822f9eeb84f5fbee2fee30",
       "source": "Original procedural ceramic strike and damped metal partials for TableMax Ra",
       "sourceFile": "artifacts/maintenance/ra-score-sample-20261117/synthesize.py",
       "rights": "Original TableMax cue",
-      "processing": "FLAC level 12; decoded signed 16-bit PCM verified sample-exact."
+      "processing": "FLAC level 12; decoded signed 16-bit PCM verified sample-exact.",
+      "losslessRepack": {
+        "sourceSha256": "633d0d436c7d770388550ca4fe4e3d21970a08bed2da25ac276c506f61eb0590",
+        "blockSize": 2048,
+        "decodedPcmSha256": "b2ee6d7c15ea9a3dfa49adf5d1aad1515253c65c7a822f9eeb84f5fbee2fee30",
+        "task": "platform-joint-20261224-0222"
+      }
     },
     {
       "id": "ra/audio/score-loss",
       "file": "audio/score-loss.flac",
       "purpose": "管理端逐类计分打点",
       "version": 1,
-      "bytes": 11034,
-      "sha256": "7896238558bceaf0a5ce58d84bea52d2f4936f4be3c4e056badeded23433e885",
+      "bytes": 2833,
+      "sha256": "4eac09f584205aabb1d5b52b864850cfb853ff682e4cd63ed5920bb9d8440a3e",
       "sampleRate": 32000,
       "samples": 8320,
       "decodedPcmSha256": "84904eebd8a66fb43c0e1137aab9c79b08072e5111cf2789eb19e8872c6ebd13",
       "source": "Original procedural ceramic strike and damped metal partials for TableMax Ra",
       "sourceFile": "artifacts/maintenance/ra-score-sample-20261117/synthesize.py",
       "rights": "Original TableMax cue",
-      "processing": "FLAC level 12; decoded signed 16-bit PCM verified sample-exact."
+      "processing": "FLAC level 12; decoded signed 16-bit PCM verified sample-exact.",
+      "losslessRepack": {
+        "sourceSha256": "7896238558bceaf0a5ce58d84bea52d2f4936f4be3c4e056badeded23433e885",
+        "blockSize": 2048,
+        "decodedPcmSha256": "84904eebd8a66fb43c0e1137aab9c79b08072e5111cf2789eb19e8872c6ebd13",
+        "task": "platform-joint-20261224-0222"
+      }
     },
     {
       "id": "ra/audio/score-mixed",
       "file": "audio/score-mixed.flac",
       "purpose": "管理端逐类计分打点",
       "version": 1,
-      "bytes": 11178,
-      "sha256": "8f42383cefabcbfbc5f176b2513d5bfd95f6901598b6a27cf08853d233c923d9",
+      "bytes": 2948,
+      "sha256": "1f428b8030abc88fb4c481e3a350a15a901f6e678db1d1a7da62ad829c408885",
       "sampleRate": 32000,
       "samples": 8320,
       "decodedPcmSha256": "5a8e2385926cdbf70b7456d859accd1cf558c4b5fdf5f9471c7263c7ccb0beef",
       "source": "Original procedural ceramic strike and damped metal partials for TableMax Ra",
       "sourceFile": "artifacts/maintenance/ra-score-sample-20261117/synthesize.py",
       "rights": "Original TableMax cue",
-      "processing": "FLAC level 12; decoded signed 16-bit PCM verified sample-exact."
+      "processing": "FLAC level 12; decoded signed 16-bit PCM verified sample-exact.",
+      "losslessRepack": {
+        "sourceSha256": "8f42383cefabcbfbc5f176b2513d5bfd95f6901598b6a27cf08853d233c923d9",
+        "blockSize": 2048,
+        "decodedPcmSha256": "5a8e2385926cdbf70b7456d859accd1cf558c4b5fdf5f9471c7263c7ccb0beef",
+        "task": "platform-joint-20261224-0222"
+      }
     }
   ],
   "losslessRepack": {

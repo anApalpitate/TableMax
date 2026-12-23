@@ -29,11 +29,17 @@
       "channels": 2,
       "peak": 0.33940876769335243,
       "rms": 0.085,
-      "bytes": 12602,
-      "sha256": "ac1b031fd62ffbd3e9c222ab4e6559731ec6517794cfad8774cf8feaf36c0f35",
+      "bytes": 11972,
+      "sha256": "56a2c6742232891b5b79dbf5a016cdeed429752579cd1b7cbd98139d5b379062",
       "original": "E:\\Proj\\TMP\\TableMaxMaterial\\originals\\manila\\audio-v1\\coin-v1.wav",
       "originalSha256": "96b3778b89213c55905d1c264da0f571883b56b983926b391be89f85d971ee8f",
-      "pcmVerified": true
+      "pcmVerified": true,
+      "losslessRepack": {
+        "sourceSha256": "ac1b031fd62ffbd3e9c222ab4e6559731ec6517794cfad8774cf8feaf36c0f35",
+        "blockSize": 4096,
+        "decodedPcmSha256": "0fcfce4eeaa1504db15c71fdb5213959d22ea60728dd6302671e35748c468563",
+        "task": "platform-joint-20261224-0222"
+      }
     },
     {
       "id": "dice",
@@ -119,11 +125,17 @@
       "channels": 2,
       "peak": 0.34502519711240065,
       "rms": 0.085,
-      "bytes": 16184,
-      "sha256": "6ac4e862d468223223813379219c30375fa2ea6e5768d6a7fc23f0d379f147cf",
+      "bytes": 15233,
+      "sha256": "c3ed0c33bb5afe43af2b0ef2d6f63396983f2677ab0efbbf9cdd92e46bf0cb98",
       "original": "E:\\Proj\\TMP\\TableMaxMaterial\\originals\\manila\\audio-v1\\repair-v1.wav",
       "originalSha256": "b029ab0eb29e33df38aa5cffee36c90e0eaf1474b75a1bf48bd09c060e0e3680",
-      "pcmVerified": true
+      "pcmVerified": true,
+      "losslessRepack": {
+        "sourceSha256": "6ac4e862d468223223813379219c30375fa2ea6e5768d6a7fc23f0d379f147cf",
+        "blockSize": 4096,
+        "decodedPcmSha256": "3e80d2fe6bd0daba6961bf1f7b465350946a0d07bb72dfc678ba0eac09aff5ef",
+        "task": "platform-joint-20261224-0222"
+      }
     },
     {
       "id": "pirate",

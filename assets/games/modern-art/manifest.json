@@ -543,7 +543,7 @@
           "firstSample": 0,
           "lastSample": 0,
           "maxSampleStep": 0.06036376953125,
-          "powerAbove4khz": 1.2732797511737025e-5
+          "powerAbove4khz": 0.000012732797511737025
         }
       },
       {
@@ -721,7 +721,7 @@
           "firstSample": 0,
           "lastSample": 0,
           "maxSampleStep": 0.068695068359375,
-          "powerAbove4khz": 1.1211076980469106e-5
+          "powerAbove4khz": 0.000011211076980469106
         }
       },
       {
@@ -1043,7 +1043,16 @@
           "firstSample": 0,
           "lastSample": 0,
           "maxSampleStep": 0.049224853515625,
-          "powerAbove4khz": 2.8563942218112452e-5
+          "powerAbove4khz": 0.000028563942218112452
+        },
+        "runtimeFlac": {
+          "sourceSha256": "6890864bd3894f6779fc0911447968df8f8fb64926fd24a468bdbff9faf6cdb6",
+          "blockSize": 4096,
+          "decodedPcmSha256": "6c3be6ffcaff5a8cc901e4326675f71162d79b78dbc7e74bf1a0b0ab0b99bea9",
+          "task": "platform-joint-20261224-0222",
+          "file": "round-result-v2.flac",
+          "bytes": 9116,
+          "sha256": "5488447460285eb0f1172d426dbb8a6d3ea325292272fb2ae487a355173b5998"
         }
       },
       {
@@ -1107,7 +1116,7 @@
           "firstSample": 0,
           "lastSample": 0,
           "maxSampleStep": 0.051605224609375,
-          "powerAbove4khz": 1.6792649209678185e-5
+          "powerAbove4khz": 0.000016792649209678185
         }
       },
       {
@@ -1207,7 +1216,7 @@
           "firstSample": 0,
           "lastSample": 0,
           "maxSampleStep": 0.061004638671875,
-          "powerAbove4khz": 9.549578478969819e-5
+          "powerAbove4khz": 0.00009549578478969819
         }
       }
     ],
