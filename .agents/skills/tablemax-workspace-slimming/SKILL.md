@@ -7,11 +7,16 @@ description: 盘点 TableMax 工作区容量、复审历史生成物，或执行
 
 先区分只读盘点、复审候选和已授权清理。**只读止于分析和预算。** 目录名、Git 忽略、历史清单或占用大都不能证明可以删除。
 
-1. 看工作树、当前发行指针、上次台账及本次目标，按[工作区维护](../../../docs/reference/workspace-maintenance.md#容量触发与深度瘦身2026-10-15)选分支。同一根目录按普通文件逻辑长度计量，含 Git 和实际嵌套仓库，记录但不跟随重解析点。先算目标缺口，再排大项。
+1. 看工作树、当前发行指针、上次台账及本次目标，按[工作区维护](../../../docs/reference/workspace-maintenance.md#容量触发与深度瘦身2026-10-15)选分支。全量计入 Git 和实际嵌套仓库，不跟随重解析点。日常预览排除嵌套仓库，单列其结果。先核对逐项字节，空目录和四舍五入的 GiB 显示不能证明收益。明确授权续清时可继续复审日常入口未覆盖的生成物，同轮只执行一次清理。
 2. 按[项目工作流](../../../docs/reference/deep-slimming-methodology.md#项目-agent-工作流)追溯生产者、现用读者和保留件，核对现存文件与原清单 SHA。按对象查细则，包括[渲染与数据库](../../../docs/reference/deep-slimming-methodology.md#渲染记录与数据库)、[源码与归档](../../../docs/reference/deep-slimming-methodology.md#源码与归档恢复)、[签名模块与载荷](../../../docs/reference/deep-slimming-methodology.md#签名模块与载荷)。保留未核实的对象、链接及目标、唯一输入、有效成品和恢复依赖。
 3. 历史比较先从发行记录确认最新两个三位公开版本，按[两周期窗口](../../../docs/reference/workspace-maintenance.md#历史可比性的两个公开版本周期2026-11-21)处理。目录沿用旧版号时核实实际验收包、冻结输入或生成批次。窗口外仅作比较的明细须先登记结论、失败原因和哈希。
 4. 分列已核验、保护、未知字节及证据开销，计算[预算与下界](../../../docs/reference/deep-slimming-methodology.md#预算与容量下界)。仅在授权内，按[维护工具](../../../tools/maintenance/README.md#人工深度瘦身)绑定来源、保留件、路径、长度、时间和 SHA。先预览。临时文件仍在[30 分钟保护期](../../../docs/reference/workspace-maintenance.md#tmp-临时内容的生命周期2026-10-11)时，交付入口并说明跳过原因和未验证项，正常结束，不为等待保护期结束而休眠、轮询或延迟交付。获准清理时校验预览哈希和空闲等门禁，只执行一次 Apply。失败保留现场，不补删。
 5. 用台账核对实际删除与缺失项。同口径报告净减量、目标差额和剩余大项，复验链接、恢复依赖与当前交付。清理结果归[项目瘦身记录](../../../docs/reference/project-slimming.md)，可复用经验归方法论。历史结论只证明原轮。
+
+## 续清时先核对变化
+
+- 上轮终值与本轮起点分别保留。复核旧清单的精确引用、保留件和恢复映射，区分已变化的指针与失效的原件。分别读取 `build/snapshots/latest.json` 和当前交付指针。即使四位版本相同，两个快照 ID 也可能不同。查清差异并分别绑定指针、快照和组装清单，保留仍需的依赖。无法解释的差异保护相关对象。
+- 按实际读写路径拆分隔离任务，区分运行输入、实例展开件与故意缺件的反例。按[签名模块与载荷](../../../docs/reference/deep-slimming-methodology.md#签名模块与载荷)从冻结外层包反查成员。执行前后从保留源逐项读回，核对路径、长度和 SHA。分别报告字节复核与实际运行验证。
 
 ## 基线前兼容材料复审
 
@@ -28,7 +33,7 @@ description: 盘点 TableMax 工作区容量、复审历史生成物，或执行
 3. 结束的临时任务先复核原清单与实际成员。按具体文件区分浏览器缓存、测试安装展开件、编译输出、签名包副本、训练中间数据及唯一输入。数据库须有生成器、场景和只读内容摘要，检查 WAL／SHM 与使用进程。当前目录名也可能包含旧轮材料，旧目录名也可能仍在接收新结果。拒绝凭名称清理数据库、凭证、私有状态和未明来源材料。
 4. 机器记录只需结论时保留小型索引、来源、结果、异常与哈希。确需全文且已无原位读者时，先试压，再对原路径、普通数据流、完整归档和逐成员 SHA 做真实复验。清单中用 `preservedArchive` 绑定永久归档。上一轮清理单中仍在使用的证明、原件、恢复配方及引用不能因压缩而失效。原清单缺项后不再重放。
 5. 工具与依赖默认保留。只对已有专用门禁的低频工具展开件考虑[离线恢复](../../../tools/build/README.md#低频原型工具链的离线恢复)。必须保留全部原包、配方、哈希和无法独立恢复的文件。先在空白隔离目录完成真实恢复、幂等和编译验证，再核对使用进程、互斥与读者。不能用能联网重下载代替恢复验证。
-6. 按路径去重后分别列毛候选、归档与审计成本、保守保护、未知、预计净减和实测净减。任务起点与执行前各留一次同口径采样。截屏重复量、试压差额与历史清单不得相加充作候选。记录剩余大项、未达目标原因和下次应先解决的依赖。不把 10 GB、9.5 GB 等单轮预算写成全局新门槛。
+6. 同口径记录起点、最终预览后和清后容量。以起点减清后值报告净减量，以台账删除量减净减量核对审计开销及同期变化。重复量、试压差额与清单候选不能叠加。上轮预算只作对照，不改变本轮门槛。
 
 ## 内置只读盘点
 
@@ -36,11 +41,11 @@ description: 盘点 TableMax 工作区容量、复审历史生成物，或执行
 
 ```powershell
 $measure = '.agents/skills/tablemax-workspace-slimming/scripts/Measure-Workspace.ps1'
-& $measure -Depth 3 -Top 100 -LimitBytes 20000000000 -GoalLowBytes 15000000000 -GoalHighBytes 17000000000 -BindCurrentDelivery
+& $measure -Depth 3 -Top 100 -BindCurrentDelivery
 # 先确认选定范围只有可读的测试输出。试压仅限显式列出的维护 JSON。
-& $measure -LimitBytes 10000000000 -BindCurrentDelivery -HashScopes 'artifacts/maintenance' -HashExtensions '.png' -HashMinBytes 1 -TrialReports $reviewedJsonPaths
+& $measure -BindCurrentDelivery -HashScopes $reviewedImageRoots -HashExtensions '.png' -HashMinBytes 1 -TrialReports $reviewedJsonPaths
 # 已有精确维护清单时才进行清单预算，可附 -VerifyManifest 逐个核对匹配文件的 SHA
-& $measure -Manifest $reviewedManifest -AdditionalBytes $futureEvidenceBytes -LimitBytes 20000000000 -BindCurrentDelivery
+& $measure -Manifest $reviewedManifest -VerifyManifest -AdditionalBytes $futureEvidenceBytes -LimitBytes $limitBytes -BindCurrentDelivery
 ```
 
 - `inventory` 给出完整普通文件逻辑字节、近期修改（扫描开始前 30 分钟起）、保守保护范围及其去重并集、未分类剩余、跳过链接和各类错误计数。保护范围包括 Git／实际嵌套仓库、跟踪文件、原件和交付目录、依赖缓存、已知链接目标。用 `-Protect` 加入本轮核实的额外精确仓库相对路径（例如正式验收目录、审阅稿依赖及历史恢复材料）。未知不等于可释放。
