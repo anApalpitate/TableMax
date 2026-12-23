@@ -73,6 +73,12 @@ node tools/test/platform/verify-save-storage-games.mjs <上一步最后一行JSO
 
 既有 [verify-rummikub-ui.mjs](games/rummikub/verify-rummikub-ui.mjs) 的 `--source-layout --task=tmp/<任务唯一ID> --evidence=<新轮名>` 分支只运行真实源码组件，不启动旧EXE或公共屏。复用同任务统一基线准备的`legal-fixtures.json`作为RoomCoordinator元数据，以真实规则校验与投影构造106牌守恒的受控30牌架、13张长顺子和百搭局面；不宣称自然推进到达。按`game:rummikub`显式计划执行P390×844／L1280×720的逐牌44px命中、拆分撤销、旋转草稿、决策失效、百搭及合法提交；命令保存在本地并由规则校验，不证明服务保存。辅助模块非独立入口；临时内容在任务`rummikub/<轮名>`，正式报告及截图在维护目录同位置。
 
+## 电力公司与马尼拉源码联验
+
+按[首轮记录](../../docs/reports/tabletop-relief-2026-12-24.md)选用版本 2 计划。`runtime` 为 `node`，`nodeArgs` 为 `["--import=tsx"]`，`args` 依次传任务 ID（不含 `tmp/`）和全新轮名。`game:power-grid,shared` 登记[建城与保存](games/power-grid/verify-construction.mjs)及[三人整局](games/power-grid/verify-match.mjs)。`game:manila,shared` 登记[五端航行](games/manila/verify-voyage.mjs)。均使用回环服务和隔离 SQLite，报告在 `artifacts/maintenance/<任务ID>/ui/<轮名>/`。
+
+[港湾](games/manila/verify-manila-harbor.mjs)与[触控](games/manila/verify-manila-touch.mjs)计划使用 `game:manila`。传 `--task=tmp/<任务ID>` 和 `--evidence=<新轮名>` 时，夹具写入任务临时目录，证据写入 `artifacts/maintenance/<任务ID>/manila/<轮名>/`。触控可显式选择 `--widths=320,390,620,621,749,750`，`--only=setup,pilot-small,pilot-large,labels` 检查调位、范围底色和数字间距。
+
 ## 马尼拉信息精简与行动引导
 
 该港湾入口也接受`--task=tmp/<安全任务名>`，将临时构建集中于任务下`manila/<evidence>`，正式证据归`artifacts/maintenance/<任务名>/manila/<evidence>`；省略时仍保留旧默认路径。参数迁移不等于旧全矩阵已执行。

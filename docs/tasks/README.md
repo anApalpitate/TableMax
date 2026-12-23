@@ -6,7 +6,7 @@
 
 ## 下一项首先做
 
-**[电力公司六人密集局改造](../games/power-grid/interaction.md#六人密集局改造验收计划)**。先做二维可读性与浅浮雕对照，再补[马尼拉一段航行小样](../games/manila/visual-design.md#微缩港湾试点)。按[最终方案](game-3d-adaptation.md#开发与验收顺序)验收，按需留存中间成果，随任务[记录开发效率](development-efficiency.md#下一轮实测)。
+[六人建城和三人整局](../reports/tabletop-relief-2026-12-24.md#电力公司)与[马尼拉航行](../reports/tabletop-relief-2026-12-24.md#马尼拉)已通过源码验证。下一步补真人辨认、点选和试听，复核低配手机长帧。马尼拉完整改造仍在第三批。
 
 ## 后续开发接续入口
 
