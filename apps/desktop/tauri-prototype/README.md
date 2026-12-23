@@ -2,6 +2,8 @@
 
 这个 Tauri 2 原型使用系统 WebView，启动已装配的 TableMax Node 服务。现有桌面发行、安装器及更新流程见[架构任务](../../../docs/tasks/architecture-optimization.md)。
 
+[2026-12-23 的 Windows 复验](../../../docs/reports/windows-capacity-2026-12-23.md)记录了首导航改动、快速重开、故障恢复和包体对照。正式交付仍为 WinForms。
+
 ## 构建与运行
 
 使用 Rust 1.95.0 和平台开发工具，从仓库根目录构建。Cargo 依赖由 `Cargo.lock` 锁定，二进制输出写入 Git 忽略的构建目录。[Tauri 平台前置条件](https://v2.tauri.app/start/prerequisites/)
@@ -11,6 +13,8 @@
 ```text
 cargo build --locked --manifest-path apps/desktop/tauri-prototype/Cargo.toml --target-dir build/tauri-prototype
 ```
+
+项目内的离线 GNU 环境先按[锁定配方](../../../tools/build/README.md#低频原型工具链的离线恢复)核实。使用隔离副本时，把原包及配方中的独有文件按相对路径复制到任务目录，再指定 `-CacheRoot` 和 `-StageParent` 还原。将 Cargo 的 Windows GNU 链接器指向还原后 `lib/rustlib/x86_64-pc-windows-gnu/bin/self-contained` 下的 `x86_64-w64-mingw32-gcc.exe`，使用 `-C link-self-contained=yes`。若 `dlltool -v` 显示正在找同目录的 `as` 并报创建进程失败，仅在已核验的任务隔离副本内给 `x86_64-w64-mingw32-as.exe` 建立同字节的 `as.exe` 副本，禁止覆盖。先试编导入库再运行完整的 `cargo test --locked --offline` 和构建。常规 WinForms 开发无需这套工具。
 
 - Windows 开发对照使用 `build/desktop/`，其中包含开发装配清单、Node 和网页。用正常的 Windows 原生构建入口准备该目录。
 - Apple Silicon 使用[签名运行目录装配入口](../../../tools/build/README.md)，在 Mac 上装配可保留包内 Node 的执行权限。
