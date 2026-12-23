@@ -13,6 +13,7 @@ import { access, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve, dirname } from 'node:path';
 import { launchDesktop, desktopExecutable } from '../support/desktop-test.mjs';
 import { verificationOutput } from '../support/verification-output.mjs';
+import { bindSourceRuntime } from '../support/source-runtime.mjs';
 
 const portable = process.argv.includes('--portable');
 const evidenceName = process.argv
@@ -25,32 +26,54 @@ assert.ok(
 const executableArgument = process.argv.find((value) =>
   value.startsWith('--executable='),
 );
-const executablePath = executableArgument
-  ? resolve(executableArgument.slice('--executable='.length))
-  : desktopExecutable;
+const sourceArgument = process.argv.find((value) =>
+  value.startsWith('--source-runtime='),
+);
+if (sourceArgument)
+  assert(!portable && !executableArgument, 'Choose exactly one runtime source');
+const source = sourceArgument
+  ? await bindSourceRuntime(sourceArgument.slice('--source-runtime='.length))
+  : undefined;
+const packaged = Boolean(source || portable);
+const executablePath = source
+  ? join(source.extracted, 'TableMax.exe')
+  : executableArgument
+    ? resolve(executableArgument.slice('--executable='.length))
+    : desktopExecutable;
 if (portable && !executableArgument)
   throw new Error('Portable safety requires the actual extracted executable');
-const output = verificationOutput(
-  'webview2',
-  evidenceName ?? (portable ? 'safety-portable' : 'safety'),
-);
+const output = source
+  ? resolve(
+      process.env.TABLEMAX_TEST_OUTPUT_DIR ??
+        join(source.taskRoot, 'native-safety'),
+    )
+  : verificationOutput(
+      'webview2',
+      evidenceName ?? (portable ? 'safety-portable' : 'safety'),
+    );
 await mkdir(output, { recursive: true });
 await mkdir('tmp', { recursive: true });
-const dataDir = await mkdtemp(resolve('tmp/desktop-verify-'));
+const dataDir = await mkdtemp(
+  join(source?.taskRoot ?? resolve('tmp'), 'desktop-verify-'),
+);
 const env = {
   ...process.env,
   TABLEMAX_DATA_DIR: dataDir,
+  ...(source
+    ? { TABLEMAX_BOX_DIRECTORY: dataDir, TEMP: dataDir, TMP: dataDir }
+    : {}),
   TABLEMAX_HOST: '127.0.0.1',
   TABLEMAX_PORT: '0',
 };
 delete env.TABLEMAX_WEB_DEV_URL;
 delete env.NODE_PATH;
 delete env.ELECTRON_RUN_AS_NODE;
-if (portable)
+if (packaged)
   env.PATH = `${process.env.SystemRoot}\\system32;${process.env.SystemRoot}`;
 const evidence = {
   startedAt: new Date().toISOString(),
   portable,
+  source: source?.binding,
   executablePath,
   checks: [],
   result: 'started',
@@ -106,8 +129,8 @@ async function stopped(origin) {
         signal: AbortSignal.timeout(400),
       });
       return false;
-    } catch {
-      return true;
+    } catch (error) {
+      return error.cause?.code === 'ECONNREFUSED';
     }
   }, 'Independent service did not stop');
 }
@@ -165,7 +188,7 @@ try {
   await host.locator('.connection.online').waitFor();
   const origin = new URL(host.url()).origin;
   const nativeRuntime = await desktop.request('runtime');
-  assert.equal(nativeRuntime.packaged, portable);
+  assert.equal(nativeRuntime.packaged, packaged);
   const packagedIdentity = JSON.parse(
     await readFile(join(dirname(executablePath), 'package.json'), 'utf8'),
   );
@@ -182,7 +205,7 @@ try {
   evidence.checks.push(
     'Bundled Node and private administrator credential handoff',
   );
-  if (portable) {
+  if (packaged) {
     assert.equal(
       await host.evaluate(() => typeof window.tablemaxPackages),
       'undefined',
@@ -206,6 +229,7 @@ try {
       'rummikub',
       'uno',
       'avalon',
+      ...(source ? ['manila', 'ra'] : []),
     ])
       await library.locator(`[data-game-id="${id}"]`).waitFor();
     assert.equal(
@@ -216,7 +240,9 @@ try {
     );
     await host.keyboard.press('Escape');
     evidence.checks.push(
-      'Actual complete EXE includes six games and rejects retired package APIs and native picker',
+      source
+        ? 'All eight source games render without retired package controls'
+        : 'Actual complete EXE includes six games and rejects retired package APIs and native picker',
     );
   }
   assert.equal(
@@ -363,7 +389,7 @@ try {
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9222',
     WEBVIEW2_USER_DATA_FOLDER: forbiddenCache,
     WEBVIEW2_WAIT_FOR_SCRIPT_DEBUGGER: '1',
-    ...(portable ? { TABLEMAX_WEB_DEV_URL: 'http://127.0.0.1:9' } : {}),
+    ...(packaged ? { TABLEMAX_WEB_DEV_URL: 'http://127.0.0.1:9' } : {}),
     NODE_OPTIONS: '--inspect=9229',
   });
   assert.equal(check.code, 0, check.stderr);
@@ -411,6 +437,7 @@ try {
   evidence.checks.push(
     'Parent crash releases Job Object and terminates bundled Node',
   );
+  await source?.assertUnchanged();
   evidence.result = 'passed';
 } catch (error) {
   evidence.result = 'failed';

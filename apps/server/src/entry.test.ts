@@ -77,10 +77,14 @@ function configuration(): ServiceConfig {
   return { host: '127.0.0.1', port: 0, dataDir, webDir, playMode: 'test' };
 }
 
-function launch(config?: ServiceConfig) {
+function launch(config?: ServiceConfig, reportDataReady = false) {
   const child = spawn(
     process.execPath,
-    [bundle, ...(config ? [] : ['--desktop-pipe'])],
+    [
+      bundle,
+      ...(config ? [] : ['--desktop-pipe']),
+      ...(reportDataReady ? ['--desktop-data-ready'] : []),
+    ],
     {
       cwd: directory,
       windowsHide: true,
@@ -507,6 +511,39 @@ it('rejects unmarked legacy saves through both read-only preflight and ordinary 
   files.forEach((name, index) =>
     expect(readFileSync(join(config.dataDir, name))).toEqual(before[index]),
   );
+});
+
+it('signals the isolated data directory once before readiness and never for an incompatible source', async () => {
+  const config = configuration();
+  const running = launch(undefined, true);
+  running.send({ type: 'start', config });
+  expect(await running.first()).toEqual({ type: 'data-ready' });
+  await expect.poll(() => running.messages.length, { timeout: 5000 }).toBe(2);
+  ServiceReadySchema.parse(running.messages[1]);
+  running.send({ type: 'stop' });
+  expect(await running.exited).toBe(0);
+  expect(running.messages.at(-1)).toEqual({
+    type: 'stopped',
+    status: 'drained',
+  });
+  const marker = join(config.dataDir, DATA_IDENTITY_FILE);
+  const original = readFileSync(marker);
+  const rejected = launch(undefined, true);
+  rejected.send({
+    type: 'start',
+    config: {
+      ...config,
+      dataIdentity: { buildVersion: '3.1.2.3', buildSha256: '7'.repeat(64) },
+    },
+  });
+  expect(await rejected.exited).toBe(1);
+  expect(rejected.messages).toEqual([
+    expect.objectContaining({
+      type: 'error',
+      message: 'data-origin-incompatible',
+    }),
+  ]);
+  expect(readFileSync(marker)).toEqual(original);
 });
 
 it('runs the empty preflight without creating a marker or touching the config', async () => {

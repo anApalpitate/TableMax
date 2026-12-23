@@ -66,7 +66,26 @@ export const currentReleases = ids.map((id) => {
   assert(release);
   return release;
 });
-assert.equal(currentReleases.length, 9);
+// The sealed 1.0.9.3 delivery predates the original-only change. Never
+// infer the expected lineup from the catalog that this test is checking.
+const expected = [
+  'pokemon-encounters:original',
+  'modern-art:',
+  'power-grid:',
+  'rummikub:',
+  'uno:',
+  'avalon:configured',
+  'manila:',
+  'ra:',
+];
+if (frozen && /^1\.0\.9\.[0-3]$/.test(frozen.manifest.buildVersion))
+  expected.push('pokemon-encounters:expansion');
+assert.deepEqual(
+  currentReleases
+    .map((release) => release.gameId + ':' + (release.variantId ?? ''))
+    .sort(),
+  expected.sort(),
+);
 if (frozen)
   assert.deepEqual(
     [...frozen.manifest.preinstalled.releaseIds].sort(),

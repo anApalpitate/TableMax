@@ -12,9 +12,12 @@ import { digest, keyOf } from '../runner/evidence.mjs';
 import { assertWorkspaceRoot } from '../../shared/workspace-root.mjs';
 
 /** Filesystem-only installation-shaped fixture. Never registers or installs an app. */
-export function createInstallationFixture() {
+export function createInstallationFixture(taskRoot = 'tmp') {
   assertWorkspaceRoot();
-  const temporary = resolve('tmp');
+  if (taskRoot !== 'tmp' && !/^tmp\/[a-z0-9][a-z0-9-]{0,79}$/.test(taskRoot))
+    throw new Error('Expected a task directory inside tmp');
+  const temporary = resolve(taskRoot);
+  assertNoLinks(temporary);
   mkdirSync(temporary, { recursive: true });
   assertNoLinks(temporary);
   const work = mkdtempSync(join(temporary, 'installation-fixture-'));

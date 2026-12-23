@@ -36,6 +36,8 @@ namespace TableMax.Desktop
         private int servicePort;
         private int? startupServiceExitCode;
         private string startupStage = "start.initializing";
+        private readonly Dictionary<string, long> startupTimes = new Dictionary<string, long>();
+        internal CompatibilityException PreflightRejection { get; private set; }
         private Dictionary<string, object> health;
         private bool quitting, booting = true, powerActive, displayPowerActive, prototypeHost;
         private int nextId = 1;
@@ -86,7 +88,6 @@ namespace TableMax.Desktop
             System.Environment.SetEnvironmentVariable("TABLEMAX_INSTALLATION_HEALTH_PIPE", null);
             System.Environment.SetEnvironmentVariable("TABLEMAX_INSTALLATION_HEALTH_TOKEN", null);
             System.Environment.SetEnvironmentVariable("TABLEMAX_INSTALLATION_INDEPENDENT", null);
-            updates = new ApplicationUpdate(installation, Testing, PrepareUpdate, () => Post(async () => await Quit()), UpdateStopped, value => Post(() => { foreach (var window in windows.ToArray()) if (!window.IsDisposed && window.Managed && window.Role == "host") window.Changed("update", value); }));
             // Shared runtime, cache location and production debug policy belong to
             // the application; inherited development overrides must not change them.
             foreach (string name in System.Environment.GetEnvironmentVariables().Keys)
@@ -129,22 +130,42 @@ namespace TableMax.Desktop
                 System.Environment.SetEnvironmentVariable("NODE_OPTIONS", null);
                 System.Environment.SetEnvironmentVariable("NODE_PATH", null);
                 StartupStage("service.start.await");
-                var starting = service.Start(directory, DataCompatibility.ServiceConfiguration(directory, Storage.Root, DataDirectory, dataIdentity,
-                    System.Environment.GetEnvironmentVariable("TABLEMAX_HOST") ?? "0.0.0.0", port,
-                    arguments.Contains("--tablemax-play-mode") ? "play" : Testing || arguments.Contains("--tablemax-test-mode") ? "test" : "play"));
-                // Program has completed the read-only compatibility check. Overlap
-                // only an existing desktop profile with service startup. Do not
-                // touch a fresh data directory or the installer health sequence.
-                if (!starting.IsCompleted && !independentData && String.IsNullOrEmpty(healthPipe) &&
+                var parallel = !independentData && String.IsNullOrEmpty(healthPipe);
+                // An empty (possibly external) data directory stays free of browser
+                // files until the first successful service start. Only reuse an
+                // existing profile and never switch to a fallback directory.
+                var existingProfile = parallel &&
                     File.Exists(Path.Combine(DataDirectory, DataCompatibility.Marker)) &&
-                    Directory.Exists(Path.Combine(DataDirectory, "desktop", "webview2", "EBWebView")))
+                    Directory.Exists(Path.Combine(DataDirectory, "desktop", "webview2", "EBWebView"));
+                if (parallel) Program.PreflightStartMs = Program.StartupClock.ElapsedMilliseconds;
+                var starting = ObserveServiceStart(service.Start(directory, DataCompatibility.ServiceConfiguration(directory, Storage.Root, DataDirectory, dataIdentity,
+                    System.Environment.GetEnvironmentVariable("TABLEMAX_HOST") ?? "0.0.0.0", port,
+                    arguments.Contains("--tablemax-play-mode") ? "play" : Testing || arguments.Contains("--tablemax-test-mode") ? "test" : "play"), parallel));
+                // The service owns the read-only inspection and final signature
+                // check. No profile, page or bridge may precede its acknowledgement.
+                if (parallel)
                 {
-                    await Task.WhenAll(starting, PrepareHost(options));
-                    controllerPrepared = true;
+                    await Task.WhenAny(service.DataReady, starting);
+                    if (!service.DataReady.IsCompleted)
+                    {
+                        try { await starting; }
+                        catch (CompatibilityException rejection)
+                        {
+                            PreflightRejection = rejection;
+                            await Quit();
+                            return;
+                        }
+                    }
+                    Program.PreflightEndMs = Program.StartupClock.ElapsedMilliseconds;
+                    if (existingProfile && !starting.IsCompleted)
+                    {
+                        await Task.WhenAll(starting, PrepareHost(options));
+                        controllerPrepared = true;
+                    }
                 }
                 var ready = await starting;
                 dataReady = true;
-                StartupStage("service.start.ready");
+                StartupStage("service.start.joined");
                 EnsureServiceAlive();
                 servicePort = (int)Json.Number(ready, "port");
                 Origin = "http://127.0.0.1:" + servicePort;
@@ -154,6 +175,7 @@ namespace TableMax.Desktop
                 Origin = parsed.GetLeftPart(UriPartial.Authority);
                 hostUrl = Origin + "/host#host=" + Uri.EscapeDataString(Json.String(ready, "hostToken"));
             }
+            updates = new ApplicationUpdate(installation, Testing, PrepareUpdate, () => Post(async () => await Quit()), UpdateStopped, value => Post(() => { foreach (var window in windows.ToArray()) if (!window.IsDisposed && window.Managed && window.Role == "host") window.Changed("update", value); }));
             if (Environment == null) await CreateEnvironment(options);
             EnsureServiceAlive();
             // ShowHost awaits NativeWindow.Initialize, including controller creation
@@ -185,11 +207,22 @@ namespace TableMax.Desktop
             }
             else if (Testing)
             {
-                Write(new { type = "desktop-ready", origin = Origin, servicePid = service?.Id ?? 0, desktopPid = Process.GetCurrentProcess().Id, packaged = IsPackaged, cdpPort = CdpPort, controllerPrepared });
+                startupTimes["identity"] = Program.IdentityReadyMs;
+                startupTimes["preflight.start"] = Program.PreflightStartMs;
+                startupTimes["preflight.end"] = Program.PreflightEndMs;
+                Write(new { type = "desktop-ready", origin = Origin, servicePid = service?.Id ?? 0, desktopPid = Process.GetCurrentProcess().Id, packaged = IsPackaged, cdpPort = CdpPort, controllerPrepared, startupTimes });
                 _ = Task.Run(ReadTestCommands);
             }
             startupFeedback?.Close();
             if (!Checking && updateRequested) await OpenUpdatePanel();
+        }
+        private async Task<Dictionary<string, object>> ObserveServiceStart(Task<Dictionary<string, object>> start)
+        {
+            var result = await start;
+            // Controller creation may still be running. Do not include that wait
+            // in the service-ready timestamp or expose its origin any earlier.
+            StartupStage("service.start.ready");
+            return result;
         }
         private async Task CreateEnvironment(CoreWebView2EnvironmentOptions options)
         {
@@ -221,6 +254,7 @@ namespace TableMax.Desktop
             await CreateEnvironment(options);
             preparedHost = new NativeWindow(this, nextId++, "host", 1080, 800, true, "desktop", false);
             await preparedHost.PrepareController();
+            if (Testing) startupTimes["controller"] = Program.StartupClock.ElapsedMilliseconds;
         }
         private async Task OpenUpdatePanel()
         {
@@ -418,6 +452,7 @@ namespace TableMax.Desktop
         private void StartupStage(string stage)
         {
             startupStage = stage;
+            if (Testing) startupTimes[stage] = Program.StartupClock.ElapsedMilliseconds;
             if (Checking) Log("Startup stage: " + stage);
         }
         private async Task Failure(Exception cause)
@@ -511,7 +546,10 @@ namespace TableMax.Desktop
                     {
                         var stopped = await service.Stop();
                         Log("Service shutdown: " + stopped.Status);
-                        if (!stopped.Confirmed && stopped.Status != "not-started") Program.ExitCode = 1;
+                        // A rejected read-only inspection exits with code 1. It
+                        // never entered a live session and has no save to drain.
+                        var rejected = PreflightRejection != null && stopped.Status == "failed" && stopped.ExitCode == 1;
+                        if (!rejected && !stopped.Confirmed && stopped.Status != "not-started") Program.ExitCode = 1;
                     }
                     catch (Exception cause) { Log("Service shutdown: " + cause.Message); Program.ExitCode = 1; }
                     finally { service.Dispose(); service = null; }

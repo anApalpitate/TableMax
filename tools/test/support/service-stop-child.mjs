@@ -19,6 +19,8 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   const message = JSON.parse(line);
   if (message.type === 'start') {
     mode = message.config.mode;
+    if (mode === 'duplicate-data-ready')
+      process.stdout.write('{"type":"data-ready"}\n{"type":"data-ready"}\n');
     process.stdout.write(
       JSON.stringify({
         type: 'ready',

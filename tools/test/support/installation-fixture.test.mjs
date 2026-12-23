@@ -8,8 +8,20 @@ import {
   protectedFixtureHashes,
 } from './installation-fixture.mjs';
 
+test('a scoped fixture cannot escape the selected task directory', () => {
+  for (const path of [
+    'tmp/../artifacts',
+    'tmp/a/b',
+    'tmp/.',
+    'tmp/..',
+    'tmp/UPPER',
+    '/tmp/fixture',
+  ])
+    assert.throws(() => createInstallationFixture(path), /task directory/);
+});
+
 test('binds the before state, including same-length changes, empty directories and extra user files', () => {
-  const fixture = createInstallationFixture();
+  const fixture = createInstallationFixture(process.env.TABLEMAX_TASK_TMP);
   const original = fixture.snapshot();
   const protectedBefore = protectedFixtureHashes(fixture);
   writeFileSync(fixture.path('候选文件.txt'), 'old');
@@ -24,7 +36,7 @@ test('binds the before state, including same-length changes, empty directories a
 });
 
 test('rejects escaped paths, mismatched fixture identity and linked directories', () => {
-  const fixture = createInstallationFixture();
+  const fixture = createInstallationFixture(process.env.TABLEMAX_TASK_TMP);
   assert.throws(() => fixture.path('../outside'), /escapes/);
   assert.throws(
     () => snapshotFixture(fixture.work, 'another-instance'),

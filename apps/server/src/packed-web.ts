@@ -1,17 +1,70 @@
-import type { FastifyInstance } from 'fastify';
-import { existsSync, readdirSync } from 'node:fs';
+import type { FastifyInstance, FastifyReply } from 'fastify';
+import { createReadStream, existsSync, readdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { brotliDecompress } from 'node:zlib';
+import { pipeline } from 'node:stream';
+import {
+  brotliDecompress,
+  createGzip,
+  createBrotliCompress,
+  constants,
+  gzip,
+} from 'node:zlib';
 
 const decompress = promisify(brotliDecompress);
+const gzipBytes = promisify(gzip);
 const contentTypes = {
   js: 'text/javascript; charset=utf-8',
   css: 'text/css; charset=utf-8',
 } as const;
 
-/** Preserve the public URLs and identity response for the packed shared runtime. */
+// Only the public scripts and styles use this path. Session data, credentials,
+// private projections, audio and byte-range requests never enter an encoder.
+function encodingFor(value: string | string[] | undefined) {
+  const header = Array.isArray(value) ? value.join(',') : value;
+  if (!header) return 'identity';
+  const q = new Map<string, number>();
+  for (const item of header.split(',')) {
+    const match =
+      /^(br|gzip|identity|\*)(?:\s*;\s*q=(0(?:\.\d{0,3})?|1(?:\.0{0,3})?))?$/i.exec(
+        item.trim(),
+      );
+    if (match) q.set(match[1]!.toLowerCase(), Number(match[2] ?? 1));
+  }
+  const all = q.get('*');
+  const br = q.get('br') ?? all ?? 0,
+    gz = q.get('gzip') ?? all ?? 0;
+  const identity = q.get('identity') ?? (all === 0 ? 0 : undefined);
+  if (identity !== undefined && identity > Math.max(br, gz)) return 'identity';
+  if (br > 0 && br >= gz) return 'br';
+  if (gz > 0) return 'gzip';
+  return identity === 0 ? null : 'identity';
+}
+
+/** Stream approved public game code; do not cache a release across requests. */
+export function sendGameCode(reply: FastifyReply, path: string) {
+  reply.header('Vary', 'Accept-Encoding');
+  const encoding = encodingFor(reply.request.headers['accept-encoding']);
+  if (!encoding)
+    return reply.code(406).header('Cache-Control', 'no-store').send();
+  const file = createReadStream(path);
+  if (encoding === 'identity') return reply.send(file);
+  const encoder =
+    encoding === 'gzip'
+      ? createGzip({ level: 4 })
+      : createBrotliCompress({
+          params: { [constants.BROTLI_PARAM_QUALITY]: 4 },
+        });
+  // Propagate source and client aborts in both directions.
+  pipeline(file, encoder, (error) => {
+    if (error && !encoder.destroyed) encoder.destroy(error);
+  });
+  return reply.header('Content-Encoding', encoding).send(encoder);
+}
+
+/** Preserve the original URLs, bounded decompression and identity fallback. */
 export function registerPackedWeb(app: FastifyInstance, root: string): void {
   for (const directory of ['assets', 'runtime/v1', 'runtime/v1/assets']) {
     const location = join(root, directory);
@@ -24,12 +77,49 @@ export function registerPackedWeb(app: FastifyInstance, root: string): void {
         string,
         keyof typeof contentTypes,
       ];
-      app.get('/' + directory + '/' + name, async (_request, reply) => {
+      // Per service and route. Always re-read the actual compressed asset,
+      // including on a conditional request. Do not trust mtime or length.
+      let checked: { tag: string; gzip?: Buffer } | undefined;
+      app.get('/' + directory + '/' + name, async (request, reply) => {
+        reply.header('Vary', 'Accept-Encoding');
+        const encoding = encodingFor(
+          request.headers.range
+            ? 'identity'
+            : request.headers['accept-encoding'],
+        );
+        if (!encoding) return reply.code(406).send();
         const packed = await readFile(join(location, file.name));
-        const data = await decompress(packed, {
-          maxOutputLength: 4 * 1024 * 1024,
-        });
-        return reply.type(contentTypes[extension]).send(data);
+        const tag =
+          '"' + createHash('sha256').update(packed).digest('base64url') + '"';
+        const unpack = () =>
+          decompress(packed, { maxOutputLength: 4 * 1024 * 1024 });
+        let data: Buffer | undefined;
+        if (checked?.tag !== tag) {
+          data = await unpack();
+          checked = { tag };
+        }
+        const current = checked;
+        // Weak comparison is appropriate across equivalent HTTP codings.
+        reply.header('Cache-Control', 'no-cache').header('ETag', 'W/' + tag);
+        if (
+          request.headers['if-none-match']
+            ?.split(',')
+            .some(
+              (v) => v.trim() === '*' || v.trim().replace(/^W\//, '') === tag,
+            )
+        )
+          return reply.code(304).send();
+        reply.type(contentTypes[extension]);
+        if (encoding === 'identity')
+          return reply.send(data ?? (await unpack()));
+        const body =
+          encoding === 'br'
+            ? packed
+            : (current.gzip ??
+              (await gzipBytes(data ?? (await unpack()), { level: 4 })));
+        if (encoding === 'gzip' && body.length <= 256 * 1024)
+          current.gzip = body;
+        return reply.header('Content-Encoding', encoding).send(body);
       });
     }
   }

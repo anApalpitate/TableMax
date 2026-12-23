@@ -37,6 +37,11 @@ async function start(config: ServiceConfig) {
       // directly during validation instead of waiting on the event loop.
       writeSync(1, '{"type":"startup-progress","stage":"data-validation"}\n');
     },
+    privatePipe && process.argv.includes('--desktop-data-ready')
+      ? () => {
+          writeSync(1, '{"type":"data-ready"}\n');
+        }
+      : undefined,
   );
   const port = await service.listen();
   // EOF or stop can arrive while SQLite and the HTTP listener are opening.

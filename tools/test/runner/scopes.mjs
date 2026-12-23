@@ -398,6 +398,12 @@ const verificationScopes = {
   'tools/test/support/screenshots.test.mjs': ['tooling'],
   'tools/test/support/installation-fixture.test.mjs': ['tooling'],
   'tools/test/desktop/verify-service-stop.mjs': ['shared', 'tooling'],
+  'tools/test/desktop/verify-native-safety.mjs': [
+    'box',
+    'shared',
+    'tooling',
+    ...gameScopes,
+  ],
   'tools/test/desktop/verify-portable-storage.mjs': [
     'box',
     'shared',

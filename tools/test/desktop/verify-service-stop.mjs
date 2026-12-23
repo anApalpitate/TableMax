@@ -11,6 +11,8 @@ import {
 } from '../support/installation-fixture.mjs';
 import { extractCurrentDelivery } from '../support/shipping-input.mjs';
 import { digest } from '../runner/evidence.mjs';
+import { bindSourceRuntime } from '../support/source-runtime.mjs';
+import { readCurrentSave } from '../../../apps/server/src/save-codec.mjs';
 import { verificationOutput } from '../support/verification-output.mjs';
 import { assertWorkspaceRoot } from '../../shared/workspace-root.mjs';
 import { packService } from '../../build/service-brotli.mjs';
@@ -18,7 +20,10 @@ import { packService } from '../../build/service-brotli.mjs';
 assertWorkspaceRoot();
 assert.equal(process.platform, 'win32');
 const run = promisify(execFile);
-const fixture = createInstallationFixture();
+const sourceRuntime = process.argv
+  .find((arg) => arg.startsWith('--source-runtime='))
+  ?.slice('--source-runtime='.length);
+const fixture = createInstallationFixture(process.env.TABLEMAX_TASK_TMP);
 const startedAt = new Date().toISOString();
 const output = resolve(
   process.env.TABLEMAX_TEST_OUTPUT_DIR ??
@@ -35,6 +40,9 @@ const sources = [
   'apps/desktop/native/ServiceProcess.cs',
   'apps/desktop/native/NativeMethods.cs',
   'apps/desktop/native/Json.cs',
+  'apps/desktop/installation-runtime/InstallationCore.cs',
+  'apps/desktop/installation-runtime/DataCompatibility.cs',
+  'tools/test/support/service-stop-child.mjs',
 ];
 const checks = [];
 let failure;
@@ -73,7 +81,9 @@ try {
       ...['mscorlib', 'System', 'System.Core', 'System.Web.Extensions'].map(
         (name) => '/reference:' + join(references, name + '.dll'),
       ),
-      ...sources.map((path) => resolve(path)),
+      ...sources
+        .filter((path) => path.endsWith('.cs'))
+        .map((path) => resolve(path)),
     ],
     { windowsHide: true, timeout: 60000 },
   );
@@ -93,6 +103,8 @@ try {
   for (const [mode, expected, confirmed] of [
     ['not-started', 'not-started', false],
     ['drained', 'drained', true],
+    ['missing-data-ready', 'failed', false],
+    ['duplicate-data-ready', 'failed', false],
     ['no-confirmation', 'failed', false],
     ['save-failed', 'save-failed', false],
     ['invalid-confirmation', 'failed', false],
@@ -109,6 +121,8 @@ try {
     assert.equal(result.status, expected, mode);
     assert.equal(result.confirmed, confirmed, mode);
     assert.equal(result.repeatedStopShared, true);
+    if (mode.endsWith('data-ready'))
+      assert.equal(result.rejectedBeforeReady, true);
     if (mode === 'not-started') assert.equal(result.restartRejected, true);
     if (result.pid)
       assert.throws(
@@ -118,19 +132,25 @@ try {
     assert.deepEqual(protectedFixtureHashes(fixture), protectedBefore);
     checks.push(result);
   }
-  delivery = await extractCurrentDelivery({ work: fixture.work });
-  const source = join(delivery.extracted, 'server.cjs');
-  await build({
-    entryPoints: ['apps/server/src/entry.ts'],
-    outfile: source,
-    bundle: true,
-    minify: true,
-    platform: 'node',
-    format: 'cjs',
-    target: 'node22',
-    logLevel: 'warning',
-  });
-  await packService(source);
+  if (sourceRuntime !== undefined) {
+    // A pre-baseline delivery can have a different game catalog. Exercise the
+    // private service pipe with one complete, internally signed source build.
+    delivery = await bindSourceRuntime(sourceRuntime);
+  } else {
+    delivery = await extractCurrentDelivery({ work: fixture.work });
+    const source = join(delivery.extracted, 'server.cjs');
+    await build({
+      entryPoints: ['apps/server/src/entry.ts'],
+      outfile: source,
+      bundle: true,
+      minify: true,
+      platform: 'node',
+      format: 'cjs',
+      target: 'node22',
+      logLevel: 'warning',
+    });
+    await packService(source);
+  }
   candidate = {
     source: 'current workspace server candidate; not a new release',
     files: await Promise.all(
@@ -160,10 +180,8 @@ try {
       database.prepare('PRAGMA quick_check').get().quick_check,
       'ok',
     );
-    const stored = JSON.parse(
-      database.prepare('SELECT data FROM saves WHERE id=1').get().data,
-    );
-    assert.equal((stored.value ?? stored).seats[0].name, '关闭测试');
+    const stored = readCurrentSave(database);
+    assert.equal(stored.seats[0].name, '关闭测试');
   } finally {
     database.close();
   }

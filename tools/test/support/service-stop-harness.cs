@@ -19,12 +19,23 @@ namespace TableMax.Desktop
             using (var service = new ServiceProcess(_ => { }))
             {
                 int pid = 0;
+                bool rejectedBeforeReady = false;
                 if (mode != "not-started")
                 {
                     object config = mode == "real-entry"
                         ? (object)new { host = "127.0.0.1", port = 0, dataDir = data, webDir = Path.Combine(directory, "web"), gamesDir = Path.Combine(box, "games"), playMode = "test" }
                         : new { mode };
-                    var ready = await service.Start(directory, config);
+                    var expectRejection = mode == "missing-data-ready" || mode == "duplicate-data-ready";
+                    System.Collections.Generic.Dictionary<string, object> ready = null;
+                    try
+                    {
+                        ready = await service.Start(directory, config, expectRejection || mode == "real-entry");
+                        if (expectRejection) throw new InvalidOperationException("Bad startup ordering was accepted.");
+                    }
+                    catch (IOException error) when (expectRejection && (error.Message == "Missing data validation acknowledgement." || error.Message == "Unexpected data validation acknowledgement."))
+                    {
+                        rejectedBeforeReady = true;
+                    }
                     pid = service.Id;
                     if (mode == "real-entry")
                     {
@@ -49,7 +60,7 @@ namespace TableMax.Desktop
                     catch (InvalidOperationException) { restartRejected = true; }
                     if (!restartRejected) throw new IOException("Stopped service accepted a new start.");
                 }
-                Console.WriteLine(Json.Encode(new { mode, pid, status = result.Status, exitCode = result.ExitCode, confirmed = result.Confirmed, repeatedStopShared = true, restartRejected }));
+                Console.WriteLine(Json.Encode(new { mode, pid, status = result.Status, exitCode = result.ExitCode, confirmed = result.Confirmed, repeatedStopShared = true, restartRejected, rejectedBeforeReady }));
             }
             return 0;
         }

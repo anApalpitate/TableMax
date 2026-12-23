@@ -22,6 +22,8 @@ namespace TableMax.Desktop
         private StreamReader output, error;
         private readonly Action<string> diagnostics;
         private readonly TaskCompletionSource<Dictionary<string, object>> ready = new TaskCompletionSource<Dictionary<string, object>>();
+        private readonly TaskCompletionSource<bool> dataReady = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        public Task DataReady => dataReady.Task;
         private readonly TaskCompletionSource<int> exited = new TaskCompletionSource<int>();
         private volatile bool stopping;
         private readonly object stopLock = new object();
@@ -38,7 +40,7 @@ namespace TableMax.Desktop
         public int Id => process?.Id ?? 0;
         public bool HasExited => exited.Task.IsCompleted || (process != null && process.HasExited);
         public ServiceProcess(Action<string> diagnostics) { this.diagnostics = diagnostics; }
-        public async Task<Dictionary<string, object>> Start(string directory, object configuration)
+        public async Task<Dictionary<string, object>> Start(string directory, object configuration, bool reportDataReady = false)
         {
             lock (stopLock) if (stopping || process != null) throw new InvalidOperationException("Local service cannot start after shutdown or start twice.");
             var executable = Path.Combine(directory, "node.exe");
@@ -48,7 +50,7 @@ namespace TableMax.Desktop
             {
                 if (stopping || process != null) throw new InvalidOperationException("Local service cannot start after shutdown or start twice.");
                 job = NativeMethods.CreateKillJob();
-                try { process = NativeMethods.StartInJob(job, executable, "\"" + service + "\" --desktop-pipe", directory, out input, out output, out error); }
+                try { process = NativeMethods.StartInJob(job, executable, "\"" + service + "\" --desktop-pipe" + (reportDataReady ? " --desktop-data-ready" : ""), directory, out input, out output, out error); }
                 catch { CloseJob(); throw; }
             }
             process.Exited += (_, __) =>
@@ -70,11 +72,17 @@ namespace TableMax.Desktop
                         var message = Json.Decode(line);
                         if (Json.String(message, "type") == "ready")
                         {
+                            if (reportDataReady && !dataReady.Task.IsCompleted) throw new IOException("Missing data validation acknowledgement.");
                             if (!(Json.Value(message, "port") is int port) || port < 1 || port > 65535 || string.IsNullOrEmpty(Json.String(message, "hostToken")) || !(Json.Value(message, "health") is Dictionary<string, object>))
                                 throw new IOException("Invalid service ready response.");
                             var installation = Json.Value(message, "installation") as Dictionary<string, object>;
                             CurrentMappingSha256 = installation == null ? null : Json.String(installation, "currentMappingSha256");
                             ready.TrySetResult(message);
+                        }
+                        else if (Json.String(message, "type") == "data-ready")
+                        {
+                            if (!reportDataReady || message.Count != 1 || ready.Task.IsCompleted || !dataReady.TrySetResult(true))
+                                throw new IOException("Unexpected data validation acknowledgement.");
                         }
                         else if (Json.String(message, "type") == "startup-progress")
                         {

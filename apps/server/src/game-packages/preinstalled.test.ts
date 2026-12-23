@@ -3,11 +3,17 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
+  statSync,
+  symlinkSync,
+  unlinkSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
+import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import { PackageStore, readPreinstalledMapping } from './store';
 import { PROJECT_GAME_PUBLIC_KEY } from './project-public-key';
 import { createService } from '../service';
@@ -59,6 +65,69 @@ function fixture(payload = true) {
     },
   };
 }
+
+it.skipIf(!currentFixtureCompatible)(
+  'validates the full parent chain even after opening the original verified directory',
+  async () => {
+    const f = fixture();
+    const store = new PackageStore(f.options);
+    await store.importPreinstalled(f.source);
+    const before = readFileSync(join(f.options.root, 'index.json'));
+    const alias = join(f.root, 'linked-app');
+    symlinkSync(
+      join(f.root, 'app'),
+      alias,
+      process.platform === 'win32' ? 'junction' : 'dir',
+    );
+    try {
+      await expect(
+        store.importPreinstalled(join(alias, 'preinstalled-games')),
+      ).rejects.toThrow('preinstalled-link-rejected');
+      expect(
+        readFileSync(join(f.options.root, 'index.json')).equals(before),
+      ).toBe(true);
+    } finally {
+      unlinkSync(alias);
+    }
+  },
+);
+
+it.skipIf(!currentFixtureCompatible)(
+  'keeps identical verified metadata untouched on restart but repairs a changed catalog and receipt',
+  async () => {
+    const f = fixture();
+    const open = async () => {
+      const store = new PackageStore(f.options);
+      expect(await store.importPreinstalled(f.source)).toHaveLength(
+        currentReleases.length,
+      );
+      expect(store.snapshot().unavailableReleaseIds).toEqual([]);
+    };
+    await open();
+    const receipts = join(f.options.root, '.preinstalled');
+    const names = readdirSync(receipts);
+    expect(names).toHaveLength(1);
+    const files = [
+      join(f.options.root, 'catalog.json'),
+      join(receipts, names[0]!),
+    ];
+    const expected = files.map((p) => readFileSync(p));
+    for (const f of files) utimesSync(f, 1000000000, 1000000000);
+    const stamps = files.map((p) => statSync(p).mtimeMs);
+    await open();
+    expect(files.map((p) => statSync(p).mtimeMs)).toEqual(stamps);
+    files.forEach((p, i) => {
+      const invalid = Buffer.from(expected[i]!);
+      invalid[0] = 0;
+      writeFileSync(p, invalid);
+      utimesSync(p, 1000000000, 1000000000);
+    });
+    await open();
+    files.forEach((p, i) =>
+      expect(readFileSync(p).equals(expected[i]!)).toBe(true),
+    );
+  },
+);
 
 it.skipIf(!currentFixtureCompatible)(
   'bootstraps all current compatible signed gameplays before the full service opens, with no network or restart required',
@@ -113,6 +182,19 @@ it.skipIf(!currentFixtureCompatible)(
           expect(
             createHash('sha256').update(response.rawPayload).digest('hex'),
           ).toBe(code.files.find((file) => file.path === path)?.sha256);
+          for (const encoding of ['br', 'gzip']) {
+            const packed = await service.app.inject({
+              url: base + path,
+              headers: { 'accept-encoding': encoding },
+            });
+            expect(packed.headers['content-encoding']).toBe(encoding);
+            expect(packed.headers.vary).toContain('Accept-Encoding');
+            const decoded =
+              encoding === 'gzip'
+                ? gunzipSync(packed.rawPayload)
+                : brotliDecompressSync(packed.rawPayload);
+            expect(decoded.equals(response.rawPayload)).toBe(true);
+          }
         }
         const details = await service.app.inject(
           '/api/game-packages/releases/' + release.releaseId + '/details',

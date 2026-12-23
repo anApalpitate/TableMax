@@ -60,6 +60,14 @@ test('source auction, restart and package baselines only run in their declared s
       ['box', 'shared', 'tooling'],
     ],
     [
+      'tools/test/desktop/verify-native-safety.mjs',
+      ['box', 'shared', 'tooling', ...gameIds.map((id) => 'game:' + id)],
+    ],
+    [
+      'tools/test/games/modern-art/verify-room-resume.mjs',
+      ['box', 'shared', 'game:modern-art'],
+    ],
+    [
       'tools/analysis/desktop-upgrade/measure-tauri-restart.mjs',
       ['shared', 'tooling'],
     ],

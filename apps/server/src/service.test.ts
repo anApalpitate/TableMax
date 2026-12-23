@@ -4,7 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createService } from './service';
 import { createConnection } from 'node:net';
-import { brotliCompressSync } from 'node:zlib';
+import {
+  brotliCompressSync,
+  brotliDecompressSync,
+  gunzipSync,
+} from 'node:zlib';
 import { GameRegistry } from '@tablemax/platform-core';
 
 it('serves packed shared runtime at its original URL with an identity response', async () => {
@@ -33,10 +37,79 @@ it('serves packed shared runtime at its original URL with an identity response',
       expect(response.headers['content-type']).toContain(contentType);
       expect(response.headers['content-encoding']).toBeUndefined();
       expect(response.body).toBe(body);
+      expect(response.headers.vary).toContain('Accept-Encoding');
+      expect(response.headers.etag).toBeTruthy();
+      expect(response.headers['cache-control']).toContain('no-cache');
+      for (const [accept, encoding] of [
+        ['gzip, deflate, br', 'br'],
+        ['gzip, deflate', 'gzip'],
+        ['gzip;q=0.8, br;q=0', 'gzip'],
+        ['BR;q=0.4, gzip;q=0.6', 'gzip'],
+        ['br;q=0, *;q=0.9', 'gzip'],
+        ['gzip;q=0, br;q=0', 'identity'],
+        ['identity;q=1, br;q=0.3', 'identity'],
+      ] as const) {
+        const result = await service.app.inject({
+          url,
+          headers: { 'accept-encoding': accept },
+        });
+        expect(result.statusCode).toBe(200);
+        expect(result.headers['content-encoding'] ?? 'identity').toBe(encoding);
+        const data =
+          encoding === 'br'
+            ? brotliDecompressSync(result.rawPayload)
+            : encoding === 'gzip'
+              ? gunzipSync(result.rawPayload)
+              : result.rawPayload;
+        expect(data.toString()).toBe(body);
+        const head = await service.app.inject({
+          url,
+          method: 'HEAD',
+          headers: { 'accept-encoding': accept },
+        });
+        expect(head.headers['content-encoding'] ?? 'identity').toBe(encoding);
+        expect(head.body).toBe('');
+        const repeated = await service.app.inject({
+          url,
+          headers: {
+            'accept-encoding': accept,
+            'if-none-match': '"stale", ' + result.headers.etag,
+          },
+        });
+        expect(repeated.statusCode).toBe(304);
+        expect(repeated.rawPayload).toHaveLength(0);
+        expect(repeated.headers.vary).toContain('Accept-Encoding');
+      }
+      const refused = await service.app.inject({
+        url,
+        headers: { 'accept-encoding': 'identity;q=0,*;q=0' },
+      });
+      expect(refused.statusCode).toBe(406);
       const head = await service.app.inject({ method: 'HEAD', url });
       expect(head.statusCode).toBe(200);
       expect(head.body).toBe('');
       expect((await service.app.inject(url + '.br')).statusCode).toBe(404);
+      const changed = body + '\n/* new revision */';
+      writeFileSync(join(webDir, path + '.br'), brotliCompressSync(changed));
+      const refreshed = await service.app.inject({
+        url,
+        headers: {
+          'accept-encoding': 'gzip',
+          'if-none-match': String(response.headers.etag),
+        },
+      });
+      expect(refreshed.statusCode).toBe(200);
+      expect(refreshed.headers.etag).not.toEqual(response.headers.etag);
+      expect(gunzipSync(refreshed.rawPayload).toString()).toBe(changed);
+      writeFileSync(join(webDir, path + '.br'), Buffer.from('damaged'));
+      const broken = await service.app.inject({
+        url,
+        headers: {
+          'accept-encoding': 'br',
+          'if-none-match': String(refreshed.headers.etag),
+        },
+      });
+      expect(broken.statusCode).toBe(500);
     }
   } finally {
     await service.close();

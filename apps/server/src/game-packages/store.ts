@@ -73,16 +73,20 @@ export function readPreinstalledMapping(
   const source = resolve(directory);
   if (!existsSync(source)) throw new Error('missing-preinstalled-games');
   const readLocal = (path: string): Buffer => {
-    let cursor = resolve(path);
+    const file = resolve(path);
+    let cursor = file;
     for (;;) {
-      if (existsSync(cursor) && lstatSync(cursor).isSymbolicLink())
-        throw new Error('preinstalled-link-rejected');
+      // All ancestors of a required member must exist. A separate exists()
+      // call adds a filesystem walk without proving that it is safe to read.
+      const entry = lstatSync(cursor);
+      if (entry.isSymbolicLink()) throw new Error('preinstalled-link-rejected');
+      if (cursor === file && !entry.isFile())
+        throw new Error('invalid-preinstalled-file');
       const parent = dirname(cursor);
       if (parent === cursor) break;
       cursor = parent;
     }
-    if (!lstatSync(path).isFile()) throw new Error('invalid-preinstalled-file');
-    return readFileSync(path);
+    return readFileSync(file);
   };
   if (
     readdirSync(source).sort().join(',') !== 'blobs,bootstrap.json,catalog.json'
@@ -207,7 +211,7 @@ export class PackageStore {
   }
   setCatalog(envelope: SignedCatalog): void {
     const verified = verifyCatalog(envelope, this.options.publicKey);
-    this.atomicJson(join(this.root, 'catalog.json'), envelope);
+    this.writeVerifiedMetadata(join(this.root, 'catalog.json'), envelope);
     this.catalog = verified;
     this.emit();
   }
@@ -499,7 +503,7 @@ export class PackageStore {
       progress?.();
     }
     this.ensureDirectory(dirname(receipt));
-    this.atomicJson(receipt, bootstrap);
+    this.writeVerifiedMetadata(receipt, bootstrap);
     this.bundled = new Map(
       releases.map((release) => [releaseKey(release), release]),
     );
@@ -1098,6 +1102,19 @@ export class PackageStore {
         throw new Error('invalid-install-selection');
     return index;
   }
+  /** Only avoid rewriting an identical copy of already verified metadata.
+   * Index commits and transaction journals always go through fsync. */
+  private writeVerifiedMetadata(path: string, value: unknown): void {
+    const existing = this.assertSafe(path);
+    const encoded = Buffer.from(canonical(value));
+    if (
+      existing?.isFile() &&
+      existing.size === encoded.length &&
+      this.readSafe(path).equals(encoded)
+    )
+      return;
+    this.atomicJson(path, value);
+  }
   private atomicJson(path: string, value: unknown): void {
     this.assertSafe(path);
     const temporary = path + '.' + randomUUID() + '.tmp';
@@ -1115,7 +1132,7 @@ export class PackageStore {
     return readFileSync(path);
   }
   private ensureDirectory(path: string): void {
-    this.assertSafe(path);
+    if (this.assertSafe(path)?.isDirectory()) return;
     mkdirSync(path, { recursive: true });
     this.assertSafe(path);
   }
@@ -1128,19 +1145,20 @@ export class PackageStore {
       throw new Error('store-path-escape');
     return absolute;
   }
-  private assertSafe(path: string): void {
-    let cursor = this.storePath(path);
-    for (;;) {
-      try {
-        if (lstatSync(cursor).isSymbolicLink())
-          throw new Error('store-link-rejected');
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-      }
+  private assertSafe(path: string) {
+    const absolute = this.storePath(path);
+    const leaf = lstatSync(absolute, { throwIfNoEntry: false });
+    for (let cursor = absolute; ;) {
+      const entry =
+        cursor === absolute
+          ? leaf
+          : lstatSync(cursor, { throwIfNoEntry: false });
+      if (entry?.isSymbolicLink()) throw new Error('store-link-rejected');
       const parent = dirname(cursor);
       if (parent === cursor) break;
       cursor = parent;
     }
+    return leaf;
   }
 }
 function requireSeparator(): string {

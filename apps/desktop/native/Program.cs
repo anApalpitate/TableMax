@@ -13,6 +13,8 @@ namespace TableMax.Desktop
     internal static class Program
     {
         internal static int ExitCode;
+        internal static readonly Stopwatch StartupClock = Stopwatch.StartNew();
+        internal static long IdentityReadyMs, PreflightStartMs, PreflightEndMs;
         internal static readonly int DefaultServicePort = ReadDefaultServicePort();
         private static int ReadDefaultServicePort()
         {
@@ -22,6 +24,7 @@ namespace TableMax.Desktop
         [STAThread]
         private static int Main(string[] arguments)
         {
+            StartupClock.Restart();
             InstallationCore.InitializeRuntime();
             // WinExe has no console code page. Redirected Node test pipes still
             // have real handles, so bind explicit UTF-8 readers/writers directly.
@@ -54,6 +57,7 @@ namespace TableMax.Desktop
                 }
                 var application = AppDomain.CurrentDomain.BaseDirectory;
                 var identity = installation == null ? DataIdentity.Development(application) : DataIdentity.Installed(installation);
+                IdentityReadyMs = StartupClock.ElapsedMilliseconds;
                 var overrideData = Environment.GetEnvironmentVariable("TABLEMAX_DATA_DIR");
                 var installingIndependent = installation != null && !String.IsNullOrEmpty(Environment.GetEnvironmentVariable("TABLEMAX_INSTALLATION_HEALTH_PIPE")) && !String.IsNullOrEmpty(Environment.GetEnvironmentVariable("TABLEMAX_INSTALLATION_HEALTH_TOKEN")) && Environment.GetEnvironmentVariable("TABLEMAX_INSTALLATION_INDEPENDENT") == "1" && !String.IsNullOrEmpty(overrideData);
                 var independent = false;
@@ -109,23 +113,35 @@ namespace TableMax.Desktop
                     try
                     {
                         var prototype = testing && !String.IsNullOrEmpty(Environment.GetEnvironmentVariable("TABLEMAX_PROTOTYPE_URL"));
-                        if (!prototype)
+                        var healthCheck = !String.IsNullOrEmpty(Environment.GetEnvironmentVariable("TABLEMAX_INSTALLATION_HEALTH_PIPE"));
+                        // Keep standalone read-only preflight for installation and
+                        // independent storage. Ordinary launch consumes the same
+                        // service's validation result over its private pipe.
+                        if (!prototype && (healthCheck || independent))
                         {
-                            try { DataCompatibility.Preflight(application, DataCompatibility.ServiceConfiguration(application, storage.Root, dataDirectory, identity, "127.0.0.1", 0, testing ? "test" : "play")); }
-                            catch (CompatibilityException cause) when (!independent && cause.CanStartIndependent && String.IsNullOrEmpty(Environment.GetEnvironmentVariable("TABLEMAX_INSTALLATION_HEALTH_PIPE")))
-                            {
-                                var separate = DataCompatibility.IndependentDirectory(storage.Root, identity, dataDirectory);
-                                var confirmed = testing && arguments.Contains("--tablemax-test-start-independent");
-                                if (!testing && !checking)
-                                    confirmed = MessageBox.Show(cause.Preserved + "\n\n原目录：" + dataDirectory + "\n新目录：" + separate + "\n\n是否在此新目录开始独立牌桌？", "TableMax 存档兼容性", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
-                                if (!confirmed) { if (testing || checking) throw; return 1; }
-                                independent = true;
-                                dataDirectory = separate;
-                                mutex.ReleaseMutex();
-                                continue;
-                            }
+                            PreflightStartMs = StartupClock.ElapsedMilliseconds;
+                            DataCompatibility.Preflight(application, DataCompatibility.ServiceConfiguration(application, storage.Root, dataDirectory, identity, "127.0.0.1", 0, testing ? "test" : "play"));
+                            PreflightEndMs = StartupClock.ElapsedMilliseconds;
                         }
-                        using (var context = new DesktopContext(dataDirectory, arguments, testing, checking, reopen, storage, identity, independent, installation, startupFeedback)) Application.Run(context);
+                        CompatibilityException rejection;
+                        using (var context = new DesktopContext(dataDirectory, arguments, testing, checking, reopen, storage, identity, independent, installation, startupFeedback))
+                        {
+                            Application.Run(context);
+                            rejection = context.PreflightRejection;
+                        }
+                        if (rejection != null)
+                        {
+                            if (ExitCode != 0 || independent || healthCheck || !rejection.CanStartIndependent) throw rejection;
+                            var separate = DataCompatibility.IndependentDirectory(storage.Root, identity, dataDirectory);
+                            var confirmed = testing && arguments.Contains("--tablemax-test-start-independent");
+                            if (!testing && !checking)
+                                confirmed = MessageBox.Show(rejection.Preserved + "\n\n原目录：" + dataDirectory + "\n新目录：" + separate + "\n\n是否在此新目录开始独立牌桌？", "TableMax 存档兼容性", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+                            if (!confirmed) { if (testing || checking) throw rejection; return 1; }
+                            independent = true;
+                            dataDirectory = separate;
+                            mutex.ReleaseMutex();
+                            continue;
+                        }
                     }
                     finally { installedRun?.ReleaseMutex(); }
                     mutex.ReleaseMutex();

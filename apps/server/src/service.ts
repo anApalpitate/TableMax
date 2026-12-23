@@ -48,7 +48,7 @@ import { InteractionDispatcher } from './interactions';
 import { RoomProjectionState } from './room-projections';
 import { RoomViewDelivery } from './room-view-delivery';
 import { SyncDiagnostics } from './sync-diagnostics';
-import { registerPackedWeb } from './packed-web';
+import { registerPackedWeb, sendGameCode } from './packed-web';
 import { PackageStore } from './game-packages/store';
 import { PROJECT_GAME_PUBLIC_KEY } from './game-packages/project-public-key';
 import {
@@ -76,6 +76,7 @@ export async function createService(
   input: ServiceConfig,
   game?: LoadedGame | GameRegistry,
   progress?: () => void,
+  dataReady?: () => void,
 ) {
   const config = ServiceConfigSchema.parse(input);
   const {
@@ -84,6 +85,9 @@ export async function createService(
     development: developmentBuild,
   } = await preflightService(config, game, progress);
   prepareDataDirectory(config.dataDir, identity, inspected);
+  // Only after the read-only checks and the final directory signature check
+  // may the desktop create its WebView profile. This grants no page access.
+  dataReady?.();
   const log = (event: string) => {
     mkdirSync(join(config.dataDir, 'logs'), { recursive: true });
     appendFileSync(
@@ -115,28 +119,26 @@ export async function createService(
   let freshFullInitialGame: string | undefined;
   if (packages) {
     try {
+      let preinstalled: string[] | undefined;
       if (developmentBuild) packages.loadDevelopment(join(config.webDir, '..'));
       else {
-        const preinstalled = await packages.importPreinstalled(
+        preinstalled = await packages.importPreinstalled(
           join(config.webDir, '..', 'preinstalled-games'),
           progress,
         );
-        const original = packages.current('pokemon-encounters', 'original');
-        if (
-          original &&
-          preinstalled.includes(original.releaseId) &&
-          packages.resolveModule(original.releaseId)
-        )
-          freshFullInitialGame = original.gameId;
       }
+      const original = packages.current('pokemon-encounters', 'original');
+      if (
+        original &&
+        (developmentBuild || preinstalled?.includes(original.releaseId)) &&
+        packages.resolveModule(original.releaseId)
+      )
+        freshFullInitialGame = original.gameId;
     } catch (error) {
       // Never substitute cached games for a damaged current executable payload.
       storage.close();
       throw new DataCompatibilityError('data-payload-invalid', error);
     }
-    const original = packages.current('pokemon-encounters', 'original');
-    if (original && packages.resolveModule(original.releaseId))
-      freshFullInitialGame = original.gameId;
   }
   let registry: GameRegistry | undefined;
   try {
@@ -305,6 +307,8 @@ export async function createService(
         };
         reply.type(mime[ext ?? ''] ?? 'application/octet-stream');
         reply.header('Cache-Control', 'public, max-age=31536000, immutable');
+        if (!data && (ext === 'js' || ext === 'css') && !request.headers.range)
+          return sendGameCode(reply, path);
         if (data) {
           reply.header('Accept-Ranges', 'bytes');
           const range = request.headers.range;
