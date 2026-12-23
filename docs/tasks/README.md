@@ -6,7 +6,7 @@
 
 ## 下一项首先做
 
-**[电力公司六人密集局改造](../games/power-grid/interaction.md#六人密集局改造验收计划)**。先验地图选城和费用预览，再验保存重试与发电声画。交付三端前后对照，随任务[记录开发效率](development-efficiency.md#下一轮实测)。
+**[电力公司六人密集局改造](../games/power-grid/interaction.md#六人密集局改造验收计划)**。先做二维可读性与浅浮雕对照，再补[马尼拉一段航行小样](../games/manila/visual-design.md#微缩港湾试点)。按[三组对照](game-3d-adaptation.md#开发与验收顺序)验收，随任务[记录开发效率](development-efficiency.md#下一轮实测)。
 
 ## 后续开发接续入口
 
@@ -23,7 +23,7 @@
 
 ## 后续独立范围
 
-- **[游戏 3D 化与手机操作适配](game-3d-adaptation.md)（未排期）**。评估电脑立体展示与手机独立操作，启动时再选试点及技术方案。
+- **[全面 3D 化与手机操作适配](game-3d-adaptation.md#全面-3d-化的启动条件)（未排期）**。电力公司和马尼拉的[局部类 3D 试验](game-3d-adaptation.md#局部类-3d-试点)已纳入近期视听工作。
 - **后续游戏（未排期）**：奥地利大饭店、沙丘·帝国、SCOUT、Flip 7 已确认制作，版次、扩展和人数待确定。[制作计划](../games/candidates.md#用户确认的未来制作计划)
 - **初始 10 款游戏与扩展包（未开始）**：确定初始包剩余名单，先验证可复用架构和接口，再实现独立扩展包下载与接入。[扩展包计划](base-games-and-expansion-packs.md)
 - **macOS 服务端运行包（未开始导出）**：收敛导出输入和范围，收集最小运行目录并验证运行。[macOS 任务](macos-adaptation.md)
