@@ -73,6 +73,14 @@ node tools/test/platform/verify-save-storage-games.mjs <上一步最后一行JSO
 
 既有 [verify-rummikub-ui.mjs](games/rummikub/verify-rummikub-ui.mjs) 的 `--source-layout --task=tmp/<任务唯一ID> --evidence=<新轮名>` 分支只运行真实源码组件，不启动旧EXE或公共屏。复用同任务统一基线准备的`legal-fixtures.json`作为RoomCoordinator元数据，以真实规则校验与投影构造106牌守恒的受控30牌架、13张长顺子和百搭局面；不宣称自然推进到达。按`game:rummikub`显式计划执行P390×844／L1280×720的逐牌44px命中、拆分撤销、旋转草稿、决策失效、百搭及合法提交；命令保存在本地并由规则校验，不证明服务保存。辅助模块非独立入口；临时内容在任务`rummikub/<轮名>`，正式报告及截图在维护目录同位置。
 
+## 平台联合复验
+
+[准备隔离运行目录](platform/prepare-baseline-runtime.mjs)使用版本 2 计划、Node `--import=tsx`，传 `tmp/<任务ID>` 与可选的已验证内部游戏目录。范围包含盒子、共享、工具与八款游戏。构建输入与交付前复核分别用独立读取阶段，原生单元串行，独立单元并发上限 2。每次仍验证包、成员及最终输入。
+
+- [原生检查](desktop/verify-native-safety.mjs)及[服务关闭](desktop/verify-service-stop.mjs)传 `--source-runtime=tmp/<任务ID>/source-runtime-<六位后缀>`。前者选完整八款依赖，后者选 `shared,tooling`。设置 `TABLEMAX_TASK_TMP=tmp/<任务ID>`，使用原目录与清单核对前后字节，避免混用新服务和旧发行。
+- [八玩法恢复](platform/verify-save-storage-games.mjs)以运行目录下的 `app` 为唯一参数，使用同一全范围和 `--import=tsx`。Playwright 浏览器目录绑定本机锁定缓存。预装单测的 `TABLEMAX_TEST_SOURCE_PACKAGES` 和 `TABLEMAX_TEST_SOURCE_WORKER` 分别指向同一 `app` 中的 `preinstalled-games` 和 `bot-worker.cjs`。
+- [竞拍重连](games/modern-art/verify-room-resume.mjs)使用 `box,shared,game:modern-art` 与 `--import=tsx`，传任务 ID 和新轮名，核对后台冻结、断网、延迟回执、换机与回退。测试仅访问隔离回环服务。
+
 ## 电力公司与马尼拉源码联验
 
 按[首轮记录](../../docs/reports/tabletop-relief-2026-12-24.md)选用版本 2 计划。`runtime` 为 `node`，`nodeArgs` 为 `["--import=tsx"]`，`args` 依次传任务 ID（不含 `tmp/`）和全新轮名。`game:power-grid,shared` 登记[建城与保存](games/power-grid/verify-construction.mjs)及[三人整局](games/power-grid/verify-match.mjs)。`game:manila,shared` 登记[五端航行](games/manila/verify-voyage.mjs)。均使用回环服务和隔离 SQLite，报告在 `artifacts/maintenance/<任务ID>/ui/<轮名>/`。

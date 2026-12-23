@@ -1,5 +1,7 @@
 # 分析与测量
 
+[WinForms 可操作时间](desktop-upgrade/measure-operability.mjs)使用 `box,shared,tooling` 与版本 2 计划，参数为 `--task=<任务ID> --series=<全新轮名> --source=source-runtime-<六位后缀> --pairs=<1至32>`。输入来自[隔离运行目录](../test/README.md#平台联合复验)。使用全新目录和关闭后 500 ms 同目录重开，实点游戏库并搜索 UNO，分别记录服务、控制器、联机与关闭。历史通过率排序可能调整同一计划内的执行顺序，需要固定交叉次序时逐块提交单项计划并核对实际时间。结果见[平台联合实测](../../docs/reports/platform-joint-2026-12-24.md)。
+
 [产品升级三线报告](../../docs/reports/product-upgrade-2026-12-16.md)记录适用输入及结果。以下工具仅作诊断，使用统一范围计划，不导出安装器。
 
 - [Windows 候选运行清单](desktop-upgrade/prepare-windows-manifest.mjs)从同一候选、系统安装证明和保留运行目录生成测量输入。范围 `shared,tooling`，输出到该任务的 `desktop/` 证据目录，原件和当前交付均保持只读。
