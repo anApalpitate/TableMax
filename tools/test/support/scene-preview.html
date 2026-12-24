@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TableMax · 三端实测对照</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        font:
+          16px/1.55 'Microsoft YaHei',
+          sans-serif;
+        margin: 0;
+        padding: clamp(12px, 2.4vw, 56px);
+        color: #183e3c;
+        background: #f5f3e9;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+        border-bottom: 1px solid #c4c9b9;
+        padding-bottom: 18px;
+      }
+      h1,
+      h2,
+      figure {
+        margin: 0;
+      }
+      h1 {
+        font:
+          700 clamp(24px, 3vw, 42px)/1.45 'Microsoft YaHei',
+          sans-serif;
+      }
+      h2 {
+        margin: 24px 0 10px;
+        font-size: 20px;
+      }
+      small {
+        color: #946127;
+        font-weight: bold;
+        letter-spacing: 0.13em;
+      }
+      article {
+        display: grid;
+        grid-template-columns: 1fr 1fr minmax(240px, 0.48fr);
+        gap: 1.2vw;
+        align-items: start;
+      }
+      figure {
+        min-width: 0;
+      }
+      figcaption,
+      output {
+        display: block;
+        padding: 9px 0;
+        font-variant-numeric: tabular-nums;
+      }
+      output {
+        font-size: 15px;
+        color: #416565;
+      }
+      img {
+        width: 100%;
+        display: block;
+      }
+      .stage {
+        position: relative;
+        box-shadow: 0 7px 17px #35311b20;
+        overflow: hidden;
+        border-radius: 8px;
+      }
+      button {
+        cursor: pointer;
+        font: inherit;
+        color: white;
+        background: #165857;
+        border: 0;
+        padding: 8px 18px;
+        border-radius: 50px;
+      }
+      .stage button {
+        position: absolute;
+        padding: 0;
+        border-radius: 8px;
+        background: #17282615;
+        border: 2px dashed white;
+        box-shadow: 0 0 0 1px #113336;
+        min-height: 12px;
+      }
+      .stage button span {
+        position: absolute;
+        bottom: 100%;
+        left: 50%;
+        transform: translateX(-50%);
+        background: #163636;
+        padding: 1px 5px;
+        border-radius: 5px;
+        white-space: nowrap;
+        font-size: 14px;
+      }
+      .stage button:is([aria-pressed='true'], :focus-visible) {
+        border: 3px solid #fcd24f;
+        background: #ffe98637;
+        z-index: 1;
+      }
+      .stage button:is([aria-pressed='true'], :focus-visible) span {
+        background: #fcd24f;
+        color: #312808;
+        font-weight: bold;
+      }
+      .hide .stage button {
+        display: none;
+      }
+      @media (max-width: 1060px) {
+        article {
+          grid-template-columns: 1fr;
+        }
+        figure {
+          max-width: 780px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <small>TABLEMAX · 三端实测</small>
+        <h1><!--title--></h1>
+      </div>
+      <button id="toggle" aria-pressed="true">显示锚点</button>
+    </header>
+    <!--views-->
+    <script>
+      const toggle = document.querySelector('#toggle');
+      toggle.onclick = () =>
+        toggle.setAttribute(
+          'aria-pressed',
+          String(!document.body.classList.toggle('hide')),
+        );
+      const keys = document.querySelectorAll('[data-key]');
+      for (const button of keys)
+        button.onclick = () => {
+          for (const b of keys) {
+            const active = b.dataset.key === button.dataset.key;
+            b.setAttribute('aria-pressed', String(active));
+            if (active)
+              b.closest('figure').querySelector('output').textContent =
+                b.getAttribute('aria-label') + ' · ' + b.dataset.rect;
+          }
+        };
+    </script>
+  </body>
+</html>

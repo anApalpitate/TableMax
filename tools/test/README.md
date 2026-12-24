@@ -83,6 +83,16 @@ node tools/test/platform/verify-save-storage-games.mjs <上一步最后一行JSO
 
 ## 电力公司与马尼拉源码联验
 
+### 三端物件定位
+
+通过版本 2 计划运行[马尼拉派遣定位](games/manila/verify-projection.mjs)，范围为 `game:manila,shared,tooling`。测试项用 `runtime: "node"`、`nodeArgs: ["--import=tsx"]`、`args: ["任务ID","新轮名"]` 和动态输入 `inputs: {"complete":false}`，任务与轮名使用小写英文、数字和短横线。沿用下方的回环服务与隔离 SQLite。浏览器按真实印刷位置点击，检查命中对象、派遣草稿、横屏门禁、重复回执和落盘。对照页在 `tmp/<任务ID>/ui/<新轮名>/preview.html`，读取同轮证据中的实际画面。只允许明确列出的公共锚点，逐图验证输入与哈希。角色私有截图限隔离审阅。
+
+[通用诊断](support/scene-probe.mjs)接收当前授权页面内的对象选择器、热区和容器。先区分缺失、重复、不可见与越界，再判断指针到达的实际元素。外框位置由浏览器的独立测量换算。新增场景可使用[预览生成器](support/scene-preview.mjs)，传入指定锚点的展示名和画面索引。不要传入会话对象、令牌或完整 DOM。
+
+[源码牌桌](support/source-table.mjs)每轮重新构建，按[实际构建内容](support/scene-bundle.mjs)在同一任务内共用完全相同的网页目录。每次重新校验文件集及字节，前后不一致即失败。编译产物签名见报告 `web`。服务、浏览器、存档和检查结果各自独立。同一场景反复采样自动增加序号，防止覆盖早先的截图。检查器和共用目录的反例在[工具测试](support/scene-probe.test.mjs)，用 tooling 计划和 Node 的 `--test` 运行。
+
+### 航行与建城
+
 按[首轮记录](../../docs/reports/tabletop-relief-2026-12-24.md)选用版本 2 计划。`runtime` 为 `node`，`nodeArgs` 为 `["--import=tsx"]`，`args` 依次传任务 ID（不含 `tmp/`）和全新轮名。`game:power-grid,shared` 登记[建城与保存](games/power-grid/verify-construction.mjs)及[三人整局](games/power-grid/verify-match.mjs)。`game:manila,shared` 登记[五端航行](games/manila/verify-voyage.mjs)。均使用回环服务和隔离 SQLite，报告在 `artifacts/maintenance/<任务ID>/ui/<轮名>/`。
 
 [港湾](games/manila/verify-manila-harbor.mjs)与[触控](games/manila/verify-manila-touch.mjs)计划使用 `game:manila`。传 `--task=tmp/<任务ID>` 和 `--evidence=<新轮名>` 时，夹具写入任务临时目录，证据写入 `artifacts/maintenance/<任务ID>/manila/<轮名>/`。触控可显式选择 `--widths=320,390,620,621,749,750`，`--only=setup,pilot-small,pilot-large,labels` 检查调位、范围底色和数字间距。

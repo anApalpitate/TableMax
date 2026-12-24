@@ -6,6 +6,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { build } from 'vite';
 import react from '@vitejs/plugin-react';
+import { materializeScene } from './scene-bundle.mjs';
 import { assertWorkspaceRoot } from '../../shared/workspace-root.mjs';
 import { captureBrowserScreenshot } from './screenshots.mjs';
 import { safeHttpPort } from '../fixtures/safe-http-port.ts';
@@ -49,6 +50,10 @@ async function inventory(game) {
             'tools/test/games/' + game,
           ]),
       'tools/test/support/source-table.mjs',
+      'tools/test/support/scene-probe.mjs',
+      'tools/test/support/scene-bundle.mjs',
+      'tools/test/support/scene-preview.mjs',
+      'tools/test/support/scene-preview.html',
       'tools/test/support/frame-sample.mjs',
       'tools/test/support/playback-sample.mjs',
       'tools/test/support/blocked-save.mjs',
@@ -170,7 +175,7 @@ export async function verifyTable(game, run, menus) {
   process.env.TABLEMAX_TEST_MAINTENANCE = '0';
   process.env.TEMP = process.env.TMP = work;
   const { launchTestBrowser } = await import('./browser-test.mjs');
-  const webDir = join(work, 'web');
+  const candidate = process.env.TABLEMAX_SCENE_TRIAL === '1';
   const report = {
     game,
     task,
@@ -192,29 +197,39 @@ export async function verifyTable(game, run, menus) {
     const input = JSON.stringify(files, null, 2) + '\n';
     report.inputSha256 = digest(input);
     await writeFile(join(output, 'inputs.json'), input);
-    await build({
-      configFile: false,
-      root: resolve('apps/web'),
-      cacheDir: join(work, 'vite'),
-      plugins: [react()],
-      resolve: { dedupe: ['react', 'react-dom'] },
-      define: { 'import.meta.env.PROD': 'false' },
-      build: {
-        outDir: webDir,
-        // Mirror the module build. Short sounds otherwise become data: media
-        // that the service's same-origin policy correctly refuses to load.
-        assetsInlineLimit: 0,
-        emptyOutDir: false,
-        target: ['chrome110', 'safari16'],
-      },
-      logLevel: 'error',
-    });
+    const bundle = await materializeScene(
+      resolve('tmp', task),
+      await build({
+        configFile: false,
+        mode: candidate ? 'scene-trial' : 'production',
+        envFile: false,
+        publicDir: false,
+        root: resolve('apps/web'),
+        cacheDir: join(work, 'vite'),
+        plugins: [react()],
+        resolve: { dedupe: ['react', 'react-dom'] },
+        define: { 'import.meta.env.PROD': 'false' },
+        build: {
+          write: false,
+          outDir: join(work, 'web'),
+          // Mirror the module build. Short sounds otherwise become data: media
+          // that the service's same-origin policy correctly refuses to load.
+          assetsInlineLimit: 0,
+          emptyOutDir: false,
+          target: ['chrome110', 'safari16'],
+        },
+        logLevel: 'error',
+      }),
+    );
+    const { webDir } = bundle;
+    report.web = { ...bundle.binding, candidate };
     browser = await launchTestBrowser({ channel: 'msedge', headless: true });
     report.browser = browser.version();
     const env = { work, webDir, browser, report, output };
     if (menus) await runMenus(env, menus, run);
     else await run(env);
     assert.deepEqual(report.errors, []);
+    await bundle.verify();
     assert.ok(
       JSON.stringify(files) === JSON.stringify(await inventory(game)),
       'Source inputs changed during run',
@@ -400,7 +415,13 @@ export async function withTable(env, { game, scene, seed, names }, run) {
         return root.evaluate(measure);
       };
       const capture = async (label, measure) => {
-        const name = [scene, device, label].join('-') + '.png';
+        // A phase may last several turns (e.g. a paired auction). Retain
+        // every occurrence so earlier SHA records still name their own file.
+        const base = [scene, device, label].join('-');
+        let name = base + '.png';
+        for (let i = 2; report.captures.some((c) => c.name === name); i++) {
+          name = base + '-' + i + '.png';
+        }
         const metrics = await measureScreen(measure);
         const png = await captureBrowserScreenshot(page, {
           path: join(output, name),
