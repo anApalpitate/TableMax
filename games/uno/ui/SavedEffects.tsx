@@ -3,7 +3,7 @@ import type { UnoView } from '../types';
 import { Card } from './Card';
 import {
   unoCuePresentation,
-  unoCueSymbol,
+  unoCueDetails,
   unoSavedCue,
   type UnoCue,
 } from './saved-feedback';
@@ -15,14 +15,14 @@ const colors = {
   blue: '#318bbb',
 };
 
-function CueEmblem({ cue }: { cue: UnoCue }) {
+function CueEmblem({ cue, drawCount }: { cue: UnoCue; drawCount: number }) {
   const wheel = cue === 'wild' || cue === 'draw-four';
   const cards =
     cue === 'draw-two'
       ? 2
-      : cue === 'challenge-failure'
-        ? 6
-        : cue === 'draw-four' || cue === 'accept-four'
+      : cue === 'challenge-failure' || cue === 'accept-four' || cue === 'draw'
+        ? Math.min(drawCount, 6)
+        : cue === 'draw-four'
           ? 4
           : 0;
   return (
@@ -165,6 +165,7 @@ export function SavedEffect({ game }: { game: UnoView }) {
         x: rect.left + rect.width / 2,
         y: rect.top + rect.height / 2,
         width: rect.width,
+        height: rect.height,
       };
     };
     if (discard) {
@@ -178,13 +179,27 @@ export function SavedEffect({ game }: { game: UnoView }) {
       const actor = owner === game.self?.seatId && hand ? hand : seat(owner);
       const from = point(draw ? deck : actor, element);
       const to = point(draw ? actor : discard, element);
+      // On the shared table, stop at the near edge of the recipient's
+      // plaque. Keep the name and the updated hand count visible.
+      if (draw && actor && actor !== hand && to.width && to.height) {
+        const dx = from.x - to.x,
+          dy = from.y - to.y;
+        const reach = Math.max(
+          Math.abs(dx) / (to.width / 2 + 15),
+          Math.abs(dy) / (to.height / 2 + 18),
+        );
+        if (reach > 1) {
+          to.x += dx / reach;
+          to.y += dy / reach;
+        }
+      }
       flight.style.setProperty('--from-x', `${from.x}px`);
       flight.style.setProperty('--from-y', `${from.y}px`);
       flight.style.setProperty('--to-x', `${to.x}px`);
       flight.style.setProperty('--to-y', `${to.y}px`);
       flight.style.setProperty(
         '--uno-card-width',
-        `${draw ? 76 : Math.min(190, to.width)}px`,
+        `${draw ? 64 : Math.min(190, to.width)}px`,
       );
     }
     const highlighted = latest.targets
@@ -200,12 +215,13 @@ export function SavedEffect({ game }: { game: UnoView }) {
   const cue = unoSavedCue(latest, game.phase);
   const presentation = cue ? unoCuePresentation[cue] : null;
   const kind = presentation?.kind ?? latest.card?.kind ?? latest.verb;
-  const rich = Boolean(presentation?.symbol);
+  const detail = cue ? unoCueDetails(cue, latest, game) : null;
   return (
     <div
       ref={layer}
       className={`uno-saved-effect uno-saved-effect--${kind}`}
       data-uno-cue={cue ?? 'none'}
+      data-uno-direction={game.direction}
       data-uno-draw-count={latest.drawCount}
       data-uno-card-kind={latest.card?.kind}
       style={
@@ -234,7 +250,7 @@ export function SavedEffect({ game }: { game: UnoView }) {
           </div>
         ),
       )}
-      {rich && cue && presentation && (
+      {detail?.mark && cue && (
         <>
           <div className="uno-cue-pulses">
             {Array.from({ length: 3 }, (_, index) => (
@@ -253,13 +269,9 @@ export function SavedEffect({ game }: { game: UnoView }) {
             ))}
           </div>
           <span className="uno-effect-symbol">
-            <CueEmblem cue={cue} />
-            <b className="uno-cue-mark">{unoCueSymbol(cue, latest)}</b>
-            <small className="uno-cue-caption">
-              {cue === 'win' && game.phase === 'ended'
-                ? '整场结束'
-                : presentation.caption}
-            </small>
+            <CueEmblem cue={cue} drawCount={latest.drawCount} />
+            <b className="uno-cue-mark">{detail.mark}</b>
+            <small className="uno-cue-caption">{detail.caption}</small>
           </span>
         </>
       )}

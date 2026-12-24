@@ -126,3 +126,32 @@ export function unoCueSymbol(cue: UnoCue, latest: LatestAction): string {
         : '↓';
   return unoCuePresentation[cue].symbol;
 }
+
+/** A stacked debt is prospective. Only a resolved action has an actual draw. */
+export function unoCueDetails(
+  cue: UnoCue,
+  latest: LatestAction,
+  game: Pick<UnoView, 'direction' | 'drawPenalty' | 'phase'>,
+) {
+  const actual = latest.drawCount;
+  const debt = game.drawPenalty?.count ?? 0;
+  const amount = cue === 'draw-two' ? 2 : cue === 'draw-four' ? 4 : 0;
+  const accepting =
+    cue === 'accept-four' || latest.verb === 'accept-draw-penalty';
+  if (cue === 'reverse')
+    return game.direction === 1
+      ? { mark: '↻', caption: '顺时针' }
+      : { mark: '↺', caption: '逆时针' };
+  if (accepting)
+    return {
+      mark: actual ? '+' + actual : '↓',
+      caption: actual ? '接受补牌' : '牌库已空',
+    };
+  const mark = unoCueSymbol(cue, latest);
+  if (amount && debt > amount) return { mark, caption: `累计补 ${debt} 张` };
+  if (cue === 'challenge-success')
+    return { mark, caption: `质疑成功 · 对方补 ${actual} 张` };
+  if (cue === 'win' && game.phase === 'ended')
+    return { mark, caption: '整场结束' };
+  return { mark, caption: unoCuePresentation[cue].caption };
+}

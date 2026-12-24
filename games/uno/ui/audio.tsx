@@ -132,7 +132,18 @@ export function UnoSoundControl({
           return;
         audio.pause();
         audio.src = source;
-        setPlaybackVolume(audio, 0.58);
+        setPlaybackVolume(
+          audio,
+          cue === 'place' || cue === 'draw'
+            ? 0.36
+            : cue === 'reverse' || cue === 'skip' || cue === 'wild'
+              ? 0.44
+              : cue === 'draw-two' ||
+                  cue === 'draw-four' ||
+                  cue === 'accept-four'
+                ? 0.49
+                : 0.58,
+        );
         audio.muted = false;
         void audio.play().then(
           () => {

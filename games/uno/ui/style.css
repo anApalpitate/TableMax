@@ -1251,17 +1251,22 @@
 }
 .uno-effect-symbol {
   position: absolute;
+  z-index: 1;
   top: clamp(76px, calc(var(--land-y, 48vh) - 70px), calc(100dvh - 150px));
-  left: clamp(100px, var(--land-x, 50vw), calc(100vw - 100px));
+  left: clamp(
+    min(128px, 46vw),
+    var(--land-x, 50vw),
+    calc(100vw - min(128px, 46vw))
+  );
   display: grid;
   grid-template-columns: 1fr;
   grid-template-rows: 112px auto;
   justify-items: center;
-  width: clamp(176px, 20vw, 242px);
-  padding: 12px 18px 14px;
-  border: 2px solid #fff6d4;
-  border-radius: 28px;
-  background: radial-gradient(ellipse at 50% 35%, #fffef3ed, #fff4d2cb 70%);
+  width: min(242px, 88vw);
+  padding: 10px 8px 12px;
+  border: 3px solid #fff6d4;
+  border-radius: 25px 9px;
+  background: radial-gradient(ellipse at 50% 35%, #fffff7, #fff0c8 90%);
   box-shadow:
     0 5px 0 #99723a40,
     0 8px 36px #69522a30;
@@ -1298,8 +1303,12 @@
     700 18px/1.3 'Segoe UI',
     'Microsoft YaHei',
     sans-serif;
-  letter-spacing: 0.06em;
-  white-space: nowrap;
+  letter-spacing: 0.025em;
+  border-top: 1px solid #966b2c66;
+  padding: 5px 3px 0;
+  color: #30271b;
+  text-align: center;
+  text-wrap: balance;
 }
 .uno-cue-pulses i,
 .uno-cue-accents i {
@@ -1625,6 +1634,13 @@
   10% {
     opacity: 1;
   }
+  42% {
+    transform: translate(
+        calc((var(--piece) - 8.5) * 21px),
+        calc(-124px + var(--piece-drop) * 0.4)
+      )
+      rotate(calc(var(--piece) * 39deg));
+  }
   75% {
     opacity: 0.8;
   }
@@ -1639,16 +1655,16 @@
 }
 @keyframes uno-seat-hit {
   0% {
-    background: #fff5ba;
-    box-shadow: 0 0 0 3px #d5a855;
+    outline: 4px solid #ffde7c;
+    outline-offset: 0;
   }
   70% {
-    background: #fff5baaa;
-    box-shadow: 0 0 0 2px #d5a85566;
+    outline: 3px solid #ffd674;
+    outline-offset: 4px;
   }
   100% {
-    background: transparent;
-    box-shadow: none;
+    outline: 1px solid transparent;
+    outline-offset: 6px;
   }
 }
 @media (max-width: 959px) {

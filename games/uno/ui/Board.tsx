@@ -238,7 +238,11 @@ export function Board({
             strokeWidth=".75"
             strokeDasharray="2 4"
           />
-          <path d="M37 54a79 79 0 0 1 126 0M163 146a79 79 0 0 1-126 0" />
+          <path
+            className="uno-direction-arc"
+            pathLength="100"
+            d="M37 54a79 79 0 0 1 126 0M163 146a79 79 0 0 1-126 0"
+          />
           <path d="m146 51 19 6-2-20M54 149l-19-6 2 20" />
         </svg>
       </div>

@@ -4,6 +4,7 @@ import {
   unoCuePresentation,
   unoCueSymbol,
   unoSavedCue,
+  unoCueDetails,
 } from './saved-feedback';
 
 const latest = (fields: Partial<LatestAction> = {}): LatestAction => ({
@@ -19,6 +20,38 @@ const latest = (fields: Partial<LatestAction> = {}): LatestAction => ({
 });
 
 describe('UNO public saved feedback', () => {
+  it('shows the resulting direction and distinguishes accumulated debt from a saved draw', () => {
+    const game = {
+      phase: 'playing',
+      direction: -1,
+      drawPenalty: { count: 6, kind: 'wild-draw-four' },
+    } as const;
+    expect(unoCueDetails('reverse', latest(), game)).toEqual({
+      mark: '↺',
+      caption: '逆时针',
+    });
+    expect(
+      unoCueDetails('reverse', latest(), { ...game, direction: 1 }),
+    ).toEqual({ mark: '↻', caption: '顺时针' });
+    expect(unoCueDetails('draw-four', latest(), game)).toEqual({
+      mark: '+4',
+      caption: '累计补 6 张',
+    });
+    expect(
+      unoCueDetails('accept-four', latest({ drawCount: 6 }), game),
+    ).toEqual({ mark: '+6', caption: '接受补牌' });
+    expect(
+      unoCueDetails(
+        'draw',
+        latest({ verb: 'accept-draw-penalty', drawCount: 2 }),
+        game,
+      ).mark,
+    ).toBe('+2');
+    expect(
+      unoCueDetails('challenge-success', latest({ drawCount: 3 }), game)
+        .caption,
+    ).toContain('对方补 3 张');
+  });
   it.each([
     ['skip', 'skip'],
     ['reverse', 'reverse'],

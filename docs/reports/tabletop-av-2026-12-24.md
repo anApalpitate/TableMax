@@ -33,3 +33,13 @@
 六人回环实测翻牌、取牌、断写重试、重复提交、交换、私看、关闭、刷新和回退。管理、电脑、手机帧间隔 P95 依次从 12.2、6.2、6.2 到 12.1、6.2、6.2 毫秒。 84 场景初验中硬币文字一项失败，修正后含该项的 9 场景复验通过。帧间隔为短时观测，不据此宣称提速。
 
 [同局改前](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/pk-live-before/report.json) · [六人复验](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/pk-live-02/report.json) · [布局初验](../../artifacts/maintenance/tabletop-av-20261224-0425/pk-matrix-01/report.json) · [定向复验](../../artifacts/maintenance/tabletop-av-20261224-0425/pk-focus-02/report.json) · [生产单元](../../artifacts/maintenance/tabletop-av-20261224-0425/size-pokemon-encounters.json) · [单测](../../artifacts/maintenance/tabletop-av-20261224-0425/pk-01-tests.log) · [音效复验](../../artifacts/maintenance/tabletop-av-20261224-0425/pk-02-tests.log) · [复验记录](../../artifacts/maintenance/tabletop-av-20261224-0425/pk-recheck.txt) · [立绘边距](../../artifacts/maintenance/tabletop-av-20261224-0425/portrait-extents.json) · [离线展示](../../artifacts/maintenance/tabletop-av-20261224-0425/pokemon-encounters-offline.json)
+
+## UNO
+
+**看清轮次，也看清累计补牌。** 金色指出当前行动者，深蓝席牌融入桌垫。逆时针反转时，方向环和演出箭头一起转向。手牌下方的颜色索引按本人的顺序排列，拖动只移动视野。
+
+经典 108 张与项目默认补牌传递沿用原规则。以同一合法种子连续出反转、摸二和万能摸四。受罚者发起质疑，只有本人看到证据。首轮发现的第五席与待回应标签相撞、手机断写后下排颜色出界已修复。四次公共音效按反转、摸二、摸四、质疑各启动一次，恢复及静音后的分支无补播。12 张手牌实际触摸索引后横移 302 像素，未提交房间动作。首轮 81 项单测、随后 21 项反馈定向检查通过。生产单元增加 8,816 字节，逐文件 Deflate 9 增加 2,108 字节。
+
+六人回环实测取消、断写重试、重复确认、私密质疑、回退后恢复并改走接受分支。其后 43 步合法动作到达漏喊窗口，抓漏后手牌数从 1 到 3。三端帧间隔 P95 均为 6.2 毫秒。 两批覆盖 62 个不同条件，包含长昵称、长手牌、4K、罚牌和抓漏延迟。画面中的牌背飞行动效最多显示六张，文字使用实际数量。
+
+[回环与动态采样](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/uno-live-05/report.json) · [密集牌组与质疑](../../artifacts/maintenance/tabletop-av-20261224-0425/uno/mat-01/report.json) · [多尺寸与延迟](../../artifacts/maintenance/tabletop-av-20261224-0425/uno/mat-02/report.json) · [生产单元](../../artifacts/maintenance/tabletop-av-20261224-0425/size-uno.json) · [首轮单测](../../artifacts/maintenance/tabletop-av-20261224-0425/uno-01-tests.log) · [反馈复验](../../artifacts/maintenance/tabletop-av-20261224-0425/uno-02-tests.log) · [失败与复验](../../artifacts/maintenance/tabletop-av-20261224-0425/uno-recheck.txt) · [离线展示](../../artifacts/maintenance/tabletop-av-20261224-0425/uno-offline.json)

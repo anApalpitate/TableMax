@@ -984,6 +984,42 @@ async function layout(page, width, height, scenario, names) {
   if (scenario.startsWith('dense')) {
     const count = await page.locator('.uno-hand-card').count();
     assert(count >= 28);
+    const overview = page.getByRole('slider', { name: '浏览长手牌' });
+    const overflow = await page
+      .locator('.uno-hand-scroll')
+      .evaluate((el) => el.scrollWidth > el.clientWidth);
+    assert.equal(await overview.isVisible(), overflow);
+    if (overflow) {
+      await overview.press('End');
+      await page.waitForFunction(() => {
+        const el = document.querySelector('.uno-hand-scroll');
+        return Math.abs(el.scrollLeft + el.clientWidth - el.scrollWidth) < 2;
+      });
+      assert.equal(await page.locator('.uno-overview-strip i').count(), count);
+      await overview.press('PageUp');
+      assert(
+        await page
+          .locator('.uno-hand-scroll')
+          .evaluate((el) => el.scrollLeft + el.clientWidth < el.scrollWidth),
+      );
+      await overview.press('Home');
+      assert.equal(
+        await page.locator('.uno-hand-scroll').evaluate((el) => el.scrollLeft),
+        0,
+      );
+      if (width === 390 && names === 'chinese') {
+        const box = await overview.boundingBox();
+        assert(box.height >= 44);
+        await page.mouse.click(box.x + box.width * 0.7, box.y + box.height / 2);
+        await page.waitForFunction(
+          () => document.querySelector('.uno-hand-scroll').scrollLeft > 0,
+        );
+        await capture(page, 'hand-overview-390');
+        await overview.press('Home');
+      }
+      assert.deepEqual(await page.evaluate(() => window.commands), []);
+      metrics.overview = { count, scroll: true };
+    }
     const locator = page.getByRole('button', { name: /^定位可出牌/ });
     await locator.click({ timeout: 2000 });
     const focused = page.locator('.uno-hand-card--legal:focus');

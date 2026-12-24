@@ -9,6 +9,7 @@ import {
 } from '../types';
 import { Card, cardName } from './Card';
 import { useHandOrder } from './use-hand-order';
+import { HandOverview } from './HandOverview';
 
 export const colorNames: Record<Color, string> = {
   red: '红色',
@@ -102,8 +103,10 @@ export function Hand({
       ?.querySelector<HTMLButtonElement>('.uno-wild-heading button')
       ?.focus({ preventScroll: true });
     choice.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [selectedId]);
+  }, [selectedId, locked]);
   if (!self) return null;
+  const byId = new Map(self.hand.map((card) => [card.id, card]));
+  const ordered = ids.map((id) => byId.get(id)!);
   const showCard = (id: string) => {
     const card =
       scroll.current?.querySelectorAll<HTMLButtonElement>('.uno-hand-card')[
@@ -239,65 +242,64 @@ export function Hand({
           className="uno-hand-cards"
           data-insert-end={drag && drag.before === null ? true : undefined}
         >
-          {ids
-            .map((id) => self.hand.find((card) => card.id === id)!)
-            .map((card) => (
-              <button
-                type="button"
-                key={card.id}
-                data-card-id={card.id}
-                className={`uno-hand-card${legalIds.has(card.id) ? ' uno-hand-card--legal' : ''}${card.id === self.drawnCardId ? ' uno-hand-card--drawn' : ''}${drag?.id === card.id ? ' uno-hand-card--dragging' : ''}${drag?.before === card.id ? ' uno-hand-card--insert' : ''}`}
-                aria-disabled={locked || !legalIds.has(card.id)}
-                onPointerDown={(event) => down(event, card.id)}
-                onPointerMove={move}
-                onPointerUp={up}
-                onPointerCancel={cancel}
-                onLostPointerCapture={cancel}
-                onClick={() => {
-                  if (canClick()) play(card);
-                }}
-                onKeyDown={(event) => {
-                  if (
-                    event.altKey &&
-                    ['ArrowLeft', 'ArrowRight'].includes(event.key)
-                  ) {
-                    event.preventDefault();
-                    shift(card.id, event.key === 'ArrowLeft' ? -1 : 1);
-                  } else if (
-                    !event.altKey &&
-                    !event.ctrlKey &&
-                    !event.metaKey &&
-                    ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(
-                      event.key,
-                    )
-                  ) {
-                    event.preventDefault();
-                    const delta = event.key === 'ArrowLeft' ? -1 : 1;
-                    const index =
-                      event.key === 'Home'
-                        ? 0
-                        : event.key === 'End'
-                          ? ids.length - 1
-                          : ids.indexOf(card.id) + delta;
-                    const target = ids[index];
-                    if (target) showCard(target);
-                  }
-                }}
-                aria-label={`${cardName(card)}${card.id === self.drawnCardId ? '，刚摸到' : ''}${legalIds.has(card.id) ? '，可出牌' : ''}`}
-                style={
-                  {
-                    '--card-tilt': `${((Array.from(card.id).reduce((sum, char) => sum + char.charCodeAt(0), 0) % 5) - 2) * 0.65}deg`,
-                  } as CSSProperties
+          {ordered.map((card) => (
+            <button
+              type="button"
+              key={card.id}
+              data-card-id={card.id}
+              className={`uno-hand-card${legalIds.has(card.id) ? ' uno-hand-card--legal' : ''}${card.id === self.drawnCardId ? ' uno-hand-card--drawn' : ''}${drag?.id === card.id ? ' uno-hand-card--dragging' : ''}${drag?.before === card.id ? ' uno-hand-card--insert' : ''}`}
+              aria-disabled={locked || !legalIds.has(card.id)}
+              onPointerDown={(event) => down(event, card.id)}
+              onPointerMove={move}
+              onPointerUp={up}
+              onPointerCancel={cancel}
+              onLostPointerCapture={cancel}
+              onClick={() => {
+                if (canClick()) play(card);
+              }}
+              onKeyDown={(event) => {
+                if (
+                  event.altKey &&
+                  ['ArrowLeft', 'ArrowRight'].includes(event.key)
+                ) {
+                  event.preventDefault();
+                  shift(card.id, event.key === 'ArrowLeft' ? -1 : 1);
+                } else if (
+                  !event.altKey &&
+                  !event.ctrlKey &&
+                  !event.metaKey &&
+                  ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)
+                ) {
+                  event.preventDefault();
+                  const delta = event.key === 'ArrowLeft' ? -1 : 1;
+                  const index =
+                    event.key === 'Home'
+                      ? 0
+                      : event.key === 'End'
+                        ? ids.length - 1
+                        : ids.indexOf(card.id) + delta;
+                  const target = ids[index];
+                  if (target) showCard(target);
                 }
-              >
-                <Card card={card} />
-                {card.id === self.drawnCardId && (
-                  <span className="uno-new-card">刚摸到</span>
-                )}
-              </button>
-            ))}
+              }}
+              aria-label={`${cardName(card)}${card.id === self.drawnCardId ? '，刚摸到' : ''}${legalIds.has(card.id) ? '，可出牌' : ''}`}
+              style={
+                {
+                  '--card-tilt': `${((Array.from(card.id).reduce((sum, char) => sum + char.charCodeAt(0), 0) % 5) - 2) * 0.65}deg`,
+                } as CSSProperties
+              }
+            >
+              <Card card={card} />
+              {card.id === self.drawnCardId && (
+                <span className="uno-new-card">刚摸到</span>
+              )}
+            </button>
+          ))}
         </div>
       </div>
+      {ordered.length >= 8 && !selectedCard && (
+        <HandOverview scroll={scroll} cards={ordered} />
+      )}
       {selectedCard && (
         <div
           className="uno-wild-selection"
@@ -312,7 +314,12 @@ export function Hand({
             </button>
           </div>
           {selectedCard.kind === 'wild-draw-four' && (
-            <p>无当前颜色才可合法出 +4；对方可以质疑。</p>
+            <p>
+              无当前颜色才可出 +4，对方可质疑。
+              {game.drawPenalty && (
+                <strong>传递后累计补 {game.drawPenalty.count + 4} 张</strong>
+              )}
+            </p>
           )}
           <ColorChoice
             locked={locked}
