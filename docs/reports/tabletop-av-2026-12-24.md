@@ -6,11 +6,13 @@
 
 **让每个人都能看清队长、发言人和密封进度。** 玩家原头像嵌进金边纹章，席位沿墨绿圆桌排列。发言人用暖金色，出征队员用绿色与盾章。手机按席号双列排开，手指点选和清空只改本人草稿。
 
-十人表决需要 6 票。保存前的个人投票与任务牌方向不参与展示或音效分类。全员交齐后，揭晓使用公开组队票数或匿名失败牌数。减少动态时改为简短的静止结果。先后修正手机徽章越界、短屏圆桌重叠、长昵称挤压及终局标题和徽标遮挡。实测 65 项定向测试通过，生产单元增加 18,504 字节，逐文件 Deflate 9 增加 3,639 字节。
+十人表决需要 6 票。保存前的个人投票与任务牌方向不参与展示或音效分类。全员交齐后，揭晓使用公开组队票数或匿名失败牌数。减少动态时改为简短的静止结果。先后修正手机徽章越界、短屏圆桌重叠、长昵称挤压及终局标题和徽标遮挡。实测 65 项定向测试通过，生产单元增加 18,747 字节，逐文件 Deflate 9 增加 3,733 字节。
 
 十人局实际断写后重试，检查失焦隐藏、取消、发言、密投、任务回看、回退与刷新。5、7、10 人共 168 个长昵称布局与阶段组合。管理、电脑、手机的帧间隔 P95 分别为 12.1、12.1、6.3 毫秒。 保留画卷、角色原图和十二段音频。短屏的公开投票汇总使用席号，姓名仍在席位上。
 
-[回环对局](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/avalon-final/report.json) · [布局矩阵](../../artifacts/maintenance/tabletop-av-20261224-0425/av-matrix5/report.json) · [生产单元](../../artifacts/maintenance/tabletop-av-20261224-0425/size-avalon.json) · [单测账本](../../artifacts/maintenance/tabletop-av-20261224-0425/av-01-tests.log) · [早期失败与调整](../../artifacts/maintenance/tabletop-av-20261224-0425/avalon-recheck.txt)
+[回环对局](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/avalon-final/report.json) · [布局矩阵](../../artifacts/maintenance/tabletop-av-20261224-0425/av-matrix5/report.json) · [生产单元](../../artifacts/maintenance/tabletop-av-20261224-0425/size-avalon-audio.json) · [单测账本](../../artifacts/maintenance/tabletop-av-20261224-0425/av-01-tests.log) · [早期失败与调整](../../artifacts/maintenance/tabletop-av-20261224-0425/avalon-recheck.txt)
+
+[连续提交复验](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/av-playback2/report.json)中，管理端将 90 毫秒内连续送达的密封声合并，揭晓会取消待播的密封。两次首张与两次结果共四个播放请求均启动成功，静音手机及回退没有额外播放。补验帧间隔 P95 为 18.2、18.3、12.2 毫秒。
 
 ## 拉密
 

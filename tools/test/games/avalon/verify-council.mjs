@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import { beginFrameSample } from '../../support/frame-sample.mjs';
+import { beginPlaybackSample } from '../../support/playback-sample.mjs';
 import { AVATAR_PRESETS } from '../../../../packages/protocol/src/avatars.ts';
 import * as game from '../../../../games/avalon/index.ts';
 import { withTable, verifyTable } from '../../support/source-table.mjs';
@@ -239,6 +240,15 @@ await verifyTable('avalon', async (env) => {
       assert.equal(table().phase, 'vote');
       await safe();
       await snap(phone, 'vote');
+      const hear = await beginPlaybackSample(admin);
+      const silent = await beginPlaybackSample(phone);
+      await phone.frame.getByRole('button', { name: '点击启用提示音' }).tap();
+      await phone.frame
+        .getByRole('button', { name: '提示音已开启，点击静音' })
+        .tap();
+      await phone.frame
+        .getByRole('button', { name: '提示音已静音，点击开启' })
+        .waitFor();
       await press(phone, phone.frame.locator('[data-av-action=vote-approve]'));
       await safe();
       assert.equal(table().submittedSeats.length, 1);
@@ -261,6 +271,18 @@ await verifyTable('avalon', async (env) => {
           0,
         );
       await snap(admin, 'sealed');
+      await admin.page.waitForFunction(() =>
+        window.tablePlayback.some((e) => e.result === 'started'),
+      );
+      const sealed = await hear();
+      assert.deepEqual(sealed, [
+        {
+          revision: host().revision,
+          muted: false,
+          volume: 0.34,
+          result: 'started',
+        },
+      ]);
       for (const t of tokens.filter((t) => t !== leader))
         await act(t, {
           type: 'vote-team',
@@ -285,11 +307,29 @@ await verifyTable('avalon', async (env) => {
       );
       await snap(phone, 'quest');
       await snap(admin, 'quest');
+      const verdict = (await hear()).filter(
+        (s) => s.revision === host().revision,
+      );
+      assert.deepEqual(verdict, [
+        {
+          revision: host().revision,
+          muted: false,
+          volume: 0.56,
+          result: 'started',
+        },
+      ]);
       await press(phone, phone.frame.locator('[data-av-action=quest-success]'));
       await safe();
       assert.equal(table().quests.length, 0);
       assert.equal(table().submittedSeats.length, 1);
       assert.equal(view(first).gameView.self.questCard, null);
+      await admin.page.waitForFunction(
+        (rev) =>
+          window.tablePlayback.some(
+            (e) => e.revision === rev && e.result === 'started',
+          ),
+        host().revision,
+      );
       const cp = host().history.at(-1).id;
       for (const id of members.filter((id) => bySeat(id) !== leader))
         await act(bySeat(id), { type: 'quest-card', card: 'success' });
@@ -303,6 +343,17 @@ await verifyTable('avalon', async (env) => {
       await resolved.waitFor();
       assert.match(await resolved.textContent(), /失败牌\s*0\s*\/\s*3/);
       await snap(admin, 'verdict');
+      const events = await hear();
+      env.report.playback = { events, muted: await silent() };
+      assert.deepEqual(env.report.playback.muted, []);
+      assert.ok(events.every((e) => e.result === 'started'));
+      assert.equal(new Set(events.map((s) => s.revision)).size, events.length);
+      assert.deepEqual(events.at(-1), {
+        revision: host().revision,
+        muted: false,
+        volume: 0.56,
+        result: 'started',
+      });
       const review = phone.frame.locator('.av-quest-review');
       await review.tap();
       await phone.frame.locator('.av-review').waitFor();
@@ -348,6 +399,7 @@ await verifyTable('avalon', async (env) => {
       checks.push(
         'public quest review only reveals anonymous totals and team ballots, focus restored and stale review removed on rollback',
       );
+      assert.deepEqual(await hear(), events);
     },
   );
 });

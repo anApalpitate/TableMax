@@ -1,5 +1,5 @@
 import { setPlaybackVolume, trackPlaybackVolume } from '@tablemax/web-host';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SoundIcon } from '@tablemax/web-host';
 import {
   claimAudioEvent,
@@ -60,6 +60,16 @@ export function AvalonSoundControl({
   const media = useRef<HTMLAudioElement | null>(null);
   const seen = useRef(new AvalonSavedFeedback(feedback));
   const generation = useRef(0);
+  const eventKey = avalonFeedbackKey(feedback);
+  const currentKey = useRef(eventKey);
+  const sealTimer = useRef<number | undefined>(undefined);
+  useLayoutEffect(() => {
+    currentKey.current = eventKey;
+    return () => {
+      currentKey.current = '';
+      window.clearTimeout(sealTimer.current);
+    };
+  }, [eventKey]);
   useEffect(() => {
     const audio = new Audio();
     const untrackVolume = trackPlaybackVolume(audio);
@@ -121,37 +131,46 @@ export function AvalonSoundControl({
           : assassinationEvil
         : sources[cue];
     const permit = ++generation.current;
-    void Promise.resolve(
-      player ? true : claimAudioEvent(avalonFeedbackKey(feedback)),
-    )
-      .then((accepted) => {
-        const audio = media.current;
-        if (
-          !accepted ||
-          permit !== generation.current ||
-          !audio ||
-          document.hidden
-        )
-          return;
-        audio.pause();
-        audio.src = source;
-        // A single neutral seal for both choices, below the reveal level.
-        setPlaybackVolume(
-          audio,
-          cue === 'ballot' || cue === 'pledge' ? 0.34 : 0.56,
-        );
-        audio.muted = false;
-        void audio.play().then(
-          () => {
-            if (permit === generation.current) setBlocked(false);
-          },
-          () => {
-            if (permit === generation.current) setBlocked(true);
-          },
-        );
-      })
-      .catch(() => undefined);
-  }, [feedback, game, disabled, enabled, canPlay, player, unlocked]);
+    const seal = cue === 'ballot' || cue === 'pledge';
+    const play = () => {
+      if (
+        permit !== generation.current ||
+        currentKey.current !== eventKey ||
+        document.hidden
+      )
+        return;
+      void Promise.resolve(player ? true : claimAudioEvent(eventKey))
+        .then((accepted) => {
+          const audio = media.current;
+          if (
+            !accepted ||
+            currentKey.current !== eventKey ||
+            permit !== generation.current ||
+            !audio ||
+            document.hidden
+          )
+            return;
+          audio.pause();
+          audio.src = source;
+          // A single neutral seal for both choices, below the reveal level.
+          setPlaybackVolume(audio, seal ? 0.34 : 0.56);
+          audio.muted = false;
+          void audio.play().then(
+            () => {
+              if (permit === generation.current) setBlocked(false);
+            },
+            () => {
+              if (permit === generation.current) setBlocked(true);
+            },
+          );
+        })
+        .catch(() => undefined);
+    };
+    // One short seal for a burst of simultaneous submissions. A public
+    // verdict preempts any waiting seal and never waits for the timer.
+    if (seal && !player) sealTimer.current = window.setTimeout(play, 90);
+    else play();
+  }, [eventKey, feedback, game, disabled, enabled, canPlay, player, unlocked]);
   const unlock = () => {
     const audio = media.current;
     if (!audio) return;
