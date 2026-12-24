@@ -12,6 +12,7 @@ import { artistPresentation } from '../artist-presentation';
 import { marketValueParts } from '../market-value';
 import { MarketTips } from '../MarketTips';
 import { AuctionTheme } from '../AuctionTheme';
+import { SaleRecord, IncomeRecord } from '../SaleRecord';
 import { sortPaintings, type PaintingSort } from '../sorting';
 
 function paintingsLabel(view: ModernArtView, entry: ModernArtLog) {
@@ -506,8 +507,14 @@ export function AuctionStage({
         aria-label="拍卖台"
       >
         {management && sale?.winner && sale.amount !== null && (
-          <div className="ma-sold-lot">
-            <div>
+          <SaleRecord
+            key={sale.id}
+            className="ma-sold-lot"
+            gallery={{ artists: view.artists, seatOrder: view.seatOrder }}
+            sale={sale}
+            names={names}
+          >
+            <span className="ma-sold-preview">
               {sale.cards.map((card) => (
                 <ArtCard
                   key={card.id}
@@ -515,12 +522,15 @@ export function AuctionStage({
                   artist={view.artists.find((a) => a.id === card.artistId)}
                 />
               ))}
-            </div>
+              <span className="ma-sale-seal" aria-hidden="true">
+                成交
+              </span>
+            </span>
             <strong>
               第 {publicSeatNumber(view, sale.winner)} 席 · {money(sale.amount)}{' '}
               拍得
             </strong>
-          </div>
+          </SaleRecord>
         )}
         {offering ? (
           <div className="ma-offer-identity" data-seat-id={view.turnSeat}>
@@ -560,13 +570,31 @@ export function AuctionStage({
         )}
         {waitingNotice ?? <p className="ma-offer-status">{waitingLabel}</p>}
         {!management && sale?.winner && sale.amount !== null && (
-          <p className="ma-sale-receipt">
-            <span>{paintingsLabel(view, sale)}</span>
+          <SaleRecord
+            key={sale.id}
+            className="ma-sale-receipt"
+            gallery={{ artists: view.artists, seatOrder: view.seatOrder }}
+            sale={sale}
+            names={names}
+          >
+            <span className="ma-sold-preview" aria-hidden="true">
+              {sale.cards.map((card) => (
+                <ArtCard
+                  key={card.id}
+                  card={card}
+                  artist={view.artists.find((a) => a.id === card.artistId)}
+                />
+              ))}
+              <span className="ma-sale-seal">成交</span>
+            </span>
+            <span className="ma-ticket-title">
+              {paintingsLabel(view, sale)}
+            </span>
             <strong>
               {view.self?.seatId === sale.winner ? '你' : names[sale.winner]}以{' '}
               {money(sale.amount)} 拍得
             </strong>
-          </p>
+          </SaleRecord>
         )}
         {countdown}
       </section>
@@ -910,6 +938,12 @@ export function RoundResult({
               ? '第 5 张画作结束本轮'
               : '本轮画作全部上拍'}
         </span>
+        <IncomeRecord
+          key={result.round}
+          gallery={{ artists: view.artists, seatOrder: view.seatOrder }}
+          result={result}
+          names={names}
+        />
       </div>
       {!ended && (
         <div className="ma-results__ranking">
@@ -1003,6 +1037,16 @@ export function PublicLog({
             <p className="ma-log__cards">{paintingsLabel(view, entry)}</p>
           )}
           {entry.amount !== null && <span>{money(entry.amount)}</span>}
+          {entry.verb === 'sale' && (
+            <SaleRecord
+              className="secondary ma-log-review"
+              gallery={{ artists: view.artists, seatOrder: view.seatOrder }}
+              names={names}
+              sale={entry}
+            >
+              查看成交
+            </SaleRecord>
+          )}
           {entry.winner && (
             <span>
               {' '}

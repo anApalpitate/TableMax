@@ -19,6 +19,7 @@ import '../ui/viewport.css';
 import '../ui/management.css';
 import '../ui/bidding.css';
 import '../ui/gallery.css';
+import '../ui/records.css';
 import { MenuIcon, RulebookIcon } from '@tablemax/web-host';
 import type { GameClient, GameHost as RoomSession } from '@tablemax/web-host';
 import { ScreenLink } from '@tablemax/web-host';

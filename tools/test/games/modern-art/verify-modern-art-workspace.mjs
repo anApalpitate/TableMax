@@ -237,6 +237,9 @@ try {
       ? [
           join(sourceRoot, 'games/modern-art/ui/management.css'),
           join(sourceRoot, 'games/modern-art/ui/bidding.css'),
+          join(sourceRoot, 'games/modern-art/ui/gallery.css'),
+          join(sourceRoot, 'games/modern-art/ui/records.css'),
+          join(sourceRoot, 'games/modern-art/ui/SaleRecord.tsx'),
         ]
       : []),
     join(sourceRoot, 'games/modern-art/ui/player/index.tsx'),
@@ -701,10 +704,7 @@ else window.renderModernArt({scene,role});
           '/player/game',
           'Child navigation synchronizes outer address',
         );
-        await page.locator('select[aria-label="玩家布局"]').waitFor();
-        await page
-          .locator('select[aria-label="玩家布局"]')
-          .selectOption('auto');
+        await page.getByRole('button', { name: '返回竖屏显示' }).waitFor();
         const number = f.locator('input[type="number"]').first();
         await number.fill('7');
         await number.blur();
@@ -739,9 +739,14 @@ else window.renderModernArt({scene,role});
           if (await handSort.isVisible())
             assert.equal(await handSort.inputValue(), 'auction');
         }
-        await page
-          .locator('select[aria-label="玩家布局"]')
-          .selectOption('wide');
+        await page.getByRole('button', { name: '返回竖屏显示' }).click();
+        assert.equal(
+          await page
+            .locator('main.player-frame')
+            .getAttribute('data-workspace-layout'),
+          'portrait',
+        );
+        await page.getByRole('button', { name: '切换横屏显示' }).click();
         await page.setViewportSize({ width: 390, height: 844 });
         await page.waitForTimeout(80);
         assert.equal(
@@ -750,7 +755,7 @@ else window.renderModernArt({scene,role});
             .getAttribute('data-workspace-layout'),
           'portrait',
         );
-        await page.getByText('空间不足，暂用竖屏').waitFor();
+        assert.equal(await page.locator('.player-frame__display').count(), 0);
         await page.setViewportSize({ width: 1280, height: 720 });
         await page.waitForTimeout(80);
         assert.equal(
@@ -775,7 +780,11 @@ else window.renderModernArt({scene,role});
           .evaluate((e) =>
             e.setAttribute('data-player-layout-contract', 'three-v1'),
           );
-        await page.locator('select[aria-label="玩家布局"]').waitFor();
+        await page
+          .locator(
+            'main.player-frame[data-workspace-layout="wide"] .player-frame__display[aria-pressed="true"]',
+          )
+          .waitFor();
         assert.deepEqual(
           await f.evaluate(() => ({
             id: window.__documentId,
@@ -798,17 +807,14 @@ else window.renderModernArt({scene,role});
         );
       });
       await checks('focused-input-space-freeze-and-blur-recovery', async () => {
-        const f = await load('auction-open', 'player', 700, 900);
-        await page
-          .locator('select[aria-label="玩家布局"]')
-          .selectOption('auto');
+        const f = await load('auction-open', 'player', 760, 335);
         const input = f.locator('input[type="number"]').first();
         await input.focus();
         const mode = await page
           .locator('main.player-frame')
           .getAttribute('data-workspace-layout');
         assert.equal(mode, 'portrait');
-        await page.setViewportSize({ width: 700, height: 390 });
+        await page.setViewportSize({ width: 760, height: 390 });
         await page.waitForTimeout(80);
         assert.equal(
           await page
@@ -950,9 +956,7 @@ else window.renderModernArt({scene,role});
           });
         await checks('width-and-height-boundary-drafts', async () => {
           const f = await load('auction-open', 'player', 960, 500);
-          await page
-            .getByLabel('玩家布局', { exact: true })
-            .selectOption('auto');
+          await page.getByRole('button', { name: '返回竖屏显示' }).waitFor();
           const input = f.locator('input[type="number"]');
           await input.fill('9');
           await input.blur();
@@ -963,13 +967,21 @@ else window.renderModernArt({scene,role});
             commands: window.__commands.length,
           }));
           const samples = [];
+          // The button-based player frame reserves a 72px side gutter and
+          // 16px vertically. Keep the old outer sizes and straddle both
+          // edges of the 640 x 320 available workspace as well.
           for (const [width, height, expected] of [
             [639, 500, 'portrait'],
-            [640, 500, 'wide'],
+            [640, 500, 'portrait'],
+            [711, 500, 'portrait'],
+            [712, 500, 'wide'],
             [959, 500, 'wide'],
             [960, 500, 'wide'],
             [640, 371, 'portrait'],
-            [640, 372, 'wide'],
+            [640, 372, 'portrait'],
+            [712, 335, 'portrait'],
+            [712, 336, 'wide'],
+            [1032, 720, 'wide'],
           ]) {
             await page.setViewportSize({ width, height });
             await page.waitForFunction(
@@ -1008,6 +1020,11 @@ else window.renderModernArt({scene,role});
                 };
               })),
             };
+            assert.equal(sample.layout, expected);
+            if (expected === 'wide') {
+              assert.equal(sample.width, width - 72);
+              assert.equal(sample.height, height - 16);
+            }
             assert.deepEqual(
               sample.rootPadding,
               Array(4).fill(

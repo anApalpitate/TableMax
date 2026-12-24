@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { beginFrameSample } from '../../support/frame-sample.mjs';
+import { beginPlaybackSample } from '../../support/playback-sample.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import * as game from '../../../../games/modern-art/index.ts';
@@ -159,6 +161,7 @@ await verifyBidding('modern-art', async (env) => {
         const phone = await open('phone', bidder);
         const admin = await open('host');
         const clients = [admin, desk, phone];
+        await admin.page.emulateMedia({ reducedMotion: 'no-preference' });
         const lots = new Map();
         for (const c of clients)
           await c.frame.locator('.ma-auction__paintings').waitFor();
@@ -208,6 +211,7 @@ await verifyBidding('modern-art', async (env) => {
           },
         });
         await captureAll('start');
+        const hear = await beginPlaybackSample(admin);
         if (sealed) assert.match(await submit.innerText(), /不投标/);
         await amount.fill('37');
         const deskDraft = desk.frame.locator('#ma-bid-amount');
@@ -280,6 +284,14 @@ await verifyBidding('modern-art', async (env) => {
           assertDraft(info.draft);
         }
         await captureAll('submitted');
+        for (const c of clients)
+          assert.equal(
+            await c.frame
+              .locator('.ma-record,.ma-sold-lot,.ma-sale-receipt')
+              .count(),
+            0,
+          );
+        const frameStops = await Promise.all(clients.map(beginFrameSample));
         const checkpointId = host().history.at(-1).id;
         const branch = host().branch;
         for (const token of [seller, other, last]) {
@@ -322,14 +334,88 @@ await verifyBidding('modern-art', async (env) => {
         assert.equal(saved.cash[result.latest.winner], 63);
         assert.equal(saved.cash[view(seller).self.seatId], 137);
         await captureAll('sold');
+        info.frames = await Promise.all(frameStops.map((stop) => stop()));
+        const receipt = (c) =>
+          c.frame.getByRole('button', { name: /查看成交明细/ });
+        for (const c of clients) {
+          const button = receipt(c);
+          await button.waitFor();
+          const box = await button.boundingBox();
+          assert.ok(box && box.width >= 44 && box.height >= 44);
+          if (c === desk) {
+            const geometry = await button.evaluate((el) => {
+              const stage = el.closest('.ma-auction');
+              const title = stage
+                .querySelector('.ma-offer-identity')
+                .getBoundingClientRect();
+              const status = stage
+                .querySelector('.ma-offer-status')
+                .getBoundingClientRect();
+              const slot = stage.getBoundingClientRect();
+              return {
+                center: (title.top + status.bottom) / 2,
+                stageCenter: slot.top + slot.height / 2,
+                bottom: el.getBoundingClientRect().bottom,
+                edge: slot.bottom,
+              };
+            });
+            assert.ok(
+              Math.abs(geometry.center - geometry.stageCenter) < 55 &&
+                geometry.bottom <= geometry.edge + 1,
+              JSON.stringify(geometry),
+            );
+            info.receiptLayout = geometry;
+          }
+          if (c === phone) await button.tap();
+          else await button.click();
+          const panel = c.frame.locator('.ma-record');
+          await panel.waitFor();
+          const bill = await panel.locator('.ma-record__payment').innerText();
+          assert.match(bill, /37 千元/);
+          assert.match(bill, /夏至/);
+          assert.match(bill, /云帆/);
+          assert.equal(
+            await panel.locator('.ma-record__art figure').count(),
+            1,
+          );
+          assert.equal(
+            await panel.locator('.ma-record__sealed li').count(),
+            sealed ? 4 : 0,
+          );
+          if (sealed)
+            assert.match(
+              await panel
+                .locator('.ma-record__sealed [data-winner]')
+                .innerText(),
+              /37 千元/,
+            );
+          const ok = await panel.evaluate(
+            (el) => el.scrollWidth <= el.clientWidth + 1,
+          );
+          assert(ok, 'Receipt overflows ' + c.device);
+          await c.capture('receipt', measure);
+          await c.page.keyboard.press('Escape');
+          await panel.waitFor({ state: 'detached' });
+          assert(await button.evaluate((el) => el === document.activeElement));
+        }
+        info.playback = await hear();
+        const saleCue = info.playback.filter((s) => s.volume === 0.49);
+        assert.equal(saleCue.length, 1);
+        assert.equal(saleCue[0].result, 'started');
+        assert.equal(saleCue[0].revision, host().revision);
+        await admin.frame.getByRole('button', { name: /提示音已开启/ }).click();
         assert.match(
           await phone.frame.locator('.ma-sale-receipt').innerText(),
           /你以 37 千元 拍得/,
         );
+        await receipt(phone).tap();
+        await phone.frame.locator('.ma-record').waitFor();
         await send(hostToken, { type: 'rollback', checkpointId });
         assert.notEqual(host().branch, branch);
         await phone.sync();
         assert.equal(await phone.frame.locator('.ma-sale-receipt').count(), 0);
+        assert.equal(await phone.frame.locator('.ma-record').count(), 0);
+        assert.deepEqual(await hear(), info.playback);
         assert.equal(committed().auction.kind, scene);
         Object.assign(info, {
           finalRevision: host().revision,

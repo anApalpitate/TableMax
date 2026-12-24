@@ -147,7 +147,18 @@ export function ModernArtSoundControl({
         )
           playback?.enqueue(
             sources[cue],
-            cue.startsWith('auction-') || cue === 'double-open',
+            cue.startsWith('auction-') ||
+              cue === 'double-open' ||
+              cue === 'sale' ||
+              cue === 'round-result' ||
+              cue === 'match-result',
+            cue === 'pass' || cue === 'sealed-submit'
+              ? 0.27
+              : cue === 'bid'
+                ? 0.34
+                : cue === 'sale'
+                  ? 0.49
+                  : 0.45,
           );
       })
       .catch(() => undefined);

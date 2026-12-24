@@ -1,6 +1,18 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ModernArtSoundPlayer, type ModernArtAudioPort } from './sound-player';
 
+it('lets a hammer strike replace waiting bids at the correct level', () => {
+  const { player, played, audio } = setup();
+  player.enqueue('bid', false, 0.34);
+  player.enqueue('pass', false, 0.27);
+  player.enqueue('sale', true, 0.49);
+  audio.onended?.(new Event('ended'));
+  expect(played).toEqual([
+    { source: 'bid', volume: 0.34 },
+    { source: 'sale', volume: 0.49 },
+  ]);
+});
+
 function setup() {
   const played: { source: string; volume: number }[] = [];
   const audio: ModernArtAudioPort = {

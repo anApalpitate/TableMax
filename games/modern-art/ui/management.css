@@ -14,6 +14,18 @@
   grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
   grid-template-rows: var(--ma-exhibit-height) minmax(0, 1fr) auto;
 }
+@media (min-width: 1220px) {
+  .ma-screen .ma-table--management:has(.ma-auction) {
+    grid-template-columns: minmax(562px, 0.83fr) minmax(0, 1.17fr);
+  }
+  .ma-screen
+    .ma-table--management
+    .ma-auction:not(.ma-auction--waiting):has(
+      .ma-auction__paintings > :nth-child(2)
+    ) {
+    grid-template-columns: minmax(0, 1.48fr) minmax(0, 1fr);
+  }
+}
 
 .ma-table--management:has(.ma-auction) > .ma-market--exhibit {
   align-self: stretch;
@@ -75,7 +87,7 @@
 }
 
 .ma-screen .ma-table--management .ma-auction__paintings > .ma-card {
-  width: clamp(72px, min(100cqw, calc(100cqh - 76px)), 215px);
+  width: clamp(72px, min(100cqw, calc(100cqh - 76px)), 314px);
   min-width: 0;
   transform: none;
 }
@@ -87,7 +99,7 @@
   width: clamp(
     72px,
     min(calc((100cqw - 12px) / 2), calc(100cqh - 76px)),
-    190px
+    262px
   );
 }
 
@@ -582,6 +594,12 @@
     .ma-auction__paintings:has(> :nth-child(2))
     > .ma-card {
     width: min(calc((100cqw - 16px) / 2), calc(100cqh - 94px), 560px);
+  }
+  .ma-screen
+    .ma-table--management
+    .ma-auction__paintings
+    > .ma-card:only-child {
+    width: min(calc(100cqw - 14px), calc(100cqh - 100px), 740px);
   }
 
   .ma-screen

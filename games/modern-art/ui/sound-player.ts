@@ -13,7 +13,7 @@ export interface ModernArtAudioPort {
 /** One decoder, with a small waiting queue so a quick auction never lags behind. */
 export class ModernArtSoundPlayer {
   private readonly volume = 0.45;
-  private queue: string[] = [];
+  private queue: { source: string; volume: number }[] = [];
   private playing = false;
   private unlocking = false;
   private disposed = false;
@@ -31,7 +31,7 @@ export class ModernArtSoundPlayer {
     audio.onended = complete;
     audio.onerror = complete;
   }
-  enqueue(source: string, interrupt = false) {
+  enqueue(source: string, interrupt = false, volume: number = this.volume) {
     if (this.disposed) return;
     if (interrupt) {
       // The gesture must finish on its original silent source. Replace stale
@@ -39,14 +39,16 @@ export class ModernArtSoundPlayer {
       if (this.unlocking) this.queue = [];
       else this.stop();
     }
-    this.queue = [...this.queue, source].slice(-3);
+    this.queue = [...this.queue, { source, volume }].slice(-3);
     this.next();
   }
   private next() {
     if (this.playing || this.unlocking || this.disposed || !this.queue.length)
       return;
     this.playing = true;
-    this.audio.src = this.queue.shift()!;
+    const { source, volume } = this.queue.shift()!;
+    this.audio.src = source;
+    setPlaybackVolume(this.audio, volume);
     const generation = ++this.generation;
     void this.audio.play().catch(() => {
       if (generation !== this.generation || this.disposed) return;
