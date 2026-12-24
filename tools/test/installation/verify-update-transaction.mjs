@@ -34,6 +34,7 @@ const powershell = join(
   'System32/WindowsPowerShell/v1.0/powershell.exe',
 );
 const databaseNames = [
+  '.tablemax-data.json',
   'foundation.sqlite',
   'foundation.sqlite-wal',
   'foundation.sqlite-shm',
@@ -142,7 +143,16 @@ const cases = [
     true,
     'Global running mutex without trusted control cannot be bypassed',
   ],
-  ['database-lock', true, 'Exclusive SQLite ownership prevents program commit'],
+  [
+    'database-lock',
+    true,
+    'A reader prevents the exclusive migration lease after preflight',
+  ],
+  [
+    'database-unreadable',
+    true,
+    'An exclusive file lock prevents even the read-only compatibility preflight',
+  ],
   [
     'journal-preparing',
     true,
@@ -295,9 +305,11 @@ export async function verifyUpdateTransactions({
     );
   if (cases.some(([id, baseline]) => baseline && selected.has(id)))
     selected.add('baseline');
-  await noLinks(resolve('tmp'));
-  await mkdir(resolve('tmp'), { recursive: true });
-  const work = await mkdtemp(resolve('tmp/installation-transaction-'));
+  const taskRoot = process.env.TABLEMAX_PACKAGE_TASK_ROOT;
+  const parent = taskRoot ? within(resolve('tmp'), taskRoot) : resolve('tmp');
+  await noLinks(parent);
+  await mkdir(parent, { recursive: true });
+  const work = await mkdtemp(join(parent, 'installation-transaction-'));
   await mkdir(dirname(evidence), { recursive: true });
   await mkdir(evidence, { recursive: false });
   const logs = join(evidence, 'logs');
@@ -530,13 +542,19 @@ export async function verifyUpdateTransactions({
         };
     const directory = join(transactionRoot(root), randomUUID());
     await mkdir(directory, { recursive: true });
-    await writeJson(join(directory, 'target.json'), target);
     if (previous) {
-      await writeJson(join(directory, 'previous.json'), target);
-      await copyFile(
-        join(root, 'data', '.installer-receipt.json'),
-        join(directory, 'previous-receipt.json'),
-      );
+      // Same-build recovery verifies the raw installed bytes, including the
+      // receipt. Re-serializing either JSON changes its replacement identity.
+      for (const side of ['previous', 'target']) {
+        await copyFile(
+          join(root, 'data', '.install.json'),
+          join(directory, side + '.json'),
+        );
+        await copyFile(
+          join(root, 'data', '.installer-receipt.json'),
+          join(directory, side + '-receipt.json'),
+        );
+      }
       const snapshots = [];
       for (const file of target.files) {
         const destination = member(
@@ -551,6 +569,8 @@ export async function verifyUpdateTransactions({
         schemaVersion: 1,
         files: snapshots,
       });
+    } else {
+      await writeJson(join(directory, 'target.json'), target);
     }
     await writeJson(join(directory, 'state.json'), {
       schemaVersion: 1,
@@ -572,9 +592,10 @@ export async function verifyUpdateTransactions({
     return destination;
   }
   async function withHeldResource(kind, value, action) {
+    assert.ok(['file', 'reader', 'mutex'].includes(kind));
     const source =
-      kind === 'file'
-        ? '$resource=[IO.File]::Open($env:TABLEMAX_VERIFY_RESOURCE,[IO.FileMode]::Open,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None); try { [Console]::WriteLine("READY"); [Console]::Out.Flush(); [Console]::In.ReadLine() | Out-Null } finally { $resource.Dispose() }'
+      kind !== 'mutex'
+        ? `$resource=[IO.File]::Open($env:TABLEMAX_VERIFY_RESOURCE,[IO.FileMode]::Open,[IO.FileAccess]::${kind === 'reader' ? 'Read' : 'ReadWrite'},[IO.FileShare]::${kind === 'reader' ? 'ReadWrite' : 'None'}); try { [Console]::WriteLine("READY"); [Console]::Out.Flush(); [Console]::In.ReadLine() | Out-Null } finally { $resource.Dispose() }`
         : '$resource=[Threading.Mutex]::new($false,$env:TABLEMAX_VERIFY_RESOURCE); if(-not $resource.WaitOne(0)){exit 2}; try { [Console]::WriteLine("READY"); [Console]::Out.Flush(); [Console]::In.ReadLine() | Out-Null } finally { $resource.ReleaseMutex(); $resource.Dispose() }';
     const child = spawn(
       powershell,

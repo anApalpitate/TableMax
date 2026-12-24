@@ -1,24 +1,66 @@
 import assert from 'node:assert/strict';
 import {
   mkdir,
-  mkdtemp,
   readFile,
   readdir,
   rm,
   rmdir,
   writeFile,
 } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import test from 'node:test';
 import { createUpdateTransactionScenarios } from './update-transaction.mjs';
 import { isLink } from '../prepare/transaction-fixture.mjs';
+import { createInstallationWork } from '../../support/installation-fixture.mjs';
 
 async function fixture(t) {
-  await mkdir(resolve('tmp'), { recursive: true });
-  const work = await mkdtemp(resolve('tmp/transaction-scenario-unit-'));
+  const work = createInstallationWork('transaction-scenario-unit-');
   t.after(() => rm(work, { recursive: true, force: true }));
   return work;
 }
+
+test('preflight refusal and migration lease contention require different evidence', async (t) => {
+  const box = await fixture(t);
+  const database = join(box, 'room.sqlite');
+  await writeFile(database, 'original');
+  const context = {
+    box,
+    cases: [],
+    identity: async () => ({ installationId: 'unchanged' }),
+    transactions: async () => [],
+    fingerprint: async () => readFile(database, 'utf8'),
+    programUnchanged: async () => {},
+    protectedUnchanged: async () => {},
+  };
+  let held;
+  const scenarios = createUpdateTransactionScenarios({
+    ...context,
+    withHeldResource: async (mode, path, action) => {
+      assert.equal(path, database);
+      held = mode;
+      return action();
+    },
+    commit: async (_root, _args, code) => {
+      assert.equal(code, held === 'reader' ? 20 : 41);
+      return {
+        output:
+          held === 'reader' ? '' : 'TABLEMAX-DATA-COMPATIBILITY|unreadable',
+      };
+    },
+  });
+  await scenarios['database-lock']();
+  assert.equal(held, 'reader');
+  await scenarios['database-unreadable']();
+  assert.equal(held, 'file');
+  const changed = createUpdateTransactionScenarios({
+    ...context,
+    withHeldResource: async () => {
+      await writeFile(database, 'mutation');
+      return { output: 'TABLEMAX-DATA-COMPATIBILITY|unreadable' };
+    },
+  });
+  await assert.rejects(changed['database-unreadable'](), assert.AssertionError);
+});
 
 test('collision scenario observes helper refusal and preserves the original unknown bytes', async (t) => {
   const work = await fixture(t);

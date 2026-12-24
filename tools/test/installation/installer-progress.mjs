@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { copyFile, mkdir, mkdtemp, readFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { installationCompiler } from '../support/installation-fixture.mjs';
 import {
   exists,
   noLinks,
@@ -56,11 +57,7 @@ export async function verifyFixtureInstallerProgress({
   await mkdir(output);
   const source = resolve('tools/test/installation/verify-installer-wizard.cs');
   const sdk = JSON.parse(await readFile('global.json', 'utf8')).sdk.version;
-  const dotnet = join(
-    process.env.ProgramFiles ?? 'C:/Program Files',
-    'dotnet/dotnet.exe',
-  );
-  const compiler = join(dirname(dotnet), 'sdk', sdk, 'Roslyn/bincore/csc.dll');
+  const { host: dotnet, compiler } = installationCompiler();
   const refs = resolve(
     '.cache/nuget/microsoft.netframework.referenceassemblies.net48/1.0.3/build/.NETFramework/v4.8',
   );

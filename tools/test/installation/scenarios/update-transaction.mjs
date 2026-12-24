@@ -1,6 +1,7 @@
 /** Real helper scenarios; the entry point owns process lifetime, case ordering and the shared failure budget. */
 import { join, dirname, relative, sep, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
 import {
   mkdir,
   copyFile,
@@ -93,7 +94,21 @@ export function createUpdateTransactionScenarios(context) {
     const data = external ? join(work, '外置 数据-' + randomUUID()) : source;
     await mkdir(data, { recursive: true });
     await mkdir(source, { recursive: true });
-    await copyFile(join(box, 'room.sqlite'), join(data, 'room.sqlite'));
+    // Preserve the verified build marker and both databases together. A lone
+    // room.sqlite has no compatible origin under the current preflight.
+    for (const name of databaseNames) {
+      const path = join(box, name);
+      if (await exists(path)) await copyFile(path, join(data, name));
+    }
+    for (const name of [
+      '.tablemax-data.json',
+      'foundation.sqlite',
+      'room.sqlite',
+    ])
+      assert.deepEqual(
+        await fileRecord(join(data, name)),
+        await fileRecord(join(box, name)),
+      );
     await writeFile(
       join(data, '朋友存档.txt'),
       'Original external/default saved data\n',
@@ -103,6 +118,17 @@ export function createUpdateTransactionScenarios(context) {
       '{"fixture":"old-portable-settings"}\n',
     );
     await copyTree(join(box, 'games'), join(source, 'games'));
+    // Existing game history must survive. Runtime files under app/ have
+    // been excluded from portable data since the compatibility cutover.
+    const history = join(source, 'games', '.legacy', 'saved-release', 'games');
+    await mkdir(history, { recursive: true });
+    await writeFile(
+      join(history, 'history-fixture.cjs'),
+      'preserved history\n',
+      {
+        flag: 'wx',
+      },
+    );
     await mkdir(join(source, 'app', 'games'), { recursive: true });
     await writeFile(join(source, 'app', 'modules.json'), '[]\n');
     await writeFile(
@@ -705,13 +731,30 @@ export function createUpdateTransactionScenarios(context) {
     async 'database-lock'() {
       const path = join(box, 'room.sqlite'),
         before = await fileRecord(path);
-      await withHeldResource('file', path, () =>
+      const result = await withHeldResource('reader', path, () =>
         commit(installRoot, [], 20, 'database-lock'),
       );
+      assert.doesNotMatch(result.output, /TABLEMAX-DATA-COMPATIBILITY\|/);
       assert.deepEqual(await fileRecord(path), before);
       await programUnchanged();
       await protectedUnchanged();
       return { path, preserved: before };
+    },
+    async 'database-unreadable'() {
+      const path = join(box, 'room.sqlite');
+      const original = await fingerprint(box);
+      const installed = await identity();
+      const pending = await transactions();
+      const result = await withHeldResource('file', path, () =>
+        commit(installRoot, [], 41, 'database-unreadable'),
+      );
+      assert.match(result.output, /TABLEMAX-DATA-COMPATIBILITY\|/);
+      assert.equal(await fingerprint(box), original);
+      assert.deepEqual(await identity(), installed);
+      assert.deepEqual(await transactions(), pending);
+      await programUnchanged();
+      await protectedUnchanged();
+      return { path, original, preflightRejected: true };
     },
     async 'journal-preparing'() {
       const directory = await makeJournal(installRoot, 'preparing');
@@ -1130,6 +1173,31 @@ export function createUpdateTransactionScenarios(context) {
   async function migrate(external) {
     const original = await portableSource(external),
       root = join(work, `迁移 安装-${randomUUID()}`);
+    // An external directory is reused in place. The health-check service
+    // commits exactly one startup in foundation.sqlite (server/database.ts).
+    // Predict its full file hash on a private copy before invoking the helper.
+    let afterStart;
+    if (external) {
+      const copy = join(work, 'expected-start-' + randomUUID() + '.sqlite');
+      const source = join(original.data, 'foundation.sqlite');
+      await copyFile(source, copy);
+      const db = new DatabaseSync(copy);
+      try {
+        db.exec(
+          'PRAGMA locking_mode=EXCLUSIVE; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; BEGIN IMMEDIATE;',
+        );
+        const updated = db
+          .prepare("UPDATE foundation SET value=value+1 WHERE key='starts'")
+          .run();
+        assert.equal(updated.changes, 1);
+        db.exec('COMMIT');
+      } finally {
+        db.close();
+      }
+      afterStart = await fileRecord(copy);
+      assert.notEqual(afterStart.sha256, (await fileRecord(source)).sha256);
+      assert.deepEqual(await inventory(original.data), original.externalBefore);
+    }
     await mkdir(root);
     await commit(
       root,
@@ -1139,12 +1207,19 @@ export function createUpdateTransactionScenarios(context) {
     );
     await programUnchanged(root);
     assert.deepEqual(await inventory(original.source), original.before);
-    if (external)
-      for (const file of original.externalBefore)
-        assert.deepEqual(await fileRecord(member(original.data, file.path)), {
-          bytes: file.bytes,
-          sha256: file.sha256,
-        });
+    if (external) {
+      assert.ok(
+        original.externalBefore.some(
+          (file) => file.path === 'foundation.sqlite',
+        ),
+      );
+      for (const { path, bytes, sha256 } of original.externalBefore)
+        assert.deepEqual(
+          await fileRecord(member(original.data, path)),
+          path === 'foundation.sqlite' ? afterStart : { bytes, sha256 },
+          path,
+        );
+    }
     const newBox = join(root, 'data'),
       config = await json(join(newBox, 'TableMax.config.json'));
     assert.equal(config.dataDirectory, external ? original.data : '.');
@@ -1156,9 +1231,19 @@ export function createUpdateTransactionScenarios(context) {
         sha256: file.sha256,
       });
     const legacy = await inventory(join(newBox, 'games', '.legacy'));
-    assert.ok(
-      legacy.some((file) => file.path.endsWith('/games/legacy-fixture.cjs')),
+    assert.deepEqual(
+      legacy,
+      await inventory(join(original.source, 'games', '.legacy')),
     );
+    assert.ok(
+      legacy.some(
+        (file) => file.path === 'saved-release/games/history-fixture.cjs',
+      ),
+    );
+    assert.ok(
+      !(await exists(join(newBox, 'app', 'games', 'legacy-fixture.cjs'))),
+    );
+    assert.ok(!(await exists(join(newBox, 'app', 'modules.json'))));
     if (!external)
       assert.deepEqual(
         await fileRecord(join(newBox, '朋友存档.txt')),
@@ -1171,9 +1256,10 @@ export function createUpdateTransactionScenarios(context) {
       dataDirectory: config.dataDirectory,
       originalFiles: original.before,
       externalFiles: original.externalBefore,
+      expectedFoundationAfterStart: afterStart,
       legacy,
       legacyFixture:
-        'Valid empty module list; preservation-only arbitrary legacy bytes',
+        'Existing archived games preserved byte-for-byte; obsolete app modules stay only in the original source',
       boundary:
         'Real helper migration and native startup using current-valid synthetic SQLite/settings/G and a valid empty legacy module list. Legacy bytes are preserved without claiming a playable historical release. No old service is running during these copy cases. Continuous snapshot lease, cross-session exclusion and actual old-version saved-game/credential compatibility remain separate gates.',
     };
@@ -1188,6 +1274,10 @@ export function createUpdateTransactionScenarios(context) {
         'journal-installed': 'installed',
         'journal-health-unchanged': 'health-failed',
       }[id];
+      const records = ['.install.json', '.installer-receipt.json'].map((name) =>
+        join(box, name),
+      );
+      const before = await Promise.all(records.map((path) => fileRecord(path)));
       const directory = await makeJournal(installRoot, phase, true);
       if (phase === 'switching') await unlink(member(installRoot, small.path));
       await invoke('recover', installRoot, [], 0, id);
@@ -1199,6 +1289,10 @@ export function createUpdateTransactionScenarios(context) {
       await protectedUnchanged();
       await invoke('recover', installRoot, [], 0, id + '-cleanup');
       assert.ok(!(await exists(join(directory, 'previous-files'))));
+      assert.deepEqual(
+        await Promise.all(records.map((path) => fileRecord(path))),
+        before,
+      );
       return {
         directory,
         phase: 'rolled-back',
