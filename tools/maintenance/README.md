@@ -295,7 +295,7 @@ Git进程因EPERM／EACCES／ENOENT不可用时，仅显式指定的非仓库根
 node tools/maintenance/audit-efficiency-docs.mjs --changes=artifacts/maintenance/documentation-optimization/2026-10-18/owned-changes.json --baseline=artifacts/maintenance/documentation-optimization/2026-10-18/baseline.json --report=artifacts/maintenance/documentation-optimization/2026-10-18/links-final.json
 ```
 
-工具及隔离回归通过现有version 2计划选择，范围登记查[测试工具](../test/README.md)。日志回传默认结论约2KiB、失败约8KiB，完整日志留现有证据；不重跑同一检查获取相同输出。新会话评估方法与实际缺口查[文档优化接续](../../docs/tasks/development-efficiency.md#收益观察与接续标准)。
+工具及隔离回归通过现有version 2计划选择，范围登记查[测试工具](../test/README.md)。日志回传默认结论约2KiB、失败约8KiB，完整日志留现有证据；不重跑同一检查获取相同输出。技能评估见[提效归档](../../docs/archive/engineering/development-efficiency-20261225.md)。
 
 ## 开发环境操作：tmp 临时内容的生命周期（2026-10-11）
 

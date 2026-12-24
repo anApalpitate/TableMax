@@ -35,10 +35,4 @@
 
 当前沿用四人横图，经典三人透明竖图待补。[资源记录](../games/pokemon-encounters/assets.md#权限动画和声音)
 
-## 渐进开发提效
-
-[三次产品观察](development-efficiency.md#下一轮实测)暂不足以估算净收益，文档同范围对照仍为 0/5。
-
-在后续 5 个可比实际任务中，观察文档定位、读取量、工具往返及构建验证的收益。[提效任务](development-efficiency.md#剩余试点验收) · [文档与技能收益观察](development-efficiency.md#收益观察与接续标准)
-
 另见[已合并与归档的任务](../archive/task-consolidation-20261217.md)和[文档总索引](../README.md)。

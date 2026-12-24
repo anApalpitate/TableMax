@@ -2,7 +2,7 @@
 
 按任务直达正文。需求、源码实现和验收结果分别核对。
 
-**下一项优先做[电力公司六人密集局改造](games/power-grid/interaction.md#六人密集局改造验收计划)**。随后用马尼拉的一段航行复核[局部类 3D 效果](tasks/game-3d-adaptation.md#局部类-3d-试点)，同轮[记录编码 Agent 开发效率](tasks/development-efficiency.md#下一轮实测)。
+查[开发路线图](tasks/roadmap.md)选择当前工作，查[活动任务](tasks/README.md)核对接续条件。[编码 Agent 提效与项目技能](archive/engineering/development-efficiency-20261225.md)已完成。
 
 [开发路线图](tasks/roadmap.md)列出优先级、当前进度和依赖。[产品品质与平台架构升级联合专项](tasks/product-upgrade.md)安排《现代艺术》和《太阳神》两轮试点，分别验收界面、桌面性能与完整安装包。
 
@@ -24,7 +24,7 @@
 
 ## 定向查询
 
-已知章节用 `docs:read` 直读。只有任务线索时，先选范围（平台共性 `docs/reference`、单游戏 `docs/games/<id>`、在办工作 `docs/tasks`），用空格连接主题与区别条件。例如 `node tools/maintenance/find-doc.mjs "换机 旧凭证" --path=docs/reference --compact`。按结果中的文件、标题行和 SHA 读正文，核对适用范围、例外和状态。若没有命中，先用一个有辨识度的词核对项目用语，再决定是否扩大范围。续读用原 SHA 对应的游标。[命令与参数](../tools/maintenance/README.md#定向markdown读取与迁移审计)
+已知章节用 `docs:read` 直读。只有任务线索时，先选范围（平台共性 `docs/reference`、单游戏 `docs/games/<id>`、在办工作 `docs/tasks`），用空格连接主题与区别条件。例如 `node tools/maintenance/find-doc.mjs "换机 旧凭证" --path=docs/reference --read --compact`。并列时按文件、标题行和 SHA 选读正文，核对适用范围、例外和状态。若没有命中，先用一个有辨识度的词核对项目用语，再决定是否扩大范围。续读用原 SHA 对应的游标。[命令与参数](../tools/maintenance/README.md#定向markdown读取与迁移审计)
 
 ## 维护与追溯
 
@@ -37,4 +37,4 @@
 
 ## 开发效率速查
 
-[开发环境](reference/development.md)与[项目技能](reference/maintenance.md#项目技能与按需加载)按需阅读。按[任务收尾检查](reference/maintenance.md#任务完成检查)复核交付。文档、技能与构建提效统一在[实际任务采样](tasks/development-efficiency.md#实际任务采样)记录。
+[开发环境](reference/development.md)与[项目技能](reference/maintenance.md#项目技能与按需加载)按需阅读。按[任务收尾检查](reference/maintenance.md#任务完成检查)复核交付。

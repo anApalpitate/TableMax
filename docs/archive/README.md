@@ -1,5 +1,7 @@
 # 归档索引
 
+[编码 Agent 开发提效与项目技能（2026-12-25）](engineering/development-efficiency-20261225.md)已完成。查阅工具、测试选择、诊断、工作区技能和暖构建的结果均在此归档。
+
 [2026-12-20 兼容基线切换与工作区瘦身](compatibility-baseline-20261220.md)记录已实施范围、多轮验证及未导出新版的边界。
 
 [2026-12-17 任务整理与原文对照](task-consolidation-20261217.md)列出原始摘要、保留的历史文件与现行接续位置。
@@ -38,7 +40,7 @@
 
 [完整安装器34与深度瘦身审计（2026-10-18）](installer34-deep-audit-2026-10-18.md)：候选构建、原EXE标签归一化、容量补计及缺少current正式证明导致的清理门禁；未执行删除。
 
-[文档深度优化实施与原计划（2026-10-18）](documentation-optimization-2026-10-18.md)：正文重组、来源复核、文档工具、项目技能及实际失败和收益；剩余观察见[接续](../tasks/development-efficiency.md#收益观察与接续标准)。
+[文档深度优化实施与原计划（2026-10-18）](documentation-optimization-2026-10-18.md)：正文重组、来源复核、文档工具、项目技能及实际失败和收益。后续结果见[提效归档](engineering/development-efficiency-20261225.md)。
 
 [需求历史来源整合（2026-10-18）](requirements-history-2026-10-18.md)：首版范围、早期研究及已覆盖分发建议；现行要求归[需求基线](../requirements.md)。
 
