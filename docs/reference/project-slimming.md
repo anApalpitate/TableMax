@@ -1,5 +1,13 @@
 # 项目瘦身与最近结果
 
+## 历史产物与隔离测试副本复核（2026-12-25）
+
+工作区起点 19,956,320,944 字节。按原脚本大小对齐后，执行前 19,799,588,255 字节，恢复文档引用后 **17,879,965,394 字节，执行前后净减 1,919,622,861 字节**。按普通文件路径计入 Git 和两个嵌套仓库，跳过 1,791 个重解析点，扫描错误为零。严格低于 6 GB 仍需净减 11,879,965,395 字节。采样早于收尾文档和提交。[容量对照](../../artifacts/maintenance/history-review-20261225-0101/result.json)
+
+- 首次提交在删除前因新进程停止。经用户授权，沿用同一指纹和未消耗的 ID，在空闲复核后完成一次删除。上轮中止的 583 项全部排除。本轮删除 5,624 个文件，其中 `tmp` 1,504,454,533 字节、`artifacts` 424,277,013 字节。[逐文件清单](../../artifacts/maintenance/history-review-20261225-0101/plan.json) · [执行台账](../../artifacts/maintenance/reviewed-retirements/history-review-20261225-0101.json)
+- 核对当前交付、审阅素材、恢复来源和链接，7,078 个去重保留文件校验通过。旧测试程序副本可按清单中的 `survivingSource` 或 `sourceArchive` 与 `member` 还原到缺失路径并核验 SHA-256。保留终验图、审阅录像和失败反例。已替代且画面不同的中间帧无法按后续画面复原。[保留与恢复核对](../../artifacts/maintenance/history-review-20261225-0101/verification.json) · [场景对应](../../artifacts/maintenance/history-review-20261225-0101/visual-audit.json)
+- 45 份历史机器记录按原路径无损归档。首次入链扫描漏查 `docs/reference`，已将仍有引用的 2,247,575 字节容量报告原样恢复。最终有 5,623 个原路径退役，另有审计文件及同期净增 6,861,110 字节。[归档](../../artifacts/maintenance/history-review-20261225-0101/historical-machine-records.zip) · [恢复核对](../../artifacts/maintenance/history-review-20261225-0101/restored.json) · [最终成员核对](../../artifacts/maintenance/history-review-20261225-0101/final-check.json)
+
 ## 隔离测试的游戏副本复核（2026-12-23）
 
 工作区从[起点](../../artifacts/maintenance/slim-next-20261223/start.json)的 13,482,806,618 字节降至[清后采样](../../artifacts/maintenance/slim-next-20261223/after.json)的 **13,416,081,167 字节，净减 66,725,451 字节**。按普通文件路径累计逻辑长度，含 Git 和两个嵌套仓库，跳过 1,791 个重解析点。[最终预览](../../artifacts/maintenance/slim-next-20261223/final-preview.log)后、[执行前](../../artifacts/maintenance/slim-next-20261223/before.json)为 13,483,901,823 字节。[单次执行台账](../../artifacts/maintenance/reviewed-retirements/slim-next-20261223-exact-once.json)记录删除 1,228 个文件、67,854,932 字节。审计记录及同期变化共抵消 1,129,481 字节。采样早于收尾文档及 Git 提交。
