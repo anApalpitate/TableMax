@@ -84,6 +84,14 @@ export class SavedSoundPlayer {
     const version = ++slot.version;
     slot.audio.pause();
     slot.active = { priority: cue.priority };
+    // Repeated flips and replacements sit below the entrance and the cry.
+    // Set the nominal level per play so the same slot can return to full level.
+    setPlaybackVolume(
+      slot.audio,
+      cue.lane === 'effect' && cue.priority === 1
+        ? 0.32
+        : SOUND_PLAYBACK_VOLUME,
+    );
     slot.audio.src = cue.source;
     const finish = () => {
       if (slot.version === version) slot.active = null;

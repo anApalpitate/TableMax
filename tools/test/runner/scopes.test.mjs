@@ -40,6 +40,10 @@ test('source auction, restart and package baselines only run in their declared s
     ],
     ['tools/test/games/avalon/verify-council.mjs', ['game:avalon', 'shared']],
     [
+      'tools/test/games/pokemon-encounters/verify-garden.mjs',
+      ['game:pokemon-encounters', 'shared'],
+    ],
+    [
       'tools/test/games/rummikub/verify-workshop.mjs',
       ['game:rummikub', 'shared'],
     ],

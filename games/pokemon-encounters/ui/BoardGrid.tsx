@@ -78,6 +78,9 @@ export function BoardGrid({
             className={className}
             data-slot={slot.id}
             data-pickable={(!locked && selectable.includes(index)) || undefined}
+            data-pick-order={
+              selected.includes(index) ? selected.indexOf(index) + 1 : undefined
+            }
             disabled={locked || !selectable.includes(index)}
             aria-label={slot.label}
             aria-pressed={selected.includes(index)}

@@ -135,6 +135,12 @@ export function soundRecipe(
     cues.push(cue(effects.coin, 'cry', 2, reducedMotion ? 0 : COIN_LAND_MS));
   } else if (
     effects.theme &&
+    // Placing an optional ability is not activating it. Keep the creature
+    // accent on the draw and on the deliberate swap or private peek.
+    !(
+      action?.verb === 'replace' &&
+      (effects.theme === 'snorlax' || effects.theme === 'charizard')
+    ) &&
     (effects.theme !== 'rocket' || action?.verb === 'draw')
   ) {
     cues.push(cue(effects.theme, 'effect', 2));

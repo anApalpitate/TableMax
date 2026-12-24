@@ -4,8 +4,6 @@ import type { JsonValue } from '@tablemax/game-sdk';
 import type { Action } from '../../rules';
 import type { PokemonView } from '../../rules/project';
 import { Board, CardFace } from '../cards';
-import { topology } from '../../shared/topology';
-import { original } from '../../variants/original';
 import { decisionGuidance } from '../decision-guidance';
 import { DecisionHint } from '../DecisionHint';
 
@@ -54,6 +52,11 @@ export function PlayerControls({
       if (first === null || first === slot) {
         setFirst(first === slot ? null : slot);
         setSelection(null);
+      } else if (
+        selection?.type === 'swap' &&
+        (slot === selection.a || slot === selection.b)
+      ) {
+        setSelection(null);
       } else {
         setSelection(
           actions.find(
@@ -76,7 +79,16 @@ export function PlayerControls({
   };
   const ownSlots =
     view.phase === 'snorlax-choice'
-      ? topology(original.layout).slots
+      ? [
+          ...new Set(
+            actions.flatMap((a) =>
+              a.type === 'swap' &&
+              (first === null || first === a.a || first === a.b)
+                ? [a.a, a.b]
+                : [],
+            ),
+          ),
+        ]
       : actions.flatMap((a) =>
           'slot' in a && a.type !== 'mew-target' ? [a.slot] : [],
         );
@@ -84,7 +96,9 @@ export function PlayerControls({
     selection && 'slot' in selection && selection.type !== 'mew-target'
       ? [selection.slot]
       : selection?.type === 'swap'
-        ? [selection.a, selection.b]
+        ? first === selection.b
+          ? [selection.b, selection.a]
+          : [selection.a, selection.b]
         : first === null
           ? []
           : [first];
@@ -242,7 +256,12 @@ export function PlayerControls({
                         aria-pressed={target === seat}
                         title={names[seat]}
                         aria-label={`选择 ${view.seatOrder.indexOf(seat) + 1} 号 ${names[seat]} 的场地`}
-                        onClick={() => {
+                        onClick={(event) => {
+                          event.currentTarget.scrollIntoView({
+                            block: 'nearest',
+                            inline: 'nearest',
+                          });
+                          if (target === seat) return;
                           setTarget(seat);
                           setSelection(null);
                         }}
@@ -280,12 +299,16 @@ export function PlayerControls({
                           locked={locked}
                           select={(slot) =>
                             setSelection(
-                              actions.find(
-                                (a) =>
-                                  a.type === 'mew-target' &&
-                                  a.seat === seat &&
-                                  a.slot === slot,
-                              ) ?? null,
+                              selection?.type === 'mew-target' &&
+                                selection.seat === seat &&
+                                selection.slot === slot
+                                ? null
+                                : (actions.find(
+                                    (a) =>
+                                      a.type === 'mew-target' &&
+                                      a.seat === seat &&
+                                      a.slot === slot,
+                                  ) ?? null),
                             )
                           }
                         />
@@ -323,25 +346,41 @@ export function PlayerControls({
                   {ownSlots.length > 0 || view.phase === 'mew-other' ? (
                     <div className="submit-choice">
                       <p aria-live="polite">
-                        {selection
-                          ? selection.type === 'mew-target'
-                            ? `${names[selection.seat]} 位置 ${selection.slot + 1}`
-                            : 'slot' in selection
-                              ? `位置 ${selection.slot + 1} 已选中`
-                              : selection.type === 'swap'
-                                ? `位置 ${selection.a + 1} 和 ${selection.b + 1} 已选中`
-                                : '两张牌已选中'
-                          : first !== null
-                            ? '再选一个不同位置'
-                            : view.phase === 'snorlax-choice'
-                              ? '选择两张牌交换位置'
-                              : view.phase === 'charizard-choice'
-                                ? '选择要查看的暗牌'
-                                : view.phase === 'mew-other'
-                                  ? '选择朋友的一张牌'
-                                  : view.phase === 'initial-flip'
-                                    ? '选择要翻开的卡位'
-                                    : '选择换入位置'}
+                        {selection ? (
+                          selection.type === 'mew-target' ? (
+                            `${names[selection.seat]} 位置 ${selection.slot + 1}`
+                          ) : 'slot' in selection ? (
+                            selection.type === 'peek' ? (
+                              `私看 ${selection.slot + 1} 号暗牌`
+                            ) : selection.type === 'initial-flip' ? (
+                              `翻开 ${selection.slot + 1} 号牌`
+                            ) : view.phase === 'rocket-pikachu' ? (
+                              `所有人换 ${selection.slot + 1} 号位`
+                            ) : (
+                              `换入 ${selection.slot + 1} 号位`
+                            )
+                          ) : selection.type === 'swap' ? (
+                            <span className="swap-preview">
+                              <b>{selectedSlots[0]! + 1}</b>
+                              <span aria-hidden="true">⇄</span>
+                              <b>{selectedSlots[1]! + 1}</b>交换位置
+                            </span>
+                          ) : (
+                            '两张牌已选中'
+                          )
+                        ) : first !== null ? (
+                          `已选 ${first + 1} 号位，再选一张`
+                        ) : view.phase === 'snorlax-choice' ? (
+                          '选择两张牌交换位置'
+                        ) : view.phase === 'charizard-choice' ? (
+                          '选择要查看的暗牌'
+                        ) : view.phase === 'mew-other' ? (
+                          '选择朋友的一张牌'
+                        ) : view.phase === 'initial-flip' ? (
+                          '选择要翻开的卡位'
+                        ) : (
+                          '选择换入位置'
+                        )}
                       </p>
                       <div
                         className="choice-actions"

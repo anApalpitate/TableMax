@@ -1161,6 +1161,17 @@ try {
             ),
             'Original player board artwork is squeezed below 32px or loses its contain fit',
           );
+        if (item.scene === 'match-result' || item.scene === 'result')
+          expect(
+            g.artwork.length > 0 &&
+              g.artwork.every(
+                (r) =>
+                  r.height >= r.card.height * 0.5 &&
+                  r.fit === 'contain' &&
+                  r.natural.every((n) => n > 0),
+              ),
+            'The settlement must present each face in the body of the card, not the value rail',
+          );
         if (item.device === 'portrait-390') {
           expect(
             g.boards.every((r) => r.width >= r.containerWidth * 0.9),
@@ -1502,6 +1513,44 @@ try {
           expect(count === 1, 'Expected one legal confirmed command');
         }
 
+        if (role === 'player' && scene === 'mew') {
+          const choices = surface.locator('.target-tabs button');
+          const target = surface
+            .locator('.target-board button.card-slot:not(:disabled)')
+            .first();
+          const confirm = surface.locator('.confirm-action');
+          const count = await choices.count();
+          assert.equal(count, 5);
+          if (item.device === 'portrait-390') {
+            assert(
+              await choices.evaluateAll((items) =>
+                items.every((b) => {
+                  const r = b.getBoundingClientRect();
+                  return (
+                    r.left >= 0 &&
+                    r.right <= innerWidth &&
+                    r.top >= 0 &&
+                    r.bottom <= innerHeight &&
+                    r.height >= 44
+                  );
+                }),
+              ),
+            );
+          }
+          await target.click();
+          assert(await confirm.isEnabled());
+          await choices.last().click();
+          assert(await confirm.isDisabled());
+          await target.click();
+          assert(await confirm.isEnabled());
+          await target.click();
+          assert(await confirm.isDisabled());
+          assert.equal(
+            await surface.evaluate(() => window.pokemonCommands.length),
+            0,
+          );
+          check.targetSwitch = { count, draftCleared: true, toggle: true };
+        }
         if (contrastAudit) {
           check.lightTextAfterInteraction = await auditLightText(
             surface,

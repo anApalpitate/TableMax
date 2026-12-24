@@ -342,6 +342,24 @@ describe('saved effects follow actions as well as visible changes', () => {
 
 describe('user cry recipes', () => {
   it.each([
+    ['snorlax', 'swap'],
+    ['charizard', 'peek'],
+  ] as const)(
+    'distinguishes placing %s from using the ability',
+    (theme, ability) => {
+      const category = 'special-' + theme;
+      expect(soundCues('draw', action('draw', category), view())).toEqual([
+        theme,
+      ]);
+      expect(soundCues('replace', action('replace', category), view())).toEqual(
+        ['replace'],
+      );
+      expect(soundCues('replace', action(ability, category), view())).toEqual([
+        theme,
+      ]);
+    },
+  );
+  it.each([
     ['ordinary--2', 'pikachu'],
     ['ordinary-0', 'jigglypuff'],
     ['ordinary-1', 'eevee'],

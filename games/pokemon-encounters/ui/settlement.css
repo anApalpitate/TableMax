@@ -554,6 +554,9 @@
     .settlement-card
     .pokemon-card.face
     > img {
+    /* Player decks normally pin the image to row one. In the compact
+       results grid that row is the 24px score rail. */
+    grid-row: 2;
     height: 100% !important;
   }
   .pokemon-screen

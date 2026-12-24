@@ -1325,6 +1325,50 @@
   .pokemon-board {
   height: 188px;
 }
+.pokemon-screen.player .target-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  scroll-margin-inline: 4px;
+}
+.pokemon-screen.player .target-tabs .target-seat-number {
+  flex: none;
+  min-width: 22px;
+  border-radius: 50%;
+  color: #123c33;
+  background: #ffebaa;
+  font-weight: 750;
+}
+@media (min-height: 722px) {
+  /* On taller phones show all five eligible opponents without a sideways
+     search. Use the remaining space for the selected opponent's six cards. */
+  .pokemon-screen.player[data-layout='P']
+    .pokemon-player[data-phase='mew-other']
+    .target-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    height: auto;
+    overflow: visible;
+  }
+  .pokemon-screen.player[data-layout='P']
+    .target-tabs
+    button:last-child:nth-child(odd) {
+    grid-column: 1/-1;
+  }
+  .pokemon-screen.player[data-layout='P'] .target-tabs .target-seat-name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    min-width: 0;
+    line-height: 18px;
+  }
+  .pokemon-screen.player[data-layout='P']
+    .pokemon-player[data-phase='mew-other']
+    .target-board
+    .pokemon-board {
+    height: clamp(208px, calc(var(--pokemon-net-height, 844px) - 535px), 348px);
+  }
+}
 .pokemon-screen.player[data-layout] .pokemon-player {
   gap: 4px;
 }
@@ -1900,6 +1944,17 @@
 .pokemon-screen.player[data-layout='L'] .decision-status .coin-result {
   order: 3;
   height: auto;
+  color: #462d11;
+  background: #ffe6a0;
+  padding-inline: 4px 8px;
+  gap: 6px;
+}
+.pokemon-screen.player[data-layout='L']
+  .decision-status
+  .coin-result
+  > span:last-child {
+  color: #462d11;
+  font-weight: 700;
 }
 .pokemon-screen.player[data-layout='L'] .card-piles {
   display: grid;

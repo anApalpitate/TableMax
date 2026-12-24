@@ -23,3 +23,13 @@
 四人回环实测手机组牌、撤销、断写和重试。落盘后管理端与两名玩家同步，刷新再回退，三端帧间隔 P95 均为 6.2 毫秒。390、712、1280 三档各检查 43 个牌块触区。 保留绿色毡面和原有三段牌声。长顺子拆组、百搭及大量手牌用定向夹具验证，真人手感待验。
 
 [四人回环与声音](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/rk-audio3/report.json) · [长顺子与牌架](../../artifacts/maintenance/tabletop-av-20261224-0425/rummikub/work3/report.json) · [密集实盘](../../artifacts/maintenance/tabletop-av-20261224-0425/rk-dense-final/report.json) · [生产单元](../../artifacts/maintenance/tabletop-av-20261224-0425/size-rummikub.json) · [单测账本](../../artifacts/maintenance/tabletop-av-20261224-0425/rk-01-tests.log) · [改前密集局](../../artifacts/maintenance/tabletop-av-20261224-0425/rk-dense-base/report.json) · [复验原因](../../artifacts/maintenance/tabletop-av-20261224-0425/rk-recheck.txt) · [离线展示](../../artifacts/maintenance/tabletop-av-20261224-0425/rummikub-offline.json)
+
+## 宝可梦奇遇原版
+
+**让角色回到牌面中央。** 沿用原版角色与花园桌面，按画稿的透明边距放大立绘。编号、分值和技能标记留在各自的位置，选中时用双色编号标明先后。结算修正了立绘被挤进分值栏的问题。
+
+保留原版 56 张牌、六人上限与三胜规则。额外检查卡面插图在结算牌框中的实际高度。对手选择只使用授权动作，换人时清旧目标。卡比兽和喷火龙换入时播放轻落牌，发动技能才使用相应角色反馈。管理端实测三次已保存动作音量按 0.45、0.32、0.45 播放，静音后无新触发。首轮 107 项单测通过，调整后定向复验 51 项，包含两个新增用例。单元增加 6,413 字节，逐文件 Deflate 9 增加 1,441 字节。
+
+六人回环实测翻牌、取牌、断写重试、重复提交、交换、私看、关闭、刷新和回退。管理、电脑、手机帧间隔 P95 依次从 12.2、6.2、6.2 到 12.1、6.2、6.2 毫秒。 84 场景初验中硬币文字一项失败，修正后含该项的 9 场景复验通过。帧间隔为短时观测，不据此宣称提速。
+
+[同局改前](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/pk-live-before/report.json) · [六人复验](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/pk-live-02/report.json) · [布局初验](../../artifacts/maintenance/tabletop-av-20261224-0425/pk-matrix-01/report.json) · [定向复验](../../artifacts/maintenance/tabletop-av-20261224-0425/pk-focus-02/report.json) · [生产单元](../../artifacts/maintenance/tabletop-av-20261224-0425/size-pokemon-encounters.json) · [单测](../../artifacts/maintenance/tabletop-av-20261224-0425/pk-01-tests.log) · [音效复验](../../artifacts/maintenance/tabletop-av-20261224-0425/pk-02-tests.log) · [复验记录](../../artifacts/maintenance/tabletop-av-20261224-0425/pk-recheck.txt) · [立绘边距](../../artifacts/maintenance/tabletop-av-20261224-0425/portrait-extents.json) · [离线展示](../../artifacts/maintenance/tabletop-av-20261224-0425/pokemon-encounters-offline.json)

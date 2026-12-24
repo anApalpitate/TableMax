@@ -341,6 +341,10 @@ const verificationScopes = {
   'tools/test/games/avalon/verify-avalon.mjs': ['game:avalon'],
   'tools/test/games/avalon/verify-host-layout.mjs': ['game:avalon'],
   'tools/test/games/avalon/verify-council.mjs': ['game:avalon', 'shared'],
+  'tools/test/games/pokemon-encounters/verify-garden.mjs': [
+    'game:pokemon-encounters',
+    'shared',
+  ],
   'tools/test/games/manila/verify-manila.mjs': ['game:manila'],
   'tools/test/games/manila/verify-voyage.mjs': ['game:manila', 'shared'],
   'tools/test/games/power-grid/verify-match.mjs': ['game:power-grid', 'shared'],

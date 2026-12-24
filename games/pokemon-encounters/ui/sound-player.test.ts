@@ -44,6 +44,15 @@ describe('two fixed saved sound slots', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
+  it('softens a plain replacement and restores the effect level for a saved ability', () => {
+    const { player, audio } = setup();
+    player.enqueueEvent('saved-replace', [cue('replace', 'effect')]);
+    expect(audio.effect.volume).toBe(0.32);
+    player.enqueueEvent('saved-swap', [cue('snorlax', 'effect', 2)]);
+    expect(audio.effect.volume).toBe(0.45);
+    expect(audio.cry.volume).toBe(0.45);
+  });
+
   it('plays the coin cry at landing while its two-second BGM continues', () => {
     const { audio, player, played } = setup();
     player.enqueueEvent('coin:1', [
