@@ -58,6 +58,12 @@ export function selectViewportMatrix({ game, ...options }) {
   return buildViewportMatrix(original[game], options);
 }
 
+// Game-owned fixtures can use the same current sizes without inheriting the
+// historical bidding menu or creating their own copy of the device matrix.
+export function sceneViewports(options = {}) {
+  return buildViewportMatrix(null, options).checks;
+}
+
 function buildViewportMatrix(
   legacy,
   { mode = 'core', risks = [], boundary = [] },

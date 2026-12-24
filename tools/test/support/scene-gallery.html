@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>TableMax · 新一桌</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #153832;
+        --text: #3b534d;
+        --sheet: #fffdf6;
+        --rule: #dcd8c6;
+        --brand: #115e53;
+        --rust: #9d451e;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f5f1e5;
+        color: var(--ink);
+        font:
+          16px/1.55 'Microsoft YaHei UI',
+          sans-serif;
+      }
+      button,
+      select {
+        font: inherit;
+        cursor: pointer;
+        border: 0;
+        color: inherit;
+        background: none;
+        min-height: 44px;
+      }
+      button:focus-visible,
+      select:focus-visible {
+        outline: 3px solid #bd6108;
+        outline-offset: 2px;
+      }
+      button:hover {
+        background: #ebeddc;
+      }
+      h1,
+      h2,
+      p,
+      figure {
+        margin: 0;
+      }
+      .top {
+        border-bottom: 1px solid var(--rule);
+        padding: 14px clamp(12px, 3vw, 46px);
+        background: var(--sheet);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 16px;
+      }
+      .word {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        font:
+          700 26px Georgia,
+          serif;
+        letter-spacing: -0.04em;
+      }
+      .seal {
+        width: 36px;
+        height: 40px;
+        color: var(--brand);
+      }
+      h1 {
+        font:
+          600 18px/1.4 'Microsoft YaHei UI',
+          sans-serif;
+        padding-left: 16px;
+        border-left: 1px solid var(--rule);
+      }
+      .top span {
+        margin-left: auto;
+        color: var(--text);
+      }
+      main {
+        max-width: 1880px;
+        margin: auto;
+        display: grid;
+        grid-template-columns: 208px minmax(0, 1fr);
+        gap: clamp(16px, 2.6vw, 46px);
+        padding: clamp(14px, 2.8vw, 48px);
+      }
+      nav {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+      nav button {
+        display: flex;
+        align-items: center;
+        text-align: left;
+        gap: 12px;
+        padding: 9px 14px;
+        border-radius: 8px;
+        font-size: 17px;
+        white-space: nowrap;
+      }
+      nav b {
+        font:
+          italic 18px Georgia,
+          serif;
+        color: var(--rust);
+      }
+      nav button[aria-current='true'] {
+        background: var(--brand);
+        color: white;
+        font-weight: 700;
+        box-shadow: 0 3px 0 #00362e;
+      }
+      nav button[aria-current='true'] b {
+        color: #f6d091;
+      }
+      aside p {
+        margin-top: 30px;
+        border-top: 1px solid #d1caba;
+        padding-top: 18px;
+        color: var(--text);
+        line-height: 1.75;
+      }
+      section {
+        min-width: 0;
+      }
+      .kicker {
+        color: var(--rust);
+        font-weight: bold;
+        font-size: 16px;
+        letter-spacing: 0.09em;
+      }
+      h2 {
+        font-size: clamp(24px, 2.2vw, 40px);
+        letter-spacing: 0.02em;
+        margin: 4px 0;
+      }
+      section > p {
+        color: var(--text);
+        max-width: 70em;
+      }
+      .controls {
+        display: flex;
+        gap: 14px;
+        align-items: center;
+        flex-wrap: wrap;
+        margin: 22px 0 14px;
+      }
+      select {
+        border-bottom: 2px solid var(--brand);
+        padding: 4px;
+        max-width: 100%;
+        font-size: 18px;
+        font-weight: bold;
+      }
+      .group {
+        display: flex;
+        background: #e4e2d5;
+        border-radius: 16px;
+        padding: 3px;
+        gap: 1px;
+      }
+      .group button {
+        border-radius: 13px;
+        padding: 0 16px;
+      }
+      .group button[aria-pressed='true'] {
+        background: #fffdf6;
+        color: var(--brand);
+        font-weight: bold;
+        box-shadow: 0 1px 4px #3127091f;
+      }
+      .group button:disabled {
+        color: #85877d;
+        cursor: default;
+      }
+      .step {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        margin-left: auto;
+      }
+      .step button {
+        background: var(--sheet);
+        border: 1px solid var(--rule);
+        font-size: 24px;
+        border-radius: 50%;
+        width: 44px;
+      }
+      .step button:hover {
+        background: #e7e8da;
+      }
+      output {
+        margin: 0 9px;
+        font:
+          18px Georgia,
+          serif;
+      }
+      .pair {
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
+        gap: 18px;
+        align-items: start;
+      }
+      figure {
+        display: none;
+        background: var(--sheet);
+        padding: 6px;
+        border: 1px solid #d6d5c4;
+        border-radius: 16px;
+        box-shadow: 0 8px 28px #48412d10;
+      }
+      figure.active {
+        display: block;
+      }
+      figcaption {
+        padding: 5px 10px 10px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        color: var(--text);
+        font-variant-numeric: tabular-nums;
+      }
+      figcaption b {
+        color: var(--brand);
+      }
+      figure img {
+        background: #e8ecde;
+        display: block;
+        max-width: 100%;
+        width: auto;
+        height: auto;
+        max-height: 78vh;
+        margin: auto;
+        cursor: zoom-in;
+        border-radius: 10px;
+      }
+      figure img:focus-visible {
+        outline: 3px solid var(--brand);
+      }
+      figure.phone {
+        justify-self: center;
+        width: min(100%, 450px);
+      }
+      #notes {
+        padding: 14px 0;
+        color: var(--text);
+      }
+      dialog {
+        border: 0;
+        background: #0d211e;
+        color: white;
+        max-width: none;
+        max-height: none;
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        padding: 0;
+      }
+      dialog img {
+        display: block;
+        max-width: none;
+        max-height: none;
+        cursor: zoom-out;
+        margin: auto;
+      }
+      dialog button {
+        position: fixed;
+        top: 16px;
+        right: 24px;
+        color: white;
+        background: var(--brand);
+        box-shadow: 0 3px 14px #0004;
+        border: 1px solid white;
+        border-radius: 24px;
+        padding: 0 18px;
+      }
+      dialog button:hover {
+        background: #194840;
+      }
+      @media (max-width: 960px) {
+        main {
+          grid-template-columns: 100%;
+          gap: 14px;
+        }
+        aside {
+          display: contents;
+        }
+        nav {
+          grid-row: 1;
+          flex-direction: row;
+          overflow: auto;
+          padding: 4px 2px 7px;
+        }
+        aside p {
+          grid-row: 3;
+          margin-top: 0;
+        }
+        .top {
+          gap: 12px;
+        }
+        .top span {
+          display: none;
+        }
+        .pair {
+          grid-auto-flow: row;
+          grid-template-columns: 1fr;
+          gap: 12px;
+        }
+      }
+      @media (max-width: 590px) {
+        .controls {
+          gap: 9px;
+        }
+        .controls select {
+          width: 100%;
+        }
+        .step button {
+          width: 44px;
+        }
+        .group button {
+          padding: 0 10px;
+        }
+        .step output {
+          display: none;
+        }
+        h1 {
+          font-size: 16px;
+          padding-left: 9px;
+        }
+        .top {
+          gap: 8px;
+        }
+        .word {
+          font-size: 21px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <div class="word">
+        <svg class="seal" viewBox="0 0 40 42" fill="none" aria-hidden="true">
+          <path
+            d="M4 10 19 2Q21 1 23 2L37 10 37 30 21 40 4 31Z"
+            fill="currentColor"
+          />
+          <path
+            d="M4 10 21 20 37 10M21 20V40"
+            stroke="#fff8e8"
+            stroke-width="2"
+          />
+          <circle cx="20" cy="10" r="3" fill="#ffcf81" />
+          <path
+            d="m9 21 7 4m-7 2 7 4m12-6 4-3"
+            stroke="#fff8e8"
+            stroke-width="2.5"
+            stroke-linecap="round"
+          /></svg
+        >TableMax
+      </div>
+      <h1>场景革新 · 实测对照</h1>
+      <span>点击画面查看原尺寸　← → 切换局面</span>
+    </header>
+    <main>
+      <aside>
+        <nav aria-label="玩法"></nav>
+        <p><!--limits--></p>
+      </aside>
+      <section>
+        <div class="kicker"></div>
+        <h2></h2>
+        <p id="change"></p>
+        <div class="controls">
+          <select aria-label="选择局面"></select>
+          <div class="group" aria-label="显示方式">
+            <button data-mode="after">改后</button
+            ><button data-mode="both">并排</button
+            ><button data-mode="before">改前</button>
+          </div>
+          <div class="step">
+            <button aria-label="上一个局面">‹</button><output></output
+            ><button aria-label="下一个局面">›</button>
+          </div>
+        </div>
+        <div class="pair"><!--figures--></div>
+        <p id="notes" aria-live="polite"></p>
+      </section>
+    </main>
+    <dialog aria-label="原尺寸画面">
+      <img alt="" /><button>关闭原图</button>
+    </dialog>
+    <script>
+      const data = /*list*/ [];
+      const find = (s) => document.querySelector(s),
+        all = (s) => [...document.querySelectorAll(s)];
+      const menu = find('nav'),
+        scenes = find('select'),
+        modes = all('[data-mode]'),
+        zoom = find('dialog');
+      let current = 0,
+        index = 0,
+        mode = 'after';
+      const draw = () => {
+        const group = data[current],
+          row = group.items[index];
+        scenes.value = String(index);
+        find('output').textContent = index + 1 + ' / ' + group.items.length;
+        find('#notes').textContent = row.note;
+        const layout = row.before ? mode : 'after';
+        modes.forEach((b) => {
+          b.disabled = !row.before && b.dataset.mode !== 'after';
+          b.setAttribute('aria-pressed', String(b.dataset.mode === layout));
+        });
+        all('figure').forEach((f) =>
+          f.classList.toggle(
+            'active',
+            (f.id === row.before && layout !== 'after') ||
+              (f.id === row.after && layout !== 'before'),
+          ),
+        );
+      };
+      function changeGroup(i) {
+        current = i;
+        index = 0;
+        const group = data[i];
+        find('h2').textContent = group.heading;
+        find('#change').textContent = group.summary;
+        find('.kicker').textContent =
+          String(i + 1).padStart(2, '0') + '　/　' + group.title;
+        scenes.replaceChildren(
+          ...group.items.map((item, n) => new Option(item.title, n)),
+        );
+        [...menu.children].forEach((btn, n) =>
+          btn.setAttribute('aria-current', String(n === i)),
+        );
+        menu.children[i].scrollIntoView({
+          block: 'nearest',
+          inline: 'nearest',
+        });
+        draw();
+      }
+      for (const [i, g] of data.entries()) {
+        const btn = document.createElement('button'),
+          num = document.createElement('b');
+        num.textContent = String(i + 1).padStart(2, '0');
+        btn.append(num, g.title);
+        menu.append(btn);
+        btn.onclick = () => changeGroup(i);
+      }
+      modes.forEach(
+        (btn) =>
+          (btn.onclick = () => {
+            mode = btn.dataset.mode;
+            draw();
+          }),
+      );
+      scenes.onchange = () => {
+        index = Number(scenes.value);
+        draw();
+      };
+      function step(dir) {
+        const n = data[current].items.length;
+        index = (index + n + dir) % n;
+        draw();
+      }
+      all('.step button').forEach(
+        (btn, i) => (btn.onclick = () => step(i ? 1 : -1)),
+      );
+      document.addEventListener('keydown', (e) => {
+        if (zoom.open || e.target === scenes) return;
+        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+          e.preventDefault();
+          step(e.key === 'ArrowRight' ? 1 : -1);
+        }
+      });
+      zoom.onclick = () => zoom.close();
+      for (const img of all('figure img')) {
+        img.onclick = () => {
+          const full = find('dialog img');
+          full.src = img.src;
+          full.alt = img.alt;
+          zoom.showModal();
+          zoom.scrollTo(0, 0);
+        };
+        img.onkeydown = (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            img.click();
+          }
+        };
+      }
+      changeGroup(0);
+    </script>
+  </body>
+</html>

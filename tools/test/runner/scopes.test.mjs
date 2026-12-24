@@ -35,6 +35,10 @@ test('source auction, restart and package baselines only run in their declared s
     ['tools/test/games/ra/verify-bidding.mjs', ['game:ra', 'shared']],
     ['tools/test/games/manila/verify-voyage.mjs', ['game:manila', 'shared']],
     [
+      'tools/test/games/manila/verify-skiff.mjs',
+      ['game:manila', 'shared', 'tooling'],
+    ],
+    [
       'tools/test/games/manila/verify-projection.mjs',
       ['game:manila', 'shared', 'tooling'],
     ],

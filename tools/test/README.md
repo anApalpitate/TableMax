@@ -93,6 +93,10 @@ node tools/test/platform/verify-save-storage-games.mjs <上一步最后一行JSO
 
 ### 航行与建城
 
+[船体对照](games/manila/verify-skiff.mjs)与三端定位采用相同参数和检查范围。使用当前五人航程分别打开两份授权管理画面，在同一保存动作比较原船和真实网格，并在玩家草稿中验证无设备及上下文丢失的回落。只在验证进程使用研究模型。`TABLEMAX_SCENE_TRIAL=1` 选择隔离候选，三端定位另加 `TABLEMAX_SCENE_SWEEP=1` 时复用[尺寸选择](support/viewport-matrix.mjs)并加入本游戏边界。
+
+[离线场景对照](support/scene-gallery.mjs)以 tooling 版本 2 计划运行，两个参数依次为任务 ID 和新页面名。读取 `tmp/<任务ID>/<页面名>.gallery.json` 中的 `limitations` 与 `groups`。每组有 title、heading、summary 和 items。每项提供 title、note、role（host／desktop／phone）、after 及可选 before，画面以 [轮名, PNG 文件名] 引用同一任务中已通过的源码牌桌报告。比对角色、版本、游戏、视口与逐图 SHA 后生成同名 HTML。自动打开并核验离线切换、按键、放大、移动端和依赖加载。页面不能替代实际交互检查。
+
 按[首轮记录](../../docs/reports/tabletop-relief-2026-12-24.md)选用版本 2 计划。`runtime` 为 `node`，`nodeArgs` 为 `["--import=tsx"]`，`args` 依次传任务 ID（不含 `tmp/`）和全新轮名。`game:power-grid,shared` 登记[建城与保存](games/power-grid/verify-construction.mjs)及[三人整局](games/power-grid/verify-match.mjs)。`game:manila,shared` 登记[五端航行](games/manila/verify-voyage.mjs)。均使用回环服务和隔离 SQLite，报告在 `artifacts/maintenance/<任务ID>/ui/<轮名>/`。
 
 [港湾](games/manila/verify-manila-harbor.mjs)与[触控](games/manila/verify-manila-touch.mjs)计划使用 `game:manila`。传 `--task=tmp/<任务ID>` 和 `--evidence=<新轮名>` 时，夹具写入任务临时目录，证据写入 `artifacts/maintenance/<任务ID>/manila/<轮名>/`。触控可显式选择 `--widths=320,390,620,621,749,750`，`--only=setup,pilot-small,pilot-large,labels` 检查调位、范围底色和数字间距。

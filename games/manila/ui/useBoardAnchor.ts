@@ -205,6 +205,22 @@ export function useBoardAnchor(
     current.frame = requestAnimationFrame(() => {
       current.finalFrame = requestAnimationFrame(() => {
         if (scrollRef.current !== owner) return;
+        const selected = owner.querySelector(
+          '.mn-space--legal[aria-pressed="true"]',
+        );
+        const tray = owner.querySelector('.mn-board-actions:has(.mn-confirm)');
+        if (
+          selected &&
+          tray &&
+          owner.closest('[data-mn-world][data-mn-layout="P"]') &&
+          getComputedStyle(tray).position === 'sticky'
+        ) {
+          const target = selected.getBoundingClientRect();
+          const gap = target.bottom + 8 - tray.getBoundingClientRect().top;
+          if (gap > 0) owner.scrollTop += gap;
+          current.anchor = capture(owner);
+          return;
+        }
         const before = candidates.find(
           ({ node }) => node.isConnected && owner.contains(node),
         );

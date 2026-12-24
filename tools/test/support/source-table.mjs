@@ -52,6 +52,7 @@ async function inventory(game) {
       'tools/test/support/source-table.mjs',
       'tools/test/support/scene-probe.mjs',
       'tools/test/support/scene-bundle.mjs',
+      'tools/test/support/scene-sweep.mjs',
       'tools/test/support/scene-preview.mjs',
       'tools/test/support/scene-preview.html',
       'tools/test/support/frame-sample.mjs',

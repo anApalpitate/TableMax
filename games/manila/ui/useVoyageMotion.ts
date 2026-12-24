@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, type RefObject } from 'react';
 import type { GameHost } from '@tablemax/web-host';
 import type { ManilaView } from '../rules/view';
 import { VoyageMotion, passageTiming, type Passage } from './voyage-motion';
+import { voyageOffset } from './harbor-space';
 
 function moveHull(root: Element, leg: Passage, index: number) {
   const lane = root.querySelector<HTMLElement>(
@@ -14,20 +15,26 @@ function moveHull(root: Element, leg: Passage, index: number) {
   const viewport = rail.getBoundingClientRect();
   const vertical =
     rail.closest('[data-mn-axis]')?.getAttribute('data-mn-axis') === 'vertical';
-  const length = vertical ? viewport.height : viewport.width;
-  if (!length || viewport.bottom < 0 || viewport.top > innerHeight) return;
+  if (viewport.bottom < 0 || viewport.top > innerHeight) return;
   // A moored hull sits just short of the pier. Include this optical offset
   // in the trip so the first frame stays at the previous sea position.
   const art = hull.getBoundingClientRect();
   const anchor = hull.closest('.mn-boat')!.getBoundingClientRect();
-  const inset = vertical
-    ? (art.top + art.bottom - anchor.top - anchor.bottom) / 2
-    : (anchor.left + anchor.right - art.left - art.right) / 2;
-  const distance = (length * (leg.to - leg.from)) / 13 - inset;
+  const center = (r: DOMRect) =>
+    vertical ? (r.top + r.bottom) / 2 : (r.left + r.right) / 2;
+  const distance = voyageOffset(
+    viewport,
+    vertical,
+    leg.from,
+    leg.to,
+    center(art),
+    center(anchor),
+  );
+  if (distance === undefined) return;
   const travel = (fraction: number) =>
     vertical
       ? '0px ' + distance * (1 - fraction) + 'px'
-      : -distance * (1 - fraction) + 'px 0px';
+      : distance * (1 - fraction) + 'px 0px';
   const { delay, duration } = passageTiming(leg, index);
   const options: KeyframeAnimationOptions = {
     duration,
@@ -47,6 +54,21 @@ function moveHull(root: Element, leg: Passage, index: number) {
     options,
   );
   const animations = [glide];
+  const stamp = lane.querySelector('.mn-cell-current');
+  if (import.meta.env?.MODE === 'scene-trial' && stamp) {
+    // Highlight the confirmed reading on contact, without moving the number
+    // or the pointer target underneath a player's finger.
+    animations.push(
+      stamp.animate(
+        [
+          { outline: '1px solid #fff9cc00' },
+          { outline: '3px solid #fff9cc', offset: 0.25 },
+          { outline: '1px solid #fff9cc00', outlineOffset: '6px' },
+        ],
+        { delay: delay + duration * 0.84, duration: 580, easing: 'ease-out' },
+      ),
+    );
+  }
   const wake = hull.querySelector<SVGElement>('.mn-wake');
   if (wake)
     animations.push(

@@ -44,6 +44,7 @@ import '../ui/host-layout.css';
 import '../ui/harbor-layout.css';
 import '../ui/stage.css';
 import { useBoardAnchor } from '../ui/useBoardAnchor';
+import { tableFrame } from '../ui/harbor-space';
 import { useActionGuidance } from '../ui/useActionGuidance';
 import { VoyageResultCard } from '../ui/VoyageResult';
 import '../ui/voyage-layout.css';
@@ -53,11 +54,16 @@ import '../ui/stock-layout.css';
 import '../ui/viewport-layout.css';
 import '../ui/harbor-finish.css';
 import '../ui/miniature.css';
+import '../ui/harbor-world.css';
 
 function ManilaScreen({ session }: { session: GameHost }) {
   const { view, role, command, connected, locked, canControl } = session;
   const net = useViewportSnapshot('.mn-screen[data-mn-layout]', '--mn-inset-');
   const wide = net.available.width >= 900 && net.available.height >= 601;
+  const frame =
+    role === 'player' || import.meta.env?.MODE !== 'scene-trial'
+      ? undefined
+      : tableFrame(net.available.width, net.available.height, 1920, 1080, 1.8);
   // On wide tables the status joins the header's grid. Keep it inside the
   // toolbar so the host measures its text and avatar when placing the receipt.
   const statusInToolbar = role !== 'player' || wide;
@@ -375,9 +381,16 @@ function ManilaScreen({ session }: { session: GameHost }) {
     <main
       className={`manila-screen mn-screen mn-screen--${role}${role === 'player' && wide ? ' mn-wide' : ''}`}
       data-mn-layout={role !== 'player' ? 'H' : wide ? 'L' : 'P'}
+      data-mn-world={import.meta.env?.MODE === 'scene-trial' || undefined}
       style={
         {
           '--mn-viewport-width': `${net.viewport.width}px`,
+          ...(frame && {
+            '--mn-work-width': frame.width + 'px',
+            '--mn-work-height': frame.height + 'px',
+            '--mn-unit': frame.scale + 'px',
+            '--mn-piece-scale': Math.min(frame.scale, 1.6),
+          }),
           '--mn-viewport-height': `${net.viewport.height}px`,
           '--mn-safe-top': `${net.safeInsets.top}px`,
           '--mn-safe-bottom': `${net.safeInsets.bottom}px`,

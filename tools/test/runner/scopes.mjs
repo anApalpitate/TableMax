@@ -361,6 +361,11 @@ const verificationScopes = {
     'tooling',
   ],
   'tools/test/games/manila/verify-voyage.mjs': ['game:manila', 'shared'],
+  'tools/test/games/manila/verify-skiff.mjs': [
+    'game:manila',
+    'shared',
+    'tooling',
+  ],
   'tools/test/games/power-grid/verify-match.mjs': ['game:power-grid', 'shared'],
   'tools/test/games/manila/verify-manila-design.mjs': ['game:manila'],
   'tools/test/games/manila/verify-manila-touch.mjs': ['game:manila'],
@@ -452,6 +457,7 @@ const verificationScopes = {
   'tools/test/platform/verify-viewport-measurement.mjs': ['shared', 'tooling'],
   'tools/test/support/viewport-matrix.test.mjs': ['tooling'],
   'tools/test/support/scene-probe.test.mjs': ['tooling'],
+  'tools/test/support/scene-gallery.mjs': ['tooling'],
   'tools/test/games/power-grid/verify-power-grid-ui.mjs': ['game:power-grid'],
   'tools/test/games/power-grid/verify-construction.mjs': [
     'game:power-grid',

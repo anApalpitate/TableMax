@@ -1,4 +1,5 @@
 /* eslint-disable react-refresh/only-export-components -- Manila's interaction state and its small controls share one local module. */
+import { readRail } from './harbor-space';
 import {
   createContext,
   useCallback,
@@ -73,14 +74,10 @@ function railTarget(
     node?.closest('.mn-lane')?.querySelector<HTMLElement>('[data-manila-rail]');
   if (!rail) return;
   const rect = rail.getBoundingClientRect();
-  if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom)
-    return;
   const vertical =
     getComputedStyle(rail).getPropertyValue('--mn-vertical').trim() === '1';
-  const fraction = vertical
-    ? (rect.bottom - y) / rect.height
-    : (x - rect.left) / rect.width;
-  const position = Math.max(0, Math.min(15, Math.round(fraction * 13)));
+  const position = readRail(rect, vertical, x, y);
+  if (position === undefined) return;
   return rail.dataset.railLane !== undefined
     ? `start:${rail.dataset.railLane}:${position}`
     : `pilot:${rail.dataset.railCargo}:${position - Number(rail.dataset.railPosition)}`;

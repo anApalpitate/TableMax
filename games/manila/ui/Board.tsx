@@ -1,6 +1,8 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { Skiff, Mooring, RepairCradle, RaiderPennant } from './HarborPieces';
 import { berthLabel } from './presentation';
+import { railPercent } from './harbor-space';
+import { SeaChart } from './SeaChart';
 import { avatarFor, type GameHost } from '@tablemax/web-host';
 import type { Action, ManilaView, ShareView, SpaceView } from '../rules/view';
 import { cargoColors, cargoNames, seatColors, spaceName } from './labels';
@@ -331,6 +333,7 @@ export function HarborBoard({
         </div>
         {market && <div className="mn-board-market">{market}</div>}
         <div className="mn-lanes">
+          {import.meta.env?.MODE === 'scene-trial' && <SeaChart />}
           {visible.map((boat, index) => {
             const cargo = boat.cargo;
             const data = game.cargos.find((entry) => entry.id === cargo);
@@ -512,7 +515,7 @@ export function HarborBoard({
                           key={cell}
                           style={
                             {
-                              '--mn-cell-position': `${(cell / 13) * 100}%`,
+                              '--mn-cell-position': railPercent(cell),
                             } as CSSProperties
                           }
                         >
@@ -533,7 +536,11 @@ export function HarborBoard({
                     }
                     style={
                       {
-                        '--boat-position': `${(Math.min(13, Math.max(0, (setup && work.setupStep === 2) || pilot ? preview : boat.position)) / 13) * 100}%`,
+                        '--boat-position': railPercent(
+                          (setup && work.setupStep === 2) || pilot
+                            ? preview
+                            : boat.position,
+                        ),
                       } as CSSProperties
                     }
                   >
@@ -598,6 +605,27 @@ export function HarborBoard({
                       >
                         {image}
                       </DropTarget>
+                    ) : cargo &&
+                      !setup &&
+                      !pilot &&
+                      import.meta.env?.MODE === 'scene-trial' ? (
+                      <DetailButton
+                        className="mn-skiff-inspect"
+                        title={
+                          '查看' + cargoNames[cargo] + '船，' + destination
+                        }
+                        detail={
+                          <CargoDetail
+                            game={game}
+                            cargo={cargo}
+                            names={names}
+                            destination={destination}
+                            plundered={boat.plundered}
+                          />
+                        }
+                      >
+                        {image}
+                      </DetailButton>
                     ) : (
                       image
                     )}
@@ -616,7 +644,9 @@ export function HarborBoard({
                       className="mn-start-handle"
                       style={
                         {
-                          '--boat-position': `${(work.positions[index]! / 13) * 100}%`,
+                          '--boat-position': railPercent(
+                            work.positions[index]!,
+                          ),
                         } as CSSProperties
                       }
                     >

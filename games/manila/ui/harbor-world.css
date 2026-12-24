@@ -1,0 +1,599 @@
+/* The sea is one continuous play surface. The station boards and merchant
+   seats sit on its edge. Text and actions never inherit a scene transform. */
+.mn-screen[data-mn-world] {
+  --mn-ink: #163c41;
+  --mn-enamel: linear-gradient(160deg, #18615d, #123839);
+  --mn-paper: linear-gradient(152deg, #fffdf0, #fff4d7 70%, #f8deb1);
+  --mn-brass: linear-gradient(155deg, #fff1aa 4%, #ffd27c 54%, #dda041);
+  --mn-brass-edge:
+    inset 0 0 0 1px #fff6b8a6, inset 0 -3px #8b490925, 0 2px #76452c,
+    0 4px 7px #1e140f45;
+  --mn-timber:
+    repeating-linear-gradient(
+      178deg,
+      #8b4d2f09 0 2px,
+      #321d0f32 2px 3px,
+      transparent 4px 8px
+    ),
+    linear-gradient(125deg, #935b34, #68402a 57%, #7c4826);
+  --mn-wharf:
+    linear-gradient(
+      90deg,
+      #d8ae6a 0 1px,
+      #6d3219 1px 3px,
+      transparent 3px 97%,
+      #6d3219 97% calc(100% - 1px),
+      #d8ae6a calc(100% - 1px)
+    ),
+    repeating-linear-gradient(
+      #f1c98c 0 1px,
+      #ac7042 2px,
+      #74422b 11px,
+      #61351f 13px,
+      #341809 13px 14px
+    );
+  background:
+    radial-gradient(ellipse at 50% 0, #fffef4 5%, #fff3cfad 57%, #ebcd97ab),
+    repeating-linear-gradient(105deg, #a1652733 0 1px, #fff7db 1px 4px);
+  color: var(--mn-ink);
+}
+.mn-screen[data-mn-world] .mn-brand strong {
+  font-family: Georgia, 'Times New Roman', serif;
+  color: #12504f;
+  text-shadow:
+    0 1px #fff,
+    0 2px #be9652;
+  letter-spacing: 0.12em;
+}
+.mn-screen[data-mn-world] .mn-toolbar .button,
+.mn-screen[data-mn-world] .mn-toolbar-tools > button {
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 15%, #fffdf4, #ffe9b8);
+  border-color: #a77238;
+  box-shadow:
+    inset 0 0 0 3px #fff8e0,
+    inset 0 0 0 4px #bd965672,
+    0 2px #9f692a,
+    0 3px 5px #4a270f30;
+}
+.mn-screen[data-mn-world] .mn-toolbar .button:not(:has(svg)),
+.mn-screen[data-mn-world] .mn-toolbar-tools > button:has(span:not([hidden])) {
+  border-radius: 24px;
+}
+.mn-screen[data-mn-world] .mn-layout .mn-harbor {
+  border-radius: 24px 14px 20px 14px;
+  border-color: #764021;
+  box-shadow:
+    0 4px 0 #53341e,
+    0 7px 11px #381a132b,
+    inset 0 0 0 2px #fed98f;
+}
+.mn-screen[data-mn-world] .mn-lanes {
+  position: relative;
+  isolation: isolate;
+}
+.mn-screen[data-mn-world] .mn-chart {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: -1;
+  border-radius: 20px;
+}
+.mn-chart .mn-windrose {
+  position: absolute;
+  width: min(43%, 480px);
+  height: auto;
+  top: 50%;
+  left: 46%;
+  transform: translate(-50%, -50%) rotate(14deg);
+  color: #fff5ca;
+  stroke: currentColor;
+  opacity: 0.2;
+}
+.mn-chart .mn-float-line {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  left: 2%;
+  width: 96%;
+  height: 18px;
+  top: 33.333%;
+  transform: translateY(-50%);
+}
+.mn-chart .mn-float-line:last-child {
+  top: 66.666%;
+}
+.mn-chart .mn-float-line svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+.mn-chart .mn-float-line i {
+  position: relative;
+  border-radius: 50%;
+  width: 8px;
+  height: 8px;
+  background: linear-gradient(
+    130deg,
+    #fff 12%,
+    #ffcb70 35%,
+    #c76d32 67%,
+    #854822
+  );
+  box-shadow:
+    0 1px 2px #123038,
+    0 0 0 1px #fff7d5,
+    0 1px 0 4px #f3fcdf3b;
+}
+.mn-screen[data-mn-world]
+  .mn-harbor
+  .mn-lanes
+  > .mn-lane:not([data-selected-space]) {
+  border-color: transparent;
+  background: radial-gradient(ellipse at 46% 65%, #04748229, transparent 68%);
+  box-shadow: none;
+}
+.mn-screen[data-mn-world] .mn-harbor .mn-lanes > .mn-lane[data-selected-space] {
+  background: radial-gradient(ellipse at right, #fffac95c, transparent 82%);
+  box-shadow: inset 0 0 10px #fbe2a875;
+  border-radius: 28px;
+}
+.mn-screen[data-mn-world]
+  .mn-harbor[data-mn-axis='horizontal']
+  .mn-lane-heading
+  > .mn-detail-button {
+  background:
+    linear-gradient(145deg, #ffffff18, #361a2e54), var(--cargo-color) !important;
+  border: 1px solid #ffdf95;
+  border-radius: 6px 24px 24px 6px;
+  color: #fffdf2;
+  box-shadow: var(--mn-brass-edge);
+  text-shadow: 0 1px 2px #21110c;
+}
+.mn-screen[data-mn-world] .mn-harbor .mn-lane-heading .mn-cargo-art {
+  filter: drop-shadow(0 2px 1px #39180960);
+  background: #fff5d8;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1px #e0b36a,
+    inset 0 0 4px #824d2488;
+}
+.mn-screen[data-mn-world] .mn-harbor .mn-lane-heading .mn-die {
+  box-shadow:
+    inset 0 0 0 1px #fffbea,
+    0 2px #af834d,
+    0 4px 4px #142a2877;
+}
+.mn-screen[data-mn-world] .mn-harbor .mn-lane .mn-crew {
+  background: linear-gradient(160deg, #135659, #0f4246);
+  border: 1px solid #fbd184;
+  border-radius: 13px 13px 18px 18px;
+  color: #fffbdb;
+  box-shadow:
+    inset 0 0 0 1px #ffffff3b,
+    0 3px #69391a,
+    0 5px 6px #09383678;
+}
+.mn-screen[data-mn-world] .mn-harbor .mn-lane .mn-crew .mn-space {
+  border-radius: 9px 9px 14px 14px;
+}
+.mn-screen[data-mn-world] .mn-harbor .mn-lane .mn-track-cells > span {
+  background: linear-gradient(150deg, #174e52, #0a4249);
+  color: #fffef1;
+  border-radius: 50%;
+  padding-inline: 0;
+  border: 1px solid #8ed0be;
+  box-shadow:
+    inset 0 1px #ffffff33,
+    0 2px #0c383acc;
+}
+.mn-screen[data-mn-world]
+  .mn-harbor[data-mn-axis='horizontal']
+  .mn-track-cells::before {
+  height: 2px;
+  background: linear-gradient(90deg, #ffecbd6e, #ffedbbd1, #ffecbd6e);
+  top: -6px;
+}
+.mn-screen[data-mn-world]
+  .mn-harbor
+  .mn-lane
+  .mn-track-cells
+  > .mn-cell-milestone {
+  border-color: #ffd980;
+  box-shadow:
+    inset 0 0 0 1px #ffe29750,
+    0 2px #604420;
+}
+.mn-screen[data-mn-world]
+  .mn-harbor
+  .mn-lane
+  .mn-track-cells
+  > .mn-cell-current {
+  background: var(--mn-brass);
+  color: #351a0a;
+  border: 1px solid #683c13;
+  box-shadow:
+    inset 0 0 0 2px #fff7c9,
+    0 2px #724417,
+    0 0 7px #ffe6a5;
+  font-weight: 900;
+}
+.mn-screen[data-mn-world] .mn-harbor .mn-model picture {
+  filter: drop-shadow(0 1.5px #924613) drop-shadow(0 2px #552f15)
+    drop-shadow(3px 6px 3px #0228328f);
+}
+.mn-screen[data-mn-world] .mn-lane .mn-boat .mn-detail-button.mn-skiff-inspect {
+  position: absolute;
+  inset: 0;
+  display: block;
+  min-width: 44px;
+  min-height: 44px;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 42%;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  padding: 0;
+  pointer-events: auto;
+  overflow: visible;
+  cursor: zoom-in;
+}
+.mn-screen[data-mn-world]
+  .mn-skiff-inspect:is(:focus-visible, :hover)
+  .mn-model {
+  filter: drop-shadow(0 0 4px #fff7c6);
+}
+.mn-screen[data-mn-world] .mn-skiff-inspect:focus-visible {
+  outline: 3px solid #fff8ba;
+  outline-offset: 2px;
+}
+.mn-screen[data-mn-world] .mn-shore :is(.mn-dock-group, .mn-specialist-group) {
+  background: var(--mn-timber);
+  border-radius: 16px;
+  border: 1px solid #643719;
+  box-shadow:
+    inset 0 0 0 1px #ecb878,
+    0 2px 4px #29332a55;
+}
+.mn-screen[data-mn-world]
+  .mn-shore
+  :is(.mn-dock-group, .mn-specialist-group)
+  > .mn-detail-button {
+  border-radius: 15px 3px 3px 15px;
+  color: #fff7d7;
+  background: var(--mn-timber);
+  box-shadow: none;
+  text-shadow: 0 1px 2px #432916;
+}
+.mn-screen[data-mn-world] .mn-shore .mn-space:not(.mn-space--legal) {
+  background: var(--mn-paper);
+  border: 1px solid #e8c78e;
+  border-radius: 7px 13px 13px 7px;
+}
+.mn-screen[data-mn-world] .mn-shore .mn-space.mn-space--occupied {
+  background: linear-gradient(175deg, #d5ac6f, #fff4d6 30%);
+  box-shadow: inset 0 1px 3px #5a320a66;
+}
+.mn-screen[data-mn-world] .mn-harbor .mn-space.mn-space--legal {
+  border-radius: 12px;
+  border-color: #0b5a55;
+  box-shadow:
+    inset 0 0 0 2px #66c4a8,
+    0 2px 0 #164940;
+}
+.mn-screen[data-mn-world]
+  .mn-harbor
+  .mn-space.mn-space--legal[aria-pressed='true'] {
+  color: #351a0a;
+  border-color: #924a22;
+  background: var(--mn-brass);
+  box-shadow:
+    inset 0 0 0 2px #fff4c7,
+    0 2px #8b4b24;
+}
+.mn-screen[data-mn-world] .mn-market-panel {
+  border-radius: 13px 13px 22px 13px;
+  background: linear-gradient(170deg, #fff6d9, #fff8e8 30%, #f4e0b8);
+  border: 1px solid #a36a28;
+  box-shadow:
+    inset 0 0 0 2px #fff4c5,
+    0 3px 6px #38200b49;
+}
+.mn-screen[data-mn-world] .mn-market-track .mn-current-price {
+  color: #fff;
+  background: #0f5551;
+  border-radius: 18px;
+}
+.mn-screen[data-mn-world] .mn-layout .mn-merchant-rack {
+  border: 1px solid #77441d;
+  background: var(--mn-timber);
+  border-radius: 16px;
+  box-shadow:
+    inset 0 0 0 2px #f0bf77,
+    0 2px #69371a;
+}
+.mn-screen[data-mn-world] .mn-merchant-rack .mn-merchant-card {
+  border-radius: 10px 20px 10px 16px;
+  box-shadow:
+    inset 0 -2px #844c182e,
+    0 2px 3px #371f0e40;
+}
+.mn-screen[data-mn-world] .mn-merchant-rack .mn-merchant-card--active {
+  background: linear-gradient(150deg, #eaffdc, #a9ebcb);
+  border-color: #166d5f;
+  box-shadow:
+    inset 0 -3px #22856d73,
+    0 0 0 2px #f5cd69;
+}
+.mn-screen[data-mn-world] .mn-controls .mn-primary,
+.mn-screen[data-mn-world] .mn-controls .mn-confirm-actions button {
+  border-radius: 26px;
+}
+.mn-screen[data-mn-world] .mn-controls .mn-confirm {
+  border-radius: 18px;
+  border-color: #1c635a;
+  box-shadow:
+    inset 0 1px #fff7c8,
+    0 2px 4px #70441c5c;
+}
+/* Selecting a berth replaces the pick-up tray with its confirmation. The
+   original target and the market stay visible behind the decision. */
+.mn-screen[data-mn-world][data-mn-layout]
+  .mn-controls:has(.mn-confirm):has(.mn-worker-source)
+  .mn-action-tray {
+  display: none;
+}
+.mn-screen[data-mn-world][data-mn-layout='L']
+  .mn-board-actions:has(.mn-worker-source) {
+  position: static;
+}
+.mn-screen[data-mn-world].mn-screen--player {
+  overflow: clip;
+}
+.mn-screen[data-mn-world] .mn-player-scroll {
+  scroll-padding-block: 8px;
+}
+/* Keep the wood legible even at the compact shore breakpoint where the
+   original detail control forced a transparent background. */
+.mn-screen[data-mn-world]
+  .mn-harbor
+  .mn-shore
+  :is(.mn-dock-group, .mn-specialist-group)
+  > .mn-detail-button {
+  background: var(--mn-timber) !important;
+  color: #fff9dc;
+}
+.mn-screen[data-mn-world] .mn-controls-heading[hidden] {
+  display: none;
+}
+.mn-screen[data-mn-world]
+  .mn-harbor
+  .mn-shore
+  :is(.mn-dock-group, .mn-specialist-group)
+  > .mn-detail-button
+  :is(span, strong) {
+  color: inherit;
+}
+.mn-screen[data-mn-world]
+  .mn-harbor[data-mn-axis='horizontal']
+  .mn-lane
+  .mn-crew {
+  position: relative;
+}
+.mn-screen[data-mn-world]
+  .mn-harbor[data-mn-axis='horizontal']
+  .mn-lane
+  .mn-crew::after {
+  content: '';
+  position: absolute;
+  top: 10%;
+  right: -5px;
+  height: 80%;
+  width: 6px;
+  border-radius: 3px;
+  pointer-events: none;
+  background: var(--mn-wharf);
+  box-shadow: 1px 2px 3px #2d1a0b80;
+}
+/* Keep decision controls in the visible strip on short screens. The selected
+   slot is brought just above the strip when the two would otherwise overlap. */
+.mn-screen[data-mn-world][data-mn-layout='P']
+  .mn-board-actions:has(.mn-worker-source):has(.mn-confirm) {
+  position: sticky;
+  bottom: 0;
+  z-index: 6;
+  border-radius: 18px;
+  background: var(--mn-paper);
+  box-shadow: 0 -4px 12px #23332855;
+}
+.mn-screen[data-mn-world][data-mn-layout='P']
+  .mn-confirm:has(.mn-confirm-description) {
+  padding: 6px;
+  gap: 5px;
+}
+.mn-screen[data-mn-world][data-mn-layout='P']
+  .mn-confirm
+  .mn-confirm-actions
+  > button {
+  flex: 1 1 auto;
+}
+.mn-screen[data-mn-world][data-mn-layout='P'] .mn-lane-heading .mn-dice {
+  align-self: end;
+}
+.mn-screen[data-mn-world]
+  .mn-harbor[data-mn-axis='vertical']
+  .mn-chart
+  .mn-float-line {
+  display: none;
+}
+.mn-screen[data-mn-world]
+  .mn-harbor[data-mn-axis='vertical']
+  .mn-chart
+  .mn-windrose {
+  width: 78%;
+  left: 50%;
+}
+.mn-screen[data-mn-world]
+  .mn-harbor[data-mn-axis='vertical']
+  .mn-lanes
+  > .mn-lane {
+  border-radius: 20px;
+  border: 1px solid #ffefbc85;
+  background: linear-gradient(#1338350d, #11aeac14 28%, #03536255);
+}
+.mn-screen[data-mn-world]
+  .mn-harbor[data-mn-axis='vertical']
+  .mn-lane-heading
+  > .mn-detail-button {
+  background: var(--mn-paper);
+  border-radius: 16px 16px 4px 4px;
+  border-top: 4px solid var(--cargo-color);
+}
+.mn-screen[data-mn-world]
+  .mn-harbor[data-mn-axis='vertical']
+  .mn-lane
+  .mn-track-cells
+  > span {
+  border-radius: 12px;
+  padding-inline: 3px;
+}
+.mn-screen[data-mn-world]
+  .mn-harbor[data-mn-axis='vertical']
+  .mn-lane-heading
+  .mn-cargo-payout {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 2px;
+  flex-wrap: wrap;
+}
+/* Extra space buys real deck area and broader markings. Only objects scale
+   with the stage. The roster and utility controls use intrinsic sizes. */
+@media (min-width: 1500px) and (min-height: 850px) {
+  .mn-screen[data-mn-world][data-mn-layout='H']
+    .mn-layout
+    .mn-main
+    .mn-harbor[data-mn-axis='horizontal']
+    .mn-lanes
+    > .mn-lane
+    .mn-track {
+    margin-inline: calc(122 * var(--mn-unit));
+    height: calc(114 * var(--mn-unit));
+  }
+  .mn-screen[data-mn-world][data-mn-layout='H']
+    .mn-layout
+    .mn-main
+    .mn-harbor[data-mn-axis='horizontal']
+    .mn-lanes
+    > .mn-lane
+    .mn-boat {
+    width: calc(217 * var(--mn-unit));
+    height: calc(68 * var(--mn-unit));
+    top: calc(-9 * var(--mn-unit));
+  }
+  .mn-screen[data-mn-world][data-mn-layout='H']
+    .mn-layout
+    .mn-main
+    .mn-harbor
+    .mn-track-cells
+    > span {
+    width: min(100%, calc(35 * var(--mn-unit)));
+    justify-self: center;
+    display: grid;
+    place-items: center;
+    height: calc(34 * var(--mn-unit));
+    font-size: clamp(18px, calc(17 * var(--mn-unit)), 26px);
+    line-height: 1.05;
+  }
+  .mn-screen[data-mn-world][data-mn-layout='H']
+    .mn-layout
+    .mn-main
+    .mn-harbor
+    .mn-track-cells {
+    height: calc(34 * var(--mn-unit));
+  }
+  .mn-screen[data-mn-world][data-mn-layout='H']
+    .mn-layout
+    .mn-lane
+    .mn-lane-heading {
+    justify-items: center;
+  }
+  .mn-screen[data-mn-world][data-mn-layout='H']
+    .mn-layout
+    .mn-lane
+    .mn-lane-heading
+    > .mn-detail-button {
+    justify-content: center;
+    font-size: 20px;
+  }
+  .mn-screen[data-mn-world][data-mn-layout='H']
+    .mn-layout
+    .mn-harbor
+    .mn-shore
+    :is(.mn-dock-group, .mn-specialist-group) {
+    align-self: center;
+    grid-template-rows: minmax(62px, auto);
+  }
+  .mn-screen[data-mn-world][data-mn-layout='H'] .mn-harbor .mn-shore .mn-space {
+    font-size: 18px;
+  }
+  .mn-screen[data-mn-world][data-mn-layout='H'] .mn-chart .mn-windrose {
+    width: min(40%, calc(476 * var(--mn-unit)));
+  }
+}
+/* A large display can afford larger independent pieces without changing the
+   viewport, interaction overlay or rail coordinate system. Never shrink. */
+@media (min-width: 1920px) and (min-height: 1080px) {
+  .mn-screen[data-mn-world][data-mn-layout='H']
+    .mn-layout
+    > .mn-main
+    .mn-board-scroll
+    > .mn-harbor {
+    grid-template-columns: minmax(0, 1fr) calc(456 * var(--mn-unit));
+    grid-template-rows: minmax(0, 1fr) minmax(
+        max-content,
+        calc(266 * var(--mn-unit))
+      );
+    padding: calc(9 * var(--mn-unit));
+    gap: calc(10 * var(--mn-unit));
+  }
+  .mn-screen[data-mn-world][data-mn-layout='H']
+    .mn-layout
+    .mn-lanes
+    > .mn-lane {
+    grid-template-columns: calc(168 * var(--mn-unit)) minmax(0, 1fr) calc(
+        238 * var(--mn-unit)
+      );
+  }
+  .mn-screen[data-mn-world][data-mn-layout='H']
+    .mn-layout
+    :is(
+      .mn-lane-heading,
+      .mn-crew,
+      .mn-dock-group,
+      .mn-specialist-group,
+      .mn-board-market,
+      .mn-merchant-rack
+    ) {
+    zoom: var(--mn-piece-scale);
+  }
+  .mn-screen[data-mn-world][data-mn-layout='H'] .mn-layout .mn-shore {
+    background: linear-gradient(130deg, #184543bf, #22454760);
+    border: 1px solid #ffeab782;
+    border-radius: 26px 12px 20px 12px;
+    padding: calc(10 * var(--mn-unit));
+    box-shadow: inset 0 2px 8px #0a252e69;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mn-screen[data-mn-world] .mn-merchant-card,
+  .mn-screen[data-mn-world] .mn-space--legal {
+    transition:
+      box-shadow 0.15s,
+      background-color 0.15s;
+  }
+}

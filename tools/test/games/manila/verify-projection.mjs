@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { renderPreview } from '../../support/scene-preview.mjs';
+import { sweepScene } from '../../support/scene-sweep.mjs';
 import {
   verifyTable,
   withTable,
@@ -44,18 +45,48 @@ function measure(root) {
       position: (fromStart / (horizontal ? rail.width : rail.height)) * 13,
     };
   });
-  return { horizontal, lanes };
+  const label = root.querySelector('.mn-dock-group .mn-detail-button');
+  const ticks = [
+    ...root.querySelectorAll('.mn-track-cells [data-mn-cell]'),
+  ].filter((el) => {
+    const box = el.getBoundingClientRect();
+    return (
+      box.width && box.height && getComputedStyle(el).visibility === 'visible'
+    );
+  });
+  const unreadable = ticks
+    .filter((el) => {
+      const range = root.ownerDocument.createRange();
+      range.selectNodeContents(el);
+      return (
+        range.getBoundingClientRect().width >
+        el.getBoundingClientRect().width + 0.5
+      );
+    })
+    .map((el) => el.dataset.mnCell);
+  const paint = getComputedStyle(label);
+  const anchor = root.querySelector('.mn-space--legal[aria-pressed="true"]');
+  const confirm = root.querySelector('.mn-confirm');
+  return {
+    horizontal,
+    lanes,
+    unreadable,
+    shore: { color: paint.color, fill: paint.backgroundImage },
+    selected: anchor?.getBoundingClientRect().toJSON(),
+    confirm: confirm?.getBoundingClientRect().toJSON(),
+    viewport: root.ownerDocument.defaultView.innerHeight,
+  };
 }
 
 async function travelToPoint(client) {
   const element = client.frame.locator(button);
-  await element.evaluate((el) =>
-    el.scrollIntoView({
-      block: 'center',
-      inline: 'center',
-      behavior: 'instant',
-    }),
-  );
+  await element.evaluate((el) => {
+    const owner = el.closest('.mn-player-scroll');
+    const box = owner.getBoundingClientRect();
+    const rect = el.getBoundingClientRect();
+    if (rect.bottom > box.bottom || rect.top < box.top)
+      owner.scrollTop += rect.top - box.top - (box.height - rect.height) / 2;
+  });
   const hit = await probeScene(client, hits);
   assert.deepEqual(hit.issues, [], JSON.stringify(hit));
   const point = outerPoint(hit, 'hold');
@@ -172,7 +203,24 @@ await verifyTable('manila', async (env) => {
         phone = await open('phone', mover);
       const capture = async (client, label) => {
         await client.frame.locator('.mn-harbor').waitFor();
+        assert.equal(
+          await client.frame
+            .locator('.mn-screen[data-mn-world] .mn-chart')
+            .count(),
+          out.web.candidate ? 1 : 0,
+        );
         const visual = await client.capture(label, measure);
+        if (label === 'selected' && out.web.candidate) {
+          assert.ok(visual.selected && visual.confirm);
+          assert.ok(
+            visual.selected.bottom <= visual.confirm.top + 1,
+            JSON.stringify(visual),
+          );
+          assert.ok(
+            visual.confirm.bottom <= visual.viewport + 1,
+            JSON.stringify(visual),
+          );
+        }
         const sample = await probeScene(client, laneSpecs);
         out.samples.push({
           name: out.captures.at(-1).name,
@@ -193,6 +241,58 @@ await verifyTable('manila', async (env) => {
         }
       };
       for (const c of [admin, desk, phone]) await capture(c, 'decision');
+      if (out.web.candidate) {
+        const model = admin.frame.locator('.mn-skiff-inspect').first();
+        await model.click();
+        const details = admin.frame.locator('.mn-detail-card');
+        await details
+          .getByText(/整船分红池/)
+          .first()
+          .waitFor();
+        await admin.capture('inspect', measure);
+        await admin.page.keyboard.press('Escape');
+        await details.waitFor({ state: 'detached' });
+        assert.equal(host().revision, start);
+        if (process.env.TABLEMAX_SCENE_SWEEP === '1') {
+          await sweepScene(env, [admin, desk, phone], {
+            label: 'extent',
+            measure,
+            skipFull: true,
+            risks: [
+              '390x660',
+              '2560x1440',
+              '2560x1600',
+              '3440x1440',
+              '3840x2160',
+            ],
+            boundary: [
+              'phone:620x900',
+              'phone:621x900',
+              'host:1179x720',
+              'host:1180x720',
+            ],
+            check(data, row) {
+              assert.deepEqual(data.unreadable, [], row.name);
+              assert.deepEqual(row.info.small, [], row.name);
+              assert.equal(data.lanes.length, 3);
+              assert.equal(
+                data.horizontal,
+                row.device !== 'phone' || row.info.width > 620,
+              );
+              for (const lane of data.lanes) {
+                const position = before.boats.find(
+                  (b) => b.cargo === lane.cargo,
+                ).position;
+                assert.equal(lane.cell, position);
+                assert.ok(
+                  Math.abs(lane.position - position) < 0.1,
+                  JSON.stringify(lane),
+                );
+              }
+            },
+          });
+        }
+      }
       const shifted = admin.frame.locator('.mn-boat[data-mn-cargo="silk"]');
       const drift = async () =>
         Math.abs(

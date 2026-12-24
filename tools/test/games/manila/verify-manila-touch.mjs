@@ -206,6 +206,7 @@ const changedInputs = (before, after) =>
     .filter((file) => before[file] !== after[file])
     .sort();
 const report = {
+  candidate: process.env.TABLEMAX_SCENE_TRIAL === '1',
   result: 'running',
   scope:
     'Actual current React Manila and PlatformGame adapter with five-seat states reached through legal rule play. Hidden muted Edge, loopback only, Android touch/viewport emulation. Command legality is checked against actual rules; no service transport, physical phone, installer or system-DPI acceptance proof.',
@@ -251,6 +252,7 @@ const sizes = [
 try {
   await build({
     configFile: false,
+    mode: report.candidate ? 'scene-trial' : 'production',
     root: work,
     plugins: [react()],
     resolve: {
