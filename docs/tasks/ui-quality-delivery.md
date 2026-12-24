@@ -12,6 +12,8 @@
 
 ## 一、UI 品质提升
 
+2026-12-24。[八款游戏的源码与三端验收](../reports/tabletop-av-2026-12-24.md)已完成。下一步由独立体验者实玩，复核首局理解、误触、听感和低配手机长帧，另验真实局域网与系统 DPI。
+
 ### 必须借鉴《绒绒谜社》的 3D 游戏开发经验
 
 **每批设计前必须回顾先前开发的 3D 游戏《绒绒谜社》，提取能改善本批场景的经验。** 下表整理自本地经验记录 `docs/reference/game-ui-lessons.md`。能访问原工程时，进一步对照基础样式 `apps/client/src/ui/base.css`、控件 `primitives.tsx`、双端测试 `tests/visual/remote-grab.mjs` 和画面记录 `artifacts/visual/index.html`。注明实际查阅来源，区分项目总结与原工程实测。沿用 TableMax 自身素材、组件及运行环境。

@@ -4,6 +4,22 @@
 
 单测按[用例账本](../../artifacts/maintenance/tabletop-av-20261224-0425/game-tests.json)中 `kind=vitest` 的用例编号去重，文件与套件汇总行不计。12 轮共执行 637 次，涉及 553 个不同用例。马尼拉两项初次失败，定向复验后全部用例的最后一次结果均通过。下列复验数包含重跑用例。
 
+## 联合验收
+
+从 3c21618d 到 04bf4278，逐款提交推送。每款先实测，结束后检查相同输入或已说明差异的场景。HTML 在本机 tmp/tabletop-av-20261224-0425/review.html，保留相对目录。[离线检查](../../artifacts/maintenance/tabletop-av-20261224-0425/review-final-offline.json)覆盖 40 组对照、138 张画面、178 帧原始航行实录、键盘切图和缩放。1440、390、320 三档无横向溢出，外部请求为零。更多原始报告、失败与复验见[逐款证据索引](../../artifacts/maintenance/tabletop-av-20261224-0425/evidence-index.json)。
+
+[签名运行目录](../../artifacts/maintenance/tabletop-av-20261224-0425/joint-signed.json)采用工作区现有本地标识 1.0.9.4，未提交版本变更。8 个签名条目、16 个游戏归档。[满员三端](../../artifacts/maintenance/tabletop-av-20261224-0425/signed-clients-03/report.json)在回环地址上逐款开满 4 至 10 席，检查 24 个管理与玩家画面、暂停、恢复和手机刷新。[存档检查](../../artifacts/maintenance/tabletop-av-20261224-0425/joint-restored.json)逐款重启编译服务，核对已保存决策、版本不符时原档保全、管理画面与分支回退。通用组件还有 7 款 21 张三端画面与 7 个转屏场景，太阳神另用专用拍卖检查。
+
+### 字节与取舍
+
+- 八款生产单元共 256 个成员。原始文件从 14,598,192 增至 14,674,197 字节，逐文件 Deflate 9 从 13,186,383 增至 13,205,082 字节。保留原画册、石板、声音与地图，不引入新渲染引擎。
+- [同口径核验](../../artifacts/maintenance/tabletop-av-20261224-0425/capacity-joint.json)中，签名归档从 13,740,454 增至 13,816,459 字节。实测隔离目录合计 102,075,602 字节。8 个共享网页文件按前次 Brotli 规则在内存编码并逐一核对，扣除编码差异 540,926 字节后，同口径合计 101,534,676 字节，较基线增加 76,006 字节。
+- [正式指针与旧样本](../../artifacts/maintenance/tabletop-av-20261224-0425/release-status.json)分别核过 EXE 和载荷哈希。当前交付仍为 1.0.9.3，含九个玩法，49,670,436 字节。已有八玩法样本 1.0.9.4 为 46,852,239 字节，两份均早于此次提交。本轮没有新导出。新版安装器是否满足 50,000,000 字节上限、实际安装与首次启动占用都须用新原件另测。
+
+### 验收边界
+
+自动化使用隐藏、静音的浏览器。声音检查能说明触发、取消和媒体启动，真人听感、实体手机、低配设备、多人真实局域网及 Windows DPI 待验。审美由开发过程中的画面复核判断，未组织独立评审。构建复用 46 个单元。范围脚本沿用合法夹具，测试计数按实际用例与检查点分列。没有同范围的开发时间或文档阅读对照，不据此推算编码提效。
+
 ## 阿瓦隆
 
 **让每个人都能看清队长、发言人和密封进度。** 玩家原头像嵌进金边纹章，席位沿墨绿圆桌排列。发言人用暖金色，出征队员用绿色与盾章。手机按席号双列排开，手指点选和清空只改本人草稿。
@@ -12,7 +28,7 @@
 
 十人局实际断写后重试，检查失焦隐藏、取消、发言、密投、任务回看、回退与刷新。5、7、10 人共 168 个长昵称布局与阶段组合。管理、电脑、手机的帧间隔 P95 分别为 12.1、12.1、6.3 毫秒。 保留画卷、角色原图和十二段音频。短屏的公开投票汇总使用席号，姓名仍在席位上。
 
-[回环对局](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/avalon-final/report.json) · [布局矩阵](../../artifacts/maintenance/tabletop-av-20261224-0425/av-matrix5/report.json) · [生产单元](../../artifacts/maintenance/tabletop-av-20261224-0425/size-avalon-audio.json) · [单测账本](../../artifacts/maintenance/tabletop-av-20261224-0425/av-01-tests.log) · [早期失败与调整](../../artifacts/maintenance/tabletop-av-20261224-0425/avalon-recheck.txt)
+[回环对局](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/avalon-final/report.json) · [布局矩阵](../../artifacts/maintenance/tabletop-av-20261224-0425/av-matrix5/report.json)
 
 [连续提交复验](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/av-playback2/report.json)中，管理端将 90 毫秒内连续送达的密封声合并，揭晓会取消待播的密封。两次首张与两次结果共四个播放请求均启动成功，静音手机及回退没有额外播放。补验帧间隔 P95 为 18.2、18.3、12.2 毫秒。
 
@@ -24,7 +40,7 @@
 
 四人回环实测手机组牌、撤销、断写和重试。落盘后管理端与两名玩家同步，刷新再回退，三端帧间隔 P95 均为 6.2 毫秒。390、712、1280 三档各检查 43 个牌块触区。 保留绿色毡面和原有三段牌声。长顺子拆组、百搭及大量手牌用定向夹具验证，真人手感待验。
 
-[四人回环与声音](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/rk-audio3/report.json) · [长顺子与牌架](../../artifacts/maintenance/tabletop-av-20261224-0425/rummikub/work3/report.json) · [密集实盘](../../artifacts/maintenance/tabletop-av-20261224-0425/rk-dense-final/report.json) · [生产单元](../../artifacts/maintenance/tabletop-av-20261224-0425/size-rummikub.json) · [单测账本](../../artifacts/maintenance/tabletop-av-20261224-0425/rk-01-tests.log) · [改前密集局](../../artifacts/maintenance/tabletop-av-20261224-0425/rk-dense-base/report.json) · [复验原因](../../artifacts/maintenance/tabletop-av-20261224-0425/rk-recheck.txt) · [离线展示](../../artifacts/maintenance/tabletop-av-20261224-0425/rummikub-offline.json)
+[四人回环与声音](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/rk-audio3/report.json) · [密集实盘](../../artifacts/maintenance/tabletop-av-20261224-0425/rk-dense-final/report.json)
 
 ## 宝可梦奇遇原版
 
@@ -34,7 +50,7 @@
 
 六人回环实测翻牌、取牌、断写重试、重复提交、交换、私看、关闭、刷新和回退。管理、电脑、手机帧间隔 P95 依次从 12.2、6.2、6.2 到 12.1、6.2、6.2 毫秒。 84 场景初验中硬币文字一项失败，修正后含该项的 9 场景复验通过。帧间隔为短时观测，不据此宣称提速。
 
-[同局改前](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/pk-live-before/report.json) · [六人复验](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/pk-live-02/report.json) · [布局初验](../../artifacts/maintenance/tabletop-av-20261224-0425/pk-matrix-01/report.json) · [定向复验](../../artifacts/maintenance/tabletop-av-20261224-0425/pk-focus-02/report.json) · [生产单元](../../artifacts/maintenance/tabletop-av-20261224-0425/size-pokemon-encounters.json) · [单测](../../artifacts/maintenance/tabletop-av-20261224-0425/pk-01-tests.log) · [音效复验](../../artifacts/maintenance/tabletop-av-20261224-0425/pk-02-tests.log) · [复验记录](../../artifacts/maintenance/tabletop-av-20261224-0425/pk-recheck.txt) · [立绘边距](../../artifacts/maintenance/tabletop-av-20261224-0425/portrait-extents.json) · [离线展示](../../artifacts/maintenance/tabletop-av-20261224-0425/pokemon-encounters-offline.json)
+[六人复验](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/pk-live-02/report.json) · [定向复验](../../artifacts/maintenance/tabletop-av-20261224-0425/pk-focus-02/report.json)
 
 ## UNO
 
@@ -44,7 +60,7 @@
 
 六人回环实测取消、断写重试、重复确认、私密质疑、回退后恢复并改走接受分支。其后 43 步合法动作到达漏喊窗口，抓漏后手牌数从 1 到 3。三端帧间隔 P95 均为 6.2 毫秒。 两批覆盖 62 个不同条件，包含长昵称、长手牌、4K、罚牌和抓漏延迟。画面中的牌背飞行动效最多显示六张，文字使用实际数量。
 
-[回环与动态采样](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/uno-live-05/report.json) · [密集牌组与质疑](../../artifacts/maintenance/tabletop-av-20261224-0425/uno/mat-01/report.json) · [多尺寸与延迟](../../artifacts/maintenance/tabletop-av-20261224-0425/uno/mat-02/report.json) · [生产单元](../../artifacts/maintenance/tabletop-av-20261224-0425/size-uno.json) · [首轮单测](../../artifacts/maintenance/tabletop-av-20261224-0425/uno-01-tests.log) · [反馈复验](../../artifacts/maintenance/tabletop-av-20261224-0425/uno-02-tests.log) · [失败与复验](../../artifacts/maintenance/tabletop-av-20261224-0425/uno-recheck.txt) · [离线展示](../../artifacts/maintenance/tabletop-av-20261224-0425/uno-offline.json)
+[回环与动态采样](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/uno-live-05/report.json) · [密集牌组与质疑](../../artifacts/maintenance/tabletop-av-20261224-0425/uno/mat-01/report.json)
 
 ## 马尼拉
 
@@ -54,7 +70,7 @@
 
 实局五人逐席核账。掠夺后送入坞与送入港的保险实付分别为 6 和 0，人参股价分别为 0 和 5。另一次实录的管理、电脑、手机、减少动态手机及平板上，船体与可见数字均未碰撞。 收支回环三端帧间隔 P95 均为 6.2 毫秒。航行录像是另一段固定骰序的实际采集。保留原船图与水纹，真人对微缩效果的辨识仍待验。
 
-[收支实局](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/mn-ledger-03/report.json) · [五端航行](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/mn-voyage-02/report.json) · [布局修正](../../artifacts/maintenance/tabletop-av-20261224-0425/manila/dock-02/report.json) · [触控修正](../../artifacts/maintenance/tabletop-av-20261224-0425/manila/touch-02/report.json) · [生产单元](../../artifacts/maintenance/tabletop-av-20261224-0425/size-manila-final.json) · [旧账](../../artifacts/maintenance/tabletop-av-20261224-0425/mn-01-tests.log) · [定向复验](../../artifacts/maintenance/tabletop-av-20261224-0425/mn-02-tests.log) · [港湾初验](../../artifacts/maintenance/tabletop-av-20261224-0425/manila/dock-01/report.json) · [触控初验](../../artifacts/maintenance/tabletop-av-20261224-0425/manila/touch-01/report.json) · [权限与拖放](../../artifacts/maintenance/tabletop-av-20261224-0425/manila/backroom/report.json) · [复验原因](../../artifacts/maintenance/tabletop-av-20261224-0425/mn-recheck.txt) · [离线播放](../../artifacts/maintenance/tabletop-av-20261224-0425/manila-offline.json)
+[收支实局](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/mn-ledger-03/report.json) · [五端航行](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/mn-voyage-02/report.json)
 
 ## 现代艺术
 
@@ -64,7 +80,7 @@
 
 五人四轮共 272 步游戏动作，43 笔成交中有 7 笔联拍、16 笔自购。每轮逐席核对明细与服务端结算。公开竞价及暗标的收尾阶段，三端帧间隔 P95 均为 6.2 毫秒。 慢图、断写、跳价保留草稿、断线、迟到回执、换机和回退另测。沿用画册和拍卖入场声，成交与结算会清除排队的跟价声。
 
-[三端实局](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/ma-live-04/report.json) · [五人四轮](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/ma-round-01/report.json) · [切换布局](../../artifacts/maintenance/tabletop-av-20261224-0425/ma-boundaries-02/report.json) · [延迟加载](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/ma-sequence/report.json) · [断线与换机](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/ma-resume/report.json) · [生产单元](../../artifacts/maintenance/tabletop-av-20261224-0425/size-modern-art-final.json) · [单测](../../artifacts/maintenance/tabletop-av-20261224-0425/ma-01-tests.log) · [画廊](../../artifacts/maintenance/tabletop-av-20261224-0425/ma-kinds-01/report.json) · [多尺寸](../../artifacts/maintenance/tabletop-av-20261224-0425/ma-kinds-02/report.json) · [工作台](../../artifacts/maintenance/tabletop-av-20261224-0425/ma-workplace/report.json) · [边界首轮](../../artifacts/maintenance/tabletop-av-20261224-0425/ma-boundaries-01/report.json) · [复验依据](../../artifacts/maintenance/tabletop-av-20261224-0425/ma-recheck.txt) · [离线展示](../../artifacts/maintenance/tabletop-av-20261224-0425/modern-art-offline.json)
+[三端实局](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/ma-live-04/report.json) · [五人四轮](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/ma-round-01/report.json)
 
 ## 太阳神
 
@@ -74,7 +90,7 @@
 
 五人三时代 322 步，36 次赢标、9 次满行开拍、6 次神明兑换、4 次灾难选择。终局前各席只见本人私有分数。三端帧间隔 P95 从 12.2、6.3、6.3 到 12.0、6.2、6.2 毫秒。 保留所有石板、圆盘面值与盘背。计分检查使用默认非公开模式。竞拍、回退、手机横屏遮罩与恢复另有覆盖。
 
-[五人整局](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/ra-epochs-02/report.json) · [竞拍与换盘](../../artifacts/maintenance/tabletop-av-20261224-0425/matrix/ra-sizes-01/report.json) · [生产单元](../../artifacts/maintenance/tabletop-av-20261224-0425/size-ra.json) · [改前整局](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/ra-epochs-before/report.json) · [模板与规则](../../artifacts/maintenance/tabletop-av-20261224-0425/ra-01-tests.log) · [样本范围](../../artifacts/maintenance/tabletop-av-20261224-0425/ra-recheck.txt) · [离线展示](../../artifacts/maintenance/tabletop-av-20261224-0425/ra-offline.json)
+[五人整局](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/ra-epochs-02/report.json) · [竞拍与换盘](../../artifacts/maintenance/tabletop-av-20261224-0425/matrix/ra-sizes-01/report.json)
 
 ## 电力公司
 
@@ -84,4 +100,4 @@
 
 六人局同一夹具下，手机与电脑选城至预览的中位数分别由 12.9、7.3 变为 6.1、6.1 毫秒。缩放帧间隔 P95 为 12.2、12.3 毫秒，电脑侧出现一次 78.6 毫秒长帧。 三人实局 332 次提交，触发到看到新版本的 P95 为 75.4 毫秒。另一次 334 步证据属于上阶段，不能用两场步数比较性能。
 
-[六人建城](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/pg-service-04/report.json) · [三人整局](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/pg-full/report.json) · [计时](../../artifacts/maintenance/tabletop-av-20261224-0425/pg-timing.json) · [密集局](../../artifacts/maintenance/tabletop-av-20261224-0425/power-grid/billing-03/results.json) · [生产单元](../../artifacts/maintenance/tabletop-av-20261224-0425/size-power-grid-final.json) · [原输入比对](../../artifacts/maintenance/tabletop-av-20261224-0425/pg-prior.json) · [原图校验](../../artifacts/maintenance/tabletop-av-20261224-0425/pg-original/index.json) · [改前计时](../../artifacts/maintenance/tabletop-av-20261224-0425/power-grid/meter-start/results.json) · [改后计时](../../artifacts/maintenance/tabletop-av-20261224-0425/power-grid/meter-end/results.json) · [地图](../../artifacts/maintenance/tabletop-av-20261224-0425/power-grid/pg-map/results.json) · [阶段复验](../../artifacts/maintenance/tabletop-av-20261224-0425/power-grid/pg-workspace/results.json) · [问题与复验](../../artifacts/maintenance/tabletop-av-20261224-0425/pg-recheck.txt) · [离线展示](../../artifacts/maintenance/tabletop-av-20261224-0425/power-grid-offline.json)
+[六人建城](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/pg-service-04/report.json) · [三人整局](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/pg-full/report.json) · [计时](../../artifacts/maintenance/tabletop-av-20261224-0425/pg-timing.json)
