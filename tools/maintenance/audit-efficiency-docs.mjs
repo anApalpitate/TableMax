@@ -8,9 +8,10 @@ import {
   formatDocumentError,
   listMarkdownSources,
   markdownLinks,
+  sourcePath,
 } from './markdown-source.mjs';
 import { validateOwnedChanges } from '../test/runner/plan.mjs';
-import { localFile } from '../test/runner/evidence.mjs';
+import { fileRecord, localFile } from '../test/runner/evidence.mjs';
 import { isDirectExecution } from '../shared/workspace-root.mjs';
 import { auditTaskDelivery } from './task-delivery.mjs';
 
@@ -224,10 +225,15 @@ export function auditDocumentLinks(
 }
 
 function parseAuditOptions(args) {
-  const options = {};
+  const options = { files: [] };
   const seen = new Set();
   for (const arg of args) {
     const name = arg.split('=')[0];
+    if (arg === name + '=') throw new Error('Expected a path for ' + name);
+    if (arg.startsWith('--file=')) {
+      options.files.push(arg.slice(7));
+      continue;
+    }
     if (seen.has(name)) throw new Error('Duplicate option: ' + name);
     seen.add(name);
     if (arg === '--baseline-only') options.baselineOnly = true;
@@ -238,7 +244,49 @@ function parseAuditOptions(args) {
     else if (arg.startsWith('--delivery=')) options.delivery = arg.slice(11);
     else throw new Error('Unknown option: ' + arg);
   }
+  if (options.files.length && (options.changes || options.delivery))
+    throw new Error('Use --file separately from --changes and --delivery');
   return options;
+}
+
+// Only opt in locally installed skills by exact path. Never walk ignored
+// directories or silently promote a misspelling to a deleted document.
+function selectMarkdown(root, documents, options, changes) {
+  const allowed = new Map(documents.map((path) => [pathKey(path), path]));
+  const report = options.report && pathKey(localFile(root, options.report));
+  const canonical = (name) => {
+    const source = sourcePath(root, name);
+    if (pathKey(source.absolute) === report)
+      throw new Error('The report must not replace a source file');
+    const path = allowed.get(pathKey(source.path)) ?? source.path;
+    if (!allowed.has(pathKey(path))) {
+      if (
+        !/^\.agents\/skills\/[^/]+\/(?:SKILL\.md|references\/.+\.md)$/.test(
+          path,
+        )
+      )
+        throw new Error('Not an indexed Markdown source: ' + path);
+      documents.push(path);
+      allowed.set(pathKey(path), path);
+    }
+    return path;
+  };
+  if (changes) {
+    const files = changes.files.map((file) =>
+      file.sha256 && /\.md$/i.test(file.path)
+        ? { ...file, path: canonical(file.path) }
+        : file,
+    );
+    return { ...changes, files };
+  }
+  if (options.files.length)
+    return {
+      version: 1,
+      files: options.files.map((name) => {
+        const path = canonical(name);
+        return { path, sha256: fileRecord(root, path).sha256 };
+      }),
+    };
 }
 
 export function auditEfficiencyDocs(
@@ -251,7 +299,7 @@ export function auditEfficiencyDocs(
 ) {
   if (args.includes('--help')) {
     stdout(
-      'docs:audit [--changes=owned.json] [--baseline=report.json] [--migration=migration.json] [--report=output.json] [--baseline-only]\ndocs:audit --delivery=task-delivery.json [--report=output.json]\n',
+      'docs:audit [--file=source.md ... | --changes=owned.json] [--baseline=report.json] [--migration=migration.json] [--report=output.json] [--baseline-only]\ndocs:audit --delivery=task-delivery.json [--report=output.json]\n',
     );
     return;
   }
@@ -281,8 +329,13 @@ export function auditEfficiencyDocs(
   const documents = listMarkdownSources(root, { history: true });
   const readJson = (path) =>
     JSON.parse(readFileSync(localFile(root, path), 'utf8'));
-  const changes =
-    options.changes && validateOwnedChanges(root, readJson(options.changes));
+  const changes = selectMarkdown(
+    root,
+    documents,
+    options,
+    options.changes && validateOwnedChanges(root, readJson(options.changes)),
+  );
+  if (options.files.length) validateOwnedChanges(root, changes);
   const changedPaths = changes?.files.map((item) =>
     item.path.replaceAll('\\', '/'),
   );
@@ -313,6 +366,7 @@ export function auditEfficiencyDocs(
   report.changes = changes ?? null;
   if (options.migration)
     report.migration = auditMigration(root, readJson(options.migration));
+  if (changes) validateOwnedChanges(root, changes);
   report.failed =
     !options.baselineOnly &&
     Boolean(

@@ -20,6 +20,17 @@ const excludedParts = new Set([
   'coverage',
 ]);
 
+// tools/build contains build *sources*. Keep the exclusion for build outputs
+// at the root, in packages and underneath tools/build itself.
+function excludedSource(local) {
+  const parts = local.toLowerCase().split(/[\\/]/);
+  return parts.some(
+    (part, index) =>
+      excludedParts.has(part) &&
+      !(index === 1 && parts[0] === 'tools' && part === 'build'),
+  );
+}
+
 export const sourceSha256 = (bytes) =>
   createHash('sha256').update(bytes).digest('hex');
 
@@ -94,9 +105,7 @@ export function sourcePath(
     isAbsolute(local) ||
     local === '..' ||
     local.startsWith('..' + sep) ||
-    local
-      .split(/[\\/]/)
-      .some((part) => excludedParts.has(part.toLowerCase())) ||
+    excludedSource(local) ||
     (markdown && !/\.md$/i.test(local))
   )
     throw new Error('Expected a Markdown source path inside this repository');
@@ -281,12 +290,13 @@ export function listMarkdownSources(
     if (!filter)
       throw new Error(
         'Git is unavailable; filesystem fallback requires a narrower --path than the repository root',
+        { cause: error },
       );
     const files = [];
     const visit = (absolute) => {
       const name = relative(realRoot, absolute).replaceAll('\\', '/');
       const leaf = name.split('/').at(-1).toLowerCase();
-      if (excludedParts.has(leaf) || (!history && leaf === 'archive')) return;
+      if (excludedSource(name) || (!history && leaf === 'archive')) return;
       const stat = lstatSync(absolute);
       if (stat.isSymbolicLink())
         throw new Error('Linked source paths are not supported: ' + name);
@@ -316,7 +326,7 @@ export function listMarkdownSources(
       return false;
     const parts = file.replaceAll('\\', '/').split('/');
     return (
-      !parts.some((part) => excludedParts.has(part.toLowerCase())) &&
+      !excludedSource(file) &&
       (history || !parts.some((part) => part.toLowerCase() === 'archive')) &&
       (!filter || file === filter || file.startsWith(filter + '/'))
     );

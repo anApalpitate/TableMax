@@ -8,6 +8,7 @@ import {
   validateByteBudget,
 } from './markdown-source.mjs';
 import { isDirectExecution } from '../shared/workspace-root.mjs';
+import { readDocument } from './read-doc.mjs';
 
 const normalize = (text) =>
   text.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -218,6 +219,7 @@ export function findDocuments({
   maxBytes = 8192,
   compact = false,
   literal = false,
+  read = false,
 }) {
   validateByteBudget(maxBytes);
   if (typeof query !== 'string' || !normalize(query))
@@ -237,21 +239,75 @@ export function findDocuments({
     },
   });
   let best = [];
+  // A display limit of one must not hide a tie. Path, line and title length
+  // order locators but cannot disambiguate an automatic read.
+  const keep = read ? Math.max(2, limit) : limit;
   let totalMatches = 0;
   for (const file of documents) {
     const candidates = findInDocument(loadMarkdown(root, file), needle, terms);
     totalMatches += candidates.length;
     if (candidates.length)
-      best = best.concat(candidates).sort(compareCandidates).slice(0, limit);
+      best = best.concat(candidates).sort(compareCandidates).slice(0, keep);
   }
   const linkCache = new Map();
-  const results = best.map((item) => describeCandidate(item, terms, linkCache));
+  const results = best
+    .slice(0, limit)
+    .map((item) => describeCandidate(item, terms, linkCache));
   const header = `SEARCH: ${JSON.stringify(query)} | path=${path ?? '.'} | enumeration=${enumeration} | archive=${history ? 'included' : 'excluded'} | files=${documents.length} | matches=${totalMatches}`;
+  const summary = {
+    query,
+    path: path ?? '.',
+    history,
+    enumeration,
+    enumerationNotice,
+    documents: documents.length,
+    totalMatches,
+    results,
+    omittedByLimit: totalMatches - results.length,
+  };
+  const lines = [
+    header,
+    ...(enumerationNotice ? ['BOUNDARY: ' + enumerationNotice] : []),
+  ];
+  if (read && results.length) {
+    if (best[0].rank === best[1]?.rank)
+      lines.push('LOCATE: ambiguous top rank; select a heading explicitly.');
+    else if (best[0].section.preamble && best[0].document.headings.length)
+      lines.push(
+        'LOCATE: preamble match; choose the document range explicitly.',
+      );
+    else {
+      const hit = results[0];
+      const prefix = [
+        ...lines,
+        `READ: ${hit.headingPath.join(' > ') || hit.heading} | check parent scope and linked exceptions`,
+        '',
+      ].join('\n');
+      const remaining = maxBytes - Buffer.byteLength(prefix);
+      if (remaining >= 512) {
+        const opened = readDocument({
+          root,
+          file: hit.path,
+          headingLine: best[0].section.preamble ? undefined : hit.line,
+          expectSha256: hit.sha256,
+          maxBytes: remaining,
+        });
+        return {
+          ...summary,
+          opened,
+          text: prefix + opened.text,
+          truncated: Boolean(opened.nextCursor),
+        };
+      }
+      lines.push(
+        'LOCATE: insufficient space for a version-bound read; increase --max-bytes.',
+      );
+    }
+  }
   const footer = `END: matched ${totalMatches}; selected ${results.length}; omitted by limit ${totalMatches - results.length}; locator context remains partial`;
   const rendered = boundedLines(
     [
-      header,
-      ...(enumerationNotice ? ['BOUNDARY: ' + enumerationNotice] : []),
+      ...lines,
       ...(compact && results.length
         ? [
             'CONTEXT: partial; read file with --expect-sha256 and --heading-line (omit for preamble); check parent scope and linked exceptions.',
@@ -268,24 +324,13 @@ export function findDocuments({
     maxBytes,
     '\nTRUNCATED: candidate/context output omitted; narrow --path, increase --max-bytes or read the indicated source; results are not complete\n',
   );
-  return {
-    query,
-    path: path ?? '.',
-    history,
-    enumeration,
-    enumerationNotice,
-    documents: documents.length,
-    totalMatches,
-    results,
-    omittedByLimit: totalMatches - results.length,
-    ...rendered,
-  };
+  return { ...summary, ...rendered };
 }
 
 export function findDocMain(args = process.argv.slice(2)) {
   if (args.includes('--help')) {
     console.log(
-      'docs:find <query> [--path=repository/file-or-directory] [--history] [--compact] [--literal] [--limit=5] [--max-bytes=8192]',
+      'docs:find <query> [--path=repository/file-or-directory] [--history] [--compact] [--literal] [--read] [--limit=5] [--max-bytes=8192]',
     );
     return;
   }
@@ -299,6 +344,7 @@ export function findDocMain(args = process.argv.slice(2)) {
     if (seen.has(name)) throw new Error('Duplicate option: ' + name);
     seen.add(name);
     if (arg === '--history') options.history = true;
+    else if (arg === '--read') options.read = true;
     else if (arg === '--compact') options.compact = true;
     else if (arg === '--literal') options.literal = true;
     else if (arg.startsWith('--path=')) options.path = arg.slice(7);

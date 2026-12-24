@@ -322,6 +322,59 @@ test('incremental audit covers changed outlinks and all relevant incoming links 
   assert.equal(existsSync(join(input.root, 'report.json')), false);
 });
 
+test('explicit files give the same content-bound audit as a reviewed manifest, without writing one', (t) => {
+  const { root } = fixture(t, {
+    'docs/目标.md': '# Title\n[missing](out.md)',
+    'docs/other.md': '[stale](目标.md#old)',
+    'docs/a b.md': '[ok](目标.md#title)',
+    'docs/unrelated.md': '[omit](missing.md)',
+  });
+  const files = ['docs/目标.md', 'docs/a b.md'];
+  const args = files.map((file) => '--file=' + file);
+  const inline = audit(root, args);
+  assert.equal(existsSync(join(root, 'owned.json')), false);
+  const expected = manifest(root, files);
+  assert.deepEqual(inline.report.changes, expected);
+  assert.deepEqual(inline, audit(root, ['--changes=owned.json']));
+  assert.equal(inline.report.newFailures.length, 2);
+  assert.equal(inline.report.failed, true);
+});
+
+test('explicit files reject a stale path, a directory, aliases and conflicting scopes before writing', (t) => {
+  const { root } = fixture(t, { 'docs/a.md': '# Good' });
+  for (const args of [
+    ['--file=docs/missing.md'],
+    ['--file=docs'],
+    ['--file='],
+    ['--file=../outside.md'],
+    ['--file=docs/a.md', '--file=docs/./a.md'],
+    ['--file=docs/a.md', '--changes=owned.json'],
+    ['--file=docs/a.md', '--delivery=unused.json'],
+    ['--changes='],
+  ]) {
+    assert.throws(() => audit(root, [...args, '--report=out.json']));
+    assert.equal(existsSync(join(root, 'out.json')), false);
+  }
+  assert.throws(() => audit(root, ['--file=docs/a.md', '--report=docs/a.md']));
+  assert.equal(readFileSync(join(root, 'docs/a.md'), 'utf8'), '# Good');
+});
+
+test('only an explicitly named local skill joins a git-ignored skill audit', (t) => {
+  const skill = '.agents/skills/local/SKILL.md';
+  const { root } = fixture(t, {
+    '.gitignore': '.agents/\n',
+    [skill]: '[bad](missing.md)',
+    'docs/ref.md': '[skill](../.agents/skills/local/SKILL.md#missing)',
+  });
+  assert.ok(!audit(root).report.selectedDocuments.includes(skill));
+  const report = audit(root, ['--file=' + skill]).report;
+  assert.equal(report.failed, true);
+  assert.ok(report.selectedDocuments.includes(skill));
+  assert.equal(report.newFailures.length, 2);
+  manifest(root, [skill]);
+  assert.deepEqual(audit(root, ['--changes=owned.json']).report, report);
+});
+
 test('deleted targets and changed non-Markdown targets retain incoming coverage', (t) => {
   const input = fixture(t, {
     'docs/deleted.md': '# Old',

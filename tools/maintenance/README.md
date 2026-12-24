@@ -216,28 +216,35 @@ node tools/maintenance/audit-efficiency-docs.mjs --changes=<本任务路径及SH
 
 文档工具只按需读取源码，不启动产品或维护常驻索引。查找与读取拒绝越界、链接绕行及生成物路径；默认输出8KiB，预算包含定位信息和截断提示。原文按UTF-8读取；包管理器不可用时直接执行下面的Node等价入口，不为阅读修复或升级全局环境。
 
+### 按线索定位
+
+`node tools/maintenance/find-doc.mjs "换机" --path=docs/reference --read --compact` 在最优匹配等级只有一个章节时直接按 SHA 读正文。并列、含后续标题的序言或空间不足时返回定位结果。缩小 `--limit` 不消除并列。命中仅是线索，按需核对父节和引用。构建工具源码 `tools/build` 可读，构建产物目录仍排除。
+
 `find-doc.mjs` 对应 `pnpm docs:find <查询> --path=<仓库文件或目录> --limit=5 --max-bytes=8192`。默认排除归档，`--history` 纳入历史。工具按原文检索，无需 YAML。标题整句精确命中优先，其次为标题包含整句、标题含全部词、正文含整句。空格分隔的多个词还可命中同节标题及直属正文，当前标题命中时父标题可补足主题。标题证据优先于纯正文散词，并列时按标题命中词数、路径和行号排序；同级标题包含整句时较短标题在前。`--literal` 只查连续短语。
 
 默认返回标题路径、行号、SHA、摘录、父章节和引用的补读位置及读取命令。`--compact` 只返回定位所需的标题路径、行号、SHA 和摘录。复制文件、行号和 SHA 到 `node tools/maintenance/read-doc.mjs <文件> --heading-line=<标题行> --expect-sha256=<SHA>`；序言省略 `--heading-line`。两种输出均注明范围、数量和截断。依正文的父节与引用核对适用前提、例外和状态。
 
 Git进程因EPERM／EACCES／ENOENT不可用时，仅显式指定的非仓库根`--path`可回退到受边界保护的源码目录枚举；输出标明`enumeration=filesystem-path-fallback`及未应用Git忽略规则。固定生成物与历史排除继续生效，链接路径及嵌套仓库拒绝；默认全仓查找和审计不静默回退。该结果只覆盖声明的窄路径，不代表全库完整。
 
+### 读取与续读游标
+
 `read-doc.mjs`对应`pnpm docs:read <文件.md>`。`--outline`列真实标题；`--heading=完整标题`必须精确且唯一；同名标题用`--heading-line=N`选择标题起行，两种选择器不能同时使用。`--expect-sha256=SHA`核对查找到首次读取之间的原文版本。续读仅使用返回的`v1`游标，它绑定文件原字节SHA、路径、章节、模式和位置，并恢复原选择；文件、模式或显式选择条件变化时拒绝续读。旧`line:column`游标已停止接受，须重新定位。MORE不表示省略内容不存在；END仅表示本次选择的内容完整。
 
-```powershell
-pnpm docs:read docs/reference/validation.md --outline
-pnpm docs:read docs/reference/validation.md --heading="按变更范围选择检查"
-pnpm docs:find "换机" --path=docs/reference
-# Node等价入口；其余选项相同。续读复制上一结果的完整v1游标。
-node tools/maintenance/read-doc.mjs docs/reference/validation.md --outline
-node tools/maintenance/find-doc.mjs "换机" --path=docs/reference
-```
+用 `node tools/maintenance/read-doc.mjs docs/reference/validation.md --heading="按变更范围选择检查"` 直读已知章节。出现 MORE 时保留文件路径，加 `--cursor=<返回值>` 继续，省略原选择器。
+
+### 文档审计的增量模式
+
+只改现有 Markdown 时用 `node tools/maintenance/audit-efficiency-docs.mjs --file=docs/README.md --file=AGENTS.md`。每个路径单独指定，入口生成内存清单并在审计前后核验。明确点名的本地技能正文和 `references/` 也可检查，不扫描其余忽略项。缺失路径报错。删除或需复用原绑定时改用 `--changes`，两种方式互斥。
 
 `audit-efficiency-docs.mjs`对应`pnpm docs:audit`，无参数保持全量源码Markdown链接／真实标题／显式静态锚点和8KiB根入口检查。`--changes=<清单>`复用version 1任务自有变化清单：`files`包含仓库相对`path`及当前`sha256`，删除为`null`；清单过期即拒绝。增量模式检查变化文档出链及指向变化／删除目标的入链，报告分开统计扫描与实际检查范围，不能将全库查入链称为全库重审。
 
 新增坏链、缺失迁移内容或失效清单属于失败；重复标题、超过16KiB的章节和当前入口链接历史内容列为人工核对提示。`--baseline`只区分旧失败，不自动重写；`--migration`核对既有迁移对照。普通文档检查不必指定迁移。无基线时所有坏链都算失败；旧失败不能替新增失败通过。
 
-默认只输出检查结果，只有显式`--report=<仓库内路径>`才写报告；`--baseline-only`也不会自行保存基线。检查不执行容量／交付扫描、清理或产品启动。真实新会话技能评估入口`verify-documentation-skills.mjs --case=<样例>`会创建证据目录并启动只读临时Codex会话，不能当作普通问答的只读查询工具；模型单次覆盖和有界停止均记录在报告中，exit0不等同路由／工作流通过。
+默认只输出检查结果，只有显式`--report=<仓库内路径>`才写报告；`--baseline-only`也不会自行保存基线。检查不执行容量／交付扫描、清理或产品启动。
+
+### 技能评估与审计示例
+
+真实新会话技能评估入口`verify-documentation-skills.mjs --case=<样例>`会创建证据目录并启动只读临时Codex会话，不能当作普通问答的只读查询工具；模型单次覆盖和有界停止均记录在报告中，exit0不等同路由／工作流通过。
 
 ```powershell
 node tools/maintenance/audit-efficiency-docs.mjs --changes=artifacts/maintenance/documentation-optimization/2026-10-18/owned-changes.json --baseline=artifacts/maintenance/documentation-optimization/2026-10-18/baseline.json --report=artifacts/maintenance/documentation-optimization/2026-10-18/links-final.json

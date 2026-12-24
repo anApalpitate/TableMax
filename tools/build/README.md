@@ -14,28 +14,32 @@
 
 Apple Silicon 原型可用 `node tools/build/stage-apple-silicon-runtime.mjs --release-manifest=<完整冻结清单> --node-archive=<Node-22.14.0-darwin-arm64.tar.xz>` 准备运行目录。完整冻结清单旁需保留其 `win-unpacked/preinstalled-games/` 成员，归档可从 [Node 官方发行](https://nodejs.org/download/release/v22.14.0/) 获取。脚本逐项校验共有文件、官方 Node SHA-256、Mach-O 架构、项目签名、玩法集合及预装 blob 哈希，写入 `build/apple-silicon-runtime/runtime-*/` 并附 `runtime-manifest.json`。该入口装配本地开发运行目录，后续桌面原型可用私有管道启动其中的服务。
 
+## 暖构建与缓存核验
+
 读取、源码解析和SHA只在同一阶段复用；编译后、冻结前及组装前后重新读取核验，不跨阶段相信mtime。命中结果的`originalBuildDurationMs`保留原构建耗时，`currentDurationMs`及`timings`记录本次读取／核验；`readPhases`记录实际读取字节、哈希和解析次数。现有`durationMs`兼容保留。
+
+## 基准与工具入口
 
 固定双游戏小夹具基准用`node tools/build/measure-efficiency.mjs`，输出至`artifacts/maintenance/development-efficiency/build/<独立时间>/`，源码及缓存仅在`tmp/efficiency-build-<六位随机后缀>/`。它使用真实esbuild/Vite，比较jobs1／2的冷、暖与单游戏变化，绑定夹具／方法／工具哈希，不导出EXE。当前仅单样本且内存为父Node高水位RSS，不足以修改默认并发；只有代表性样本提速至少10%、整个进程树峰值不超过1.5倍且产物一致后才考虑默认2。
 
-| 工具                                                                                                 | 入口／用途                                                                           |
-| ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| [assemble.mjs](assemble.mjs)                                                                         | `pnpm assemble:win`                                                                  |
-| [build-idle.test.mjs](build-idle.test.mjs)                                                           | 工具隔离回归：`node --test tools/build/build-idle.test.mjs`                          |
-| [build.mjs](build.mjs)                                                                               | `pnpm build`                                                                         |
-| [unit-scheduler.mjs](unit-scheduler.mjs)、[read-phase.mjs](read-phase.mjs)                           | 有界单元调度及阶段内读取复用                                                         |
-| [efficiency.test.mjs](efficiency.test.mjs)、[module-efficiency.test.mjs](module-efficiency.test.mjs) | `node --test tools/build/efficiency.test.mjs tools/build/module-efficiency.test.mjs` |
-| [measure-efficiency.mjs](measure-efficiency.mjs)                                                     | 固定夹具冷／暖／单游戏变化及jobs1／2基准                                             |
-| [module-build.mjs](module-build.mjs)                                                                 | 内部辅助／声明／夹具；由对应入口调用                                                 |
-| [Move-BuildCache.ps1](Move-BuildCache.ps1)                                                           | `powershell -NoProfile -File tools/build/Move-BuildCache.ps1`                        |
-| [node-runtime-inputs.mjs](node-runtime-inputs.mjs)                                                   | 内部辅助／声明／夹具；由对应入口调用                                                 |
-| [pokemon-bot-brotli.test.mjs](pokemon-bot-brotli.test.mjs)                                           | 先构建 `node tools/build/build.mjs --shared-runtime`，再运行 `node --import=tsx --test tools/build/pokemon-bot-brotli.test.mjs`     |
-| [service-brotli.mjs](service-brotli.mjs)                                                             | 内部辅助／声明／夹具；由对应入口调用                                                 |
-| [service-brotli.test.mjs](service-brotli.test.mjs)                                                   | 工具隔离回归：`node --test tools/build/service-brotli.test.mjs`                      |
-| [setup-desktop.mjs](setup-desktop.mjs)                                                               | `pnpm setup:desktop`                                                                 |
-| [verify-cache-failures.mjs](verify-cache-failures.mjs)                                               | `node tools/build/verify-cache-failures.mjs`                                         |
-| [verify-module-build.mjs](verify-module-build.mjs)                                                   | `node tools/build/verify-module-build.mjs`                                           |
-| [verify-module-runtime-input.mjs](verify-module-runtime-input.mjs)                                   | `node tools/build/verify-module-runtime-input.mjs`                                   |
+| 工具                                                                                                 | 入口／用途                                                                                                                      |
+| ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| [assemble.mjs](assemble.mjs)                                                                         | `pnpm assemble:win`                                                                                                             |
+| [build-idle.test.mjs](build-idle.test.mjs)                                                           | 工具隔离回归：`node --test tools/build/build-idle.test.mjs`                                                                     |
+| [build.mjs](build.mjs)                                                                               | `pnpm build`                                                                                                                    |
+| [unit-scheduler.mjs](unit-scheduler.mjs)、[read-phase.mjs](read-phase.mjs)                           | 有界单元调度及阶段内读取复用                                                                                                    |
+| [efficiency.test.mjs](efficiency.test.mjs)、[module-efficiency.test.mjs](module-efficiency.test.mjs) | `node --test tools/build/efficiency.test.mjs tools/build/module-efficiency.test.mjs`                                            |
+| [measure-efficiency.mjs](measure-efficiency.mjs)                                                     | 固定夹具冷／暖／单游戏变化及jobs1／2基准                                                                                        |
+| [module-build.mjs](module-build.mjs)                                                                 | 内部辅助／声明／夹具；由对应入口调用                                                                                            |
+| [Move-BuildCache.ps1](Move-BuildCache.ps1)                                                           | `powershell -NoProfile -File tools/build/Move-BuildCache.ps1`                                                                   |
+| [node-runtime-inputs.mjs](node-runtime-inputs.mjs)                                                   | 内部辅助／声明／夹具；由对应入口调用                                                                                            |
+| [pokemon-bot-brotli.test.mjs](pokemon-bot-brotli.test.mjs)                                           | 先构建 `node tools/build/build.mjs --shared-runtime`，再运行 `node --import=tsx --test tools/build/pokemon-bot-brotli.test.mjs` |
+| [service-brotli.mjs](service-brotli.mjs)                                                             | 内部辅助／声明／夹具；由对应入口调用                                                                                            |
+| [service-brotli.test.mjs](service-brotli.test.mjs)                                                   | 工具隔离回归：`node --test tools/build/service-brotli.test.mjs`                                                                 |
+| [setup-desktop.mjs](setup-desktop.mjs)                                                               | `pnpm setup:desktop`                                                                                                            |
+| [verify-cache-failures.mjs](verify-cache-failures.mjs)                                               | `node tools/build/verify-cache-failures.mjs`                                                                                    |
+| [verify-module-build.mjs](verify-module-build.mjs)                                                   | `node tools/build/verify-module-build.mjs`                                                                                      |
+| [verify-module-runtime-input.mjs](verify-module-runtime-input.mjs)                                   | `node tools/build/verify-module-runtime-input.mjs`                                                                              |
 
 ## 低频原型工具链的离线恢复
 

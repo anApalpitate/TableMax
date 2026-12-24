@@ -302,6 +302,89 @@ test('path links and invalid CLI choices fail explicitly', (t) => {
   assert.equal(result.stdout, '');
 });
 
+test('read opens the unique strongest section and continues with the original SHA-bound cursor', (t) => {
+  const input = fixture(t, {
+    'docs/a.md':
+      '# 限制\n只读。\n## 业务范围\n' +
+      '边界🍊'.repeat(850) +
+      '\n## 其他\n无关内容',
+    'docs/b.md': '# 补充\n也提到业务范围。',
+  });
+  const result = findDocuments({
+    ...input,
+    query: '业务范围',
+    read: true,
+    limit: 1,
+    maxBytes: 1024,
+  });
+  assert.equal(result.totalMatches, 2);
+  assert.equal(result.opened.path, 'docs/a.md');
+  assert.match(result.text, /业务范围/);
+  assert.match(result.text, /限制/);
+  assert.doesNotMatch(result.text, /无关内容|�/);
+  assert.ok(Buffer.byteLength(result.text) <= 1024);
+  const cursor = result.text.match(/MORE: --cursor=([^;]+)/)[1];
+  assert.equal(cursor, result.opened.nextCursor);
+  const next = readDocument({ ...input, file: 'docs/a.md', cursor });
+  assert.equal(next.sha256, result.opened.sha256);
+  assert.doesNotMatch(next.text, /无关内容/);
+  writeFileSync(join(input.root, 'docs/a.md'), '# 变化');
+  assert.throws(
+    () => readDocument({ ...input, file: 'docs/a.md', cursor }),
+    /SHA256 changed/,
+  );
+});
+
+test('a display limit cannot turn two equally ranked candidates into one', (t) => {
+  const input = fixture(t, {
+    'docs/a.md': '# 说明\nalpha',
+    'docs/b.md': '# 说明\nbeta',
+  });
+  for (const query of ['说明', '明']) {
+    const result = findDocuments({ ...input, query, limit: 1, read: true });
+    assert.equal(result.totalMatches, 2);
+    assert.equal(result.opened, undefined);
+    assert.match(result.text, /ambiguous/i);
+  }
+  const empty = findDocuments({ ...input, query: '不存在', read: true });
+  assert.match(empty.text, /NO MATCH/);
+  assert.equal(empty.opened, undefined);
+});
+
+test('source build documentation is searchable without admitting generated build directories', (t) => {
+  const input = fixture(t, {
+    'tools/build/README.md': '# 构建\n阶段内复用',
+    'tools/build/build/report.md': '# 构建',
+    'apps/build/README.md': '# 构建',
+    'build/README.md': '# 构建',
+    'tmp/tools/build/note.md': '# 构建',
+  });
+  for (const search of [
+    () => findDocuments({ ...input, query: '构建', read: true }),
+    () =>
+      withoutGit(() =>
+        findDocuments({
+          ...input,
+          query: '构建',
+          path: 'tools/build',
+          read: true,
+        }),
+      ),
+  ]) {
+    const r = search();
+    assert.equal(r.totalMatches, 1);
+    assert.equal(r.opened.path, 'tools/build/README.md');
+    assert.match(r.text, /阶段内复用/);
+    if (r.enumeration !== 'git') assert.match(r.text, /BOUNDARY/);
+  }
+  for (const file of [
+    'build/README.md',
+    'tools/build/build/report.md',
+    'tmp/tools/build/note.md',
+  ])
+    assert.throws(() => readDocument({ ...input, file }), /source path/);
+});
+
 test('unavailable Git permits only explicit bounded source paths and reports the changed enumeration boundary', (t) => {
   const input = fixture(t, {
     '.gitignore': 'docs/ignored.md\n',
