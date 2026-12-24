@@ -85,6 +85,46 @@
 .mn-stock-finance .mn-finance {
   margin-top: 0;
 }
+.mn-credit-summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  background: linear-gradient(140deg, #1d5c59, #103d43);
+  color: #fffbec;
+  padding: 10px 12px;
+  border-radius: 10px;
+  margin-bottom: 12px;
+  font-size: 16px;
+}
+.mn-credit-summary b {
+  display: block;
+  font-size: 18px;
+  color: #ffde94;
+}
+.mn-finance-choice[data-mn-credit] {
+  box-shadow:
+    inset 5px 0 #357565,
+    inset 0 1px #fff,
+    0 2px #956f3b7a;
+}
+.mn-finance-choice[data-mn-credit='pledged'] {
+  box-shadow:
+    inset 5px 0 #aa5433,
+    inset 0 1px #fff,
+    0 2px #956f3b7a;
+}
+.mn-finance-choice[data-mn-credit] .mn-money {
+  font-weight: 750;
+  color: #175247;
+}
+.mn-finance-choice[data-mn-credit='pledged'] .mn-money {
+  color: #793f25;
+}
+.mn-finance-choice .mn-credit-state {
+  color: #5f4a2f;
+  font-size: 16px;
+}
 .mn-stock-finance .mn-finance-choices {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
 }

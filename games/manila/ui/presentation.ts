@@ -5,6 +5,31 @@ import { presentationChanges } from '../shared/presentation';
 export function savedChanges(before: unknown, after: unknown): string[] {
   return presentationChanges(before as ManilaView, after as ManilaView);
 }
+
+// A ceiling from the visible berths. Never estimate a die result or a
+// player's ability to pay. A docked vessel cannot return to the channel.
+export function insuranceCeiling(
+  game: Pick<ManilaView, 'boats' | 'spaces'>,
+  seat: string,
+) {
+  const possible = game.boats.filter((b) => b.destination !== 'port').length;
+  return game.spaces.reduce(
+    (amount, s) =>
+      amount +
+      (s.kind === 'shipyard' && s.index < possible && s.occupant !== seat
+        ? (s.payout ?? 0)
+        : 0),
+    0,
+  );
+}
+
+export function berthLabel(boat: ManilaView['boats'][number]) {
+  if (boat.destination === 'sea' || boat.destinationIndex === null) return '';
+  return (
+    (boat.destination === 'port' ? '港' : '坞') +
+    ('ABC'[boat.destinationIndex] ?? '')
+  );
+}
 export type Feedback = NonNullable<GameHost['feedback']>;
 export const feedbackKey = (feedback: Feedback | null) =>
   feedback

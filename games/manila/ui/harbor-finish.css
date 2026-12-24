@@ -251,7 +251,7 @@
 }
 .mn-screen .mn-board-actions .mn-bid-controls {
   display: grid;
-  grid-template-columns: max-content 44px minmax(58px, 96px) 44px max-content;
+  grid-template-columns: max-content 44px minmax(58px, 64px) 44px max-content;
   align-items: center;
   justify-content: center;
   gap: 4px;
@@ -275,6 +275,8 @@
   box-shadow: var(--mn-lip);
 }
 .mn-screen .mn-bid-controls #mn-bid-amount {
+  min-height: 44px;
+  font-variant-numeric: tabular-nums;
   width: 100%;
   min-width: 0;
   text-align: center;

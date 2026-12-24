@@ -39,6 +39,7 @@ test('source auction, restart and package baselines only run in their declared s
       ['game:power-grid', 'shared'],
     ],
     ['tools/test/games/avalon/verify-council.mjs', ['game:avalon', 'shared']],
+    ['tools/test/games/manila/verify-accounts.mjs', ['game:manila', 'shared']],
     ['tools/test/games/uno/verify-circle.mjs', ['game:uno', 'shared']],
     [
       'tools/test/games/pokemon-encounters/verify-garden.mjs',

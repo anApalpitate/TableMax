@@ -295,3 +295,88 @@
     height: 45px;
   }
 }
+
+/* Confirmed destinations, independent of hover and legal action borders. */
+.mn-screen .mn-cradle {
+  position: absolute;
+  inset: -3% -2%;
+  filter: drop-shadow(2px 3px 2px #052f3299);
+  pointer-events: none;
+}
+.mn-screen .mn-cradle svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.mn-screen .mn-harbor[data-mn-axis='vertical'] .mn-cradle {
+  inset: 50% auto auto 50%;
+  width: 192%;
+  height: 56%;
+  transform: translate(-50%, -50%) rotate(-90deg);
+}
+.mn-screen .mn-raider-pennant {
+  display: block;
+  position: absolute;
+  z-index: 3;
+  width: 29px;
+  height: 32px;
+  top: -6%;
+  left: 44%;
+  pointer-events: none;
+  filter: drop-shadow(1px 2px 1px #331a0e85);
+}
+.mn-screen .mn-harbor[data-mn-axis='vertical'] .mn-raider-pennant {
+  top: 26%;
+  left: 29%;
+  width: 22px;
+  height: 26px;
+}
+.mn-screen .mn-space-wrap[data-mn-occupied-berth] {
+  position: relative;
+}
+.mn-screen .mn-berth-cargo {
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+  left: 2px;
+  bottom: 3px;
+  width: clamp(8px, calc(50% - 22px), 19px);
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.mn-screen .mn-berth-cargo .mn-cargo-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 1px #6a4a2977);
+}
+.mn-screen .mn-space-wrap[data-mn-occupied-berth] .mn-space-earn {
+  text-decoration: underline;
+  text-decoration-color: #976328;
+  text-underline-offset: 2px;
+}
+.mn-screen .mn-market-row .mn-market-track {
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(#8a642525, #fff6da40);
+  box-shadow: inset 0 1px 2px #73441729;
+  border-radius: 5px;
+}
+.mn-screen .mn-market-row .mn-market-track [data-mn-reached] {
+  background: color-mix(in srgb, var(--cargo-color) 17%, #fff8df);
+}
+.mn-screen .mn-market-row .mn-market-track span.mn-current-price {
+  color: #fffdf6;
+  background: linear-gradient(
+    color-mix(in srgb, var(--cargo-color) 75%, #153533),
+    color-mix(in srgb, var(--cargo-color) 52%, #072323)
+  );
+  box-shadow:
+    inset 0 0 0 1px #552e18a8,
+    inset 0 2px #fff6cf63,
+    0 1px #b97d3a;
+  border-radius: 5px;
+  font-weight: 800;
+}

@@ -43,3 +43,13 @@
 六人回环实测取消、断写重试、重复确认、私密质疑、回退后恢复并改走接受分支。其后 43 步合法动作到达漏喊窗口，抓漏后手牌数从 1 到 3。三端帧间隔 P95 均为 6.2 毫秒。 两批覆盖 62 个不同条件，包含长昵称、长手牌、4K、罚牌和抓漏延迟。画面中的牌背飞行动效最多显示六张，文字使用实际数量。
 
 [回环与动态采样](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/uno-live-05/report.json) · [密集牌组与质疑](../../artifacts/maintenance/tabletop-av-20261224-0425/uno/mat-01/report.json) · [多尺寸与延迟](../../artifacts/maintenance/tabletop-av-20261224-0425/uno/mat-02/report.json) · [生产单元](../../artifacts/maintenance/tabletop-av-20261224-0425/size-uno.json) · [首轮单测](../../artifacts/maintenance/tabletop-av-20261224-0425/uno-01-tests.log) · [反馈复验](../../artifacts/maintenance/tabletop-av-20261224-0425/uno-02-tests.log) · [失败与复验](../../artifacts/maintenance/tabletop-av-20261224-0425/uno-recheck.txt) · [离线展示](../../artifacts/maintenance/tabletop-av-20261224-0425/uno-offline.json)
+
+## 马尼拉
+
+**三艘船的去向，一本对得上的账。** 两艘进港，一艘进坞。货物小像与 A、B、C 泊位对应，坞中木架和掠夺旗只出现在已经确认的船上。账本把收入、支出、融资和现金净变化放在同一行。
+
+登船用船员人数的新增判断，同一商人的第二名同伙也能触发。承保上限排除已靠港船和本人坞位。实测拒写不登船，重试与重复回执只执行一次，未赎回前隐藏股份，赎回后按规则公开。连续派遣声合并，结算与掠夺优先，七次播放启动成功，静音及回退无补播。账本按钮只滚动玩家内容区。99 项首轮单测中两项未定位到行，调整标记层次后 25 项定向通过。岸上居中、竞价宽度、短窗结算问题及修正均保留原始记录。生产单元增加 9,140 字节，逐文件 Deflate 9 增加 2,564 字节。
+
+实局五人逐席核账。掠夺后送入坞与送入港的保险实付分别为 6 和 0，人参股价分别为 0 和 5。另一次实录的管理、电脑、手机、减少动态手机及平板上，船体与可见数字均未碰撞。 收支回环三端帧间隔 P95 均为 6.2 毫秒。航行录像是另一段固定骰序的实际采集。保留原船图与水纹，真人对微缩效果的辨识仍待验。
+
+[收支实局](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/mn-ledger-03/report.json) · [五端航行](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/mn-voyage-02/report.json) · [布局修正](../../artifacts/maintenance/tabletop-av-20261224-0425/manila/dock-02/report.json) · [触控修正](../../artifacts/maintenance/tabletop-av-20261224-0425/manila/touch-02/report.json) · [生产单元](../../artifacts/maintenance/tabletop-av-20261224-0425/size-manila-final.json) · [旧账](../../artifacts/maintenance/tabletop-av-20261224-0425/mn-01-tests.log) · [定向复验](../../artifacts/maintenance/tabletop-av-20261224-0425/mn-02-tests.log) · [港湾初验](../../artifacts/maintenance/tabletop-av-20261224-0425/manila/dock-01/report.json) · [触控初验](../../artifacts/maintenance/tabletop-av-20261224-0425/manila/touch-01/report.json) · [权限与拖放](../../artifacts/maintenance/tabletop-av-20261224-0425/manila/backroom/report.json) · [复验原因](../../artifacts/maintenance/tabletop-av-20261224-0425/mn-recheck.txt) · [离线播放](../../artifacts/maintenance/tabletop-av-20261224-0425/manila-offline.json)

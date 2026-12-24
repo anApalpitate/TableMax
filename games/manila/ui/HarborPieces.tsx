@@ -102,6 +102,50 @@ export function Skiff({
   );
 }
 
+/** Timber shores under the hull, separate from an arrival at the port. */
+export function RepairCradle() {
+  return (
+    <span className="mn-cradle" aria-hidden="true">
+      <svg viewBox="0 0 144 56" preserveAspectRatio="none">
+        <g
+          stroke="#512e19"
+          fill="#98603a"
+          strokeWidth="1.5"
+          strokeLinejoin="round"
+        >
+          <path d="M7 6H137V14H7ZM7 43H137V51H7Z" />
+          {[19, 50, 88, 119].map((x) => (
+            <g transform={`translate(${x} 0)`} key={x}>
+              <path d="M0 2 9 1 10 54 1 55Z" fill="#b87942" />
+              <path d="M2 5 7 5M3 48 8 48" stroke="#ffdd8a" strokeWidth="2" />
+              <circle cx="4.5" cy="9" r="2" fill="#ede2c2" />
+              <circle cx="5" cy="44" r="2" fill="#ede2c2" />
+            </g>
+          ))}
+        </g>
+      </svg>
+    </span>
+  );
+}
+export function RaiderPennant() {
+  return (
+    <svg className="mn-raider-pennant" viewBox="0 0 32 36" aria-hidden="true">
+      <path d="M5 34 4 3" stroke="#452b1d" strokeWidth="3" />
+      <path d="M5 34 4 3" stroke="#ffd58c" />
+      <path
+        d="M4 5Q11 0 19 5L31 5 24 13 31 20Q24 23 18 19T5 20Z"
+        fill="#732322"
+        stroke="#f2bb68"
+      />
+      <path
+        d="m10 8 10 7m-1-7-9 7"
+        stroke="#fff5d6"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
 export function Mooring() {
   return (
     <span className="mn-mooring" aria-hidden="true">

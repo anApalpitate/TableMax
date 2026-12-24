@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { Skiff, Mooring } from './HarborPieces';
+import { Skiff, Mooring, RepairCradle, RaiderPennant } from './HarborPieces';
+import { berthLabel } from './presentation';
 import { avatarFor, type GameHost } from '@tablemax/web-host';
 import type { Action, ManilaView, ShareView, SpaceView } from '../rules/view';
 import { cargoColors, cargoNames, seatColors, spaceName } from './labels';
@@ -52,6 +53,13 @@ export function Space({
   select(action: Action): void;
 }) {
   const shore = space.kind !== 'cargo';
+  const arrived =
+    space.kind === 'port' || space.kind === 'shipyard'
+      ? game.boats.find(
+          (b) =>
+            b.destination === space.kind && b.destinationIndex === space.index,
+        )
+      : undefined;
   const hasPayout =
     (space.kind === 'port' ||
       space.kind === 'shipyard' ||
@@ -124,9 +132,20 @@ export function Space({
     <div
       className={`mn-space-wrap mn-space-wrap--${space.kind}`}
       data-mn-space={space.id}
+      data-mn-occupied-berth={arrived?.cargo}
       data-mn-space-lines={shore ? (hasPayout ? '2' : '1') : undefined}
       data-mn-insurance={space.kind === 'insurance' ? 'true' : undefined}
     >
+      {arrived && (
+        <span
+          className="mn-berth-cargo"
+          data-mn-berthed={arrived.cargo}
+          role="img"
+          aria-label={cargoNames[arrived.cargo] + '已到' + berthLabel(arrived)}
+        >
+          <CargoArt cargo={arrived.cargo} />
+        </span>
+      )}
       {action ? (
         <DropTarget
           target={`space:${space.id}`}
@@ -326,7 +345,7 @@ export function HarborBoard({
             );
             const destination =
               boat.destination === 'port'
-                ? `靠港${'ABC'[boat.destinationIndex ?? 0]}`
+                ? `靠港${boat.destinationIndex === null ? '' : 'ABC'[boat.destinationIndex]}`
                 : boat.destination === 'shipyard'
                   ? `进坞${boat.destinationIndex === null ? '' : 'ABC'[boat.destinationIndex]}`
                   : `${boat.position}格`;
@@ -519,6 +538,8 @@ export function HarborBoard({
                     }
                   >
                     {boat.destination === 'port' && <Mooring />}
+                    {boat.destination === 'shipyard' && <RepairCradle />}
+                    {boat.plundered && <RaiderPennant />}
                     {setup && work.setupStep === 1 ? (
                       <DropTarget
                         target={`cargo:${index}`}
@@ -838,10 +859,13 @@ export function HarborBoard({
                 title="海盗拦截线"
                 detail={
                   <div className="mn-pirate-line-detail">
-                    <p>第 13 格为海盗拦截线。</p>
                     <p>
-                      船停在 13 格时可能被海盗登船；第三次航行仍停 13
-                      格时可能被掠夺。
+                      第二掷停在 13 格，海盗可免费登上有空位的船。领航调到 13
+                      格不会触发登船。
+                    </p>
+                    <p>
+                      第三掷停在 13
+                      格，若海盗船上有人，海盗分走货款并决定去向。无人则直接进港。
                     </p>
                   </div>
                 }
@@ -917,6 +941,7 @@ export function Market({
                   aria-current={
                     price === game.market[cargo.id] ? 'true' : undefined
                   }
+                  data-mn-reached={price < game.market[cargo.id] || undefined}
                   title={
                     price === game.market[cargo.id]
                       ? `当前每股 ${price} 比索`

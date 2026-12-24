@@ -84,7 +84,7 @@ function ManilaScreen({ session }: { session: GameHost }) {
     live.current = session;
   });
   const scrollRef = useRef<HTMLDivElement>(null);
-  useBoardAnchor(
+  const showStart = useBoardAnchor(
     scrollRef,
     [boundary, view?.revision, JSON.stringify(draft), locked].join('|'),
   );
@@ -245,7 +245,28 @@ function ManilaScreen({ session }: { session: GameHost }) {
             )}
             <span className="mn-status-detail">
               {game.phase === 'round-result' ? (
-                canControl || playerNextVoyage ? (
+                role === 'player' ? (
+                  <button
+                    type="button"
+                    className="mn-ledger-jump"
+                    onClick={() => {
+                      const receipt =
+                        scrollRef.current?.querySelector<HTMLButtonElement>(
+                          '.mn-result-toggle',
+                        );
+                      if (!receipt) return;
+                      if (receipt.getAttribute('aria-expanded') === 'false')
+                        receipt.click();
+                      showStart();
+                      scrollRef.current
+                        ?.querySelector('.mn-result-body')
+                        ?.scrollTo({ top: 0, behavior: 'instant' });
+                      receipt.focus({ preventScroll: true });
+                    }}
+                  >
+                    查看收支
+                  </button>
+                ) : canControl || playerNextVoyage ? (
                   '收支已结算，可启程'
                 ) : (
                   '收支已结算，等待启程'
@@ -589,6 +610,7 @@ function ManilaScreen({ session }: { session: GameHost }) {
                   >
                     {role === 'player' &&
                       game.self &&
+                      game.phase !== 'round-result' &&
                       game.phase !== 'ended' && (
                         <PlayerControls
                           boundary={boundary}

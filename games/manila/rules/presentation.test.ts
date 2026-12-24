@@ -4,7 +4,13 @@ import { project } from './project';
 import type { State } from './state';
 import type { Action } from './view';
 import { presentationChanges } from '../shared/presentation';
-import { cueFor, SavedFeedback, type Feedback } from '../ui/presentation';
+import {
+  berthLabel,
+  insuranceCeiling,
+  cueFor,
+  SavedFeedback,
+  type Feedback,
+} from '../ui/presentation';
 import { evaluateDefault } from '../bot/default';
 
 const seats = ['A', 'B', 'C'];
@@ -20,6 +26,72 @@ function feedback(revision: number, branch = 0): Feedback {
   };
 }
 describe('Manila saved presentation boundaries', () => {
+  it('recognises another accomplice from the same merchant boarding at 13', () => {
+    const g = publicView(fresh());
+    g.phase = 'board';
+    g.boats = [
+      {
+        cargo: 'jade',
+        position: 13,
+        destination: 'sea',
+        destinationIndex: null,
+        plundered: false,
+        crew: ['A'],
+      },
+    ];
+    const next = structuredClone(g);
+    next.boats[0]!.crew.push('A');
+    expect(berthLabel(g.boats[0]!)).toBe('');
+    expect(presentationChanges(g, next)).toContain('manila:board:jade');
+    expect(presentationChanges(next, structuredClone(next))).toEqual([]);
+  });
+  it('excludes prior arrivals and self payments from the public insurance ceiling and cash effect', () => {
+    const g = publicView(fresh());
+    g.boats = [
+      {
+        cargo: 'jade',
+        position: 14,
+        destination: 'port',
+        destinationIndex: 0,
+        crew: [],
+        plundered: false,
+      },
+      {
+        cargo: 'silk',
+        position: 12,
+        destination: 'sea',
+        destinationIndex: null,
+        crew: [],
+        plundered: false,
+      },
+      {
+        cargo: 'nutmeg',
+        position: 6,
+        destination: 'sea',
+        destinationIndex: null,
+        crew: [],
+        plundered: false,
+      },
+    ];
+    expect(berthLabel(g.boats[0]!)).toBe('港A');
+    expect(insuranceCeiling(g, 'A')).toBe(14);
+    g.spaces.find((s) => s.kind === 'shipyard' && s.index === 0)!.occupant =
+      'A';
+    g.spaces.find((s) => s.kind === 'insurance')!.occupant = 'A';
+    expect(insuranceCeiling(g, 'A')).toBe(8);
+    const next = structuredClone(g);
+    next.result = {
+      voyage: 1,
+      income: {},
+      port: ['jade', 'silk'],
+      shipyard: ['nutmeg'],
+      plundered: [],
+      dice: [],
+    };
+    expect(presentationChanges(g, next)).not.toContain('manila:insurance-pay');
+    next.result.shipyard.push('silk');
+    expect(presentationChanges(g, next)).toContain('manila:insurance-pay');
+  });
   it('classifies compound final outcomes without reading a localized message', () => {
     const before = publicView(fresh());
     before.phase = 'place';

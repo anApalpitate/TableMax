@@ -2,38 +2,11 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { rules, bot } from '../../../../games/manila/index.ts';
-import { RandomSource } from '../../../../packages/platform-core/src/random.ts';
 import { verifyTable, withTable, digest } from '../../support/source-table.mjs';
-
-// A reproducible legal dice stream in the isolated service, including retries.
-// Only the rule engine rolls and docks. No client is sent the random source.
-const diceSeed = 176592,
-  seed = 23882;
-const game = {
-  bot,
-  rules: {
-    ...rules,
-    apply(state, raw, seat, context) {
-      const random = new RandomSource(diceSeed);
-      for (let i = 0; i < 3 * state.movement; i++) random.next();
-      return rules.apply(state, raw, seat, { ...context, random });
-    },
-  },
-};
-const scene = 'voyage';
-const names = ['远帆', '江阳', '哨兵', '阿兰', '小船长'];
-const sequence = [
-  'cargo-silk-0',
-  'cargo-jade-0',
-  'cargo-ginseng-0',
-  'port-0',
-  'pirate-0',
-  'cargo-silk-1',
-  'cargo-jade-1',
-  'shipyard-0',
-  'port-1',
-];
+import { seed, names, sequence, voyageGame } from './voyage-fixture.mjs';
+const scene = 'voyage',
+  diceSeed = 176592,
+  game = voyageGame(diceSeed);
 const position = (state) =>
   state.boats.map(
     ({ cargo, position, destination, destinationIndex, crew }) => ({

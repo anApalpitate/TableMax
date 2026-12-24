@@ -26,6 +26,7 @@ export function Finance({ game, actions, locked, choose }: FinanceProps) {
             data-mn-finance-share={share.id}
             data-manila-action={action?.type}
             className="mn-finance-choice"
+            data-mn-credit={share.mortgaged ? 'pledged' : 'free'}
             disabled={locked || !action}
             onClick={() => {
               if (action) choose(action);
@@ -46,7 +47,9 @@ export function Finance({ game, actions, locked, choose }: FinanceProps) {
                     ? '已借 12 ₱'
                     : '本次不可操作'}
             </span>
-            <span>{share.revealed ? '已公开股份' : '未公开股份'}</span>
+            <span className="mn-credit-state">
+              {share.revealed ? '已公开股份' : '未公开股份'}
+            </span>
           </button>
         );
       })}
@@ -67,6 +70,18 @@ export function Finance({ game, actions, locked, choose }: FinanceProps) {
     </section>
   ) : (
     <section className="mn-finance" aria-label="股份抵押与赎回">
+      <div className="mn-credit-summary">
+        <span>
+          现金 <b>{game.self?.cash} ₱</b>
+        </span>
+        <span>
+          还可借 <b>{game.self?.availableCredit} ₱</b>
+        </span>
+        <span>
+          赎回全部{' '}
+          <b>{shares.filter((share) => share.mortgaged).length * 15} ₱</b>
+        </span>
+      </div>
       {choices}
       <p className="mn-detail-note">
         抵押取得 12 ₱；赎回支付 15 ₱ 并公开该股份。抵押股份终局扣除 15 ₱。

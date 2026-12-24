@@ -48,18 +48,26 @@ export function presentationChanges(
       boat.position !== before.position
     )
       add(`pilot:${boat.cargo}`);
-    if (
-      previous.phase === 'board' &&
-      boat.crew.some((seat) => !before.crew.includes(seat))
-    )
+    if (previous.phase === 'board' && boat.crew.length > before.crew.length)
       add(`board:${boat.cargo}`);
   }
   if (next.result && !previous.result) {
+    const insurer = next.spaces.find(
+      (entry) => entry.kind === 'insurance',
+    )?.occupant;
+    const paid = insurer
+      ? next.result.finance?.players[insurer]?.expenses.insurance
+      : undefined;
     if (
-      next.spaces.some(
-        (entry) => entry.kind === 'insurance' && entry.occupant,
-      ) &&
-      next.result.shipyard.length
+      insurer &&
+      (paid === undefined
+        ? next.spaces.some(
+            (s) =>
+              s.kind === 'shipyard' &&
+              s.index < next.result!.shipyard.length &&
+              s.occupant !== insurer,
+          )
+        : paid > 0)
     )
       add('insurance-pay');
     add('result');

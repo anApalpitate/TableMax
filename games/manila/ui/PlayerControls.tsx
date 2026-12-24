@@ -4,6 +4,7 @@ import { actionLabel, cargoNames, seatColors } from './labels';
 import { CargoArt, Worker } from './pieces';
 import { DragSource, useManilaInteraction } from './interaction';
 import { Finance } from './Finance';
+import { insuranceCeiling } from './presentation';
 
 type Props = {
   boundary?: string;
@@ -439,7 +440,7 @@ export function PlayerControls({
                   {payment(chosenSpace.cost)}
                 </span>
                 {chosenSpace.kind === 'insurance'
-                  ? '；领10 ₱，最多赔29 ₱（本人修船岗位免赔）'
+                  ? ` · 即收 ${chosenSpace.payout} ₱，按当前港坞最多赔 ${insuranceCeiling(game, game.self!.seatId)} ₱（本人坞位免赔）`
                   : chosenSpace.kind === 'cargo'
                     ? `；抵港平分 ${chosenSpace.payout} ₱，失航或遭掠夺无分红`
                     : chosenSpace.kind === 'port' ||
@@ -448,6 +449,21 @@ export function PlayerControls({
                       : chosenSpace.kind === 'pirate'
                         ? '；船停13格才有机会，未触发不退费用'
                         : '；只得移动权，无直接分红，费用不退'}
+              </p>
+            )}
+            {draft?.type === 'board' && (
+              <p>
+                {draft.cargo
+                  ? '免费登空位，离开海盗船。本船抵港才参与船员分红。'
+                  : '留守等第三掷，船恰停 13 格才有掠夺机会。'}
+              </p>
+            )}
+            {draft?.type === 'plunder' && (
+              <p>
+                {draft.destination === 'port'
+                  ? '进港后该货物股价升一档。'
+                  : '进坞不涨价，计入修船费用。'}{' '}
+                原船员不分红。
               </p>
             )}
             {draft?.type === 'buy-share' && (

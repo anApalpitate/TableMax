@@ -2,6 +2,9 @@ import { useState } from 'react';
 import { avatarFor, type GameHost } from '@tablemax/web-host';
 import type { ManilaView } from '../rules/view';
 import { CopperMark } from './Theme';
+import { CargoArt } from './pieces';
+import { cargoNames } from './labels';
+import { berthLabel } from './presentation';
 
 const incomeNames = {
   cargo: '货船分红',
@@ -53,6 +56,18 @@ export function VoyageResultCard({
       >
         <CopperMark kind="receipt" />
         <strong>第 {result.voyage} 航次收支</strong>
+        <span className="mn-receipt-stops">
+          {game.boats
+            .filter((boat) => berthLabel(boat))
+            .map((boat) => (
+              <span key={boat.cargo} data-mn-stop={boat.destination}>
+                <CargoArt cargo={boat.cargo} />
+                {cargoNames[boat.cargo]}
+                <b>{berthLabel(boat)}</b>
+                {boat.plundered && <em>掠夺</em>}
+              </span>
+            ))}
+        </span>
         <span>{open ? '收起' : '展开'}</span>
       </button>
       {open && (
@@ -65,6 +80,7 @@ export function VoyageResultCard({
           {order.map((id) => {
             const seat = seats.find((entry) => entry.id === id);
             const finance = result.finance?.players[id];
+            const funding = finance ? finance.borrowed - finance.redeemed : 0;
             const net = finance
               ? finance.closingCash - finance.openingCash
               : result.income[id]!;
@@ -81,6 +97,14 @@ export function VoyageResultCard({
                       {seat?.name ?? '商人'}
                       {game.self?.seatId === id && <small>你</small>}
                     </strong>
+                    {funding !== 0 && (
+                      <span
+                        className="mn-ledger-loan"
+                        title="本航次抵押借入减去赎回款"
+                      >
+                        融资 {signed(funding)}
+                      </span>
+                    )}
                     <span aria-hidden="true">⌄</span>
                   </span>
                   {finance && (
@@ -98,6 +122,9 @@ export function VoyageResultCard({
                   <span
                     className="mn-result-amount mn-result-net"
                     data-mn-net={net}
+                    data-mn-balance={
+                      net === 0 ? 'even' : net > 0 ? 'up' : 'down'
+                    }
                   >
                     <span>{finance ? '现金净变化' : '结算变动'}</span>
                     <b>{signed(net)}</b>
@@ -115,7 +142,7 @@ export function VoyageResultCard({
                           finance.income[key as keyof typeof incomeNames] !== 0,
                       )
                       .map(([key, name]) => (
-                        <div key={key}>
+                        <div key={key} data-mn-entry="income">
                           <dt>{name}</dt>
                           <dd>
                             {finance.income[key as keyof typeof incomeNames]} ₱
@@ -129,7 +156,7 @@ export function VoyageResultCard({
                           0,
                       )
                       .map(([key, name]) => (
-                        <div key={key}>
+                        <div key={key} data-mn-entry="expense">
                           <dt>{name}</dt>
                           <dd>
                             {finance.expenses[key as keyof typeof expenseNames]}{' '}
@@ -138,13 +165,13 @@ export function VoyageResultCard({
                         </div>
                       ))}
                     {finance.borrowed !== 0 && (
-                      <div>
+                      <div data-mn-entry="loan">
                         <dt>抵押借入</dt>
                         <dd>{finance.borrowed} ₱</dd>
                       </div>
                     )}
                     {finance.redeemed !== 0 && (
-                      <div>
+                      <div data-mn-entry="loan">
                         <dt>赎回支出</dt>
                         <dd>{finance.redeemed} ₱</dd>
                       </div>

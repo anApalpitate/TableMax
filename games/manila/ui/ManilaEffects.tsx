@@ -28,7 +28,7 @@ import repair from '../../../assets/games/manila/audio/repair-v1.flac';
 import pirate from '../../../assets/games/manila/audio/pirate-v1.flac';
 import celebration from '../../../assets/games/manila/audio/celebration-v1.flac';
 import boatImage from '../../../assets/games/manila/boat-v1.webp';
-import { seatColors } from './labels';
+import { cargoNames, seatColors } from './labels';
 import { useVoyageMotion } from './useVoyageMotion';
 import './effects.css';
 
@@ -341,30 +341,48 @@ export function ManilaEffects({ session }: { session: GameHost }) {
     const cue = cueFor(motion);
     if (!cue || !feedback) return;
     const permit = ++generation.current;
-    void Promise.resolve(player ? true : claimAudioEvent(feedbackKey(feedback)))
-      .then((accepted) => {
-        const audio = media.current;
-        if (
-          !accepted ||
-          permit !== generation.current ||
-          !audio ||
-          document.hidden
-        )
-          return;
-        audio.pause();
-        audio.src = sources[cue];
-        setPlaybackVolume(audio, 0.55);
-        audio.muted = false;
-        void audio.play().then(
-          () => {
-            if (permit === generation.current) setBlocked(false);
-          },
-          () => {
-            if (permit === generation.current) setBlocked(true);
-          },
-        );
-      })
-      .catch(() => undefined);
+    const play = () => {
+      if (permit !== generation.current || document.hidden) return;
+      void Promise.resolve(
+        player ? true : claimAudioEvent(feedbackKey(feedback)),
+      )
+        .then((accepted) => {
+          const audio = media.current;
+          if (
+            !accepted ||
+            permit !== generation.current ||
+            !audio ||
+            document.hidden
+          )
+            return;
+          audio.pause();
+          audio.src = sources[cue];
+          setPlaybackVolume(
+            audio,
+            cue === 'wood'
+              ? 0.3
+              : cue === 'coin' || cue === 'water'
+                ? 0.39
+                : cue === 'celebration'
+                  ? 0.55
+                  : 0.49,
+          );
+          audio.muted = false;
+          void audio.play().then(
+            () => {
+              if (permit === generation.current) setBlocked(false);
+            },
+            () => {
+              if (permit === generation.current) setBlocked(true);
+            },
+          );
+        })
+        .catch(() => undefined);
+    };
+    // Allow a directly following roll or settlement to take priority over an
+    // isolated placement. The revision gate also invalidates a pending claim.
+    if (cue === 'wood') window.setTimeout(play, 85);
+    else play();
   }, [feedback, active, enabled, canPlay, player, unlocked, motion]);
   useEffect(() => {
     if (!active || document.hidden) return;
@@ -457,7 +475,7 @@ export function ManilaEffects({ session }: { session: GameHost }) {
     scene === 'ended'
       ? '最终财富揭晓'
       : scene === 'pirate'
-        ? '海盗登临'
+        ? '海盗掠夺'
         : scene === 'auction'
           ? '港务长就任'
           : scene === 'result'
@@ -522,6 +540,7 @@ export function ManilaEffects({ session }: { session: GameHost }) {
         <SoundIcon enabled={audible} />
       </button>
       {scene &&
+        !(player && reduced && scene === 'result') &&
         typeof document !== 'undefined' &&
         createPortal(
           <div
@@ -564,9 +583,19 @@ export function ManilaEffects({ session }: { session: GameHost }) {
                       {game.result.shipyard.length} 船入坞
                     </span>
                   </>
-                ) : (
-                  '已保存的港湾结果'
-                )}
+                ) : scene === 'pirate' && game ? (
+                  game.boats
+                    .filter((b) => has('plunder:' + b.cargo))
+                    .map((b) => (
+                      <span key={b.cargo} className="mn-scene-fact">
+                        {cargoNames[b.cargo]} · 原船员无分红
+                      </span>
+                    ))
+                ) : scene === 'auction' && game ? (
+                  view?.seats.find((s) => s.id === game.harborMaster)?.name
+                ) : scene === 'voyage' && game ? (
+                  `第 ${game.voyage} 航次`
+                ) : null}
               </p>
             </div>
           </div>,

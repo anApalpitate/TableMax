@@ -63,7 +63,7 @@ function capture(owner: HTMLElement): Anchor[] {
 export function useBoardAnchor(
   scrollRef: RefObject<HTMLElement | null>,
   updateKey: unknown,
-): void {
+) {
   const state = useRef<AnchorState>({
     anchor: [],
     blockedUntil: 0,
@@ -261,4 +261,19 @@ export function useBoardAnchor(
       cancelAnimationFrame(current.finalFrame);
     };
   }, [scrollRef, updateKey]);
+
+  // An explicit trip back to the receipt supersedes the last ship/slot
+  // anchor. Scroll this viewport only, leaving the iframe toolbar in place.
+  return function showStart() {
+    const owner = scrollRef.current;
+    if (!owner) return;
+    const current = state.current;
+    cancelAnimationFrame(current.frame);
+    cancelAnimationFrame(current.finalFrame);
+    current.tail = 0;
+    current.anchor = [];
+    current.expectedScroll = 0;
+    owner.style.removeProperty('--mn-anchor-tail');
+    owner.scrollTo({ top: 0, behavior: 'instant' });
+  };
 }

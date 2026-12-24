@@ -153,6 +153,22 @@
   max-width: 100%;
   white-space: normal;
 }
+.mn-screen--player .mn-current-turn .mn-ledger-jump {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 4px 14px;
+  font-size: 18px;
+  font-weight: 750;
+  border-radius: 9px;
+  border: 1px solid #9f7433;
+  background: linear-gradient(#fff9e3, #f4db9a);
+  color: #184543;
+  box-shadow:
+    inset 0 1px #fff,
+    0 2px #836037;
+}
 .mn-screen--player .mn-action-link {
   display: inline-flex;
   align-items: center;
