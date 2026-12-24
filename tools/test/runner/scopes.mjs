@@ -511,6 +511,7 @@ const verificationScopes = {
       files: ['tools/test/runner/inspect-impact.mjs'],
     },
   },
+  'tools/test/runner/inspect-failure.test.mjs': ['tooling'],
   'tools/test/runner/history.test.mjs': {
     scopes: ['tooling'],
     preset: { complete: false },

@@ -4,6 +4,7 @@ import argparse
 import json
 import re
 import sqlite3
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -30,6 +31,24 @@ def run_dir(key):
     if not UUID.fullmatch(key):
         raise ValueError("Expected an exact lowercase run UUID")
     return HISTORY / "runs" / key
+
+
+def run_key(value):
+    if UUID.fullmatch(value):
+        return value
+    path = local(Path(value))
+    key = path.parent.name
+    if path != run_dir(key) / "results.json":
+        raise ValueError("Use a runner UUID or its exact results.json")
+    return key
+
+
+def item_dir(path, folder):
+    # A numeric leaf alone would also match another run's logs.
+    parent = Path(path).parent
+    if not parent.name.isdigit() or parent.absolute().parent != folder:
+        return None
+    return local(parent)
 
 
 def neighbors(case, run):
@@ -65,8 +84,9 @@ def inputs(report, case):
     if report.get("version") == 2:
         entry = next((s for s in report["selections"] if s["id"] == case["name"]), {})
         path = entry.get("evidencePath")
-        if path and re.fullmatch(r"\d+", Path(path).parent.name):
-            binding = read(run_dir(report["run"]["id"]) / Path(path).parent.name / "execution.json").get("binding", {})
+        directory = item_dir(path, run_dir(report["run"]["id"])) if path else None
+        if directory and Path(path).name == "execution.json":
+            binding = read(directory / "execution.json").get("binding", {})
             source = {f["path"]: f["sha256"] for f in binding.get("files", [])} or None
     # Only the known Power Grid report schema binds these v1 UI inputs.
     if args and case["file"].endswith("/verify-power-grid-ui.mjs"):
@@ -86,6 +106,8 @@ def inputs(report, case):
 
 def compare(case, current, other_id):
     report = read(run_dir(other_id) / "results.json")
+    if report.get("run", {}).get("id") != other_id:
+        return None
     peer = next((c for c in report.get("cases", []) if c["id"] == case["id"] and c["status"] == "passed"), None)
     if not peer:
         return None
@@ -101,6 +123,44 @@ def compare(case, current, other_id):
     return result
 
 
+def log_lines(path):
+    # Retain early loader errors and late assertions, without reading a huge log
+    # into memory. Skip the partial line at the start of a separate tail.
+    limit = 65536
+    with path.open("rb") as log:
+        head = log.read(limit)
+        size = log.seek(0, 2)
+        if size <= 2 * limit:
+            log.seek(len(head))
+            return (head + log.read(limit)).decode("utf-8", "replace").splitlines()
+        log.seek(-limit, 2)
+        tail = log.read(limit).partition(b"\n")[2]
+        data = head.rpartition(b"\n")[0] + b"\n...\n" + tail
+        return data.decode("utf-8", "replace").splitlines()
+
+
+def tap_excerpt(lines, index):
+    block = []
+    for line in lines[index+1:index+50]:
+        if line.strip() == "..." or re.match(r"^(?:not )?ok \d+", line):
+            break
+        block.append(line.strip())
+    hints = [lines[index].strip()]
+    for i, line in enumerate(block):
+        if line.startswith("error:"):
+            if line.endswith(("|", "|-")):
+                hints.extend(block[i+1:i+3])
+            else:
+                hints.append(line)
+            break
+    frame = next((s for s in block if not s.startswith("location:") and
+                  re.search(r"\.[cm]?[jt]sx?:\d+:\d+", s)), None)
+    fallback = next((s for s in block if s.startswith("location:")), None)
+    if frame or fallback:
+        hints.append(frame or fallback)
+    return hints
+
+
 def excerpt(folder, report, case):
     details = case["details"]
     if details.get("errors"):
@@ -111,10 +171,10 @@ def excerpt(folder, report, case):
     if case["name"] in report.get("order", []):
         prefix = str(report["order"].index(case["name"])) + "-"
     elif isinstance(details.get("logs"), list) and details["logs"]:
-        index = Path(details["logs"][0]).parent.name
-        if not index.isdigit():
+        directory = item_dir(details["logs"][0], folder)
+        if not directory:
             return None, []
-        prefix = index + "/"
+        prefix = directory.name + "/"
     else:
         return None, []
     for stream in ("stderr", "stdout"):
@@ -122,9 +182,10 @@ def excerpt(folder, report, case):
         path = local(folder / name)
         if not path.is_file():
             continue
-        with path.open("rb") as log:
-            lines = log.read(65536).decode("utf-8", "replace").splitlines()
+        lines = log_lines(path)
         for i, line in enumerate(lines):
+            if re.match(r"^\s*not ok \d+(?:\s|$)", line):
+                return name, tap_excerpt(lines, i)
             if line.startswith("{"):
                 try:
                     failures = json.loads(line).get("failures")
@@ -144,6 +205,8 @@ def inspect(key):
     report = read(folder / "results.json")
     if report.get("run", {}).get("id") != key:
         raise ValueError("Missing or mismatched results.json")
+    if not report["run"].get("finished"):
+        raise ValueError("Run is not finished")
     result = {"run": report["run"], "unexecuted": report.get("unexecuted"),
               "report": str(folder.relative_to(ROOT) / "results.json"), "failures": []}
     for case in report["cases"]:
@@ -167,8 +230,46 @@ def inspect(key):
     return result
 
 
+def brief(records, budget):
+    lines = ["Read-only. Review after correcting the cause. No tests rerun."]
+    for record in records:
+        run = record["run"]
+        pending = record.get("unexecuted")
+        count = len(pending) if isinstance(pending, list) else "unknown"
+        lines.append(f"{run['id']} {run['state']} failures={run['failures']}/{run['failure_limit']} unexecuted={count}")
+        for failure in record["failures"]:
+            lines.append(f"REVIEW {failure['reviewAfterCorrection']} ({failure['log'] or 'no log excerpt'})")
+            lines.extend(line.strip() for line in failure["excerpt"])
+            for neighbor, diff in failure["differences"].items():
+                if diff:
+                    files = diff["source"]
+                    source = ", ".join(files[:3]) if isinstance(files, list) else "unknown"
+                    if isinstance(files, list) and len(files) > 3:
+                        source += f" (+{len(files)-3})"
+                    lines.append(f"{neighbor} {failure[neighbor]} source delta: {source or 'none'}; "
+                                 f"parameters={diff['parameters']} fixture={diff['fixture']} environment={diff['environment']}")
+        lines.append(record["report"])
+    text = "\n".join(lines) + "\n"
+    data = text.encode("utf-8")
+    if len(data) <= budget:
+        return text
+    note = "\nTRUNCATED: omit --brief for full JSON and report paths.\n"
+    return data[:budget-len(note)].decode("utf-8", "ignore") + note
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("runs", nargs="+")
+    parser.add_argument("runs", nargs="+", help="Run UUID or its exact local results.json")
+    parser.add_argument("--brief", action="store_true", help="Bounded summary instead of JSON")
+    parser.add_argument("--max-bytes", type=int, help="UTF-8 budget for --brief (default 4096)")
     options = parser.parse_args()
-    print(json.dumps([inspect(key) for key in options.runs], ensure_ascii=False, indent=2))
+    if options.max_bytes is not None and (not options.brief or not 512 <= options.max_bytes <= 1048576):
+        parser.error("--max-bytes requires --brief and a budget of 512..1048576")
+    try:
+        records = [inspect(run_key(key)) for key in options.runs]
+        if options.brief:
+            sys.stdout.buffer.write(brief(records, options.max_bytes or 4096).encode("utf-8"))
+        else:
+            print(json.dumps(records, ensure_ascii=False, indent=2))
+    except (ValueError, OSError, KeyError, TypeError, sqlite3.Error) as error:
+        parser.error(str(error))

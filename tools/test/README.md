@@ -343,6 +343,12 @@ node tools/test/runner/test-scoped.mjs --scope=box apps/server/src/avatar.test.t
 node tools/test/runner/test-scoped.mjs --scope=game:modern-art games/modern-art/ui/sorting.test.ts
 ```
 
+## 只读失败诊断
+
+`python -B -X utf8 tools/test/runner/inspect-failure.py --brief <运行编号或原 results.json>` 只读已完成的本地轮次，可一次给多个。默认简报上限 4096 字节，用 `--max-bytes=8192` 调整。去掉这两个选项查看完整 JSON、未执行项和相邻通过轮对照。只认项目历史目录下的原报告和同轮日志。
+
+先看首个有效错误、用例、源码位置和原始日志。长日志只取首尾各 64 KiB，单个脚本的子用例只作为诊断线索。历史库活跃或没有输入绑定时保留未知。对比差异不能单独证明原因。确认修正和影响范围后，再按[失败阈值](../../docs/reference/validation.md#失败阈值)定向复验。
+
 ## 开发环境操作：历史通过率与失败阈值
 
 范围入口见上一节。version 1 批次保持兼容，不提供自动证据复用；下方包哈希和证据名须换为实际输入。
