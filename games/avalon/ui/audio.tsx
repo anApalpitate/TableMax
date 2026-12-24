@@ -135,7 +135,11 @@ export function AvalonSoundControl({
           return;
         audio.pause();
         audio.src = source;
-        setPlaybackVolume(audio, 0.56);
+        // A single neutral seal for both choices, below the reveal level.
+        setPlaybackVolume(
+          audio,
+          cue === 'ballot' || cue === 'pledge' ? 0.34 : 0.56,
+        );
         audio.muted = false;
         void audio.play().then(
           () => {

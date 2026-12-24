@@ -37,6 +37,7 @@ import { avalonRulebookFor } from '../ui/RulesGuide';
 import '../ui/style.css';
 import '../ui/layout.css';
 import '../ui/council.css';
+import '../ui/heraldry.css';
 
 function SavedAction({
   game,
@@ -461,8 +462,13 @@ function AvalonScreen({ session }: { session: GameHost }) {
                   <span
                     className={`av-vote-inline av-vote-inline--${vote}`}
                     key={id}
+                    title={`${names[id]} · ${vote === 'approve' ? '赞成' : '反对'}`}
                   >
-                    {vote === 'approve' ? '✓' : '×'} {names[id]}
+                    {vote === 'approve' ? '✓' : '×'}{' '}
+                    <span className="av-voter-name">{names[id]}</span>
+                    <span className="av-voter-number" aria-hidden="true">
+                      {game.seatOrder.indexOf(id) + 1} 席
+                    </span>
                   </span>
                 ))}
               </div>

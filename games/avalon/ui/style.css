@@ -2472,7 +2472,7 @@
 }
 
 /* Keep the host's council and supporting information in one desktop view. */
-@media (min-width: 1000px) {
+@media (min-width: 800px) {
   .av-screen--host {
     min-height: 100svh;
     height: 100svh;
@@ -2619,7 +2619,7 @@
   }
 }
 
-@media (min-width: 1000px) and (max-height: 900px) {
+@media (min-width: 800px) and (max-height: 900px) {
   .av-screen--host .av-discussion-summary {
     line-height: 1.25;
   }
@@ -2685,7 +2685,7 @@
   }
 }
 
-@media (min-width: 1000px) and (max-width: 1199px) and (max-height: 900px) {
+@media (min-width: 800px) and (max-width: 1199px) and (max-height: 900px) {
   .av-screen--host .av-council--expanded .av-seat {
     grid-template-columns: 44px minmax(0, 1fr);
     min-height: 100px;

@@ -15,6 +15,7 @@ const ringCells = [
 import type { AvalonView, ProposalResult } from '../types';
 import { Crown, Relic, BallotMark } from './Relic';
 import { RoleCard } from './RoleCard';
+import { Armorial, Pennant, PublicTally } from './Heraldry';
 
 type Seats = NonNullable<GameHost['view']>['seats'];
 const coordinates = [
@@ -50,10 +51,7 @@ export function QuestTrack({
             aria-current={current ? 'step' : undefined}
             aria-label={`第${index + 1}次任务，${size}人${result ? (result.succeeded ? '，成功' : `，失败，${result.failCount}张失败牌`) : current ? '，当前任务' : '，待进行'}`}
           >
-            <span className="av-quest-number">{index + 1}</span>
-            <Relic
-              kind={result ? (result.succeeded ? 'grail' : 'raven') : 'seal'}
-            />
+            <Pennant number={index + 1} />
             <strong>
               {result ? (result.succeeded ? '成功' : '失败') : `${size} 人`}
             </strong>
@@ -219,15 +217,9 @@ export function Council({
         <TableInlay />
       </div>
       <div className="av-council-center">
-        <Relic
-          kind={
-            game.phase === 'assassinate'
-              ? 'sword'
-              : game.phase === 'quest'
-                ? 'grail'
-                : 'seal'
-          }
-        />
+        <span className="av-table-sigil" aria-hidden="true">
+          <Crown />
+        </span>
         <strong>
           {game.phase === 'reveal'
             ? '宣誓入席'
@@ -239,13 +231,14 @@ export function Council({
           {game.phase === 'quest'
             ? '任务牌秘密提交'
             : game.phase === 'vote'
-              ? '赞成须超过半数'
+              ? `至少 ${Math.floor(game.seatOrder.length / 2) + 1} 票赞成`
               : game.phase === 'assassinate'
                 ? '邪恶势力公开商议'
                 : game.phase === 'reveal'
                   ? '各自查看身份'
                   : `队伍需要 ${game.questSizes[game.questNumber - 1]} 人`}
         </span>
+        <PublicTally game={game} />
       </div>
       <div className="av-council-seats">
         {game.seatOrder.map((id, index) => {
@@ -316,11 +309,12 @@ export function Council({
               data-speaking={game.discussion?.current === id}
               onClick={() => toggle(id)}
             >
-              <span className="av-seat-index" aria-hidden="true">
-                {mine ? '我' : index + 1}
-              </span>
               <span className="av-seat-portrait">
+                <Armorial />
                 <SeatPortrait id={seat?.avatarId ?? 'avatar-1'} index={index} />
+                <span className="av-seat-index" aria-hidden="true">
+                  {mine ? '我' : index + 1}
+                </span>
                 {leader && (
                   <span className="av-leader-crown">
                     <Crown />

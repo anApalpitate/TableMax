@@ -13,6 +13,23 @@ export type AvalonCue =
   | 'good-win'
   | 'evil-win';
 export type Feedback = NonNullable<GameHost['feedback']>;
+export function councilResult(cue: AvalonCue | null, game: AvalonView | null) {
+  if (cue === 'approved' || cue === 'rejected') {
+    const ballots = game?.history.at(-1)?.votes;
+    if (!ballots || Object.keys(ballots).length !== game?.seatOrder.length)
+      return '';
+    const approvals = Object.values(ballots).filter(
+      (v) => v === 'approve',
+    ).length;
+    return `赞成 ${approvals}\u3000反对 ${game.seatOrder.length - approvals}`;
+  }
+  if (cue === 'quest-success' || cue === 'quest-fail') {
+    const quest = game?.quests.at(-1);
+    if (quest)
+      return `第 ${quest.questNumber} 次远征\u3000失败牌 ${quest.failCount} / ${quest.team.length}`;
+  }
+  return '';
+}
 
 export function avalonFeedbackKey(feedback: Feedback | null) {
   return feedback

@@ -54,6 +54,12 @@ await mkdir(output, { recursive: false });
 const inputPaths = [
   'games/avalon/ui/style.css',
   'games/avalon/ui/layout.css',
+  'games/avalon/ui/council.css',
+  'games/avalon/ui/heraldry.css',
+  'games/avalon/ui/Heraldry.tsx',
+  'games/avalon/ui/presentation.ts',
+  'games/avalon/ui/Effects.tsx',
+  'games/avalon/ui/audio.tsx',
   'games/avalon/web/index.tsx',
   'games/avalon/ui/Board.tsx',
   'games/avalon/ui/RoleCard.tsx',
@@ -244,6 +250,19 @@ try {
                 )
                 .map(() => i),
             );
+            // Verify the inner heading and winner badges too. The parent grid
+            // may fit while their contents spill into the campaign or footer.
+            const final = document.querySelector('.av-final');
+            if (final && role === 'host') {
+              const box = final.getBoundingClientRect();
+              for (const part of final.querySelectorAll(
+                '.av-final-heading,.av-assassination-result,.av-revealed-roles>article',
+              )) {
+                const rect = part.getBoundingClientRect();
+                if (rect.y < box.y - 1 || rect.bottom > box.bottom + 1)
+                  panelOverlaps.push('final:' + part.tagName);
+              }
+            }
             return {
               primaryOutside:
                 role === 'player' && innerWidth >= 960

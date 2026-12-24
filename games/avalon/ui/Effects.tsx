@@ -3,6 +3,7 @@ import type { AvalonView } from '../types';
 import {
   AvalonSavedFeedback,
   avalonCue,
+  councilResult,
   avalonFeedbackKey,
   type AvalonCue,
   type Feedback,
@@ -37,12 +38,15 @@ export function AvalonEffects({
   disabled: boolean;
 }) {
   const seen = useRef(new AvalonSavedFeedback(feedback));
-  const [effect, setEffect] = useState<{ key: string; cue: AvalonCue } | null>(
-    null,
-  );
+  const [effect, setEffect] = useState<{
+    key: string;
+    cue: AvalonCue;
+    result: string;
+  } | null>(null);
   // A repeated projection object must not cancel the saved event's pending frame.
   const key = avalonFeedbackKey(feedback);
   const cue = avalonCue(feedback, game);
+  const result = councilResult(cue, game);
   useEffect(() => {
     const fresh = seen.current.acceptKey(key);
     if (disabled || !key || document.hidden) {
@@ -51,9 +55,9 @@ export function AvalonEffects({
     }
     if (!fresh) return;
     if (!cue || !themes[cue]) return;
-    const frame = requestAnimationFrame(() => setEffect({ key, cue }));
+    const frame = requestAnimationFrame(() => setEffect({ key, cue, result }));
     return () => cancelAnimationFrame(frame);
-  }, [key, cue, disabled]);
+  }, [key, cue, disabled, result]);
   useEffect(() => {
     if (!effect) return;
     const timer = window.setTimeout(
@@ -103,7 +107,7 @@ export function AvalonEffects({
             ? game?.winner === 'evil'
               ? '梅林被识破 · 邪恶阵营获胜'
               : '梅林幸存 · 忠诚阵营获胜'
-            : theme.line}
+            : effect.result || theme.line}
         </span>
         <strong>
           {effect.cue === 'assassination' ? (

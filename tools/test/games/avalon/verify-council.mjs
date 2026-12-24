@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { join } from 'node:path';
+import { beginFrameSample } from '../../support/frame-sample.mjs';
 import { AVATAR_PRESETS } from '../../../../packages/protocol/src/avatars.ts';
 import * as game from '../../../../games/avalon/index.ts';
 import { withTable, verifyTable } from '../../support/source-table.mjs';
@@ -138,6 +141,10 @@ await verifyTable('avalon', async (env) => {
       for (const t of tokens.filter((t) => t !== leader))
         await act(t, { type: 'acknowledge' });
       await safe();
+      await admin.page.emulateMedia({ reducedMotion: 'no-preference' });
+      const samples = await Promise.all(
+        [admin, desk, phone].map(beginFrameSample),
+      );
       checks.push(
         'private identity needs explicit reveal, removed on blur; no identity in host or other player',
       );
@@ -178,6 +185,32 @@ await verifyTable('avalon', async (env) => {
         members.length,
       );
       assert.equal(host().revision, previous);
+      const db = new DatabaseSync(join(env.work, 'council', 'room.sqlite'));
+      try {
+        db.exec(
+          "CREATE TRIGGER deny_proposal BEFORE UPDATE OF data ON saves BEGIN SELECT RAISE(ABORT,'fixture save rejection'); END",
+        );
+        await confirm.tap();
+        await phone.frame.getByText(/操作未确认保存/).waitFor();
+        assert.equal(host().revision, previous);
+        assert.equal(committed().phase, 'team');
+        assert.equal(
+          await admin.frame.locator('[data-avalon-effect=team]').count(),
+          0,
+        );
+        assert.equal(
+          await admin.frame.locator('.av-seat--selected').count(),
+          0,
+        );
+        await snap(phone, 'rejected');
+        db.exec('DROP TRIGGER deny_proposal');
+      } finally {
+        db.close();
+      }
+      assert.equal(
+        await phone.frame.locator('.av-seat[aria-pressed=true]').count(),
+        members.length,
+      );
       await press(phone, confirm);
       await safe();
       assert.deepEqual(table().team, members);
@@ -210,6 +243,18 @@ await verifyTable('avalon', async (env) => {
       await safe();
       assert.equal(table().submittedSeats.length, 1);
       assert.equal(table().history.length, 0);
+      assert.equal(
+        await admin.frame.locator('.av-seal-row [data-filled=true]').count(),
+        1,
+      );
+      assert.equal(
+        await admin.frame
+          .locator(
+            '[data-avalon-effect=approved],[data-avalon-effect=rejected]',
+          )
+          .count(),
+        0,
+      );
       for (const c of [admin, desk])
         assert.equal(
           await c.frame.locator('.av-ballot-badge,.av-vote-inline').count(),
@@ -226,6 +271,15 @@ await verifyTable('avalon', async (env) => {
       assert.equal(table().history.length, 1);
       assert.equal(Object.keys(table().history[0].votes).length, 10);
       assert.equal(table().history[0].votes[view(first).self.seatId], 'reject');
+      const announced = admin.frame.locator('[data-avalon-effect=approved]');
+      await announced.waitFor();
+      assert.match(await announced.textContent(), /赞成\s*9\s*反对\s*1/);
+      assert.equal(await announced.getAttribute('data-reduced'), 'false');
+      const still = phone.frame.locator('[data-avalon-effect=approved]');
+      assert.equal(await still.getAttribute('data-reduced'), 'true');
+      checks.push(
+        'Delayed until all ballots: same 9:1 public verdict with motion and reduced motion',
+      );
       checks.push(
         'one sealed vote private until complete; all ten public ballots after last vote',
       );
@@ -242,6 +296,13 @@ await verifyTable('avalon', async (env) => {
       await safe();
       assert.equal(table().quests[0].failCount, 0);
       assert.equal(committed().phase, 'team');
+      env.report.frames = await Promise.all(samples.map((stop) => stop()));
+      const resolved = admin.frame.locator(
+        '[data-avalon-effect=quest-success]',
+      );
+      await resolved.waitFor();
+      assert.match(await resolved.textContent(), /失败牌\s*0\s*\/\s*3/);
+      await snap(admin, 'verdict');
       const review = phone.frame.locator('.av-quest-review');
       await review.tap();
       await phone.frame.locator('.av-review').waitFor();
@@ -277,6 +338,10 @@ await verifyTable('avalon', async (env) => {
       assert.equal(await phone.frame.locator('.av-review').count(), 0);
       await phone.page.reload();
       await phone.frame.locator('.av-council').waitFor();
+      assert.equal(
+        await phone.frame.locator('[data-avalon-effect]').count(),
+        0,
+      );
       await safe();
       assert.equal(await phone.frame.locator('.av-review').count(), 0);
       assert.equal(table().quests.length, 0);

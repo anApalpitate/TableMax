@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { initialize } from '../rules/engine';
 import { project } from '../rules/project';
+import type { ProposalResult } from '../types';
 import {
   AvalonSavedFeedback,
   avalonCue,
+  councilResult,
   avalonFeedbackKey,
   type Feedback,
 } from './presentation';
@@ -22,6 +24,35 @@ const game = () =>
     }),
     { role: 'public' },
   );
+
+it('never describes a partial ballot and only sums anonymous mission cards', () => {
+  const g = game();
+  const p: ProposalResult = {
+    leader: 'a',
+    questNumber: 1,
+    proposalNumber: 1,
+    team: ['a', 'b'],
+    approved: true,
+    votes: { a: 'approve' },
+  };
+  const voted = { ...g, history: [p] };
+  expect(councilResult('approved', voted)).toBe('');
+  p.votes = {
+    a: 'approve',
+    b: 'approve',
+    c: 'reject',
+    d: 'reject',
+    e: 'approve',
+  };
+  expect(councilResult('ballot', voted)).toBe('');
+  expect(councilResult('approved', voted)).toBe('赞成 3　反对 2');
+  expect(
+    councilResult('quest-fail', {
+      ...voted,
+      quests: [{ ...p, failCount: 1, succeeded: false }],
+    }),
+  ).toBe('第 1 次远征　失败牌 1 / 2');
+});
 
 describe('Avalon saved public presentation', () => {
   it('does not replay initial snapshots, repeated feedback, or consumed muted events', () => {
