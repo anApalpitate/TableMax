@@ -61,7 +61,7 @@ export function PowerGridSoundControl({
   const generation = useRef(0);
   const claimSequence = useRef(0);
   const unlocking = useRef(false);
-  const queued = useRef<Cue | null>(null);
+  const queued = useRef<{ cue: Cue; level: number } | null>(null);
   useEffect(() => {
     const audio = new Audio();
     const untrackVolume = trackPlaybackVolume(audio);
@@ -108,11 +108,12 @@ export function PowerGridSoundControl({
     if (!key || !feedback || !game) return;
     const item = classifySaved(feedback, game, previousView.current);
     previousView.current = game;
-    if (disabled || !enabled || !canPlay) return;
+    if (disabled || !enabled || !canPlay || document.hidden) return;
     const now = performance.now();
     if (!item || !soundAllowed(lastSound.current, item, now) || !item.cue)
       return;
     const cue = item.cue;
+    const level = item.major ? 0.42 : 0.26;
     lastSound.current = {
       time: now,
       until: now + (item.major ? 900 : 350),
@@ -129,6 +130,7 @@ export function PowerGridSoundControl({
       .then((accepted) => {
         if (
           !accepted ||
+          document.hidden ||
           current !== generation.current ||
           sequence !== claimSequence.current ||
           audio !== playback.current ||
@@ -136,13 +138,13 @@ export function PowerGridSoundControl({
         )
           return;
         if (unlocking.current) {
-          queued.current = cue;
+          queued.current = { cue, level };
           return;
         }
         audio.pause();
         audio.src = sources[cue];
         audio.currentTime = 0;
-        setPlaybackVolume(audio, item.major ? 0.42 : 0.26);
+        setPlaybackVolume(audio, level);
         void audio.play().then(
           () => {
             if (current === generation.current) setBlocked(false);
@@ -174,9 +176,9 @@ export function PowerGridSoundControl({
         unlocking.current = false;
         const cue = queued.current;
         queued.current = null;
-        if (cue) {
-          audio.src = sources[cue];
-          setPlaybackVolume(audio, 0.42);
+        if (cue && !document.hidden) {
+          audio.src = sources[cue.cue];
+          setPlaybackVolume(audio, cue.level);
           void audio.play().then(
             () => {
               if (current === generation.current) setBlocked(false);

@@ -11,6 +11,7 @@ import { BoardIcon } from '../BoardIcon';
 import { ResourcePurchase } from './ResourcePurchase';
 import { ResourceMarket } from '../ResourceMarket';
 import { SpendPreview } from './SpendPreview';
+import { ConnectionBill } from './ConnectionBill';
 
 type Props = {
   view: PowerGridView;
@@ -508,6 +509,15 @@ function BuildControls({
     errorId && request?.city === city && request?.error !== errorId,
   );
   const legal = new Set(builds.map((b) => b.cityId));
+  const grouped = [
+    { label: '可建', legal: true },
+    { label: '仅查看 · 余额不足', legal: false },
+  ].map((group) => ({
+    ...group,
+    options: view.buildOptions.filter(
+      (entry) => legal.has(entry.cityId) === group.legal,
+    ),
+  }));
   return (
     <ActionDock target={dock ?? null}>
       <section
@@ -531,12 +541,19 @@ function BuildControls({
           {city && !option && (
             <option value={city}>{getCity(city).name}（仅查看）</option>
           )}
-          {view.buildOptions.map((entry) => (
-            <option key={entry.cityId} value={entry.cityId}>
-              {getCity(entry.cityId).name} {entry.cost} E
-              {legal.has(entry.cityId) ? '' : '（余额不足）'}
-            </option>
-          ))}
+          {grouped.map(
+            (group) =>
+              group.options.length > 0 && (
+                <optgroup key={group.label} label={group.label}>
+                  {group.options.map((entry) => (
+                    <option key={entry.cityId} value={entry.cityId}>
+                      {getCity(entry.cityId).name} {entry.cost} E
+                      {legal.has(entry.cityId) ? '' : '（余额不足）'}
+                    </option>
+                  ))}
+                </optgroup>
+              ),
+          )}
         </select>
         {!city && builds.length > 0 && builds.length <= 6 && (
           <div className="pg-build-targets" aria-label="当前可建城市">
@@ -559,21 +576,20 @@ function BuildControls({
           <div className="pg-build-preview" data-retry={retry || undefined}>
             <div className="pg-build-selection">
               <div className="pg-build-link">
-                {option && (
-                  <span>
-                    {option.path.length > 1 ? '计费线路' : '首座城市'}
-                  </span>
-                )}
-                <strong>
-                  {option && option.path.length > 1
-                    ? option.path.map((id) => getCity(id).name).join(' → ')
-                    : getCity(city).name}
-                </strong>
+                <ConnectionBill
+                  key={city}
+                  option={option}
+                  city={city}
+                  locked={locked}
+                />
               </div>
               <button
                 type="button"
                 disabled={locked}
-                onClick={() => selectCity('')}
+                onClick={() => {
+                  setRequest(null);
+                  selectCity('');
+                }}
               >
                 取消选城
               </button>

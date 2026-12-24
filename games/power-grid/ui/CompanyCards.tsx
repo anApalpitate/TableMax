@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { RESOURCES, RESOURCE_LABELS, getPlant } from '../data/catalog';
 import type { PowerGridView } from '../types';
+import { income } from '../data/economy';
 import { PlantCard, ResourceIcon } from './components';
 import { PLAYER_COLORS } from './labels';
 import './company-cards.css';
@@ -162,7 +163,12 @@ export function CompanyCards({
                   {player.cities.length}
                 </span>
                 {supplied != null ? (
-                  <b className="pg-supply-receipt">供电 {supplied} 城</b>
+                  <span className="pg-supply-summary">
+                    <b className="pg-supply-receipt">供电 {supplied} 城</b>
+                    <span aria-label={`本次收入 ${income(supplied)} 电币`}>
+                      +{income(supplied)} E
+                    </span>
+                  </span>
                 ) : active && view.actor === seatId ? (
                   <b>行动中</b>
                 ) : (

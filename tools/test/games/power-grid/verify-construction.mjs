@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
+import { beginPlaybackSample } from '../../support/playback-sample.mjs';
+import { beginFrameSample } from '../../support/frame-sample.mjs';
 import { rules, bot } from '../../../../games/power-grid/index.ts';
 import { denseBuilding } from '../../../../games/power-grid/bot/test-fixtures.ts';
 import {
@@ -170,11 +172,101 @@ await verifyTable('power-grid', async (env) => {
       const attempts = () => submissions() - initialCommands;
       const first = await shot(phone, 'ready');
       assert.equal(first.options, 2);
+      const sound = await beginPlaybackSample(admin);
+      const stops = await Promise.all(clients.map(beginFrameSample));
+      const cities = phone.frame.locator('.pg-build-controls select');
+      const available = await cities
+        .locator('optgroup[label="可建"] option')
+        .evaluateAll((options) => options.map((o) => o.value));
+      assert.deepEqual(
+        available,
+        current()
+          .buildOptions.filter((o) => o.cost <= current().self.cash)
+          .map((o) => o.cityId),
+      );
+      assert.equal(available.length, 2);
+      const checkBill = async (c, city, label) => {
+        const quote = current().buildOptions.find((o) => o.cityId === city);
+        const inspect = c.frame.locator('.pg-route-open');
+        const rect = await inspect.boundingBox();
+        assert(rect.width >= 44 && rect.height >= 44);
+        if (c === phone) await inspect.tap();
+        else await inspect.click();
+        const dialog = c.frame.locator('.pg-connection-bill');
+        await dialog.waitFor();
+        const legs = await dialog
+          .locator('[data-segment-cost]')
+          .evaluateAll((nodes) =>
+            nodes.map((n) => Number(n.dataset.segmentCost)),
+          );
+        assert.equal(legs.length, quote.path.length - 1);
+        assert.equal(
+          legs.reduce((sum, price) => sum + price, 0),
+          quote.connectionCost,
+        );
+        assert.deepEqual(
+          await dialog.locator('dd').allTextContents(),
+          [quote.connectionCost, quote.buildingCost, quote.cost].map(
+            (cost) => cost + ' 电币',
+          ),
+        );
+        await shot(c, label);
+        await c.page.keyboard.press('Escape');
+        await dialog.waitFor({ state: 'detached' });
+        assert.equal(
+          await c.frame.locator('.pg-build-controls select').inputValue(),
+          city,
+        );
+        assert(
+          await inspect.evaluate((node) => node === document.activeElement),
+        );
+        return legs;
+      };
+      await cities.selectOption('flensburg');
+      const distance = phone.frame
+        .locator('.pg-route-open bdi')
+        .filter({ hasText: '7 段' });
+      assert.equal(await distance.count(), 1);
+      const textBoxes = await distance.evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return Array.from(range.getClientRects(), (r) => ({
+          top: r.top,
+          bottom: r.bottom,
+          left: r.left,
+          right: r.right,
+        }));
+      });
+      // Chromium may use separate fallback fonts and line boxes for the
+      // number and Chinese unit. Check that all the ink shares one line.
+      assert(
+        textBoxes.length > 0 &&
+          Math.max(...textBoxes.map((r) => r.top)) <
+            Math.min(...textBoxes.map((r) => r.bottom)),
+      );
+      const badge = await distance.boundingBox();
+      assert(badge.height < 30 && badge.width >= 24);
+      checks.segmentLabel = { textBoxes, badge };
+      await shot(phone, 'over-budget');
+      const tooFar = await checkBill(phone, 'flensburg', 'route');
+      assert.equal(tooFar.length, 7);
+      assert(
+        await phone.frame.locator('.pg-build-preview .pg-primary').isDisabled(),
+      );
+      await cities.selectOption('frankfurt-main');
+      const free = await checkBill(phone, 'frankfurt-main', 'free');
+      assert.deepEqual(free, [0]);
+      await phone.frame.getByRole('button', { name: '取消选城' }).tap();
+      assert.equal(attempts(), 0);
+      assert.equal(host().revision, start);
+      assert.deepEqual(await sound(), []);
+      checks.breakdown = { available, tooFar, free };
       await phone.page.touchscreen.tap(...(await targetPoint(phone, 'koln')));
       const price = phone.frame.locator('.pg-build-price');
       await price.waitFor();
       assert.equal(await price.textContent(), '总价 19 电币');
       assert.equal((await shot(phone, 'select')).charges, 1);
+      assert.deepEqual(await checkBill(phone, 'koln', 'bill'), [4]);
       checks.rotation = await checkPhoneRotation(
         { matrix },
         scene,
@@ -201,6 +293,7 @@ await verifyTable('power-grid', async (env) => {
         assert.equal(current().self.cash, 19);
         assert.equal((await shot(phone, 'rejected')).charges, 1);
         for (const c of clients) assert.deepEqual(await observed(c), []);
+        assert.deepEqual(await sound(), []);
         checks.rejected = {
           revision: start,
           attempts: attempts(),
@@ -234,6 +327,12 @@ await verifyTable('power-grid', async (env) => {
       assert.equal(await phone.frame.locator('.pg-build-preview').count(), 0);
       await shot(phone, 'saved');
       await shot(admin, 'saved');
+      env.report.frames = await Promise.all(stops.map((stop) => stop()));
+      const saved = await sound();
+      env.report.playback = saved;
+      assert.equal(saved.length, 1);
+      assert.equal(saved[0].result, 'started');
+      assert.equal(saved[0].revision, start + 1);
       for (const c of clients) assert.deepEqual(await observed(c), ['build']);
       checks.retried = {
         revision: host().revision,
@@ -257,6 +356,14 @@ await verifyTable('power-grid', async (env) => {
       assert.equal(current().self.cash, 19);
       assert.deepEqual(await observed(phone), []);
       checks.rollback = { cash: 19, restored: true, replayed: 0 };
+      assert.deepEqual(await sound(), saved);
+      await admin.frame.locator('[data-power-grid-sound]').click();
+      assert.equal(
+        await admin.frame
+          .locator('[data-power-grid-sound]')
+          .getAttribute('aria-pressed'),
+        'false',
+      );
       const desk = await open('desktop', owner);
       clients.push(desk);
       await watch(desk);
@@ -265,6 +372,7 @@ await verifyTable('power-grid', async (env) => {
       await desk.page.mouse.click(...(await targetPoint(desk, 'koln')));
       await desk.frame.locator('.pg-build-preview').waitFor();
       await shot(desk, 'select');
+      assert.deepEqual(await checkBill(desk, 'koln', 'bill'), [4]);
       const revision = host().revision;
       await desk.frame.locator('.pg-build-preview .pg-primary').click();
       await desk.frame
@@ -297,6 +405,11 @@ await verifyTable('power-grid', async (env) => {
         1,
       );
       await shot(admin, 'supply');
+      assert.equal(
+        await admin.frame.locator('.pg-supply-summary > span').innerText(),
+        '+22 E',
+      );
+      assert.deepEqual(await sound(), saved);
       const themes = await observed(admin);
       assert(themes.includes('run') && themes.includes('supply'));
       checks.generation = { plant: run.plantId, supplied: 1, themes };

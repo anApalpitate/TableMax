@@ -34,6 +34,28 @@
 .pg-screen .pg-company-overview-card strong {
   min-width: 0;
   overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.pg-screen
+  .pg-company-overview-card
+  .pg-company-overview-network:has(.pg-supply-summary) {
+  gap: 3px;
+}
+.pg-screen .pg-supply-summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 3px 5px;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.pg-screen .pg-supply-summary > span {
+  color: #125943;
+  font-weight: 800;
+  font-size: 16px;
+  line-height: 22px;
+  white-space: nowrap;
 }
 .pg-screen .pg-company-overview-card > button > img {
   width: 24px;
