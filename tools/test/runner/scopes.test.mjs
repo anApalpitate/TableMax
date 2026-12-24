@@ -39,6 +39,7 @@ test('source auction, restart and package baselines only run in their declared s
       ['game:power-grid', 'shared'],
     ],
     ['tools/test/games/avalon/verify-council.mjs', ['game:avalon', 'shared']],
+    ['tools/test/games/ra/verify-epochs.mjs', ['game:ra', 'shared']],
     [
       'tools/test/games/modern-art/verify-receipts.mjs',
       ['game:modern-art', 'shared'],

@@ -1,6 +1,5 @@
-import { trackPlaybackVolume } from '@tablemax/web-host';
-import { useEffect, useRef } from 'react';
-import { claimAudioEvent } from '@tablemax/web-host';
+import { useRaPlayback } from './use-ra-playback';
+import { useRef } from 'react';
 import { tile, tileNames } from '../rules/data';
 import type { Scene } from '../rules/state';
 import { SunDisk, TableArt, TileFace } from './art';
@@ -42,28 +41,14 @@ export function RaEntrance({
   const sound = raSound(cue);
   const disaster = scene.kind === 'disaster' ? tile(scene.id).face : undefined;
 
-  useEffect(() => {
-    const element = audio.current;
-    if (!audioEnabled || !element || !sound) return;
-    const untrackVolume = trackPlaybackVolume(element);
-    let cancelled = false;
-    const timer = window.setTimeout(
-      () => {
-        void Promise.resolve(claimAudioEvent(`${soundKey}:${cue}`))
-          .then((claimed) => {
-            if (claimed && !cancelled) void element.play().catch(() => {});
-          })
-          .catch(() => {});
-      },
-      reducedMotion ? 0 : 383,
-    );
-    return () => {
-      untrackVolume();
-      cancelled = true;
-      window.clearTimeout(timer);
-      element.pause();
-    };
-  }, [cue, audioEnabled, reducedMotion, sound, soundKey]);
+  useRaPlayback(
+    audio,
+    soundKey + ':' + cue,
+    sound,
+    audioEnabled,
+    reducedMotion ? 0 : 383,
+    cue === 'final' ? 0.55 : cue === 'won' ? 0.5 : 0.44,
+  );
 
   return (
     <>
@@ -89,10 +74,18 @@ export function RaEntrance({
                   <SunDisk value={exchange.paid} />
                   付出
                 </span>
-                <b>→</b>
+                <svg
+                  viewBox="0 0 76 58"
+                  className="ra-exchange-arrows"
+                  aria-hidden="true"
+                >
+                  <path d="M5 22Q32-3 67 18M59 5l10 14-17 3" />
+                  <path d="M71 35Q36 60 9 39M24 36 7 38l9 15" />
+                </svg>
                 <span>
                   <SunDisk value={exchange.received} />
-                  换回
+                  <b className="ra-exchange-return">换回</b>
+                  <small>本时代停用</small>
                 </span>
               </div>
             ) : (

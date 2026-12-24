@@ -1,6 +1,5 @@
-import { trackPlaybackVolume } from '@tablemax/web-host';
-import { useEffect, useLayoutEffect, useRef } from 'react';
-import { claimAudioEvent } from '@tablemax/web-host';
+import { useRaPlayback } from './use-ra-playback';
+import { useLayoutEffect, useRef } from 'react';
 import { raSound } from './feedback';
 import {
   publicCategoryPoints,
@@ -125,25 +124,14 @@ export function RaScoreSound({
       : 'score-neutral';
   const source = raSound(cue);
   const eventKey = `${table.key}:score`;
-  useEffect(() => {
-    const element = audio.current;
-    if (!enabled || !element || !source) return;
-    const untrackVolume = trackPlaybackVolume(element);
-    let cancelled = false;
-    const timeout = window.setTimeout(() => {
-      void Promise.resolve(claimAudioEvent(eventKey))
-        .then((claimed) => {
-          if (claimed && !cancelled) void element.play().catch(() => {});
-        })
-        .catch(() => {});
-    }, scoreBeatMs);
-    return () => {
-      untrackVolume();
-      cancelled = true;
-      window.clearTimeout(timeout);
-      element.pause();
-    };
-  }, [enabled, eventKey, source]);
+  useRaPlayback(
+    audio,
+    eventKey,
+    source,
+    enabled,
+    scoreBeatMs,
+    category === 'total' ? 0.48 : 0.3,
+  );
   return (
     <audio
       className="ra-score-audio"

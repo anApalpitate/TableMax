@@ -341,6 +341,7 @@ const verificationScopes = {
   'tools/test/games/avalon/verify-avalon.mjs': ['game:avalon'],
   'tools/test/games/avalon/verify-host-layout.mjs': ['game:avalon'],
   'tools/test/games/avalon/verify-council.mjs': ['game:avalon', 'shared'],
+  'tools/test/games/ra/verify-epochs.mjs': ['game:ra', 'shared'],
   'tools/test/games/modern-art/verify-receipts.mjs': [
     'game:modern-art',
     'shared',

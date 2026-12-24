@@ -229,8 +229,49 @@
   font-size: clamp(18px, 3vh, 27px);
   font-weight: bold;
 }
-.ra-entrance-exchange b {
-  font-size: 1.4em;
+.ra-exchange-arrows {
+  width: clamp(42px, 6vw, 90px);
+  fill: none;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ra-exchange-arrows path:first-child {
+  stroke: var(--metal);
+}
+.ra-exchange-arrows path:last-child {
+  stroke: #8cd4c7;
+}
+.ra-entrance-exchange .ra-exchange-return {
+  color: #aff5de;
+  font-size: inherit;
+}
+.ra-entrance-exchange > span {
+  position: relative;
+}
+.ra-entrance-exchange > span small {
+  position: absolute;
+  top: 100%;
+  font: 700 clamp(16px, 1.2vw, 21px)/1.2 system-ui;
+  white-space: nowrap;
+  color: #ffebc2;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ra-scene:not([data-reduced]) .ra-exchange-arrows path {
+    stroke-dasharray: 120;
+    animation: ra-direction 430ms ease-out 240ms both;
+  }
+  .ra-scene:not([data-reduced]) .ra-exchange-arrows path:last-child {
+    animation-delay: 460ms;
+  }
+}
+@keyframes ra-direction {
+  from {
+    stroke-dashoffset: 120;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
 }
 .ra-entrance-exchange > span {
   display: grid;

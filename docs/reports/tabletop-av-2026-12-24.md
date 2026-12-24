@@ -63,3 +63,13 @@
 五人四轮共 272 步游戏动作，43 笔成交中有 7 笔联拍、16 笔自购。每轮逐席核对明细与服务端结算。公开竞价及暗标的收尾阶段，三端帧间隔 P95 均为 6.2 毫秒。 慢图、断写、跳价保留草稿、断线、迟到回执、换机和回退另测。沿用画册和拍卖入场声，成交与结算会清除排队的跟价声。
 
 [三端实局](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/ma-live-04/report.json) · [五人四轮](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/ma-round-01/report.json) · [切换布局](../../artifacts/maintenance/tabletop-av-20261224-0425/ma-boundaries-02/report.json) · [延迟加载](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/ma-sequence/report.json) · [断线与换机](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/ma-resume/report.json) · [生产单元](../../artifacts/maintenance/tabletop-av-20261224-0425/size-modern-art-final.json) · [单测](../../artifacts/maintenance/tabletop-av-20261224-0425/ma-01-tests.log) · [画廊](../../artifacts/maintenance/tabletop-av-20261224-0425/ma-kinds-01/report.json) · [多尺寸](../../artifacts/maintenance/tabletop-av-20261224-0425/ma-kinds-02/report.json) · [工作台](../../artifacts/maintenance/tabletop-av-20261224-0425/ma-workplace/report.json) · [边界首轮](../../artifacts/maintenance/tabletop-av-20261224-0425/ma-boundaries-01/report.json) · [复验依据](../../artifacts/maintenance/tabletop-av-20261224-0425/ma-recheck.txt) · [离线展示](../../artifacts/maintenance/tabletop-av-20261224-0425/modern-art-offline.json)
+
+## 太阳神
+
+**尼罗河畔，三次时代结算。** 拉轨和石板仍用原色。暖灰石座、青釉凹槽、铜边与日落水面拉开远近，远景不承担任何规则信息。换盘动效明确区分付出和换回，终局可点开每一席查看三个时代的计分。
+
+保持石板与圆盘素材原件不变。终局名次按服务端累计分及同分时最高盘排列，逐项对照七类分数、实际变动及累计下限。五人终局为 51、37、29、18、13。管理端普通动作、入场和计分共用静音与播放去重，玩家端沿用轻量无声反馈。实测静音开关、恢复开声、付出 3 换回 1 和刷新不重放。26 项单测和 17 项视口组合通过。生产单元增加 10,053 字节，逐文件 Deflate 9 增加 3,543 字节。
+
+五人三时代 322 步，36 次赢标、9 次满行开拍、6 次神明兑换、4 次灾难选择。终局前各席只见本人私有分数。三端帧间隔 P95 从 12.2、6.3、6.3 到 12.0、6.2、6.2 毫秒。 保留所有石板、圆盘面值与盘背。计分检查使用默认非公开模式。竞拍、回退、手机横屏遮罩与恢复另有覆盖。
+
+[五人整局](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/ra-epochs-02/report.json) · [竞拍与换盘](../../artifacts/maintenance/tabletop-av-20261224-0425/matrix/ra-sizes-01/report.json) · [生产单元](../../artifacts/maintenance/tabletop-av-20261224-0425/size-ra.json) · [改前整局](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/ra-epochs-before/report.json) · [模板与规则](../../artifacts/maintenance/tabletop-av-20261224-0425/ra-01-tests.log) · [样本范围](../../artifacts/maintenance/tabletop-av-20261224-0425/ra-recheck.txt) · [离线展示](../../artifacts/maintenance/tabletop-av-20261224-0425/ra-offline.json)

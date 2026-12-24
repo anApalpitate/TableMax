@@ -1,6 +1,6 @@
-import { trackPlaybackVolume } from '@tablemax/web-host';
+import { useRaPlayback } from './use-ra-playback';
 import { useEffect, useRef, type CSSProperties } from 'react';
-import { claimAudioEvent, type GameHost } from '@tablemax/web-host';
+import type { GameHost } from '@tablemax/web-host';
 import type { RaView } from '../rules';
 import { SunDisk } from './art';
 import { liveRaFeedback, raSound } from './feedback';
@@ -44,24 +44,14 @@ export function RaEffects({
   const sound = cue && raSound(cue === 'invoke' ? 'open' : cue);
   const audible = session.role === 'host' && audioEnabled;
 
-  useEffect(() => {
-    const element = audio.current;
-    if (!audible || !key || !sound || !element) return;
-    const untrackVolume = trackPlaybackVolume(element);
-    let cancelled = false;
-    void Promise.resolve(claimAudioEvent(key))
-      .then((claimed) => {
-        if (cancelled || !claimed) return;
-        element.src = sound;
-        void element.play().catch(() => {});
-      })
-      .catch(() => {});
-    return () => {
-      untrackVolume();
-      cancelled = true;
-      element.pause();
-    };
-  }, [audible, key, sound]);
+  useRaPlayback(
+    audio,
+    key,
+    sound || undefined,
+    audible,
+    0,
+    cue === 'bid' || cue === 'draw' ? 0.32 : 0.44,
+  );
 
   const stage = useRef<HTMLDivElement>(null);
   const winner = game?.lastAuction?.winner;

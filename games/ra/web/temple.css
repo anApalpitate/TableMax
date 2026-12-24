@@ -8,7 +8,7 @@
     1px 3px 0 var(--ra-shadow), 1px 7px 12px var(--ra-shadow);
   --ra-turquoise: #28635f;
   background:
-    radial-gradient(ellipse at 36% 0, #f2cf9626, transparent 72%),
+    radial-gradient(ellipse at 48% 0, #f3cd9242, transparent 77%),
     repeating-linear-gradient(
       118deg,
       transparent 2px 14px,
@@ -23,10 +23,36 @@
   inset: auto 0 0;
   z-index: -1;
   width: 100%;
-  height: min(18vw, 31dvh);
-  color: var(--ra-accent);
-  opacity: 0.34;
+  height: min(18.3vw, 32dvh);
+  opacity: 0.94;
   pointer-events: none;
+}
+.ra-table[data-role='host'],
+[data-player-display='wide'] .ra-table {
+  --ra-page: #32332f;
+  --ra-surface: #48443b;
+  --ra-board-rail: #254946;
+  --ra-accent: #f4ce81;
+  --ra-text: #fff8e6;
+  --ra-board-slot: #386664;
+  --ra-board-light: #8e7758;
+  --ra-board-stone: #615041;
+  --ra-board-slot-edge: #ceb88b;
+  --ra-board-edge: #cfa66c;
+}
+.ra-table .ra-header .ra-sound {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--ra-text);
+  background: var(--ra-surface);
+  padding: 0;
+  border: 1px solid var(--ra-edge);
+}
+.ra-table .ra-header .ra-sound svg {
+  width: 24px;
+  height: 24px;
 }
 .ra-table .ra-header :is(.ra-home, button):not(:disabled) {
   box-shadow:
@@ -41,10 +67,14 @@
   border-color: var(--ra-board-edge);
   border-radius: 10px;
   background:
-    radial-gradient(ellipse at 50% 100%, #dbaf6224, transparent 72%),
+    radial-gradient(ellipse at 50% 100%, #dbaf6230, transparent 72%),
+    repeating-linear-gradient(112deg, #fff5c906 0 1px, transparent 1px 8px),
     repeating-linear-gradient(0deg, transparent 0 3px, #fff3cf05 4px 5px),
     linear-gradient(145deg, var(--ra-board-light), var(--ra-board-stone) 70%);
-  box-shadow: var(--ra-rim);
+  box-shadow:
+    var(--ra-rim),
+    inset 0 0 0 2px #4a332230,
+    inset 0 3px #fff0c42e;
 }
 .ra-table .ra-board::before {
   inset: 4px;
@@ -71,7 +101,7 @@
 }
 .ra-table .ra-track-slots {
   border-radius: 4px;
-  background: linear-gradient(#090d102b, transparent 45%), var(--ra-board-rail);
+  background: linear-gradient(#090d1038, transparent 65%), var(--ra-board-rail);
   box-shadow:
     inset 0 3px 5px #241a1045,
     0 1px 1px #fbe4ac40;
@@ -109,6 +139,10 @@
 .ra-table .ra-lot > li[data-occupied='true'] {
   background: #164847;
   border-color: #e6c183;
+  box-shadow:
+    0 2px #512a12,
+    0 4px 5px #281b157d,
+    inset 0 0 0 1px #ffeda3;
 }
 .ra-table .ra-lot-inspect {
   position: absolute;
@@ -189,24 +223,28 @@
 .ra-table .ra-sun {
   border-radius: 50%;
   box-shadow:
-    0 2px 0 #102934,
-    0 4px 4px #14140e61;
+    0 1px 0 #dfac51,
+    0 3px 0 #76451e,
+    0 4px 0 #271907,
+    1px 6px 5px #14140e66;
 }
 .ra-table .ra-central-disk .ra-sun {
   box-shadow:
-    0 2px 0 #07252c,
-    0 0 0 2px #e5bd70,
-    0 5px 5px var(--ra-shadow);
+    0 0 0 2px #ffdc8c,
+    0 0 0 4px #825522,
+    0 1px 0 5px #e4bd7f,
+    1px 6px 7px 3px var(--ra-shadow);
 }
 .ra-table .ra-seat-summary {
   border-radius: 8px;
   background:
-    linear-gradient(135deg, #f8dda509, transparent), var(--ra-surface);
+    linear-gradient(0deg, #1a160e1a, transparent 45%),
+    linear-gradient(135deg, #f8dda519, transparent), var(--ra-surface);
   box-shadow: var(--ra-rim);
 }
 .ra-table .ra-seat-summary[data-active='true'] {
   border-color: var(--ra-accent);
-  background: linear-gradient(145deg, #37554b, #2d3e39);
+  background: linear-gradient(145deg, #30635b, #183e3b);
   box-shadow:
     inset 0 0 0 2px var(--ra-accent),
     var(--ra-rim);

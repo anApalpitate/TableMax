@@ -1,6 +1,10 @@
 /* eslint-disable react-refresh/only-export-components -- Lazy adapter exports a GameClient. */
 import { useId, useState } from 'react';
-import { RulebookIcon } from '@tablemax/web-host';
+import {
+  RulebookIcon,
+  SoundIcon,
+  useSoundPreference,
+} from '@tablemax/web-host';
 import {
   Settings,
   avatarFor,
@@ -19,7 +23,7 @@ import { tileNames } from '../rules/data';
 import { holdingsBreakdown, scoreDelta } from '../rules/scoring';
 import { SunDisk, TableArt, TileFace } from './art';
 import { RaPresentation, RaSetupSettings } from './presentation';
-import type { SettlementTable } from './settlement';
+import { scoreCategories, type SettlementTable } from './settlement';
 import { RaEffects } from './effects';
 import { liveRaFeedback } from './feedback';
 import {
@@ -36,6 +40,7 @@ import './ra.css';
 import './table-details.css';
 import './player-wide.css';
 import './temple.css';
+import './era.css';
 
 const causes = {
   drawRa: '抽到拉',
@@ -45,7 +50,14 @@ const causes = {
 const pushBoatPreference = 'tablemax:ra:auction-push-boat';
 
 function RaScreen({ session }: { session: GameHost }) {
-  const audioEnabled = useAudioOutput();
+  const canPlay = useAudioOutput();
+  const [soundEnabled, setSoundEnabled] = useSoundPreference();
+  const quiet =
+    !session.connected ||
+    session.view?.playMode !== 'play' ||
+    !!session.view?.paused ||
+    !!session.view.botError;
+  const audioEnabled = canPlay && soundEnabled && !quiet;
   const boatSettingId = useId();
   const [pushBoat, setPushBoat] = useState(() => {
     try {
@@ -61,7 +73,10 @@ function RaScreen({ session }: { session: GameHost }) {
     : '';
   const [topPanel, setTopPanel] = useState<'rules'>();
   const [detailPanel, setDetailPanel] = useState<'record' | 'opponents'>();
-  const [showScores, setShowScores] = useState<string>();
+  const [showScores, setShowScores] = useState<{
+    seat: string;
+    boundary: string;
+  }>();
   const [exchange, setExchange] = useState<{
     key: string;
     target?: Exchange;
@@ -133,7 +148,11 @@ function RaScreen({ session }: { session: GameHost }) {
         }
       : undefined;
   const ranks = game?.phase === 'ended' ? finalRanks(game) : [];
-  const scoreDetails = ranks.find((result) => result.seat === showScores);
+  const boundary = `${session.view?.instanceId}:${session.view?.branch}`;
+  const scoreDetails = ranks.find(
+    (result) =>
+      result.seat === showScores?.seat && boundary === showScores.boundary,
+  );
   const lastAuction = game?.lastAuction;
   const seatCards = (settlementTable?: SettlementTable) => (
     <section
@@ -156,7 +175,7 @@ function RaScreen({ session }: { session: GameHost }) {
               : undefined
           }
           result={ranks.find((result) => result.seat === player.seat)}
-          showScores={() => setShowScores(player.seat)}
+          showScores={() => setShowScores({ seat: player.seat, boundary })}
           settlementTable={settlementTable}
         />
       ))}
@@ -198,6 +217,24 @@ function RaScreen({ session }: { session: GameHost }) {
           </h1>
         </div>
         <div className="ra-toolbar-controls">
+          {session.role === 'host' && (
+            <button
+              type="button"
+              className="secondary ra-sound"
+              disabled={quiet}
+              aria-pressed={soundEnabled && !quiet}
+              aria-label={
+                quiet
+                  ? '当前暂停提示音'
+                  : soundEnabled
+                    ? '提示音已开启，点击静音'
+                    : '提示音已静音，点击开启'
+              }
+              onClick={() => setSoundEnabled(!soundEnabled)}
+            >
+              <SoundIcon enabled={soundEnabled && !quiet} />
+            </button>
+          )}
           <button
             type="button"
             className="secondary ra-rule-control"
@@ -381,7 +418,7 @@ function RaScreen({ session }: { session: GameHost }) {
                   ) : null}
                 </div>
               </section>
-              {ownBoard && (
+              {ownBoard && !ranks.length && (
                 <section
                   className="ra-compact-auction"
                   data-auction={Boolean(auction)}
@@ -440,7 +477,7 @@ function RaScreen({ session }: { session: GameHost }) {
                   })}
                 </section>
               )}
-              {ownBoard && lastAuction && (
+              {ownBoard && lastAuction && !ranks.length && (
                 <div className="ra-wide-recap">
                   <AuctionRecap
                     record={lastAuction}
@@ -453,11 +490,18 @@ function RaScreen({ session }: { session: GameHost }) {
                 <section className="ra-phone-ranking" aria-label="终局排名">
                   <ol>
                     {ranks.map(({ seat, rank, total }) => (
-                      <li key={seat}>
-                        <span>
-                          第 {rank} 名 {name(seat)}
-                        </span>
-                        <b>{total} 分</b>
+                      <li key={seat} data-rank={rank}>
+                        <button
+                          type="button"
+                          className="ra-rank-review"
+                          onClick={() => setShowScores({ seat, boundary })}
+                          aria-label={`第 ${rank} 名，${name(seat)}，${total} 分，查看时代计分`}
+                        >
+                          <span>
+                            第 {rank} 名 {name(seat)}
+                          </span>
+                          <b>{total} 分</b>
+                        </button>
                       </li>
                     ))}
                   </ol>
@@ -578,18 +622,81 @@ function RaScreen({ session }: { session: GameHost }) {
             <OverlayPanel
               title={`${name(scoreDetails.seat)}的时代计分`}
               close={() => setShowScores(undefined)}
+              className="ra-epoch-paper"
             >
-              <ol className="ra-record-list">
-                {scoreDetails.scores.map((score) => (
-                  <li key={score.epoch}>
-                    第 {score.epoch} 时代{' '}
-                    <b>
-                      {score.delta > 0 ? '+' : ''}
-                      {score.delta} 分 · 累计 {score.total}
-                    </b>
-                  </li>
-                ))}
-              </ol>
+              <div className="ra-final-summary">
+                <span>第 {scoreDetails.rank} 名</span>
+                <strong>{scoreDetails.total} 分</strong>
+              </div>
+              {scoreDetails.tied && (
+                <p>
+                  同分比较最高圆盘 <b>{scoreDetails.highest}</b>
+                </p>
+              )}
+              <table
+                className="ra-score-table ra-record-list"
+                aria-label="各时代计分明细"
+              >
+                <thead>
+                  <tr>
+                    <th scope="col">类别</th>
+                    {scoreDetails.scores.map((s) => (
+                      <th key={s.epoch} scope="col">
+                        时代 {s.epoch}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {scoreCategories.map(([kind, title]) => (
+                    <tr key={kind} data-category={kind}>
+                      <th scope="row">{title}</th>
+                      {scoreDetails.scores.map((s) => {
+                        const deferred =
+                          s.epoch < 3 &&
+                          (kind === 'monument' || kind === 'disks');
+                        const points = s.parts[kind];
+                        return (
+                          <td
+                            key={s.epoch}
+                            data-sign={
+                              deferred || !points
+                                ? 'none'
+                                : points > 0
+                                  ? 'plus'
+                                  : 'minus'
+                            }
+                          >
+                            {deferred
+                              ? '—'
+                              : points > 0
+                                ? '+' + points
+                                : points}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <th scope="row">本次变动</th>
+                    {scoreDetails.scores.map((s) => (
+                      <td key={s.epoch}>
+                        {s.delta > 0 ? '+' : ''}
+                        {s.delta}
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <th scope="row">累计</th>
+                    {scoreDetails.scores.map((s) => (
+                      <td key={s.epoch}>{s.total}</td>
+                    ))}
+                  </tr>
+                </tfoot>
+              </table>
+              <p>起始 10 分，累计最低为 0 分。横线表示该时代不计此项。</p>
             </OverlayPanel>
           )}
         </>

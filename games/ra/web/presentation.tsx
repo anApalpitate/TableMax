@@ -65,6 +65,7 @@ type Frame = {
   game: RaView;
   key: string;
   reducedMotion: boolean;
+  soundAtSave: boolean;
 };
 type Flight = {
   id?: string;
@@ -80,6 +81,7 @@ function buildFrames(
   game: RaView,
   receipt: string,
   reducedMotion: boolean,
+  soundAtSave: boolean,
 ): Frame[] {
   const drawnRa = game.scenes.some(({ kind }) => kind === 'ra');
   return game.scenes.flatMap<Frame>((scene, index) => {
@@ -91,6 +93,7 @@ function buildFrames(
       duration,
       game,
       reducedMotion,
+      soundAtSave,
       key: `${receipt}:${index}:${step}`,
     });
     const intro = frame(
@@ -165,7 +168,12 @@ export function RaPresentation({
     if (!feedback || !game?.scenes.length) return;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const receipt = `${feedback.instanceId}:${feedback.branch}:${feedback.revision}`;
-    const frames = buildFrames(game, receipt, reduced);
+    const frames = buildFrames(
+      game,
+      receipt,
+      reduced,
+      audioEnabled && !document.hidden,
+    );
     const flights = reduced ? [] : flightsFor(frames[0]!);
     const request = requestAnimationFrame(() => {
       setQueuedRevision(feedback.revision);
@@ -251,7 +259,7 @@ export function RaPresentation({
             }
             soundKey={frame.key}
             reducedMotion={frame.reducedMotion}
-            audioEnabled={audioEnabled}
+            audioEnabled={audioEnabled && frame.soundAtSave}
           />
         )}
         {active.flights.map(({ id, disk, move, from, to }, i) => (
@@ -286,6 +294,7 @@ export function RaPresentation({
         ))}
         {settlement && step !== -1 && (
           <div className="ra-scene-caption">
+            <span>第 {scene.epoch} 时代</span>
             <strong>{category?.[1] ?? '总分结算'}</strong>
           </div>
         )}
@@ -293,7 +302,7 @@ export function RaPresentation({
           <RaScoreSound
             table={table}
             category={scoreStep}
-            enabled={audioEnabled}
+            enabled={audioEnabled && frame.soundAtSave}
           />
         )}
         {scene.kind === 'disaster' &&
