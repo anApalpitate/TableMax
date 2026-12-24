@@ -12,7 +12,7 @@ const { values } = parseArgs({
 });
 const { allowed, rosterSha256, schedule } = readUnoPilotRoster(
   new URL(
-    '../../../../docs/archive/uno-human-pilot-slots-20261217.md',
+    '../../../../docs/archive/bots/uno-human-pilot-slots-20261217.md',
     import.meta.url,
   ),
 );

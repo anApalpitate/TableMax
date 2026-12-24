@@ -8,7 +8,7 @@
 
 按[原件与签名载荷清单](../../artifacts/maintenance/win-capacity-20261223/capacity/before.json)复核原 EXE、内部 ZIP 和签名游戏。原 ZIP 为 58,923,788 字节，原始展开内容 113,243,656 字节。历史安装验收在首次健康启动后计 121,997,143 字节。本轮没有重新安装，不能从数据段差值推算新安装占用。
 
-1. **无损资源。** 复核 23 张《太阳神》石板，采用 13 份更小的编码，另采用 1 份宝可梦扩展的墨刷遮罩。保留分辨率和全部 RGBA 字节，包括 10,837 个全透明但颜色值非零的像素。按 [WebP 编码参数](https://developers.google.com/speed/webp/docs/cwebp)使用 `-lossless -exact -m 6 -q 100`。两套解码、Chromium 和 WebKit 的[画面比对](../../artifacts/maintenance/win-capacity-20261223/capacity/bitmap-check/result.md)没有像素差。浏览器成批解码时延有波动，未证明首帧更快。
+1. **无损资源。** 复核 23 张《太阳神》石板，采用 13 份更小的编码。保留分辨率和全部 RGBA 字节，包括 10,837 个全透明但颜色值非零的像素。按 [WebP 编码参数](https://developers.google.com/speed/webp/docs/cwebp)使用 `-lossless -exact -m 6 -q 100`。两套解码、Chromium 和 WebKit 的[画面比对](../../artifacts/maintenance/win-capacity-20261223/capacity/bitmap-check/result.md)没有像素差。浏览器成批解码时延有波动，未证明首帧更快。
 2. **签名归档。** 运行图减少 53,084 字节，[两个资源归档](../../artifacts/maintenance/win-capacity-20261223/capacity/lossless.json)合计减少 53,228 字节，另外 15 个归档逐字节不变。原包中的游戏 ID 和发行记录保留。[九个玩法的隔离构建](../../artifacts/maintenance/win-capacity-20261223/capacity/games.json)通过签名加载、实际开局、保存、重启、历史核对和回退。
 3. **安装压缩。** [安装脚本](../../apps/desktop/installation/TableMax.iss)先放未经修改的 x64 Node，按[Inno 的根相对排除规则](https://jrsoftware.org/inno-setup/documentation/topic_filessection.htm)让后续通配项略过这一条完整路径。其余文件依旧按扩展名和名称排序，安装清单最后写入。沿用 Inno Setup 6.7.3、LZMA2 ultra64、192 个 Fast Bytes 和原路径。分块、把 Node 放最后、跳过媒体压缩均未改善冻结输入。
 
@@ -64,11 +64,11 @@ Windows 现在从精确的 `about:blank` 文档起步，直接写入启动提示
 - [Rust 单测](../../artifacts/maintenance/win-capacity-20261223/desktop/test-rust.log)通过。Windows 使用锁定 GNU 工具链与配套汇编器，.NET SDK 9.0.102 使用显式锁定的 net48 引用程序集。未改全局工具和依赖锁。[Apple Silicon 交叉检查](../../artifacts/maintenance/win-capacity-20261223/desktop/cross-apple-clang.log)通过，未做 Mac 原生链接或真机测试。
 - Windows 原型尚未通过完整安装、正式健康确认与更新交接。实体手机、真实局域网、物理 4K／DPI、可听声音同步和真人首次操作仍待现场复核。
 
-## 九个玩法的视听评分
+## 八个玩法的视听评分
 
 三位独立的 gpt-6.2-sol 评审各查看同一批 [54 张实际截图](../../artifacts/maintenance/win-capacity-20261223/review/inputs.json)，每个玩法 6 张。评审模型无法接收音频，由主评审单独试听 47 段游戏内音效，包含 7 段[补听样本](../../artifacts/maintenance/win-capacity-20261223/review/extra-cues.json)。图册截帧沿用 12 月 20 日的实拍，未从静帧推断交互是否失效。试听使用独立音效片段，未验证长局混音、播放时机和声音同步。
 
-A、B、C 为每位评审的画面分，美感与可读操作按 2∶1 计算。综合分使用三人美感均分 50%、可读操作均分 25% 和主评审试听 25%。按[原始分项](../../artifacts/maintenance/win-capacity-20261223/review/scores.json)计算后四舍五入到一位小数。九个玩法平均 **8.1 / 10**。评分仅作主观设计参考，不用作验收门槛。
+A、B、C 为每位评审的画面分，美感与可读操作按 2∶1 计算。综合分使用三人美感均分 50%、可读操作均分 25% 和主评审试听 25%。按[原始分项](../../artifacts/maintenance/win-capacity-20261223/review/scores.json)计算后四舍五入到一位小数。当前八款按表中综合分平均为 **8.2 / 10**。评分仅作主观设计参考，不用作验收门槛。
 
 | 玩法       |   A |   B |   C | 试听 |    综合 | 画面与声音的取舍                                                         |
 | ---------- | --: | --: | --: | ---: | ------: | ------------------------------------------------------------------------ |
@@ -77,12 +77,11 @@ A、B、C 为每位评审的画面分，美感与可读操作按 2∶1 计算。
 | 阿瓦隆     | 8.4 | 8.6 | 8.5 |  8.1 | **8.4** | 圆桌与角色肖像突出，任务结果有情绪变化。十人终局宜按阵营紧凑排列。       |
 | UNO        | 8.3 | 8.4 | 8.1 |  8.7 | **8.4** | 反转滑音与双击补牌辨识度高。六席长昵称挤占手机手牌区。                   |
 | 宝可梦原版 | 8.4 | 8.3 | 8.1 |  8.4 | **8.3** | 角色声音鲜明。先复核手机结算稳定终态，确认角色图是否仍挤在牌顶。         |
-| 宝可梦扩展 | 8.5 | 8.3 | 7.9 |  8.0 | **8.2** | 研究主题与能力范围清楚，角色叫声有力度。手机研究投票可配紧凑任务图。     |
 | 太阳神     | 8.3 | 8.2 | 8.1 |  7.2 | **7.9** | 石板和圆盘特色明显，短音的材质感偏弱。抽取和强制出价阶段可突出资产。     |
 | 电力公司   | 8.2 | 8.1 | 7.5 |  7.2 | **7.8** | 地形分区生动，建设和供电音色相近。优先让手机城市名、线路价和按钮避让。   |
 | 拉密       | 7.7 | 7.4 | 7.4 |  6.5 | **7.3** | 牌架和数字牌容易识别，提示音偏单一。按牌组实际高度排版，减少第二组被挡。 |
 
-[离线评分页](../../artifacts/maintenance/win-capacity-20261223/review/index.html)可看大图、切换玩法并点播每种音效。[页面检查](../../artifacts/maintenance/win-capacity-20261223/review/checked-02.json)核对了所有图片尺寸、音频加载和五档宽度，依赖当前仓库的原始媒体文件。
+[离线评分页](../../artifacts/maintenance/win-capacity-20261223/review/index.html)现收录八款游戏的 48 张截图和 44 段音效。原始[页面检查](../../artifacts/maintenance/win-capacity-20261223/review/checked-02.json)核对了所有图片尺寸、音频加载和五档宽度，依赖当前仓库的原始媒体文件。
 
 ## 临时文件与复验
 

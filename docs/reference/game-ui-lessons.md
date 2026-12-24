@@ -1,6 +1,6 @@
 # 从《绒绒谜社》借鉴的界面设计与验证经验
 
-来自[2026-12-16 试点草案](../archive/game-ui-quality-pilot-20261217.md)的设计参考。具体做法服从[用户偏好](art-preferences.md)、[通用视觉](visual-design.md)和游戏规则。以下经验可用于二维牌桌。电力公司和马尼拉的[局部类 3D 试验](../tasks/game-3d-adaptation.md#局部类-3d-试点)随视听优化验证，全面 3D 化仍单独评估。
+来自[2026-12-16 试点草案](../archive/visual/game-ui-quality-pilot-20261217.md)的设计参考。具体做法服从[用户偏好](art-preferences.md)、[通用视觉](visual-design.md)和游戏规则。以下经验可用于二维牌桌。电力公司和马尼拉的[局部类 3D 试验](../tasks/game-3d-adaptation.md#局部类-3d-试点)随视听优化验证，全面 3D 化仍单独评估。
 
 ## 从一次决策组织画面
 

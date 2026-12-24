@@ -40,7 +40,7 @@ Windows仅交付 **预装全部游戏的完整EXE**，不加类型后缀；更�
 
 | 游戏                       | 人数    | 聚会体验                                                 |
 | -------------------------- | ------- | -------------------------------------------------------- |
-| 宝可梦奇遇：皮卡丘和朋友们 | 2–6 人  | 翻牌、换牌与精灵能力，争取更低分；支持原版与九宫格扩展   |
+| 宝可梦奇遇：皮卡丘和朋友们 | 2–6 人  | 翻牌、换牌与精灵能力，争取更低分   |
 | 现代艺术                   | 3–5 人  | 买卖画作、判断行情，在五种拍卖中竞价，四轮后比拼资金     |
 | 电力公司                   | 2–6 人  | 竞拍电厂、采购燃料、连接城市并发电，使用经典德国地图     |
 | UNO                        | 2–6 人  | 经典四色接龙、功能牌与 UNO 抓漏，累计 500 分获胜         |
@@ -50,7 +50,7 @@ Windows仅交付 **预装全部游戏的完整EXE**，不加类型后缀；更�
 
 表格对应当前源码。公开下载、本地完整交付与待验候选分别以[验收记录](docs/reference/acceptance.md#当前源码与本地交付)为准。
 
-阿瓦隆采用 2012 经典版。新局使用唯一人数配置，包含梅林、派西维尔，并按人数加入莫德雷德或奥伯伦等原版角色，配置见[阿瓦隆规格](docs/games/avalon/spec.md)。宝可梦扩展加入九宫格、本人缓冲、17项研究及六类随机事件；Mega和羁绊保留无独立效果的主题占位。现行源码只提供各正式玩法的当前发行，原局按兼容基线精确恢复。图文规则可随时打开查看，新手引导按需开启。
+阿瓦隆采用 2012 经典版。新局使用唯一人数配置，包含梅林、派西维尔，并按人数加入莫德雷德或奥伯伦等原版角色，配置见[阿瓦隆规格](docs/games/avalon/spec.md)。现行源码只提供各正式玩法的当前发行，原局按兼容基线精确恢复。图文规则可随时打开查看，新手引导按需开启。
 
 游戏库为每款游戏标注分类，支持名称／玩法搜索、分类与人数筛选。切换游戏时保留兼容的玩家身份和座位，进行中的对局需要确认结束。
 
@@ -128,8 +128,8 @@ pnpm start
 
 环境准备、锁定工具版本与验证方法见 [开发说明](docs/reference/development.md)；接入游戏从 [游戏开发指南](docs/reference/game-development.md) 开始。盒子短提示文案集中在 [feedback.zh-CN.json](apps/web/src/content/feedback.zh-CN.json)，方便维护。
 
-安装、保留数据卸载、保存关闭、便携迁移与可信更新的运行契约见[构建与运行](docs/reference/build-and-run.md#windows-安装与整个程序更新)，命令见[发布工具](tools/release/README.md)。实际验证及未测边界统一见[验收](docs/reference/acceptance.md#当前源码与本地交付)，阶段过程和原失败记录见[安装归档](docs/archive/windows-installation-update-2026-10-15.md)。
+安装、保留数据卸载、保存关闭、便携迁移与可信更新的运行契约见[构建与运行](docs/reference/build-and-run.md#windows-安装与整个程序更新)，命令见[发布工具](tools/release/README.md)。实际验证及未测边界统一见[验收](docs/reference/acceptance.md#当前源码与本地交付)，阶段过程和原失败记录见[安装证据索引](docs/reference/acceptance.md#安装与更新的历史证据)。
 
-本机美术资源检索与处理使用 [TableMaxMaterial 素材工作区](../TMP/TableMaxMaterial/README.md)（`E:\Proj\TMP\TableMaxMaterial`，不创建 Git）；该外部目录独立维护原始资料、处理过程和交付候选，核验后将正式资源及来源记录导入本项目，详见 [资源入口](assets/README.md)。此链接依赖本机目录布局，GitHub 源码与运行包仍使用项目内资源。
+本机美术资源检索与处理使用 [TableMaxMaterial 素材工作区](docs/reference/project-structure.md#外部美术素材工作区)（`E:\Proj\TMP\TableMaxMaterial`，不创建 Git）；该外部目录独立维护原始资料、处理过程和交付候选，核验后将正式资源及来源记录导入本项目，详见 [资源入口](assets/README.md)。工作区位置依赖本机目录布局，源码检出与运行包均使用项目内资源。
 
 </details>

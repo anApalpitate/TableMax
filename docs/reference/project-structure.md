@@ -6,7 +6,7 @@
 
 预装和恢复实现归 apps/server/src/game-packages/；冻结单元转内部载荷的构建工具为 tools/release/prepare-internal-games.mjs。packages/web-host/ 归公共宿主契约，平台私有适配归 apps/web/。组件调用与依赖见[架构](architecture.md)。
 
-退役的独立分发目录及其历史用途见[整理归档](../archive/tooling-delivery-organization-2026-10-15.md#目录职责中的旧分发目录)。tools/author/ 保留SDK、模板与源码验证能力；本地受保护的 secrets/ 不进Git或程序。
+退役的独立分发目录及其历史用途见[整理归档](../archive/delivery/tooling-delivery-organization-2026-10-15.md#目录职责中的旧分发目录)。tools/author/ 保留SDK、模板与源码验证能力；本地受保护的 secrets/ 不进Git或程序。
 
 阿瓦隆模块在 `games/avalon/`，`config.ts` 统一维护现行人数角色表，供初始化、存档校验、策略和规则页读取；独立图像与音频在 `assets/games/avalon/`，经典版原始规则册与采用规格在 `docs/games/avalon/`。生成原图留 `artifacts/avalon-art/`，实际游戏验证留 `artifacts/avalon/validation/`，便携交付审计留 `artifacts/maintenance/v1.0.6/avalon/`。
 
@@ -20,67 +20,61 @@
 
 新构建的交付归属：完整安装器 TableMax-<四位构建>-installer-win-x64.exe 及同名-manifest.json sidecar写入 artifacts/releases/v<公开版本>/<四位构建>/。读取必须以冻结记录中的精确路径为准，不从目录名称推定身份，也不递归挑选“最新EXE”。delivery-paths.mjs 负责新布局与旧精确路径的共同边界；验证结果见[验收](acceptance.md#当前源码与本地交付)。
 
-既有平铺交付在退役前保持冻结位置和原字节；当前交付身份见[验收](acceptance.md#当前源码与本地交付)。13–16原manifest的[归组记录](../archive/tooling-delivery-organization-2026-10-15.md#历史候选manifest归组)保留原路径与SHA。v1.0.7正式发布后，用户于2026-10-16授权退役本地1.0.6旧EXE及sidecar，逐文件身份见[退役记录](../archive/local-release-retirement-2026-10-16.md)。内部payload、历史current／candidate及proof仍原位保留；历史指针不保证已退役EXE仍存在，不能据此直接运行旧交付或迁移复验。GitHub历史附件与游戏恢复仓库不随本地交付清理。
+既有平铺交付在退役前保持冻结位置和原字节；当前交付身份见[验收](acceptance.md#当前源码与本地交付)。13–16原manifest的[归组记录](../archive/delivery/tooling-delivery-organization-2026-10-15.md#历史候选manifest归组)保留原路径与SHA。v1.0.7正式发布后，用户于2026-10-16授权退役本地1.0.6旧EXE及sidecar，逐文件身份见[退役记录](../archive/delivery/local-release-retirement-2026-10-16.md)。内部payload、历史current／candidate及proof仍原位保留；历史指针不保证已退役EXE仍存在，不能据此直接运行旧交付或迁移复验。GitHub历史附件与游戏恢复仓库不随本地交付清理。
 
 ## 已创建结构
 
 根目录 `build-version.json` 维护所属三位公开版本与本地修订y；分配逻辑和回归在 `tools/shared/application-version.*`。`packages/game-sdk/src/compatibility.*` 维护平台真实能力与模块协议8校验，`tools/release/catalog-history.*` 维护 `current-closure-v1` 及与历史目录的发行／归档身份冲突检查。操作和版本规则见[Release流程](release.md#三位公开版本与四位本地构建2026-10-12)。
 
-[历史手写改动单](../archive/手写改动单-20261217.md)保留用户原始记录。后续任务由[任务索引](../tasks/README.md)接续，完成行为与证据分别进入对应规格和验收页。
+[历史手写改动单](../archive/governance/手写改动单-20261217.md)保留用户原始记录。后续任务由[任务索引](../tasks/README.md)接续，完成行为与证据分别进入对应规格和验收页。
 
 `tools/build/`维护专属 Node 运行时指纹；`tools/maintenance/`维护构建／验证退出后的单次维护、截图策略与产物登记，安全删除复用同目录清理实现，见[自动维护](../../tools/maintenance/README.md)。其余工具已按用途归入 `tools/`，完整入口见[工具索引](../../tools/README.md)。
 
 UNO 的经典 108 牌数据、规则／计分／秘密投影、策略、三端 UI 和声画集中在 `games/uno/`；运行素材在 `assets/games/uno/`，原生成物与规则原件在 `artifacts/uno/`。采用规格见 [UNO 主题](../games/uno/README.md)，真实验证脚本 `tools/test/games/uno/verify-uno.mjs` 仅检查本游戏。
 
-扩展`config/cards.json`、`decks.json`、`research.json`分别维护34类角色／摘要、112／144数量和30项研究内容／条件／固定图示；有类型校验及纯函数条件注册表供规则、策略、UI共读，原版配置不变。AI派生图在`assets/games/pokemon-encounters/expansion/research-illustrations/`，原图与生成过程保留在对应维护证据目录。两版共用`ui/CardSkin.tsx`纯展示骨架，扩展排版限定自身根样式，不进入平台会话。
+宝可梦模块的 `shared/` 维护共享卡牌、资源身份和纯棋盘拓扑，`variants/original.ts` 保留轻量原版元数据。
 
-宝可梦模块的 `shared/` 维护共享卡牌、资源身份和纯棋盘拓扑，`variants/original.ts` 保留轻量原版元数据；`expansion/` 独立维护九格规则、状态、研究与计分，其 `bot/`、`web/` 分别维护策略与界面。原版规则与存档仍限定六格，`rules/cards.ts` 保留兼容导出。规则／策略／客户端入口提供版本映射，盒子只加载目录元数据，不加载完整游戏资源。
-
-[宝可梦扩展版设计基线](../games/pokemon-encounters/expansion-design.md) 归游戏文档目录；九格计分、研究、扩展存档与权威版本选择已实现。原版 `cards.json` 和采用规格继续独立维护；正式资源在 `assets/games/pokemon-encounters/expansion/`，来源原件与生成证据在 `artifacts/pokemon-expansion/`。素材完整性与最终验收状态见任务页。
-
-`assets/games/pokemon-encounters/expansion/events/`保存2026-10-12从独立素材工作区采用的事件、Mega、羁绊、声音、图标／短图层及仍适用研究图文，共92份；目录README与manifest维护用途、来源、哈希、排除项及接入边界。该目录已正式归档，未替换现行UI资源或当前EXE；素材工作区原件与核验证据继续保留，不能成为运行依赖。
-
-| 路径                                                                           | 职责与允许内容                                                                                                                |
-| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
-| `AGENTS.md`、`README.md`                                                       | Agent 工作入口／项目现状、游玩流程及导航；详细正文进入对应主题                                                                |
-| 根目录 package／workspace／lockfile、`.node-version`、`global.json` 与检查配置 | 固定工作区、工具链、安装策略、类型／静态／格式检查                                                                            |
-| `TableMax.code-workspace`、`.gitignore`                                        | 本项目编辑器设置与 Git 忽略；文件树、搜索和监听各自维护                                                                       |
-| `tools/`                                                                       | 桌面运行时准备、构建／启动、便携打包、原型与真实跨层验证、资源派生及本地维护工具                                              |
-| `tools/analysis/storage/`                                                      | 已落盘的只读容量快照、截图统计及 Node／图片精确重复分析；入口见 [工具索引](../../tools/README.md)，其他分类从工具索引进入     |
-| `tools/test/fixtures/`                                                         | 验证专用合法状态／存档、进程故障与测量入口；不进入正式包或生产调试 API                                                        |
-| `tools/test/runner/`                                                           | 测试范围归属、历史统计、Vitest排序／阈值及工具回归；`test-scoped.mjs`统一范围入口，另提供历史导入与独立批次，不进入产品运行包 |
-| `apps/server/src/save-codec.mjs`                                               | 服务端 SQLite v1／v2存档解码，共用完整Save重建逻辑；工具依赖服务实现，生产不依赖工具；运行JS与类型声明均纳入服务构建输入      |
-| [scripts/](../../scripts/README.md)                                            | 面向日常操作的五个 PowerShell 清理、截图退役、容量维护与透明压缩入口；安全实现及隔离回归在 `tools/maintenance/`               |
-| `apps/desktop/native/`                                                         | C# WinForms／net48／x64外壳：窗口、WebView2角色桥接、显示／声音、私有服务管道、原生应用更新控制、安装健康与锁定依赖           |
-| `apps/desktop/installation/`                                                   | Inno脚本、当前用户登记与卸载框架、稳定入口InstalledLauncher；只提取候选并调用共享helper事务                                   |
-| `apps/desktop/installation-runtime/`                                           | 安装身份／路径／清单／互斥、应用RSA验签和信任根读取、UpdateHelper切换／恢复／精确保全；net48独立于Node验签                    |
-| `apps/desktop/src/`                                                            | 网页使用的桌面显示／声音／程序更新TypeScript契约及控制逻辑回归；不启动正式窗口或服务                                          |
-| `apps/desktop/release/`                                                        | 旧完整便携EXE的内嵌payload与提取启动器；保留旧便携程序兼容，不再作为新installer的外层                                         |
-| `tools/release/installation-*`、`tools/release/sign-application-update.mjs`    | 锁定安装工具链、封包／实际验收／候选推广门禁、更新描述与独立应用签名；只在明确授权时发布                                      |
-| `tools/test/installation/`                                                     | 原生更新控制器、事务／保存屏障、双PE交接、向导及隔离标准账户验证；夹具与生产证据分层                                          |
-| `apps/server/`                                                                 | HTTP／Socket.IO、构建后网页、二维码、SQLite 存档仓储、独立 bot Worker 与游戏注册／加载                                        |
-| `apps/web/`                                                                    | 平台盒子、会话／导航与网页宿主实现；游戏网页独立构建，另保留隔离原型                                                          |
-| `apps/web/src/session/`、`screens/`、`components/`                             | 权威同步、可靠提交、换机、盒子和通用控件；PlayerFrame 为电脑浏览器玩家保留同源手机界面，具体牌桌留在游戏 UI                   |
-| `apps/web/src/game-clients/`                                                   | 清单驱动的本地ESM加载与重试；旧Screen仅为源码fixture保留兼容包装                                                              |
-| `packages/protocol/`                                                           | 通信与桌面／服务消息的类型和运行时校验                                                                                        |
-| `packages/game-sdk/`                                                           | 游戏、策略和生命周期纯类型契约                                                                                                |
-| `packages/web-host/`                                                           | 版本化授权网页契约、GameClient与共享控件／React运行时的实际入口                                                               |
-| `packages/platform-core/`                                                      | 房间与授权、游戏切换、串行动作／去重、随机／checkpoint／回退恢复、bot 调度与存档校验                                          |
-| `games/<id>/`                                                                  | game-module.json清单、独立rules／bot／web入口、UI、数据和测试；不跨游戏导入                                                   |
-| `games/template/`                                                              | 可运行内部验证游戏，用于切换、容量与平台／策略兼容测试，不在正式目录展示                                                      |
-| `assets/`、`assets/games/<id>/`、`assets/platform/`                            | 全部运行／原型美术和声音、游戏独立资源、平台头像／图标等，以及各自来源／版本清单                                              |
-| `docs/requirements.md`                                                         | 需求基线及用户确认的增补，区分要求、现状和规划                                                                                |
-| `docs/reference/`                                                              | 当前平台、工程、视觉、开发／维护知识与最近验收；用户美术偏好单独维护                                                          |
-| `docs/games/<id>/`                                                             | 各游戏来源、采用规则、数据、权限／决策、交互、资源、人机与验证场景                                                            |
-| `docs/reference/game-development.md`                                           | 新游戏注册、模板、策略替换及恢复契约                                                                                          |
-| `docs/decisions/`                                                              | 已采用的重要选择、理由与后果                                                                                                  |
-| `docs/tasks/`                                                                  | 阶段总览、进行中任务与已确认待办；已完成阶段链接归档                                                                          |
-| `docs/subagent/`                                                               | 长期角色职责、派工输入、文件边界与交接标准；不保存会话实例或素材                                                              |
-| `docs/archive/`                                                                | 已完成任务及历史过程／验收／开发记录；不作为当前实现或命令依据                                                                |
-| `build/native/`、`build/native-obj/`、`build/desktop/`                         | 可再生编译与完整运行目录；规则／策略模块和前端分块随本地包收集，不手改生成物                                                  |
-| `.cache/build-modules/v1/`、`build/snapshots/`                                 | 内容寻址的成功单元、隔离任务输出和冻结组装清单；按专用缓存保留规则维护                                                        |
-| `artifacts/releases/`、`artifacts/maintenance/`、`artifacts/phase-*/`          | 最终交付、维护及阶段证据／原始资料；材料是否可再生分别判断                                                                    |
-| `tmp/`                                                                         | 隔离验证数据、解压副本及实验中间物；不存恢复档案，已结束／低频内容按精确清单退役，长期原件与当前证据归正式目录                |
+| 路径                                                                           | 职责与允许内容                                                                                                                          |
+| ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `AGENTS.md`、`README.md`                                                       | Agent 工作入口／项目现状、游玩流程及导航；详细正文进入对应主题                                                                          |
+| 根目录 package／workspace／lockfile、`.node-version`、`global.json` 与检查配置 | 固定工作区、工具链、安装策略、类型／静态／格式检查                                                                                      |
+| `TableMax.code-workspace`、`.gitignore`                                        | 本项目编辑器设置与 Git 忽略；文件树、搜索和监听各自维护                                                                                 |
+| `tools/`                                                                       | 桌面运行时准备、构建／启动、便携打包、原型与真实跨层验证、资源派生及本地维护工具                                                        |
+| `tools/analysis/storage/`                                                      | 已落盘的只读容量快照、截图统计及 Node／图片精确重复分析；入口见 [工具索引](../../tools/README.md)，其他分类从工具索引进入               |
+| `tools/test/fixtures/`                                                         | 验证专用合法状态／存档、进程故障与测量入口；不进入正式包或生产调试 API                                                                  |
+| `tools/test/runner/`                                                           | 测试范围归属、历史统计、Vitest排序／阈值及工具回归；`test-scoped.mjs`统一范围入口，另提供历史导入与独立批次，不进入产品运行包           |
+| `apps/server/src/save-codec.mjs`                                               | 服务端 SQLite v1／v2存档解码，共用完整Save重建逻辑；工具依赖服务实现，生产不依赖工具；运行JS与类型声明均纳入服务构建输入                |
+| [scripts/](../../scripts/README.md)                                            | 面向日常操作的五个 PowerShell 清理、截图退役、容量维护与透明压缩入口；安全实现及隔离回归在 `tools/maintenance/`                         |
+| `apps/desktop/native/`                                                         | C# WinForms／net48／x64外壳：窗口、WebView2角色桥接、显示／声音、私有服务管道、原生应用更新控制、安装健康与锁定依赖                     |
+| `apps/desktop/installation/`                                                   | Inno脚本、当前用户登记与卸载框架、稳定入口InstalledLauncher；只提取候选并调用共享helper事务                                             |
+| `apps/desktop/installation-runtime/`                                           | 安装身份／路径／清单／互斥、应用RSA验签和信任根读取、UpdateHelper切换／恢复／精确保全；net48独立于Node验签                              |
+| `apps/desktop/src/`                                                            | 网页使用的桌面显示／声音／程序更新TypeScript契约及控制逻辑回归；不启动正式窗口或服务                                                    |
+| `apps/desktop/release/`                                                        | 旧完整便携EXE的内嵌payload与提取启动器；保留旧便携程序兼容，不再作为新installer的外层                                                   |
+| `tools/release/installation-*`、`tools/release/sign-application-update.mjs`    | 锁定安装工具链、封包／实际验收／候选推广门禁、更新描述与独立应用签名；只在明确授权时发布                                                |
+| `tools/test/installation/`                                                     | 原生更新控制器、事务／保存屏障、双PE交接、向导及隔离标准账户验证；夹具与生产证据分层                                                    |
+| `apps/server/`                                                                 | HTTP／Socket.IO、构建后网页、二维码、SQLite 存档仓储、独立 bot Worker 与游戏注册／加载                                                  |
+| `apps/web/`                                                                    | 平台盒子、会话／导航与网页宿主实现；游戏网页独立构建，另保留隔离原型                                                                    |
+| `apps/web/src/session/`、`screens/`、`components/`                             | 权威同步、可靠提交、换机、盒子和通用控件；PlayerFrame 为电脑浏览器玩家保留同源手机界面，具体牌桌留在游戏 UI                             |
+| `apps/web/src/game-clients/`                                                   | 清单驱动的本地ESM加载与重试；旧Screen仅为源码fixture保留兼容包装                                                                        |
+| `packages/protocol/`                                                           | 通信与桌面／服务消息的类型和运行时校验                                                                                                  |
+| `packages/game-sdk/`                                                           | 游戏、策略和生命周期纯类型契约                                                                                                          |
+| `packages/web-host/`                                                           | 版本化授权网页契约、GameClient与共享控件／React运行时的实际入口                                                                         |
+| `packages/platform-core/`                                                      | 房间与授权、游戏切换、串行动作／去重、随机／checkpoint／回退恢复、bot 调度与存档校验                                                    |
+| `games/<id>/`                                                                  | game-module.json清单、独立rules／bot／web入口、UI、数据和测试；不跨游戏导入                                                             |
+| `games/template/`                                                              | 可运行内部验证游戏，用于切换、容量与平台／策略兼容测试，不在正式目录展示                                                                |
+| `assets/`、`assets/games/<id>/`、`assets/platform/`                            | 全部运行／原型美术和声音、游戏独立资源、平台头像／图标等，以及各自来源／版本清单                                                        |
+| `docs/requirements.md`                                                         | 需求基线及用户确认的增补，区分要求、现状和规划                                                                                          |
+| `docs/reference/`                                                              | 当前平台、工程、视觉、开发／维护知识与最近验收；用户美术偏好单独维护                                                                    |
+| `docs/games/<id>/`                                                             | 各游戏来源、采用规则、数据、权限／决策、交互、资源、人机与验证场景                                                                      |
+| `docs/reference/game-development.md`                                           | 新游戏注册、模板、策略替换及恢复契约                                                                                                    |
+| `docs/decisions/`                                                              | 已采用的重要选择、理由与后果                                                                                                            |
+| `docs/tasks/`                                                                  | 阶段总览、进行中任务与已确认待办；已完成阶段链接归档                                                                                    |
+| `docs/subagent/`                                                               | 长期角色职责、派工输入、文件边界与交接标准；不保存会话实例或素材                                                                        |
+| `docs/archive/`                                                                | [按主题分一层](../archive/README.md#按主题查找)，保留已完成阶段、验证记录和冻结输入。归档文档随仓库跟踪，生成物放在各自的证据或临时目录 |
+| `build/native/`、`build/native-obj/`、`build/desktop/`                         | 可再生编译与完整运行目录；规则／策略模块和前端分块随本地包收集，不手改生成物                                                            |
+| `.cache/build-modules/v1/`、`build/snapshots/`                                 | 内容寻址的成功单元、隔离任务输出和冻结组装清单；按专用缓存保留规则维护                                                                  |
+| `artifacts/releases/`、`artifacts/maintenance/`、`artifacts/phase-*/`          | 最终交付、维护及阶段证据／原始资料；材料是否可再生分别判断                                                                              |
+| `tmp/`                                                                         | 隔离验证数据、解压副本及实验中间物；不存恢复档案，已结束／低频内容按精确清单退役，长期原件与当前证据归正式目录                          |
 
 盒子短提示及确认正文集中在 `apps/web/src/content/feedback.zh-CN.json`，同目录维护插值、原因码映射和状态分类。游戏库分类及检索别名分别属于各游戏 `game-module.json` 的 `library` 字段，盒子只消费轻量目录。维护方法见[开发环境](development.md#提示文案与游戏库维护)。
 
@@ -92,7 +86,7 @@ UNO 的经典 108 牌数据、规则／计分／秘密投影、策略、三端 U
 
 [macOS服务端运行包适配](../tasks/macos-adaptation.md)处于执行草案阶段，导出辅助逻辑归 `tools/release/`，不预建Mac原生宿主目录、不改造构建流程；实际输出及平台清理保护在落地时补充。
 
-可开新局的游戏及玩法以[正式游戏索引](../games/README.md)为入口。每款游戏放在 `games/<id>/`，资源与规格使用同名目录；退役模块按[旧局恢复契约](../games/README.md#模块交付与旧局恢复)处理。各游戏的 data／rules／bot／ui／types 按实际职责组织，布局 CSS 限定自身根节点；共享平台只按通用契约组装，盒子缩略图由 `apps/web/src/assets/game-covers.ts` 提供。服务与 Worker 注册入口分别加载独立规则和策略，网页适配器加载对应 UI。拉密使用 `shared/` 纯函数共享组合与整回合证明，`ui/` 与 bot 只消费本人授权投影；完整交付状态见 [构建归档](../archive/rummikub-2026-10-09.md)。
+可开新局的游戏及玩法以[正式游戏索引](../games/README.md)为入口。每款游戏放在 `games/<id>/`，资源与规格使用同名目录；退役模块按[旧局恢复契约](../games/README.md#模块交付与旧局恢复)处理。各游戏的 data／rules／bot／ui／types 按实际职责组织，布局 CSS 限定自身根节点；共享平台只按通用契约组装，盒子缩略图由 `apps/web/src/assets/game-covers.ts` 提供。服务与 Worker 注册入口分别加载独立规则和策略，网页适配器加载对应 UI。拉密使用 `shared/` 纯函数共享组合与整回合证明，`ui/` 与 bot 只消费本人授权投影；完整交付状态见 [构建归档](../archive/games/rummikub-2026-10-09.md)。
 
 跨游戏身份、座位、手机房主、回退／恢复与显示行为见 [平台规格](phase-02-platform-spec.md)，共性表现见 [通用视觉](visual-design.md)，工程依赖见 [工程结构](architecture.md)。候选研究集中在 [游戏候选](../games/candidates.md)，研究记录不代表已创建游戏规格或实现。
 
@@ -100,11 +94,9 @@ UNO 的经典 108 牌数据、规则／计分／秘密投影、策略、三端 U
 
 ## 材料与产物边界
 
-宝可梦扩展版的开发阶段、完成标准与当前接续统一维护在[扩展任务](../tasks/pokemon-encounters-expansion.md)；候选规则仍归游戏目录的[设计草案](../games/pokemon-encounters/expansion-design.md)，不将阶段规划写成已实现玩法。
-
 长期需求、规则规格、来源清单和必要资源进入对应主题；本地实验和可再生中间物可进入 `tmp/`、`build/`，不作为长期资料入口。旧便携EXE在旁边新建TableMax，受管理安装在明确选择的I内采用同样的B/app与默认D=B布局；历史运行ZIP才直接使用解压目录。B下 `TableMax.config.json` 指定D，G保持在B/app外，不随外置D重解释；正式存档含秘密，不能公开或纳入程序包。工程生成的长事务路径由安装层预检与内部IO处理，不能据此宣称任意超长I/D及所有WebView2／Node依赖都支持。
 
-`artifacts/` 同时包含必须保留的原始资料／文字验收记录、可退役的历史运行截图和可再生的构建／解压副本，不能按上级目录或 Git 忽略规则一起删除。阶段、旧版本、Electron 与 WebView2 证据保留原归属；当前证据及哈希从 [验收记录](acceptance.md) 查询，历史开发方法与路径从 [开发归档](../archive/development-2026-10-01-to-04.md) 查询。
+`artifacts/` 同时包含必须保留的原始资料／文字验收记录、可退役的历史运行截图和可再生的构建／解压副本，不能按上级目录或 Git 忽略规则一起删除。阶段、旧版本、Electron 与 WebView2 证据保留原归属；当前证据及哈希从 [验收记录](acceptance.md) 查询，历史开发方法与路径从 [开发归档](../archive/engineering/development-2026-10-01-to-04.md) 查询。
 
 | 材料                                                         | 归属与保护                                                                                                                                                                                               |
 | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -126,11 +118,16 @@ UNO 的经典 108 牌数据、规则／计分／秘密投影、策略、三端 U
 
 ## 外部美术素材工作区
 
-本机外部素材工作区约定为 `E:\Proj\TMP\TableMaxMaterial`。启用时先读取该目录的 `AGENTS.md` 和 `docs/reference/project-structure.md`。该目录不创建 Git，也不属于本项目源码、构建输入或运行包。
+本机约定位置为 `E:\Proj\TMP\TableMaxMaterial`，不创建 Git。该目录只用于素材准备。源码检出、构建和运行使用仓内正式资源。[素材目录](../../assets/README.md) · [受控工具](../../tools/assets/README.md) · [位图制作与核验](../subagent/imagegen.md#制作与核验)
 
-2026-12-17 复核时，本机未找到该目录。仓库内可查[位图制作与核验](../subagent/imagegen.md#制作与核验)及[材料与产物边界](#材料与产物边界)。追溯旧清单时，`originals/` 指原件，`work/` 指制作过程和核验记录，`exports/` 指交付候选。核对具体文件时以已迁入的清单和哈希为准。
+2026-12-17 未找到该目录。2026-12-23 复核时，三个分类目录下均只有 `win-capacity-20261223`，未找到旧入口 `AGENTS.md`、`README.md`、`docs/reference/material-workflow.md` 和旧目录说明 `docs/reference/project-structure.md`。旧资料去向未确认。
 
-后续素材任务可按明确派工将新原图、候选及处理证据放入该工作区；已存在于本项目 `artifacts/` 的原图、规则资料和验收证据保留原位置。核验后仅将实际采用的运行资源导入本项目 `assets/platform/` 或 `assets/games/<id>/`，同步对应来源／版本清单及必要 UI 引用；外部交付候选不代表已导入 UI 或通过产品验收。跨目录链接依赖当前本机布局，其他检出与运行程序不依赖此外部目录。
+### 素材交接流程
+
+1. 先确定任务 ID、来源、用途、可写目录和导入负责人。外部目录存在时，先核实路径和本地说明。没有说明时按本节与[材料与产物边界](#材料与产物边界)执行，缺少必要原件时暂停依赖该原件的步骤。
+2. `originals/<任务ID>/` 保留原件及来源。加工、候选对比和质检进入 `work/<任务ID>/`，仅将待交付文件与清单放入 `exports/<任务ID>/`。不移动仓内历史原件，不覆盖同名来源。
+3. 核对版本、使用范围、文件长度和 SHA-256，按类型检查尺寸、透明度、解码或试听。无损复压须逐像素核对，包括全透明像素的 RGB。保留失败与未验项。
+4. 核验后只把采用的文件导入 `assets/platform/` 或 `assets/games/<id>/`。更新来源及版本清单，复核导入字节、实际引用和运行结果。外部候选、已导入资源、交付验收分别记录。文档引用遵守[外部资料链接规则](maintenance.md#外部资料与缺失原件)。
 
 ## Git 与编辑器策略
 

@@ -1,6 +1,6 @@
 # 代码结构与工程边界
 
-2026-10-30现行架构及2026-12-20兼容基线源码切换。产品为管理兼展示与玩家两类入口；服务端权威、按身份投影秘密、游戏独立构建、原局绑定原构建与发行。2026-10-30内部拆分未新增公共API、协议或存档字段，实施状态见[架构优化](architecture-improvements.md)。较早说明见[整理前原文](../archive/architecture-before-optimization-20261030.md)，最新数据兼容范围见[版本兼容基线](../requirements.md#版本兼容基线)。
+2026-10-30现行架构及2026-12-20兼容基线源码切换。产品为管理兼展示与玩家两类入口；服务端权威、按身份投影秘密、游戏独立构建、原局绑定原构建与发行。2026-10-30内部拆分未新增公共API、协议或存档字段，实施状态见[架构优化](architecture-improvements.md)。较早说明见[整理前原文](../archive/platform/architecture-before-optimization-20261030.md)，最新数据兼容范围见[版本兼容基线](../requirements.md#版本兼容基线)。
 
 ## 当前职责与依赖
 
@@ -44,8 +44,6 @@ flowchart TB
 
 ## 游戏呈现的当前分层
 
-宝可梦扩展作为本轮落点：`web/index.tsx`仅装配；`view-model.tsx`解释授权数据；`useDecisionController.ts`独占选择草稿和合法提交；Cards／PublicSupply／Rulebook／ScreenBody／DecisionContext／DecisionField／DecisionFooter分别组合内容。规则与投影没有迁入React层。
-
 `DecisionContent`父抽象下的手机与电脑实现决定信息密度：手机保留紧凑卡面与操作，电脑增加阶段抬头、牌源说明与研究图。两端共用控制器，旋转不重建草稿，不复制确认逻辑；外框仍用既有PlayerDecisionLayout。它们只属于宝可梦，未升级为所有游戏必须采用的布局框架，原则见[界面复用](ui-composition.md)。
 
 保存反馈经playback解释，再由纯`PresentationClock`管理队列、计时、消费与取消；`presentation-anchors`读取实际授权DOM；React Context订阅并清理；`entrance-descriptors`仅提供演出时长／范围，SavedEffects消费描述和当前漫画切入渲染。运行播放不再依赖旧关节姿态元数据。实例／分支／角色组成授权连续性键，变化时消费已有反馈并取消旧计时；同一授权下正常进入下一小局，仍可播放该次新保存反馈。秘密卡面不得为动画补入公共DOM，减少动态继续走静态替代。
@@ -66,7 +64,7 @@ flowchart TB
 
 Windows仅交付完整installer EXE，C# WinForms／.NET Framework4.8、共享WebView2和包内Node22.14.0。当前源码的内部目录按现行签名发行及实际归档闭包装配，新局与同构建原局均使用对应精确映射。历史模块原件继续保护，基线前来源不兼容时提供原完整 EXE 或独立新局指引。签名、安装身份、更新屏障、字节上限和旧发行保护归[构建与运行](build-and-run.md)及[Release](release.md)，本页不复制第二份流程。
 
-本轮适用证明包括权限／保存／关闭／恢复单测、构建约束反例、源码浏览器合法局面及连续演出。结果和历史失败见[实施记录](../archive/architecture-optimization-20261030.md)。性能收益尚未实测；源码验证不替代真实设备、网络持久化或完整安装器验收。检查选择与失败预算归[验证](validation.md)。
+本轮适用证明包括权限／保存／关闭／恢复单测、构建约束反例、源码浏览器合法局面及连续演出。结果和历史失败见[实施记录](../archive/platform/architecture-optimization-20261030.md)。性能收益尚未实测；源码验证不替代真实设备、网络持久化或完整安装器验收。检查选择与失败预算归[验证](validation.md)。
 
 ## 面向对象与适度封装
 
@@ -78,76 +76,76 @@ Windows仅交付完整installer EXE，C# WinForms／.NET Framework4.8、共享We
 
 <a id="唯一完整-exe-交付2026-10-12"></a>
 
-[唯一完整 EXE 交付（2026-10-12）](../archive/architecture-before-optimization-20261030.md#唯一完整-exe-交付2026-10-12)。
+[唯一完整 EXE 交付（2026-10-12）](../archive/platform/architecture-before-optimization-20261030.md#唯一完整-exe-交付2026-10-12)。
 
 <a id="安装身份与整个程序更新"></a>
 
-[安装身份与整个程序更新](../archive/architecture-before-optimization-20261030.md#安装身份与整个程序更新)。
+[安装身份与整个程序更新](../archive/platform/architecture-before-optimization-20261030.md#安装身份与整个程序更新)。
 
 <a id="安装执行与证据模块"></a>
 
-[安装执行与证据模块](../archive/architecture-before-optimization-20261030.md#安装执行与证据模块)。
+[安装执行与证据模块](../archive/platform/architecture-before-optimization-20261030.md#安装执行与证据模块)。
 
 <a id="安装执行与证据模块接口待验证"></a>
 
-[安装执行与证据模块（接口待验证）](../archive/architecture-before-optimization-20261030.md#安装执行与证据模块接口待验证)。
+[安装执行与证据模块（接口待验证）](../archive/platform/architecture-before-optimization-20261030.md#安装执行与证据模块接口待验证)。
 
 <a id="宝可梦原版适配与稳定复用边界2026-10-05"></a>
 
-[宝可梦原版适配与稳定复用边界（2026-10-05）](../archive/architecture-before-optimization-20261030.md#宝可梦原版适配与稳定复用边界2026-10-05)。
+[宝可梦原版适配与稳定复用边界（2026-10-05）](../archive/platform/architecture-before-optimization-20261030.md#宝可梦原版适配与稳定复用边界2026-10-05)。
 
 <a id="sqlite去重存储2026-10-06"></a>
 
-[SQLite去重存储（2026-10-06）](../archive/architecture-before-optimization-20261030.md#sqlite去重存储2026-10-06)。
+[SQLite去重存储（2026-10-06）](../archive/platform/architecture-before-optimization-20261030.md#sqlite去重存储2026-10-06)。
 
 <a id="已建立的工程"></a>
 
-[已建立的工程](../archive/architecture-before-optimization-20261030.md#已建立的工程)。
+[已建立的工程](../archive/platform/architecture-before-optimization-20261030.md#已建立的工程)。
 
 <a id="独立构建与模块边界"></a>
 
-[独立构建与模块边界](../archive/architecture-before-optimization-20261030.md#独立构建与模块边界)。
+[独立构建与模块边界](../archive/platform/architecture-before-optimization-20261030.md#独立构建与模块边界)。
 
 <a id="面向本轮适配的架构优化计划"></a>
 
-[面向本轮适配的架构优化计划](../archive/architecture-before-optimization-20261030.md#面向本轮适配的架构优化计划)。
+[面向本轮适配的架构优化计划](../archive/platform/architecture-before-optimization-20261030.md#面向本轮适配的架构优化计划)。
 
 <a id="兼容迁移与可回退单元"></a>
 
-[兼容迁移与可回退单元](../archive/architecture-before-optimization-20261030.md#兼容迁移与可回退单元)。
+[兼容迁移与可回退单元](../archive/platform/architecture-before-optimization-20261030.md#兼容迁移与可回退单元)。
 
 <a id="架构改进的可核验收益"></a>
 
-[架构改进的可核验收益](../archive/architecture-before-optimization-20261030.md#架构改进的可核验收益)。
+[架构改进的可核验收益](../archive/platform/architecture-before-optimization-20261030.md#架构改进的可核验收益)。
 
 <a id="运行与入口"></a>
 
-[运行与入口](../archive/architecture-before-optimization-20261030.md#运行与入口)。
+[运行与入口](../archive/platform/architecture-before-optimization-20261030.md#运行与入口)。
 
 <a id="游戏目录与授权160"></a>
 
-[游戏目录与授权（1.6.0）](../archive/architecture-before-optimization-20261030.md#游戏目录与授权160)。
+[游戏目录与授权（1.6.0）](../archive/platform/architecture-before-optimization-20261030.md#游戏目录与授权160)。
 
 <a id="动作随机与恢复"></a>
 
-[动作、随机与恢复](../archive/architecture-before-optimization-20261030.md#动作随机与恢复)。
+[动作、随机与恢复](../archive/platform/architecture-before-optimization-20261030.md#动作随机与恢复)。
 
 <a id="独立原型与验证分层"></a>
 
-[独立原型与验证分层](../archive/architecture-before-optimization-20261030.md#独立原型与验证分层)。
+[独立原型与验证分层](../archive/platform/architecture-before-optimization-20261030.md#独立原型与验证分层)。
 
 <a id="资源与保存结果表现"></a>
 
-[资源与保存结果表现](../archive/architecture-before-optimization-20261030.md#资源与保存结果表现)。
+[资源与保存结果表现](../archive/platform/architecture-before-optimization-20261030.md#资源与保存结果表现)。
 
 <a id="电脑显示控制"></a>
 
-[电脑显示控制](../archive/architecture-before-optimization-20261030.md#电脑显示控制)。
+[电脑显示控制](../archive/platform/architecture-before-optimization-20261030.md#电脑显示控制)。
 
 <a id="独立发行与公共契约2026-10-11"></a>
 
-[独立发行与公共契约（2026-10-11）](../archive/architecture-before-optimization-20261030.md#独立发行与公共契约2026-10-11)。
+[独立发行与公共契约（2026-10-11）](../archive/platform/architecture-before-optimization-20261030.md#独立发行与公共契约2026-10-11)。
 
 <a id="agent入口迁入的执行约束"></a>
 
-[Agent入口迁入的执行约束](../archive/architecture-before-optimization-20261030.md#agent入口迁入的执行约束)。
+[Agent入口迁入的执行约束](../archive/platform/architecture-before-optimization-20261030.md#agent入口迁入的执行约束)。

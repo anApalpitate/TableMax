@@ -1,17 +1,17 @@
 # 游戏规格索引
 
-下表按源码中可开新局的正式游戏组织规格。宝可梦原版与扩展分别计玩法，内部 template 和盒子的待开发主题卡不计入。源码目录统计、预装映射及公开附件见[当前交付与验收](../reference/acceptance.md#当前源码与本地交付)。
+下表按源码中可开新局的正式游戏组织规格。内部 template 和盒子的待开发主题卡不计入。源码目录统计、预装映射及公开附件见[当前交付与验收](../reference/acceptance.md#当前源码与本地交付)。
 
-| 游戏                                                       | 规格与状态                                                                                                                                                                    |
-| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [宝可梦奇遇：皮卡丘和朋友们](pokemon-encounters/README.md) | `pokemon-encounters`，原版 `tablemax-cn-s19-v1`、扩展 `tablemax-cn-expansion-v1`，2–6 人；两种玩法独立维护规则、授权投影、策略与界面                                      |
-| [现代艺术](modern-art/README.md)                           | `modern-art`，采用 `tablemax-modern-art-classic-v1`；经典 3–5 人、70 卡、五种拍卖、四轮与四种独立人机；出版规则与项目采用缺口见 [来源](modern-art/sources.md)                 |
-| [电力公司](power-grid/README.md)                           | `power-grid`，采用 `classic-germany-2009-project-1`；经典德国修正版 42 城／六区／83 边、42 张电厂、2–6 人，四人局提供默认和豆包；出版依据与项目采用项见 [来源](power-grid/sources.md) |
-| [UNO](uno/README.md)                                       | `uno`，采用 `classic-108-g7942-1`；经典 108 牌、2–6 人、+4 质疑、UNO 抓漏与 500 分；出版与数字适配见[来源](uno/sources.md)，实际验证见[验证场景](uno/validation-scenarios.md) |
-| [拉密](rummikub/README.md)                                 | `rummikub`，采用 `classic-2025-digital-v1`，经典 2–4 人／106 张牌；本地牌架整理与完整回合校验见[交互](rummikub/interaction.md)                                                |
-| [阿瓦隆](avalon/README.md)                                 | `avalon`，采用 `classic-2012-configured-1`，2012 经典版、5–10 人；新局唯一 `configured` 配置、角色秘密与并发密投见[规格](avalon/spec.md)                                      |
-| [马尼拉](manila/README.md)                                 | `manila`，采用 `manila-classic-2005-v1`，经典2005版3–5人，四人局提供默认和豆包；出版与再版差异见[来源](manila/sources.md)，实体设备及正式推广边界见[验证](manila/validation-scenarios.md)。         |
-| [太阳神](ra/README.md)                                     | `ra`，采用 `25cg-retail3-base-v1`；普通版第三印、2–5 人、拍卖与三时代结算。规则与验收入口见[规格](ra/spec.md)。                                                               |
+| 游戏                                                       | 规格与状态                                                                                                                                                                                  |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [宝可梦奇遇：皮卡丘和朋友们](pokemon-encounters/README.md) | `pokemon-encounters`，原版 `tablemax-cn-s19-v1`，2–6 人 |
+| [现代艺术](modern-art/README.md)                           | `modern-art`，采用 `tablemax-modern-art-classic-v1`；经典 3–5 人、70 卡、五种拍卖、四轮与四种独立人机；出版规则与项目采用缺口见 [来源](modern-art/sources.md)                               |
+| [电力公司](power-grid/README.md)                           | `power-grid`，采用 `classic-germany-2009-project-1`；经典德国修正版 42 城／六区／83 边、42 张电厂、2–6 人，四人局提供默认和豆包；出版依据与项目采用项见 [来源](power-grid/sources.md)       |
+| [UNO](uno/README.md)                                       | `uno`，采用 `classic-108-g7942-1`；经典 108 牌、2–6 人、+4 质疑、UNO 抓漏与 500 分；出版与数字适配见[来源](uno/sources.md)，实际验证见[验证场景](uno/validation-scenarios.md)               |
+| [拉密](rummikub/README.md)                                 | `rummikub`，采用 `classic-2025-digital-v1`，经典 2–4 人／106 张牌；本地牌架整理与完整回合校验见[交互](rummikub/interaction.md)                                                              |
+| [阿瓦隆](avalon/README.md)                                 | `avalon`，采用 `classic-2012-configured-1`，2012 经典版、5–10 人；新局唯一 `configured` 配置、角色秘密与并发密投见[规格](avalon/spec.md)                                                    |
+| [马尼拉](manila/README.md)                                 | `manila`，采用 `manila-classic-2005-v1`，经典2005版3–5人，四人局提供默认和豆包；出版与再版差异见[来源](manila/sources.md)，实体设备及正式推广边界见[验证](manila/validation-scenarios.md)。 |
+| [太阳神](ra/README.md)                                     | `ra`，采用 `25cg-retail3-base-v1`；普通版第三印、2–5 人、拍卖与三时代结算。规则与验收入口见[规格](ra/spec.md)。                                                                             |
 
 ## 模块交付与旧局恢复
 
@@ -19,7 +19,7 @@ Windows只交付预装全部正式游戏的唯一完整installer EXE。游戏库
 
 新局只使用本 EXE 经验证的预装映射，旧安装索引及缓存目录不能覆盖它。按[版本兼容基线](../requirements.md#版本兼容基线)确定续局范围。2026-12-20 切换源码要求正式存档的构建身份、原 `releaseRef`、规则、策略、网页和资源均对应当前构建的精确发行。原局内下一轮／小局继续原发行。1.0.9.3 曾支持按历史发行继续原局及阿瓦隆退役 `classic`／`court`，新源码的阿瓦隆仅接纳 `configured`。旧配置请使用匹配的原完整 EXE。
 
-来源版本已停止支持、原发行缺失、匹配不唯一或接口不兼容时保留存档、身份、checkpoint 和历史，说明原因并提示匹配的旧完整 EXE 或确认隔离新局。当前模块损坏只从本地载荷修复。当前交付仍为 1.0.9.3，新规则及实际 v1.1.0 基线须通过对应的真实候选验收。实际程序、兼容及验证边界见[当前完整EXE验收](../reference/acceptance.md#当前源码与本地交付)，较早交付保留[历史验收](../archive/acceptance-2026-10-01-to-04.md)的原日期、构建与哈希边界。
+来源版本已停止支持、原发行缺失、匹配不唯一或接口不兼容时保留存档、身份、checkpoint 和历史，说明原因并提示匹配的旧完整 EXE 或确认隔离新局。当前模块损坏只从本地载荷修复。当前交付仍为 1.0.9.3，新规则及实际 v1.1.0 基线须通过对应的真实候选验收。实际程序、兼容及验证边界见[当前完整EXE验收](../reference/acceptance.md#当前源码与本地交付)，较早交付保留[历史验收入口](../reference/acceptance.md#历史验收入口)的原日期、构建与哈希边界。
 
 中文互联网的人气线索、跨品类候选和适配判断见[候选与接入评估](candidates.md)。已接入游戏不列为候选；用户确认制作、研究建议、观察池和明确排除分别呈现，均不由卡片展示推断排期。
 

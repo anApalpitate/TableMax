@@ -16,7 +16,7 @@
 
 <a id="两种exe与内部载荷2026-10-11"></a>
 
-**两种EXE与内部载荷（2026-10-11）**：见[原历史记录](../archive/development-2026-10-05-to-12.md#两种exe与内部载荷2026-10-11)。
+**两种EXE与内部载荷（2026-10-11）**：见[原历史记录](../archive/engineering/development-2026-10-05-to-12.md#两种exe与内部载荷2026-10-11)。
 
 <a id="阿瓦隆专项构建与验证"></a>
 
@@ -38,9 +38,9 @@
 
 **玩家横屏与滚动条验证（2026-10-08）**：见[当前正文](validation.md#玩家横屏与滚动条验证2026-10-08)。
 
-<a id="根加入入口与研究重设计验证2026-10-08"></a>
+<a id="根加入入口验证2026-10-08"></a>
 
-**根加入入口与研究重设计验证（2026-10-08）**：见[当前正文](validation.md#根加入入口与研究重设计验证2026-10-08)。
+**根加入入口验证（2026-10-08）**：见[当前正文](validation.md#根加入入口验证2026-10-08)。
 
 <a id="107-浏览器玩家与穿透恢复验证v103"></a>
 
@@ -49,10 +49,6 @@
 <a id="v103-便携存储与启动迁移2026-10-06"></a>
 
 **v1.0.3 便携存储与启动迁移（2026-10-06）**：见[当前正文](build-and-run.md#v103-便携存储与启动迁移2026-10-06)。
-
-<a id="宝可梦三胜大局与叫声续验2026-10-06"></a>
-
-**宝可梦三胜大局与叫声续验（2026-10-06）**：见[当前正文](../games/pokemon-encounters/validation-scenarios.md#宝可梦三胜大局与叫声续验2026-10-06)。
 
 <a id="宝可梦引导与动漫切入验证2026-10-05"></a>
 
@@ -196,75 +192,73 @@
 
 ## 历史开发与验证
 
-见[原历史记录](../archive/development-2026-10-05-to-12.md#历史开发与验证)。
+见[原历史记录](../archive/engineering/development-2026-10-05-to-12.md#历史开发与验证)。
 
 ### 游戏库、并发与内存验证（1.6.0）
 
-见[原历史记录](../archive/development-2026-10-05-to-12.md#游戏库并发与内存验证160)。
+见[原历史记录](../archive/engineering/development-2026-10-05-to-12.md#游戏库并发与内存验证160)。
 
 ### 聚会可靠性维护验证（1.2.0）
 
-见[原历史记录](../archive/development-2026-10-05-to-12.md#聚会可靠性维护验证120)。
+见[原历史记录](../archive/engineering/development-2026-10-05-to-12.md#聚会可靠性维护验证120)。
 
 ### 手机围桌与等级验证（1.3.0）
 
-见[原历史记录](../archive/development-2026-10-05-to-12.md#手机围桌与等级验证130)。
+见[原历史记录](../archive/engineering/development-2026-10-05-to-12.md#手机围桌与等级验证130)。
 
 <a id="第五六阶段完整游戏与交付"></a>
 
-**第五、六阶段完整游戏与交付**：见[原历史记录](../archive/development-2026-10-05-to-12.md#第五六阶段完整游戏与交付)。
+**第五、六阶段完整游戏与交付**：见[原历史记录](../archive/engineering/development-2026-10-05-to-12.md#第五六阶段完整游戏与交付)。
 
 <a id="第三四阶段平台验证"></a>
 
-**第三、四阶段平台验证**：见[原历史记录](../archive/development-2026-10-05-to-12.md#第三四阶段平台验证)。
+**第三、四阶段平台验证**：见[原历史记录](../archive/engineering/development-2026-10-05-to-12.md#第三四阶段平台验证)。
 
 <a id="人机与封装的后续验证"></a>
 
-**人机与封装的后续验证**：见[原历史记录](../archive/development-2026-10-05-to-12.md#人机与封装的后续验证)。
+**人机与封装的后续验证**：见[原历史记录](../archive/engineering/development-2026-10-05-to-12.md#人机与封装的后续验证)。
 
 <a id="第一阶段验证记录"></a>
 
-**第一阶段验证记录**：见[原历史记录](../archive/development-2026-10-05-to-12.md#第一阶段验证记录)。
+**第一阶段验证记录**：见[原历史记录](../archive/engineering/development-2026-10-05-to-12.md#第一阶段验证记录)。
 
 <a id="第二阶段原型验证记录"></a>
 
-**第二阶段原型验证记录**：见[原历史记录](../archive/development-2026-10-05-to-12.md#第二阶段原型验证记录)。
+**第二阶段原型验证记录**：见[原历史记录](../archive/engineering/development-2026-10-05-to-12.md#第二阶段原型验证记录)。
 
 ## 首版游戏主题原型与规格验证
 
-见[原历史记录](../archive/development-2026-10-05-to-12.md#首版游戏主题原型与规格验证)。
+见[原历史记录](../archive/engineering/development-2026-10-05-to-12.md#首版游戏主题原型与规格验证)。
 
 ### 1.0.2 视觉维护验证
 
-见[原历史记录](../archive/development-2026-10-05-to-12.md#102-视觉维护验证)。
+见[原历史记录](../archive/engineering/development-2026-10-05-to-12.md#102-视觉维护验证)。
 
 ### 1.1.0 后台维护验证
 
-见[原历史记录](../archive/development-2026-10-05-to-12.md#110-后台维护验证)。
+见[原历史记录](../archive/engineering/development-2026-10-05-to-12.md#110-后台维护验证)。
 
 ## 1.4.0 游玩呈现与六人验证
 
-见[原历史记录](../archive/development-2026-10-05-to-12.md#140-游玩呈现与六人验证)。
+见[原历史记录](../archive/engineering/development-2026-10-05-to-12.md#140-游玩呈现与六人验证)。
 
 ### 1.5.0 多分辨率显示验证
 
-见[原历史记录](../archive/development-2026-10-05-to-12.md#150-多分辨率显示验证)。
+见[原历史记录](../archive/engineering/development-2026-10-05-to-12.md#150-多分辨率显示验证)。
 
 ### 电力公司地图与边栏回归
 
-见[原历史记录](../archive/development-2026-10-05-to-12.md#电力公司地图与边栏回归)。
+见[原历史记录](../archive/engineering/development-2026-10-05-to-12.md#电力公司地图与边栏回归)。
 
-<a id="扩展收尾与sqlite-v2验证2026-10-06"></a>
-
-**扩展收尾与SQLite v2验证（2026-10-06）**：见[原历史记录](../archive/development-2026-10-05-to-12.md#扩展收尾与sqlite-v2验证2026-10-06)。
+**SQLite v2验证（2026-10-06）**：见[开发记录](../archive/engineering/development-2026-10-05-to-12.md#sqlite-v2验证2026-10-06)。
 
 ## v1.0.5 互动与资源验证
 
-见[原历史记录](../archive/development-2026-10-05-to-12.md#v105-互动与资源验证)。
+见[原历史记录](../archive/engineering/development-2026-10-05-to-12.md#v105-互动与资源验证)。
 
 ### 玩家互动音效解锁核验（2026-10-09）
 
-见[原历史记录](../archive/development-2026-10-05-to-12.md#玩家互动音效解锁核验2026-10-09)。
+见[原历史记录](../archive/engineering/development-2026-10-05-to-12.md#玩家互动音效解锁核验2026-10-09)。
 
 ## 工具分类与旧路径迁移（2026-10-10）
 

@@ -34,18 +34,17 @@
 | [UNO](../games/uno/interaction.md)                       | 行牌方向跟随当前颜色。定位键逐张找可出牌，键盘首尾浏览。选色先聚焦取消，短屏手牌提到席位前               | 复核 28 张手牌、横滑、长按调序、取消选色、申报与抓漏、连续罚牌和私有质疑证据。修复红色按钮悬停变白及宽昵称遮挡                                   |
 | [阿瓦隆](../games/avalon/interaction.md)                 | 圆桌以席位组织投票和提名。合法队伍限制、清空草稿、任务回看、刺杀目标各有独立状态                         | 十席真实回环检查密投、公开时机、任务匿名和回退。六席重叠修复后重验 96 组。紧凑桌面将发言操作放在发言人旁                                         |
 | [宝可梦原版](../games/pokemon-encounters/interaction.md) | 六格场地、本人手牌与目标对应。可按行列移动焦点，明确确认，锁定时保留选位                                 | 末格、私看、连续传牌、能力目标、六席结算。检查背面无正面信息，管理端无私看入口                                                                   |
-| [宝可梦扩展](../games/pokemon-encounters/interaction.md) | 九宫格、研究、事件和本人缓冲各有位置。先读研究风险，换位可取消，行能力预示实际范围                       | 两版首轮 190 项有 3 项失败。修复勾号与名称的验收方式及事件浮层溢出，13 项与 10 项定向复验通过。两版 118 帧和 61 项交互，另 20 帧和 14 项短窗检查 |
 
 ### 为什么保留这些改动
 
-- **主体与层次。** 借鉴《绒绒谜社》对镜头与材质的处理，分开控制桌面占比、文字下限与热区。保持八格、六格、九格、航道与地图本身的空间关系。窄横窗重新排布，长表和长牌组在所属区域浏览。
+- **主体与层次。** 借鉴《绒绒谜社》对镜头与材质的处理，分开控制桌面占比、文字下限与热区。保持八格、六格、航道与地图本身的空间关系。窄横窗重新排布，长表和长牌组在所属区域浏览。
 - **就近操作。** 对照现代艺术、马尼拉的报价和电力公司的花费预览，复用焦点、等待与确认的行为。合法价格、位置风险、牌组完整性留在各游戏。盒子封面与邀请二维码分别处理缺图，未增加跨游戏业务依赖或在线素材源。
 - **反馈与权限。** 延迟首次资源加载，保留原桌面。按压、点选和定位可以即时反馈，成交、换盘与得分只消费已保存结果。原音频与规则资源未重编码。静音运行检查和声音逻辑单测不能替代听感。
 
 ### 可复核的界面证据
 
 - [盒子实拍与交互](../../artifacts/maintenance/astra-20261220/box/final1/report.json)、[座位回归](../../artifacts/maintenance/avalon-box-seats-20261024-d1/astra-20261220-c/report.json)、[跨玩法 24 个角色与尺寸](../../artifacts/maintenance/astra-20261220/integrated/report.json)、[8 个紧凑桌面](../../artifacts/maintenance/astra-20261220/compact-final/report.json)、[8 个真实玩家框架旋转场景](../../artifacts/maintenance/astra-20261220/rotation-final/report.json)、[6 个密集场景](../../artifacts/maintenance/astra-20261220/density-final/report.json)。太阳神按独立竞拍矩阵覆盖，横屏手机只验遮罩与恢复。
-- [现代艺术](../../artifacts/maintenance/astra-20261220/matrix/auctions-modern-art-matrix-live-fit-01/report.json)、[太阳神](../../artifacts/maintenance/astra-20261220/matrix/auctions-ra-matrix-live-fit-01/report.json)、[十席阿瓦隆](../../artifacts/maintenance/astra-20261220/ui/auctions-live-fit-01/report.json)、[紧凑席位对照](../../artifacts/maintenance/astra-20261220/auctions-compact-audit-01/report.json)、[拉密草稿](../../artifacts/maintenance/astra-20261220/rummikub/desk3/report.json)、[UNO](../../artifacts/maintenance/astra-20261220/uno/studio4/report.json)、[马尼拉、电力与宝可梦两版](../../artifacts/maintenance/astra-20261220/maps/summary.json)。
+- [现代艺术](../../artifacts/maintenance/astra-20261220/matrix/auctions-modern-art-matrix-live-fit-01/report.json)、[太阳神](../../artifacts/maintenance/astra-20261220/matrix/auctions-ra-matrix-live-fit-01/report.json)、[十席阿瓦隆](../../artifacts/maintenance/astra-20261220/ui/auctions-live-fit-01/report.json)、[紧凑席位对照](../../artifacts/maintenance/astra-20261220/auctions-compact-audit-01/report.json)、[拉密草稿](../../artifacts/maintenance/astra-20261220/rummikub/desk3/report.json)、[UNO](../../artifacts/maintenance/astra-20261220/uno/studio4/report.json)、[马尼拉、电力与宝可梦原版](../../artifacts/maintenance/astra-20261220/maps/summary.json)。
 - [格式及检查范围](../../artifacts/maintenance/astra-20261220/release-check-02-paths.txt)中的 131 份文件由项目 Prettier 检查，脚本与 TypeScript 经 ESLint，项目类型检查通过。两批指定界面与平台单测共 61 个文件，分别为 [269 项](../../artifacts/maintenance/test-history/runs/4c0f1b38-8fff-4f57-aecf-6067725e0d19/results.json)和 [110 项](../../artifacts/maintenance/test-history/runs/d02c28fd-3b87-4eb5-bda8-85e428dc8ad5/results.json)。各批按自身输入记录，不把不同时间的覆盖数相加冒充同版全仓测试。
 
 ## 同步、断线和保存
@@ -83,7 +82,7 @@
 
 | 游戏             | 网页新增字节 | 内部归档合计字节 |
 | ---------------- | -----------: | ---------------: |
-| 宝可梦原版与扩展 |       26,999 |        5,645,808 |
+| 宝可梦原版 |       26,999 |        5,645,808 |
 | 现代艺术         |       15,844 |        2,144,072 |
 | 电力公司         |       18,350 |        1,658,832 |
 | 拉密             |       11,548 |          157,938 |

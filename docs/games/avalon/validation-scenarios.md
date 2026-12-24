@@ -54,11 +54,11 @@ full EXE **43,690,496字节**，实际验收提取目录 **96,393,141字节**；
 
 [来源播放审计](../../../artifacts/avalon/validation/source-playback-audit/results.json)用实际按钮完成本人身份确认、提名、表决、任务与刺杀；每个核验的保存结果等待对应cue，实际HTMLMediaElement.play完成，并由单个授权原生窗口播放。减少动态与指针穿透分别检查，刷新不重播历史演出或声音。12条包内FLAC全部经真实WebView2解码，非静音／无削波；原始PCM无损回环见 [资源](assets.md)。测试默认物理静音，不代表真人已试听。
 
-当时 [运行ZIP退役记录（原件已退役）](../../archive/history-cleanup-20261024.md) **43,563,681字节**，实际解压 **97,352,018字节／313成员**，SHA-256 `48d71a06d3e5ca6f48136b0c67d5c665b874a5a2d90dbc29e4c834b94b887550`；ZIP与解压均低于114MB工程预算及严格120,000,000字节门禁。冻结构建 `dc9e82fe170b49f85f1dea8f9c79b5f70faae065dad3f5db5953899dbd6e96d9`，源码提交 `3a621c6`（首个完整实现为 `e354ea3`）。
+当时 [运行ZIP退役记录（原件已退役）](../../archive/workspace/history-cleanup-20261024.md) **43,563,681字节**，实际解压 **97,352,018字节／313成员**，SHA-256 `48d71a06d3e5ca6f48136b0c67d5c665b874a5a2d90dbc29e4c834b94b887550`；ZIP与解压均低于114MB工程预算及严格120,000,000字节门禁。冻结构建 `dc9e82fe170b49f85f1dea8f9c79b5f70faae065dad3f5db5953899dbd6e96d9`，源码提交 `3a621c6`（首个完整实现为 `e354ea3`）。
 
-完整实际ZIP解压验收分别见 [六人宫廷](../../../artifacts/avalon/validation/portable-six-court/results.json)、[五人基础](../../../artifacts/avalon/validation/portable-five-classic/results.json)：四种自然终局全部通过，各20项操作检查、13项布局、41张截图、16组对应事件特效／播放权，两项共40检查、26布局与82截图，耗时102.94／99.27秒。所绑定的 `bd7d496…` 同版包已按 [视觉修正前包退役记录（原件已退役）](../../archive/history-cleanup-20261024.md)退役。
+完整实际ZIP解压验收分别见 [六人宫廷](../../../artifacts/avalon/validation/portable-six-court/results.json)、[五人基础](../../../artifacts/avalon/validation/portable-five-classic/results.json)：四种自然终局全部通过，各20项操作检查、13项布局、41张截图、16组对应事件特效／播放权，两项共40检查、26布局与82截图，耗时102.94／99.27秒。所绑定的 `bd7d496…` 同版包已按 [视觉修正前包退役记录（原件已退役）](../../archive/workspace/history-cleanup-20261024.md)退役。
 
-后续调整刺杀长剑与后接遗物位置、最窄屏标题及五张远征牌布局；Effects标题改为两个完整词组span，实际JavaScript和CSS均变化，规则／策略／音图与其他游戏保持原字节。最终当前ZIP定向通过 [六人第五任务与梅林遇刺](../../../artifacts/avalon/validation/portable-six-long-quest-final/results.json)、[五人梅林幸存](../../../artifacts/avalon/validation/portable-five-survival-grid-final/results.json)：12项操作、7项布局、27张实际截图、12组对应事件特效／播放权，耗时41.62／32.64秒。六人以成功／失败交替完成全部五次任务，五人包含实际提名与暂停／回退；均含320px刺杀与终局、真实播放、313成员运行前后哈希。手机暗影终局与公共屏黎明终局分别经新实例无上下文单图审查通过。未重复已通过且未受影响的规则与失败／否决流程，继承证据与当前检查各自绑定原包。[交付证明（原件已退役）](../../archive/history-cleanup-20261024.md)、[冻结输入审计（原件已退役）](../../archive/history-cleanup-20261024.md)和 [包差异（原件已退役）](../../archive/history-cleanup-20261024.md)分别维护。
+后续调整刺杀长剑与后接遗物位置、最窄屏标题及五张远征牌布局；Effects标题改为两个完整词组span，实际JavaScript和CSS均变化，规则／策略／音图与其他游戏保持原字节。最终当前ZIP定向通过 [六人第五任务与梅林遇刺](../../../artifacts/avalon/validation/portable-six-long-quest-final/results.json)、[五人梅林幸存](../../../artifacts/avalon/validation/portable-five-survival-grid-final/results.json)：12项操作、7项布局、27张实际截图、12组对应事件特效／播放权，耗时41.62／32.64秒。六人以成功／失败交替完成全部五次任务，五人包含实际提名与暂停／回退；均含320px刺杀与终局、真实播放、313成员运行前后哈希。手机暗影终局与公共屏黎明终局分别经新实例无上下文单图审查通过。未重复已通过且未受影响的规则与失败／否决流程，继承证据与当前检查各自绑定原包。[交付证明（原件已退役）](../../archive/workspace/history-cleanup-20261024.md)、[冻结输入审计（原件已退役）](../../archive/workspace/history-cleanup-20261024.md)和 [包差异（原件已退役）](../../archive/workspace/history-cleanup-20261024.md)分别维护。
 
 截图来自实际隐藏WinForms／WebView2；手机视口、浏览器触控及DPI属于模拟。没有新增实体手机、现场局域网、真人听感或真实屏幕认证；renderer／service额度是既有分配，不宣称覆盖最坏情形内存测量。
 
@@ -115,4 +115,4 @@ full EXE **43,690,496字节**，实际验收提取目录 **96,393,141字节**；
 
 人数与阶段计划通过 `node tools/test/runner/test-scoped.mjs --scope=game:avalon --plan=<计划JSON>` 排序运行，沿用[统一失败阈值](../../reference/validation.md#历史通过率与失败阈值)与不自动重试。`artifacts/avalon/validation/portable-plan.json` 和 `grid-final-plan.json` 是历史参数记录；重新执行时先核对实际 EXE、匹配载荷及当前配置，复制计划到新名称并更新路径、玩法和证据名，不能直接沿用旧 `court` 参数，历史临时目录可能已安全退役。验证包括实际提取成员前后哈希、公开秘密边界、保存／暂停／回退、320px—4K与横屏、图文规则、正确事件全屏特效／减少动态、12条本地音频解码、真实播放调用和原生单窗口播放权、刷新不重播。最窄玩家画面以实际 `documentElement.clientWidth` 断言横向溢出，并检查终局；不以包含滚动条的 `innerWidth` 放宽边界。原生物理输出始终静音，隔离数据中的音频偏好只用于观察调用，不修改日常设置；不把模拟手机、DPI或解码／播放调用作为实体手机、LAN或真人听感认证。实际证据与原失败见[阿瓦隆验证](#唯一配置并发密投与两种exe2026-10-11)。
 
-原双版本／离线导入的阿瓦隆验证方法见[整理归档](../../archive/tooling-delivery-organization-2026-10-15.md#阿瓦隆旧双版本验证)，不作为当前完整安装器要求。
+原双版本／离线导入的阿瓦隆验证方法见[整理归档](../../archive/delivery/tooling-delivery-organization-2026-10-15.md#阿瓦隆旧双版本验证)，不作为当前完整安装器要求。

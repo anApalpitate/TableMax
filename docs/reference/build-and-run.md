@@ -8,11 +8,11 @@
 
 该步骤应用于platform-server与宝可梦人机单元，helper纳入相应指纹；白名单和游戏预算同时计入入口及载荷。官方Node PE不压缩、裁剪或升级，其它游戏策略、规则、Worker和媒体不因该步骤改变。回归要覆盖原字节、CommonJS路径／exports／require.main、依赖、无落盘、缺失、压缩损坏及合法压缩但源码哈希不符；宝可梦实际生产Worker仍须满足32MiB与原2秒取消边界。命令归[构建工具](../../tools/build/README.md)。
 
-历史隔离收益、缓存命中、同包运行和失败按[原验证记录](../archive/validation-before-consolidation-2026-10-23.md#服务载荷无损压缩2026-10-06)阅读，不以估算字节代替当前包大小，不把历史运行通过追认为新包通过。
+历史隔离收益、缓存命中、同包运行和失败按[原验证记录](../archive/engineering/validation-before-consolidation-2026-10-23.md#服务载荷无损压缩2026-10-06)阅读，不以估算字节代替当前包大小，不把历史运行通过追认为新包通过。
 
 ## 唯一完整 EXE 交付（2026-10-12）
 
-完整程序由冻结载荷直接封装为installer，不把旧自解压EXE再套入安装器。旧便携原件按自身字节及历史证明保留；改造过程见[安装归档](../archive/windows-installation-update-2026-10-15.md)。
+完整程序由冻结载荷直接封装为installer，不把旧自解压EXE再套入安装器。旧便携原件按自身字节及历史证明保留；改造过程见[安装归档](../archive/delivery/windows-installation-update-2026-10-15.md)。
 
 日常构建只导出预装全部正式游戏与玩法的完整EXE；游戏仍按模块增量构建。预装仓库缺失或损坏时只从该EXE的本地签名载荷修复，初始化失败保留原数据并明确报错。2026-12-20 切换源码只装配现行签名发行及实际归档闭包。正式存档按原构建和原发行绑定恢复；不再提供独立游戏下载、ZIP导入或游戏更新，整个程序更新继续维护。当前命令如下，发布与恢复边界见[Release流程](release.md#完整安装器与免费应用签名2026-10-15)。
 
@@ -65,7 +65,7 @@ candidate以dontcopy内嵌，在 PrepareToInstall 显式提取并同步完成hel
 
 安装验证的层次、三链与正式GUID／迁移要求统一见[验证](installation-validation.md#完整安装与程序更新的证据分层)；fixture模式、固定步骤和参数统一见[测试工具](../../tools/test/README.md#完整安装与程序更新验证)。
 
-深路径WebView2启动调查与原方法范围见[整理归档](../archive/tooling-delivery-organization-2026-10-15.md#深路径webview2启动调查)。不承诺任意深I／D在所有依赖中可用。
+深路径WebView2启动调查与原方法范围见[整理归档](../archive/delivery/tooling-delivery-organization-2026-10-15.md#深路径webview2启动调查)。不承诺任意深I／D在所有依赖中可用。
 
 手动升级、盒子升级和卸载共用安装互斥与准确实例停止；更新／恢复不能用卸载停止语义绕过进行中对局。迁移和程序暂存期间持有数据库组文件租约，从已持有流复制并核验；服务先取得foundation库全生命周期SQLite独占，合作旧入口或其他会话抢先占用同D时拒绝启动，不能只凭旧Local互斥保证跨会话安全。事务记录preparing等阶段与两库、sidecar、journal、旧迁移标记和新数据身份标记的成员指纹；数据库已经变化时保留目标程序和原数据，重新确认同一目标，不自动启动旧程序读取新数据。
 
@@ -83,7 +83,7 @@ Inno卸载分两阶段；首段退出0不表示原EXE已自删除或日志已关
 
 ## v1.0.3 便携存储与启动迁移（2026-10-06）
 
-原便携目录、配置与大存档启动方法见[整理归档](../archive/tooling-delivery-organization-2026-10-15.md#v103-便携存储与启动迁移2026-10-06)。当前存储操作见[配置、目录与网络](#配置目录与网络)，便携到受管理安装的迁移见[Windows安装](#windows-安装与整个程序更新)。
+原便携目录、配置与大存档启动方法见[整理归档](../archive/delivery/tooling-delivery-organization-2026-10-15.md#v103-便携存储与启动迁移2026-10-06)。当前存储操作见[配置、目录与网络](#配置目录与网络)，便携到受管理安装的迁移见[Windows安装](#windows-安装与整个程序更新)。
 
 ## 环境与依赖
 
@@ -242,11 +242,11 @@ Windows x64 完整 installer EXE 按[交付容量门禁](release.md#本地交付
 
 2026-10-11 将根目录五个 PowerShell 操作入口集中到 [scripts/](../../scripts/README.md)，内部实现仍在 `tools/maintenance/`。入口按 `PSScriptRoot` 的父目录定位工作区，支持根目录及其他工作目录调用；参数、默认预览与全部安全保护不变。自动收尾和隔离测试同步使用新路径，产品与运行资源未变，无需重打包。
 
-迁移验收见[汇总审计（原件已退役）](../archive/history-cleanup-20261024.md)：适用工具回归、存档读取／恢复、缓存损坏与冻结输入拒绝、静音原生两人样本及自动收尾通过。冷构建44.125秒，相同输入第二次14.554秒、34/34缓存命中；最终源码另经实际构建和原生样本验证。全局类型检查迁前迁后均为317项既有错误，新增0项，尚不能视为全局类型检查通过。当前ZIP哈希不变，未递增版本或重新交付。
+迁移验收见[汇总审计（原件已退役）](../archive/workspace/history-cleanup-20261024.md)：适用工具回归、存档读取／恢复、缓存损坏与冻结输入拒绝、静音原生两人样本及自动收尾通过。冷构建44.125秒，相同输入第二次14.554秒、34/34缓存命中；最终源码另经实际构建和原生样本验证。全局类型检查迁前迁后均为317项既有错误，新增0项，尚不能视为全局类型检查通过。当前ZIP哈希不变，未递增版本或重新交付。
 
 ### 受限环境下的类型检查（2026-10-10）
 
-`pnpm typecheck` 通过 `tools/test/runner/typecheck.mjs` 调用锁定的 TypeScript CLI，原编译参数、诊断、失败退出码保持有效。Windows 原生 realpath 遇到可读 pnpm Junction 的 EPERM 时，先回退普通 realpath，再沿用编译器的缺失文件行为。迁移审计中317项错误已定位为受限目录链接解析造成：正常权限的原版编译器和修正入口均为0错误，没有放宽类型、排除测试或修改第三方依赖。若 pnpm 自身在编译前遇到目录访问限制，可直接运行 `node tools/test/runner/typecheck.mjs --noEmit`，或在正常权限环境运行原 pnpm 命令。旧失败报告保持原样；本轮复核及工具回归见[检查与空间审计（原件已退役）](../archive/history-cleanup-20261024.md)。
+`pnpm typecheck` 通过 `tools/test/runner/typecheck.mjs` 调用锁定的 TypeScript CLI，原编译参数、诊断、失败退出码保持有效。Windows 原生 realpath 遇到可读 pnpm Junction 的 EPERM 时，先回退普通 realpath，再沿用编译器的缺失文件行为。迁移审计中317项错误已定位为受限目录链接解析造成：正常权限的原版编译器和修正入口均为0错误，没有放宽类型、排除测试或修改第三方依赖。若 pnpm 自身在编译前遇到目录访问限制，可直接运行 `node tools/test/runner/typecheck.mjs --noEmit`，或在正常权限环境运行原 pnpm 命令。旧失败报告保持原样；本轮复核及工具回归见[检查与空间审计（原件已退役）](../archive/workspace/history-cleanup-20261024.md)。
 
 ## 游戏包构建与运行隔离（2026-10-11）
 

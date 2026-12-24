@@ -12,6 +12,5 @@
 | 自动检查、原构建证据与设备缺口  | [验证场景](validation-scenarios.md)                                                                     |
 | 尚待完成的实体设备验收          | [剩余任务](validation-scenarios.md#待验的实体对局)                                                      |
 | 当前完整EXE、候选及公开发行区别 | [当前验收](../../reference/acceptance.md#当前源码与本地交付)、[Release流程](../../reference/release.md) |
-| 已完成开发的历史过程            | [开发归档](../../archive/manila-2026-10-16.md)                                                          |
 
 规则、策略、三端界面及资源均在本游戏命名空间内。正式本地资源归 `assets/games/manila/`，外部素材工作区只保留原图与加工记录，不形成运行时依赖。用户直接要求写实、模拟真实桌游沙盘和动态感；具体参数与源证据分别由视觉正文及[美术偏好](../../reference/art-preferences.md#马尼拉直接要求2026-10-16)维护。角色、保存和回退沿用[平台规格](../../reference/phase-02-platform-spec.md)，预装及精确旧局恢复见[统一交付与旧局恢复](../README.md#模块交付与旧局恢复)。

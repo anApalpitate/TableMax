@@ -8,15 +8,15 @@
 
 ## 保存关闭与安装隔离底座（2026-10-15）
 
-保存关闭底座验证动作排空、保存失败、幂等关闭、stdout确认、强制终止、文件保全与路径拒绝。文件系统形状、真实私有管道和实际installer属于不同层次；阶段1原范围与失败见[安装归档](../archive/windows-installation-update-2026-10-15.md#阶段-1-完成记录2026-10-15)。
+保存关闭底座验证动作排空、保存失败、幂等关闭、stdout确认、强制终止、文件保全与路径拒绝。文件系统形状、真实私有管道和实际installer属于不同层次；阶段1原范围与失败见[安装归档](../archive/delivery/windows-installation-update-2026-10-15.md#阶段-1-完成记录2026-10-15)。
 
 动态安装状态未完整绑定时强制执行、不复用缓存；静态输入及原始冻结载荷依然分别按SHA核对。证据分清原完整EXE与覆盖后的原生／服务候选，绑定候选文件哈希、方法源码、工具链与夹具前后状态。普通服务回归使用明确的空游戏目录，私有入口fixture只构建所需游戏；逐文件隔离避免Vitest临时SSR缓存跨worker丢失，工程tmp保留原权限与正式数据边界。
 
-运行命令见[工具操作入口](../../tools/test/README.md#保存关闭屏障与隔离底座)，通过／失败证据见[安装归档](../archive/windows-installation-update-2026-10-15.md#阶段-1-完成记录2026-10-15)。现有静音、隐藏窗口、127.0.0.1、先筛范围、[统一失败阈值](validation.md#历史通过率与失败阈值)和修复只重跑受影响项的约束保持。
+运行命令见[工具操作入口](../../tools/test/README.md#保存关闭屏障与隔离底座)，通过／失败证据见[安装归档](../archive/delivery/windows-installation-update-2026-10-15.md#阶段-1-完成记录2026-10-15)。现有静音、隐藏窗口、127.0.0.1、先筛范围、[统一失败阈值](validation.md#历史通过率与失败阈值)和修复只重跑受影响项的约束保持。
 
 ### 完整安装与程序更新的证据分层
 
-安装验证按下表分层，方法、候选、源码和实际成员SHA分别绑定；组件、解码探针、准备素材及向导取消不能升级为正式系统证明。各轮结果与当前交付统一见[验收](acceptance.md#当前源码与本地交付)和[安装归档](../archive/windows-installation-update-2026-10-15.md)，长期命令只在[完整安装验证工具](../../tools/test/README.md#完整安装与程序更新验证)维护。
+安装验证按下表分层，方法、候选、源码和实际成员SHA分别绑定；组件、解码探针、准备素材及向导取消不能升级为正式系统证明。各轮结果与当前交付统一见[验收](acceptance.md#当前源码与本地交付)和[安装归档](../archive/delivery/windows-installation-update-2026-10-15.md)，长期命令只在[完整安装验证工具](../../tools/test/README.md#完整安装与程序更新验证)维护。
 
 | 层次               | 可证明范围                                                                                                                                                                         | 必须保留的限制                                                                                                                         |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
@@ -42,7 +42,7 @@
 
 账户子进程必须加载真实标准用户profile，按Windows实际文件夹和身份归一 `USERPROFILE`、`LOCALAPPDATA`、`APPDATA`、`HOMEDRIVE`、`HOMEPATH`、`USERNAME`、`USERDOMAIN`，并核对应用数据路径属于本次profile；临时根与输出只授予新SID所需权限。PowerShell 5.1通过 `ProcessStartInfo` 调用Node，显式UTF-8并行读取stdout/stderr、有界等待排空后按实际ExitCode判定，避免原生命令stderr被 `ErrorActionPreference=Stop`误判；异常和双流日志保留。
 
-收尾先停止自有runner，再按新SID、固定进程句柄和精确创建时间复核并有界扫至零，不按进程名杀程序。仅删除本轮创建的账户和精确SID／路径且已卸载的非特殊profile；账户或profile清理失败使全链失败，最终原始清理报告SHA绑定正式安装证明。授权、当前执行结果和失败预算见[安装归档](../archive/windows-installation-update-2026-10-15.md)，current推广仍须完整系统证明。
+收尾先停止自有runner，再按新SID、固定进程句柄和精确创建时间复核并有界扫至零，不按进程名杀程序。仅删除本轮创建的账户和精确SID／路径且已卸载的非特殊profile；账户或profile清理失败使全链失败，最终原始清理报告SHA绑定正式安装证明。授权、当前执行结果和失败预算见[安装归档](../archive/delivery/windows-installation-update-2026-10-15.md)，current推广仍须完整系统证明。
 
 框架恢复的故障注入仅存在于显式编译的fixture alternate Main：严格限定测试GUID、60001、请求、隔离根、默认D、实际安装身份／receipt及包内Node摘要。包内Node对隔离foundation库合法写入并关闭，产生字节变化见证后Native返回42，发生在checking／persistent入口之前；生产Program和桥接不含该注入入口。直接复制已恢复helper再执行 `--uninstall` 只证明组件路径，不能证明框架自己的固定SHA可达；双PE材料已准备或全字节解码通过也不抵扣实际A框架卸载。
 
@@ -72,4 +72,4 @@
 
 本地生成EXE继承Low是独立交付缺陷；只允许在核原SHA后对该可信最终产物做单文件Low→Medium归一化并记录前后保全，不改源工具标签、DACL、MOTW或系统策略。Windows完整性机制见[Microsoft MIC](https://learn.microsoft.com/en-us/windows/win32/secauthz/mandatory-integrity-control)，单文件标签参数见[icacls](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/icacls)。项目免费RSA应用签名与Authenticode分别记录，NotSigned不冒充已签名或SmartScreen信誉。
 
-原路径浏览／取消证明作为完整安装／保存／卸载证明的补充，不能互相替代。封包采样原文件安全状态，本地current切换与公开发布预检必须读取原始补证并再次查原文件，缺证、Low、MOTW、实际Low／提权进程、源目录变化、非正常取消或清理失败均停止交付。具体命令与输出字段唯一维护在[测试工具](../../tools/test/README.md#原交付exe的安全标记与原路径启动)，实际结果与缺口见[当前验收](acceptance.md#当前源码与本地交付)，旧马尼拉候选仅作[原日期追溯](../archive/acceptance-2026-10-16-to-18.md#马尼拉本地候选2026-10-16)。
+原路径浏览／取消证明作为完整安装／保存／卸载证明的补充，不能互相替代。封包采样原文件安全状态，本地current切换与公开发布预检必须读取原始补证并再次查原文件，缺证、Low、MOTW、实际Low／提权进程、源目录变化、非正常取消或清理失败均停止交付。具体命令与输出字段唯一维护在[测试工具](../../tools/test/README.md#原交付exe的安全标记与原路径启动)，实际结果与缺口见[当前验收](acceptance.md#当前源码与本地交付)，旧马尼拉候选仅作[原日期追溯](../archive/delivery/acceptance-2026-10-16-to-18.md#马尼拉本地候选2026-10-16)。

@@ -1,10 +1,14 @@
 # 打包与交付
 
+[候选封包](#压缩配方与候选封包) · [跨版装配](#保留游戏单元与跨版装配) · [安装夹具](#安装夹具与来源指针) · [候选推广](#安装证明与候选推广) · [发布操作](#版本与发布操作) · [工具索引](#交付工具索引)
+
 `pnpm package:win`增量构建并导出预装全部正式游戏与玩法的唯一完整EXE和本地清单；`pnpm package:release`只重新封装当前已验证内部载荷，不分配新修订号。`--edition`已退役并明确拒绝，部分游戏载荷不能交付。新构建EXE／sidecar按构建分组，历史交付按记录的精确路径读取，布局与旧路径边界见[目录职责](../../docs/reference/project-structure.md#交付文件布局与历史元数据)；内部payload／manifest／指针不随之移动，内部ZIP不是用户下载包。
 
 新签名构建采用 `current-closure-v1`，每个玩法只保留当前发行及其实际依赖。历史清单仅用于核实原件身份与复用完全一致的归档，不能把未选中的发行或旧协议目录带入新包。旧目录的签名、公开附件备份及恢复证明仍按其原始字节核验。验收方式见[当前构建测试](../test/README.md#当前构建的存档与兼容性验证)。
 
 本页维护打包、签名和推广的精确操作参数；当前已验交付及线上边界统一见[验收](../../docs/reference/acceptance.md#当前源码与本地交付)，产品发布规则见[Release流程](../../docs/reference/release.md)。
+
+## 压缩配方与候选封包
 
 完整 installer 使用 `lzma2/ultra64` 固实压缩。载荷通配项按扩展名、文件名排序，设置 `LZMANumFastBytes=192`，单列的安装清单仍放最后。新内容 ID 的游戏代码 ZIP 使用 STORE，让安装器跨游戏压缩相同代码。资源 ZIP 保持 DEFLATE 9，已有 ID 继续逐字节复用可信归档。记录内部归档、实际提取和首次启动占用的变化。最终 EXE 仍执行 50,000,000 字节门禁。重封和旧版证明必须匹配各自冻结配方。
 
@@ -16,6 +20,8 @@
 
 推广仍使用同一候选和正式安装证明。封包与推广复核待确认修订、会话、版本文件及预留记录摘要，推广后才由原流程确认版本。保留标记随候选写入 current。处于保留模式的候选或当前版执行安装器退役预览时，删除清单为空，结果为 `preserved`。未使用保留模式的常规流程沿用下方保留规则。
 
+## 保留游戏单元与跨版装配
+
 平台变更而游戏未变时，使用下列占位参数保留原游戏单元；先核对实际冻结快照和内部游戏源，不能直接复制历史候选路径。完整冻结恢复使用 --snapshot，与生成新平台候选区分。
 
 ```powershell
@@ -23,6 +29,8 @@ node tools/release/package.mjs --candidate "--platform-from=<已核验冻结快�
 ```
 
 跨公开版本时，目标内部目录使用新tag的catalog和build-record，不把旧tag目录直接当作新目录；原游戏单元、受信任历史玩法正文及blob ZIP逐项核验。正文除目标平台releaseTag外完全相同才复用原完整玩法记录及其releaseId／releaseTag，未变游戏不重新编译、改名或重压。玩法或可信来源不匹配即拒绝，不降级为未核验复用。
+
+## 安装夹具与来源指针
 
 安装夹具兼容冻结网页的原文件和 Brotli 文件：压缩成员同时核验归档字节与解压后的单元 SHA，仅替换盒子自身成员，保留独立 runtime／游戏。定向回归入口为 `tools/release/installation-fixture.test.mjs`，通过范围运行器的 tooling 计划执行。
 
@@ -33,6 +41,8 @@ node tools/test/installation/verify-application-handoff.mjs --prepare-only "--so
 ```
 
 `--source-pointer`仅用于prepare-only，路径须在工作区且没有链接。准备先核原指针、完整EXE、payload、安装清单及快照的版本和SHA，报告记录原指针路径／字节数／SHA，每份fixture保留原始指针副本。prepared复验只使用这些冻结材料，不重新读取current选择来源；不传参数时仍按当前公开版本current选择。fixture的60000／60001身份随当前package公开版本生成，不写死旧版本；Native／helper及安装配方来自当前源码／package版本，借用的只是原完整签名游戏与载荷基础，不构成新正式产品或系统验收。
+
+## 安装证明与候选推广
 
 封好最终 EXE 后，将下列占位符替换为实际新路径，显式读取候选的交付 JSON，避免读取仍保留旧交付的 current。描述绑定最终 EXE 大小／SHA、安装清单及 current 映射；签名工具从受保护文件读取独立应用 RSA 私钥，用仓库公开根自验，输出不覆盖既有审阅文件。
 
@@ -57,11 +67,15 @@ node tools/release/installation-promote.mjs "--candidate=<封包输出candidateP
 
 签名、切换current与本地验收不代表发布授权；最终EXE字节变化须重新绑定SHA、验收与签名。账户与profile操作须另有明确授权，不能通过环境变量、改DACL或取消登记绕过系统证明。
 
+## 封包前提与临时目录
+
 前置条件是锁定工具链、有效预算、冻结输入和全部正式模块完整性。游戏仍独立组织、增量构建，内部签名模块按字节变化复用或生成；正式模板不计入当前游戏库。独立游戏导出、Pages准备／部署和安装型作者工具包导出已停止，保留文件仅说明内部实现或历史验证边界。
 
-重封内部fixture时，先把release manifest原字节复制到本轮独立工作目录，再传给 createInstallationExecutable；工厂会在输入manifest旁写固定名installation manifest，不能把旧冻结目录作为可写输出。原sidecar覆盖事件与恢复摘要见[整理归档](../../docs/archive/tooling-delivery-organization-2026-10-15.md#fixture-sidecar覆盖与恢复)。
+重封内部fixture时，先把release manifest原字节复制到本轮独立工作目录，再传给 createInstallationExecutable；工厂会在输入manifest旁写固定名installation manifest，不能把旧冻结目录作为可写输出。原sidecar覆盖事件与恢复摘要见[安装与更新的历史证据](../../docs/reference/acceptance.md#安装与更新的历史证据)。
 
 安装器在PrepareToInstall内显式提取并调用helper `--commit --progress`，成功健康确认后才交给Inno登记框架。进度协议是可选stdout行 `TABLEMAX-INSTALL-PROGRESS-V1|<phase>|<completed>|<total>`：snapshot／stage／switch的整数来自实际已完成文件检查／复制校验／切换，未知总量的提取和健康等待显示marquee。阶段计数不能作为总字节百分比或成功凭证；stderr、最终结果与退出码继续独立核验。省略 `--progress` 保持原JSON结果输出，其他helper操作不接受该选项；进度显示通道失败不改变事务或保存门禁。
+
+## 版本与发布操作
 
 本地程序使用四位 `1.x.x.y`，公开版本／附件使用三位 `1.x.x`，分配、冻结与发布映射见[版本流程](../../docs/reference/release.md#三位公开版本与四位本地构建2026-10-12)。只有获明确发布授权后才执行 `pnpm release:github -- --publish --notes=<已审文件>`，创建完整EXE与发布提交source ZIP两附件；本地导出和普通push不发布。
 
@@ -73,9 +87,13 @@ node tools/release/installation-promote.mjs "--candidate=<封包输出candidateP
 
 [构建与运行规范](../../docs/reference/build-and-run.md)维护运行和验收要求，[工具总索引](../README.md)用于按任务定位。内部辅助不是独立业务命令。
 
+## 归档复用与阶段计时
+
 内部code／resource blob逐项复用：先由生产`verifyCatalog`与`readZip`核验项目公钥签名、schema、完整依赖闭包、归档SHA和全部成员。未变内容ID保留原可信ZIP字节，不因Node／zlib或压缩实现改变重压历史ID；新ID才压缩。缺失、损坏、签名不符、链接或非法成员拒绝，不能从失败的信任核验降级为复用。构建记录增加`blobReuse`，记录复用数量／字节、核验／压缩耗时、读取／写入实现指纹、Node／zlib版本、公钥指纹及原目录／归档SHA。
 
 打包清单增加实际阶段`timings`：构建组装、内部模块准备与核验、物化、清单哈希、ZIP压缩、实际提取及EXE编译分别计时。本地EXE清单的总耗时含最终EXE封装；内部冻结payload清单只记录完成冻结时的payload耗时，避免事后修改嵌入EXE的清单。EXE、payload和实际提取三项体积与逐成员校验仍独立执行。
+
+## 交付工具索引
 
 | 工具                                                                                              | 入口／用途                                                                                                                                                                                                                               |
 | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

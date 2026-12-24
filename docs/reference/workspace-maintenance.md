@@ -71,7 +71,9 @@
 
 同一入口允许以完整归档证明保存不再原位使用的历史冻结JSON；原内容、数字字面量、逐文件SHA映射及恢复路径全部保留。当前latest、快照、assembly和运行／旧局恢复所需文件继续原位保护；显式复查历史构建ID时，先按索引还原对应完整成员。当前验收图片只按完整字节SHA去重，保留每组原图、捕获引用映射与修改前完整报告；仅迁移报告中的图片路径，不改检查、结果、时间或其他字段。
 
-### tmp 临时内容的生命周期（2026-10-11）
+## tmp 临时内容的生命周期（2026-10-11）
+
+**生成前先核对用途。** 新增或调整开发、构建和验证流程时，按[减少再次膨胀](deep-slimming-methodology.md#减少再次膨胀)确认输出由谁生成、由谁读取、是否重复。优先省去无消费者的中间物，在同一输入下对照累计写入、占用峰值和必要证据。临时目录集中管理与到期清理仍按下列规则执行。
 
 2026-10-23用户确认单任务临时文件集中管理：开始任务时选择一个全新的 `tmp/<任务唯一ID>/`，将该任务新产生的临时输入、一次性脚本、隔离构建、浏览器 profile、临时截图和审阅稿集中在其内；工具既有输出参数不能控制的位置须先核对实际行为，不能仅设置证据名称就宣称已集中。正式素材、存档、当前交付与必需验收证据仍进入各自所属目录。仅用于方案审阅的 HTML／建议图不是正式验收证据；用户明确将最终审阅稿也列为临时内容时，可随整个任务目录退役。
 
@@ -87,9 +89,13 @@
 
 开始删除时在 `artifacts/maintenance/tmp-retirements/<id>.json` 登记已消耗状态，记录清单SHA-256、范围、跳过理由、实际文件数／字节和结果，不复制内容。部分失败也不自动重试或复用该ID；预览不会消耗ID。该入口只供明确人工授权，不接入自动维护、定时任务或后台轮询。本轮限定一次清理，收尾仅统计容量，不再追加 `Maintain-Project.ps1 -Apply` 等第二轮删除。隔离回归为 `powershell.exe -NoProfile -File tools/maintenance/temporary-retirement.test.ps1`，并按共享入口影响执行既有清理与维护回归。
 
+## 早期清理规则与自动维护沿革
+
+本节及后续旧入口按原版本追溯。实际执行先核对[现行容量分支](#容量触发与深度瘦身2026-10-15)、[临时内容保护期](#tmp-临时内容的生命周期2026-10-11)和[维护工具](../../tools/maintenance/README.md)。
+
 以下旧清理过程按当时规则追溯；与本节冲突的tmp归档说明不再适用。
 
-2026-10-11前四条修复交付收尾：当前ZIP的实际解压／运行、313成员与源码冻结输入已核验，保留当前交付、旧包历史证据、截图及存档。手动预览后删除一个到龄生成夹具2,013,769字节；release预览0候选／2近期保护，本轮过程目录保持原处，不绕过30分钟保护。最终空闲 `scripts/Maintain-Project.ps1 -Apply` 为8.144GiB，低于10GiB阈值，广域删除0。细节见[项目瘦身](project-slimming.md#前四条修复交付收尾2026-10-11)及[交付证明（原件已退役）](../archive/history-cleanup-20261024.md)。
+2026-10-11前四条修复交付收尾：当前ZIP的实际解压／运行、313成员与源码冻结输入已核验，保留当前交付、旧包历史证据、截图及存档。手动预览后删除一个到龄生成夹具2,013,769字节；release预览0候选／2近期保护，本轮过程目录保持原处，不绕过30分钟保护。最终空闲 `scripts/Maintain-Project.ps1 -Apply` 为8.144GiB，低于10GiB阈值，广域删除0。细节见[项目瘦身](project-slimming.md#前四条修复交付收尾2026-10-11)及[交付证明（原件已退役）](../archive/workspace/history-cleanup-20261024.md)。
 
 截图存储采用[统一维护策略](../../tools/maintenance/README.md#截图与产物归属)：重复成功尺寸保持全部断言，拍摄前筛选代表；关键 PNG 保留真实 DPI，普通预览与额外 process 图采用 WebP 品质90，盒子联系表仅引用原图。Python 编码依赖与预检见[资源工具](../../tools/assets/README.md)。已核验旧候选／矩阵及同 SHA 派生资源按逐文件清单通过 `scripts/Clean-Intermediates.ps1 -ImageCopiesManifest <maintenance内清单>` 先预览再 `-Apply`；仅删图片，保留报告、失败、必要代表、原素材、规则、存档和当前交付。该人工入口不接入自动维护，继续保护30分钟近期修改、文档链接、内容变化、路径／链接／嵌套仓库、活跃进程和互斥。实际结果见[项目瘦身](project-slimming.md#截图精简与普通预览2026-10-10)。
 
@@ -107,9 +113,11 @@ v1.0.3新增已知隔离副本 `tmp/portable-storage-<六位随机后缀>`，通
 
 日常本地运行 `pnpm package:win`，只生成唯一完整EXE和本地清单；`--edition`已明确拒绝。内部payload ZIP及逐文件manifest留 `artifacts/package-payloads/v<版本>/`，不作为用户运行ZIP。仅在用户明确声明发布到GitHub时才准备source ZIP；现有本地打包入口不会自动生成源码包，也不执行发布。
 
+## 维护入口与删除前核验
+
 `scripts/` 提供三个可从任意工作目录运行的 PowerShell 清理与维护入口，共用 [清理实现](../../tools/maintenance/cleanup-local.ps1)：
 
-交付目录分组后，当前指针仍为唯一身份入口；Node与PowerShell维护读取共用交付路径校验。旧清理模式仍只处理releases直属项，不递归处理版本分组或retired目录，不能将其能力外推为新目录的退役授权。目录整理的迁移与验证记录见[整理归档](../archive/tooling-delivery-organization-2026-10-15.md)。
+交付目录分组后，当前指针仍为唯一身份入口；Node与PowerShell维护读取共用交付路径校验。旧清理模式仍只处理releases直属项，不递归处理版本分组或retired目录，不能将其能力外推为新目录的退役授权。目录整理的迁移与验证记录见[整理归档](../archive/delivery/tooling-delivery-organization-2026-10-15.md)。
 
 - [scripts/Clean-Releases.ps1](../../scripts/Clean-Releases.ps1)：清理 `artifacts/releases` 中低于 `package.json` 当前版本的程序／源码 ZIP、配套交付／逐文件清单、解压程序和独立打包目录；当前／未来版本及不认识的名称默认保留。版本重新编号后，可用 `-RetiredVersions 1.6.0` 显式指定已退役标签，仍执行全部安全检查；禁止指定当前版本，自动维护不接受该选项。
 - 用户明确要求本地只留最新导出时，手动 `scripts/Clean-Releases.ps1 -KeepLatestOnly`先预览，核对后加 `-Apply`。该模式只处理 `artifacts/releases/`直属项；新格式读取 `artifacts/package-payloads/v<版本>/current.json`并保护唯一完整EXE、payload、manifest及指针，要求实际EXE通过证明和双哈希一致；读取历史双格式时仍逐项保护原edition。已有同版旧已发布EXE／ZIP／source／manifest仍保留，明确逐文件SHA备份后才能退役原位置；不清理其他历史证据目录或内部payload目录。无新格式指针时兼容旧ZIP及匹配清单保护。沿用进程、路径、链接、近期修改、指纹及互斥保护，不与其他清理选择模式或自动维护混用。
@@ -123,6 +131,8 @@ v1.0.3新增已知隔离副本 `tmp/portable-storage-<六位随机后缀>`，通
 删除前核对当前完整EXE和内部payload的SHA，要求相同snapshot的实际EXE通过证明；只有历史ZIP格式才使用匹配档案哈希的 `portable: true`／`result: passed`记录。缺包、未验证、字节变化或容量超标但无候选时安全保留并报告。执行前及逐项删除前检查进程，解析绝对路径并核对仓库边界，拒绝 junction／符号链接和嵌套仓库；同目录清理互斥，候选的逐项路径／字节／修改时间指纹在删除前复核。不能读进程、候选变化或检查失败时停止，不结束用户进程。部分失败保留已执行清单供复查。
 
 [操作命令唯一入口](../../tools/maintenance/README.md#开发环境操作tmp-临时内容的生命周期2026-10-11)
+
+## 构建与隔离验证副本
 
 `build/` 供 `pnpm start` 使用，默认保留；手动 `scripts/Clean-Intermediates.ps1` 明确要删除时可加 `-IncludeBuild`，之后先执行 `pnpm build` 再启动。已确认最近候选停止使用时，手动入口可显式设置 `-MinimumAgeMinutes 0`，它不跳过其他安全检查。自动维护禁止这两种放宽；阈值可用 `-HighWaterGiB`、`-LowWaterGiB` 调整，低水位必须小于高水位。`.pnpm-store/`、`node_modules/`、工具缓存、正式存档、原始素材和历史证据继续保留；保护内容占用过大时只报告，不为达到阈值扩大删除范围。脚本不更改 PowerShell 执行策略、正式用户数据或其他项目环境。
 
@@ -138,7 +148,7 @@ v1.0.4 将 `tmp/box-layout-*`、`tmp/debug-portable-*`、`tmp/debug-recovery-*`�
 
 修改工具后运行 `powershell.exe -NoProfile -File tools/maintenance/cleanup-local.test.ps1` 与 `powershell.exe -NoProfile -File tools/maintenance/project-maintenance.test.ps1`。前者检查手动预览、ZIP／进程／链接／白名单／近期保护、脚本无恢复备份退役及显式构建清理；后者用隔离 Git 主仓库和 worktree 检查目录发现、不重复计量、高低水位、最旧优先、互斥及候选耗尽。测试不清理真实 release，结果分别保存在 `artifacts/maintenance/cleanup-history/tool-checks/current/tool-tests.json` 和 `artifacts/maintenance/project-maintenance-tools/tool-tests.json`。
 
-### 手动历史截图去重
+## 手动历史截图去重
 
 用户明确要求清理历史证据时，可用 `scripts/Clean-Intermediates.ps1 -DuplicateScreenshotsManifest <清单路径>` 先预览，核对后加 `-Apply`。清单位于 `artifacts/maintenance/`，版本字段为 `1`，`groups` 列出不重叠的历史目录及其直接 PNG 文件；每项含 `path`、`bytes`、`sha256` 和 `retainedPath`。仅接受 `artifacts/maintenance/v<版本>/` 下低于当前 `package.json` 版本的经人工审计截图；当前与更高版本拒绝退役，不接受整个目录删除，不与其他手动选择或自动维护混用。
 
@@ -156,13 +166,13 @@ v1.0.4 将 `tmp/box-layout-*`、`tmp/debug-portable-*`、`tmp/debug-recovery-*`�
 
 相关隔离检查为 `powershell.exe -NoProfile -File tools/maintenance/historical-screenshots.test.ps1`；修改共用入口同时执行既有手动、自动维护、同字节去重和历史可再生副本退役回归。实际执行结果进入 [项目瘦身](project-slimming.md)，运行 ZIP 内容与版本号不因截图清理改变。
 
-### 手动可再生副本与旧包退役
+## 手动可再生副本与旧包退役
 
 同类型也允许精确选择上述测试目录中的单个旧 `room.sqlite`。目录若有近期辅助文件，将它们作为独立保留证据绑定SHA-256，任何变化阻止删除主库；只删除已过保护期的主库，不降低30分钟保护、不移动或删除近期WAL／SHM。原审计仍记录整个测试数据库文件组；这一选择限已退出且不再运行的模拟夹具，不用于业务数据库。
 
-2026-10-06增加手动 `isolated-test-database` 类型：仅接受 `artifacts/maintenance/v<版本>/pokemon-expansion-verification/integration/run-<数字>-<八位十六进制>/worker-mixed`，目录内只能有 `room.sqlite` 及其WAL／SHM。清单完整记录所有文件哈希；另含 `audit.path/sha256`，对应保留证据中的数据库只读摘要（来源、路径、SHA-256、v1／v2、journal行数），并保留相邻 `results.json` 的源码哈希／原结论。只用于已结束的自动模拟测试，运行进程、近期修改及其他保护照常生效；正式存档和未知目录拒绝处理。
+2026-10-06增加手动 `isolated-test-database` 类型：仅接受清理工具已登记的历史测试数据库，目录内只能有 `room.sqlite` 及其WAL／SHM。清单完整记录所有文件哈希；另含 `audit.path/sha256`，对应保留证据中的数据库只读摘要（来源、路径、SHA-256、v1／v2、journal行数），并保留相邻 `results.json` 的源码哈希／原结论。只用于已结束的自动模拟测试，运行进程、近期修改及其他保护照常生效；正式存档和未知目录拒绝处理。
 
-自动隔离中间物新增已核验的六位随机后缀 `tmp/pokemon-expansion-runtime-*`、`tmp/pokemon-expansion-normal-play-*`、`tmp/pokemon-expansion-effects-*` 和 `tmp/portable-storage-games-*`，分别由现有扩展实际窗口／普通节奏／特效／三游戏恢复验证生成。类似的素材、资料目录仍保留。长任务完成后必须核查逻辑体积并安全维护，结果归[项目瘦身](project-slimming.md)。
+自动隔离中间物包含六位随机后缀 `tmp/portable-storage-games-*`。类似的素材、资料目录仍保留。长任务完成后必须核查逻辑体积并安全维护，结果归[项目瘦身](project-slimming.md)。
 
 用户 2026-10-05 授权完整检查通过后清理无后续用途内容。方案及实际结果见 [项目瘦身](project-slimming.md)。`scripts/Clean-Intermediates.ps1 -RetiredGeneratedManifest <相对清单>` 默认预览，核对后追加 `-Apply`；不与其他清理模式组合，不进入自动维护。
 
@@ -172,11 +182,11 @@ v1.0.4 将 `tmp/box-layout-*`、`tmp/debug-portable-*`、`tmp/debug-recovery-*`�
 
 `node tools/maintenance/verify-project.mjs --evidence=<独立名>` 检查整个 Markdown 库的本地文件／章节链接与当前运行包哈希、文件总量、必要模块、体积和排除规则。结果进入当前版本对应的独立维护目录；省略名称时使用时间戳，避免覆盖旧验收。历史退役后先修复指向包的文档链接，再执行此检查；运行时安全、规则、显示和对局验收仍用对应真实验证器。
 
-### 清理记录集中归档
+## 清理记录集中归档
 
 2026-10-09用户更新要求：清理历史归档不再需要；历史版本内容核对无需复用后可删除。此要求取代下述2026-10-06的完整归档保留约定，不再把已退役的临时程序、浏览器数据或旧清理记录原样归档以抵消空间回收。当前交付与验收、原素材、规则资料、正式存档及可复用内容继续保留。删除采用明确清单，沿用路径、链接、嵌套仓库、工程进程、近期修改、互斥与当前交付保护；只留本轮精简删除清单和结果，失效文档链接改指本轮记录。历史归档说明仅用于追溯旧行为。
 
-2026-10-08用户指定的旧版本审计采用独立窄范围脚本，复用上述当前ZIP证明、共享进程保护器及路径／近期／指纹／哈希／互斥检查；仅处理明确清单中的旧截图、旧程序副本、ZIP、原型构建与过期构建输出，不扩展自动维护范围。过程、中途工程进程保护停止及恢复结果见[瘦身记录](../archive/project-slimming-2026-10-05-to-08.md#用户指定旧版本资料清理2026-10-08)，原始资料、存档、当前验收与原清理历史保持保护。
+2026-10-08用户指定的旧版本审计采用独立窄范围脚本，复用上述当前ZIP证明、共享进程保护器及路径／近期／指纹／哈希／互斥检查；仅处理明确清单中的旧截图、旧程序副本、ZIP、原型构建与过期构建输出，不扩展自动维护范围。过程、中途工程进程保护停止及恢复结果见[瘦身记录](../archive/workspace/project-slimming-2026-10-05-to-08.md#用户指定旧版本资料清理2026-10-08)，原始资料、存档、当前验收与原清理历史保持保护。
 
 2026-10-06 用户明确要求新建归档目录并原样移入 `local-cleanup-*`。每轮清理操作结束后，将 maintenance 直属的已结束记录目录移入 `artifacts/maintenance/cleanup-history/directories/`，保留原目录名、全部文件及记录原字节，不删除、不合并目录内容，不覆盖同名目标。清理工具当前仍在直属目录生成记录，归档由收尾步骤完成；运行中的记录不得移动。
 

@@ -4,7 +4,7 @@
 
 | 模块                                      | 采用范围与文档                                                                                                  |
 | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| [宝可梦奇遇](pokemon-encounters/index.ts) | 2–6人，原版六格与九宫格扩展分别维护规则和存档；[游戏主题](../docs/games/pokemon-encounters/README.md)           |
+宝可梦奇遇保留原版六格玩法，见[游戏规格](../docs/games/pokemon-encounters/README.md)。
 | [现代艺术](modern-art/index.ts)           | 3–5人，70卡、五种拍卖、四轮估值与隐藏现金；[游戏主题](../docs/games/modern-art/README.md)                       |
 | [电力公司](power-grid/index.ts)           | 2–6人，仅经典德国修正版，42城／六区／83边；[游戏主题](../docs/games/power-grid/README.md)                       |
 | [拉密](rummikub/index.ts)                 | 经典2–4人，106张牌、私有牌架、整回合桌面重组与百搭释放；[游戏主题](../docs/games/rummikub/README.md)            |

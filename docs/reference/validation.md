@@ -2,7 +2,7 @@
 
 本页只维护选择哪些检查、证明边界、输入绑定、复用与失败政策；[当前验收](acceptance.md#当前源码与本地交付)维护当前状态及原结果索引，[安装验收](installation-validation.md)维护安装必须证明什么，精确CLI／环境变量／参数示例唯一维护在[测试工具](../../tools/test/README.md)。命令存在不表示执行过，文档迁移不产生产品通过结论。
 
-历史专项方法、旧版本命令、实测结果、失败和原哈希完整保存在[整理前原文](../archive/validation-before-consolidation-2026-10-23.md)，旧URL在页尾兼容。新任务按下列现行主题进入，不根据日期追加段落或旧包名称推定当前行为。
+历史专项方法、旧版本命令、实测结果、失败和原哈希完整保存在[整理前原文](../archive/engineering/validation-before-consolidation-2026-10-23.md)，旧URL在页尾兼容。新任务按下列现行主题进入，不根据日期追加段落或旧包名称推定当前行为。
 
 ## 按变更范围选择检查
 
@@ -98,7 +98,7 @@ version 1独立项仍须显式id、runtime、script及args数组（无参数也�
 
 通过必须同时匹配输入、方法、参数、组合、环境和完整证据；候选／失败／未执行／历史声明／原件缺失分别标识。该项所需原件缺失、损坏、哈希或绑定不全时拒绝复用，不靠当前代码或补填元数据追认旧证明。旧固定目录、历史角色名、旧EXE／ZIP和方法版本保留原身份，不能因改名或文档整理转换证明等级。
 
-历史路径不再存在时先核查逐文件退役、迁移映射、原报告或同字节备份；缺少来源就明确标为缺失，不能统一推断已安全退役。旧链接可转成保留原地址与出处的核查入口，但不得把入口修复称为原件恢复。原24处的逐项结论见[历史地址核查](../archive/historical-evidence-audit-2026-10-23.md)，未闭合原件仍禁止用于当前复用。
+历史路径不再存在时先核查逐文件退役、迁移映射、原报告或同字节备份；缺少来源就明确标为缺失，不能统一推断已安全退役。旧链接可转成保留原地址与出处的核查入口，但不得把入口修复称为原件恢复。原24处的逐项结论见[历史地址核查](../archive/delivery/historical-evidence-audit-2026-10-23.md)，未闭合原件仍禁止用于当前复用。
 
 报告留实际版本／源码或产物SHA、环境、方法、参数、结果、证据位置与局限；当前事实从验收索引进入。证据名使用全新安全名称，不覆盖失败和返修；verificationOutput等按实际输入版本生成位置，不在规范写死某个旧公开版本。临时夹具和正式证据按[工作区维护](workspace-maintenance.md#tmp-临时内容的生命周期2026-10-11)区分，清理不得由一次通过或文件忽略状态自动授权。
 
@@ -136,7 +136,7 @@ version 1独立项仍须显式id、runtime、script及args数组（无参数也�
 - 独立视觉审查每图新上下文，只接收单图、中性提示及允许的偏好／职责基线；与自然整局、能力fixture、效果fixture和实体设备分别认定，具体方法见[视觉审查职责](../subagent/visual-review.md)。截图先落盘，不覆盖同阶段多次动作；实际操作和首屏命中不能用事后滚到目标替代。
 - 简介／规则浮窗要实际解码主题图片，检查章节、字号、触控、滚动、关闭／Escape焦点恢复及查看不改变revision、checkpoint、计时或身份。规则文字、数字、箭头由代码排版，原创场景与真实截图分开；有损WebP不能宣称与原PNG逐像素一致。按采用版本维护来源，不能把早期三游戏27组合当成整个现行目录通过。
 - 原始固定局面、受控事件与普通自然对局分别记录；自然发生一次事件不表示覆盖全部事件，快速自然对局、普通节奏检查点及完整自然整局不能互换。真人动作必须得到权威保存回执，私看只投影本人；不往正式服务加全状态／作弊端点以方便夹具。人机、媒体及阶段模拟不能冒充真人思考或听感。
-- 历史便携检验器遇到真实人机保存引起的stale-revision暂停竞争时，仅同实例／同分支的暂停意图最多重取8次；其它命令不重试，逐次计数和首次冲突原证据保留。该已限定方法不授予一般动作盲重试，也不放宽服务校验。旧方法详见[原专项边界](../archive/validation-before-consolidation-2026-10-23.md#游戏介绍弹窗布局检查)。
+- 历史便携检验器遇到真实人机保存引起的stale-revision暂停竞争时，仅同实例／同分支的暂停意图最多重取8次；其它命令不重试，逐次计数和首次冲突原证据保留。该已限定方法不授予一般动作盲重试，也不放宽服务校验。旧方法详见[原专项边界](../archive/engineering/validation-before-consolidation-2026-10-23.md#游戏介绍弹窗布局检查)。
 - 内存测量区分源码复制fixture、GC后的renderer／DOM／监听器／本应用进程与磁盘容量；不能以整机RAM、不同运行时绝对工作集、模拟1200checkpoint或20轮导航推断真实长局或长期有界内存。完整回退历史仍须保留，源码测量和桌面运行按原方法分别认定。
 - LAN专项才允许显式本机网卡监听，默认127.0.0.1；不得修改防火墙／路由器或正式存档，系统防火墙变化另需授权。本机网卡可达不证明真实Wi-Fi；故障、延迟、重启、回退、重复启动及端口占用按实际执行记录，不能借全量聚会脚本扩大盒子／单游戏任务。
 - 服务载荷压缩属于[构建运行契约](build-and-run.md#服务载荷无损压缩)，工具回归命令见[构建工具](../../tools/build/README.md)。规则、数据、地图拓扑、人机记忆与各游戏决策点仍归游戏主题，不由文档整理改写。
@@ -155,39 +155,35 @@ version 1独立项仍须显式id、runtime、script及args数组（无参数也�
 
 <a id="阿瓦隆专项构建与验证"></a>
 
-阿瓦隆专项构建与验证：见[对应正文](../archive/validation-before-consolidation-2026-10-23.md#阿瓦隆专项构建与验证)。
+阿瓦隆专项构建与验证：见[对应正文](../archive/engineering/validation-before-consolidation-2026-10-23.md#阿瓦隆专项构建与验证)。
 
 <a id="uno-专项构建与验证"></a>
 
-UNO 专项构建与验证：见[对应正文](../archive/validation-before-consolidation-2026-10-23.md#uno-专项构建与验证)。
+UNO 专项构建与验证：见[对应正文](../archive/engineering/validation-before-consolidation-2026-10-23.md#uno-专项构建与验证)。
 
 <a id="拉密专项构建与验证"></a>
 
-拉密专项构建与验证：见[对应正文](../archive/validation-before-consolidation-2026-10-23.md#拉密专项构建与验证)。
+拉密专项构建与验证：见[对应正文](../archive/engineering/validation-before-consolidation-2026-10-23.md#拉密专项构建与验证)。
 
 <a id="扫码与直接打开入口验证2026-10-08"></a>
 
-扫码与直接打开入口验证（2026-10-08）：见[对应正文](../archive/validation-before-consolidation-2026-10-23.md#扫码与直接打开入口验证2026-10-08)。
+扫码与直接打开入口验证（2026-10-08）：见[对应正文](../archive/engineering/validation-before-consolidation-2026-10-23.md#扫码与直接打开入口验证2026-10-08)。
 
 <a id="玩家横屏与滚动条验证2026-10-08"></a>
 
-玩家横屏与滚动条验证（2026-10-08）：见[对应正文](../archive/validation-before-consolidation-2026-10-23.md#玩家横屏与滚动条验证2026-10-08)。
+玩家横屏与滚动条验证（2026-10-08）：见[对应正文](../archive/engineering/validation-before-consolidation-2026-10-23.md#玩家横屏与滚动条验证2026-10-08)。
 
-<a id="根加入入口与研究重设计验证2026-10-08"></a>
+<a id="根加入入口验证2026-10-08"></a>
 
-根加入入口与研究重设计验证（2026-10-08）：见[对应正文](../archive/validation-before-consolidation-2026-10-23.md#根加入入口与研究重设计验证2026-10-08)。
+根加入入口验证（2026-10-08）：见[对应正文](../archive/engineering/validation-before-consolidation-2026-10-23.md#根加入入口验证2026-10-08)。
 
 <a id="107-浏览器玩家与穿透恢复验证v103"></a>
 
-10.7 浏览器玩家与穿透恢复验证（v1.0.3）：见[对应正文](../archive/validation-before-consolidation-2026-10-23.md#107-浏览器玩家与穿透恢复验证v103)。
-
-<a id="宝可梦三胜大局与叫声续验2026-10-06"></a>
-
-宝可梦三胜大局与叫声续验（2026-10-06）：见[对应正文](../archive/validation-before-consolidation-2026-10-23.md#宝可梦三胜大局与叫声续验2026-10-06)。
+10.7 浏览器玩家与穿透恢复验证（v1.0.3）：见[对应正文](../archive/engineering/validation-before-consolidation-2026-10-23.md#107-浏览器玩家与穿透恢复验证v103)。
 
 <a id="宝可梦引导与动漫切入验证2026-10-05"></a>
 
-宝可梦引导与动漫切入验证（2026-10-05）：见[对应正文](../archive/validation-before-consolidation-2026-10-23.md#宝可梦引导与动漫切入验证2026-10-05)。
+宝可梦引导与动漫切入验证（2026-10-05）：见[对应正文](../archive/engineering/validation-before-consolidation-2026-10-23.md#宝可梦引导与动漫切入验证2026-10-05)。
 
 <a id="独立视觉审查截图"></a>
 
@@ -195,7 +191,7 @@ UNO 专项构建与验证：见[对应正文](../archive/validation-before-conso
 
 <a id="真实命令"></a>
 
-真实命令：见[对应正文](../archive/validation-before-consolidation-2026-10-23.md#真实命令)。
+真实命令：见[对应正文](../archive/engineering/validation-before-consolidation-2026-10-23.md#真实命令)。
 
 <a id="游戏介绍弹窗布局检查"></a>
 
@@ -219,19 +215,19 @@ UNO 专项构建与验证：见[对应正文](../archive/validation-before-conso
 
 <a id="游戏库并发与内存"></a>
 
-游戏库、并发与内存：见[对应正文](../archive/validation-before-consolidation-2026-10-23.md#游戏库并发与内存)。
+游戏库、并发与内存：见[对应正文](../archive/engineering/validation-before-consolidation-2026-10-23.md#游戏库并发与内存)。
 
 <a id="聚会可靠性"></a>
 
-聚会可靠性：见[对应正文](../archive/validation-before-consolidation-2026-10-23.md#聚会可靠性)。
+聚会可靠性：见[对应正文](../archive/engineering/validation-before-consolidation-2026-10-23.md#聚会可靠性)。
 
 <a id="手机围桌与等级"></a>
 
-手机围桌与等级：见[对应正文](../archive/validation-before-consolidation-2026-10-23.md#手机围桌与等级)。
+手机围桌与等级：见[对应正文](../archive/engineering/validation-before-consolidation-2026-10-23.md#手机围桌与等级)。
 
 <a id="游玩节奏与显示"></a>
 
-游玩节奏与显示：见[对应正文](../archive/validation-before-consolidation-2026-10-23.md#游玩节奏与显示)。
+游玩节奏与显示：见[对应正文](../archive/engineering/validation-before-consolidation-2026-10-23.md#游玩节奏与显示)。
 
 <a id="agent入口迁入的执行约束"></a>
 
@@ -251,12 +247,12 @@ Windows完整性与隔离验收：见[对应正文](installation-validation.md#w
 
 <a id="完整安装与程序更新的证据分层"></a>
 
-见[原专项入口](../archive/validation-before-consolidation-2026-10-23.md#完整安装与程序更新的证据分层)。
+见[原专项入口](../archive/engineering/validation-before-consolidation-2026-10-23.md#完整安装与程序更新的证据分层)。
 
 <a id="正式执行记录与证明封存"></a>
 
-见[原专项入口](../archive/validation-before-consolidation-2026-10-23.md#正式执行记录与证明封存)。
+见[原专项入口](../archive/engineering/validation-before-consolidation-2026-10-23.md#正式执行记录与证明封存)。
 
 <a id="正式执行记录与证明封存接口待验证"></a>
 
-见[原专项入口](../archive/validation-before-consolidation-2026-10-23.md#正式执行记录与证明封存接口待验证)。
+见[原专项入口](../archive/engineering/validation-before-consolidation-2026-10-23.md#正式执行记录与证明封存接口待验证)。

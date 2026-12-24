@@ -4,8 +4,6 @@
 
 查[开发路线图](tasks/roadmap.md)选择当前工作，查[活动任务](tasks/README.md)核对接续条件。[编码 Agent 提效与项目技能](archive/engineering/development-efficiency-20261225.md)已完成。
 
-[开发路线图](tasks/roadmap.md)列出优先级、当前进度和依赖。[产品品质与平台架构升级联合专项](tasks/product-upgrade.md)安排《现代艺术》和《太阳神》两轮试点，分别验收界面、桌面性能与完整安装包。
-
 [联合专项阶段报告](reports/product-upgrade-2026-12-16.md)逐轮核对三条线的输入、实测、失败、未验证项和下一步。
 
 ## 开始开发
@@ -31,7 +29,7 @@
 [公共实现与现行文档专项治理](reports/project-governance-2026-12-01.md)记录本次端口、同步、控件、洗牌、兼容分支和文档迁移的改动及验证。
 
 - [参考主题](reference/README.md)、[待办与接续](tasks/README.md)、[重要决策](decisions/README.md)、[协作职责](subagent/README.md)。
-- [维护、来源与迁移规则](reference/maintenance.md)、[历史归档](archive/README.md)、[历史证据可用性核查](archive/historical-evidence-audit-2026-10-23.md)。
+- [维护、来源与迁移规则](reference/maintenance.md)、[历史归档](archive/README.md)、[历史证明与缺口](reference/acceptance.md#历史证明与缺口)。
 - [已导入资源](../assets/README.md)、[原始素材工作区](reference/project-structure.md#外部美术素材工作区)、[用户偏好原话](reference/art-preferences-sources.md)。
 - [工作区维护](reference/workspace-maintenance.md)、[深度瘦身](reference/deep-slimming-methodology.md)、[历次容量结果](reference/project-slimming.md)。
 

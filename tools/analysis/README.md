@@ -4,10 +4,14 @@
 
 [产品升级三线报告](../../docs/reports/product-upgrade-2026-12-16.md)记录适用输入及结果。以下工具仅作诊断，使用统一范围计划，不导出安装器。
 
+## 桌面重启与安装包容量
+
 - [Windows 候选运行清单](desktop-upgrade/prepare-windows-manifest.mjs)从同一候选、系统安装证明和保留运行目录生成测量输入。范围 `shared,tooling`，输出到该任务的 `desktop/` 证据目录，原件和当前交付均保持只读。
 - [重启对照](desktop-upgrade/measure-tauri-restart.mjs)配合[窗口及浏览器退出探针](desktop-upgrade/BrowserLifetime.cs)，范围 `shared,tooling`。使用冻结的共同载荷，记录联机、关闭、进程重叠与同配置重启。运行清单、提前观察、匹配测试调度和两款游戏恢复的参数见[桌面复验入口](../../apps/desktop/tauri-prototype/README.md#windows-正常关闭与快速重启)。
 - [封存容量复核](package-upgrade/capacity-report.mjs)用 `node --import=tsx`，范围 `tooling`。传入相同候选的 `--candidate`、`--proof` 和全新 `--report` 路径。逐层对账外层 ZIP 与游戏归档，压缩字节不可跨层累加，也不能推算安装器的实际差额。
 - [源码容量对照](package-upgrade/source-capacity.mjs)用 Node，范围 `tooling`。传 `--games=modern-art,ra`、`--report=artifacts/maintenance/<任务ID>/<新文件>.json`，复测另传 `--compare=<同游戏基线报告>`。使用生产配方和内容缓存构建指定游戏单元及正式策略、Worker，逐文件复核并单独计算 Deflate 字节。保持输入集合及环境一致，核对配方变化后再归因。
+
+## 只读盘点与运行测试的区别
 
 [空间分析](storage/README.md)为明确的只读审计入口，默认不覆盖报告，也不删除内容。预算报告使用 `node tools/analysis/budgets/game-budget-report.mjs`；`--initialize` 会改写游戏 `game-module.json`，仅在预算初始化任务使用。
 
@@ -17,21 +21,11 @@
 
 [开发环境](../../docs/reference/development.md)维护具体运行要求；[工具总索引](../README.md)用于按任务定位。下表覆盖本分类文件，内部辅助不作为独立业务命令。
 
+## 预算、玩法与运行测量工具
+
 | 工具                                                                                                                                           | 入口／用途                                                                                                   |
 | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | [budgets/game-budget-report.mjs](budgets/game-budget-report.mjs)                                                                               | `node tools/analysis/budgets/game-budget-report.mjs`                                                         |
-| [games/pokemon-encounters/analyze-pokemon-expansion-matches.mjs](games/pokemon-encounters/analyze-pokemon-expansion-matches.mjs)               | `node tools/analysis/games/pokemon-encounters/analyze-pokemon-expansion-matches.mjs`                         |
-| [games/pokemon-encounters/analyze-pokemon-expansion-strength.mjs](games/pokemon-encounters/analyze-pokemon-expansion-strength.mjs)             | `node tools/analysis/games/pokemon-encounters/analyze-pokemon-expansion-strength.mjs`                        |
-| [games/pokemon-encounters/audit-pokemon-expansion-completion.mjs](games/pokemon-encounters/audit-pokemon-expansion-completion.mjs)             | `node tools/analysis/games/pokemon-encounters/audit-pokemon-expansion-completion.mjs`                        |
-| [games/pokemon-encounters/measure-pokemon-expansion-continuation.mjs](games/pokemon-encounters/measure-pokemon-expansion-continuation.mjs)     | `node tools/analysis/games/pokemon-encounters/measure-pokemon-expansion-continuation.mjs`                    |
-| [games/pokemon-encounters/measure-pokemon-expansion-flow.mjs](games/pokemon-encounters/measure-pokemon-expansion-flow.mjs)                     | `node tools/analysis/games/pokemon-encounters/measure-pokemon-expansion-flow.mjs`                            |
-| [games/pokemon-encounters/measure-pokemon-expansion-matches.mjs](games/pokemon-encounters/measure-pokemon-expansion-matches.mjs)               | `node tools/analysis/games/pokemon-encounters/measure-pokemon-expansion-matches.mjs`                         |
-| [games/pokemon-encounters/measure-pokemon-expansion-strategy-probe.mjs](games/pokemon-encounters/measure-pokemon-expansion-strategy-probe.mjs) | `node tools/analysis/games/pokemon-encounters/measure-pokemon-expansion-strategy-probe.mjs`                  |
-| [games/pokemon-encounters/measure-pokemon-expansion.mjs](games/pokemon-encounters/measure-pokemon-expansion.mjs)                               | `node tools/analysis/games/pokemon-encounters/measure-pokemon-expansion.mjs`                                 |
-| [games/pokemon-encounters/pokemon-expansion-flow-observer.mjs](games/pokemon-encounters/pokemon-expansion-flow-observer.mjs)                   | 内部辅助／声明／夹具；由对应入口调用                                                                         |
-| [games/pokemon-encounters/pokemon-expansion-flow-observer.test.mjs](games/pokemon-encounters/pokemon-expansion-flow-observer.test.mjs)         | 工具隔离回归：`node --test tools/analysis/games/pokemon-encounters/pokemon-expansion-flow-observer.test.mjs` |
-| [games/pokemon-encounters/pokemon-expansion-flow-runner.mjs](games/pokemon-encounters/pokemon-expansion-flow-runner.mjs)                       | 内部辅助／声明／夹具；由对应入口调用                                                                         |
-| [games/pokemon-encounters/pokemon-expansion-match-runner.mjs](games/pokemon-encounters/pokemon-expansion-match-runner.mjs)                     | 内部辅助／声明／夹具；由对应入口调用                                                                         |
 | [memory/measure-game-heap.mjs](memory/measure-game-heap.mjs)                                                                                   | `node tools/analysis/memory/measure-game-heap.mjs`                                                           |
 | [runtime/measure-runtime.mjs](runtime/measure-runtime.mjs)                                                                                     | `node --import tsx tools/analysis/runtime/measure-runtime.mjs --samples=24`                                  |
 | [runtime/measure-workers.mjs](runtime/measure-workers.mjs)                                                                                     | `node tools/analysis/runtime/measure-workers.mjs`；独立重测Worker段                                          |
@@ -63,7 +57,7 @@ UNO 可传 `--uno-calibration=<JSON 路径>` 启用离线 B 组，`--uno-samples
 
 [audit-decision-learning.ts](bots/audit-decision-learning.ts) 读取 `--evidence=<冻结计划和分玩法报告目录>` 与 `--checkpoints=<断点目录>`，复算标签权重、拟合系数、调参结果及整场胜率和区间。可重复传 `--confirmation=<独立确认计划路径>`，同时核对候选摘要、开局互斥、配对记录和确认判定。[任务计划与结果](../../docs/tasks/bot-rise.md#剩余玩法的决策评分学习)
 
-[train-decision-learning-v2.ts](bots/train-decision-learning-v2.ts) 用 `--pilot`、`--plan`、`--directory` 和 `--jobs` 执行扩展玩法二轮对照。计划冻结 32 个拟合、16 个调参、48 个开发开局及正式开局起点。`--stage=development` 先生成配对标签，再用独立整局比较基线、候选扩展和学习评分。`--reuse-prefixes` 复用首次改选前的整局动作摘要和快照。完整开局记录逐项原子保存，核对任务输入后可调整并发续跑。`--stage=formal` 仅接受通过开发筛选的同一权重，按开发块方差冻结样本量，并在预定范围内至多扩样一次。宝可梦扩展使用 `--fixed-expansion-work`，结果范围限定为离线开发。
+[train-decision-learning-v2.ts](bots/train-decision-learning-v2.ts) 用 `--pilot`、`--plan`、`--directory` 和 `--jobs` 执行玩法二轮对照。计划冻结 32 个拟合、16 个调参、48 个开发开局及正式开局起点。`--stage=development` 先生成配对标签，再用独立整局比较基线、候选扩展和学习评分。`--reuse-prefixes` 复用首次改选前的整局动作摘要和快照。完整开局记录逐项原子保存，核对任务输入后可调整并发续跑。`--stage=formal` 仅接受通过开发筛选的同一权重，按开发块方差冻结样本量，并在预定范围内至多扩样一次。
 
 [audit-decision-learning-v2.ts](bots/audit-decision-learning-v2.ts) 接受 `--evidence=<二轮证据目录>`、`--pilots=<逗号分隔的玩法>` 及可选 `--uno-development=<报告>`。复算独立拟合、调参、开发和正式对照，检查开局完整性、分池和门槛。[二轮结果](../../docs/tasks/bot-rise.md#第二轮未达标玩法复验)
 
@@ -92,7 +86,7 @@ python -B tools/analysis/bots/train-rl.py avalon tmp/<任务ID> --campaign 0 --w
 
 后续优化批次用 `--tuned` 对齐 UNO 的搜索训练与比较，或启用阿瓦隆邪方的保护节点和分阵营优化。同一候选可用 `--attribution-blocks` 冻结独立归因开局数。此模式即使开发未达晋级条件也运行独立归因，以区分开发波动与训练效果。电力公司（`power-grid`）和拉密（`rummikub`）从 `--campaign 2` 起支持，[适配器](bots/rl-adapters.ts) 负责各自的候选和特征。兼容验证可以通过 `--runs` 和 `--decisions` 调整开发预算，正式胜率门槛随原协议。
 
-[其余五个玩法的适配器](bots/rl-catalog-adapters.ts) 提供 `pokemon-original`、`pokemon-expansion`、`modern-art`、`ra` 和 `manila`。太阳神和现代艺术的绝悟对照使用已验收的评分权重。宝可梦扩展使用固定工作量对照，结果仅作为离线开发证据。加入 `--fixed-opponents --paired-reward` 后，强化轨迹与同开局、同受测席和同对手的现行策略轨迹配对，训练回报为两条轨迹的终局胜负差。修正后用新活动目录和新 `--campaign`，续跑旧断点须恢复和原清单一致的源码。
+[其余五个玩法的适配器](bots/rl-catalog-adapters.ts) 提供 `pokemon-original`、`modern-art`、`ra` 和 `manila`。太阳神和现代艺术的绝悟对照使用已验收的评分权重。
 
 配对回报训练可加 `--residual-margin`。行为采样和 PPO 计算都先减去冻结模仿模型的原始动作分，确定性评估再把增量叠加到现行策略的候选分，并给现行首选加上冻结门槛。同一开局的现行策略、零增量对照和强化候选分别保存动作摘要。零增量轨迹必须逐场和现行策略完全一致。UNO 启用这个参数时须同时使用 `--tuned`，沿用 B 组搜索。
 
@@ -106,7 +100,7 @@ python -B tools/analysis/bots/train-rl.py avalon tmp/<任务ID> --campaign 0 --w
 
 马尼拉的离线训练和正式源码入口共用 [动作编码和候选实现](../../games/manila/bot/rl-model.ts)。四人绝悟模型须和发行、规则、策略身份一同登记，新局按已登记的模型引用绑定。验收以正式计划冻结的模型和配对口径为准。
 
-梅林的 `--learned-phase team|vote` 可分别检验提名和投票。刺客实验配合 `--learned-role assassin --learned-phase assassinate` 评估终局选人；`--sample-role` 将训练对局的受测席设置为该角色，开发及正式席位仍由冻结的全座位计划决定。宝可梦扩展可用 `--expansion-work balanced` 运行按局面工作量分配假设数的离线试验。UNO 的 `--decision-context` 复用现行出牌特征并保持 B 组搜索预算。
+梅林的 `--learned-phase team|vote` 可分别检验提名和投票。刺客实验配合 `--learned-role assassin --learned-phase assassinate` 评估终局选人；`--sample-role` 将训练对局的受测席设置为该角色，开发及正式席位仍由冻结的全座位计划决定。UNO 的 `--decision-context` 复用现行出牌特征并保持 B 组搜索预算。
 
 现代艺术的 `--art-node offer|price` 可把增量改选限于选画及双重拍卖补牌，或拍卖阶段的定价、竞价和买入。每场记录分阶段改选次数，开发与正式对照继续打完整四轮。
 
@@ -151,10 +145,10 @@ python -B tools/analysis/bots/train-rl.py avalon tmp/<任务ID> --campaign 0 --w
 
 ## UNO 真人试跑的存档核对
 
-试跑结束后关闭本次房间应用，保留一份 `room.sqlite` 副本。命令使用只读连接，接受排表、参与编号和场次。默认读取副本中的当前房间，给出 `--match-id=<对局编号>` 时也可读取 SQLite 日志中的对应对局。将输出的单场记录放入试跑模板副本的 `matches`，补填实际构建和参与者反馈。[冻结排表](../../docs/archive/uno-human-pilot-slots-20261217.md) · [记录模板](bots/uno-human-pilot/record-template.json)
+试跑结束后关闭本次房间应用，保留一份 `room.sqlite` 副本。命令使用只读连接，接受排表、参与编号和场次。默认读取副本中的当前房间，给出 `--match-id=<对局编号>` 时也可读取 SQLite 日志中的对应对局。将输出的单场记录放入试跑模板副本的 `matches`，补填实际构建和参与者反馈。[冻结排表](../../docs/archive/bots/uno-human-pilot-slots-20261217.md) · [记录模板](bots/uno-human-pilot/record-template.json)
 
 ```powershell
-node --import tsx tools/analysis/bots/capture-uno-pilot.ts --roster=docs/archive/uno-human-pilot-slots-20261217.md --save-copy=E:/pilot/room.sqlite --participant=UNO-01 --play=1 --duration-seconds=900
+node --import tsx tools/analysis/bots/capture-uno-pilot.ts --roster=docs/archive/bots/uno-human-pilot-slots-20261217.md --save-copy=E:/pilot/room.sqlite --participant=UNO-01 --play=1 --duration-seconds=900
 node tools/analysis/bots/uno-human-pilot/summarize-pilot.mjs --input=E:/pilot/record.json
 ```
 

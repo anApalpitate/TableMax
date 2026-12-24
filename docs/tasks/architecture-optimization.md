@@ -1,11 +1,12 @@
-# 架构优化
+# 桌面架构优化【2】
+
+[已完成阶段【1】](../archive/platform/architecture-optimization-part1-20261223.md) · [任务目录](README.md)
 
 ## 任务接续速查
 
 - 目标是用一套桌面接口兼容 Windows 和 macOS，同时优化完整交付体积、启动、长局保存与多人同步。桌面候选采用 Tauri 2，现有工程实现见[架构](../reference/architecture.md)。
-- 已复核 1.0.9.2 的九个签名玩法和 Apple Silicon 装配的 100 个成员。Windows 原型的回环桥接、本地开局、旧发行恢复、长局保存、慢轮询和服务更新屏障已有定向证据。后续按输入变化定向补测。[验收复核及证据哈希](../../artifacts/maintenance/architecture-optimization-20261129/architecture-rollout-review.json)
 - Windows 保留本地正式版 1.0.9.3 的 WinForms 路径。[平台联合实测](../reports/platform-joint-2026-12-24.md)已有新源码的可操作计时、两种宿主的端口释放和游戏恢复记录。本轮 WinForms [启动指标已通过](#体积与性能门槛)。Tauri 原型若推进换壳，仍须验证[安装及更新交接](#windows-安装契约适配待实施)。
-- **Mac 本轮验收**：按用户最新要求，以架构到位为完成标准。已核对 Tauri 2 的 WKWebView 平台适配、共享服务与私有管道、Apple Silicon 载荷清单及交叉类型检查。Mac 原生链接、真机运行和交付验证留待 Mac 交付阶段。[本轮验收范围](#下一批执行单) · [macOS 服务端运行包的独立范围](macos-adaptation.md)
+- Mac 原生链接、真机与交付另验。[服务端包](macos-adaptation.md)独立推进。
 
 ## 产品需求与架构约束
 
@@ -57,8 +58,6 @@ Windows 完整安装 EXE 的现行上限是 **50,000,000 字节**。[公开版�
 
 ## 原型顺序与完成标准
 
-桌面主线按 1 → 2 → 3 → 6 → 7 推进。阶段 1 已核验现行安装器并采集 Windows 隐藏 WebView2 启动、长历史保存与回环发送基线。阶段 4、5 已实现并通过定向验证，完整对局和实机验证仍按阶段 6 执行。
-
 ### 下一批执行单
 
 在 2026-12-24 的同载荷样本中未观察到浏览器跨重开重叠。以下为后续变更或换壳时的复验方法。Apple Silicon 本轮以架构与装配验收收口。收到新导出包的明确要求后，可提前实测 Windows 完整候选 EXE 的体积。Windows 按本轮实机验收结果决定交付；Mac 原生和实机证据在后续交付时取得。
@@ -70,9 +69,9 @@ Windows 完整安装 EXE 的现行上限是 **50,000,000 字节**。[公开版�
    - [1.0.9.3 候选载荷的分段复验](../reports/product-upgrade-2026-12-16.md#候选载荷上的桌面重启复验)已确认，快速关窗后，旧浏览器与重启进程重叠时仍会出现 Tauri 窗口创建长尾。提前挂接探针后，默认组和匹配调度组分别有 2/16 对出现重叠。后续同载荷复验见[平台联合实测](../reports/platform-joint-2026-12-24.md)。保留这些早期重叠与失败样本，不能用本次小样本推断所有设备已消除长尾。
    - **范围与步骤**：以已复现的正常窗口快速关闭和重启为起点，记录 Wry 析构、浏览器退出、服务排空、宿主退出和重新可操作的时序。改动限于桌面宿主、私有 IPC、启动／退出链路或相关诊断。服务校验若需继续优化，单独做同壳 A/B 并复跑签名及损坏修复用例。
    - **通过条件**：按同一时钟记录进程启动、服务就绪、页面联机及管理页可操作。采样前固定各组次数、缓存条件和最近秩 p95 算法；分开记录全新配置、同配置重启和最终 EXE 首启。启动判定见[体积与性能门槛](#体积与性能门槛)。合法管理调用成功；错误来源、玩家路由及子框架调用拒绝；正常退出排空，强制退出释放服务端口，重启能恢复已确认动作。回环或隐藏窗口的联机标记保留为诊断。
-3. **核对 Apple Silicon 架构与装配（阶段 2、3，已完成）**
-   - **范围与结果**：WKWebView 平台适配沿用共享桌面接口、顶层与来源校验、服务私有管道和退出方案。Apple Silicon 载荷清单为 100 个文件，九个签名玩法的发行映射与 Windows 对照一致。`aarch64-apple-darwin` 交叉类型检查通过，证据覆盖源码与装配。[载荷清单](../../artifacts/maintenance/architecture-optimization-20261129/apple-silicon/runtime-manifest-1.0.9.2.json) · [交叉类型检查](../../artifacts/maintenance/architecture-optimization-20261129/tauri/bridge-auto-apple-typecheck.log)
+3. **Mac 真机验证**
    - **后续交付验证**：Mac 交付时执行 Xcode 原生链接、WKWebView 桥接、离线启动、退出恢复和设备验收，记录实际 macOS 与产物标识。[真机执行入口](../../apps/desktop/tauri-prototype/README.md#apple-silicon-真机验收入口)
+
 4. **完成 Windows 真实对局和长局验证（阶段 4、5、6）**
    - **范围与步骤**：Windows 原生冒烟后，用实体手机和真实 LAN 完成 UNO 加入、操作、掉线和恢复，覆盖长局追加、确认丢失重试、旧分支与已撤权连接；再用现代艺术验证固定出画音效、全屏、布局与帧间隔。用同一夹具逐项隔离壳、保存和轮询改动，只修有证据的回归。
    - **通过条件**：管理端与每位玩家显示各自授权视图，旧连接不可提交，重试只生效一次，重启恢复一致。对现有阶段 4、5 夹具报告新增决策点编码数、保存 p95 和 DB／WAL 增量，以及慢轮询的队列、字节和正常玩家延迟。真机测点击反馈 p95 ≤ 50 毫秒、Windows 配对对局响应退化 ≤ 10%、实体 4K／60 Hz 固定场景 p95 帧间隔 ≤ 22 毫秒，并核对可听声音与 Windows DPI。每项保留设备、输入、原始测量及通过／失败／待测结果。
@@ -93,17 +92,15 @@ Windows 完整安装 EXE 的现行上限是 **50,000,000 字节**。[公开版�
 2. **再接健康确认**。Windows 宿主消费同用户私有管道的健康参数，启动子服务前从其继承环境移除令牌。管理窗口初始化且服务映射核验一致后，向现有 helper 回报四位构建号、安装实例、数据目录、载荷与映射哈希及两个进程身份，由 helper 复核并确认。优先验证正确输入和错版本、错发行映射、错进程三类拒绝用例。[健康确认协议](../../apps/desktop/native/InstallationSession.cs) · [helper 验证](../../apps/desktop/installation-runtime/UpdateHelper.cs)
 3. **最后接更新交接**。保留可信管理窗口的更新权限和启动器唤起既有窗口的行为。复用服务端无进行中对局检查和拒收新动作。只有收到排空确认、服务以状态 0 退出且宿主正常退出后，才由现有 helper 提交升级。源码夹具先验证成功及拒绝分支，再进入同一完整候选 EXE 的实际安装和更新验收。[运行与更新契约](../reference/build-and-run.md#windows-安装与整个程序更新)
 
-更新须区分准备排空、服务退出和宿主退出。复用旧证据前先核实映射与输入。[双阶段关闭记录](../archive/architecture-optimization-20261217.md#windows-安装契约适配待实施)
+更新须区分准备排空、服务退出和宿主退出。复用旧证据前先核实映射与输入。[双阶段关闭记录](../archive/platform/architecture-optimization-20261217.md#windows-安装契约适配待实施)
 
-## 原型与验证记录
+<a id="从现状到目标"></a>
+<a id="阶段-1-建立现有产品基线"></a>
+<a id="阶段-2-抽离共享载荷与平台装配"></a>
+<a id="阶段-3-验证最小-tauri-壳与体积可行性"></a>
+<a id="阶段-4-验证长局存档的增量写入"></a>
+<a id="阶段-5-按证据决定是否合并慢连接快照"></a>
+<a id="阶段-6-集成验证与真实对局"></a>
+<a id="容量证据"></a>
 
-现行 Windows 节奏、两端试点和验收结论见[联合专项](product-upgrade.md#阶段记录)与[阶段报告](../reports/product-upgrade-2026-12-16.md)。下面各阶段沿用桌面原型的七阶段编号。长局增量保存、慢连接合并及 Apple Silicon 装配的已有结果仅覆盖原输入，实机与完整 EXE 另验。
-
-- <a id="从现状到目标"></a>[从现状到目标](../archive/architecture-optimization-20261217.md#从现状到目标)
-- <a id="阶段-1-建立现有产品基线"></a>[阶段 1　建立现有产品基线](../archive/architecture-optimization-20261217.md#阶段-1-建立现有产品基线)
-- <a id="阶段-2-抽离共享载荷与平台装配"></a>[阶段 2　抽离共享载荷与平台装配](../archive/architecture-optimization-20261217.md#阶段-2-抽离共享载荷与平台装配)
-- <a id="阶段-3-验证最小-tauri-壳与体积可行性"></a>[阶段 3　验证最小 Tauri 壳与体积可行性](../archive/architecture-optimization-20261217.md#阶段-3-验证最小-tauri-壳与体积可行性)
-- <a id="阶段-4-验证长局存档的增量写入"></a>[阶段 4　验证长局存档的增量写入](../archive/architecture-optimization-20261217.md#阶段-4-验证长局存档的增量写入)
-- <a id="阶段-5-按证据决定是否合并慢连接快照"></a>[阶段 5　按证据决定是否合并慢连接快照](../archive/architecture-optimization-20261217.md#阶段-5-按证据决定是否合并慢连接快照)
-- <a id="阶段-6-集成验证与真实对局"></a>[阶段 6　集成验证与真实对局](../archive/architecture-optimization-20261217.md#阶段-6-集成验证与真实对局)
-- <a id="容量证据"></a>[容量证据](../archive/architecture-optimization-20261217.md#容量证据)
+[历史批次与旧章节索引](../archive/platform/architecture-optimization-part1-20261223.md)
