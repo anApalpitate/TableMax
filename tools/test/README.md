@@ -139,12 +139,24 @@ node tools/test/platform/verify-save-storage-games.mjs <上一步最后一行JSO
 
 version 2内容绑定计划、`--changes`、`--force`、环境绑定和单轮收尾见[开发入口](../../docs/reference/development.md#内容绑定的验收计划2026-10-11)。新增runner辅助为[evidence.mjs](runner/evidence.mjs)、[plan.mjs](runner/plan.mjs)、[run-plan.mjs](runner/run-plan.mjs)和[round.mjs](runner/round.mjs)；隔离回归为[evidence.test.mjs](runner/evidence.test.mjs)、[plan.test.mjs](runner/plan.test.mjs)。[support/delivery-session.mjs](support/delivery-session.mjs)一次实际EXE启动顺序覆盖相关界面，[desktop/verify-delivery-session.mjs](desktop/verify-delivery-session.mjs)保留原空box三端代表检查，只适用于对应历史包；[support/download-loopback.mjs](support/download-loopback.mjs)与[platform/verify-download-loopback.mjs](platform/verify-download-loopback.mjs)提供生产安装器回环故障夹具（需`node --import=tsx`）。下载回环入口只检查内部事务／原安装行为，不表示现行仍有游戏下载入口；这些检查不等于游戏完整矩阵、当前完整EXE或真实线上／设备验收。
 
+### 只读影响分析
+
+`node tools/test/runner/inspect-impact.mjs --scope=game:uno games/uno/rules/engine.ts` 从确切文件出发，按[范围登记](runner/scopes.mjs)列出静态使用方和候选测试。可给多个路径，或改用已复核的 `--changes=<清单>`。直接路径必须存在，已删除文件须显式列入清单。清单过期时停止。只有 Markdown 时跳过依赖图。
+
+默认回传 4 KiB 摘要。用 `--json` 查看完整路径、SHA 和依赖链。CHECK 是所选范围内的候选，OUTSIDE 仅提示跨范围使用，UNKNOWN 和 REVIEW 需回看未登记项或动态读取。未给范围时列出各范围候选。只读分析不启动测试、不写报告、不证明覆盖完整。涉及动态资源、原生代码、产品场景或用户权限时核查实际入口，按[范围规范](../../docs/reference/validation.md#按变更范围选择检查)选择验收。
+
+### 预设
+
 `--preset=rules|ui|resources|tooling` 可用逗号选择实际受影响类别，必须同时给出 `--scope` 和本任务 `--changes` SHA 清单；不能混用 `--plan` 或准确文件筛选。预设从 [scopes.mjs](runner/scopes.mjs) 的现有范围登记选择准确测试文件和已登记的工具回归，产品包／设备矩阵仍用显式计划。`--list` 显示执行、复用和排除及其理由；变化清单过期直接拒绝。游戏及动态输入尚未审完的项保守选择受影响范围，执行但不缓存，不能把预设输出当作完整产品验收。
 
 ```powershell
 node tools/test/runner/test-scoped.mjs --scope=game:modern-art --preset=ui --changes=<owned.json> --list
 node tools/test/runner/test-scoped.mjs --scope=tooling --preset=tooling --changes=<owned.json>
 ```
+
+预设带 `--list` 会写选择报告。仅需只读判断时用[影响分析](#只读影响分析)，明确 Vitest 文件也可用 [selectUnitTests](runner/scopes.mjs)。范围必须覆盖所选测试全部依赖，未登记项另审。
+
+### 执行与日志
 
 version 1、version 2 和准确文件 Vitest 入口均关闭子项自动维护，由父轮至多尝试一次。多阶段任务设置 `TABLEMAX_AUTO_MAINTENANCE=0`，最终统一安全收尾；不改变低通过率排序、串行、[统一失败阈值](../../docs/reference/validation.md#历史通过率与失败阈值)或历史统计规则。阶段读缓存只共享本阶段真实读取的字节和环境查询；执行前后另建阶段重新 SHA 核验，不使用 mtime 放行。结果附加规划／执行前／执行后指纹、证据复验、环境查询、读取次数和字节、执行与收尾耗时。
 
