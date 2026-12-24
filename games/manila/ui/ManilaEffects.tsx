@@ -24,6 +24,7 @@ import coin from '../../../assets/games/manila/audio/coin-v1.flac';
 import dice from '../../../assets/games/manila/audio/dice-v1.flac';
 import water from '../../../assets/games/manila/audio/water-v1.flac';
 import bell from '../../../assets/games/manila/audio/bell-v1.flac';
+import yardResult from '../../../assets/games/manila/audio/yard-result.flac';
 import dock from '../../../assets/games/manila/audio/dock-v1.flac';
 import boarding from '../../../assets/games/manila/audio/boarding-v1.flac';
 import repair from '../../../assets/games/manila/audio/repair-v1.flac';
@@ -32,6 +33,7 @@ import celebration from '../../../assets/games/manila/audio/celebration-v1.flac'
 import boatImage from '../../../assets/games/manila/boat-v1.webp';
 import { cargoNames, seatColors } from './labels';
 import { useVoyageMotion } from './useVoyageMotion';
+import { landingRate } from './voyage-motion';
 import './effects.css';
 
 import auction from '../../../assets/games/manila/audio/auction.flac';
@@ -45,6 +47,7 @@ const sources: Record<ManilaCue, string> = {
   dice,
   water,
   bell,
+  'yard-result': yardResult,
   dock,
   boarding,
   repair,
@@ -284,7 +287,7 @@ export function ManilaEffects({ session }: { session: GameHost }) {
     feedback.revision === view.revision;
   const active = !disabled && fresh && motion.length > 0;
   const control = useRef<HTMLButtonElement | null>(null);
-  useVoyageMotion(session, control, reduced, disabled);
+  const activeLegs = useVoyageMotion(session, control, reduced, disabled);
   const media = useRef<HTMLAudioElement | null>(null);
   const seen = useRef(new SavedFeedback(feedback));
   const generation = useRef(0);
@@ -364,23 +367,34 @@ export function ManilaEffects({ session }: { session: GameHost }) {
             return;
           audio.pause();
           const landing = landingAfterRoll(motion);
-          audio.onended = landing
-            ? () => {
-                audio.onended = null;
-                if (
-                  permit !== generation.current ||
-                  document.hidden ||
-                  media.current !== audio
-                )
-                  return;
-                audio.src = sources[landing];
-                setPlaybackVolume(audio, 0.36);
-                void audio.play().catch(() => {
-                  if (permit === generation.current) setBlocked(true);
-                });
-              }
-            : null;
-          audio.src = sources[cue];
+          // The docking mix includes the dice. Starting it on dice.onended
+          // would repeat the roll and shift the contact behind the hull.
+          const track = landing === 'dock' ? 'dock' : cue;
+          audio.onended =
+            landing === 'repair'
+              ? () => {
+                  audio.onended = null;
+                  if (
+                    permit !== generation.current ||
+                    document.hidden ||
+                    media.current !== audio
+                  )
+                    return;
+                  audio.src = sources[landing];
+                  audio.playbackRate = 1;
+                  setPlaybackVolume(audio, 0.36);
+                  void audio.play().catch(() => {
+                    if (permit === generation.current) setBlocked(true);
+                  });
+                }
+              : null;
+          audio.src = sources[track];
+          audio.playbackRate =
+            track === 'dock' || track === 'yard-result'
+              ? landingRate(activeLegs.current, motion, track)
+              : 1;
+          // Pilot moves without a roll skip the embedded 526 ms dice intro.
+          if (track === 'dock' && landing !== 'dock') audio.currentTime = 0.54;
           setPlaybackVolume(
             audio,
             cue === 'wood'
@@ -407,7 +421,16 @@ export function ManilaEffects({ session }: { session: GameHost }) {
     // isolated placement. The revision gate also invalidates a pending claim.
     if (cue === 'wood') window.setTimeout(play, 85);
     else play();
-  }, [feedback, active, enabled, canPlay, player, unlocked, motion]);
+  }, [
+    feedback,
+    active,
+    enabled,
+    canPlay,
+    player,
+    unlocked,
+    motion,
+    activeLegs,
+  ]);
   useEffect(() => {
     if (!active || document.hidden) return;
     const root = control.current?.closest('.mn-screen');

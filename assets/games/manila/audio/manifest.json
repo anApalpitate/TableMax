@@ -1,6 +1,6 @@
 {
-  "version": 3,
-  "source": "OpenAI Sound, local edit (2026-12-24)",
+  "version": 4,
+  "source": "OpenAI Sound, local edits (2026-12-24 and 2026-12-25)",
   "files": [
     {
       "id": "wood",
@@ -120,25 +120,31 @@
     {
       "id": "dock",
       "file": "dock-v1.flac",
-      "source": "OpenAI Sound, local edit (2026-12-24)",
-      "description": "靠岸",
-      "sampleRate": 32000,
+      "source": "OpenAI Sound, local edit (2026-12-25)",
+      "description": "掷骰靠港 · 水流、木船碰岸与海鸟。无掷骰时跳过片头。",
+      "sampleRate": 24000,
       "channels": 2,
-      "bytes": 18604,
-      "sha256": "df102c3a55d43ea726e1d4fbf0af0fbff9a859d7ad44c6a16a43b4ad1dd79687",
-      "seconds": 0.39740625,
-      "peak": 0.507782,
-      "rms": 0.031104,
-      "original": "manila_dock.wav",
-      "originalSha256": "312dcbcfd26f6c0ede39fb6c9b295782ddc72c19a024cc2119a079df7be2edd3",
-      "decodedPcmSha256": "7dddef05099e38e49d0bd7ef4ffef9024e06f8a3b6a62762cdbedb7bf0d04008",
+      "bytes": 79287,
+      "sha256": "28e6136ca7bb173b87c957e8f3b34deaa7634c00f21b88831d7dc377c0f9aee9",
+      "seconds": 2.773791666666667,
+      "peak": 0.511963,
+      "rms": 0.025646,
+      "original": "dock.wav",
+      "originalSha256": "4273a78e1dc8b0d8071dd9fe4a5a8e0ecd2e089283e0a9efe02e81e4c60e472a",
+      "decodedPcmSha256": "9c4017a4d7911dfcfc5492084aa32e7ee494b67b11c9a8d30704ac047ebc8ab8",
       "runtime": "assets/games/manila/audio/dock-v1.flac",
-      "runtimeBytes": 18604,
-      "runtimeSha256": "df102c3a55d43ea726e1d4fbf0af0fbff9a859d7ad44c6a16a43b4ad1dd79687",
-      "durationSeconds": 0.39740625,
-      "rate": 32000,
-      "samples": 12717,
-      "bits": 16
+      "runtimeBytes": 79287,
+      "runtimeSha256": "28e6136ca7bb173b87c957e8f3b34deaa7634c00f21b88831d7dc377c0f9aee9",
+      "durationSeconds": 2.773791666666667,
+      "rate": 24000,
+      "samples": 66571,
+      "bits": 16,
+      "encoding": "FLAC PCM16, 13 significant bits",
+      "mixedWith": {
+        "file": "dice-v1.flac",
+        "sha256": "8db64dc638fa20a4a6f54bdc8d085fa87686f22f4e9622b1967c5eda6d9f78e6",
+        "gainRatio": 1.3611111111111112
+      }
     },
     {
       "id": "repair",
@@ -277,7 +283,35 @@
       "rate": 32000,
       "samples": 8447,
       "bits": 16
+    },
+    {
+      "id": "yard-result",
+      "file": "yard-result.flac",
+      "source": "OpenAI Sound, local edit (2026-12-25)",
+      "description": "入坞与航次结算 · 保留港铃，木架承重后敲击",
+      "sampleRate": 24000,
+      "channels": 2,
+      "bytes": 91322,
+      "sha256": "fc31eff9b7d7880d9ada191a20df3874a25bf7b720ae6ab4046fd128f530fb6e",
+      "seconds": 3.121625,
+      "peak": 0.502197,
+      "rms": 0.031589,
+      "original": "yard.wav",
+      "originalSha256": "a9cc396a484f59a4fc0aa758b7ae480db2e21666537d1bedba48f74d8b7ead83",
+      "decodedPcmSha256": "89046580ba7b792315baabab1a7c3fdfe4c923ae4b236912f8c9cf604393e57c",
+      "durationSeconds": 3.121625,
+      "mixedWith": {
+        "file": "bell-v1.flac",
+        "sha256": "0a7324e7ded1448912eee36a1a8eb0563b628edb7cb9698b43efc160b80cd59c"
+      },
+      "runtime": "assets/games/manila/audio/yard-result.flac",
+      "runtimeBytes": 91322,
+      "runtimeSha256": "fc31eff9b7d7880d9ada191a20df3874a25bf7b720ae6ab4046fd128f530fb6e",
+      "rate": 24000,
+      "samples": 74919,
+      "bits": 16,
+      "encoding": "FLAC PCM16, 13 significant bits"
     }
   ],
-  "totalRuntimeBytes": 168089
+  "totalRuntimeBytes": 320094
 }

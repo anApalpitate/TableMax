@@ -1,6 +1,12 @@
 import { expect, it } from 'vitest';
 import type { BoatView } from '../rules/view';
-import { passages, VoyageMotion, type SailingBoard } from './voyage-motion';
+import {
+  passages,
+  passageTiming,
+  landingRate,
+  VoyageMotion,
+  type SailingBoard,
+} from './voyage-motion';
 
 const boat = (
   cargo: BoatView['cargo'],
@@ -27,6 +33,27 @@ const after: SailingBoard = {
 };
 const start = { instanceId: 'harbor', branch: 2, revision: 8, game: before };
 const saved = { ...start, revision: 9, game: after };
+
+it('places a single hull contact at the matching lane and travel time', () => {
+  const roll = passages(before, after);
+  const dock = ['manila:sail', 'manila:arrive:silk'];
+  const yard = ['manila:result', 'manila:repair:ginseng'];
+  expect(landingRate([], dock, 'dock')).toBe(1);
+  expect(landingRate(roll, ['manila:arrive:other'], 'dock')).toBe(1);
+  expect(landingRate(roll, yard, 'yard-result')).toBeCloseTo(
+    916 / (90 + 2 * 52 + 610 + 4 * 54),
+  );
+  for (const from of [7, 9, 10, 12, 13]) {
+    const first = { ...roll[0]!, from };
+    const legs = [roll[1]!, first];
+    const timing = passageTiming(first, 1);
+    expect(timing.delay).toBe(142);
+    expect(timing.duration).toBe(610 + (13 - from) * 54);
+    expect(862 / landingRate(legs, dock, 'dock')).toBeCloseTo(
+      timing.delay + timing.duration,
+    );
+  }
+});
 
 it('distinguishes docking from remaining at sea at 13, even after lane reordering', () => {
   expect(

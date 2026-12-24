@@ -10,3 +10,15 @@ it('plays at most one destination after sailing and respects higher results', ()
   expect(cueFor(['manila:setup'])).toBe('setup');
   expect(cueFor(['manila:voyage'])).toBe('bell');
 });
+
+it('distinguishes an actual shipyard landing from an insurance payment', () => {
+  const finalRoll = ['manila:sail', 'manila:result', 'manila:repair:ginseng'];
+  expect(cueFor(finalRoll)).toBe('yard-result');
+  expect(landingAfterRoll(finalRoll)).toBeNull();
+  expect(cueFor([...finalRoll, 'manila:repair:jade'])).toBe('yard-result');
+  expect(cueFor([...finalRoll, 'manila:ended'])).toBe('celebration');
+  expect(cueFor([...finalRoll, 'manila:plunder:silk'])).toBe('pirate');
+  expect(cueFor(['manila:result', 'manila:insurance-pay'])).toBe('bell');
+  expect(cueFor(['manila:insurance-pay'])).toBe('repair');
+  expect(cueFor(['manila:result', 'manila:arrive:silk'])).toBe('bell');
+});

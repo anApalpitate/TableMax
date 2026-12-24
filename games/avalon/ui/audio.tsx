@@ -163,6 +163,14 @@ export function AvalonSoundControl({
             return;
           audio.pause();
           audio.src = source;
+          // Reduced motion reveals the winning faction immediately. Skip the
+          // common sword movement for both outcomes.
+          if (
+            cue === 'assassination' &&
+            window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+          ) {
+            audio.currentTime = 1.1;
+          }
           // A single neutral seal for both choices, below the reveal level.
           setPlaybackVolume(audio, seal ? 0.34 : 0.56);
           audio.muted = false;

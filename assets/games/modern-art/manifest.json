@@ -205,8 +205,8 @@
   "status": "All six assets generated, visually verified and imported into UI; five atlases decoded in the real phone UI with all 70 catalog mappings checked, and the cover verified in the final portable box rendering. This records artwork integration, not overall game or portable-package acceptance.",
   "integrationVerification": "artifacts/maintenance/v1.0.0/modern-art/imagegen/integration-verification.json",
   "audio": {
-    "version": 3,
-    "source": "OpenAI Sound, local edit (2026-12-24)",
+    "version": 4,
+    "source": "OpenAI Sound, local edits (2026-12-24 and 2026-12-25)",
     "assets": [
       {
         "id": "offer",
@@ -475,26 +475,27 @@
       {
         "id": "sale",
         "file": "sale-v2.flac",
-        "source": "OpenAI Sound, local edit (2026-12-24)",
-        "description": "成交",
-        "sampleRate": 32000,
+        "source": "OpenAI Sound, local edit (2026-12-25)",
+        "description": "普通成交 · 木槌落下",
+        "sampleRate": 24000,
         "channels": 1,
-        "bytes": 4103,
-        "sha256": "a7a886ed969742397c61c966daa96b9fc1f87476b35d81d97a11e9b6e7b874cf",
-        "seconds": 0.1464375,
-        "peak": 0.722168,
-        "rms": 0.056839,
-        "original": "modern-art_sale.wav",
-        "originalSha256": "e99b951b2458df58c25940f7d2baed639dc4f76f9711ae3f22925c5365255256",
-        "decodedPcmSha256": "8b6d52bca759c5e281642c45daa8d6b81d56fb2b78d03bf66c7a900efe27d8d3",
+        "bytes": 13714,
+        "sha256": "082eaf2d9e02156d63f9ca73a578215518901c22dad0149d6a99ff2323442e22",
+        "seconds": 1.530375,
+        "peak": 0.518799,
+        "rms": 0.017465,
+        "original": "sale.wav",
+        "originalSha256": "640dda1f3c0b607f780e4726148b2409da8b148340728685c5f1669119d3e7da",
+        "decodedPcmSha256": "2da124aa459bedfef1402995fcc316b5d55afebe45981333a789eae1128a77e3",
+        "durationSeconds": 1.530375,
         "cue": "sale",
         "path": "sale-v2.flac",
-        "durationSeconds": 0.1464375,
         "measurements": {
-          "seconds": 0.1464375,
-          "peak": 0.722168,
-          "rms": 0.056839
-        }
+          "seconds": 1.530375,
+          "peak": 0.518799,
+          "rms": 0.017465
+        },
+        "encoding": "FLAC PCM16, 13 significant bits"
       },
       {
         "id": "round-start",
@@ -619,26 +620,27 @@
       {
         "id": "sealed-sale",
         "file": "sealed-sale.flac",
-        "source": "OpenAI Sound, local edit (2026-12-24)",
-        "description": "暗标揭晓并成交",
-        "sampleRate": 32000,
+        "source": "OpenAI Sound, local edit (2026-12-25)",
+        "description": "暗标成交 · 拆封后落槌",
+        "sampleRate": 24000,
         "channels": 1,
-        "bytes": 12805,
-        "sha256": "11b986b89f7b76b1035ecc6622cf75e36ca6e982e4203b850ece46b79064941e",
-        "seconds": 0.32875,
-        "peak": 0.692047,
-        "rms": 0.040559,
-        "original": "modern-art_sealed-sale.wav",
-        "originalSha256": "62a22cc4f969504616decde5f5ceb16a44559640617b1823e1bad197edb114ce",
-        "decodedPcmSha256": "a2ea9b619b213d1e465b5da2968b3aceb0eaa9c1f68199ce177d9ecc15e5fd1d",
+        "bytes": 19013,
+        "sha256": "1d9952c15417e4b3be2b584c6f38f5e4f2236952ae83a9d9ad0678c0673cb895",
+        "seconds": 1.5829583333333332,
+        "peak": 0.415039,
+        "rms": 0.023135,
+        "original": "sealed.wav",
+        "originalSha256": "9531f2611c0621f372cbaa2fe1a02e7e06c10af35aded7986a7c46a8d6da4816",
+        "decodedPcmSha256": "8a2b635c97582b61e24c16ee0da2da9a6946a04ffa91b6a217e7efa9f6d60444",
+        "durationSeconds": 1.5829583333333332,
         "cue": "sealed-sale",
         "path": "sealed-sale.flac",
-        "durationSeconds": 0.32875,
         "measurements": {
-          "seconds": 0.32875,
-          "peak": 0.692047,
-          "rms": 0.040559
-        }
+          "seconds": 1.5829583333333332,
+          "peak": 0.415039,
+          "rms": 0.023135
+        },
+        "encoding": "FLAC PCM16, 13 significant bits"
       },
       {
         "id": "last-round",

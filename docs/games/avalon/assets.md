@@ -19,20 +19,8 @@
 
 ## 原创离线音频
 
+当前 [音频清单](../../../assets/games/avalon/audio/manifest.json) 记录 14 条运行音轨。两条刺杀结局音效使用 OpenAI Sound 生成的素材剪辑，按 24 kHz 立体声 FLAC 存储。普通模式下前 1.10 秒的出剑过程完全相同。胜方徽记出现时，格挡分支接金属盾击，命中分支接重击与鸦声。减少动态模式从 1.10 秒处直接播放结果声。
 
-[生成脚本](../../../tools/assets/games/avalon/prepare-avalon-audio.mjs) 使用固定随机种子和原创建模，合成类鲁特琴拨弦、铜钟泛音、框鼓、纸蜡和剑鸣。没有下载采样、连续背景音乐或网络播放。固定 ffmpeg 工具的二进制哈希在音频清单中记录，原始 PCM 保留在 [音频原素材](../../../artifacts/avalon/audio/source-originals/)。
-
-| 事件资源（后缀 `-v1.flac`） | 时长 | 内容 |
-| --- | ---: | --- |
-| `pledge` | 0.65s | 纸蜡与安静拨弦宣誓 |
-| `team` | 1.4s | 圆桌召集的低鼓与上行拨弦 |
-| `ballot` | 0.48s | 所有秘密投票／任务提交共用的中性纸蜡 |
-| `approved`／`rejected` | 1.25／1.2s | 铜印与明亮开放五度／双鼓与下降音型 |
-| `quest-success`／`quest-fail` | 1.85／1.8s | 圣杯铜钟与上行音型／乌鸦扫声、低鼓与下降音型 |
-| `assassination` | 1.15s | 宝剑扫声与铜质落点 |
-| `good-win`／`evil-win` | 2.3s | 忠诚／邪恶的不同模态终句 |
-| `assassination-good`／`assassination-evil` | 2.6s | 剑鸣后约1.1s接胜方终句，配合复合全屏演出 |
-
-12 条运行 FLAC 共 676,088 字节，32kHz、16bit、立体声。每条都与原始 WAV 逐 PCM 字节回环一致，峰值不超过0.66，RMS为0.115；播放层音量0.56。尺寸、实际峰值、RMS、源／运行字节和 SHA-256 逐条记录在音频清单。
+此前的[合成脚本](../../../tools/assets/games/avalon/prepare-avalon-audio.mjs)与[原素材](../../../artifacts/avalon/audio/source-originals/)保留用于追溯旧版。当前运行文件、时长和哈希以音频清单为准。
 
 播放器只消费新保存的公开反馈，秘密提交无论选哪一张牌都使用 `ballot`。桌面指定输出去重，手机手势解锁与本机偏好、后台／禁播清理在 [交互与声画](interaction.md) 说明。测试默认静音，峰值与解码自动检查不表示人耳听感已验收。

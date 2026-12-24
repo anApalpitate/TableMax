@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 import type { GameHost } from '@tablemax/web-host';
 import type { ManilaView } from '../rules/view';
-import { VoyageMotion, type Passage } from './voyage-motion';
+import { VoyageMotion, passageTiming, type Passage } from './voyage-motion';
 
 function moveHull(root: Element, leg: Passage, index: number) {
   const lane = root.querySelector<HTMLElement>(
@@ -28,8 +28,7 @@ function moveHull(root: Element, leg: Passage, index: number) {
     vertical
       ? '0px ' + distance * (1 - fraction) + 'px'
       : -distance * (1 - fraction) + 'px 0px';
-  const delay = 90 + index * 52;
-  const duration = Math.min(955, 610 + Math.abs(leg.to - leg.from) * 54);
+  const { delay, duration } = passageTiming(leg, index);
   const options: KeyframeAnimationOptions = {
     duration,
     delay,
@@ -119,6 +118,7 @@ export function useVoyageMotion(
   disabled: boolean,
 ) {
   const playback = useRef(new VoyageMotion());
+  const activeLegs = useRef<Passage[]>([]);
   const { feedback, view, motion } = session;
   const game = view?.gameView as ManilaView | null;
   const sail = motion.includes('manila:sail');
@@ -146,13 +146,16 @@ export function useVoyageMotion(
       sail,
     );
     if (!eligible || !sail) {
+      activeLegs.current = [];
       stop.current?.();
       return;
     }
     if (!legs.length) return;
     stop.current?.();
+    activeLegs.current = legs;
     const cleanups = legs.map((leg, index) => moveHull(root, leg, index));
     const end = () => {
+      activeLegs.current = [];
       for (const cleanup of cleanups) cleanup?.();
       window.removeEventListener('resize', end);
       document.removeEventListener('visibilitychange', end);
@@ -168,4 +171,5 @@ export function useVoyageMotion(
     },
     [view?.instanceId, view?.branch, view?.revision],
   );
+  return activeLegs;
 }

@@ -1,6 +1,6 @@
 {
-  "version": 3,
-  "source": "OpenAI Sound, local edit (2026-12-24)",
+  "version": 4,
+  "source": "OpenAI Sound, local edits (2026-12-24 and 2026-12-25)",
   "files": [
     {
       "id": "place",
@@ -97,25 +97,26 @@
     {
       "id": "draw-two",
       "file": "draw-two-v2.flac",
-      "source": "OpenAI Sound, local edit (2026-12-24)",
-      "description": "加二",
-      "sampleRate": 32000,
+      "source": "OpenAI Sound, local edit (2026-12-25)",
+      "description": "加二 · 纸牌弹击与双拍",
+      "sampleRate": 24000,
       "channels": 2,
-      "bytes": 22419,
-      "sha256": "2d8530074330094b19e07dee8b55047b44707cb6714aa3d89fd9d9e0b48395ef",
-      "seconds": 0.42225,
-      "peak": 0.528564,
-      "rms": 0.028863,
-      "original": "uno_draw-two.wav",
-      "originalSha256": "2ef9eae6d0f4209bf7d68274de2ac986300d43c90a87a0bfb3cd0cb84bee41bd",
-      "decodedPcmSha256": "a90d2f5b5594f09f5b739b20ef43fa3f22336753603c47dc8ccdc8c4d2926507",
+      "bytes": 28935,
+      "sha256": "e967a7ec220a96adf93ae6fefbce59360e1a433fe71ec5c57440af6988a3d82f",
+      "seconds": 1.0323333333333333,
+      "peak": 0.445312,
+      "rms": 0.028398,
+      "original": "two.wav",
+      "originalSha256": "949e4cfeabf964e56230bbb52ffb4672f13431d9a01ad157af4f633d2162b69f",
+      "decodedPcmSha256": "589bd00bd125bf3d9d387b80452fb04cc19a20ec5c0627aaae9ea8d134aecf0d",
+      "durationSeconds": 1.0323333333333333,
       "runtime": "assets/games/uno/audio/draw-two-v2.flac",
-      "runtimeBytes": 22419,
-      "runtimeSha256": "2d8530074330094b19e07dee8b55047b44707cb6714aa3d89fd9d9e0b48395ef",
-      "durationSeconds": 0.42225,
-      "rate": 32000,
-      "samples": 13512,
-      "bits": 16
+      "runtimeBytes": 28935,
+      "runtimeSha256": "e967a7ec220a96adf93ae6fefbce59360e1a433fe71ec5c57440af6988a3d82f",
+      "rate": 24000,
+      "samples": 24776,
+      "bits": 16,
+      "encoding": "FLAC PCM16, 13 significant bits"
     },
     {
       "id": "wild",
@@ -143,25 +144,26 @@
     {
       "id": "draw-four",
       "file": "draw-four-v2.flac",
-      "source": "OpenAI Sound, local edit (2026-12-24)",
-      "description": "加四",
-      "sampleRate": 32000,
+      "source": "OpenAI Sound, local edit (2026-12-25)",
+      "description": "加四 · 弹簧回弹与俏皮收尾",
+      "sampleRate": 24000,
       "channels": 2,
-      "bytes": 20363,
-      "sha256": "b4a54eb90468e93fdf72d713064499ccefe069af1704ee7c930817ab37c8ba58",
-      "seconds": 0.5115,
-      "peak": 0.532867,
-      "rms": 0.03105,
-      "original": "uno_draw-four.wav",
-      "originalSha256": "6b4e57b5461d22dd053bcf763759cb0e834df4e0d368a597190b0a54ed865e98",
-      "decodedPcmSha256": "4117cf90b140834f511866b771ebc2abe699719413dc3755e60f934f8589c583",
+      "bytes": 48000,
+      "sha256": "74bd8e2aa69454a01b7b77c8d00de3814d1f22dd3978a7eb4e3f6dd13787665f",
+      "seconds": 1.91,
+      "peak": 0.300293,
+      "rms": 0.033409,
+      "original": "加四.wav",
+      "originalSha256": "254f4e5486cacc4afaddcf7098190c4eece92d85c2473b39664c3ad1c0a57c69",
+      "decodedPcmSha256": "7e1f3b2b665999cb24c6e57a50f9239aa2fc97141101176b6bdbe0c849e7d8ad",
       "runtime": "assets/games/uno/audio/draw-four-v2.flac",
-      "runtimeBytes": 20363,
-      "runtimeSha256": "b4a54eb90468e93fdf72d713064499ccefe069af1704ee7c930817ab37c8ba58",
-      "durationSeconds": 0.5115,
-      "rate": 32000,
-      "samples": 16368,
-      "bits": 16
+      "runtimeBytes": 48000,
+      "runtimeSha256": "74bd8e2aa69454a01b7b77c8d00de3814d1f22dd3978a7eb4e3f6dd13787665f",
+      "durationSeconds": 1.91,
+      "rate": 24000,
+      "samples": 45840,
+      "bits": 16,
+      "encoding": "FLAC PCM16, 13 significant bits"
     },
     {
       "id": "accept-four",
@@ -394,5 +396,5 @@
       "bits": 16
     }
   ],
-  "totalRuntimeBytes": 287109
+  "totalRuntimeBytes": 321262
 }

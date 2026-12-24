@@ -574,8 +574,9 @@ async function audioDecoders() {
       await context.close();
     }
   }, inputs);
-  assert.equal(decoded.length, 12);
-  assert.equal(new Set(decoded.map((file) => file.id)).size, 12);
+  assert.equal(decoded.length, 13);
+  assert.equal(new Set(decoded.map((file) => file.id)).size, 13);
+  assert.ok(decoded.some((file) => file.id === 'yard-result'));
   for (const file of decoded) {
     assert.equal(file.channels, 2);
     assert.ok(Math.abs(file.seconds - file.expectedSeconds) < 0.002, file.id);
@@ -583,7 +584,7 @@ async function audioDecoders() {
   }
   evidence.checks.push({
     check:
-      'Twelve SHA-bound short cues decode in actual WebView2 without connecting sound output',
+      'Thirteen SHA-bound short cues decode in actual WebView2 without connecting sound output',
     decoded,
     manifestSha256: hash(
       await readFile('assets/games/manila/audio/manifest.json'),

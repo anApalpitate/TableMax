@@ -56,6 +56,7 @@ export type ManilaCue =
   | 'dice'
   | 'water'
   | 'bell'
+  | 'yard-result'
   | 'dock'
   | 'boarding'
   | 'repair'
@@ -69,6 +70,9 @@ export function cueFor(motion: string[]): ManilaCue | null {
     );
   if (has('ended')) return 'celebration';
   if (has('plunder')) return 'pirate';
+  // This single track already contains the settlement bell. A payment alone
+  // must never imply that another boat has reached the shipyard.
+  if (has('result') && has('repair')) return 'yard-result';
   if (has('result') || has('voyage')) return 'bell';
   if (has('auction')) return 'auction';
   if (has('setup')) return 'setup';

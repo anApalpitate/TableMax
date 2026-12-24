@@ -9,6 +9,28 @@ export type Passage = {
   port: boolean;
 };
 
+/** The hull animation and the first contact in the soundtrack share this clock. */
+export function passageTiming(leg: Passage, index: number) {
+  const delay = 90 + index * 52;
+  const duration = Math.min(955, 610 + Math.abs(leg.to - leg.from) * 54);
+  return { delay, duration };
+}
+
+export function landingRate(
+  legs: Passage[],
+  motion: string[],
+  cue: 'dock' | 'yard-result',
+) {
+  const kind = cue === 'dock' ? 'arrive' : 'repair';
+  const index = legs.findIndex((leg) =>
+    motion.includes('manila:' + kind + ':' + leg.cargo),
+  );
+  if (index < 0) return 1;
+  const { delay, duration } = passageTiming(legs[index]!, index);
+  // Contact in the approved mixes occurs at 862 and 916 ms respectively.
+  return (cue === 'dock' ? 862 : 916) / (delay + duration);
+}
+
 // A landing is a change in the saved destination. Cell 13 on its own is
 // also a real position at sea. Neither the die nor the client chooses a dock.
 export function passages(
