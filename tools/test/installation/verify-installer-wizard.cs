@@ -630,7 +630,7 @@ internal static class InstallerWizardHarness
 
     private static IntPtr WaitMigrationEdit(IntPtr window)
     {
-        return Wait(() => Children(window).Any(handle => Caption(handle) == "继续使用旧版本数据") ? Children(window).FirstOrDefault(handle => Class(handle).IndexOf("Edit", StringComparison.OrdinalIgnoreCase) >= 0) : IntPtr.Zero, "Selected migration page", 5000);
+        return Wait(() => Children(window).Any(handle => Caption(handle) == "继续使用原版本数据") ? Children(window).FirstOrDefault(handle => Class(handle).IndexOf("Edit", StringComparison.OrdinalIgnoreCase) >= 0) : IntPtr.Zero, "Selected migration page", 5000);
     }
 
     private static void WaitReady(IntPtr window)

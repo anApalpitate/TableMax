@@ -11,8 +11,25 @@ import { randomUUID } from 'node:crypto';
 import { digest, keyOf } from '../runner/evidence.mjs';
 import { assertWorkspaceRoot } from '../../shared/workspace-root.mjs';
 
-/** Filesystem-only installation-shaped fixture. Never registers or installs an app. */
-export function createInstallationFixture(taskRoot = 'tmp') {
+/** Use the host and Roslyn from the same SDK installation. */
+export function installationCompiler(
+  root = process.env.DOTNET_ROOT ||
+    join(process.env.ProgramFiles ?? 'C:/Program Files', 'dotnet'),
+) {
+  const { sdk } = JSON.parse(readFileSync('global.json', 'utf8'));
+  return {
+    host: join(root, 'dotnet.exe'),
+    compiler: join(root, 'sdk', sdk.version, 'Roslyn/bincore/csc.dll'),
+  };
+}
+
+/** Allocate only a fresh directory below the selected, link-free task root. */
+export function createInstallationWork(
+  prefix,
+  taskRoot = process.env.TABLEMAX_PACKAGE_TASK_ROOT ?? 'tmp',
+) {
+  if (!/^[a-z][a-z0-9-]*-$/.test(prefix))
+    throw new Error('Invalid fixture prefix');
   assertWorkspaceRoot();
   if (taskRoot !== 'tmp' && !/^tmp\/[a-z0-9][a-z0-9-]{0,79}$/.test(taskRoot))
     throw new Error('Expected a task directory inside tmp');
@@ -20,7 +37,12 @@ export function createInstallationFixture(taskRoot = 'tmp') {
   assertNoLinks(temporary);
   mkdirSync(temporary, { recursive: true });
   assertNoLinks(temporary);
-  const work = mkdtempSync(join(temporary, 'installation-fixture-'));
+  return mkdtempSync(join(temporary, prefix));
+}
+
+/** Filesystem-only installation-shaped fixture. Never registers or installs an app. */
+export function createInstallationFixture(taskRoot = 'tmp') {
+  const work = createInstallationWork('installation-fixture-', taskRoot);
   const install = join(work, '程序 目录');
   const box = join(install, 'TableMax');
   const app = join(box, 'app');

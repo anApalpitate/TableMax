@@ -65,6 +65,28 @@ test('failed fixture compilation retains the original failure and never invokes 
   // resources must follow the project, with only the fixture trust substituted.
   const desktop = 'apps/desktop/native';
   const project = await readFile(join(desktop, 'TableMax.csproj'), 'utf8');
+  const linkedSources = Array.from(
+    project.matchAll(/<Compile\s+Include="([^"]+\.cs)"/g),
+    ([, path]) => resolve(desktop, path),
+  );
+  assert.ok(
+    linkedSources.includes(
+      resolve('apps/desktop/installation-runtime/DataCompatibility.cs'),
+    ),
+  );
+  for (const source of linkedSources) {
+    assert.ok(
+      commands[0].args.includes(source),
+      'Missing fixture input: ' + source,
+    );
+    const path = Object.keys(input.report.sourceHashes).find(
+      (name) => resolve(name) === source,
+    );
+    assert.equal(
+      input.report.sourceHashes[path],
+      (await record(source)).sha256,
+    );
+  }
   const resources = Array.from(
     project.matchAll(
       /<EmbeddedResource Include="([^"]+)"(?: LogicalName="([^"]+)")?\s*\/>/g,

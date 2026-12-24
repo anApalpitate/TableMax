@@ -1,7 +1,11 @@
+import {
+  createInstallationWork,
+  installationCompiler,
+} from '../support/installation-fixture.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { constants, createHash, generateKeyPairSync, sign } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { TextDecoder } from 'node:util';
 import { failureLimit } from '../runner/failure-policy.mjs';
@@ -75,8 +79,7 @@ const sourceHashes = async () =>
     ),
   );
 const before = await sourceHashes();
-await mkdir(join(workspace, 'tmp'), { recursive: true });
-const work = await mkdtemp(join(workspace, 'tmp', 'update-activation-'));
+const work = createInstallationWork('update-activation-');
 const root = join(work, 'I');
 const app = join(root, 'data', 'app');
 await mkdir(app, { recursive: true });
@@ -156,7 +159,7 @@ await writeFile(
   }),
   { flag: 'wx' },
 );
-const dotnet = join(process.env.ProgramFiles ?? 'C:/Program Files', 'dotnet');
+const { host: dotnetHost, compiler } = installationCompiler();
 const references = join(
   workspace,
   '.cache/nuget/microsoft.netframework.referenceassemblies.net48/1.0.3/build/.NETFramework/v4.8',
@@ -296,9 +299,9 @@ async function preserveExecution(label, execution) {
 let report;
 try {
   const compile = await execute(
-    join(dotnet, 'dotnet.exe'),
+    dotnetHost,
     [
-      join(dotnet, 'sdk/9.0.102/Roslyn/bincore/csc.dll'),
+      compiler,
       '/nologo',
       '/target:exe',
       '/platform:x64',

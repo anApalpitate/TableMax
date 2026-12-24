@@ -1,14 +1,17 @@
+import {
+  createInstallationWork,
+  installationCompiler,
+} from '../support/installation-fixture.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { assertWorkspaceRoot } from '../../shared/workspace-root.mjs';
 
 assertWorkspaceRoot();
 const workspace = resolve('.');
-await mkdir('tmp', { recursive: true });
-const work = await mkdtemp(join(workspace, 'tmp', 'native-migration-lease-'));
+const work = createInstallationWork('native-migration-lease-');
 const executable = join(work, 'NativeMigrationLeaseHarness.exe');
 async function run(program, args) {
   return new Promise((done, reject) => {
@@ -54,11 +57,8 @@ const references = join(
   workspace,
   '.cache/nuget/microsoft.netframework.referenceassemblies.net48/1.0.3/build/.NETFramework/v4.8',
 );
-const compiler = join(
-  process.env.ProgramFiles ?? 'C:/Program Files',
-  'dotnet/sdk/9.0.102/Roslyn/bincore/csc.dll',
-);
-const compilation = await run('dotnet', [
+const { host: dotnetHost, compiler } = installationCompiler();
+const compilation = await run(dotnetHost, [
   compiler,
   '/nologo',
   '/target:exe',

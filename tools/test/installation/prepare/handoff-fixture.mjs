@@ -71,6 +71,7 @@ async function exists(path) {
 const servicePort = 'packages/protocol/src/default-service-port.json';
 const sourcePaths = [
   'apps/desktop/installation-runtime/InstallationCore.cs',
+  'apps/desktop/installation-runtime/DataCompatibility.cs',
   'apps/desktop/installation-runtime/UpdateProtocol.cs',
   'apps/desktop/installation-runtime/TrustRoots.cs',
   'tools/test/installation/verify-application-handoff.cs',
@@ -157,8 +158,9 @@ export async function prepareHandoffFixture({
   );
   const sdk = (await json('global.json')).sdk.version;
   const compiler = join(
-    process.env.ProgramFiles ?? 'C:/Program Files',
-    'dotnet/sdk',
+    process.env.DOTNET_ROOT ||
+      join(process.env.ProgramFiles ?? 'C:/Program Files', 'dotnet'),
+    'sdk',
     sdk,
     'Roslyn/bincore/csc.dll',
   );

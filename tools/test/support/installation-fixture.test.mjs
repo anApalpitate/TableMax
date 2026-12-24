@@ -4,9 +4,19 @@ import { mkdirSync, writeFileSync, symlinkSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   createInstallationFixture,
+  createInstallationWork,
+  installationCompiler,
   snapshotFixture,
   protectedFixtureHashes,
 } from './installation-fixture.mjs';
+
+test('native fixtures use a single SDK root and reject unsafe work prefixes', () => {
+  const root = join('tmp', 'test-sdk');
+  const { host, compiler } = installationCompiler(root);
+  assert.equal(host, join(root, 'dotnet.exe'));
+  assert.equal(compiler, join(root, 'sdk/9.0.102/Roslyn/bincore/csc.dll'));
+  assert.throws(() => createInstallationWork('../escape-'), /prefix/);
+});
 
 test('a scoped fixture cannot escape the selected task directory', () => {
   for (const path of [

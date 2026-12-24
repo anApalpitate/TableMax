@@ -362,7 +362,11 @@ export async function verifyInstallerWizard({
   );
   evidence = inside(resolve('artifacts/maintenance'), evidence);
   await noLinks(evidence);
-  const workParent = profile?.workParent ?? resolve('tmp');
+  const taskRoot = process.env.TABLEMAX_INSTALLATION_HANDOFF_TMP;
+  const workParent =
+    profile?.workParent ??
+    (taskRoot ? inside(resolve('tmp'), taskRoot) : resolve('tmp'));
+  if (taskRoot && !profile) assert.equal(dirname(workParent), resolve('tmp'));
   await noLinks(workParent);
   await mkdir(dirname(evidence), { recursive: true });
   await mkdir(evidence, { recursive: false });
@@ -420,8 +424,9 @@ export async function verifyInstallerWizard({
   try {
     const sdk = JSON.parse(await readFile('global.json', 'utf8')).sdk.version;
     const compiler = join(
-      process.env.ProgramFiles ?? 'C:/Program Files',
-      'dotnet/sdk',
+      process.env.DOTNET_ROOT ||
+        join(process.env.ProgramFiles ?? 'C:/Program Files', 'dotnet'),
+      'sdk',
       sdk,
       'Roslyn/bincore/csc.dll',
     );

@@ -1,8 +1,12 @@
+import {
+  createInstallationWork,
+  installationCompiler,
+} from '../support/installation-fixture.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
-import { join, resolve, sep } from 'node:path';
+import { readFile, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
 import { assertWorkspaceRoot } from '../../shared/workspace-root.mjs';
 
 assertWorkspaceRoot();
@@ -11,12 +15,7 @@ assert.ok(
   'Only the focused playing gate selection is supported',
 );
 const workspace = resolve('.');
-const workRoot = resolve(process.env.TABLEMAX_PACKAGE_TASK_ROOT ?? 'tmp');
-assert(
-  workRoot === resolve('tmp') || workRoot.startsWith(resolve('tmp') + sep),
-);
-await mkdir(workRoot, { recursive: true });
-const work = await mkdtemp(join(workRoot, 'native-recovery-'));
+const work = createInstallationWork('native-recovery-');
 const executable = join(work, 'NativeRecoveryHarness.exe');
 async function run(program, args) {
   return new Promise((done, reject) => {
@@ -62,11 +61,8 @@ const references = join(
   workspace,
   '.cache/nuget/microsoft.netframework.referenceassemblies.net48/1.0.3/build/.NETFramework/v4.8',
 );
-const compiler = join(
-  process.env.ProgramFiles ?? 'C:/Program Files',
-  'dotnet/sdk/9.0.102/Roslyn/bincore/csc.dll',
-);
-const compilation = await run('dotnet', [
+const { host: dotnetHost, compiler } = installationCompiler();
+const compilation = await run(dotnetHost, [
   compiler,
   '/nologo',
   '/target:exe',

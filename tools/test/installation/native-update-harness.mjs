@@ -1,6 +1,10 @@
+import {
+  createInstallationWork,
+  installationCompiler,
+} from '../support/installation-fixture.mjs';
 import { failureLimit } from '../runner/failure-policy.mjs';
 import { createHash, generateKeyPairSync, sign, constants } from 'node:crypto';
-import { mkdtemp, mkdir, writeFile, readFile, readdir } from 'node:fs/promises';
+import { mkdir, writeFile, readFile, readdir } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -52,7 +56,7 @@ const priorFailures = Number(priorFailuresText);
 const workspace = resolve(fileURLToPath(new URL('../../..', import.meta.url)));
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const started = performance.now();
-const work = await mkdtemp(join(workspace, 'tmp', 'native-update-controller-'));
+const work = createInstallationWork('native-update-controller-');
 const installationRoot = join(work, 'installations');
 await mkdir(installationRoot);
 const keyId = 'test-native-controller-v1';
@@ -178,12 +182,9 @@ const references = join(
   workspace,
   '.cache/nuget/microsoft.netframework.referenceassemblies.net48/1.0.3/build/.NETFramework/v4.8',
 );
-const compiler = join(
-  process.env.ProgramFiles ?? 'C:/Program Files',
-  'dotnet/sdk/9.0.102/Roslyn/bincore/csc.dll',
-);
+const { host: dotnetHost, compiler } = installationCompiler();
 const compile = await execute(
-  'dotnet',
+  dotnetHost,
   [
     compiler,
     '/nologo',

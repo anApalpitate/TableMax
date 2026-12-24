@@ -1,15 +1,14 @@
+import { createInstallationWork } from '../support/installation-fixture.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { compileInstallationProgram } from '../../release/installation-package.mjs';
 import { assertWorkspaceRoot } from '../../shared/workspace-root.mjs';
 
 assertWorkspaceRoot();
-const workspace = resolve('.');
-await mkdir('tmp', { recursive: true });
-const work = await mkdtemp(join(workspace, 'tmp', 'native-confirm-'));
+const work = createInstallationWork('native-confirm-');
 const sources = [
   'apps/desktop/installation-runtime/InstallationCore.cs',
   'apps/desktop/installation-runtime/UpdateProtocol.cs',

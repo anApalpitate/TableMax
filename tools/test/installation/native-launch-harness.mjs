@@ -1,8 +1,12 @@
+import {
+  createInstallationWork,
+  installationCompiler,
+} from '../support/installation-fixture.mjs';
 import { failureLimit } from '../runner/failure-policy.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { constants, createHash, generateKeyPairSync, sign } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { assertWorkspaceRoot } from '../../shared/workspace-root.mjs';
 
@@ -65,8 +69,7 @@ const hashes = async () =>
     ),
   );
 const sourceHashes = await hashes();
-await mkdir(join(workspace, 'tmp'), { recursive: true });
-const work = await mkdtemp(join(workspace, 'tmp', 'native-launch-'));
+const work = createInstallationWork('native-launch-');
 const fixtures = join(work, 'cases');
 await mkdir(fixtures);
 const executable = join(work, 'NativeLaunchHarness.exe');
@@ -121,7 +124,7 @@ const references = join(
   workspace,
   '.cache/nuget/microsoft.netframework.referenceassemblies.net48/1.0.3/build/.NETFramework/v4.8',
 );
-const dotnet = join(process.env.ProgramFiles ?? 'C:/Program Files', 'dotnet');
+const { host: dotnetHost, compiler } = installationCompiler();
 const started = performance.now();
 async function execute(program, args, label) {
   return await new Promise((done) => {
@@ -162,9 +165,9 @@ async function execute(program, args, label) {
 let report;
 try {
   const compilation = await execute(
-    join(dotnet, 'dotnet.exe'),
+    dotnetHost,
     [
-      join(dotnet, 'sdk/9.0.102/Roslyn/bincore/csc.dll'),
+      compiler,
       '/nologo',
       '/target:exe',
       '/platform:x64',

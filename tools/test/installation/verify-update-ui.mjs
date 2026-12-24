@@ -228,20 +228,38 @@ try {
       0,
     );
     record('ordinary-browser-has-no-update-capability');
-    const publicCreated = desktop.waitForEvent('window');
-    await desktop.request('open-public');
-    const publicPage = await publicCreated;
-    await publicPage.waitForLoadState();
+    await assert.rejects(desktop.request('open-public'), /Unknown test method/);
+    await assert.rejects(
+      desktop.request('new-window', {
+        url: origin + '/public',
+        managed: false,
+      }),
+      /public window has been retired/,
+    );
+    assert.equal((await desktop.request('windows')).length, 1);
+    record('retired-public-window-cannot-open');
+    const created = desktop.waitForEvent('window');
+    await desktop.request('new-window', {
+      url: origin + '/player',
+      managed: false,
+      partition: 'update-player',
+    });
+    const player = await created;
+    await player.waitForURL('**/player');
     assert.equal(
-      await publicPage.evaluate(() => typeof window.tablemaxUpdate),
+      await player.evaluate(() => typeof window.tablemaxUpdate),
       'undefined',
     );
-    const rejected = await publicPage.evaluate(
+    record('player-native-window-has-no-update-capability');
+    // The managed window must also lose its authority on a player route.
+    await host.goto(origin + '/player');
+    await host.waitForURL('**/player');
+    const rejected = await host.evaluate(
       () =>
         new Promise((done, reject) => {
           const id = 901234;
           const timer = setTimeout(
-            () => reject(new Error('Public update rejection timed out')),
+            () => reject(new Error('Player route update rejection timed out')),
             5000,
           );
           const handler = ({ data }) => {
@@ -259,7 +277,7 @@ try {
         }),
     );
     assert.equal(rejected, true);
-    record('public-native-window-cannot-call-update');
+    record('managed-player-route-cannot-call-update');
     assert.equal(
       digest(await readFile(join(installRoot, 'data/.install.json'))),
       digest(identityBytes),
