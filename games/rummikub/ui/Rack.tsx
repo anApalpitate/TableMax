@@ -3,6 +3,7 @@ import type { Tile } from '../types';
 import type { Binding } from './draft';
 import { ControlIcon } from './ControlIcon';
 import { NumberTile } from './NumberTile';
+import { createPortal } from 'react-dom';
 import {
   moveRackTile,
   reconcileRackOrder,
@@ -54,6 +55,7 @@ export function Rack({
     before: string | null;
   } | null>(null);
   const rack = useRef<HTMLDivElement>(null);
+  const floating = useRef<HTMLDivElement>(null);
   const gesture = useRef<{
     pointer: number;
     id: string;
@@ -70,6 +72,11 @@ export function Rack({
     gesture.current = null;
     cancelAnimationFrame(frame.current);
     setDrag(null);
+  };
+  const moveGhost = (x: number, y: number) => {
+    if (!floating.current) return;
+    const width = floating.current.ownerDocument.documentElement.clientWidth;
+    floating.current.style.transform = `translate3d(${Math.max(0, Math.min(x - 28, width - 56))}px,${Math.max(0, y - 91)}px,0) rotate(-5deg)`;
   };
   useEffect(() => {
     try {
@@ -150,19 +157,51 @@ export function Rack({
     event.preventDefault();
     pending.x = event.clientX;
     pending.y = event.clientY;
+    moveGhost(pending.x, pending.y);
     pending.before = insertion(pending.x, pending.y, pending.id);
-    setDrag({ id: pending.id, before: pending.before });
+    setDrag((current) =>
+      current?.id === pending.id && current.before === pending.before
+        ? current
+        : { id: pending.id, before: pending.before },
+    );
   };
   const up = (event: PointerEvent<HTMLButtonElement>) => {
     const pending = gesture.current;
     if (!pending || pending.pointer !== event.pointerId) return;
-    if (rack.current?.contains(event.currentTarget)) {
+    const bounds = rack.current?.getBoundingClientRect();
+    if (
+      bounds &&
+      rack.current?.contains(event.currentTarget) &&
+      event.clientX >= bounds.left - 12 &&
+      event.clientX <= bounds.right + 12 &&
+      event.clientY >= bounds.top - 12 &&
+      event.clientY <= bounds.bottom + 12
+    ) {
       setOrder(moveRackTile(current, pending.id, pending.before));
     }
     cancel();
   };
   return (
     <>
+      {drag &&
+        byId.has(drag.id) &&
+        createPortal(
+          <div
+            ref={(node) => {
+              floating.current = node;
+              const active = gesture.current;
+              if (active) moveGhost(active.x, active.y);
+            }}
+            aria-hidden="true"
+            className="rk-screen rk-floating-tile"
+          >
+            <NumberTile
+              tile={byId.get(drag.id)!}
+              {...(bindings[drag.id] ? { binding: bindings[drag.id] } : {})}
+            />
+          </div>,
+          document.body,
+        )}
       <div className="rk-section-heading rk-rack-heading">
         <h2 id={headingId}>我的牌架</h2>
         <div className="rk-rack-controls">

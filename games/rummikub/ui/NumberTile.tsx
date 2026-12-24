@@ -54,6 +54,7 @@ export function NumberTile({
     : `${COLOR_NAMES[tile.color!]}色 ${tile.value}`;
   const face = (
     <>
+      <span className="rk-edge" aria-hidden="true" />
       {selected > 0 && (
         <span className="rk-selected-order" aria-hidden="true">
           {selected}

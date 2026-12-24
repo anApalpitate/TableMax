@@ -5,35 +5,49 @@ import { NumberTile } from './NumberTile';
 import { ControlIcon } from './ControlIcon';
 import { parseMeld } from '../shared/melds';
 
-function TableInlay() {
+function TableInlay({ opening = false }: { opening?: boolean }) {
   return (
-    <svg
-      className="rk-inlay"
-      viewBox="0 0 320 105"
-      aria-hidden="true"
-      fill="none"
-      stroke="currentColor"
-    >
-      <path d="M3 68h73l10-10 10 10h12M212 68h12l10-10 10 10h73M52 75h32l6 6 6-6h16M208 75h16l6 6 6-6h32" />
-      <g strokeWidth="2.2">
-        {[-1, 0, 1].map((side) => (
-          <g
-            key={side}
-            transform={`translate(${160 + side * 44} ${side ? 21 : 7}) rotate(${side * 14} 0 36)`}
-          >
-            <rect x="-19" width="38" height="68" rx="6" fill="#146459" />
-            <rect x="-15" y="4" width="30" height="60" rx="4" strokeWidth="1" />
-            {side < 0 ? (
-              <circle cy="34" r="8" />
-            ) : side === 0 ? (
-              <path d="m0 19 10 15-10 15-10-15Z" />
-            ) : (
-              <path d="M0 22 10 43H-10Z" />
-            )}
-          </g>
-        ))}
-      </g>
-    </svg>
+    <div className="rk-inlay-center" aria-hidden="true">
+      <svg
+        className="rk-inlay"
+        viewBox="0 0 320 105"
+        aria-hidden="true"
+        fill="none"
+        stroke="currentColor"
+      >
+        <path d="M3 68h73l10-10 10 10h12M212 68h12l10-10 10 10h73M52 75h32l6 6 6-6h16M208 75h16l6 6 6-6h32" />
+        <g strokeWidth="2.2">
+          {[-1, 0, 1].map((side) => (
+            <g
+              key={side}
+              transform={`translate(${160 + side * 44} ${side ? 21 : 7}) rotate(${side * 14} 0 36)`}
+            >
+              <rect x="-19" width="38" height="68" rx="6" fill="#146459" />
+              <rect
+                x="-15"
+                y="4"
+                width="30"
+                height="60"
+                rx="4"
+                strokeWidth="1"
+              />
+              {side < 0 ? (
+                <circle cy="34" r="8" />
+              ) : side === 0 ? (
+                <path d="m0 19 10 15-10 15-10-15Z" />
+              ) : (
+                <path d="M0 22 10 43H-10Z" />
+              )}
+            </g>
+          ))}
+        </g>
+      </svg>
+      {opening && (
+        <div className="rk-open-stamp">
+          首出 <b>30</b> 点起
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -163,11 +177,14 @@ export function DraftBoard({
           bound && parseMeld(group.tiles, draft.bindings, group.kind) !== null;
         const canSplit =
           selected.length === 1 && group.tiles.indexOf(selected[0]!) > 0;
+        const compact = legal && !readonly && group.tiles.length <= 4;
         return (
           <article
             key={group.id}
             className={`rk-meld${legal ? '' : ' rk-meld--incomplete'}${readonly ? ' rk-meld--readonly' : ''}`}
             data-group-id={group.id}
+            data-kind={group.kind}
+            data-compact={compact || undefined}
             data-group-legal={legal}
             tabIndex={-1}
             aria-label={`第 ${index + 1} 组${legal ? '' : '，待整理'}`}
@@ -221,15 +238,17 @@ export function DraftBoard({
                   type="button"
                   disabled={disabled || !selected.length}
                   onClick={() => move(group.id, 0)}
+                  aria-label="放到开头"
                 >
-                  放到开头
+                  {compact ? '组首' : '放到开头'}
                 </button>
                 <button
                   type="button"
                   disabled={disabled || !selected.length}
                   onClick={() => move(group.id)}
+                  aria-label="放到末尾"
                 >
-                  放到末尾
+                  {compact ? '组尾' : '放到末尾'}
                 </button>
               </div>
             )}
@@ -302,16 +321,24 @@ export function PublicBoard({
 }) {
   const recent = new Set(placed);
   return (
-    <div className="rk-table rk-table--public" data-saved-table>
+    <div
+      className="rk-table rk-table--public"
+      data-saved-table
+      data-density={table.length >= 9 ? 'dense' : 'regular'}
+    >
       {!table.length && (
         <div className="rk-empty-table">
-          <TableInlay />
+          <TableInlay opening />
           <p>等待首出</p>
         </div>
       )}
       {table.map((group, index) => (
         <article
           className="rk-meld"
+          data-kind={group.kind}
+          data-fresh={
+            group.tiles.some((p) => recent.has(p.tileId)) || undefined
+          }
           key={group.tiles.map((tile) => tile.tileId).join(':')}
         >
           <div className="rk-meld-heading">

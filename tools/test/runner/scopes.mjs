@@ -596,6 +596,7 @@ const verificationScopes = {
     'game:power-grid',
   ],
   'tools/test/games/rummikub/verify-rummikub-ui.mjs': ['game:rummikub'],
+  'tools/test/games/rummikub/verify-workshop.mjs': ['game:rummikub', 'shared'],
   'tools/test/games/rummikub/verify-rummikub-runtime.mjs': ['game:rummikub'],
   'tools/test/games/uno/verify-uno.mjs': ['game:uno'],
   'tools/test/games/uno/verify-uno-source.mjs': ['box', 'shared', 'game:uno'],

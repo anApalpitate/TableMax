@@ -99,7 +99,12 @@ export function RummikubSoundControl({
         if (!accepted || permit !== generation.current || !media) return;
         media.pause();
         media.src = source;
-        setPlaybackVolume(media, 0.42);
+        // Rack sorting is silent. Only play the saved action, with a softer
+        // single draw than the landing of a complete group.
+        setPlaybackVolume(
+          media,
+          source === draw ? 0.32 : source === win ? 0.5 : 0.44,
+        );
         media.muted = false;
         void media.play().then(
           () => {

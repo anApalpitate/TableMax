@@ -49,6 +49,8 @@ async function inventory(game) {
             'tools/test/games/' + game,
           ]),
       'tools/test/support/source-table.mjs',
+      'tools/test/support/frame-sample.mjs',
+      'tools/test/support/playback-sample.mjs',
       'tools/test/fixtures/safe-http-port.ts',
       'tools/test/support/viewport-matrix.mjs',
       'tools/test/support/browser-test.mjs',
@@ -198,6 +200,9 @@ export async function verifyTable(game, run, menus) {
       define: { 'import.meta.env.PROD': 'false' },
       build: {
         outDir: webDir,
+        // Mirror the module build. Short sounds otherwise become data: media
+        // that the service's same-origin policy correctly refuses to load.
+        assetsInlineLimit: 0,
         emptyOutDir: false,
         target: ['chrome110', 'safari16'],
       },

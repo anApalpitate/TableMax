@@ -2,7 +2,7 @@
 // Only public layout names and relative frame gaps are returned. No DOM text,
 // player data, screenshots, network paths or commands are recorded here.
 export async function beginFrameSample(client) {
-  const node = client.frame.locator('.room-root');
+  const node = client.frame.locator(client.sampleRoot ?? '.room-root').first();
   const handle = await node.evaluateHandle((root) => {
     const view = root.ownerDocument.defaultView;
     const gaps = [];

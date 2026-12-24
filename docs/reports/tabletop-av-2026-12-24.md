@@ -11,3 +11,13 @@
 十人局实际断写后重试，检查失焦隐藏、取消、发言、密投、任务回看、回退与刷新。5、7、10 人共 168 个长昵称布局与阶段组合。管理、电脑、手机的帧间隔 P95 分别为 12.1、12.1、6.3 毫秒。 保留画卷、角色原图和十二段音频。短屏的公开投票汇总使用席号，姓名仍在席位上。
 
 [回环对局](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/avalon-final/report.json) · [布局矩阵](../../artifacts/maintenance/tabletop-av-20261224-0425/av-matrix5/report.json) · [生产单元](../../artifacts/maintenance/tabletop-av-20261224-0425/size-avalon.json) · [单测账本](../../artifacts/maintenance/tabletop-av-20261224-0425/av-01-tests.log) · [早期失败与调整](../../artifacts/maintenance/tabletop-av-20261224-0425/avalon-recheck.txt)
+
+## 拉密
+
+**看清每一组，移动每一张。** 胡桃木牌架托住两排浅色牌块。用凹刻数字和底部色标分辨花色，组号靠近牌列。首出门槛留在草稿旁，重排时拖动的牌跟随指尖。
+
+62 张牌、16 组的同局投影曾有 10 张超出管理端首屏。组号改在牌列左侧后全部可见。锁定合法种子，保留原来的组数门槛，每档检查 30 张手牌与 13 张长顺子。实测鼠标和触摸重排、键盘还原、拆组、百搭牌及提交。44 项规则、草稿和服务端测试通过。生产单元增加 8,311 字节，逐文件 Deflate 9 增加 1,845 字节。源码验证构建与正式模块都使用独立媒体文件，维持同源限制。实测 33 点首出只在保存成功后触发一次管理端落牌播放，静音玩家、断写与回退无声，减少动态时无持续动画。
+
+四人回环实测手机组牌、撤销、断写和重试。落盘后管理端与两名玩家同步，刷新再回退，三端帧间隔 P95 均为 6.2 毫秒。390、712、1280 三档各检查 43 个牌块触区。 保留绿色毡面和原有三段牌声。长顺子拆组、百搭及大量手牌用定向夹具验证，真人手感待验。
+
+[四人回环与声音](../../artifacts/maintenance/tabletop-av-20261224-0425/ui/rk-audio3/report.json) · [长顺子与牌架](../../artifacts/maintenance/tabletop-av-20261224-0425/rummikub/work3/report.json) · [密集实盘](../../artifacts/maintenance/tabletop-av-20261224-0425/rk-dense-final/report.json) · [生产单元](../../artifacts/maintenance/tabletop-av-20261224-0425/size-rummikub.json) · [单测账本](../../artifacts/maintenance/tabletop-av-20261224-0425/rk-01-tests.log) · [改前密集局](../../artifacts/maintenance/tabletop-av-20261224-0425/rk-dense-base/report.json) · [复验原因](../../artifacts/maintenance/tabletop-av-20261224-0425/rk-recheck.txt) · [离线展示](../../artifacts/maintenance/tabletop-av-20261224-0425/rummikub-offline.json)

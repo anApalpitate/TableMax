@@ -303,6 +303,15 @@ export async function preparePublicScreenRetirement(
       snapshot(entry.key);
     }
     if (riskTargets.includes(entry.key)) {
+      // The host check needs both enough tiles and enough separate melds.
+      // Use the same legal deal across sessions, then only ordinary decisions.
+      if (entry.key === 'rummikub') {
+        seed = 2;
+        state = entry.rules.validateState(
+          entry.rules.initialize(context),
+          seats,
+        );
+      }
       const dense = () => {
         const object = stateObject(state);
         if (entry.key === 'rummikub')
@@ -310,7 +319,7 @@ export async function preparePublicScreenRetirement(
             (object.table as { tiles: unknown[] }[]).reduce(
               (n, group) => n + group.tiles.length,
               0,
-            ) >= 60
+            ) >= 61 && (object.table as unknown[]).length >= 15
           );
         if (entry.key === 'power-grid')
           return (

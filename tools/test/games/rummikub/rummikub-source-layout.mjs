@@ -8,6 +8,8 @@ import react from '@vitejs/plugin-react';
 import { leanCatalogPlugin } from '../../../build/lean-catalog.mjs';
 import { launchTestBrowser } from '../../support/browser-test.mjs';
 import { serveFixture } from '../../support/fixture-server.mjs';
+import { captureBrowserScreenshot } from '../../support/screenshots.mjs';
+import { beginFrameSample } from '../../support/frame-sample.mjs';
 
 process.env.TABLEMAX_AUTO_MAINTENANCE = '0';
 const option = (name) =>
@@ -58,6 +60,8 @@ for (const p of [
   'tools/test/games/rummikub/rummikub-source-layout.mjs',
   'tools/test/support/browser-test.mjs',
   'tools/test/support/fixture-server.mjs',
+  'tools/test/support/screenshots.mjs',
+  'tools/test/support/frame-sample.mjs',
   'pnpm-lock.yaml',
 ])
   await bind(p);
@@ -157,7 +161,10 @@ try {
     hidden: true,
     reducedMotion: true,
   };
-  const context = await browser.newContext({ reducedMotion: 'reduce' });
+  const context = await browser.newContext({
+    reducedMotion: 'reduce',
+    hasTouch: true,
+  });
   await context.addInitScript(() =>
     localStorage.setItem('tablemax-sound-enabled', 'false'),
   );
@@ -174,7 +181,11 @@ try {
     );
   const screenshot = async (id) => {
     const p = join(output, id + '.png');
-    await page.screenshot({ path: p, fullPage: true, animations: 'disabled' });
+    await captureBrowserScreenshot(page, {
+      path: p,
+      fullPage: true,
+      animations: 'disabled',
+    });
     report.screenshots.push({
       id,
       path: local(p),
@@ -212,7 +223,75 @@ try {
         13,
       );
       const baseline = await draft();
+      const stop = await beginFrameSample({
+        frame: page,
+        device: width === 390 ? 'phone' : 'desktop',
+        sampleRoot: '[data-turn-workshop]',
+      });
       await screenshot(id + '-initial');
+      if (width !== 712) {
+        await page
+          .getByRole('button', { name: '牌架 30', exact: true })
+          .click();
+        const sort = page.getByRole('button', {
+          name: '整理牌架',
+          exact: true,
+        });
+        await sort.click();
+        const rack = page.locator('[data-own-rack] button[data-tile-id]');
+        const order = () =>
+          rack.evaluateAll((nodes) => nodes.map((n) => n.dataset.tileId));
+        const saved = await order();
+        await rack.first().scrollIntoViewIfNeeded();
+        const first = await rack.first().boundingBox(),
+          third = await rack.nth(2).boundingBox();
+        const a = {
+            x: first.x + first.width / 2,
+            y: first.y + first.height / 2,
+          },
+          b = {
+            x: third.x + third.width * 0.82,
+            y: third.y + third.height / 2,
+          };
+        const cdp = await context.newCDPSession(page);
+        const drag = (type, point) =>
+          cdp.send('Input.dispatchTouchEvent', {
+            type,
+            touchPoints: point ? [point] : [],
+          });
+        if (width === 390) {
+          await drag('touchStart', a);
+          await drag('touchMove', b);
+        } else {
+          await page.mouse.move(a.x, a.y);
+          await page.mouse.down();
+          await page.mouse.move(b.x, b.y, { steps: 4 });
+        }
+        await page.locator('.rk-floating-tile').waitFor();
+        assert.equal(
+          await page.locator('[data-own-rack] .rk-tile--insert').count(),
+          1,
+        );
+        await screenshot(id + '-drag');
+        if (width === 390) await drag('touchEnd');
+        else await page.mouse.up();
+        await page.locator('.rk-floating-tile').waitFor({ state: 'detached' });
+        assert.deepEqual(await order(), [
+          saved[1],
+          saved[2],
+          saved[0],
+          ...saved.slice(3),
+        ]);
+        await rack.nth(2).press('Alt+ArrowLeft');
+        await rack.nth(1).press('Alt+ArrowLeft');
+        assert.deepEqual(await order(), saved);
+        await rack.first().press('Escape');
+        assert.equal(await sort.getAttribute('aria-pressed'), 'false');
+        assert.equal(await page.evaluate(() => window.commands.length), 0);
+        assert.deepEqual(await draft(), baseline);
+        await cdp.detach();
+        await page.getByRole('button', { name: '桌面', exact: true }).click();
+      }
       if (width === 712) {
         const compact = await page.evaluate(() => {
           const box = (selector) =>
@@ -311,7 +390,8 @@ try {
           });
           assert(
             target.hit && target.width >= 44 && target.height >= 44,
-            'Every tile can be reached and hit at 44px or greater',
+            'Every tile can be reached and hit at 44px or greater: ' +
+              JSON.stringify(target),
           );
           reachability.push(target);
           await button.click();
@@ -404,6 +484,7 @@ try {
         'Submitted action is legal under real rules',
       );
       check.facts = {
+        frames: await stop(),
         rack: 30,
         longRun: 13,
         undo: true,

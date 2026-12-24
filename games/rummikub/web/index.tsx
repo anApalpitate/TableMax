@@ -28,6 +28,7 @@ import { scoreLabel } from '../ui/labels';
 import '../ui/style.css';
 import '../ui/viewport-layout.css';
 import '../ui/tabletop.css';
+import '../ui/ivory.css';
 
 function RummikubScreen({ session }: { session: GameHost }) {
   const { role, view, connected, locked, canControl, command } = session;

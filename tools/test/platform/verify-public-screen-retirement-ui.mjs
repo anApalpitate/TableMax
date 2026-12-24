@@ -146,7 +146,7 @@ const fixturePath = join(
     : riskDensity
       ? pilot
         ? (reuse ?? evidence) + '/legal-pg-pilot.json'
-        : 'legal-risk-fixtures.json'
+        : 'legal-risk-fixtures-v2.json'
       : 'legal-fixtures.json',
 );
 const report = {
