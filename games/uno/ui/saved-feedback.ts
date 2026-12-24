@@ -16,6 +16,30 @@ export type UnoCue =
   | 'challenge-failure'
   | 'win';
 
+/** Audio may distinguish public outcomes without changing the card animation. */
+export function unoAudioCue(
+  game: Pick<UnoView, 'latest' | 'phase' | 'drawPenalty'>,
+) {
+  const { latest, phase, drawPenalty } = game;
+  if (!latest) return null;
+  if (phase === 'ended') return 'match-end';
+  const cue = unoSavedCue(latest, phase);
+  if (phase !== 'playing') return cue;
+  if (latest.verb === 'accept-draw-penalty')
+    return latest.drawCount ? 'accept-four' : null;
+  if (latest.verb === 'round-started') return cue ?? 'next-round';
+  // Only the excess over this card's face value can be carried debt.
+  if (
+    latest.verb === 'play' &&
+    drawPenalty &&
+    ((cue === 'draw-two' && drawPenalty.count > 2) ||
+      (cue === 'draw-four' && drawPenalty.count > 4))
+  )
+    return 'stack';
+  if (latest.verb === 'draw' && !latest.drawCount) return null;
+  return cue;
+}
+
 /** Classify only the public saved record; authorized challenge evidence stays private. */
 export function unoSavedCue(
   latest: LatestAction | null,

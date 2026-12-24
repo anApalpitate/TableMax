@@ -6,12 +6,28 @@ import {
   subscribeSoundPreference,
   useSoundPreference,
   useSoundActivation,
+  useTurnPromptOutput,
   type GameHost,
 } from '@tablemax/web-host';
 import type { RummikubView } from '../types';
 import place from '../../../assets/games/rummikub/audio/place-v1.flac';
 import draw from '../../../assets/games/rummikub/audio/draw-v1.flac';
 import win from '../../../assets/games/rummikub/audio/win-v1.flac';
+import opening from '../../../assets/games/rummikub/audio/opening.flac';
+import regroup from '../../../assets/games/rummikub/audio/regroup.flac';
+import pass from '../../../assets/games/rummikub/audio/pass.flac';
+import blockedSound from '../../../assets/games/rummikub/audio/blocked.flac';
+import { savedTileSound } from './saved-audio';
+
+const sources = {
+  place,
+  draw,
+  win,
+  opening,
+  regroup,
+  pass,
+  blocked: blockedSound,
+};
 
 type RoomFeedback = NonNullable<GameHost['feedback']>;
 const keyFor = (feedback: RoomFeedback | null) =>
@@ -37,6 +53,10 @@ export function RummikubSoundControl({
   const [unlocked, setUnlocked] = useState(false);
   const audio = useRef<HTMLAudioElement | null>(null);
   const seen = useRef(new Set([keyFor(feedback)]));
+  const history = useRef<{
+    current: RummikubView | null;
+    prior: RummikubView | null;
+  }>({ current: game, prior: null });
   const generation = useRef(0);
   useEffect(() => {
     const media = new Audio();
@@ -69,6 +89,11 @@ export function RummikubSoundControl({
   }, [disabled, canPlay, enabled]);
   useEffect(() => {
     const key = keyFor(feedback);
+    const snapshots = history.current;
+    if (snapshots.current?.latest?.serial !== game?.latest?.serial) {
+      snapshots.prior = snapshots.current;
+    }
+    snapshots.current = game;
     if (!key || seen.current.has(key)) return;
     seen.current.add(key);
     if (seen.current.size > 32)
@@ -83,15 +108,9 @@ export function RummikubSoundControl({
       (player && (!unlocked || game.latest.actor !== game.self?.seatId))
     )
       return;
-    const source =
-      game.latest.verb === 'game-ended'
-        ? win
-        : game.latest.verb === 'submit-turn'
-          ? place
-          : game.latest.verb === 'draw'
-            ? draw
-            : null;
-    if (!source) return;
+    const cue = savedTileSound(game, snapshots.prior);
+    if (!cue) return;
+    const source = sources[cue];
     const permit = ++generation.current;
     void Promise.resolve(player ? true : claimAudioEvent(key))
       .then((accepted) => {
@@ -141,6 +160,10 @@ export function RummikubSoundControl({
       },
     );
   };
+  useTurnPromptOutput(
+    player && unlocked && enabled && !disabled && !blocked && canPlay,
+    () => audio.current,
+  );
   useSoundActivation(() => {
     if (!disabled && canPlay) unlock();
   });

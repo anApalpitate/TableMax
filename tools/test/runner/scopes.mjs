@@ -22,6 +22,7 @@ const validScopes = ['box', 'shared', 'tooling', ...gameScopes];
 
 // Classify what a test actually exercises, rather than its containing app.
 const unitScopes = {
+  'apps/web/src/session/room-prompt.test.ts': ['box', 'shared'],
   'apps/server/src/data-compatibility.test.ts': ['shared'],
   'packages/platform-core/src/automatic-timing.test.ts': ['shared'],
   'apps/server/src/game-packages/development.test.ts': [

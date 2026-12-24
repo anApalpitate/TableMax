@@ -1,7 +1,7 @@
 {
   "version": "1.0.5",
   "createdAt": "2026-10-08",
-  "purpose": "Offline interaction voices, synchronized recorded shot combinations and transparent objects. Stable IDs use replacement playback; sources, originals and derivation history remain auditable.",
+  "purpose": "Runtime interaction catalog. Four shot effects use Sound. Voice recordings and cappuccino unchanged.",
   "voices": [
     {
       "id": "hurry",
@@ -357,65 +357,7 @@
       "id": "egg",
       "file": "egg.mp3",
       "durationMs": 3380,
-      "bytes": 20828,
-      "sha256": "227c8a0d51ad85a06c006c125133a7250c01ce464592e224ddad52d0115c352b",
       "codec": "MP3",
-      "channels": 1,
-      "sampleRate": 24000,
-      "bitrate": 48000,
-      "master": "artifacts/maintenance/v1.0.5/interaction-refinement/egg-master.wav",
-      "masterSha256": "e9031bab0a9c8b2943e0d58dff0a63b75e2a1621dbf16b0833efa1aae67f09c8",
-      "peakAfterDecode": 0.777391,
-      "rmsAfterDecode": 0.090182,
-      "processing": {
-        "filters": "highpass=f=55,lowpass=f=10000,loudnorm=I=-20:TP=-2:LRA=11",
-        "fadeMs": 5,
-        "trim": "Trim only outside first/last active10ms RMS window, retain20ms breathing/natural-decay guard. Per-source threshold above measured quiet/background floor; no internal pauses removed.",
-        "leadingTrimMs": 0,
-        "trailingTrimMs": 185.333,
-        "silenceDetection": {
-          "thresholdDbFS": -48,
-          "windowMs": 10,
-          "guardMs": 20,
-          "firstActiveMs": 10,
-          "lastActiveEndMs": 3360,
-          "max10msRmsAtMs": 3210
-        },
-        "decodedBoundaryCheck": {
-          "thresholdDbFS": -48,
-          "windowMs": 10,
-          "guardMs": 20,
-          "firstActiveMs": 10,
-          "lastActiveEndMs": 3370,
-          "max10msRmsAtMs": 2860
-        }
-      },
-      "sourceIds": [
-        "egg1-original",
-        "egg2-original",
-        "shoe1-original",
-        "shoe2-original",
-        "egg-refinement-source-24",
-        "egg-refinement-source-25"
-      ],
-      "timelineMs": [208, 388, 568, 1258, 1438, 1618, 2780, 3130],
-      "method": "FreeKill/Sanguosha-style6egg +2slipper combination. All source sounds atempo1.2; source launch and impact clips retained; no synthesized noise.",
-      "verification": {
-        "fullDecodePassed": true,
-        "finiteSamples": true,
-        "humanListeningPerformed": false,
-        "acousticTranscript": null,
-        "method": "Independent ASR without expected-text prompt, source mapping and complete PCM decode; not human listening.",
-        "evidence": "artifacts/maintenance/v1.0.5/interaction-refinement/audio-processing.json",
-        "browserDurationMs": null
-      },
-      "previous": {
-        "sha256": "4667416c9f43f4f99590995bc38af1d5e6ec4bb62e825414f0aa36fbd5cc72a3",
-        "bytes": 24572,
-        "durationMs": 4000,
-        "manifest": "artifacts/maintenance/v1.0.5/interaction-refinement/baseline/assets_platform_interaction_manifest.json",
-        "retainedRuntime": "artifacts/maintenance/v1.0.5/interaction-refinement/before/egg.mp3"
-      },
       "steps": [
         {
           "object": "egg",
@@ -457,7 +399,25 @@
           "atMs": 2550,
           "hitMs": 3130
         }
-      ]
+      ],
+      "timelineMs": [208, 388, 568, 1258, 1438, 1618, 2780, 3130],
+      "source": "OpenAI Sound, local edit (2026-12-24)",
+      "description": "砸鸡蛋",
+      "sampleRate": 32000,
+      "channels": 1,
+      "bytes": 34604,
+      "sha256": "1e09971943a6c7a634bead4a9316435abd1bfee6daf3b0768468d75793a6a9b4",
+      "seconds": 3.38,
+      "peak": 0.74292,
+      "rms": 0.054702,
+      "original": "interaction_egg.wav",
+      "originalSha256": "ec46a40655465c1c747a1063b73bf6cab7b592955d330be7ad7cbac767311831",
+      "decodedPcmSha256": "269d79af92dfcb9718be5dba2b0ff0592824467e7031bfb97be21aeb1b9ec807",
+      "bitrate": 80000,
+      "peakAfterDecode": 0.74292,
+      "rmsAfterDecode": 0.054702,
+      "method": "Sound foley, trimmed and aligned to catalog impact offsets",
+      "hitOffsetMs": [5.79, 5.77, 5.79, 5.79, 5.77, 6.67, 9.67, 0.71]
     },
     {
       "id": "cappuccino",
@@ -533,62 +493,7 @@
       "id": "tomato",
       "file": "tomato.mp3",
       "durationMs": 2710,
-      "bytes": 16796,
-      "sha256": "c48a12d303df1644bb7767a1edec77969023919005e77363baf6aa355c6abbbc",
       "codec": "MP3",
-      "channels": 1,
-      "sampleRate": 24000,
-      "bitrate": 48000,
-      "master": "artifacts/maintenance/v1.0.5/interaction-refinement/tomato-master.wav",
-      "masterSha256": "cad0b8ba4bfcd0cf0ee985c1a2adc49008bd14622c87bc52a7bda9cd32ac84d7",
-      "peakAfterDecode": 0.700635,
-      "rmsAfterDecode": 0.047515,
-      "processing": {
-        "filters": "highpass=f=55,lowpass=f=10000,loudnorm=I=-20:TP=-2:LRA=11",
-        "fadeMs": 5,
-        "trim": "Trim only outside first/last active10ms RMS window, retain20ms breathing/natural-decay guard. Per-source threshold above measured quiet/background floor; no internal pauses removed.",
-        "leadingTrimMs": 0,
-        "trailingTrimMs": 177.875,
-        "silenceDetection": {
-          "thresholdDbFS": -48,
-          "windowMs": 10,
-          "guardMs": 20,
-          "firstActiveMs": 10,
-          "lastActiveEndMs": 2690,
-          "max10msRmsAtMs": 860
-        },
-        "decodedBoundaryCheck": {
-          "thresholdDbFS": -48,
-          "windowMs": 10,
-          "guardMs": 20,
-          "firstActiveMs": 10,
-          "lastActiveEndMs": 2690,
-          "max10msRmsAtMs": 860
-        }
-      },
-      "sourceIds": [
-        "tomato-refinement-source-27",
-        "egg-refinement-source-24",
-        "egg-refinement-source-25"
-      ],
-      "timelineMs": [410, 810, 1210, 1760],
-      "method": "Genuine recorded Foley, no generated noise. HonorHunter, Tomato squish;wet.wav,2015-04-25,CC0",
-      "verification": {
-        "fullDecodePassed": true,
-        "finiteSamples": true,
-        "humanListeningPerformed": false,
-        "acousticTranscript": null,
-        "method": "Independent ASR without expected-text prompt, source mapping and complete PCM decode; not human listening.",
-        "evidence": "artifacts/maintenance/v1.0.5/interaction-refinement/audio-processing.json",
-        "browserDurationMs": null
-      },
-      "previous": {
-        "sha256": "1fd8ada3e360282c758a27d7262c162e66e5cd1dda8735cffcfbfda0d8df773f",
-        "bytes": 24572,
-        "durationMs": 4000,
-        "manifest": "artifacts/maintenance/v1.0.5/interaction-refinement/baseline/assets_platform_interaction_manifest.json",
-        "retainedRuntime": "artifacts/maintenance/v1.0.5/interaction-refinement/before/tomato.mp3"
-      },
       "steps": [
         {
           "object": "tomato",
@@ -610,69 +515,31 @@
           "atMs": 1350,
           "hitMs": 1760
         }
-      ]
+      ],
+      "timelineMs": [410, 810, 1210, 1760],
+      "source": "OpenAI Sound, local edit (2026-12-24)",
+      "description": "砸番茄",
+      "sampleRate": 32000,
+      "channels": 1,
+      "bytes": 28124,
+      "sha256": "7873e3bad17201f062e707666849f2adc87938a7a3f5e138530bb33fe5678398",
+      "seconds": 2.71,
+      "peak": 0.649475,
+      "rms": 0.06531,
+      "original": "interaction_tomato.wav",
+      "originalSha256": "a336621d22b23cf20a2eeefb84b80a78c72469d6329f5ce855fc5d9a99b2947b",
+      "decodedPcmSha256": "fc7edec70ba315e07c287c4da0f6b91a576792f170bf7900a594167e591a11dd",
+      "bitrate": 80000,
+      "peakAfterDecode": 0.649475,
+      "rmsAfterDecode": 0.06531,
+      "method": "Sound foley, trimmed and aligned to catalog impact offsets",
+      "hitOffsetMs": [0.9, 0.9, 0.9, 0.9]
     },
     {
       "id": "flower",
       "file": "flower.mp3",
       "durationMs": 3060,
-      "bytes": 18956,
-      "sha256": "9631741b730284f4be01a787f0e3be8f02b92289f8d5822dbbf9fca888bbae8a",
       "codec": "MP3",
-      "channels": 1,
-      "sampleRate": 24000,
-      "bitrate": 48000,
-      "master": "artifacts/maintenance/v1.0.5/interaction-refinement/flower-master.wav",
-      "masterSha256": "22b19a2e76b8fed1164ca5b74e6a8e42a3e4df0cdccc0c451cc9ecffdba6e31d",
-      "peakAfterDecode": 0.553259,
-      "rmsAfterDecode": 0.09225,
-      "processing": {
-        "filters": "highpass=f=55,lowpass=f=10000,loudnorm=I=-20:TP=-2:LRA=11",
-        "fadeMs": 5,
-        "trim": "Trim only outside first/last active10ms RMS window, retain20ms breathing/natural-decay guard. Per-source threshold above measured quiet/background floor; no internal pauses removed.",
-        "leadingTrimMs": 0,
-        "trailingTrimMs": 277.083,
-        "silenceDetection": {
-          "thresholdDbFS": -48,
-          "windowMs": 10,
-          "guardMs": 20,
-          "firstActiveMs": 10,
-          "lastActiveEndMs": 3040,
-          "max10msRmsAtMs": 1010
-        },
-        "decodedBoundaryCheck": {
-          "thresholdDbFS": -48,
-          "windowMs": 10,
-          "guardMs": 20,
-          "firstActiveMs": 10,
-          "lastActiveEndMs": 3040,
-          "max10msRmsAtMs": 1010
-        }
-      },
-      "sourceIds": [
-        "flower1-original",
-        "flower2-original",
-        "egg-refinement-source-24",
-        "egg-refinement-source-25"
-      ],
-      "timelineMs": [360, 810, 1310],
-      "method": "Original FreeKill launch+gift sounds,3flowers; preserve complete source gift chimes and natural decay.",
-      "verification": {
-        "fullDecodePassed": true,
-        "finiteSamples": true,
-        "humanListeningPerformed": false,
-        "acousticTranscript": null,
-        "method": "Independent ASR without expected-text prompt, source mapping and complete PCM decode; not human listening.",
-        "evidence": "artifacts/maintenance/v1.0.5/interaction-refinement/audio-processing.json",
-        "browserDurationMs": null
-      },
-      "previous": {
-        "sha256": "83fdb05c63e910773908bf360f22a16ae2b5a4c85c21fb3b28ce6f5eecbde3b8",
-        "bytes": 24572,
-        "durationMs": 4000,
-        "manifest": "artifacts/maintenance/v1.0.5/interaction-refinement/baseline/assets_platform_interaction_manifest.json",
-        "retainedRuntime": "artifacts/maintenance/v1.0.5/interaction-refinement/before/flower.mp3"
-      },
       "steps": [
         {
           "object": "flower",
@@ -689,68 +556,31 @@
           "atMs": 950,
           "hitMs": 1310
         }
-      ]
+      ],
+      "timelineMs": [360, 810, 1310],
+      "source": "OpenAI Sound, local edit (2026-12-24)",
+      "description": "送花",
+      "sampleRate": 32000,
+      "channels": 1,
+      "bytes": 31364,
+      "sha256": "4887cf000cc3486db48d49db6a8d20f28341cb3cda6dc5955eac31cfaf09aef0",
+      "seconds": 3.06,
+      "peak": 0.517212,
+      "rms": 0.035098,
+      "original": "interaction_flower.wav",
+      "originalSha256": "4f350bbb20f6f2b12d2056b09ae344170a495e80fb3ccc225a14a3ded039e8f4",
+      "decodedPcmSha256": "d10364e8302e4ebdc4c2147a159a6247e4bf6c0ad725b6ac2b74e7018a7dfc1c",
+      "bitrate": 80000,
+      "peakAfterDecode": 0.517212,
+      "rmsAfterDecode": 0.035098,
+      "method": "Sound foley, trimmed and aligned to catalog impact offsets",
+      "hitOffsetMs": [9.31, 9.33, 13.0]
     },
     {
       "id": "poop",
       "file": "poop.mp3",
       "durationMs": 1270,
-      "bytes": 8156,
-      "sha256": "7db3da0b4f8c563f770bdb1ed3b56d739b6f9b8835f17af24c9038858daf2e7b",
       "codec": "MP3",
-      "channels": 1,
-      "sampleRate": 24000,
-      "bitrate": 48000,
-      "master": "artifacts/maintenance/v1.0.5/interaction-refinement/poop-master.wav",
-      "masterSha256": "1ee7c71a9efb1aa48ace9b972f7c922739ca7a89b652709be94c560ca9143095",
-      "peakAfterDecode": 0.736345,
-      "rmsAfterDecode": 0.061779,
-      "processing": {
-        "filters": "highpass=f=55,lowpass=f=10000,loudnorm=I=-20:TP=-2:LRA=11",
-        "fadeMs": 5,
-        "trim": "Trim only outside first/last active10ms RMS window, retain20ms breathing/natural-decay guard. Per-source threshold above measured quiet/background floor; no internal pauses removed.",
-        "leadingTrimMs": 0,
-        "trailingTrimMs": 187.458,
-        "silenceDetection": {
-          "thresholdDbFS": -48,
-          "windowMs": 10,
-          "guardMs": 20,
-          "firstActiveMs": 10,
-          "lastActiveEndMs": 1250,
-          "max10msRmsAtMs": 330
-        },
-        "decodedBoundaryCheck": {
-          "thresholdDbFS": -48,
-          "windowMs": 10,
-          "guardMs": 20,
-          "firstActiveMs": 20,
-          "lastActiveEndMs": 1250,
-          "max10msRmsAtMs": 1030
-        }
-      },
-      "sourceIds": [
-        "poop-refinement-source-28",
-        "egg-refinement-source-24",
-        "egg-refinement-source-25"
-      ],
-      "timelineMs": [330, 1030],
-      "method": "Genuine recorded Foley, no generated noise. GameDevSpence, Hard Splat SFX Videogame/video sound,2025-06-19,CC-BY4.0 https://creativecommons.org/licenses/by/4.0/; modification:slower0.85x,lowpass5kHz,sequencing,mono48kbps",
-      "verification": {
-        "fullDecodePassed": true,
-        "finiteSamples": true,
-        "humanListeningPerformed": false,
-        "acousticTranscript": null,
-        "method": "Independent ASR without expected-text prompt, source mapping and complete PCM decode; not human listening.",
-        "evidence": "artifacts/maintenance/v1.0.5/interaction-refinement/audio-processing.json",
-        "browserDurationMs": null
-      },
-      "previous": {
-        "sha256": "4171f88d676462e2ede302d57295990a4d2e88a60cecb5126e4ef736fdc82b25",
-        "bytes": 24572,
-        "durationMs": 4000,
-        "manifest": "artifacts/maintenance/v1.0.5/interaction-refinement/baseline/assets_platform_interaction_manifest.json",
-        "retainedRuntime": "artifacts/maintenance/v1.0.5/interaction-refinement/before/poop.mp3"
-      },
       "steps": [
         {
           "object": "poop",
@@ -762,7 +592,25 @@
           "atMs": 700,
           "hitMs": 1030
         }
-      ]
+      ],
+      "timelineMs": [330, 1030],
+      "source": "OpenAI Sound, local edit (2026-12-24)",
+      "description": "砸粑粑",
+      "sampleRate": 32000,
+      "channels": 1,
+      "bytes": 13724,
+      "sha256": "866846802f014ac23f5721a1677e29000282253dc0fc5424d567d3ee808bdedc",
+      "seconds": 1.27,
+      "peak": 0.66037,
+      "rms": 0.028874,
+      "original": "interaction_poop.wav",
+      "originalSha256": "e3ba85dabd4ec2a7b31d28b0dcf6a18589f5bde66275e825b6547a6c33ec9e3b",
+      "decodedPcmSha256": "820a90d034f79ed2f3c78de718c050062fb76afe66077ab8afc282d6f49d36df",
+      "bitrate": 80000,
+      "peakAfterDecode": 0.66037,
+      "rmsAfterDecode": 0.028874,
+      "method": "Sound foley, trimmed and aligned to catalog impact offsets",
+      "hitOffsetMs": [2.77, 2.56]
     }
   ],
   "objects": [
@@ -1225,5 +1073,5 @@
     "duration": "durationMs follows complete gapless decoded audio after measured outer silence trimming; projectile atMs/hitMs share the composed audio timeline. New events immediately replace old visuals/audio.",
     "scope": "Sources and originals are retained in audit artifacts; only runtime MP3, WebP, SVG and this manifest are needed during offline play."
   },
-  "updatedAt": "2026-10-09"
+  "updatedAt": "2026-12-24"
 }

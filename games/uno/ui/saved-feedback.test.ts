@@ -5,6 +5,7 @@ import {
   unoCueSymbol,
   unoSavedCue,
   unoCueDetails,
+  unoAudioCue,
 } from './saved-feedback';
 
 const latest = (fields: Partial<LatestAction> = {}): LatestAction => ({
@@ -20,6 +21,32 @@ const latest = (fields: Partial<LatestAction> = {}): LatestAction => ({
 });
 
 describe('UNO public saved feedback', () => {
+  it('separates a carried penalty from a single card, and rounds from matches', () => {
+    const base = {
+      latest: latest({ card: { kind: 'draw-two' } as LatestAction['card'] }),
+      phase: 'playing',
+    } as const;
+    expect(
+      unoAudioCue({ ...base, drawPenalty: { kind: 'draw-two', count: 2 } }),
+    ).toBe('draw-two');
+    expect(
+      unoAudioCue({ ...base, drawPenalty: { kind: 'draw-two', count: 4 } }),
+    ).toBe('stack');
+    expect(
+      unoAudioCue({
+        ...base,
+        latest: latest({ verb: 'accept-draw-penalty', drawCount: 4 }),
+      }),
+    ).toBe('accept-four');
+    expect(
+      unoAudioCue({ ...base, latest: latest({ verb: 'accept-draw-penalty' }) }),
+    ).toBeNull();
+    expect(
+      unoAudioCue({ ...base, latest: latest({ verb: 'round-started' }) }),
+    ).toBe('next-round');
+    expect(unoAudioCue({ ...base, phase: 'round-result' })).toBe('win');
+    expect(unoAudioCue({ ...base, phase: 'ended' })).toBe('match-end');
+  });
   it('shows the resulting direction and distinguishes accumulated debt from a saved draw', () => {
     const game = {
       phase: 'playing',

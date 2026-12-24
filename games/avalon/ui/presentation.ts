@@ -69,6 +69,21 @@ export function avalonCue(
   }
 }
 
+/** Only fully public council outcomes can replace the ordinary feedback. */
+export function councilAudioCue(feedback: Feedback, game: AvalonView) {
+  const cue = avalonCue(feedback, game);
+  if (!feedback.events.length) return null;
+  if (
+    game.phase === 'vote' &&
+    (game.latest?.verb === 'finish-discussion' ||
+      game.latest?.verb === 'skip-discussion')
+  )
+    return 'vote-open';
+  if (cue === 'rejected' && game.rejectedTeams === 4) return 'last-rejection';
+  if (cue === 'quest-success' && game.phase === 'assassinate') return 'finale';
+  return cue;
+}
+
 /** Muted, hidden and disabled feedback is consumed too, so it cannot replay. */
 export class AvalonSavedFeedback {
   private readonly seen = new Set<string>();

@@ -491,7 +491,11 @@ async function assetsAndDecode() {
   const manifest = JSON.parse(
     await readFile('assets/games/modern-art/manifest.json', 'utf8'),
   );
-  assert.equal(manifest.audio.assets.length, 17);
+  assert.equal(manifest.audio.assets.length, 19);
+  assert.equal(
+    new Set(manifest.audio.assets.map((asset) => asset.cue)).size,
+    19,
+  );
   const legacyAssetRoot = join(dirname(executablePath), 'web/assets');
   const moduleAssetRoot = join(
     dirname(executablePath),
@@ -525,7 +529,7 @@ async function assetsAndDecode() {
       file.endsWith('.flac') && lossless ? hash(lossless) : asset.sha256;
     const candidates = files.filter(
       (file) =>
-        file.startsWith(basename(asset.path, '.wav') + '-') &&
+        file.startsWith(basename(asset.path, '.flac') + '-') &&
         /\.(wav|flac)$/.test(file),
     );
     const matches = [];
@@ -590,7 +594,7 @@ async function assetsAndDecode() {
   }
   evidence.checks.push({
     check:
-      'All seventeen final production WAVs decoded by actual WebView2 codec with same-origin HTTP and exact source hash',
+      'All nineteen final production FLAC cues decoded by actual WebView2 codec with same-origin HTTP and exact source hash',
     decoded,
   });
   await save();

@@ -205,1044 +205,466 @@
   "status": "All six assets generated, visually verified and imported into UI; five atlases decoded in the real phone UI with all 70 catalog mappings checked, and the cover verified in the final portable box rendering. This records artwork integration, not overall game or portable-package acceptance.",
   "integrationVerification": "artifacts/maintenance/v1.0.0/modern-art/imagegen/integration-verification.json",
   "audio": {
-    "version": 2,
-    "source": "TableMax original procedural gallery and auction cues",
-    "policy": "One cue per newly saved public action, with five distinct auction entrances; fixed sealed-bid sound independent of amount; no continuous music; desktop public-first single owner and event claims remain strict; Modern Art phone has independent persistent mute and a visible browser-gesture unlock; box return retains future playback while refresh never replays old events",
-    "totalBytes": 545068,
-    "measurementEvidence": "artifacts/maintenance/v1.0.2/modern-art-debug-20261004/audio-generation/measurements-v2.json",
-    "audition": "artifacts/maintenance/v1.0.2/modern-art-debug-20261004/audio-generation/audition-v2.html",
-    "integrationStatus": "Actual hidden WebView2 local codec and saved-action playback verified for all five auction entrances; desktop ownership, box return, phone gesture and persistent mute, refresh, pause and test-mode checked; portable verification recorded separately",
-    "integrationEvidence": [
-      "artifacts/maintenance/v1.0.2/modern-art-debug-20261004/audio/source-final/results.json",
-      "artifacts/maintenance/v1.0.2/modern-art-debug-20261004/audio/source-entrances/results.json"
-    ],
-    "humanListeningVerified": false,
+    "version": 3,
+    "source": "OpenAI Sound, local edit (2026-12-24)",
     "assets": [
       {
-        "id": "modern-art/audio/offer",
+        "id": "offer",
+        "file": "offer-v2.flac",
+        "source": "OpenAI Sound, local edit (2026-12-24)",
+        "description": "一般上拍兜底",
+        "sampleRate": 32000,
+        "channels": 1,
+        "bytes": 11012,
+        "sha256": "c005ff12fcebbce6ec0ee78bf2e672fb6dad30e4b2f072688a3c16fa0842e6c8",
+        "seconds": 0.34228125,
+        "peak": 0.715942,
+        "rms": 0.054716,
+        "original": "modern-art_double-open.wav",
+        "originalSha256": "cd36a3e538c97a786ac75e93c6ba5da8d442b106873ba42070861e8e214934de",
+        "decodedPcmSha256": "3425a3f50e72e9d3e1951733774d9a5eb800eea05c35b1f1543dee42fd87abc2",
         "cue": "offer",
-        "path": "offer-v2.wav",
-        "source": "TableMax original deterministic DSP; acoustic-inspired synthesis, not a live recording",
-        "version": 2,
-        "script": "tools/assets/games/modern-art/generate-modern-art-audio.mjs",
-        "encoding": "PCM signed 16-bit mono",
-        "sampleRate": 24000,
-        "bytes": 14444,
-        "sha256": "c14367c6f7bd15798c1c6c214ba939cce1333e40455f294fbd3d77b571bacee2",
-        "parameters": {
-          "seconds": 0.3,
-          "description": "Paper movement and a small wooden placement",
-          "events": [
-            {
-              "type": "paper",
-              "at": 0,
-              "gain": 0.34
-            },
-            {
-              "type": "wood",
-              "at": 0.07,
-              "pitch": 290,
-              "gain": 0.3
-            }
-          ],
-          "seed": 3252275677,
-          "targetRms": 0.075,
-          "peakCeiling": 0.4,
-          "normalizationGain": 1.1187855078875037,
-          "globalFadeInMs": 5,
-          "globalFadeOutMs": 30
-        },
+        "path": "offer-v2.flac",
+        "durationSeconds": 0.34228125,
         "measurements": {
-          "samples": 7200,
-          "seconds": 0.3,
-          "peak": 0.399993896484375,
-          "peakDbfs": -7.958932710609741,
-          "rms": 0.06533161958859529,
-          "rmsDbfs": -23.697531507971284,
-          "mean": -1.8225775824652779e-7,
-          "clippedSamples": 0,
-          "firstSample": 0,
-          "lastSample": 0,
-          "maxSampleStep": 0.08123779296875,
-          "powerAbove4khz": 0.01054902702429788
+          "seconds": 0.34228125,
+          "peak": 0.715942,
+          "rms": 0.054716
         }
       },
       {
-        "id": "modern-art/audio/auction-open",
+        "id": "auction-open",
+        "file": "auction-open-v2.flac",
+        "source": "OpenAI Sound, local edit (2026-12-24)",
+        "description": "公开竞价开拍",
+        "sampleRate": 32000,
+        "channels": 1,
+        "bytes": 10244,
+        "sha256": "f676c6c3395559dfb5ca457da40ad1dbd066c5ae4ef235e452925678ee3ce858",
+        "seconds": 0.34128125,
+        "peak": 0.704742,
+        "rms": 0.033718,
+        "original": "modern-art_auction-open.wav",
+        "originalSha256": "9cebcb182f3fd83e5ebe689590d130b5c502815aa5bde4ff232ebde0a48e7c30",
+        "decodedPcmSha256": "381212e28cf2343a0f8feb3075e6945c73fe5a72e99cf5e222ccb4ed53c022a7",
         "cue": "auction-open",
-        "path": "auction-open-v2.wav",
-        "source": "TableMax original deterministic DSP; acoustic-inspired synthesis, not a live recording",
-        "version": 2,
-        "script": "tools/assets/games/modern-art/generate-modern-art-audio.mjs",
-        "encoding": "PCM signed 16-bit mono",
-        "sampleRate": 24000,
-        "bytes": 55724,
-        "sha256": "4248ffd56dd91ea832298f2753720767dfa30a4bed5b70d0f30672126ded4798",
-        "parameters": {
-          "seconds": 1.16,
-          "description": "Open auction: rising glass fanfare, airy sweep and bright final gallery chord",
-          "events": [
-            {
-              "type": "sweep",
-              "at": 0,
-              "pitch": 160,
-              "endPitch": 940,
-              "length": 0.34,
-              "gain": 0.22
-            },
-            {
-              "type": "glass",
-              "at": 0.07,
-              "pitch": 523.25,
-              "gain": 0.3
-            },
-            {
-              "type": "glass",
-              "at": 0.18,
-              "pitch": 659.25,
-              "gain": 0.34
-            },
-            {
-              "type": "glass",
-              "at": 0.29,
-              "pitch": 783.99,
-              "gain": 0.38
-            },
-            {
-              "type": "chord",
-              "at": 0.36,
-              "notes": [392, 523.25, 659.25],
-              "length": 0.74,
-              "gain": 0.46
-            }
-          ],
-          "seed": 1310396609,
-          "targetRms": 0.075,
-          "peakCeiling": 0.4,
-          "normalizationGain": 0.5706655245674722,
-          "globalFadeInMs": 5,
-          "globalFadeOutMs": 30
-        },
+        "path": "auction-open-v2.flac",
+        "durationSeconds": 0.34128125,
         "measurements": {
-          "samples": 27840,
-          "seconds": 1.16,
-          "peak": 0.332611083984375,
-          "peakDbfs": -9.561265647546817,
-          "rms": 0.07499767991883959,
-          "rmsDbfs": -22.499043429240825,
-          "mean": -3.836620813128592e-8,
-          "clippedSamples": 0,
-          "firstSample": 0,
-          "lastSample": 0,
-          "maxSampleStep": 0.078155517578125,
-          "powerAbove4khz": 0.0004249454457311331
+          "seconds": 0.34128125,
+          "peak": 0.704742,
+          "rms": 0.033718
         }
       },
       {
-        "id": "modern-art/audio/auction-once",
+        "id": "auction-once",
+        "file": "auction-once-v2.flac",
+        "source": "OpenAI Sound, local edit (2026-12-24)",
+        "description": "一次竞价开拍",
+        "sampleRate": 32000,
+        "channels": 1,
+        "bytes": 4398,
+        "sha256": "5ae3141f91f28d89b862a90f89093488d6b1d1262220414c1dacd495de77f358",
+        "seconds": 0.157375,
+        "peak": 0.746735,
+        "rms": 0.049399,
+        "original": "modern-art_auction-once.wav",
+        "originalSha256": "0c6f46dda22618618e6becc211efd8e6f1ba3b0e7f70faad4c80ae05fb91fcd4",
+        "decodedPcmSha256": "b93582a96b42fe96b8d66ab8c79a97093a3d95a46acbe52be5e72d75c2831e0c",
         "cue": "auction-once",
-        "path": "auction-once-v2.wav",
-        "source": "TableMax original deterministic DSP; acoustic-inspired synthesis, not a live recording",
-        "version": 2,
-        "script": "tools/assets/games/modern-art/generate-modern-art-audio.mjs",
-        "encoding": "PCM signed 16-bit mono",
-        "sampleRate": 24000,
-        "bytes": 46124,
-        "sha256": "c70218850ecc991cbe3fe1c0ec86dcb33ead7b5fdbb7b91091d93c5bbc566baa",
-        "parameters": {
-          "seconds": 0.96,
-          "description": "Once-round auction: a firm three-beat wooden procession ending in one low resonant strike",
-          "events": [
-            {
-              "type": "wood",
-              "at": 0,
-              "pitch": 290,
-              "gain": 0.28
-            },
-            {
-              "type": "wood",
-              "at": 0.12,
-              "pitch": 350,
-              "gain": 0.37
-            },
-            {
-              "type": "wood",
-              "at": 0.24,
-              "pitch": 430,
-              "gain": 0.45
-            },
-            {
-              "type": "drum",
-              "at": 0.34,
-              "pitch": 90,
-              "gain": 0.44
-            },
-            {
-              "type": "chord",
-              "at": 0.34,
-              "notes": [220, 329.63, 440],
-              "length": 0.57,
-              "gain": 0.39
-            }
-          ],
-          "seed": 3958197436,
-          "targetRms": 0.075,
-          "peakCeiling": 0.4,
-          "normalizationGain": 0.5519307501382185,
-          "globalFadeInMs": 5,
-          "globalFadeOutMs": 30
-        },
+        "path": "auction-once-v2.flac",
+        "durationSeconds": 0.157375,
         "measurements": {
-          "samples": 23040,
-          "seconds": 0.96,
-          "peak": 0.399993896484375,
-          "peakDbfs": -7.958932710609741,
-          "rms": 0.07240620634210898,
-          "rmsDbfs": -22.804484127822434,
-          "mean": 2.384185791015625e-8,
-          "clippedSamples": 0,
-          "firstSample": 0,
-          "lastSample": 0,
-          "maxSampleStep": 0.0638427734375,
-          "powerAbove4khz": 0.00010917206332672223
+          "seconds": 0.157375,
+          "peak": 0.746735,
+          "rms": 0.049399
         }
       },
       {
-        "id": "modern-art/audio/auction-sealed",
+        "id": "auction-sealed",
+        "file": "auction-sealed-v2.flac",
+        "source": "OpenAI Sound, local edit (2026-12-24)",
+        "description": "密封竞价开拍",
+        "sampleRate": 32000,
+        "channels": 1,
+        "bytes": 15340,
+        "sha256": "91295003f9f3b474e9319f9f4dd5cac72ec456d6a0c982a799d019d52d67af7f",
+        "seconds": 0.41225,
+        "peak": 0.621613,
+        "rms": 0.032156,
+        "original": "modern-art_auction-sealed.wav",
+        "originalSha256": "dcdf0de340bdbfd48419464178c8d9258291db5733a969a8176860896e7f5088",
+        "decodedPcmSha256": "420579115ec5fd85509f31b1b8a0c5de1c7000bfb166caab79ceffc6ec0ca642",
         "cue": "auction-sealed",
-        "path": "auction-sealed-v2.wav",
-        "source": "TableMax original deterministic DSP; acoustic-inspired synthesis, not a live recording",
-        "version": 2,
-        "script": "tools/assets/games/modern-art/generate-modern-art-audio.mjs",
-        "encoding": "PCM signed 16-bit mono",
-        "sampleRate": 24000,
-        "bytes": 51884,
-        "sha256": "1b32143b67c91910c27ee53004def578f21f21679eebc0c6d9ea88e7ffc933c1",
-        "parameters": {
-          "seconds": 1.08,
-          "description": "Sealed auction: folded-paper swish, muted low suspense harmony and two locking knocks",
-          "events": [
-            {
-              "type": "paper",
-              "at": 0,
-              "gain": 0.34
-            },
-            {
-              "type": "sweep",
-              "at": 0.05,
-              "pitch": 440,
-              "endPitch": 110,
-              "length": 0.42,
-              "gain": 0.18
-            },
-            {
-              "type": "chord",
-              "at": 0.08,
-              "notes": [146.83, 220, 293.66],
-              "length": 0.85,
-              "gain": 0.43
-            },
-            {
-              "type": "wood",
-              "at": 0.5,
-              "pitch": 175,
-              "gain": 0.43
-            },
-            {
-              "type": "wood",
-              "at": 0.66,
-              "pitch": 130,
-              "gain": 0.38
-            }
-          ],
-          "seed": 4147698121,
-          "targetRms": 0.075,
-          "peakCeiling": 0.4,
-          "normalizationGain": 0.6958150085780531,
-          "globalFadeInMs": 5,
-          "globalFadeOutMs": 30
-        },
+        "path": "auction-sealed-v2.flac",
+        "durationSeconds": 0.41225,
         "measurements": {
-          "samples": 25920,
-          "seconds": 1.08,
-          "peak": 0.3421630859375,
-          "peakDbfs": -9.315336917429388,
-          "rms": 0.07499768059216784,
-          "rmsDbfs": -22.49904335125901,
-          "mean": -7.770679615162038e-8,
-          "clippedSamples": 0,
-          "firstSample": 0,
-          "lastSample": 0,
-          "maxSampleStep": 0.052947998046875,
-          "powerAbove4khz": 0.001494824467771524
+          "seconds": 0.41225,
+          "peak": 0.621613,
+          "rms": 0.032156
         }
       },
       {
-        "id": "modern-art/audio/auction-fixed",
+        "id": "auction-fixed",
+        "file": "auction-fixed-v2.flac",
+        "source": "OpenAI Sound, local edit (2026-12-24)",
+        "description": "定价开拍",
+        "sampleRate": 32000,
+        "channels": 1,
+        "bytes": 20702,
+        "sha256": "bd330f9143a346b3d7d1c2336f5b0161f14fb0d03458224e30eab490fc25ac86",
+        "seconds": 0.61175,
+        "peak": 0.718506,
+        "rms": 0.052923,
+        "original": "modern-art_auction-fixed.wav",
+        "originalSha256": "81b5b59a47a07f3ba6ce897938c45120f087a135455c14671ff8249af22a5fba",
+        "decodedPcmSha256": "a7b06e809f31699ba12356cec7b7c5926a8203ba4dcb9da3230d799a4da8f1fc",
         "cue": "auction-fixed",
-        "path": "auction-fixed-v2.wav",
-        "source": "TableMax original deterministic DSP; acoustic-inspired synthesis, not a live recording",
-        "version": 2,
-        "script": "tools/assets/games/modern-art/generate-modern-art-audio.mjs",
-        "encoding": "PCM signed 16-bit mono",
-        "sampleRate": 24000,
-        "bytes": 49004,
-        "sha256": "7e3f69d626f07faa838bd6ccecc7888afaf4dc599995b8260b648ae1967155a2",
-        "parameters": {
-          "seconds": 1.02,
-          "description": "Fixed-price auction: a descending bright price-tag melody, bell and a stable warm chord",
-          "events": [
-            {
-              "type": "glass",
-              "at": 0.01,
-              "pitch": 880,
-              "gain": 0.34
-            },
-            {
-              "type": "glass",
-              "at": 0.16,
-              "pitch": 659.25,
-              "gain": 0.35
-            },
-            {
-              "type": "glass",
-              "at": 0.31,
-              "pitch": 440,
-              "gain": 0.37
-            },
-            {
-              "type": "wood",
-              "at": 0.37,
-              "pitch": 330,
-              "gain": 0.25
-            },
-            {
-              "type": "chord",
-              "at": 0.39,
-              "notes": [261.63, 329.63, 440],
-              "length": 0.57,
-              "gain": 0.45
-            }
-          ],
-          "seed": 3386946657,
-          "targetRms": 0.075,
-          "peakCeiling": 0.4,
-          "normalizationGain": 0.5086288658280599,
-          "globalFadeInMs": 5,
-          "globalFadeOutMs": 30
-        },
+        "path": "auction-fixed-v2.flac",
+        "durationSeconds": 0.61175,
         "measurements": {
-          "samples": 24480,
-          "seconds": 1.02,
-          "peak": 0.277069091796875,
-          "peakDbfs": -11.14823837722762,
-          "rms": 0.0749977335606169,
-          "rmsDbfs": -22.499037216696763,
-          "mean": 1.3463637408088235e-7,
-          "clippedSamples": 0,
-          "firstSample": 0,
-          "lastSample": 0,
-          "maxSampleStep": 0.06036376953125,
-          "powerAbove4khz": 0.000012732797511737025
+          "seconds": 0.61175,
+          "peak": 0.718506,
+          "rms": 0.052923
         }
       },
       {
-        "id": "modern-art/audio/double-open",
+        "id": "double-open",
+        "file": "double-open-v2.flac",
+        "source": "OpenAI Sound, local edit (2026-12-24)",
+        "description": "双重拍卖开场",
+        "sampleRate": 32000,
+        "channels": 1,
+        "bytes": 16287,
+        "sha256": "4485907c25f1ddf5ddb49580dc226d918b7f45ac608f2200c2350cfc5646c8ef",
+        "seconds": 0.491375,
+        "peak": 0.717255,
+        "rms": 0.050398,
+        "original": "modern-art_double-open.wav",
+        "originalSha256": "cd36a3e538c97a786ac75e93c6ba5da8d442b106873ba42070861e8e214934de",
+        "decodedPcmSha256": "246ec9f2a5c5aace1e41176b8cdbf6e18e1d281d5ee716df2dd2719296bb008a",
         "cue": "double-open",
-        "path": "double-open-v2.wav",
-        "source": "TableMax original deterministic DSP; acoustic-inspired synthesis, not a live recording",
-        "version": 2,
-        "script": "tools/assets/games/modern-art/generate-modern-art-audio.mjs",
-        "encoding": "PCM signed 16-bit mono",
-        "sampleRate": 24000,
-        "bytes": 59564,
-        "sha256": "79c60eee68271516fdc457fafa20d0c168726b954acc6b4436da9a8f471f5e6f",
-        "parameters": {
-          "seconds": 1.24,
-          "description": "Double auction: two answered sweep-and-drum impacts followed by a broad paired harmony",
-          "events": [
-            {
-              "type": "sweep",
-              "at": 0,
-              "pitch": 170,
-              "endPitch": 620,
-              "length": 0.2,
-              "gain": 0.2
-            },
-            {
-              "type": "drum",
-              "at": 0.15,
-              "pitch": 82,
-              "gain": 0.43
-            },
-            {
-              "type": "sweep",
-              "at": 0.26,
-              "pitch": 220,
-              "endPitch": 840,
-              "length": 0.22,
-              "gain": 0.23
-            },
-            {
-              "type": "drum",
-              "at": 0.43,
-              "pitch": 110,
-              "gain": 0.44
-            },
-            {
-              "type": "chord",
-              "at": 0.46,
-              "notes": [220, 293.66, 440, 587.33],
-              "length": 0.72,
-              "gain": 0.43
-            }
-          ],
-          "seed": 576596419,
-          "targetRms": 0.075,
-          "peakCeiling": 0.4,
-          "normalizationGain": 0.618645392746857,
-          "globalFadeInMs": 5,
-          "globalFadeOutMs": 30
-        },
+        "path": "double-open-v2.flac",
+        "durationSeconds": 0.491375,
         "measurements": {
-          "samples": 29760,
-          "seconds": 1.24,
-          "peak": 0.34033203125,
-          "peakDbfs": -9.361943484115674,
-          "rms": 0.07499779898862684,
-          "rmsDbfs": -22.499029639131432,
-          "mean": -1.948366882980511e-8,
-          "clippedSamples": 0,
-          "firstSample": 0,
-          "lastSample": 0,
-          "maxSampleStep": 0.031524658203125,
-          "powerAbove4khz": 0.00046926892090120475
+          "seconds": 0.491375,
+          "peak": 0.717255,
+          "rms": 0.050398
         }
       },
       {
-        "id": "modern-art/audio/double-add",
+        "id": "double-add",
+        "file": "double-add-v2.flac",
+        "source": "OpenAI Sound, local edit (2026-12-24)",
+        "description": "双重拍卖补牌兜底",
+        "sampleRate": 32000,
+        "channels": 1,
+        "bytes": 9717,
+        "sha256": "2a6d3490cc3a7afbfee78cb62c511eec53611ff57c7f0bd62e635294ebcd97a3",
+        "seconds": 0.27278125,
+        "peak": 0.717499,
+        "rms": 0.059995,
+        "original": "modern-art_double-add.wav",
+        "originalSha256": "712b13a638d80cfdcaac9322fb59d0a2e87315801d6e0f5f8caabaaecdf57b6e",
+        "decodedPcmSha256": "6a0ebd9ef27de8de27f3f79930cece9badb35cca8f42cd070eebab998303bbf7",
         "cue": "double-add",
-        "path": "double-add-v2.wav",
-        "source": "TableMax original deterministic DSP; acoustic-inspired synthesis, not a live recording",
-        "version": 2,
-        "script": "tools/assets/games/modern-art/generate-modern-art-audio.mjs",
-        "encoding": "PCM signed 16-bit mono",
-        "sampleRate": 24000,
-        "bytes": 19244,
-        "sha256": "01a24fa5fca0f095bcddc3c930d6d5d5bf5f9ed34260476c1fc24196f311ad9e",
-        "parameters": {
-          "seconds": 0.4,
-          "description": "A second painting joins the pair, two complementary glass harmonics",
-          "events": [
-            {
-              "type": "paper",
-              "at": 0,
-              "gain": 0.28
-            },
-            {
-              "type": "glass",
-              "at": 0.04,
-              "pitch": 523.25,
-              "gain": 0.42
-            },
-            {
-              "type": "glass",
-              "at": 0.12,
-              "pitch": 659.25,
-              "gain": 0.34
-            }
-          ],
-          "seed": 3418230138,
-          "targetRms": 0.075,
-          "peakCeiling": 0.4,
-          "normalizationGain": 0.47829868771616707,
-          "globalFadeInMs": 5,
-          "globalFadeOutMs": 30
-        },
+        "path": "double-add-v2.flac",
+        "durationSeconds": 0.27278125,
         "measurements": {
-          "samples": 9600,
-          "seconds": 0.4,
-          "peak": 0.28326416015625,
-          "peakDbfs": -10.956167417534136,
-          "rms": 0.07499762637820376,
-          "rmsDbfs": -22.499049630075575,
-          "mean": 7.62939453125e-8,
-          "clippedSamples": 0,
-          "firstSample": 0,
-          "lastSample": 0,
-          "maxSampleStep": 0.0540771484375,
-          "powerAbove4khz": 0.000750463861481052
+          "seconds": 0.27278125,
+          "peak": 0.717499,
+          "rms": 0.059995
         }
       },
       {
-        "id": "modern-art/audio/bid",
+        "id": "bid",
+        "file": "bid-v2.flac",
+        "source": "OpenAI Sound, local edit (2026-12-24)",
+        "description": "出价",
+        "sampleRate": 32000,
+        "channels": 1,
+        "bytes": 3160,
+        "sha256": "dd36df17f42bd167520ea3ecdf55ee87b02388b2439d35bf5599d281ee347e5f",
+        "seconds": 0.095375,
+        "peak": 0.730316,
+        "rms": 0.050783,
+        "original": "modern-art_auction-once.wav",
+        "originalSha256": "0c6f46dda22618618e6becc211efd8e6f1ba3b0e7f70faad4c80ae05fb91fcd4",
+        "decodedPcmSha256": "034cc9d89c9543ff58ef553bd259db7dfc8b923c77b2b3d272aef90367b3d4b7",
         "cue": "bid",
-        "path": "bid-v2.wav",
-        "source": "TableMax original deterministic DSP; acoustic-inspired synthesis, not a live recording",
-        "version": 2,
-        "script": "tools/assets/games/modern-art/generate-modern-art-audio.mjs",
-        "encoding": "PCM signed 16-bit mono",
-        "sampleRate": 24000,
-        "bytes": 14444,
-        "sha256": "308594d367db9c3563fa53906fb2857aad5ed30cb17163db34f37790864bcb98",
-        "parameters": {
-          "seconds": 0.3,
-          "description": "A soft gallery-glass harmonic for a saved public bid, independent of amount",
-          "events": [
-            {
-              "type": "glass",
-              "at": 0,
-              "pitch": 783.99,
-              "gain": 0.55
-            },
-            {
-              "type": "wood",
-              "at": 0.005,
-              "pitch": 390,
-              "gain": 0.15
-            }
-          ],
-          "seed": 1355467008,
-          "targetRms": 0.075,
-          "peakCeiling": 0.4,
-          "normalizationGain": 0.40566982069121876,
-          "globalFadeInMs": 5,
-          "globalFadeOutMs": 30
-        },
+        "path": "bid-v2.flac",
+        "durationSeconds": 0.095375,
         "measurements": {
-          "samples": 7200,
-          "seconds": 0.3,
-          "peak": 0.2799072265625,
-          "peakDbfs": -11.059717778036333,
-          "rms": 0.0749977969749721,
-          "rmsDbfs": -22.499029872343385,
-          "mean": -1.1444091796875e-7,
-          "clippedSamples": 0,
-          "firstSample": 0,
-          "lastSample": 0,
-          "maxSampleStep": 0.068695068359375,
-          "powerAbove4khz": 0.000011211076980469106
+          "seconds": 0.095375,
+          "peak": 0.730316,
+          "rms": 0.050783
         }
       },
       {
-        "id": "modern-art/audio/sealed-submit",
+        "id": "sealed-submit",
+        "file": "sealed-submit-v2.flac",
+        "source": "OpenAI Sound, local edit (2026-12-24)",
+        "description": "密封提交",
+        "sampleRate": 32000,
+        "channels": 1,
+        "bytes": 4782,
+        "sha256": "6a87c71ef6913f03fcddb7c170e4e8241698448abc3e4133eacec69df38be34f",
+        "seconds": 0.13290625,
+        "peak": 0.509735,
+        "rms": 0.026675,
+        "original": "modern-art_auction-sealed.wav",
+        "originalSha256": "dcdf0de340bdbfd48419464178c8d9258291db5733a969a8176860896e7f5088",
+        "decodedPcmSha256": "70b7dd582f4aeeb8deb788855c7c09e40691862fedccfc4e77ae2673abda7fd9",
         "cue": "sealed-submit",
-        "path": "sealed-submit-v2.wav",
-        "source": "TableMax original deterministic DSP; acoustic-inspired synthesis, not a live recording",
-        "version": 2,
-        "script": "tools/assets/games/modern-art/generate-modern-art-audio.mjs",
-        "encoding": "PCM signed 16-bit mono",
-        "sampleRate": 24000,
-        "bytes": 15404,
-        "sha256": "2bc58b5f59023f273d28116f3ade31fa373608a11864e65f372b9d155d66ea5a",
-        "parameters": {
-          "seconds": 0.32,
-          "description": "A paper envelope seals with a low wooden stamp; identical for every hidden amount",
-          "events": [
-            {
-              "type": "paper",
-              "at": 0,
-              "gain": 0.48
-            },
-            {
-              "type": "wood",
-              "at": 0.095,
-              "pitch": 175,
-              "gain": 0.5
-            }
-          ],
-          "seed": 1913185012,
-          "targetRms": 0.075,
-          "peakCeiling": 0.4,
-          "normalizationGain": 0.7109337567595216,
-          "globalFadeInMs": 5,
-          "globalFadeOutMs": 30
-        },
+        "path": "sealed-submit-v2.flac",
+        "durationSeconds": 0.13290625,
         "measurements": {
-          "samples": 7680,
-          "seconds": 0.32,
-          "peak": 0.399993896484375,
-          "peakDbfs": -7.958932710609741,
-          "rms": 0.06676539273651524,
-          "rmsDbfs": -23.50897183975888,
-          "mean": -1.2715657552083333e-7,
-          "clippedSamples": 0,
-          "firstSample": 0,
-          "lastSample": 0,
-          "maxSampleStep": 0.08123779296875,
-          "powerAbove4khz": 0.008119044657580754
+          "seconds": 0.13290625,
+          "peak": 0.509735,
+          "rms": 0.026675
         }
       },
       {
-        "id": "modern-art/audio/price-set",
-        "cue": "price-set",
-        "path": "price-set-v2.wav",
-        "source": "TableMax original deterministic DSP; acoustic-inspired synthesis, not a live recording",
-        "version": 2,
-        "script": "tools/assets/games/modern-art/generate-modern-art-audio.mjs",
-        "encoding": "PCM signed 16-bit mono",
-        "sampleRate": 24000,
-        "bytes": 16364,
-        "sha256": "35d06e504dd95380f7371560891bef59661ae066dfde8a05707a832b3a4f4a95",
-        "parameters": {
-          "seconds": 0.34,
-          "description": "Price label placement and a descending pair of warm harmonics",
-          "events": [
-            {
-              "type": "paper",
-              "at": 0,
-              "gain": 0.3
-            },
-            {
-              "type": "glass",
-              "at": 0.04,
-              "pitch": 659.25,
-              "gain": 0.37
-            },
-            {
-              "type": "glass",
-              "at": 0.12,
-              "pitch": 523.25,
-              "gain": 0.32
-            }
-          ],
-          "seed": 122357059,
-          "targetRms": 0.075,
-          "peakCeiling": 0.4,
-          "normalizationGain": 0.49523940162921526,
-          "globalFadeInMs": 5,
-          "globalFadeOutMs": 30
-        },
-        "measurements": {
-          "samples": 8160,
-          "seconds": 0.34,
-          "peak": 0.264312744140625,
-          "peakDbfs": -11.557637927186699,
-          "rms": 0.07499782737816413,
-          "rmsDbfs": -22.49902635119039,
-          "mean": 7.105808632046569e-8,
-          "clippedSamples": 0,
-          "firstSample": 0,
-          "lastSample": 0,
-          "maxSampleStep": 0.05682373046875,
-          "powerAbove4khz": 0.001063136716184018
-        }
-      },
-      {
-        "id": "modern-art/audio/pass",
+        "id": "pass",
+        "file": "pass-v2.flac",
+        "source": "OpenAI Sound, local edit (2026-12-24)",
+        "description": "放弃或拒绝补牌",
+        "sampleRate": 32000,
+        "channels": 1,
+        "bytes": 10359,
+        "sha256": "4537818905afc27a27c3b462b0ed8b138ac4aa27e4c06776d6f33ce638d5d8e5",
+        "seconds": 0.29784375,
+        "peak": 0.718323,
+        "rms": 0.042534,
+        "original": "modern-art_pass.wav",
+        "originalSha256": "8ed8ba14be93614abe876c664ecb1e5f5aa1e319150c71b48a0ae32838bce5f5",
+        "decodedPcmSha256": "e0fbd2bf4779a9651d6c4225e9b4f3ef105bc82c5d80fe4c943cd44f212c8b8b",
         "cue": "pass",
-        "path": "pass-v2.wav",
-        "source": "TableMax original deterministic DSP; acoustic-inspired synthesis, not a live recording",
-        "version": 2,
-        "script": "tools/assets/games/modern-art/generate-modern-art-audio.mjs",
-        "encoding": "PCM signed 16-bit mono",
-        "sampleRate": 24000,
-        "bytes": 10604,
-        "sha256": "3c19ac8231062b052a76aa2f83b92252da2653f1d7eade9f9b1e23615eab9789",
-        "parameters": {
-          "seconds": 0.22,
-          "description": "A quiet wooden touch acknowledges a saved pass or declined combination",
-          "events": [
-            {
-              "type": "wood",
-              "at": 0,
-              "pitch": 240,
-              "gain": 0.4
-            },
-            {
-              "type": "paper",
-              "at": 0.025,
-              "gain": 0.22
-            }
-          ],
-          "seed": 2071622424,
-          "targetRms": 0.075,
-          "peakCeiling": 0.4,
-          "normalizationGain": 0.8460722863439347,
-          "globalFadeInMs": 5,
-          "globalFadeOutMs": 30
-        },
+        "path": "pass-v2.flac",
+        "durationSeconds": 0.29784375,
         "measurements": {
-          "samples": 5280,
-          "seconds": 0.22,
-          "peak": 0.397796630859375,
-          "peakDbfs": -8.006777989107404,
-          "rms": 0.07499792654648914,
-          "rmsDbfs": -22.499014865996926,
-          "mean": -5.779844341856061e-9,
-          "clippedSamples": 0,
-          "firstSample": 0,
-          "lastSample": 0,
-          "maxSampleStep": 0.054840087890625,
-          "powerAbove4khz": 0.0029170368239034273
+          "seconds": 0.29784375,
+          "peak": 0.718323,
+          "rms": 0.042534
         }
       },
       {
-        "id": "modern-art/audio/sale",
+        "id": "price-set",
+        "file": "price-set-v2.flac",
+        "source": "OpenAI Sound, local edit (2026-12-24)",
+        "description": "确定标价",
+        "sampleRate": 32000,
+        "channels": 1,
+        "bytes": 8795,
+        "sha256": "8c91af1d7e961b01f0ee0dbf8523f1b58f0d9451a7acc0eb6c7f8c0b21e95e3e",
+        "seconds": 0.2195,
+        "peak": 0.726349,
+        "rms": 0.073227,
+        "original": "modern-art_auction-fixed.wav",
+        "originalSha256": "81b5b59a47a07f3ba6ce897938c45120f087a135455c14671ff8249af22a5fba",
+        "decodedPcmSha256": "2e80d337a4f3e7be6766eb5a97074b7440ab25e9a32769efa7cc90c9c4b2603f",
+        "cue": "price-set",
+        "path": "price-set-v2.flac",
+        "durationSeconds": 0.2195,
+        "measurements": {
+          "seconds": 0.2195,
+          "peak": 0.726349,
+          "rms": 0.073227
+        }
+      },
+      {
+        "id": "sale",
+        "file": "sale-v2.flac",
+        "source": "OpenAI Sound, local edit (2026-12-24)",
+        "description": "成交",
+        "sampleRate": 32000,
+        "channels": 1,
+        "bytes": 4103,
+        "sha256": "a7a886ed969742397c61c966daa96b9fc1f87476b35d81d97a11e9b6e7b874cf",
+        "seconds": 0.1464375,
+        "peak": 0.722168,
+        "rms": 0.056839,
+        "original": "modern-art_sale.wav",
+        "originalSha256": "e99b951b2458df58c25940f7d2baed639dc4f76f9711ae3f22925c5365255256",
+        "decodedPcmSha256": "8b6d52bca759c5e281642c45daa8d6b81d56fb2b78d03bf66c7a900efe27d8d3",
         "cue": "sale",
-        "path": "sale-v2.wav",
-        "source": "TableMax original deterministic DSP; acoustic-inspired synthesis, not a live recording",
-        "version": 2,
-        "script": "tools/assets/games/modern-art/generate-modern-art-audio.mjs",
-        "encoding": "PCM signed 16-bit mono",
-        "sampleRate": 24000,
-        "bytes": 25964,
-        "sha256": "5418065ca88be7400aec4ada96ea0050b102f286b4590a856882bfdd3e803e54",
-        "parameters": {
-          "seconds": 0.54,
-          "description": "A rounded auction gavel with gentle frame-glass resonance; no amount-coded signal",
-          "events": [
-            {
-              "type": "wood",
-              "at": 0,
-              "pitch": 180,
-              "gain": 0.7
-            },
-            {
-              "type": "wood",
-              "at": 0.022,
-              "pitch": 290,
-              "gain": 0.24
-            },
-            {
-              "type": "glass",
-              "at": 0.055,
-              "pitch": 523.25,
-              "gain": 0.34
-            },
-            {
-              "type": "glass",
-              "at": 0.06,
-              "pitch": 783.99,
-              "gain": 0.18
-            }
-          ],
-          "seed": 2970508478,
-          "targetRms": 0.075,
-          "peakCeiling": 0.4,
-          "normalizationGain": 0.5217719913942203,
-          "globalFadeInMs": 5,
-          "globalFadeOutMs": 30
-        },
+        "path": "sale-v2.flac",
+        "durationSeconds": 0.1464375,
         "measurements": {
-          "samples": 12960,
-          "seconds": 0.54,
-          "peak": 0.399993896484375,
-          "peakDbfs": -7.958932710609741,
-          "rms": 0.07358972727822582,
-          "rmsDbfs": -22.66365613111923,
-          "mean": -6.122353636188272e-8,
-          "clippedSamples": 0,
-          "firstSample": 0,
-          "lastSample": 0,
-          "maxSampleStep": 0.062255859375,
-          "powerAbove4khz": 0.0001832199453763308
+          "seconds": 0.1464375,
+          "peak": 0.722168,
+          "rms": 0.056839
         }
       },
       {
-        "id": "modern-art/audio/round-start",
+        "id": "round-start",
+        "file": "round-start-v2.flac",
+        "source": "OpenAI Sound, local edit (2026-12-24)",
+        "description": "发牌开轮",
+        "sampleRate": 32000,
+        "channels": 1,
+        "bytes": 10983,
+        "sha256": "4d66f322b4da58e02558237bef58d76286dac66d2af96942f86c773f7363d573",
+        "seconds": 0.311625,
+        "peak": 0.751129,
+        "rms": 0.046709,
+        "original": "modern-art_round-start.wav",
+        "originalSha256": "22f5b4d5fd9d8744fc6ab644b3551bffe4272713521e4587be1e0d9a7f178b58",
+        "decodedPcmSha256": "de919d4a1fd884c5e68cf46b30969a753bd3b6c1d90ee7b6ec312008f75c8796",
         "cue": "round-start",
-        "path": "round-start-v2.wav",
-        "source": "TableMax original deterministic DSP; acoustic-inspired synthesis, not a live recording",
-        "version": 2,
-        "script": "tools/assets/games/modern-art/generate-modern-art-audio.mjs",
-        "encoding": "PCM signed 16-bit mono",
-        "sampleRate": 24000,
-        "bytes": 23084,
-        "sha256": "1c6d61fe0f0e1ed83b545e0d7c198cc411cc99eb11eb12abbfa229af96287a7a",
-        "parameters": {
-          "seconds": 0.48,
-          "description": "New paper and a brief warm gallery opening harmony",
-          "events": [
-            {
-              "type": "paper",
-              "at": 0,
-              "gain": 0.34
-            },
-            {
-              "type": "chord",
-              "at": 0.07,
-              "notes": [293.66, 440, 587.33],
-              "gain": 0.38,
-              "length": 0.36
-            }
-          ],
-          "seed": 596856506,
-          "targetRms": 0.075,
-          "peakCeiling": 0.4,
-          "normalizationGain": 0.8194718024928361,
-          "globalFadeInMs": 5,
-          "globalFadeOutMs": 30
-        },
+        "path": "round-start-v2.flac",
+        "durationSeconds": 0.311625,
         "measurements": {
-          "samples": 11520,
-          "seconds": 0.48,
-          "peak": 0.289581298828125,
-          "peakDbfs": -10.764589766486651,
-          "rms": 0.07499775901134986,
-          "rmsDbfs": -22.49903426911142,
-          "mean": 4.1060977511935766e-7,
-          "clippedSamples": 0,
-          "firstSample": 0,
-          "lastSample": 0,
-          "maxSampleStep": 0.063568115234375,
-          "powerAbove4khz": 0.002784870133421921
+          "seconds": 0.311625,
+          "peak": 0.751129,
+          "rms": 0.046709
         }
       },
       {
-        "id": "modern-art/audio/round-result",
+        "id": "round-result",
+        "file": "round-result-v2.flac",
+        "source": "OpenAI Sound, local edit (2026-12-24)",
+        "description": "轮结算",
+        "sampleRate": 32000,
+        "channels": 1,
+        "bytes": 13477,
+        "sha256": "5b8902ead80fe3cb1ff699c093b03f61f7bb9c8b3f35092853606da9094691d8",
+        "seconds": 0.3735625,
+        "peak": 0.749115,
+        "rms": 0.040491,
+        "original": "modern-art_round-result.wav",
+        "originalSha256": "0d999e37519f950711a92105dfb1d7549fc622f768423a02b6e519bcd2790349",
+        "decodedPcmSha256": "032e8546f0337ce1f19c281cde7fc2bb85fa198ee1675523a00ad9ad826ae2bb",
         "cue": "round-result",
-        "path": "round-result-v2.wav",
-        "source": "TableMax original deterministic DSP; acoustic-inspired synthesis, not a live recording",
-        "version": 2,
-        "script": "tools/assets/games/modern-art/generate-modern-art-audio.mjs",
-        "encoding": "PCM signed 16-bit mono",
-        "sampleRate": 24000,
-        "bytes": 44204,
-        "sha256": "b70202ccddda1c23a104095b074832a5f4905d82ef522dbf2317573ab85d0a39",
-        "parameters": {
-          "seconds": 0.92,
-          "description": "Soft gallery harmony with a restrained final wooden settlement",
-          "events": [
-            {
-              "type": "wood",
-              "at": 0,
-              "pitch": 195,
-              "gain": 0.26
-            },
-            {
-              "type": "chord",
-              "at": 0.025,
-              "notes": [261.63, 329.63, 392, 523.25],
-              "gain": 0.48,
-              "length": 0.82
-            },
-            {
-              "type": "glass",
-              "at": 0.19,
-              "pitch": 783.99,
-              "gain": 0.13
-            }
-          ],
-          "seed": 294472219,
-          "targetRms": 0.075,
-          "peakCeiling": 0.4,
-          "normalizationGain": 0.7702115323625499,
-          "globalFadeInMs": 5,
-          "globalFadeOutMs": 30
-        },
+        "path": "round-result-v2.flac",
+        "durationSeconds": 0.3735625,
         "measurements": {
-          "samples": 22080,
-          "seconds": 0.92,
-          "peak": 0.37139892578125,
-          "peakDbfs": -8.603187134593059,
-          "rms": 0.07499770641555298,
-          "rmsDbfs": -22.499040360512726,
-          "mean": -7.325324459352356e-8,
-          "clippedSamples": 0,
-          "firstSample": 0,
-          "lastSample": 0,
-          "maxSampleStep": 0.049224853515625,
-          "powerAbove4khz": 0.000028563942218112452
-        },
-        "runtimeFlac": {
-          "sourceSha256": "6890864bd3894f6779fc0911447968df8f8fb64926fd24a468bdbff9faf6cdb6",
-          "blockSize": 4096,
-          "decodedPcmSha256": "6c3be6ffcaff5a8cc901e4326675f71162d79b78dbc7e74bf1a0b0ab0b99bea9",
-          "task": "platform-joint-20261224-0222",
-          "file": "round-result-v2.flac",
-          "bytes": 9116,
-          "sha256": "5488447460285eb0f1172d426dbb8a6d3ea325292272fb2ae487a355173b5998"
+          "seconds": 0.3735625,
+          "peak": 0.749115,
+          "rms": 0.040491
         }
       },
       {
-        "id": "modern-art/audio/match-result",
+        "id": "match-result",
+        "file": "match-result-v2.flac",
+        "source": "OpenAI Sound, local edit (2026-12-24)",
+        "description": "整局结算",
+        "sampleRate": 32000,
+        "channels": 1,
+        "bytes": 10692,
+        "sha256": "65ddf20e255b01e7abff091866fd0bed181861bbac61bfc3ac229461106267a2",
+        "seconds": 0.3874375,
+        "peak": 0.70163,
+        "rms": 0.042216,
+        "original": "modern-art_match-result.wav",
+        "originalSha256": "de8584beee4ec52ea3244e82596bee2e7779defae1812b297227facc116a8f55",
+        "decodedPcmSha256": "fa05996124a0e9f80b88a2adac67a2f1cfe419cca74fc3a4444baca5314acae9",
         "cue": "match-result",
-        "path": "match-result-v2.wav",
-        "source": "TableMax original deterministic DSP; acoustic-inspired synthesis, not a live recording",
-        "version": 2,
-        "script": "tools/assets/games/modern-art/generate-modern-art-audio.mjs",
-        "encoding": "PCM signed 16-bit mono",
-        "sampleRate": 24000,
-        "bytes": 68204,
-        "sha256": "d1b94049956f9199a44f79f42d0d08df3b9782f3e2f58b94e42bfdc603722e5a",
-        "parameters": {
-          "seconds": 1.42,
-          "description": "A spacious final gallery harmony, ending rather than looping",
-          "events": [
-            {
-              "type": "wood",
-              "at": 0,
-              "pitch": 180,
-              "gain": 0.22
-            },
-            {
-              "type": "chord",
-              "at": 0.025,
-              "notes": [261.63, 329.63, 392],
-              "gain": 0.37,
-              "length": 0.82
-            },
-            {
-              "type": "chord",
-              "at": 0.25,
-              "notes": [392, 523.25, 659.25],
-              "gain": 0.35,
-              "length": 1.02
-            },
-            {
-              "type": "glass",
-              "at": 0.39,
-              "pitch": 1046.5,
-              "gain": 0.09
-            }
-          ],
-          "seed": 222260496,
-          "targetRms": 0.075,
-          "peakCeiling": 0.4,
-          "normalizationGain": 0.8347395935542604,
-          "globalFadeInMs": 5,
-          "globalFadeOutMs": 30
-        },
+        "path": "match-result-v2.flac",
+        "durationSeconds": 0.3874375,
         "measurements": {
-          "samples": 34080,
-          "seconds": 1.42,
-          "peak": 0.35052490234375,
-          "peakDbfs": -9.105622460291405,
-          "rms": 0.07499770651080227,
-          "rmsDbfs": -22.49904034948139,
-          "mean": 1.0745626100352113e-8,
-          "clippedSamples": 0,
-          "firstSample": 0,
-          "lastSample": 0,
-          "maxSampleStep": 0.051605224609375,
-          "powerAbove4khz": 0.000016792649209678185
+          "seconds": 0.3874375,
+          "peak": 0.70163,
+          "rms": 0.042216
         }
       },
       {
-        "id": "modern-art/audio/error",
+        "id": "error",
+        "file": "error-v2.flac",
+        "source": "OpenAI Sound, local edit (2026-12-24)",
+        "description": "本地错误",
+        "sampleRate": 32000,
+        "channels": 1,
+        "bytes": 6802,
+        "sha256": "5e2b9d637ca229f461e4729c586ec0640b161df481b707cc17dd5998f116d9de",
+        "seconds": 0.19915625,
+        "peak": 0.696777,
+        "rms": 0.033292,
+        "original": "power-grid_retire.wav",
+        "originalSha256": "6726b7d68ab6bd4aa4255c4fa4aab7bc2868f7a73bbd967119d83268c3e73256",
+        "decodedPcmSha256": "368419c4467e779681dab81f423f381870b63206683f8c41f2bcdd455625ac6f",
         "cue": "error",
-        "path": "error-v2.wav",
-        "source": "TableMax original deterministic DSP; acoustic-inspired synthesis, not a live recording",
-        "version": 2,
-        "script": "tools/assets/games/modern-art/generate-modern-art-audio.mjs",
-        "encoding": "PCM signed 16-bit mono",
-        "sampleRate": 24000,
-        "bytes": 14444,
-        "sha256": "c8b845965e055a82daa255f198bb366cae580860a06badcebb4127ee0c1649fd",
-        "parameters": {
-          "seconds": 0.3,
-          "description": "Two soft low wooden touches for a rejected action, no alarm",
-          "events": [
-            {
-              "type": "wood",
-              "at": 0,
-              "pitch": 220,
-              "gain": 0.34
-            },
-            {
-              "type": "wood",
-              "at": 0.09,
-              "pitch": 185,
-              "gain": 0.31
-            }
-          ],
-          "seed": 563185489,
-          "targetRms": 0.075,
-          "peakCeiling": 0.4,
-          "normalizationGain": 0.8556676562944584,
-          "globalFadeInMs": 5,
-          "globalFadeOutMs": 30
-        },
+        "path": "error-v2.flac",
+        "durationSeconds": 0.19915625,
         "measurements": {
-          "samples": 7200,
-          "seconds": 0.3,
-          "peak": 0.324981689453125,
-          "peakDbfs": -9.762822158483438,
-          "rms": 0.07499763345216719,
-          "rmsDbfs": -22.499048810800808,
-          "mean": -1.3987223307291667e-7,
-          "clippedSamples": 0,
-          "firstSample": 0,
-          "lastSample": 0,
-          "maxSampleStep": 0.046478271484375,
-          "powerAbove4khz": 0.0003647757914136725
+          "seconds": 0.19915625,
+          "peak": 0.696777,
+          "rms": 0.033292
         }
       },
       {
-        "id": "modern-art/audio/time-elapsed",
+        "id": "time-elapsed",
+        "file": "time-elapsed-v2.flac",
+        "source": "OpenAI Sound, local edit (2026-12-24)",
+        "description": "本地决定到时",
+        "sampleRate": 32000,
+        "channels": 1,
+        "bytes": 7427,
+        "sha256": "02e2e495dcf11ad8a87fd321d0afd9235b4f3c9da1c4e627469e95288b502e40",
+        "seconds": 0.198875,
+        "peak": 0.758209,
+        "rms": 0.043293,
+        "original": "modern-art_time-elapsed.wav",
+        "originalSha256": "dc1d03322975e1fcb8d3fd5f9e7b2319dc5a72b3d34993b89eb4f404ddeb8c8a",
+        "decodedPcmSha256": "04ba2fb1bb28d00971f8e59c772f583b2851cd9292e9560818f19d9089c5de8b",
         "cue": "time-elapsed",
-        "path": "time-elapsed-v2.wav",
-        "source": "TableMax original deterministic DSP; acoustic-inspired synthesis, not a live recording",
-        "version": 2,
-        "script": "tools/assets/games/modern-art/generate-modern-art-audio.mjs",
-        "encoding": "PCM signed 16-bit mono",
-        "sampleRate": 24000,
-        "bytes": 16364,
-        "sha256": "7157926e9eae58ef00d635c278c24d5c66aa3becdc54028c54fa4448d0a34e80",
-        "parameters": {
-          "seconds": 0.34,
-          "description": "A single gentle gallery reminder: warm wooden strike and soft glass harmonic; no ticking or alarm loop",
-          "events": [
-            {
-              "type": "wood",
-              "at": 0,
-              "pitch": 330,
-              "gain": 0.3
-            },
-            {
-              "type": "glass",
-              "at": 0.035,
-              "pitch": 659.25,
-              "gain": 0.28
-            }
-          ],
-          "seed": 2898285209,
-          "targetRms": 0.075,
-          "peakCeiling": 0.4,
-          "normalizationGain": 0.7323950250305468,
-          "globalFadeInMs": 5,
-          "globalFadeOutMs": 30
-        },
+        "path": "time-elapsed-v2.flac",
+        "durationSeconds": 0.198875,
         "measurements": {
-          "samples": 8160,
-          "seconds": 0.34,
-          "peak": 0.296661376953125,
-          "peakDbfs": -10.554779836588242,
-          "rms": 0.07499777552921649,
-          "rmsDbfs": -22.49903235608958,
-          "mean": 1.495959712009804e-8,
-          "clippedSamples": 0,
-          "firstSample": 0,
-          "lastSample": 0,
-          "maxSampleStep": 0.061004638671875,
-          "powerAbove4khz": 0.00009549578478969819
+          "seconds": 0.198875,
+          "peak": 0.758209,
+          "rms": 0.043293
+        }
+      },
+      {
+        "id": "sealed-sale",
+        "file": "sealed-sale.flac",
+        "source": "OpenAI Sound, local edit (2026-12-24)",
+        "description": "暗标揭晓并成交",
+        "sampleRate": 32000,
+        "channels": 1,
+        "bytes": 12805,
+        "sha256": "11b986b89f7b76b1035ecc6622cf75e36ca6e982e4203b850ece46b79064941e",
+        "seconds": 0.32875,
+        "peak": 0.692047,
+        "rms": 0.040559,
+        "original": "modern-art_sealed-sale.wav",
+        "originalSha256": "62a22cc4f969504616decde5f5ceb16a44559640617b1823e1bad197edb114ce",
+        "decodedPcmSha256": "a2ea9b619b213d1e465b5da2968b3aceb0eaa9c1f68199ce177d9ecc15e5fd1d",
+        "cue": "sealed-sale",
+        "path": "sealed-sale.flac",
+        "durationSeconds": 0.32875,
+        "measurements": {
+          "seconds": 0.32875,
+          "peak": 0.692047,
+          "rms": 0.040559
+        }
+      },
+      {
+        "id": "last-round",
+        "file": "last-round.flac",
+        "source": "OpenAI Sound, local edit (2026-12-24)",
+        "description": "第四轮不补牌",
+        "sampleRate": 32000,
+        "channels": 1,
+        "bytes": 8486,
+        "sha256": "8fa2dc77f8d5cd2c25c2f95438a6007397d9ff41a53983b5d1b5d562f95563a3",
+        "seconds": 0.252375,
+        "peak": 0.697327,
+        "rms": 0.029274,
+        "original": "modern-art_last-round.wav",
+        "originalSha256": "c21ae1abc82929182bb6fc6ec5c56d130073175d59c2dca6952346a26fc57bbe",
+        "decodedPcmSha256": "8ddb58230164a4d71e64a5aecdf1c49f0405eb1f633d1649c44a70cd3a630cdb",
+        "cue": "last-round",
+        "path": "last-round.flac",
+        "durationSeconds": 0.252375,
+        "measurements": {
+          "seconds": 0.252375,
+          "peak": 0.697327,
+          "rms": 0.029274
         }
       }
-    ],
-    "timerReminder": {
-      "policy": "Once per saved decision clock crossing zero; no action, penalty, replay or automatic auction completion; shares mute, gesture unlock and desktop owner claim",
-      "measurementEvidence": "artifacts/maintenance/v1.0.2/modern-art-polish-20261005/audio-generation/measurements-v2.json",
-      "integrationStatus": "Actual hidden native WebView2 playback verified: single crossing cue, desktop owner, phone gesture, pause, mute consumption, zero-time reload and legal action after expiry; physical listening unverified",
-      "humanListeningVerified": false,
-      "integrationEvidence": [
-        "artifacts/maintenance/v1.0.2/modern-art-polish-20261005/audio/source-timer-01/results.json",
-        "artifacts/maintenance/v1.0.2/modern-art-polish-20261005/audio/portable-timer-final/results.json",
-        "artifacts/maintenance/v1.0.2/modern-art-polish-20261005/audio/portable-timer-final-02/results.json"
-      ],
-      "portableVerification": [
-        {
-          "archiveSha256": "04e28ddfc9f047b2e5e44dcc6a16d420ce5bc9bd7ab19744e504c93879a20d02",
-          "evidence": "artifacts/maintenance/v1.0.2/modern-art-polish-20261005/audio/portable-timer-final/results.json",
-          "status": "passed historical package; not final package"
-        },
-        {
-          "archiveSha256": "29c09c1de2db60d6cd33d627b56122dd13c5092719a02c6c8e1fa762371886d2",
-          "evidence": "artifacts/maintenance/v1.0.2/modern-art-polish-20261005/audio/portable-timer-final-02/results.json",
-          "status": "passed final package"
-        }
-      ]
-    }
+    ]
   },
   "rulesScreenshots": {
     "version": 1,

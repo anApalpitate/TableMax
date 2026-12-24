@@ -180,5 +180,6 @@
       "runtimeSha256": "d11bfbb0a61a9f06ded50efdbc365d7340e130ca933f1bfb3eaada0d0f3fc96c",
       "decodedPcm": "Identical to source WAV samples"
     }
-  ]
+  ],
+  "status": "Historical synthesis record only. Current runtime files are described in manifest-sound.json."
 }

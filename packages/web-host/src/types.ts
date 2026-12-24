@@ -56,6 +56,8 @@ export interface GameSetupSettingsProps {
   onChange(value: JsonValue): void;
 }
 export interface GameClient {
+  /** Optional, game-owned check for a public, ordinary player turn. */
+  turnPrompt?(view: unknown, seat: string): boolean;
   BotDifficultyHelp?: ComponentType;
   SetupSettings?: ComponentType<GameSetupSettingsProps>;
   Screen: ComponentType<{ session: GameHost }>;

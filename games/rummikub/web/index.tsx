@@ -460,6 +460,15 @@ function RummikubScreen({ session }: { session: GameHost }) {
 }
 
 export const client: GameClient = {
+  turnPrompt(view, seat) {
+    const g = view as RummikubView;
+    return (
+      g.phase === 'playing' &&
+      g.turnSeat === seat &&
+      g.latest?.actor !== seat &&
+      g.latest?.verb !== 'next-game'
+    );
+  },
   Screen: RummikubScreen,
   savedChanges(before, after) {
     const previous = before as RummikubView;

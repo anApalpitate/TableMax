@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRoomPrompts } from './useRoomPrompts';
 import { io, type Socket } from 'socket.io-client';
 import {
   DEFAULT_SERVICE_PORT,
@@ -51,6 +52,7 @@ export function useRoomSession(role: ScreenRole) {
   const [credential, setCredential] = useState(() => credentialFor(role));
   const [view, setView] = useState<RoomView | null>(null);
   const [connected, setConnected] = useState(false);
+  const prompts = useRoomPrompts(connected);
   const [busy, setBusy] = useState(false);
   const [awaitingConfirmation, setAwaitingConfirmation] = useState(false);
   const [message, setMessage] = useState('');
@@ -155,6 +157,15 @@ export function useRoomSession(role: ScreenRole) {
       if (!currentSession()) return;
       const appliedAt = performance.now();
       const previous = synced.current;
+      // A periodic acknowledgement must not cut short a live sound.
+      if (
+        restoring ||
+        source === 'broadcast' ||
+        previous?.revision !== next.revision ||
+        previous?.branch !== next.branch ||
+        previous?.instanceId !== next.instanceId
+      )
+        prompts.current?.(previous, next, source === 'broadcast' && !restoring);
       if (synchronization.stamp)
         interactionInbox.setContext(synchronization.stamp);
       if (
@@ -734,7 +745,7 @@ export function useRoomSession(role: ScreenRole) {
       setAwaitingConfirmation(false);
       if (motionTimer.current) clearTimeout(motionTimer.current);
     };
-  }, [credential, role, resetInteractions]);
+  }, [credential, role, resetInteractions, prompts]);
   const setPlayerCredential = useCallback(
     (token: string) => {
       // Store before switching sockets. A browser storage failure keeps the

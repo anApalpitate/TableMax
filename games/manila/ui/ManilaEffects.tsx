@@ -7,12 +7,14 @@ import {
   useAudioOutput,
   useSoundPreference,
   useSoundActivation,
+  useTurnPromptOutput,
   subscribeSoundPreference,
   type GameHost,
 } from '@tablemax/web-host';
 import type { ManilaView } from '../rules/view';
 import {
   cueFor,
+  landingAfterRoll,
   feedbackKey,
   SavedFeedback,
   type ManilaCue,
@@ -32,7 +34,12 @@ import { cargoNames, seatColors } from './labels';
 import { useVoyageMotion } from './useVoyageMotion';
 import './effects.css';
 
+import auction from '../../../assets/games/manila/audio/auction.flac';
+import setup from '../../../assets/games/manila/audio/setup.flac';
+
 const sources: Record<ManilaCue, string> = {
+  auction,
+  setup,
   wood,
   coin,
   dice,
@@ -356,6 +363,23 @@ export function ManilaEffects({ session }: { session: GameHost }) {
           )
             return;
           audio.pause();
+          const landing = landingAfterRoll(motion);
+          audio.onended = landing
+            ? () => {
+                audio.onended = null;
+                if (
+                  permit !== generation.current ||
+                  document.hidden ||
+                  media.current !== audio
+                )
+                  return;
+                audio.src = sources[landing];
+                setPlaybackVolume(audio, 0.36);
+                void audio.play().catch(() => {
+                  if (permit === generation.current) setBlocked(true);
+                });
+              }
+            : null;
           audio.src = sources[cue];
           setPlaybackVolume(
             audio,
@@ -514,6 +538,10 @@ export function ManilaEffects({ session }: { session: GameHost }) {
       },
     );
   };
+  useTurnPromptOutput(
+    player && unlocked && enabled && !disabled && !blocked && canPlay,
+    () => media.current,
+  );
   useSoundActivation(() => {
     if (!disabled && canPlay) unlock();
   });

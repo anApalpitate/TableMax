@@ -26,6 +26,8 @@ export type SoundCue =
   | 'draw'
   | 'replace'
   | 'effect-complete'
+  | 'discard'
+  | 'deal'
   | 'round-result'
   | 'match-result'
   | 'mew'
@@ -130,6 +132,8 @@ export function soundRecipe(
         3,
       ),
     ];
+  if (action?.verb === 'deal' || action?.verb === 'discard')
+    return [cue(action.verb, 'effect', 1)];
   if (effects.coin) {
     cues.push(cue('rocket', 'effect', 2));
     cues.push(cue(effects.coin, 'cry', 2, reducedMotion ? 0 : COIN_LAND_MS));

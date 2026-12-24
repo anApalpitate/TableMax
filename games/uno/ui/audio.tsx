@@ -6,10 +6,14 @@ import {
   subscribeSoundPreference,
   useSoundPreference,
   useSoundActivation,
+  useTurnPromptOutput,
   type GameHost,
 } from '@tablemax/web-host';
 import type { UnoView } from '../types';
-import { unoSavedCue, type UnoCue } from './saved-feedback';
+import { unoAudioCue } from './saved-feedback';
+import stack from '../../../assets/games/uno/audio/stack.flac';
+import nextRound from '../../../assets/games/uno/audio/next-round.flac';
+import matchEnd from '../../../assets/games/uno/audio/match-end.flac';
 import place from '../../../assets/games/uno/audio/place-v2.flac';
 import draw from '../../../assets/games/uno/audio/draw-v2.flac';
 import reverse from '../../../assets/games/uno/audio/reverse-v2.flac';
@@ -30,7 +34,10 @@ const feedbackKey = (feedback: Feedback | null) =>
   feedback
     ? `uno:${feedback.instanceId}:${feedback.branch}:${feedback.revision}`
     : '';
-const sources: Record<UnoCue, string> = {
+const sources: Record<NonNullable<ReturnType<typeof unoAudioCue>>, string> = {
+  stack,
+  'next-round': nextRound,
+  'match-end': matchEnd,
   place,
   draw,
   reverse,
@@ -116,7 +123,7 @@ export function UnoSoundControl({
       (player && (!unlocked || game.latest.actor !== game.self?.seatId))
     )
       return;
-    const cue = unoSavedCue(game.latest, game.phase);
+    const cue = unoAudioCue(game);
     if (!cue) return;
     const source = sources[cue];
     const permit = ++generation.current;
@@ -180,6 +187,10 @@ export function UnoSoundControl({
       },
     );
   };
+  useTurnPromptOutput(
+    player && unlocked && enabled && !disabled && !blocked && canPlay,
+    () => media.current,
+  );
   useSoundActivation(() => {
     if (!disabled && canPlay) unlock();
   });

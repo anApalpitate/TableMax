@@ -7,7 +7,8 @@ import { raSound } from './feedback';
 import './entrance.css';
 
 function entranceSound(scene: Scene) {
-  if (scene.kind === 'ra' || scene.kind === 'auction') return 'open';
+  if (scene.kind === 'ra') return 'arrival';
+  if (scene.kind === 'auction') return 'open';
   if (scene.kind === 'settlement') return scene.epoch === 3 ? 'final' : 'epoch';
   return scene.kind;
 }

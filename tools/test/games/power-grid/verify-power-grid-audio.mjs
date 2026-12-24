@@ -656,8 +656,12 @@ async function assetsAndDecode() {
     'build',
     'end',
     'fuel',
+    'offer',
     'plant',
+    'retire',
     'run',
+    'step',
+    'supply',
   ]);
   const legacyAssetRoot = join(dirname(executablePath), 'web/assets');
   const moduleAssetRoot = join(
@@ -689,7 +693,7 @@ async function assetsAndDecode() {
     const matches = [];
     for (const file of files.filter(
       (file) =>
-        file.startsWith(basename(asset.file, '.wav') + '-') &&
+        file.startsWith(basename(asset.file, '.flac') + '-') &&
         /\.(wav|flac)$/.test(file),
     ))
       if (hash(await readFile(join(assetRoot, file))) === expectedHash(file))
@@ -754,7 +758,7 @@ async function assetsAndDecode() {
   }
   evidence.checks.push({
     check:
-      'Six actual packaged v2 WAVs decode in real WebView2, exact local HTTP bytes',
+      'Ten packaged FLAC cues decode in real WebView2, exact local HTTP bytes',
     decoded,
   });
 }

@@ -17,6 +17,8 @@ import {
 import { SavedSoundPlayer } from './sound-player';
 import { SOUND_MAX_LATE_MS } from './sound-timing';
 import draw from '../../../assets/games/pokemon-encounters/audio/draw-v1.flac';
+import discard from '../../../assets/games/pokemon-encounters/audio/discard.flac';
+import deal from '../../../assets/games/pokemon-encounters/audio/deal.flac';
 import replace from '../../../assets/games/pokemon-encounters/audio/replace-v1.flac';
 import effect from '../../../assets/games/pokemon-encounters/audio/effect-complete-v1.flac';
 import result from '../../../assets/games/pokemon-encounters/audio/round-result-v1.flac';
@@ -37,6 +39,8 @@ import squirtle from '../../../assets/games/pokemon-encounters/audio/squirtle-us
 import gengar from '../../../assets/games/pokemon-encounters/audio/gengar-user-v2.flac';
 
 const sources: Record<SoundCue, string> = {
+  discard,
+  deal,
   draw,
   replace,
   'effect-complete': effect,

@@ -2,7 +2,16 @@ import type { RoomFeedback } from '@tablemax/web-host';
 import type { PowerGridView } from '../types';
 
 export type SoundCue =
-  'bid' | 'fuel' | 'build' | 'plant' | 'run' | 'supply' | 'end';
+  | 'bid'
+  | 'fuel'
+  | 'build'
+  | 'plant'
+  | 'run'
+  | 'supply'
+  | 'end'
+  | 'offer'
+  | 'step'
+  | 'retire';
 export type SavedPresentation = {
   theme: string;
   cue: SoundCue | null;
@@ -17,11 +26,11 @@ export type SavedPresentation = {
 };
 const themes: Record<string, [SoundCue | null, number, string]> = {
   end: ['end', 100, '电网结算'],
-  step: ['run', 90, 'STEP 生效'],
+  step: ['step', 90, 'STEP 生效'],
   'purchase-plant': ['plant', 80, '电厂入网'],
   supply: ['supply', 70, '供电到账'],
   build: ['build', 60, '电网连接'],
-  offer: ['bid', 50, '电厂开拍'],
+  offer: ['offer', 50, '电厂开拍'],
   run: ['run', 40, '电厂启动'],
   'buy-resource': ['fuel', 30, '燃料入库'],
   transfer: ['fuel', 30, '燃料转存'],
@@ -29,7 +38,7 @@ const themes: Record<string, [SoundCue | null, number, string]> = {
   salvage: ['fuel', 30, '燃料安置'],
   'discard-salvage': ['fuel', 30, '燃料丢弃'],
   bid: ['bid', 20, '报价更新'],
-  'discard-plant': [null, 20, '淘汰旧厂'],
+  'discard-plant': ['retire', 20, '淘汰旧厂'],
   round: [null, 10, '新一轮'],
   'select-regions': [null, 10, '区域已确认'],
   pass: [null, 5, '退出竞拍'],

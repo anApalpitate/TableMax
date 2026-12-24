@@ -723,6 +723,12 @@ function ManilaScreen({ session }: { session: GameHost }) {
 }
 
 export const client: GameClient = {
+  turnPrompt(view, seat) {
+    const g = view as ManilaView;
+    return (
+      g.turnSeat === seat && g.phase !== 'auction' && g.phase !== 'financing'
+    );
+  },
   Screen: ManilaScreen,
   savedChanges,
   motionDuration: 1400,

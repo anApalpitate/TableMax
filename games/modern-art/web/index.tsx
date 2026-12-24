@@ -460,6 +460,20 @@ function ModernArtScreen({ session }: { session: RoomSession }) {
 }
 
 export const client: GameClient = {
+  turnPrompt(view, seat) {
+    const g = view as ModernArtView;
+    return (
+      (g.phase === 'offer' &&
+        g.turnSeat === seat &&
+        g.latest?.verb !== 'sale' &&
+        g.latest?.verb !== 'deal') ||
+      (g.phase === 'auction' &&
+        g.auction?.kind === 'once' &&
+        g.auction.actingSeats.length === 1 &&
+        g.auction.actingSeats[0] === seat &&
+        (g.latest?.verb === 'bid' || g.latest?.verb === 'pass'))
+    );
+  },
   Screen: ModernArtScreen,
   savedChanges: (before, after) => {
     const previous = before as ModernArtView;

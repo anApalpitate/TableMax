@@ -1,0 +1,54 @@
+{
+  "version": 3,
+  "source": "OpenAI Sound, local edit (2026-12-24)",
+  "files": [
+    {
+      "id": "ready",
+      "file": "ready.flac",
+      "source": "OpenAI Sound, local edit (2026-12-24)",
+      "description": "可以开局",
+      "sampleRate": 32000,
+      "channels": 1,
+      "bytes": 10200,
+      "sha256": "dab313d06136adaba5889984f6ada8076fea17be172ce65d55b5c2e2da68d267",
+      "seconds": 0.2980625,
+      "peak": 0.738098,
+      "rms": 0.026549,
+      "original": "platform_ready.wav",
+      "originalSha256": "19dc047d7127cf3765b8c036af0ce4d8420edb72e6869edaa954a21aef160a02",
+      "decodedPcmSha256": "2eca55b3d0600b9ca329314c50854a88b5d1787d1291cd564e8d88a1204fd188"
+    },
+    {
+      "id": "started",
+      "file": "started.flac",
+      "source": "OpenAI Sound, local edit (2026-12-24)",
+      "description": "开局成功",
+      "sampleRate": 32000,
+      "channels": 1,
+      "bytes": 8447,
+      "sha256": "e47fe99fdf7f0d230f6a2375202ceeafcc86051ff0d02a6328ba77866c0e1ad9",
+      "seconds": 0.2173125,
+      "peak": 0.719116,
+      "rms": 0.05673,
+      "original": "platform_started.wav",
+      "originalSha256": "0c5d1dffd1af6c484ba80b4f5b54d6a07d40a0029975b0f3e90dd63b0c9a541e",
+      "decodedPcmSha256": "26478746ad32df0794166452a396f62a446fc353a95ddbc864640b73a1515a31"
+    },
+    {
+      "id": "turn",
+      "file": "turn.flac",
+      "source": "OpenAI Sound, local edit (2026-12-24)",
+      "description": "轮到我",
+      "sampleRate": 32000,
+      "channels": 1,
+      "bytes": 6487,
+      "sha256": "0df9a3bd0b97cc63248ceb036d487fed19aebf8e00e2bbd447828aeddeab8595",
+      "seconds": 0.28759375,
+      "peak": 0.722626,
+      "rms": 0.035707,
+      "original": "platform_turn.wav",
+      "originalSha256": "e90f4123c17901f1b5dacdcf7aa76aeeec3b4287f2dad9794e247ff129272dfd",
+      "decodedPcmSha256": "1944cd467d1eb4ad9782be284224209c1f6106d95bb7f6cf813bd8b92a703bea"
+    }
+  ]
+}

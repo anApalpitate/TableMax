@@ -31,6 +31,10 @@ export {
   PreferencesIcon,
 } from './components/ToolbarIcons';
 export { useDecisionClock } from './components/useDecisionClock';
+export {
+  useTurnPromptOutput,
+  canPlayTurnPrompt,
+} from './preferences/turn-output';
 export { useViewportSnapshot } from './viewport/useViewportSnapshot';
 export type {
   ViewportSnapshot,

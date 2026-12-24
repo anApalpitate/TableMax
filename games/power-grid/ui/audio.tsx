@@ -10,6 +10,9 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { RoomFeedback } from '@tablemax/web-host';
 import type { PowerGridView } from '../types';
 import bid from '../../../assets/games/power-grid/audio/bid-v2.flac';
+import offer from '../../../assets/games/power-grid/audio/offer.flac';
+import step from '../../../assets/games/power-grid/audio/step.flac';
+import retire from '../../../assets/games/power-grid/audio/retire.flac';
 import fuel from '../../../assets/games/power-grid/audio/fuel-v2.flac';
 import build from '../../../assets/games/power-grid/audio/build-v2.flac';
 import plant from '../../../assets/games/power-grid/audio/plant-v2.flac';
@@ -23,7 +26,18 @@ import {
   type SavedPresentation,
 } from './saved-presentation';
 
-const sources = { bid, fuel, build, plant, run, supply, end };
+const sources = {
+  bid,
+  fuel,
+  build,
+  plant,
+  run,
+  supply,
+  end,
+  offer,
+  step,
+  retire,
+};
 type Cue = keyof typeof sources;
 function feedbackKey(feedback: RoomFeedback | null) {
   return feedback
@@ -303,7 +317,13 @@ export function PowerGridSavedEffects({
     const item = classifySaved(feedback, game, previousView.current);
     previousView.current = game;
     if (!item) return;
-    const cue = item.cue ?? 'bid';
+    // Audio differentiates these cases without changing the visual themes.
+    const cue =
+      item.cue === 'step'
+        ? 'run'
+        : item.cue === 'offer' || item.cue === 'retire'
+          ? 'bid'
+          : (item.cue ?? 'bid');
     cancelAnimationFrame(clock.frame);
     clearTimeout(clock.expiry);
     clock.frame = requestAnimationFrame(() => {

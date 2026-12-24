@@ -617,6 +617,14 @@ function AvalonScreen({ session }: { session: GameHost }) {
 }
 
 export const client: GameClient = {
+  turnPrompt(view, seat) {
+    const g = view as AvalonView;
+    return (
+      g.phase === 'discussion' &&
+      g.discussion?.current === seat &&
+      g.latest?.verb !== 'propose-team'
+    );
+  },
   BotDifficultyHelp,
   Screen: AvalonScreen,
   savedChanges(before, after) {

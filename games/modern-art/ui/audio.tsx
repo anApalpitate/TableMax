@@ -5,6 +5,7 @@ import {
   subscribeSoundPreference,
   useSoundPreference,
   useSoundActivation,
+  useTurnPromptOutput,
 } from '@tablemax/web-host';
 import { useEffect, useRef, useState } from 'react';
 import type { RoomFeedback } from '@tablemax/web-host';
@@ -28,6 +29,8 @@ import sealedSubmit from '../../../assets/games/modern-art/audio/sealed-submit-v
 import priceSet from '../../../assets/games/modern-art/audio/price-set-v2.flac';
 import pass from '../../../assets/games/modern-art/audio/pass-v2.flac';
 import sale from '../../../assets/games/modern-art/audio/sale-v2.flac';
+import sealedSale from '../../../assets/games/modern-art/audio/sealed-sale.flac';
+import lastRound from '../../../assets/games/modern-art/audio/last-round.flac';
 import roundStart from '../../../assets/games/modern-art/audio/round-start-v2.flac';
 import roundResult from '../../../assets/games/modern-art/audio/round-result-v2.flac';
 import matchResult from '../../../assets/games/modern-art/audio/match-result-v2.flac';
@@ -146,7 +149,11 @@ export function ModernArtSoundControl({
           player.current === playback
         )
           playback?.enqueue(
-            sources[cue],
+            cue === 'sale' && game?.latest?.sealedBids
+              ? sealedSale
+              : cue === 'round-start' && game?.round === 4
+                ? lastRound
+                : sources[cue],
             cue.startsWith('auction-') ||
               cue === 'double-open' ||
               cue === 'sale' ||
@@ -274,6 +281,10 @@ export function ModernArtSoundControl({
       },
     );
   };
+  useTurnPromptOutput(
+    localOnly && phoneUnlocked && enabled && !disabled && !blocked && canPlay,
+    () => phoneAudio,
+  );
   useSoundActivation(() => {
     if (!disabled && canPlay) unlock();
   });

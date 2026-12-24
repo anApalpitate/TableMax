@@ -49,6 +49,8 @@ export class SavedFeedback {
   }
 }
 export type ManilaCue =
+  | 'auction'
+  | 'setup'
   | 'wood'
   | 'coin'
   | 'dice'
@@ -67,8 +69,9 @@ export function cueFor(motion: string[]): ManilaCue | null {
     );
   if (has('ended')) return 'celebration';
   if (has('plunder')) return 'pirate';
-  if (has('result') || has('auction') || has('voyage') || has('setup'))
-    return 'bell';
+  if (has('result') || has('voyage')) return 'bell';
+  if (has('auction')) return 'auction';
+  if (has('setup')) return 'setup';
   if (has('sail')) return 'dice';
   if (has('arrive')) return 'dock';
   if (has('repair') || has('insurance-pay')) return 'repair';
@@ -76,4 +79,10 @@ export function cueFor(motion: string[]): ManilaCue | null {
   if (has('pilot')) return 'water';
   if (has('trade') || has('bid') || has('insurance-income')) return 'coin';
   return has('place') ? 'wood' : null;
+}
+
+export function landingAfterRoll(motion: string[]) {
+  if (cueFor(motion) !== 'dice') return null;
+  if (motion.some((m) => m.startsWith('manila:repair:'))) return 'repair';
+  return motion.some((m) => m.startsWith('manila:arrive:')) ? 'dock' : null;
 }

@@ -6,11 +6,12 @@ import {
   subscribeSoundPreference,
   useSoundPreference,
   useSoundActivation,
+  useTurnPromptOutput,
 } from '@tablemax/web-host';
 import type { AvalonView } from '../types';
 import {
   AvalonSavedFeedback,
-  avalonCue,
+  councilAudioCue,
   avalonFeedbackKey,
   type AvalonCue,
   type Feedback,
@@ -28,7 +29,17 @@ import evilWin from '../../../assets/games/avalon/audio/evil-win-v1.flac';
 import assassinationGood from '../../../assets/games/avalon/audio/assassination-good-v1.flac';
 import assassinationEvil from '../../../assets/games/avalon/audio/assassination-evil-v1.flac';
 
-const sources: Record<AvalonCue, string> = {
+import voteOpen from '../../../assets/games/avalon/audio/vote-open.flac';
+import rejection from '../../../assets/games/avalon/audio/last-rejection.flac';
+import finale from '../../../assets/games/avalon/audio/finale.flac';
+
+const sources: Record<
+  AvalonCue | NonNullable<ReturnType<typeof councilAudioCue>>,
+  string
+> = {
+  'vote-open': voteOpen,
+  'last-rejection': rejection,
+  finale,
   pledge,
   team,
   ballot,
@@ -116,7 +127,7 @@ export function AvalonSoundControl({
       (player && !unlocked)
     )
       return;
-    const cue = avalonCue(feedback, game);
+    const cue = councilAudioCue(feedback, game);
     if (
       !cue ||
       (player &&
@@ -195,6 +206,10 @@ export function AvalonSoundControl({
       },
     );
   };
+  useTurnPromptOutput(
+    player && unlocked && enabled && !disabled && !blocked && canPlay,
+    () => media.current,
+  );
   useSoundActivation(() => {
     if (!disabled && canPlay) unlock();
   });

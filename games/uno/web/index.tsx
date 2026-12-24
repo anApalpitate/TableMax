@@ -642,6 +642,16 @@ function UnoScreen({ session }: { session: GameHost }) {
 }
 
 export const client: GameClient = {
+  turnPrompt(view, seat) {
+    const g = view as UnoView;
+    return (
+      g.phase === 'playing' &&
+      g.turnSeat === seat &&
+      g.stage === 'turn' &&
+      !g.unoWindow &&
+      g.latest?.actor !== seat
+    );
+  },
   BotDifficultyHelp,
   Screen: UnoScreen,
   SetupSettings: UnoSetupSettings,
