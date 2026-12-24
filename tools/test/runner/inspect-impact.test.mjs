@@ -101,6 +101,32 @@ test('explicit runner inputs, Markdown and unclassified changes stay distinct', 
   assert.equal(inspectImpact(root, { paths: ['docs/issue.md'] }).scanned, 0);
 });
 
+test('a registered product probe remains a manual check with its own scope, never a guessed command', (t) => {
+  const { root, write } = fixture(t);
+  const script = 'tools/test/games/uno/verify-circle.mjs';
+  write(
+    script,
+    "import '../../../../games/uno/rules/engine.ts'; throw Error('do not run')",
+  );
+  const result = inspectImpact(root, {
+    paths: ['games/uno/rules/engine.ts'],
+    scope: 'game:uno',
+  });
+  assert.deepEqual(result.manual, [
+    {
+      script,
+      scopes: ['game:uno', 'shared'],
+      via: ['games/uno/rules/engine.ts', script],
+      outside: true,
+    },
+  ]);
+  assert.match(
+    formatImpact(result),
+    /MANUAL OUTSIDE game:uno,shared tools\/test\/games\/uno\/verify-circle/,
+  );
+  assert.ok(!result.checks.some((c) => c.script === script));
+});
+
 test('no guessing deleted paths, stale input, or ambiguous scope', (t) => {
   const { root, write } = fixture(t);
   const path = 'games/uno/rules/engine.ts',

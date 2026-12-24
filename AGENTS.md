@@ -4,9 +4,9 @@ Windows 全数字桌游平台，电脑管理兼展示，真人用玩家端，支
 
 ## 最小阅读
 
-改动前查 Git 状态和任务 diff，明确范围与验收标准。同一文件同时只由一人修改，保留其他改动。问答或单次读取不启动维护，指定单条命令不附加检查。
+改动前查 Git 状态和任务 diff，明确范围与验收标准。大工作区先看分支和分类计数，按任务路径查明细。同一文件同时只由一人修改，保留其他改动。问答或单次读取不启动维护，指定单条命令不附加检查。
 
-验收需查文档时按[范围与试点](docs/reference/validation.md#按变更范围选择检查)先锁定采样。已注入的入口只补 diff。已知章节直读，否则查[索引](docs/README.md#开始开发)或[定向查询](docs/README.md#定向查询)。默认 8 KiB，MORE 按游标续读。归档仅追溯，生成物只查已知证据。
+验收需查文档时按[范围与试点](docs/reference/validation.md#按变更范围选择检查)先锁定采样。已注入的入口只补 diff。已知章节直读，否则查[索引](docs/README.md#开始开发)或[定向查询](docs/README.md#定向查询)。仅有线索时优先用 `find-doc.mjs --read --compact`。默认 8 KiB，MORE 按游标续读。归档仅追溯，生成物只查已知证据。
 
 - 起草或审阅 `/goal` 时查[Goal 提示词指导](docs/reference/goal-prompts.md)，每条提示词都写明先复核官方用法与当前环境。
 - 整合文档、复核来源用 `tablemax-doc-maintenance`，按改动选检查与复验用 `tablemax-scoped-validation`，项目容量与历史产物复审用 `tablemax-workspace-slimming`。可组合，不扩大授权。

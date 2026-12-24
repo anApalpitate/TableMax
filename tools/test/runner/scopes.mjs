@@ -862,6 +862,12 @@ export function verificationTestScopes(item) {
       ];
     return games;
   }
+  return registeredScopes(script);
+}
+
+// Only the declared base scopes. Commands still require argument-aware
+// verificationTestScopes / validateBatchScope before they may run.
+export function registeredScopes(script) {
   const registration = verificationScopes[script];
   return registration?.scopes ?? registration;
 }

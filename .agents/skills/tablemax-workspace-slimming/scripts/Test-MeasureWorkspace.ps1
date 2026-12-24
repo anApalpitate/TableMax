@@ -42,7 +42,8 @@ try {
         [IO.File]::WriteAllText($path,$payload)
         $ordinary.Add($path)
     }
-    $result = & $measure -Root $root -HashScopes tmp,artifacts,secrets -HashExtensions .png -HashMinBytes 1 -TrialReports $report,$report -LimitBytes (6 * $payload.Length) | ConvertFrom-Json
+    $fullJson = & $measure -Root $root -HashScopes tmp,artifacts,secrets -HashExtensions .png -HashMinBytes 1 -TrialReports $report,$report -LimitBytes (6 * $payload.Length)
+    $result = $fullJson | ConvertFrom-Json
     Confirm-TestCondition ($result.inventory.ordinaryFiles -eq 6) 'ordinary file count'
     Confirm-TestCondition ($result.budget.minimumReductionBytes -eq 1) 'exclusive byte limit'
     Confirm-TestCondition ($result.inventory.protectedFiles -eq 2) 'sensitive files protected'
@@ -52,12 +53,36 @@ try {
     Confirm-TestCondition ($result.compressionTrial.bytes -eq $payload.Length -and $result.compressionTrial.gzipBytes -lt 200) 'in-memory compression'
     Confirm-TestCondition (($result.evidenceByType.totals | Measure-Object files -Sum).Sum -eq 5) 'non-overlapping categories'
     Confirm-TestCondition ($result.inventory.ordinaryLogicalBytes -eq (6 * $payload.Length)) 'trial leaves budget unchanged'
+    $summaryJson = & $measure -Root $root -Summary -HashScopes tmp,artifacts,secrets -HashExtensions .png -HashMinBytes 1 -TrialReports $report,$report -LimitBytes (6 * $payload.Length)
+    $summary = $summaryJson | ConvertFrom-Json
+    foreach ($name in 'inventory','budget') {
+        Confirm-TestCondition (($summary.$name | ConvertTo-Json -Compress) -ceq ($result.$name | ConvertTo-Json -Compress)) "summary retains $name"
+    }
+    Confirm-TestCondition ($summary.duplicateScan.duplicateReferenceBytes -eq $result.duplicateScan.duplicateReferenceBytes) 'duplicate estimate retained'
+    Confirm-TestCondition ($summary.compressionTrial.gzipBytes -eq $result.compressionTrial.gzipBytes) 'trial estimate retained'
+    Confirm-TestCondition (-not $summary.directoryLevels -and -not $summary.duplicateScan.groups) 'summary excludes path lists'
+    Confirm-TestCondition ((Get-ChildItem -LiteralPath $root -Recurse -File -Force).Count -eq 6) 'summary writes nothing'
+    $incomplete = & $measure -Root $root -Summary -BindCurrentDelivery | ConvertFrom-Json
+    Confirm-TestCondition (-not $incomplete.budget.projectionMetadataComplete -and $incomplete.inventory.protectionErrorCount -gt 0) 'summary exposes incomplete protection'
+    $fullBytes = [Text.Encoding]::UTF8.GetByteCount($fullJson)
+    $briefBytes = [Text.Encoding]::UTF8.GetByteCount($summaryJson)
+    Confirm-TestCondition ($briefBytes -lt $fullBytes) 'summary reduces output'
+    Write-Host "fixture bytes: full=$fullBytes summary=$briefBytes"
     foreach ($bad in @('secrets/private.json','artifacts/maintenance/../a.json','artifacts/maintenance/missing.json','artifacts/maintenance/p.png','artifacts/maintenance/credentials.json')) {
         $rejected=$false
         try { & $measure -Root $root -TrialReports $bad | Out-Null } catch { $rejected=$true }
         Confirm-TestCondition $rejected 'reject unknown, linked-out or sensitive trial scope'
     }
     foreach ($file in $ordinary) { Confirm-TestCondition ([IO.File]::ReadAllText($file) -ceq $payload) 'no input changes' }
+    $out = Join-Path $root 'artifacts/maintenance/full.json'
+    $receipt = & $measure -Root $root -Summary -Report $out | ConvertFrom-Json
+    $ordinary.Add($out)
+    $full = Get-Content -LiteralPath $out -Encoding utf8 -Raw | ConvertFrom-Json
+    Confirm-TestCondition ($receipt.report -eq $out -and $full.directoryLevels.Count -gt 0) 'explicit report retains detail'
+    Confirm-TestCondition ($full.inventory.ordinaryFiles -eq 6 -and $receipt.reportBytes -eq (Get-Item -LiteralPath $out).Length) 'report written after measurement'
+    $rejected = $false
+    try { & $measure -Root $root -Summary -Report $out | Out-Null } catch { $rejected = $true }
+    Confirm-TestCondition $rejected 'summary rejects report overwrite'
     Write-Host "$checks checks passed"
 } finally {
     foreach ($file in $ordinary) { Assert-TestLocation $file; [IO.File]::Delete($file) }

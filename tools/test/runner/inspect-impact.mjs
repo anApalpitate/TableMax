@@ -16,7 +16,7 @@ import {
   allowsScope,
   parseScope,
   presetCandidates,
-  verificationTestScopes,
+  registeredScopes,
 } from './scopes.mjs';
 
 const pathsOf = (file) => file.replaceAll('\\', '/');
@@ -176,6 +176,7 @@ export function inspectImpact(root, { paths = [], changes, scope = 'full' }) {
     documents: [],
     consumers: [],
     checks: [],
+    manual: [],
     outside: [],
     unknown: [],
     review: [],
@@ -222,16 +223,13 @@ export function inspectImpact(root, { paths = [], changes, scope = 'full' }) {
     const file = via.at(-1);
     if (uncertain.has(file)) result.review.push(file);
     if (via.length > 1) result.consumers.push(file);
-    const required =
-      registry.get(file) ??
-      (file.endsWith('.test.mjs')
-        ? verificationTestScopes({ script: file, args: [] })
-        : undefined);
+    const required = registry.get(file) ?? registeredScopes(file);
     if (required && !deleted.has(file)) {
-      const dest = allowsScope(allowed, required)
-        ? result.checks
-        : result.outside;
-      dest.push({ script: file, scopes: required, via });
+      const outside = !allowsScope(allowed, required);
+      const candidate = { script: file, scopes: required, via };
+      if (!registry.has(file) && !file.endsWith('.test.mjs'))
+        result.manual.push({ ...candidate, outside });
+      else (outside ? result.outside : result.checks).push(candidate);
     } else if (
       /\.test\.[cm]?[jt]sx?$/.test(file) ||
       (!edges.has(file) && via.length === 1)
@@ -245,7 +243,7 @@ export function inspectImpact(root, { paths = [], changes, scope = 'full' }) {
     }
   }
   result.unknown = [...new Set(result.unknown)].sort();
-  for (const list of [result.checks, result.outside])
+  for (const list of [result.checks, result.outside, result.manual])
     list.sort((a, b) => a.script.localeCompare(b.script));
   validateOwnedChanges(root, manifest);
   return result;
@@ -258,6 +256,7 @@ export function formatImpact(result, maxBytes = 4096) {
     scope,
     consumers,
     checks,
+    manual,
     outside,
     unknown,
     review,
@@ -266,10 +265,18 @@ export function formatImpact(result, maxBytes = 4096) {
   return boundedLines(
     [
       limitations,
-      `scope=${scope} inputs=${inputs.length} consumers=${consumers.length} checks=${checks.length} outside=${outside.length} unknown=${unknown.length} review=${review.length}`,
+      `scope=${scope} inputs=${inputs.length} consumers=${consumers.length} checks=${checks.length} outside=${outside.length} manual=${manual.length} unknown=${unknown.length} review=${review.length}`,
       ...unknown.map((path) => 'UNKNOWN ' + path),
       ...documents.map((path) => 'DOC ' + path),
       ...result.references.map((path) => 'READ ' + path),
+      ...manual.map(
+        (c) =>
+          'MANUAL ' +
+          (c.outside ? 'OUTSIDE ' : '') +
+          c.scopes.join(',') +
+          ' ' +
+          c.script,
+      ),
       ...outside.map((c) => 'OUTSIDE ' + c.scopes.join(',') + ' ' + c.script),
       ...checks.map((c) => 'CHECK ' + c.scopes.join(',') + ' ' + c.script),
       ...review.map((file) => 'REVIEW imports ' + file),
@@ -277,6 +284,7 @@ export function formatImpact(result, maxBytes = 4096) {
         .filter(
           (file) =>
             !checks.some((c) => c.script === file) &&
+            !manual.some((c) => c.script === file) &&
             !outside.some((c) => c.script === file),
         )
         .map((file) => 'USES ' + file),

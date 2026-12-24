@@ -3,6 +3,7 @@
 param(
     [string]$Root = (Join-Path $PSScriptRoot '../../../..'),
     [string]$Report,
+    [switch]$Summary,
     [ValidateRange(1, 8)][int]$Depth = 3,
     [ValidateRange(1, 1000)][int]$Top = 100,
     [ValidateRange(1, [long]::MaxValue)][long]$LimitBytes = 6000000000,
@@ -125,7 +126,7 @@ if ($Report) {
 }
 
 $result = [TableMax.SlimInventory]::Measure($options)
-$json = $result | ConvertTo-Json -Depth 12
+if ($Report -or -not $Summary) { $json = $result | ConvertTo-Json -Depth 12 }
 if ($Report) {
     # CreateNew prevents overwriting evidence, even if another task created it after the check.
     [TableMax.SlimInventory]::CheckPath([IO.Path]::GetDirectoryName($reportPath), $true) | Out-Null
@@ -134,6 +135,28 @@ if ($Report) {
         $data = [Text.Encoding]::UTF8.GetBytes($json + [Environment]::NewLine)
         $stream.Write($data)
     } finally { $stream.Dispose() }
+}
+if ($Summary) {
+    # Retain completeness and uncertainty. Byte estimates never imply approval.
+    $view = [ordered]@{
+        version = $result.version
+        startedUtc = $result.startedUtc
+        finishedUtc = $result.finishedUtc
+        recentCutoffUtc = $result.recentCutoffUtc
+        inventory = $result.inventory
+        budget = $result.budget
+        currentDeliveryRequested = $BindCurrentDelivery.IsPresent
+        currentDeliveryPointerSha256 = if ($result.currentDelivery) { $result.currentDelivery.pointerSha256 }
+        manifestSha256 = if ($result.manifest) { $result.manifest.sha256 }
+        duplicateScan = $result.duplicateScan | Select-Object hashedFiles,hashedBytes,duplicateGroupCount,duplicateReferenceBytes,note
+        compressionTrial = $result.compressionTrial | Select-Object files,bytes,gzipBytes,differenceBytes,note
+    }
+    if ($Report) {
+        $view.report = $reportPath
+        $view.reportBytes = $data.Length
+    }
+    $view | ConvertTo-Json -Compress -Depth 8
+} elseif ($Report) {
     [pscustomobject]@{
         report = $reportPath
         reportBytes = $data.Length

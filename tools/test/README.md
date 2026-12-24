@@ -143,7 +143,7 @@ version 2内容绑定计划、`--changes`、`--force`、环境绑定和单轮收
 
 `node tools/test/runner/inspect-impact.mjs --scope=game:uno games/uno/rules/engine.ts` 从确切文件出发，按[范围登记](runner/scopes.mjs)列出静态使用方和候选测试。可给多个路径，或改用已复核的 `--changes=<清单>`。直接路径必须存在，已删除文件须显式列入清单。清单过期时停止。只有 Markdown 时跳过依赖图。
 
-默认回传 4 KiB 摘要。用 `--json` 查看完整路径、SHA 和依赖链。CHECK 是所选范围内的候选，OUTSIDE 仅提示跨范围使用，UNKNOWN 和 REVIEW 需回看未登记项或动态读取。未给范围时列出各范围候选。只读分析不启动测试、不写报告、不证明覆盖完整。涉及动态资源、原生代码、产品场景或用户权限时核查实际入口，按[范围规范](../../docs/reference/validation.md#按变更范围选择检查)选择验收。
+默认回传 4 KiB 摘要。用 `--json` 查看完整路径、SHA 和依赖链。CHECK 是所选范围内的候选，OUTSIDE 仅提示跨范围使用，UNKNOWN 和 REVIEW 需回看未登记项或动态读取。MANUAL 给出专项脚本的基础登记，按实际参数重新核对权限和范围，禁止据此自动运行。未给范围时列出各范围候选。只读分析不启动测试、不写报告、不证明覆盖完整。涉及动态资源、原生代码、产品场景或用户权限时核查实际入口，按[范围规范](../../docs/reference/validation.md#按变更范围选择检查)选择验收。
 
 ### 预设
 

@@ -1,16 +1,13 @@
 ---
 name: tablemax-scoped-validation
-description: 按 TableMax 改动选择或执行检查，判断证据复用，处理失败与复验。普通问答、指定单条命令不另做规划。
+description: 按 TableMax 改动定位使用方、选择或执行验证、复核证据及排障。普通问答或指定单条命令不附加检查。
 ---
 
 # TableMax 范围验证
 
-从仓库根目录按[验证范围](../../../docs/reference/validation.md#按变更范围选择检查)和[测试工具](../../../tools/test/README.md)核对本任务改动、依赖和目标。无关改动不扩大范围。
+按[改动范围](../../../docs/reference/validation.md#按变更范围选择检查)只处理本任务文件。先区分只读选测和实际执行。
 
-- **只读选择**。可给方案。要实际选单测，先核实副作用，再用 `tools/test/runner/scopes.mjs` 的纯函数 `selectUnitTests`。部分 `--list` 会写选择报告。只读不写统计或报告、不构建或启动产品。
-- **执行检查**。沿用 `tools/test/runner/test-scoped.mjs` 的范围、计划与账本。文档查归属、内容、格式、链接与 diff。盒子或单游戏只查自身，共享改动先列依赖。混合项须全部范围获准，披露未分类项。
-- **清单绑定**。使用 changes 清单时核对归属与原始字节 SHA，删除为 `null`。过期即停用，指出差异。复核后仅按授权改动重建。
-- **[证据复用](../../../docs/reference/validation.md#证据类型与历史可用性)**。要匹配输入、方法、参数、组合、环境和完整证据哈希。缺失、失败、损坏、变化或绑定不全即拒绝。旧版、源码、模拟结果不能替代当前 EXE、真机或安装验收。
-- **[失败与复验](../../../docs/reference/validation.md#历史通过率与失败阈值)**。达阈值停止派发，保留旧账。实质修复或环境纠正后记录原因、输入与影响，关联原轮，在原授权内自动用独立预算定向复验。无变化不重试，不放宽断言。
-
-区分实际执行、复用、排除与未执行，附原因、结果和证据位置。不扩大系统操作、安装、发布、部署或清理权限。
+- 只读查影响用 `node tools/test/runner/inspect-impact.mjs --scope=<范围> <文件...>`。先看 UNKNOWN、REVIEW 和 OUTSIDE。MANUAL 需核对专项参数，不能直接执行。查完整依赖链加 `--json`。核对动态读者与权限。已知单测可直接用 [selectUnitTests](../../../tools/test/runner/scopes.mjs)。预设的 `--list` 写报告，只读时避开。[用法](../../../tools/test/README.md#只读影响分析)
+- 执行用 [test-scoped](../../../tools/test/README.md#预设)，按盒子、单游戏或实际共享依赖选取，混合项须覆盖全部获准范围。文档只查内容、归属、格式、出入链和 diff。清单按路径和原字节 SHA 绑定，删除写 null，过期即停，复核归属后重建。
+- [复用](../../../docs/reference/validation.md#证据类型与历史可用性)须输入、方法、参数、组合、环境和完整证据哈希均匹配。旧版、模拟或源码结果不可替代对应实机与原件验收。
+- 失败先用 `python -B -X utf8 tools/test/runner/inspect-failure.py --brief <轮次>`，回查原日志。[累计达到阈值](../../../docs/reference/validation.md#失败阈值)即停止派发。保留旧账和未执行项。实质修正后关联原轮、原因及影响，在授权内以独立预算定向复验。无变化不重试，不放宽断言。分别报告执行、复用、排除、未验及证据。
