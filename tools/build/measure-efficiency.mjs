@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, writeFile, readFile } from 'node:fs/promises';
+import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { resolve, join, relative } from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { buildUnit, validateInputs } from './module-build.mjs';
 import { createReadPhase } from './read-phase.mjs';
+import { createEfficiencyFixture } from './efficiency-fixture.mjs';
 import { runUnitPool } from './unit-scheduler.mjs';
 import { assertWorkspaceRoot } from '../shared/workspace-root.mjs';
 assertWorkspaceRoot();
@@ -73,8 +74,7 @@ if (fixture) {
     }),
   );
 } else {
-  await mkdir('tmp', { recursive: true });
-  const directory = await mkdtemp(resolve('tmp/efficiency-build-'));
+  const directory = await createEfficiencyFixture();
   const evidence = resolve(
     'artifacts/maintenance/development-efficiency/build',
     new Date().toISOString().replace(/[:.]/g, '-'),
@@ -180,6 +180,7 @@ if (fixture) {
       'read-phase.mjs',
       'unit-scheduler.mjs',
       'measure-efficiency.mjs',
+      'efficiency-fixture.mjs',
     ].map(async (name) => ({
       path: 'tools/build/' + name,
       sha256: hash(await readFile(new URL(name, import.meta.url))),

@@ -5,9 +5,6 @@ import {
 } from '../shared/workspace-root.mjs';
 if (isDirectExecution(import.meta.url)) assertWorkspaceRoot();
 
-import { build as esbuild } from 'esbuild';
-import { build as vite } from 'vite';
-import react from '@vitejs/plugin-react';
 import ts from 'typescript';
 import { dependencyViolation } from './dependency-boundaries.mjs';
 import { validateResourcePolicies } from './resource-policy.mjs';
@@ -278,6 +275,65 @@ export async function lock(name, operation) {
     await rm(path);
   }
 }
+function parseImports(file, source) {
+  const syntax = ts.createSourceFile(
+    file,
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  const { importedFiles } = ts.preProcessFile(source, true, true);
+  const typeOnly = new Set(
+    syntax.statements
+      .filter(
+        (node) => ts.isImportDeclaration(node) && node.importClause?.isTypeOnly,
+      )
+      .map((node) => node.moduleSpecifier.text),
+  );
+  const requests = importedFiles
+    .map((item) => item.fileName)
+    .filter((item) => !typeOnly.has(item));
+  for (const match of source.matchAll(
+    /(?:@import\s+|url\()\s*['"]?([^'"\s)]+)['"]?/g,
+  ))
+    if (!match[1].startsWith('data:') && !match[1].startsWith('#'))
+      requests.push(match[1]);
+
+  const calls = [];
+  const scan = (node) => {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      node.expression.name.text === 'glob' &&
+      ts.isMetaProperty(node.expression.expression)
+    )
+      calls.push(node);
+    ts.forEachChild(node, scan);
+  };
+  scan(syntax);
+
+  return { importedFiles, requests, calls };
+}
+
+async function resolveImport(request, file, options) {
+  const resolved = ts.resolveModuleName(request, file, options, ts.sys)
+    .resolvedModule?.resolvedFileName;
+  const paths = [];
+  if (resolved && !resolved.includes('node_modules')) paths.push(resolved);
+  // A declaration and the literal runtime file can both be inputs.
+  if (request.startsWith('.')) {
+    const literal = resolve(dirname(file), request.split('?')[0]);
+    if (literal !== resolved) {
+      try {
+        if ((await stat(literal)).isFile()) paths.push(literal);
+      } catch (error) {
+        if (!['ENOENT', 'ENOTDIR', 'EINVAL'].includes(error.code)) throw error;
+      }
+    }
+  }
+  return paths;
+}
+
 // Track source imports, type-only dependencies, CSS and each newly expanded glob.
 export async function inputsFor(unit, phase = createReadPhase('inputs')) {
   if (unit.kind === 'runtime')
@@ -306,9 +362,13 @@ export async function inputsFor(unit, phase = createReadPhase('inputs')) {
   async function visit(file) {
     file = resolve(file);
     if (files.has(file)) return;
-    await access(file);
     files.add(file);
-    if (!/\.(tsx?|jsx?|mjs|css)$/.test(file)) return;
+    if (!/\.(tsx?|jsx?|mjs|css)$/.test(file)) {
+      // The hashing pass below reads all other non-source inputs.
+      if (unit.module && ['node', 'web'].includes(unit.kind) && mediaFile(file))
+        await access(file);
+      return;
+    }
     let source = (await phase.read(file)).toString('utf8');
     if (
       unit.id === 'platform-box' &&
@@ -329,10 +389,9 @@ export async function inputsFor(unit, phase = createReadPhase('inputs')) {
       file.includes('apps' + require('node:path').sep + 'web')
     )
       return;
-    const { syntax, importedFiles } = phase.parse(file, source, () => ({
-      syntax: ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true),
-      importedFiles: ts.preProcessFile(source, true, true).importedFiles,
-    }));
+    const { importedFiles, requests, calls } = phase.parse(file, source, () =>
+      parseImports(file, source),
+    );
     if (unit.module && ['node', 'web'].includes(unit.kind)) {
       for (const item of importedFiles)
         assertGameImport(unit.module.id, file, item.fileName);
@@ -341,51 +400,17 @@ export async function inputsFor(unit, phase = createReadPhase('inputs')) {
       const reason = dependencyViolation(file, item.fileName, root);
       if (reason) throw new Error(`${reason}: ${file} -> ${item.fileName}`);
     }
-    const typeOnly = new Set(
-      syntax.statements
-        .filter(
-          (node) =>
-            ts.isImportDeclaration(node) && node.importClause?.isTypeOnly,
-        )
-        .map((node) => node.moduleSpecifier.text),
-    );
-    const requests = importedFiles
-      .map((item) => item.fileName)
-      .filter((item) => !typeOnly.has(item));
-    for (const match of source.matchAll(
-      /(?:@import\s+|url\()\s*['"]?([^'"\s)]+)['"]?/g,
-    ))
-      if (!match[1].startsWith('data:') && !match[1].startsWith('#'))
-        requests.push(match[1]);
     for (const request of requests) {
-      if (external.includes(request) && unit.id !== 'platform-runtime')
-        continue;
-      const resolved = ts.resolveModuleName(request, file, options, ts.sys)
-        .resolvedModule?.resolvedFileName;
-      if (resolved && !resolved.includes('node_modules')) await visit(resolved);
-      // TypeScript can resolve a JS request to an adjacent declaration. Both
-      // files affect a reproducible build: the declaration and the runtime JS.
-      if (request.startsWith('.')) {
-        const candidate = resolve(dirname(file), request.split('?')[0]);
-        try {
-          if ((await stat(candidate)).isFile()) await visit(candidate);
-        } catch {
-          /* Non-file CSS tokens. */
-        }
-      }
-    }
-    const calls = [];
-    const scan = (node) => {
       if (
-        ts.isCallExpression(node) &&
-        ts.isPropertyAccessExpression(node.expression) &&
-        node.expression.name.text === 'glob' &&
-        ts.isMetaProperty(node.expression.expression)
+        request.startsWith('node:') ||
+        (external.includes(request) && unit.id !== 'platform-runtime')
       )
-        calls.push(node);
-      ts.forEachChild(node, scan);
-    };
-    scan(syntax);
+        continue;
+      const targets = await phase.resolveImport(file, request, () =>
+        resolveImport(request, file, options),
+      );
+      for (const target of targets) await visit(target);
+    }
     for (const call of calls) {
       const argument = call.arguments[0];
       const literals =
@@ -560,6 +585,10 @@ export function removeDevelopmentDetails(code) {
   return code.slice(0, first) + 'const development={};\n' + code.slice(end);
 }
 async function webBuild(unit, out) {
+  const [{ build: vite }, { default: react }] = await Promise.all([
+    import('vite'),
+    import('@vitejs/plugin-react'),
+  ]);
   const webRequire = createRequire(resolve('apps/web/package.json'));
   const aliases =
     unit.id === 'platform-runtime'
@@ -653,6 +682,7 @@ async function compile(unit, out) {
   }
   if (unit.kind === 'web') return webBuild(unit, out);
   if (unit.kind === 'node') {
+    const { build: esbuild } = await import('esbuild');
     const result = await esbuild({
       entryPoints: [unit.entry],
       outfile: join(out, unit.output),
@@ -754,16 +784,19 @@ export async function buildUnit(
   if (!/^[a-z][a-z0-9-]*$/.test(unit.id))
     throw new Error('Invalid build unit id');
   const taskCache = resolve(cacheRoot);
-  if (
-    taskCache !== cache &&
-    !/^efficiency-build-[A-Za-z0-9]{6}(?:\/|$)/.test(
-      posix(relative(resolve('tmp'), taskCache)),
-    )
-  )
-    throw new Error(
-      'Isolated cache must remain inside an efficiency-build fixture',
-    );
   if (taskCache !== cache) {
+    const tmp = resolve('tmp'),
+      base = resolve(process.env.TABLEMAX_TASK_TMP ?? tmp);
+    const taskId = relative(tmp, base);
+    if (
+      (taskId && !/^[a-z0-9][a-z0-9-]{0,95}$/.test(taskId)) ||
+      !/^efficiency-build-[A-Za-z0-9]{6}(?:\/|$)/.test(
+        posix(relative(base, taskCache)),
+      )
+    )
+      throw new Error(
+        'Isolated cache must remain inside an efficiency-build fixture',
+      );
     for (let ancestor = taskCache; ; ancestor = dirname(ancestor)) {
       try {
         const item = await lstat(ancestor);

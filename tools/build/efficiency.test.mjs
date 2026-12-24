@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 import { spawnSync } from 'node:child_process';
 import { createReadPhase } from './read-phase.mjs';
+import { createEfficiencyFixture } from './efficiency-fixture.mjs';
 import { parseBuildJobs, runUnitPool } from './unit-scheduler.mjs';
 
 test('jobs validation rejects malformed and duplicate values before work', () => {
@@ -91,7 +92,7 @@ test('failure drains in-flight work and never starts remaining units', async () 
 });
 
 test('read/hash/parse memoization ends at the next verification phase', async () => {
-  const directory = await mkdtemp(resolve('tmp/efficiency-build-'));
+  const directory = await createEfficiencyFixture();
   const file = join(directory, 'input.ts');
   await writeFile(file, 'before');
   const first = createReadPhase('before');
@@ -124,4 +125,9 @@ test('read/hash/parse memoization ends at the next verification phase', async ()
     [first.stats.reads, first.stats.hashes, first.stats.parses],
     [1, 1, 1],
   );
+});
+
+test('build measurement rejects unrelated roots before creating a fixture', async () => {
+  await assert.rejects(createEfficiencyFixture('tools'), /exact task/);
+  await assert.rejects(createEfficiencyFixture('tmp/deep/other'), /exact task/);
 });

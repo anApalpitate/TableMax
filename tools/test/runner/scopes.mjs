@@ -169,6 +169,7 @@ const verificationScopes = {
   'tools/dev/session.test.mjs': ['tooling'],
   'tools/dev/verify-session.mjs': ['tooling'],
   'tools/build/module-efficiency.test.mjs': ['tooling'],
+  'tools/build/efficiency.test.mjs': ['tooling'],
   'tools/build/setup-desktop.test.mjs': ['tooling'],
   'tools/shared/windows-executable-security.test.mjs': ['tooling'],
   'tools/test/platform/verify-save-overlay.mjs': [

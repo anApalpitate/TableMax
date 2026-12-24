@@ -16,11 +16,13 @@ Apple Silicon 原型可用 `node tools/build/stage-apple-silicon-runtime.mjs --r
 
 ## 暖构建与缓存核验
 
-读取、源码解析和SHA只在同一阶段复用；编译后、冻结前及组装前后重新读取核验，不跨阶段相信mtime。命中结果的`originalBuildDurationMs`保留原构建耗时，`currentDurationMs`及`timings`记录本次读取／核验；`readPhases`记录实际读取字节、哈希和解析次数。现有`durationMs`兼容保留。
+构建缓存命中时仍核对清单、输出路径、字节和 SHA。只在实际编译时加载 Vite、React 插件和 esbuild。同一读取阶段复用文件、语法分析及同一来源文件的依赖解析。逐单元检查导入权限和资源 glob，编译后、冻结前及组装前后各自重新读取并核验，不跨阶段相信 mtime。
+
+`originalBuildDurationMs` 保留原构建耗时，`currentDurationMs` 和 `timings` 记录本次读取与核验，原 `durationMs` 兼容保留。`readPhases` 分阶段记录读取字节、哈希、解析和依赖查找次数。不同单元的活动时间可能重叠，整轮对照用实际经过时间。
 
 ## 基准与工具入口
 
-固定双游戏小夹具基准用`node tools/build/measure-efficiency.mjs`，输出至`artifacts/maintenance/development-efficiency/build/<独立时间>/`，源码及缓存仅在`tmp/efficiency-build-<六位随机后缀>/`。它使用真实esbuild/Vite，比较jobs1／2的冷、暖与单游戏变化，绑定夹具／方法／工具哈希，不导出EXE。当前仅单样本且内存为父Node高水位RSS，不足以修改默认并发；只有代表性样本提速至少10%、整个进程树峰值不超过1.5倍且产物一致后才考虑默认2。
+固定双游戏小夹具基准用`node tools/build/measure-efficiency.mjs`，输出至`artifacts/maintenance/development-efficiency/build/<独立时间>/`，源码及缓存保存在 `tmp/efficiency-build-<六位随机后缀>/`。在任务内测量时，将 `TABLEMAX_TASK_TMP` 指向已有的 `tmp/<任务ID>` 普通目录，隔离夹具放在该目录内。它使用真实esbuild/Vite，比较jobs1／2的冷、暖与单游戏变化，绑定夹具／方法／工具哈希，不导出EXE。当前仅单样本且内存为父Node高水位RSS，不足以修改默认并发；只有代表性样本提速至少10%、整个进程树峰值不超过1.5倍且产物一致后才考虑默认2。
 
 | 工具                                                                                                 | 入口／用途                                                                                                                      |
 | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |

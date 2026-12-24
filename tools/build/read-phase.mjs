@@ -7,6 +7,7 @@ import { performance } from 'node:perf_hooks';
 export function createReadPhase(name) {
   const reads = new Map(),
     hashes = new Map(),
+    resolutions = new Map(),
     parses = new Map();
   const stats = {
     name,
@@ -17,6 +18,8 @@ export function createReadPhase(name) {
     readHits: 0,
     hashHits: 0,
     parseHits: 0,
+    resolutions: 0,
+    resolutionHits: 0,
     // Sum individual activities, including overlapping reads; these are not phase wall time.
     timingKind: 'cumulative-activity-ms',
     readMs: 0,
@@ -73,6 +76,20 @@ export function createReadPhase(name) {
         }
       });
       hashes.set(file, pending);
+      return pending;
+    },
+    // Each phase owns its tsconfig and filesystem snapshot. Share only
+    // resolution work, not a unit's authorization checks or transitive set.
+    resolveImport(file, request, locate) {
+      let byRequest = resolutions.get(file);
+      if (!byRequest) resolutions.set(file, (byRequest = new Map()));
+      if (byRequest.has(request)) {
+        stats.resolutionHits++;
+        return byRequest.get(request);
+      }
+      stats.resolutions++;
+      const pending = locate();
+      byRequest.set(request, pending);
       return pending;
     },
     parse(path, source, parse) {

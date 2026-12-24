@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, writeFile, readFile } from 'node:fs/promises';
+import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import {
   buildUnit,
@@ -9,10 +9,11 @@ import {
   inputsFor,
 } from './module-build.mjs';
 import { createReadPhase } from './read-phase.mjs';
+import { createEfficiencyFixture } from './efficiency-fixture.mjs';
 
 test('runtime declaration closure, fresh boundary and cache recovery use real isolated compilation', async () => {
   await mkdir('tmp', { recursive: true });
-  const directory = await mkdtemp(resolve('tmp/efficiency-build-'));
+  const directory = await createEfficiencyFixture();
   const cacheRoot = join(directory, 'cache');
   const entry = join(directory, 'entry.ts'),
     runtime = join(directory, 'value.mjs');
@@ -66,7 +67,7 @@ test('runtime declaration closure, fresh boundary and cache recovery use real is
 });
 
 test('fresh verification detects glob membership and separately bound media bytes', async () => {
-  const directory = await mkdtemp(resolve('tmp/efficiency-build-'));
+  const directory = await createEfficiencyFixture();
   await mkdir(join(directory, 'media'));
   const entry = join(directory, 'entry.ts'),
     image = join(directory, 'media/one.webp');
@@ -94,4 +95,33 @@ test('fresh verification detects glob membership and separately bound media byte
   await assert.rejects(validateInputs(mediaRecord), /Inputs changed/);
   await writeFile(join(directory, 'media/two.webp'), Buffer.from([7]));
   await assert.rejects(validateInputs(record), /Glob changed/);
+});
+
+test('only one phase reuses resolution, and consumers keep independent input closures', async () => {
+  const directory = await createEfficiencyFixture();
+  const entry = join(directory, 'main.ts'),
+    leaf = join(directory, 'item.js'),
+    replacement = join(directory, 'item.ts');
+  await writeFile(entry, "import {value} from './item';export const x=value;");
+  await writeFile(leaf, 'export const value=1;');
+  const unit = { id: 'efficiency-closure', kind: 'node', inputs: [entry] };
+  const phase = createReadPhase('one-wave');
+  const first = await inputsFor(unit, phase);
+  assert.ok(first.files.some((f) => resolve(f.path) === leaf));
+  const other = await inputsFor(
+    { ...unit, id: 'efficiency-secondary', inputs: [leaf] },
+    phase,
+  );
+  assert.ok(!other.files.some((f) => resolve(f.path) === entry));
+  const hits = phase.stats.resolutionHits;
+  assert.deepEqual(await inputsFor(unit, phase), first);
+  assert.ok(phase.stats.resolutionHits > hits);
+  await writeFile(replacement, 'export const value=2;');
+  const later = await inputsFor(unit, createReadPhase('second-wave'));
+  assert.ok(later.files.some((f) => resolve(f.path) === replacement));
+  assert.ok(!later.files.some((f) => resolve(f.path) === leaf));
+  await assert.rejects(
+    buildUnit(unit, false, { cacheRoot: join(directory, '..', 'foreign') }),
+    /Isolated cache/,
+  );
 });
