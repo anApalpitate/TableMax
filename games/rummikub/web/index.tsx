@@ -38,7 +38,9 @@ function RummikubScreen({ session }: { session: GameHost }) {
   const frame =
     role === 'host'
       ? sceneFrame(net.available.width, net.available.height, 1920, 1080, 2)
-      : null;
+      : net.available.width >= 960
+        ? sceneFrame(net.available.width, net.available.height, 1440, 900, 2)
+        : null;
   const game = view?.gameView as RummikubView | null;
   const [panel, setPanel] = useState<
     'menu' | 'rules' | 'players' | 'history' | null
@@ -267,6 +269,9 @@ function RummikubScreen({ session }: { session: GameHost }) {
                     </span>
                   </div>
                   <PublicBoard
+                    sizeToTable={
+                      role !== 'player' || net.available.width >= 960
+                    }
                     table={game.table}
                     placed={game.latest?.placedTileIds ?? []}
                   />

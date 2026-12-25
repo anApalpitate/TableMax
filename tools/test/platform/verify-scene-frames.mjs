@@ -56,8 +56,35 @@ function geometry(root) {
   // mounted game owns a CSS box (the player's document may be an iframe).
   const screens = root.querySelectorAll('main');
   const rect = screens[0]?.getBoundingClientRect();
+  const style = screens[0] && getComputedStyle(screens[0]);
   return {
     layers,
+    rack: [
+      ...root.querySelectorAll('.rk-rack[data-own-rack] button[data-tile-id]'),
+    ].map((el) => {
+      const box = el.getBoundingClientRect(),
+        edge = el.closest('.rk-rack-section').getBoundingClientRect();
+      return {
+        height: box.height,
+        width: box.width,
+        top: box.top,
+        inside:
+          box.top >= edge.top &&
+          box.bottom <= edge.bottom &&
+          box.left >= edge.left &&
+          box.right <= edge.right,
+      };
+    }),
+    content: style && {
+      width:
+        screens[0].clientWidth -
+        parseFloat(style.paddingLeft) -
+        parseFloat(style.paddingRight),
+      height:
+        screens[0].clientHeight -
+        parseFloat(style.paddingTop) -
+        parseFloat(style.paddingBottom),
+    },
     progress: [
       ...root.querySelectorAll(
         '.pokemon-screen.host .decision-progress .progress-label',
@@ -120,8 +147,37 @@ await verifyTable('catalog', async (env) => {
           ],
           check(m, row) {
             assert.equal(m.screens, 1, row.name);
+            if (
+              scene === 'rummikub' &&
+              row.device === 'desktop' &&
+              m.rack.length === 14
+            ) {
+              assert.equal(new Set(m.rack.map((r) => r.top)).size, 2, row.name);
+              assert(
+                m.rack.every(
+                  (r) =>
+                    r.inside &&
+                    r.width >= 44 &&
+                    r.height >= 44 &&
+                    r.width / r.height > 0.52,
+                ),
+                JSON.stringify({ name: row.name, rack: m.rack }),
+              );
+            }
             if (row.device === 'desktop' && row.width === 3840) {
               assert(m.client[0] > m.client[1] && m.client[0] > 1920, row.name);
+              if (scene === 'rummikub') {
+                assert(
+                  m.content.width > m.client[0] * 0.8 &&
+                    m.content.height > m.client[1] * 0.8,
+                  JSON.stringify(m.content),
+                );
+                assert(
+                  m.stage.width > m.client[0] * 0.52 &&
+                    m.stage.height > m.client[1] * 0.5,
+                  row.name,
+                );
+              }
             }
             if (scene === 'pokemon-encounters' && row.device === 'host') {
               assert.equal(m.layers.length, n, row.name);

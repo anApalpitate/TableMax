@@ -60,6 +60,16 @@ await verifyTable('rummikub', async (env) => {
       const before = committed();
       const rev = host().revision;
       for (const c of all) await snap(c, 'start');
+      const felt = await desk.measureScreen((root) => {
+        const empty = root
+          .querySelector('.rk-empty-table')
+          .getBoundingClientRect();
+        const table = root
+          .querySelector('[data-saved-table]')
+          .getBoundingClientRect();
+        return empty.height / table.height;
+      });
+      assert(felt > 0.83, 'Waiting inlay should occupy the felt, got ' + felt);
       const attempts = submissions();
       const rack = phone.frame.locator('[data-own-rack] [data-tile-id]');
       const order = () =>
@@ -94,6 +104,10 @@ await verifyTable('rummikub', async (env) => {
         );
         assert.equal(await phone.frame.locator('.rk-tile--insert').count(), 1);
       };
+
+      // A tap to inspect the arrangement mode cannot reorder a rack.
+      await rack.nth(3).tap();
+      assert.deepEqual(await order(), original);
       await drag();
       await snap(phone, 'lift');
       await touch('touchCancel');
@@ -226,6 +240,58 @@ await verifyTable('rummikub', async (env) => {
         0,
       );
       env.report.frames = await Promise.all(stop.map((f) => f()));
+      const current = host().revision;
+      for (const [width, height] of [
+        [1280, 720],
+        [1920, 1080],
+        [3840, 2160],
+        [1280, 720],
+      ]) {
+        await admin.page.setViewportSize({ width, height });
+        const geometry = await admin.measureScreen((root) => {
+          const table = root.querySelector('[data-saved-table]');
+          const group = table.querySelector('[data-sequence="1"]');
+          const tile = group.querySelector('[data-tile-id]');
+          const m = group.getBoundingClientRect(),
+            b = table.getBoundingClientRect(),
+            t = tile.getBoundingClientRect();
+          return {
+            width: t.width,
+            height: t.height,
+            mode: table.dataset.rkShelves,
+            offset: Math.hypot(
+              m.left + m.width / 2 - b.left - b.width / 2,
+              m.top + m.height / 2 - b.top - b.height / 2,
+            ),
+            contained:
+              m.left > b.left &&
+              m.right < b.right &&
+              m.top > b.top &&
+              m.bottom < b.bottom,
+            visible: b.bottom <= innerHeight && b.top >= 0,
+          };
+        });
+        assert(
+          geometry.mode &&
+            geometry.offset < 2 &&
+            geometry.contained &&
+            geometry.visible,
+          JSON.stringify(geometry),
+        );
+        assert(
+          geometry.width >= width * (width === 3840 ? 0.05 : 0.07),
+          JSON.stringify(geometry),
+        );
+        (env.report.shelves ??= []).push({
+          ...geometry,
+          outerWidth: width,
+          outerHeight: height,
+        });
+        if (width > 1280)
+          await admin.capture('display-' + width + 'x' + height, layout);
+      }
+      assert.deepEqual(env.report.shelves[0], env.report.shelves.at(-1));
+      assert.equal(host().revision, current);
       await phone.page.reload();
       await phone.sync();
       assert.equal(await phone.frame.locator('.rk-saved').count(), 0);

@@ -148,14 +148,330 @@
     max-height: calc(164 * var(--rk-unit));
   }
   .rk-screen[data-rk-world][data-rk-layout='H']
-    .rk-table--public[data-density='regular']
+    .rk-table--public[data-density='regular']:not([data-rk-shelves])
     .rk-tile {
     width: calc(70 * var(--rk-unit));
     height: calc(100 * var(--rk-unit));
   }
   .rk-screen[data-rk-world][data-rk-layout='H']
-    .rk-table--public[data-density='regular']
+    .rk-table--public[data-density='regular']:not([data-rk-shelves])
     .rk-tile-number {
     font-size: calc(45 * var(--rk-unit));
+  }
+}
+.rk-gilt-flourish {
+  color: #f8d489;
+  opacity: 0.5;
+  filter: drop-shadow(1px 2px #07342e);
+}
+.rk-screen .rk-table--public .rk-strip-nav,
+.rk-screen .rk-meld--readonly .rk-strip-nav {
+  position: static;
+  margin-block-start: 4px;
+}
+.rk-screen[data-rk-layout='L'] .rk-table .rk-empty-table {
+  align-self: stretch;
+}
+.rk-screen[data-rk-layout='L']
+  .rk-saved-workspace--player
+  .rk-table-section:has(.rk-empty-table)
+  .rk-table {
+  display: grid;
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr;
+}
+/* Constrain the felt first. Group order is unchanged, including at a
+   density transition. Without a valid solution the original flow scrolls. */
+.rk-screen[data-rk-world]
+  .rk-saved-workspace:has([data-rk-felt])
+  > .rk-table-section {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.rk-screen[data-rk-world] .rk-saved-workspace .rk-table[data-rk-felt] {
+  position: relative;
+  min-height: 200px;
+  flex: 1 1 0;
+  padding: 12px;
+  border-width: 9px;
+  border-radius: 32px 18px;
+  background:
+    radial-gradient(ellipse at 50% 38%, #4cbf891d, #07352e22 65%, #001a2b77)
+      padding-box,
+    var(--rk-velvet) padding-box,
+    var(--rk-walnut) border-box;
+}
+.rk-screen[data-rk-world] .rk-table[data-rk-shelves]::before,
+.rk-screen[data-rk-world] .rk-table[data-rk-shelves]::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: 9px;
+  border: 1px solid #decb8357;
+  border-radius: 28px 12px;
+}
+.rk-screen[data-rk-world] .rk-table[data-rk-shelves]::after {
+  inset: 15px;
+  border-style: dashed;
+  opacity: 0.58;
+}
+.rk-screen[data-rk-world] .rk-table[data-rk-shelves] .rk-meld {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  border: 0;
+  padding: var(--rk-group-padding);
+  border-radius: clamp(9px, calc(var(--rk-block-width) * 0.21), 36px);
+  background: linear-gradient(136deg, #0b3c3e9c, #06373180);
+  box-shadow:
+    inset 0 2px 6px #002a2890,
+    inset 0 0 0 2px #9ddbb334,
+    0 2px #def6b522;
+}
+.rk-screen[data-rk-world] .rk-table[data-rk-shelves] .rk-meld[data-fresh] {
+  background: linear-gradient(145deg, #125044eb, #022b28ad);
+  box-shadow:
+    inset 0 0 0 2px #ebc878,
+    0 0 0 2px #062e2a6b,
+    0 6px 14px #03252158;
+}
+.rk-screen[data-rk-world] .rk-table[data-rk-shelves] .rk-meld-heading {
+  height: var(--rk-heading-size);
+  display: flex;
+  margin: 0;
+  padding: 0;
+  align-items: center;
+  min-height: 0;
+  justify-content: center;
+}
+.rk-screen[data-rk-world] .rk-table[data-rk-shelves] .rk-meld-heading h3 {
+  display: flex;
+  gap: 8px;
+  font-size: clamp(18px, calc(var(--rk-block-width) * 0.23), 34px);
+  white-space: nowrap;
+  justify-content: center;
+  align-items: center;
+  line-height: 1;
+}
+.rk-screen[data-rk-world]
+  .rk-table[data-rk-shelves]
+  .rk-meld-heading
+  h3
+  > span {
+  border-radius: 50%;
+  font-size: clamp(16px, calc(var(--rk-block-width) * 0.2), 29px);
+  width: clamp(26px, calc(var(--rk-block-width) * 0.34), 44px);
+  height: clamp(26px, calc(var(--rk-block-width) * 0.34), 44px);
+  box-shadow:
+    inset 0 -2px #ffe49b30,
+    0 2px 3px #032e2a;
+}
+.rk-screen[data-rk-world]
+  .rk-table:is([data-rk-shelves='side'], [data-rk-shelves='packed'])
+  .rk-meld {
+  flex-direction: row;
+}
+.rk-screen[data-rk-world]
+  .rk-table:is([data-rk-shelves='side'], [data-rk-shelves='packed'])
+  .rk-meld-heading {
+  width: var(--rk-heading-size);
+  height: 100%;
+  padding-inline-end: 5px;
+}
+.rk-screen[data-rk-world]
+  .rk-table:is([data-rk-shelves='side'], [data-rk-shelves='packed'])
+  .rk-meld-heading
+  h3 {
+  flex-direction: column;
+  font-size: 16px;
+  gap: 4px;
+}
+.rk-screen[data-rk-world] .rk-table[data-rk-shelves='packed'] h3 b {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+.rk-screen[data-rk-world] .rk-table[data-rk-shelves] .rk-strip {
+  min-width: 0;
+  max-width: 100%;
+}
+.rk-screen[data-rk-world] .rk-table[data-rk-shelves] .rk-meld-tiles {
+  gap: var(--rk-block-gap);
+  overflow: visible;
+  padding: 0;
+}
+.rk-screen[data-rk-world] .rk-table[data-rk-shelves] .rk-meld .rk-tile {
+  min-height: 0;
+  width: var(--rk-block-width);
+  height: var(--rk-block-height);
+  flex: none;
+  padding: 2px 1px max(8px, calc(var(--rk-block-width) * 0.17));
+  border-radius: clamp(6px, calc(var(--rk-block-width) * 0.125), 22px);
+  border-bottom-width: clamp(4px, calc(var(--rk-block-width) * 0.075), 12px);
+  box-shadow:
+    inset 0 2px 1px white,
+    inset 2px -2px 2px #69401a30,
+    0 2px #70441c,
+    0 5px 5px #05232083;
+}
+.rk-screen[data-rk-world] .rk-table[data-rk-shelves] .rk-tile-number {
+  font-size: calc(var(--rk-block-width) * 0.675);
+}
+.rk-screen[data-rk-world] .rk-table[data-rk-shelves] .rk-tile .rk-color-mark {
+  bottom: 1%;
+  height: clamp(13px, calc(var(--rk-block-width) * 0.28), 50px);
+  width: clamp(13px, calc(var(--rk-block-width) * 0.28), 50px);
+}
+.rk-screen[data-rk-world] .rk-table[data-rk-shelves] .rk-joker-face {
+  width: calc(var(--rk-block-width) * 0.58);
+  height: calc(var(--rk-block-width) * 0.48);
+}
+.rk-screen[data-rk-world]
+  .rk-table[data-rk-shelves]
+  .rk-tile
+  .rk-joker-binding {
+  font-size: max(16px, calc(var(--rk-block-width) * 0.34));
+  white-space: nowrap;
+  margin-top: 1px;
+  letter-spacing: -0.04em;
+}
+/* A narrow viewer still has full-size pieces and page controls, and can
+   traverse both ends of a long run before their turn. */
+.rk-screen[data-rk-world] .rk-table--public .rk-meld-heading h3 b {
+  font-weight: inherit;
+}
+.rk-screen[data-rk-world]
+  .rk-saved-workspace--player
+  .rk-table--public
+  .rk-strip {
+  min-width: 0;
+}
+.rk-screen[data-rk-world] .rk-rack[data-own-rack] {
+  border-radius: 14px 14px 9px 9px;
+  box-shadow:
+    inset 0 2px 5px #53280e55,
+    0 2px #f9cf8b9c,
+    0 5px #5428107d;
+}
+@media (min-width: 960px) and (min-height: 620px) {
+  .rk-screen[data-rk-world] .rk-saved-workspace--player .rk-rack-section {
+    align-self: center;
+    border-width: 8px;
+    padding: 16px 13px;
+  }
+  [data-player-display='wide']
+    .rk-screen[data-rk-layout='L']
+    .rk-workspace-scroll
+    > .rk-rack-section {
+    align-self: start;
+    padding: calc(13 * var(--rk-unit));
+    border-bottom-width: calc(9 * var(--rk-unit));
+  }
+  .rk-screen[data-rk-layout='L']
+    :is(.rk-turn-bar, .rk-action-dock, .rk-section-nav, .rk-selection-bar) {
+    min-height: calc(50 * var(--rk-unit));
+  }
+  .rk-screen[data-rk-layout='L']
+    :is(.rk-section-nav, .rk-selection-bar, .rk-action-dock)
+    button {
+    font-size: clamp(18px, calc(16 * var(--rk-unit)), 27px);
+    min-height: calc(44 * var(--rk-unit));
+  }
+  .rk-screen[data-rk-layout='L']
+    :is(.rk-turn-bar strong, .rk-section-heading h2, .rk-brand) {
+    font-size: clamp(20px, calc(19 * var(--rk-unit)), 32px);
+  }
+  .rk-screen[data-rk-layout='L']
+    :is(.rk-turn-review, .rk-opening-note, .rk-latest) {
+    font-size: clamp(16px, calc(15 * var(--rk-unit)), 24px);
+  }
+}
+
+/* Use a separate pitch for the hand. One more row may scroll in the rack
+   without changing the table, action dock, or order of the player's tiles. */
+@media (min-width: 960px) and (min-height: 620px) {
+  [data-player-display='wide'] .rk-screen[data-rk-layout='L'] {
+    --rk-bench: clamp(390px, 36%, calc(480 * var(--rk-unit)));
+    --rk-rack-tile: calc(54 * var(--rk-unit));
+    --rk-groove: calc(5 * var(--rk-unit));
+  }
+  [data-player-display='wide']
+    .rk-screen[data-rk-layout='L']
+    :is(.rk-workshop, .rk-workspace-scroll, .rk-saved-workspace--player) {
+    grid-template-columns: minmax(0, 1fr) var(--rk-bench);
+    column-gap: calc(18 * var(--rk-unit));
+  }
+  [data-player-display='wide']
+    .rk-screen[data-rk-layout='L']
+    .rk-workspace-scroll
+    > .rk-table-section {
+    display: flex;
+    flex-direction: column;
+    background: none;
+    border: 0;
+    padding: 3px;
+  }
+  .rk-screen[data-rk-layout='L'] .rk-table[data-draft-table] {
+    flex: 1 0 auto;
+    height: auto;
+    align-content: start;
+    gap: calc(12 * var(--rk-unit));
+    grid-template-columns: repeat(
+      auto-fit,
+      minmax(min(100%, calc(350 * var(--rk-unit))), 1fr)
+    );
+  }
+  .rk-screen[data-rk-layout='L'] .rk-table:has(> .rk-empty-table) {
+    align-content: stretch;
+    grid-template-rows: 1fr;
+  }
+  .rk-screen[data-rk-layout='L'] .rk-table .rk-empty-table .rk-inlay {
+    max-height: calc(122 * var(--rk-unit));
+    width: calc(375 * var(--rk-unit));
+  }
+  .rk-screen[data-rk-layout='L'] .rk-rack-section .rk-rack[data-own-rack] {
+    --rk-rack-tile: 100%;
+    grid-template-columns: repeat(7, minmax(44px, 1fr));
+    gap: calc(14 * var(--rk-unit)) var(--rk-groove);
+    justify-items: center;
+    padding-block: calc(15 * var(--rk-unit));
+    background: repeating-linear-gradient(
+      to bottom,
+      #511e0d36 0,
+      #bf794644 calc(85 * var(--rk-unit)),
+      #ffd18799 calc(87 * var(--rk-unit)),
+      #6f391a calc(92 * var(--rk-unit))
+    );
+  }
+  .rk-screen[data-rk-layout='L']
+    .rk-rack-section
+    .rk-rack[data-own-rack]
+    .rk-tile,
+  .rk-screen[data-rk-layout='L'] [data-draft-table] .rk-meld-tiles .rk-tile {
+    width: var(--rk-rack-tile);
+    max-width: 100%;
+    height: calc(78 * var(--rk-unit));
+    min-height: 0;
+    border-radius: calc(7 * var(--rk-unit));
+  }
+  .rk-screen[data-rk-layout='L']
+    :is(.rk-rack-section, [data-draft-table])
+    .rk-tile
+    .rk-tile-number {
+    font-size: calc(33 * var(--rk-unit));
+  }
+  .rk-screen[data-rk-layout='L']
+    :is(.rk-rack-section, [data-draft-table])
+    .rk-tile
+    .rk-color-mark {
+    width: calc(14 * var(--rk-unit));
+    height: calc(14 * var(--rk-unit));
   }
 }

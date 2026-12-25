@@ -58,6 +58,10 @@ export function Rack({
   const floating = useRef<HTMLDivElement>(null);
   const gesture = useRef<{
     pointer: number;
+    owner: HTMLButtonElement;
+    startX: number;
+    startY: number;
+    moved: boolean;
     id: string;
     before: string | null;
     x: number;
@@ -69,8 +73,12 @@ export function Rack({
   const ids = current.ids.filter((id) => visibleSet.has(id));
   const byId = new Map(authorized.map((tile) => [tile.id, tile]));
   const cancel = () => {
+    const active = gesture.current;
     gesture.current = null;
+    if (active?.owner.hasPointerCapture(active.pointer))
+      active.owner.releasePointerCapture(active.pointer);
     cancelAnimationFrame(frame.current);
+    frame.current = 0;
     setDrag(null);
   };
   const moveGhost = (x: number, y: number) => {
@@ -89,10 +97,25 @@ export function Rack({
     const stop = () => {
       if (gesture.current) cancel();
     };
+    const node = rack.current;
+    let width = node?.clientWidth,
+      height = node?.clientHeight;
+    const observer = new ResizeObserver(() => {
+      if (node?.clientWidth !== width || node?.clientHeight !== height) stop();
+      width = node?.clientWidth;
+      height = node?.clientHeight;
+    });
+    if (node) observer.observe(node);
+    const hide = () => {
+      if (document.hidden) stop();
+    };
+    document.addEventListener('visibilitychange', hide);
     window.addEventListener('resize', stop);
     window.addEventListener('blur', stop);
     return () => {
       cancelAnimationFrame(frame.current);
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', hide);
       window.removeEventListener('resize', stop);
       window.removeEventListener('blur', stop);
     };
@@ -123,29 +146,31 @@ export function Rack({
     return before;
   };
   const tick = () => {
+    frame.current = 0;
     const pending = gesture.current;
-    if (!pending) return;
+    if (!pending || !pending.moved) return;
     const viewport = pending.viewport;
     if (viewport) {
       const bounds = viewport.getBoundingClientRect();
-      const edge =
+      const step =
         pending.y < bounds.top + 32
           ? -6
           : pending.y > bounds.bottom - 32
             ? 6
             : 0;
-      if (edge) {
+      if (step) {
         const previous = viewport.scrollTop;
-        viewport.scrollTop += edge;
-        if (viewport.scrollTop === previous) {
+        viewport.scrollTop += step;
+        if (previous !== viewport.scrollTop)
           frame.current = requestAnimationFrame(tick);
-          return;
-        }
-        pending.before = insertion(pending.x, pending.y, pending.id);
-        setDrag({ id: pending.id, before: pending.before });
       }
     }
-    frame.current = requestAnimationFrame(tick);
+    const before = insertion(pending.x, pending.y, pending.id);
+    if (before !== pending.before) {
+      pending.before = before;
+      setDrag({ id: pending.id, before });
+    }
+    moveGhost(pending.x, pending.y);
   };
   const down = (event: PointerEvent<HTMLButtonElement>, id: string) => {
     if (!arranging || event.button !== 0 || !event.isPrimary) return;
@@ -160,6 +185,10 @@ export function Rack({
       viewport = viewport.parentElement;
     gesture.current = {
       pointer: event.pointerId,
+      owner: event.currentTarget,
+      startX: event.clientX,
+      startY: event.clientY,
+      moved: false,
       id,
       before: id,
       x: event.clientX,
@@ -167,7 +196,7 @@ export function Rack({
       viewport,
     };
     setDrag({ id, before: id });
-    frame.current = requestAnimationFrame(tick);
+    moveGhost(event.clientX, event.clientY);
   };
   const move = (event: PointerEvent<HTMLButtonElement>) => {
     const pending = gesture.current;
@@ -175,13 +204,9 @@ export function Rack({
     event.preventDefault();
     pending.x = event.clientX;
     pending.y = event.clientY;
-    moveGhost(pending.x, pending.y);
-    pending.before = insertion(pending.x, pending.y, pending.id);
-    setDrag((current) =>
-      current?.id === pending.id && current.before === pending.before
-        ? current
-        : { id: pending.id, before: pending.before },
-    );
+    if (Math.hypot(pending.x - pending.startX, pending.y - pending.startY) >= 4)
+      pending.moved = true;
+    if (!frame.current) frame.current = requestAnimationFrame(tick);
   };
   const up = (event: PointerEvent<HTMLButtonElement>) => {
     const pending = gesture.current;
@@ -189,13 +214,20 @@ export function Rack({
     const bounds = rack.current?.getBoundingClientRect();
     if (
       bounds &&
+      (pending.moved ||
+        Math.hypot(
+          event.clientX - pending.startX,
+          event.clientY - pending.startY,
+        ) >= 4) &&
       rack.current?.contains(event.currentTarget) &&
       event.clientX >= bounds.left - 12 &&
       event.clientX <= bounds.right + 12 &&
       event.clientY >= bounds.top - 12 &&
       event.clientY <= bounds.bottom + 12
     ) {
-      setOrder(moveRackTile(current, pending.id, pending.before));
+      // The last move can still be queued, or a row may have scrolled.
+      const before = insertion(event.clientX, event.clientY, pending.id);
+      setOrder(moveRackTile(current, pending.id, before));
     }
     cancel();
   };
