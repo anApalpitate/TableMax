@@ -39,6 +39,7 @@ export { useViewportSnapshot } from './viewport/useViewportSnapshot';
 export {
   chooseSceneBox,
   sceneAnchor,
+  sceneArc,
   sceneAxis,
   sceneFrame,
   sceneCamera,

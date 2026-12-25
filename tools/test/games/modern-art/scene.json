@@ -1,17 +1,17 @@
 {
   "title": "现代艺术",
   "stage": ".ma-auction",
-  "core": ".ma-auction__paintings",
+  "core": ".ma-auction__paintings, .ma-sold-lot .ma-sold-preview",
   "anchor": "lot",
   "anchors": [
-    ["lot", "拍品", ".ma-auction__paintings"],
+    ["lot", "拍品", ".ma-auction__paintings, .ma-sold-lot .ma-sold-preview"],
     ["price", "价格", ".ma-auction__price"],
     ["bid", "本人出价", ".ma-bid", "player"],
     ["market", "行情", ".ma-market"],
     [
       "buyer",
-      "第一收藏席",
-      ".ma-museum:first-of-type .ma-museum__portrait",
+      "收藏席（成交前示例）",
+      ".ma-museum[data-ma-buyer] .ma-museum__portrait, .ma-museums:not(:has([data-ma-buyer])) .ma-museum:first-of-type .ma-museum__portrait",
       "host"
     ]
   ],
@@ -23,13 +23,21 @@
     ["--ma-wall-brightness", "灯光强度", 0.1, 1, 1, 0.05],
     ["--ma-flight-rise", "印记弧高", 0, 120, 60, 2, "px"],
     ["--ma-flight-bend", "印记横移", -84, 84, 0, 2, "px"],
+    ["--ma-flight-cap", "弧高与距离之比上限", 0, 0.5, 0.14, 0.01],
+    ["--ma-flight-time", "印记时长", 240, 890, 460, 10, "ms"],
     ["--ma-scenery-depth", "展墙层次", -3, -1, -1, 1]
   ],
   "curve": "--ma-ease",
-  "path": ["lot", "buyer"],
+  "path": {
+    "anchors": ["lot", "buyer"],
+    "rise": "--ma-flight-rise",
+    "bend": "--ma-flight-bend",
+    "duration": "--ma-flight-time",
+    "limit": "--ma-flight-cap"
+  },
   "motion": ".ma-wall-light",
   "visual": ".ma-wall-light",
-  "drag": true,
+  "drag": ["--ma-light-offset", "--ma-lamp-height"],
   "style": "games/modern-art/ui/salon.css",
   "checks": {
     "price": {

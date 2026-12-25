@@ -859,6 +859,12 @@ export function Museums({
             key={seat}
             data-seat-id={seat}
             data-gallery-theme={management ? index + 1 : undefined}
+            data-ma-buyer={
+              (management &&
+                view.latest?.verb === 'sale' &&
+                view.latest.winner === seat) ||
+              undefined
+            }
             className={`ma-museum ${active ? 'ma-museum--active' : ''} ${view.winners.includes(seat) ? 'ma-museum--winner' : ''}`}
           >
             <div className="ma-museum__screen">

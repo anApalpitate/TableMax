@@ -1,5 +1,10 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
-import { sceneCamera, type GameHost } from '@tablemax/web-host';
+import {
+  observeSceneMotion,
+  sceneArc,
+  sceneLanding,
+  type GameHost,
+} from '@tablemax/web-host';
 import { ModernArtSavedFeedback } from './presentation-state';
 import type { ModernArtView } from './view';
 
@@ -45,64 +50,53 @@ export function useCollectionFlight(
         '"] .ma-museum__portrait',
     );
     if (!painting || !seat) return;
-    const box = root.getBoundingClientRect();
-    const space = sceneCamera(
-      { x: 0, y: 0, width: root.clientWidth, height: root.clientHeight },
-      box,
-    );
-    if (!space) return;
-    const point = (node: Element) => {
-      const r = node.getBoundingClientRect();
+    const css = getComputedStyle(root);
+    const numeric = (property: string, fallback: number) => {
+      const value = parseFloat(css.getPropertyValue(property));
+      return Number.isFinite(value) ? value : fallback;
+    };
+    const motion = {
+      rise: numeric('--ma-flight-rise', 60),
+      bend: numeric('--ma-flight-bend', 0),
+      limit: numeric('--ma-flight-cap', 0.14),
+    };
+    const path = () => {
+      const a = sceneLanding(root, painting),
+        b = sceneLanding(root, seat);
+      if (!a || !b) return;
+      const rect = seat.getBoundingClientRect();
       if (
-        !r.width ||
-        !r.height ||
-        r.top < 0 ||
-        r.bottom > innerHeight ||
-        r.left < 0 ||
-        r.right > innerWidth
+        !seat.contains(
+          document.elementFromPoint(
+            rect.left + rect.width / 2,
+            rect.top + rect.height / 2,
+          ),
+        )
       )
         return;
-      return { x: r.left + r.width * 0.5, y: r.top + r.height * 0.5 };
+      return sceneArc(a, b, motion).map(({ x, y, t }) => ({
+        transform: `translate(${x}px,${y}px) translate(-50%,-50%) rotate(${t * 60 - 30}deg) scale(${1.1 - 0.4 * t})`,
+        opacity: Math.min(1, t * 6, (1 - t) * 6),
+      }));
     };
-    const a = point(painting),
-      b = point(seat);
-    if (!a || !b || !seat.contains(document.elementFromPoint(b.x, b.y))) return;
-    const distance = Math.hypot(b.x - a.x, b.y - a.y);
-    const start = space.read(a),
-      end = space.read(b);
+    const frames = path();
+    if (!frames?.length) return;
     const token = document.createElement('span');
     token.className = 'ma-salon-seal';
     token.setAttribute('aria-hidden', 'true');
     root.append(token);
-    const css = getComputedStyle(root);
-    const rise = Math.min(
-      parseFloat(css.getPropertyValue('--ma-flight-rise') || '60'),
-      distance * 0.14,
-    );
-    const bend = parseFloat(css.getPropertyValue('--ma-flight-bend') || '0');
-    const frames = Array.from({ length: 17 }, (_, i) => {
-      const t = i / 16;
-      const x = start.x + (end.x - start.x) * t + Math.sin(t * Math.PI) * bend;
-      const y = start.y + (end.y - start.y) * t - Math.sin(t * Math.PI) * rise;
-      return {
-        transform:
-          'translate(' +
-          x +
-          'px,' +
-          y +
-          'px) translate(-50%,-50%) rotate(' +
-          (t * 60 - 30) +
-          'deg) scale(' +
-          (1.1 - 0.4 * t) +
-          ')',
-        opacity: Math.min(1, t * 6, (1 - t) * 6),
-      };
-    });
+    // Optimized styles can serialize the same CSS time as .46s or 460ms.
+    const time = css.getPropertyValue('--ma-flight-time').trim();
+    const ms = parseFloat(time) * (time.endsWith('ms') ? 1 : 1000);
+    const duration = Number.isFinite(ms) && ms > 0 ? ms : 460;
     const flight = token.animate(frames, {
-      duration: 460,
+      // Keep both transparent endpoints until the completion handler
+      // removes the token. It has no resting position at the page origin.
+      fill: 'both',
+      duration,
       easing:
         css.getPropertyValue('--ma-ease').trim() ||
-        'cubic-bezier(.26,.07,.3,1)',
+        'cubic-bezier(.2,.65,.22,1)',
     });
     const land = seat.animate(
       [
@@ -110,26 +104,35 @@ export function useCollectionFlight(
         { filter: 'drop-shadow(0 0 8px #efb43f)' },
         { filter: 'none' },
       ],
-      { duration: 310, delay: 335 },
+      { duration: 310, delay: Math.max(0, duration - 125) },
     );
     const stop = () => {
       flight.cancel();
       land.cancel();
       token.remove();
     };
-    const cancel = () => stop();
-    document.addEventListener('visibilitychange', cancel);
-    window.addEventListener('resize', cancel);
-    root.addEventListener('scroll', cancel, true);
+    // Retarget the running effect in layer coordinates. No second receipt
+    // or new clock when the display zoom or museum layout changes.
+    const unwatch = observeSceneMotion(
+      root,
+      [seat, painting, seat.closest('.ma-museums')],
+      () => {
+        if (!token.isConnected) return;
+        const update = path();
+        token.hidden = !update?.length;
+        if (update?.length && flight.effect instanceof KeyframeEffect)
+          flight.effect.setKeyframes(update);
+      },
+      stop,
+    );
     flight.finished.then(
       () => token.remove(),
       () => token.remove(),
     );
+    land.finished.then(unwatch, unwatch);
     return () => {
+      unwatch();
       stop();
-      window.removeEventListener('resize', cancel);
-      document.removeEventListener('visibilitychange', cancel);
-      root.removeEventListener('scroll', cancel, true);
     };
   }, [feedback, buyer, disabled, id, instance, branch, version, stage]);
 }

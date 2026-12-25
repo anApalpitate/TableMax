@@ -45,6 +45,18 @@
           <button id="play" hidden>预演路径</button>
         </div>
         <div id="views"></div>
+        <label id="playhead" hidden
+          >路径时间
+          <input
+            id="scrub"
+            type="range"
+            min="0"
+            value="0"
+            step="1"
+            aria-label="预演时间"
+          />
+          <output id="elapsed" for="scrub"></output>
+        </label>
         <section class="diagnosis">
           <div class="legend">
             <span>净区</span><span>物件</span><span>命中区</span
@@ -72,6 +84,23 @@
           <button id="scan" title="从当前宽度逐像素收窄，最多探测 18 次">
             查找首次偏差
           </button>
+        </fieldset>
+        <fieldset id="easing" hidden>
+          <legend>运动曲线</legend>
+          <div id="curve">
+            <svg
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <path d="M0 100 100 0" stroke="#c6b48f" stroke-dasharray="2 2" />
+              <path id="arms" stroke="#b57a23" />
+              <path id="bezier" stroke="#15594d" stroke-width="2" />
+            </svg>
+            <button class="handle" aria-label="起段控制点">1</button>
+            <button class="handle" aria-label="收束控制点">2</button>
+          </div>
+          <p>横轴为时间，纵轴为行程</p>
         </fieldset>
         <fieldset>
           <legend>场景参数</legend>

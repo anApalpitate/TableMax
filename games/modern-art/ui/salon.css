@@ -8,6 +8,10 @@
   --ma-pool-y: 0px;
   --ma-arch-size: 1;
   --ma-lamp-height: 0px;
+  --ma-flight-rise: 60px;
+  --ma-flight-bend: 0px;
+  --ma-flight-cap: 0.14;
+  --ma-flight-time: 460ms;
   --ma-ease: cubic-bezier(0.2, 0.65, 0.22, 1);
   --ma-wall-brightness: 1;
   --ma-rim: inset 0 1px 0 #fff9, 0 2px 0 #a57b47, 0 6px 10px #50260626;
@@ -598,4 +602,11 @@
       --ma-shelves: 3;
     }
   }
+}
+
+.ma-screen[data-ma-world] .ma-museum[data-ma-buyer] .ma-museum__portrait {
+  box-shadow:
+    0 0 0 2px #784724,
+    0 0 0 4px #f6cd72,
+    0 6px 9px #56312042;
 }

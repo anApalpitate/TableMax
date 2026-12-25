@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
 import { assertWorkspaceRoot } from '../shared/workspace-root.mjs';
+import { sceneArc } from '../../packages/web-host/src/viewport/scene.ts';
 import { reviewOpening } from './scene-opening.mjs';
 import { gameIds, registeredScenes } from '../test/runner/scopes.mjs';
 import { localFile } from '../test/runner/evidence.mjs';
@@ -172,7 +173,7 @@ const detach = attachSceneReview({
       revision: context.revision,
       seats: context.seats,
       fields: descriptors,
-      drag: !!spec.drag,
+      drag: spec.drag,
       anchor: spec.anchor,
       path: spec.path,
       curve: spec.curve?.indices,
@@ -219,6 +220,56 @@ const detach = attachSceneReview({
         { changes, original: actor.originalStyle },
       );
       const sample = await probeScene(client, targets);
+      if (!msg.scan && (spec.drag || spec.path)) {
+        // A browser's measured page space can differ from both the host
+        // layer and the outer preview. Keep their transforms separate.
+        const local = await main.evaluate((el, selector) => {
+          const stage = el.getBoundingClientRect();
+          const target = selector ? el.querySelector(selector) : null;
+          const visual = target?.getBoundingClientRect();
+          return {
+            sx: stage.width / el.offsetWidth,
+            sy: stage.height / el.offsetHeight,
+            visual:
+              visual?.width && visual.height
+                ? {
+                    x: visual.x,
+                    y: visual.y,
+                    width: visual.width,
+                    height: visual.height,
+                  }
+                : null,
+          };
+        }, spec.visual);
+        assert(local.sx > 0 && local.sy > 0, 'Hidden scene');
+        sample.local = local;
+        const path = spec.path;
+        if (path && client.device === 'host') {
+          const [a, b] = path.anchors.map(
+            (id) => sample.anchors.find((n) => n.id === id && n.visible)?.ink,
+          );
+          const values = msg.patch.values;
+          if (a && b) {
+            const at = (r) => ({
+              x: (r.x + r.width / 2) / local.sx,
+              y: (r.y + r.height / 2) / local.sy,
+            });
+            const points = sceneArc(at(a), at(b), {
+              rise: values[path.rise],
+              bend: values[path.bend],
+              limit: values[path.limit],
+            });
+            if (points.length)
+              sample.motion = {
+                points: points.map(({ x, y }) => ({
+                  x: x * local.sx,
+                  y: y * local.sy,
+                })),
+                duration: values[path.duration],
+              };
+          }
+        }
+      }
       stats.observations.push({
         device: msg.device,
         size,
@@ -424,16 +475,80 @@ async function verifyControl(page, meta, stats, output) {
       await page.mouse.move(b.x + 27, b.y + 24, { steps: 3 });
       await page.mouse.up();
     });
-    assert((await text()).values[0] > modified.values[0]);
+    const x = meta.drag[0];
+    assert((await text()).values[x] > modified.values[x]);
     stats.drag = true;
   }
   await action(() => page.locator('#compare').click());
   await action(() => page.locator('#compare').click());
   if (await page.locator('#play').isVisible()) {
+    const timeline = page.locator('#scrub');
+    const time = await timeline.evaluate((el) => Number(el.max));
+    assert.equal(time, initial[meta.path.duration]);
+    const measured = async (key) => {
+      await timeline.press(key);
+      const point = await page.locator('.proof').evaluate((el) => {
+        const p = el.getBoundingClientRect();
+        return [p.x + p.width / 2, p.y + p.height / 2];
+      });
+      return point;
+    };
+    await timeline.press('ArrowRight');
+    const frameA = await measured('Home'),
+      frameB = await measured('End');
+    const deviation = [];
+    for (const [index, id] of meta.path.anchors.entries()) {
+      await page.locator('#anchors').selectOption(id);
+      const anchor = await slots
+        .first()
+        .locator('.anchor[data-id="' + id + '"]')
+        .boundingBox();
+      const [x, y] = index ? frameB : frameA;
+      deviation.push(
+        Math.hypot(
+          x - anchor.x - anchor.width / 2,
+          y - anchor.y - anchor.height / 2,
+        ),
+      );
+    }
+    assert(
+      deviation.every((n) => n < 2),
+      JSON.stringify(deviation),
+    );
+    stats.pathGeometry = { duration: time, deviation };
+    const curve = meta.curve?.[0];
+    if (curve !== undefined) {
+      const first = page.locator('#curve .handle').first();
+      await first.scrollIntoViewIfNeeded();
+      const point = await first.boundingBox();
+      const previous = await text();
+      await action(async () => {
+        await page.mouse.move(point.x + 22, point.y + 22);
+        await page.mouse.down();
+        await page.mouse.move(point.x + 41, point.y + 25, { steps: 3 });
+        await page.mouse.up();
+      });
+      assert((await text()).values[curve] > previous.values[curve]);
+      await action(() => page.locator('#undo').click());
+      assert.deepEqual(await text(), previous);
+      await action(() => first.press('ArrowRight'));
+      const byKey = await text();
+      assert(
+        Math.abs(byKey.values[curve] - previous.values[curve] - 0.01) < 0.0001,
+      );
+      await action(() => page.locator('#f' + curve).press('ArrowRight'));
+      stats.curve = { drag: true, keyboard: true, undo: true };
+      await action(() =>
+        page.locator('#f' + meta.path.bend).press('ArrowRight'),
+      );
+      assert((await text()).values[meta.path.bend] > initial[meta.path.bend]);
+    }
     await page.locator('#play').click();
     await page.locator('.proof').waitFor();
     await page.locator('.proof').waitFor({ state: 'detached' });
     stats.path = true;
+    await page.locator('#anchors').selectOption('core');
+    await page.locator('aside').evaluate((n) => (n.scrollTop = 0));
   }
   await page.setViewportSize({ width: 390, height: 844 });
   assert(

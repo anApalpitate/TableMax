@@ -140,3 +140,33 @@ export function sceneAnchor(stage: Bounds, object: Bounds) {
     return null;
   return { x, y };
 }
+
+// The endpoints and deflection are in the same local CSS space. The caller
+// sets the maximum rise relative to travel, even for a very short move.
+export function sceneArc(
+  from: Point,
+  to: Point,
+  { rise, bend, limit }: { rise: number; bend: number; limit: number },
+) {
+  const dx = to.x - from.x,
+    dy = to.y - from.y;
+  const distance = Math.hypot(dx, dy);
+  if (
+    ![distance, rise, bend, limit].every(Number.isFinite) ||
+    distance === 0 ||
+    limit < 0 ||
+    rise < 0
+  )
+    return [];
+  const lift = Math.min(rise, distance * limit);
+  return Array.from({ length: 17 }, (_, i) => {
+    const t = i / 16;
+    if (i === 16) return { x: to.x, y: to.y, t };
+    const offset = Math.sin(Math.PI * t);
+    return {
+      x: from.x + dx * t + offset * bend,
+      y: from.y + dy * t - offset * lift,
+      t,
+    };
+  });
+}

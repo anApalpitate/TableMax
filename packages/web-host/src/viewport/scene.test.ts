@@ -2,11 +2,31 @@ import { describe, it, expect } from 'vitest';
 import {
   chooseSceneBox,
   sceneAnchor,
+  sceneArc,
   sceneAxis,
   sceneFrame,
   sceneCamera,
 } from './scene';
 describe('world and screen coordinates', () => {
+  it('preserves exact public endpoints and applies the owner’s deflection limit in local coordinates', () => {
+    const a = { x: 180.25, y: -16 },
+      b = { x: 120.25, y: 64 };
+    const deflection = { rise: 60, bend: -10, limit: 0.14 };
+    const path = sceneArc(a, b, deflection);
+    expect(path[0]).toEqual({ ...a, t: 0 });
+    expect(path.at(-1)).toEqual({ ...b, t: 1 });
+    expect(path[8]).toMatchObject({ x: 140.25, t: 0.5 });
+    expect(path[8]?.y).toBeCloseTo(10, 7);
+    expect(sceneArc(b, a, { ...deflection, rise: 5, bend: 7 })[8]).toEqual({
+      x: 157.25,
+      y: 19,
+      t: 0.5,
+    });
+    expect(sceneArc(b, b, deflection)).toEqual([]);
+    expect(sceneArc(a, b, { ...deflection, limit: -0.3 })).toEqual([]);
+    expect(sceneArc(a, b, { ...deflection, bend: NaN })).toEqual([]);
+    expect(sceneArc(a, { x: Infinity, y: 0 }, deflection)).toEqual([]);
+  });
   it('tries placements in order with independent edge and neighbour clearance', () => {
     const board = { x: -20, y: 50, width: 300, height: 240 };
     const price = { x: 0, y: 90, width: 60, height: 24 };

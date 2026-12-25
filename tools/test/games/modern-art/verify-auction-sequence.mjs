@@ -147,6 +147,28 @@ await verifyTable('modern-art', async (env) => {
         await c.frame
           .locator('[data-auction-entrance]')
           .waitFor({ state: 'detached' });
+      // Pause this isolated take at the animation itself. The service still
+      // completes normally. The separate bidding sampler never changes time.
+      const hall = admin.frame.locator('.ma-screen');
+      await hall.evaluate((el) => {
+        const observer = new MutationObserver(() => {
+          const token = el.querySelector('.ma-salon-seal');
+          if (!token) return;
+          observer.disconnect();
+          const animation = token.getAnimations()[0];
+          animation.pause();
+          const portrait = el.querySelector(
+            '[data-ma-buyer] .ma-museum__portrait',
+          );
+          const light = portrait
+            .getAnimations()
+            .find((a) => a.effect?.getKeyframes().some((f) => 'filter' in f));
+          light?.pause();
+          animation.currentTime = animation.effect.getTiming().duration / 2;
+          el.saleSample = { token, animation, light };
+        });
+        observer.observe(el, { childList: true });
+      });
       for (const [i, p] of [seller, third, fourth].entries()) {
         await act(p, { type: 'pass' });
         for (const c of clients) await c.sync();
@@ -155,7 +177,83 @@ await verifyTable('modern-art', async (env) => {
       assert.equal(host().gameView.latest.amount, 37);
       assert.equal(host().gameView.auction, null);
       committed();
+      const poses = [];
+      for (const [width, height] of [
+        [1280, 720],
+        [1920, 1080],
+        [1280, 720],
+      ]) {
+        await admin.page.setViewportSize({ width, height });
+        const geometry = await hall.evaluate(async (el) => {
+          const { token, animation, light } = el.saleSample;
+          const tick = () =>
+            new Promise((resolve) =>
+              requestAnimationFrame(() => requestAnimationFrame(resolve)),
+            );
+          await tick();
+          await tick();
+          const duration = animation.effect.getTiming().duration;
+          const center = (target) => {
+            const b = target.getBoundingClientRect();
+            return [b.left + b.width / 2, b.top + b.height / 2];
+          };
+          const difference = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+          const time = animation.currentTime;
+          const seat = el.querySelectorAll('.ma-museum')[1];
+          const destination = center(
+            seat.querySelector('.ma-museum__portrait'),
+          );
+          animation.currentTime = 0;
+          await tick();
+          const startError = difference(
+            center(token),
+            center(el.querySelector('.ma-sold-preview')),
+          );
+          animation.currentTime = duration - 0.001;
+          await tick();
+          const endError = difference(center(token), destination);
+          const progress = animation.effect.getComputedTiming().progress;
+          const endpoint = center(token);
+          animation.currentTime = time;
+          return {
+            duration,
+            time,
+            startError,
+            endError,
+            progress,
+            endpoint,
+            light: !!light,
+            visible: !token.hidden,
+            same: token.getAnimations()[0] === animation,
+            buyer: seat.hasAttribute('data-ma-buyer'),
+            destination,
+          };
+        });
+        assert.ok(
+          geometry.same && geometry.visible && geometry.buyer && geometry.light,
+          JSON.stringify(geometry),
+        );
+        assert.ok(
+          geometry.progress >= 0.9999 &&
+            geometry.startError < 2 &&
+            geometry.endError < 2,
+          JSON.stringify(geometry),
+        );
+        assert.equal(geometry.duration, 460);
+        assert.equal(geometry.time, geometry.duration / 2);
+        poses.push({ width, height, ...geometry });
+      }
+      assert.notDeepEqual(poses[0].destination, poses[1].destination);
+      assert.deepEqual(poses[0].destination, poses[2].destination);
+      env.report.collection = { pausedForGeometry: true, poses };
+      await admin.page.emulateMedia({ reducedMotion: 'reduce' });
+      await admin.frame
+        .locator('.ma-salon-seal')
+        .waitFor({ state: 'detached', timeout: 1200 });
+      await admin.page.emulateMedia({ reducedMotion: 'no-preference' });
       await delay(600);
+      assert.equal(await admin.frame.locator('.ma-salon-seal').count(), 0);
+      assert.equal(host().gameView.latest.amount, 37);
       for (const c of clients)
         assert.equal(
           await c.frame.locator('[data-auction-entrance]').count(),

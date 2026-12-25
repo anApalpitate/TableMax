@@ -7,6 +7,7 @@ import {
 } from '../test/runner/scopes.mjs';
 import {
   sceneIdentity,
+  scenePathSpec,
   sceneSize,
   sceneSpec,
   sceneTargets,
@@ -76,6 +77,38 @@ test('reviewed patches bind the measured version, source, build, seat and declar
   assert.throws(() =>
     validateAppearance(spec, stamp, { ...patch, version: 1 }),
   );
+});
+test('path parameters are resolved by name even when reordered, and private endpoints are rejected', () => {
+  const spec = sceneSpec(
+    process.cwd(),
+    'tools/test/games/modern-art/scene.json',
+  );
+  const path = {
+    anchors: ['lot', 'buyer'],
+    bend: '--ma-flight-bend',
+    rise: '--ma-flight-rise',
+    limit: '--ma-flight-cap',
+    duration: '--ma-flight-time',
+  };
+  const fields = spec.fields.slice().reverse();
+  const tested = scenePathSpec(path, spec.anchors, fields);
+  for (const k of ['rise', 'bend', 'duration', 'limit']) {
+    assert.equal(fields[tested[k]].name, path[k]);
+    assert.equal(spec.fields[spec.path[k]].name, path[k]);
+  }
+  for (const change of [
+    { anchors: ['bid', 'buyer'] },
+    { anchors: ['lot', 'lot'] },
+    { anchors: ['unknown', 'buyer'] },
+    { rise: path.duration },
+    { duration: path.limit },
+    { bend: path.rise },
+    { limit: 'missing' },
+  ]) {
+    assert.throws(() =>
+      scenePathSpec({ ...path, ...change }, spec.anchors, spec.fields),
+    );
+  }
 });
 test('only declared public probes cross device boundaries; reject unrelated roles and invalid sizes', () => {
   const paths = new Set(

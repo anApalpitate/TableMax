@@ -64,10 +64,86 @@
     ' · ' +
     meta.name.replace(/\.png$/, '');
   $('file').textContent = meta.source;
+  function drawCurve(values) {
+    if (!meta.curve) return;
+    const [x1, y1, x2, y2] = meta.curve.map((i) => values[i]);
+    const start = [100 * x1, 100 - 100 * y1],
+      end = [100 * x2, 100 - 100 * y2];
+    $('arms').setAttribute('d', 'M0 100 L' + start + ' M100 0 L' + end);
+    $('bezier').setAttribute('d', 'M0 100 C' + start + ' ' + end + ' 100 0');
+    for (const [i, button] of [
+      ...$('curve').querySelectorAll('button'),
+    ].entries()) {
+      const [x, y] = i ? end : start;
+      button.style.left = x + '%';
+      button.style.top = y + '%';
+      button.disabled = baseline;
+    }
+  }
+  if (meta.curve) {
+    $('easing').hidden = false;
+    for (const [i, button] of [
+      ...$('curve').querySelectorAll('button'),
+    ].entries()) {
+      const x = meta.curve[2 * i],
+        y = meta.curve[2 * i + 1];
+      let drag;
+      function move(e) {
+        const rect = $('curve').getBoundingClientRect(),
+          v = current.values.slice();
+        v[x] =
+          clamp(
+            Math.round((100 * (e.clientX - rect.left)) / rect.width),
+            0,
+            100,
+          ) / 100;
+        v[y] =
+          clamp(
+            Math.round((100 * (rect.bottom - e.clientY)) / rect.height),
+            0,
+            100,
+          ) / 100;
+        drawCurve(v);
+        return v;
+      }
+      button.onpointerdown = (e) => {
+        if (e.button || baseline) return;
+        drag = e.pointerId;
+        button.setPointerCapture(drag);
+      };
+      button.onpointermove = (e) => {
+        if (drag === e.pointerId) move(e);
+      };
+      button.onpointerup = (e) => {
+        if (drag !== e.pointerId) return;
+        drag = undefined;
+        edit(move(e));
+      };
+      button.onlostpointercapture = () => {
+        if (drag !== undefined) drawCurve(current.values);
+        drag = undefined;
+      };
+      button.onkeydown = (e) => {
+        const direction = {
+          ArrowRight: 1,
+          ArrowLeft: -1,
+          ArrowUp: 1,
+          ArrowDown: -1,
+        }[e.key];
+        if (!direction || baseline) return;
+        e.preventDefault();
+        const v = current.values.slice(),
+          j = e.key === 'ArrowLeft' || e.key === 'ArrowRight' ? x : y;
+        v[j] = clamp(Math.round(v[j] * 100) + direction, 0, 100) / 100;
+        edit(v);
+      };
+    }
+  }
   function refresh() {
+    drawCurve(baseline ? initial : current.values);
     $('actor').textContent = describe(current);
-    $('undo').disabled = !current.past.length;
-    $('redo').disabled = !current.future.length;
+    $('undo').disabled = baseline || !current.past.length;
+    $('redo').disabled = baseline || !current.future.length;
     $('compare').setAttribute('aria-pressed', String(baseline));
     $('anchors').replaceChildren(
       ...current.anchors.map(
@@ -192,7 +268,7 @@
       if (meta.drag && outlines && active && !baseline) {
         const anchor = s.anchors.find((a) => a.id === meta.anchor);
         if (anchor?.ink && anchor.visible) {
-          const [x, y, w, h] = pos(s, anchor.ink);
+          const [x, y, w, h] = pos(s, s.local?.visual ?? anchor.ink);
           const cx = x + w / 2,
             cy = y + h / 2;
           if (cx > 0 && cy > 0 && cx < s.outer.width && cy < s.outer.height) {
@@ -217,13 +293,18 @@
                 dy = e.clientY - drag.y;
               drag = null;
               const v = entry.values.slice(),
-                ratio = s.outer.width / entry.img.getBoundingClientRect().width;
-              for (const [i, d] of [
-                dx / s.origin.sx,
-                dy / s.origin.sy,
-              ].entries()) {
+                b = entry.img.getBoundingClientRect();
+              const delta = [
+                (dx * s.outer.width) / b.width / s.origin.sx / s.local.sx,
+                (dy * s.outer.height) / b.height / s.origin.sy / s.local.sy,
+              ];
+              for (const [axis, i] of meta.drag.entries()) {
                 const f = meta.fields[i];
-                v[i] = clamp(v[i] + Math.round(d * ratio), f.min, f.max);
+                v[i] = clamp(
+                  v[i] + Math.round(delta[axis] / f.step) * f.step,
+                  f.min,
+                  f.max,
+                );
               }
               edit(v);
             };
@@ -241,11 +322,17 @@
               )
                 return;
               e.preventDefault();
-              const i = ['ArrowLeft', 'ArrowRight'].includes(e.key) ? 0 : 1,
+              const i =
+                  meta.drag[
+                    ['ArrowLeft', 'ArrowRight'].includes(e.key) ? 0 : 1
+                  ],
                 v = entry.values.slice(),
                 f = meta.fields[i];
               v[i] = clamp(
-                v[i] + (['ArrowRight', 'ArrowDown'].includes(e.key) ? 1 : -1),
+                v[i] +
+                  (['ArrowRight', 'ArrowDown'].includes(e.key)
+                    ? f.step
+                    : -f.step),
                 f.min,
                 f.max,
               );
@@ -255,10 +342,7 @@
         }
       }
     }
-    const canPlay = meta.path?.every(
-      (id) => current.sample?.anchors.find((a) => a.id === id)?.visible,
-    );
-    $('play').hidden = !canPlay;
+    displayPath();
     document.body.dataset.version = String(++version);
   }
   async function draw(entry, values = entry.values, options = {}) {
@@ -334,6 +418,11 @@
     slider.setAttribute('aria-label', f.label);
     slider.oninput = () => {
       output.value = slider.value + f.unit;
+      if (meta.curve?.includes(i)) {
+        const v = current.values.slice();
+        v[i] = slider.valueAsNumber;
+        drawCurve(v);
+      }
     };
     slider.onchange = () => {
       const v = current.values.slice();
@@ -370,37 +459,84 @@
     baseline = !baseline;
     draw(current).catch(failed);
   };
-  $('play').onclick = () => {
-    const s = current.sample,
-      photo = current.photo;
-    const [a, b] = meta.path.map((id) =>
-      pos(s, s.anchors.find((v) => v.id === id).ink),
+  let preview;
+  function cancelPath() {
+    if (!preview) return;
+    preview.effect.cancel();
+    preview.marker.remove();
+    preview = null;
+  }
+  function motionFrame(s, p) {
+    const [x, y] = pos(s, { ...p, width: 0, height: 0 });
+    return [(100 * x) / s.outer.width, (100 * y) / s.outer.height];
+  }
+  function displayPath() {
+    cancelPath();
+    const { sample: s, photo } = current;
+    const show = !!s?.motion;
+    $('play').hidden = !show;
+    $('playhead').hidden = !show;
+    if (!show) return;
+    $('scrub').max = s.motion.duration;
+    $('scrub').value = 0;
+    $('elapsed').value = '0 / ' + s.motion.duration + ' ms';
+    if (!outlines) return;
+    const ns = 'http://www.w3.org/2000/svg';
+    const line = document.createElementNS(ns, 'svg');
+    line.setAttribute('class', 'trace');
+    line.setAttribute('viewBox', '0 0 100 100');
+    line.setAttribute('preserveAspectRatio', 'none');
+    line.setAttribute('aria-hidden', 'true');
+    const stroke = document.createElementNS(ns, 'polyline');
+    stroke.setAttribute(
+      'points',
+      s.motion.points.map((p) => motionFrame(s, p).join(',')).join(' '),
     );
-    const sx = photo.clientWidth / s.outer.width,
-      sy = photo.clientHeight / s.outer.height;
-    const at = ([x, y, w, h]) => [(x + w / 2) * sx, (y + h / 2) * sy];
-    const [x, y] = at(a),
-      [tx, ty] = at(b);
+    stroke.setAttribute('vector-effect', 'non-scaling-stroke');
+    line.append(stroke);
+    photo.append(line);
+  }
+  function playPath(ms) {
+    const { sample: s, photo } = current;
+    if (!s?.motion) return;
+    cancelPath();
     const marker = element(photo, 'span', 'proof');
     const v = baseline ? initial : current.values;
-    const r = Math.min(v[5] * sy, 0.14 * Math.hypot(tx - x, ty - y));
-    const effect = marker.animate(
-      Array.from({ length: 17 }, (_, i) => {
-        const t = i / 16,
-          sine = Math.sin(t * Math.PI);
-        return {
-          left: x + (tx - x) * t + sine * v[6] * sx - 9 + 'px',
-          top: y + (ty - y) * t - sine * r - 9 + 'px',
-        };
-      }),
-      {
-        duration: 850,
-        easing: 'cubic-bezier(' + meta.curve.map((i) => v[i]).join(',') + ')',
-      },
-    );
-    effect.finished.finally(() => marker.remove());
-    notice('路径示意 · 使用公开物件，不代表成交结果');
-  };
+    const frames = s.motion.points.map((p) => {
+      const [x, y] = motionFrame(s, p);
+      return { left: x + '%', top: y + '%' };
+    });
+    const duration = s.motion.duration;
+    const easing = meta.curve
+      ? 'cubic-bezier(' + meta.curve.map((i) => v[i]).join(',') + ')'
+      : 'linear';
+    const effect = marker.animate(frames, { duration, easing, fill: 'both' });
+    preview = { marker, effect };
+    if (ms !== undefined) {
+      effect.pause();
+      effect.currentTime = ms;
+      $('elapsed').value = ms + ' / ' + duration + ' ms';
+      return;
+    }
+    const update = () => {
+      if (preview?.effect !== effect) return;
+      const value = Math.round(effect.currentTime ?? 0);
+      $('scrub').value = value;
+      $('elapsed').value = value + ' / ' + duration + ' ms';
+      if (effect.playState === 'running') requestAnimationFrame(update);
+    };
+    update();
+    const finish = () => {
+      if (preview?.effect !== effect) return;
+      update();
+      marker.remove();
+      preview = null;
+    };
+    effect.finished.then(finish, finish);
+    notice('公开物件路径示意 · 拖动时间轴检查落点');
+  }
+  $('play').onclick = () => playPath();
+  $('scrub').oninput = () => playPath($('scrub').valueAsNumber);
   $('scan').onclick = async () => {
     const entry = current,
       id = focus;

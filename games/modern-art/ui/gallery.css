@@ -642,13 +642,14 @@
     animation: ma-gallery-stamp 370ms ease-out both;
   }
 }
+/* Stamp in place so the public flight always leaves the actual centre. */
 @keyframes ma-gallery-stamp {
   0% {
-    transform: translateY(-5px) scale(1.07);
+    transform: scale(1.07);
     opacity: 0.3;
   }
   72% {
-    transform: translateY(1px) scale(0.99);
+    transform: scale(0.99);
     opacity: 1;
   }
   100% {

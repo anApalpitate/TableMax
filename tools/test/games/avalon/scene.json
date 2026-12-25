@@ -14,7 +14,7 @@
     ["--av-rose-y", "窗花纵移", -25, 25, 0, 1, "px"],
     ["--av-rose-size", "窗花比例", 0.7, 1.1, 1, 0.02]
   ],
-  "drag": true,
+  "drag": ["--av-rose-x", "--av-rose-y"],
   "visual": ".av-rose-glass",
   "style": "games/avalon/web/scene-world.css",
   "checks": {

@@ -26,7 +26,7 @@ const spec = {
   title: '画廊 · 构图',
   anchor: display.core,
   motion: display.motion,
-  position: [0, 1],
+  position: display.drag,
   grip: [0.5, 0.34],
   fields: display.fields,
   curve: display.curve,

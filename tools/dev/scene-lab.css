@@ -367,3 +367,91 @@ footer {
 .photo .environment {
   box-shadow: inset 0 0 0 3px #f5f4e5a0;
 }
+
+.photo .proof {
+  transform: translate(-50%, -50%);
+  z-index: 3;
+}
+.photo .trace {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: #fff7ba;
+  stroke-width: 3px;
+  stroke-dasharray: 5 4;
+  filter: drop-shadow(0 1px 2px #20150c);
+}
+#playhead:not([hidden]) {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-block: 10px;
+  align-items: center;
+  color: var(--ink);
+  font-weight: bold;
+}
+#scrub {
+  min-width: 72px;
+  flex: 1;
+  height: 44px;
+}
+#elapsed {
+  font-variant-numeric: tabular-nums;
+  min-width: 110px;
+  text-align: right;
+}
+[hidden] {
+  display: none !important;
+}
+
+#curve {
+  position: relative;
+  height: 130px;
+  margin: 24px 25px 28px;
+  border-left: 2px solid #497264;
+  border-bottom: 2px solid #497264;
+  background:
+    linear-gradient(#d1bf9d77 1px, transparent 1px) 0 0 / 100% 25%,
+    linear-gradient(90deg, #d1bf9d77 1px, transparent 1px) 0 0 /25% 100%,
+    #faf2d9;
+}
+#easing p {
+  color: #6e5126;
+  text-align: center;
+}
+#curve svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+}
+#curve .handle {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  touch-action: none;
+  color: #1b433c;
+  border: 0;
+  background: radial-gradient(
+    circle,
+    #ffdea1 43%,
+    #755315 44% 48%,
+    transparent 50%
+  );
+  cursor: move;
+}
+#curve .handle:last-child {
+  color: #fff;
+  background: radial-gradient(
+    circle,
+    #126050 43%,
+    #fff 44% 49%,
+    transparent 50%
+  );
+}
+#curve .handle:focus-visible {
+  z-index: 1;
+}

@@ -24,7 +24,7 @@
     ["--garden-branch-y", "花枝纵移", -8, 8, 0, 1, "px"],
     ["--garden-branch-size", "花枝比例", 0.6, 1.15, 1, 0.05]
   ],
-  "drag": true,
+  "drag": ["--garden-branch-x", "--garden-branch-y"],
   "visual": ".game-seat:first-child .garden-sprig",
   "style": "games/pokemon-encounters/web/garden.css",
   "checks": {

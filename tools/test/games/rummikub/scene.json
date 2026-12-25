@@ -13,7 +13,7 @@
     ["--rk-inlay-y", "镶嵌纵移", -16, 16, 0, 1, "px"],
     ["--rk-inlay-size", "镶嵌比例", 0.6, 1.1, 1, 0.02]
   ],
-  "drag": true,
+  "drag": ["--rk-inlay-x", "--rk-inlay-y"],
   "visual": ".rk-inlay",
   "style": "games/rummikub/ui/ivory.css",
   "checks": {

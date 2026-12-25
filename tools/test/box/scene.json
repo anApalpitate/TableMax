@@ -13,7 +13,7 @@
     ["--box-inlay-y", "桌花纵移", -25, 25, 0, 1, "px"],
     ["--box-inlay-size", "桌花比例", 0.7, 1.15, 1, 0.01]
   ],
-  "drag": true,
+  "drag": ["--box-inlay-x", "--box-inlay-y"],
   "visual": ".box-world-engraving",
   "style": "apps/web/src/screens/scene-world.css"
 }

@@ -15,7 +15,7 @@
     ["--ra-wings-y", "翼饰纵移", -10, 10, 0, 1, "px"],
     ["--ra-wings-span", "翼饰比例", 0.7, 1.1, 1, 0.02]
   ],
-  "drag": true,
+  "drag": ["--ra-wings-x", "--ra-wings-y"],
   "visual": ".ra-lintel",
   "style": "games/ra/web/nile.css",
   "checks": {

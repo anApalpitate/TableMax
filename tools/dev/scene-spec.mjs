@@ -12,7 +12,7 @@ export function sceneSpec(root, source) {
       assert(
         /^--[a-z][a-z0-9-]+$/.test(name) &&
           label &&
-          ['', 'px', 'deg'].includes(unit),
+          ['', 'px', 'deg', 'ms'].includes(unit),
       );
       assert(
         [min, max, start, step].every(Number.isFinite) &&
@@ -56,7 +56,53 @@ export function sceneSpec(root, source) {
       });
     }
   }
-  return { ...spec, fields, anchors, curve };
+  let drag;
+  if (spec.drag) {
+    assert(
+      Array.isArray(spec.drag) &&
+        spec.drag.length === 2 &&
+        spec.drag[0] !== spec.drag[1] &&
+        spec.visual,
+    );
+    drag = spec.drag.map((name) => fieldIndex(fields, name, 'px'));
+  }
+  const path = spec.path && scenePathSpec(spec.path, anchors, fields);
+  return { ...spec, fields, anchors, curve, drag, path };
+}
+
+function fieldIndex(fields, name, unit) {
+  const i = fields.findIndex((f) => f.name && f.name === name);
+  assert(
+    i >= 0 && fields[i].unit === unit,
+    'Unknown parameter or unexpected unit',
+  );
+  return i;
+}
+// Parameter order is an editor concern. Resolve the names owned by the
+// current scene, never the position of a field in another game's file.
+export function scenePathSpec(path, anchors, fields) {
+  assert(
+    Array.isArray(path.anchors) &&
+      path.anchors.length === 2 &&
+      path.anchors[0] !== path.anchors[1],
+  );
+  for (const id of path.anchors)
+    assert(
+      anchors.some((a) => a.id === id && ['public', 'host'].includes(a.role)),
+      'Public motion anchor required',
+    );
+  const field = (name, unit) => fieldIndex(fields, name, unit);
+  const rise = field(path.rise, 'px'),
+    bend = field(path.bend, 'px'),
+    duration = field(path.duration, 'ms'),
+    limit = field(path.limit, '');
+  assert(
+    rise !== bend &&
+      fields[duration].min > 0 &&
+      fields[rise].min >= 0 &&
+      fields[limit].min >= 0,
+  );
+  return { anchors: path.anchors, rise, bend, duration, limit };
 }
 
 export function sceneTargets(spec, device) {

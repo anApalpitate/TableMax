@@ -24,7 +24,7 @@
     ["--mn-chart-ink", "刻印深浅", 0.04, 0.4, 0.2, 0.01],
     ["--mn-chart-angle", "罗盘角度", -45, 45, 14, 1, "deg"]
   ],
-  "drag": true,
+  "drag": ["--mn-chart-x", "--mn-chart-y"],
   "visual": ".mn-windrose",
   "style": "games/manila/ui/harbor-world.css",
   "checks": {
