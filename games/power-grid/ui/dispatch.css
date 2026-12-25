@@ -569,7 +569,7 @@
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
-.pg-route-open svg {
+.pg-route-open .pg-route-icon {
   fill: none;
   stroke: currentColor;
   stroke-width: 2;

@@ -19,6 +19,32 @@ type Box = { x: number; y: number; width: number; height: number };
 type Label = Box & { anchorX: number; anchorY: number };
 type Point = { x: number; y: number };
 
+// Fit the supplied receipt at the same aspect and orientation as the main
+// board. Preserve both terminals and all intermediate edges when inspecting
+// one segment. The route must have been checked against the public rates.
+export function quoteFrame(route: readonly string[]) {
+  const points = route.map((id) => POSITIONS[id]);
+  if (points.length < 2 || points.some((p) => !p))
+    return { x: 0, y: 0, width: 1200, height: 900 };
+  const xs = points.map((p) => p!.x),
+    ys = points.map((p) => p!.y);
+  const left = Math.min(...xs),
+    right = Math.max(...xs),
+    top = Math.min(...ys),
+    bottom = Math.max(...ys);
+  const width = Math.min(
+    1200,
+    Math.max(360, right - left + 156, ((bottom - top + 156) * 4) / 3),
+  );
+  const height = (width * 3) / 4;
+  return {
+    x: Math.max(0, Math.min(1200 - width, (left + right - width) / 2)),
+    y: Math.max(0, Math.min(900 - height, (top + bottom - height) / 2)),
+    width,
+    height,
+  };
+}
+
 export function onPreview(path: readonly string[], from: string, to: string) {
   const index = path.indexOf(from);
   return index >= 0 && (path[index - 1] === to || path[index + 1] === to);
@@ -88,6 +114,7 @@ type LayoutOptions = {
   houseBounds: readonly Box[];
   visible: Box;
   routeFontSize: number;
+  cityFontSize?: number;
   obstacles?: readonly Box[];
   regionMode?: boolean;
 };
@@ -105,12 +132,13 @@ export function mapLabels({
   houseBounds,
   visible,
   routeFontSize,
+  cityFontSize = 16,
   obstacles = [],
   regionMode = false,
 }: LayoutOptions) {
   const cities = new Map<string, Label>(),
     routes = new Map<number, Label>();
-  const font = 16 / displayScale,
+  const font = cityFontSize / displayScale,
     gap = 2.5 / displayScale;
   const nodes = MAP_CITIES.filter((c) => regions.includes(c.region));
   const reserved: Box[] = [

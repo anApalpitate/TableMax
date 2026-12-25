@@ -7,6 +7,7 @@ import {
 import {
   layoutHouses,
   mapLabels,
+  quoteFrame,
   onPreview,
   POSITIONS,
   MAP_CITIES,
@@ -25,6 +26,28 @@ const regions = GERMANY_REGIONS.map((r) => r.id);
 const targets = ['koln', 'frankfurt-main'];
 const preview = ['dusseldorf', 'koln'];
 describe('Classic Germany printed board', () => {
+  it('keeps every receipt endpoint inside the chart and zooms short connections', () => {
+    expect(quoteFrame([])).toEqual({ x: 0, y: 0, width: 1200, height: 900 });
+    expect(quoteFrame(preview).width).toBeLessThan(480);
+    for (const path of [
+      ...GERMANY_EDGES.map((e) => [e.from, e.to]),
+      GERMANY_CITIES.map((c) => c.id),
+    ]) {
+      const frame = quoteFrame(path);
+      expect(frame.width / frame.height).toBeCloseTo(4 / 3);
+      for (const id of path) {
+        const p = POSITIONS[id]!;
+        expect(
+          Math.min(
+            p.x - frame.x,
+            frame.x + frame.width - p.x,
+            p.y - frame.y,
+            frame.y + frame.height - p.y,
+          ),
+        ).toBeGreaterThanOrEqual(40);
+      }
+    }
+  });
   it('rotates every original center without changing paid or zero-cost links', () => {
     expect(MAP_CITIES).toHaveLength(42);
     for (const city of GERMANY_CITIES)

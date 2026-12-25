@@ -5,22 +5,22 @@
   padding-top: max(
     8px,
     var(--pg-safe-top),
-    calc((var(--pg-viewport-height) - 1080px) / 2)
+    calc((var(--pg-viewport-height) - var(--pg-work-height, 1080px)) / 2)
   );
   padding-bottom: max(
     8px,
     var(--pg-safe-bottom),
-    calc((var(--pg-viewport-height) - 1080px) / 2)
+    calc((var(--pg-viewport-height) - var(--pg-work-height, 1080px)) / 2)
   );
   padding-left: max(
     8px,
     var(--pg-safe-left),
-    calc((var(--pg-net-width) - 1920px) / 2)
+    calc((var(--pg-net-width) - var(--pg-work-width, 1920px)) / 2)
   );
   padding-right: max(
     8px,
     var(--pg-safe-right),
-    calc((var(--pg-net-width) - 1920px) / 2)
+    calc((var(--pg-net-width) - var(--pg-work-width, 1920px)) / 2)
   );
 }
 .pg-screen.pg-screen--player[data-pg-viewport] {
@@ -42,22 +42,22 @@
     padding-top: max(
       12px,
       var(--pg-safe-top),
-      calc((var(--pg-viewport-height) - 900px) / 2)
+      calc((var(--pg-viewport-height) - var(--pg-work-height, 900px)) / 2)
     );
     padding-bottom: max(
       12px,
       var(--pg-safe-bottom),
-      calc((var(--pg-viewport-height) - 900px) / 2)
+      calc((var(--pg-viewport-height) - var(--pg-work-height, 900px)) / 2)
     );
     padding-left: max(
       20px,
       var(--pg-safe-left),
-      calc((var(--pg-net-width) - 1440px) / 2)
+      calc((var(--pg-net-width) - var(--pg-work-width, 1440px)) / 2)
     );
     padding-right: max(
       20px,
       var(--pg-safe-right),
-      calc((var(--pg-net-width) - 1440px) / 2)
+      calc((var(--pg-net-width) - var(--pg-work-width, 1440px)) / 2)
     );
   }
 }
@@ -144,5 +144,67 @@
   [data-player-display='wide'] .pg-screen .pg-page-nav {
     padding-top: 3px;
     gap: 5px;
+  }
+}
+
+/* The viewport owns the surrounding texture. Only the map and adjacent
+   controls grow, keeping city interaction in unscaled local CSS pixels. */
+@media (min-width: 1400px) and (min-height: 910px) {
+  [data-player-display='wide']
+    .pg-screen[data-pg-world]
+    .pg-phone-page:not([hidden]):has(> .pg-action-dock:not(:empty)) {
+    grid-template-columns: minmax(0, 1fr) clamp(
+        330px,
+        calc(320 * var(--pg-board-unit)),
+        510px
+      );
+  }
+  [data-player-display='wide']
+    .pg-screen[data-pg-world]
+    .pg-phone-page
+    .pg-phone-map:not(.pg-phone-map--browse)
+    .pg-map-frame {
+    height: clamp(
+      320px,
+      calc(min(var(--pg-work-height), var(--pg-viewport-height)) - 302px),
+      1500px
+    );
+  }
+  [data-player-display='wide']
+    .pg-screen[data-pg-world]
+    .pg-phone-map--browse
+    .pg-map-frame {
+    height: clamp(
+      320px,
+      calc(min(var(--pg-work-height), var(--pg-viewport-height)) - 246px),
+      1560px
+    );
+  }
+  [data-player-display='wide'] .pg-screen[data-pg-world] .pg-page-nav {
+    max-width: calc(800 * var(--pg-board-unit));
+  }
+  .pg-screen[data-pg-world]
+    :is(.pg-build-controls, .pg-route-open, .pg-map-zoom, .pg-page-nav)
+    :is(button, select),
+  .pg-screen[data-pg-world] .pg-build-controls :is(strong, dd, dt) {
+    font-size: clamp(18px, calc(16 * var(--pg-board-unit)), 25px);
+  }
+  .pg-screen[data-pg-world] .pg-page-nav button,
+  .pg-screen[data-pg-world] .pg-build-controls :is(button, select) {
+    min-height: clamp(46px, calc(40 * var(--pg-board-unit)), 64px);
+  }
+  .pg-screen[data-pg-world] .pg-action-dock .pg-build-controls {
+    gap: calc(12 * var(--pg-board-unit));
+  }
+  .pg-screen[data-pg-world]
+    .pg-action-dock
+    .pg-build-controls
+    .pg-build-preview {
+    padding: calc(10 * var(--pg-board-unit));
+    border-radius: 15px;
+    gap: calc(12 * var(--pg-board-unit));
+  }
+  .pg-screen[data-pg-world] .pg-build-controls .pg-build-total strong {
+    font-size: clamp(20px, calc(19 * var(--pg-board-unit)), 30px);
   }
 }

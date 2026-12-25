@@ -241,6 +241,39 @@ export function focusVisible(
     y <= rect.bottom - 22
   );
 }
+// DOM observations (including display zoom) are in viewport pixels.
+// The map, camera, house layout and obstruction insets use local CSS units.
+export function surfacePoint(
+  surface: Pick<MapSurface, 'width' | 'height'>,
+  rect: { left: number; top: number; width: number; height: number },
+  point: MapPoint,
+) {
+  const x = ((point.x - rect.left) * surface.width) / rect.width;
+  const y = ((point.y - rect.top) * surface.height) / rect.height;
+  if (
+    !Number.isFinite(x + y) ||
+    Math.min(surface.width, surface.height, rect.width, rect.height) <= 0
+  )
+    return;
+  return { x, y };
+}
+
+export function pinchCamera(
+  camera: MapCamera,
+  surface: MapSurface,
+  anchor: MapPoint,
+  midpoint: MapPoint,
+  ratio: number,
+) {
+  if (!Number.isFinite(ratio) || ratio <= 0) return camera;
+  return panCamera(
+    zoomCamera(camera, surface, camera.zoom * ratio, anchor),
+    surface,
+    midpoint.x - anchor.x,
+    midpoint.y - anchor.y,
+  );
+}
+
 export function wheelZoomTarget(
   zoom: number,
   delta: number,

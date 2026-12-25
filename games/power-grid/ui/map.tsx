@@ -25,6 +25,8 @@ import {
   focusCamera,
   constructionCamera,
   panCamera,
+  surfacePoint,
+  pinchCamera,
   zoomCamera,
   safeMapRect,
   focusVisible,
@@ -40,6 +42,7 @@ import {
   onPreview,
   visibleRect,
 } from './map-layout';
+import { GridOverview } from './GridOverview';
 import './map-polish.css';
 import { classicMapTerrain } from '../../../assets/games/power-grid/catalog';
 
@@ -258,6 +261,7 @@ export function GermanyMap({
     startX: number;
     startY: number;
     distance: number;
+    midpoint: { x: number; y: number };
     moved: boolean;
     houseCity: string | null;
   } | null>(null);
@@ -268,10 +272,15 @@ export function GermanyMap({
     insets: NO_INSETS,
   });
   const [moving, setMoving] = useState(false);
-  const [cityDetailOpen, setCityDetailOpen] = useState(false);
+  const [inspect, setInspect] = useState<'city' | 'overview' | null>(null);
   const camera = viewport ?? localCamera;
   const setCamera = onViewportChange ?? setLocalCamera;
   const wheelFrame = useRef<number | null>(null);
+  const cancelWheel = () => {
+    if (wheelFrame.current === null) return;
+    cancelAnimationFrame(wheelFrame.current);
+    wheelFrame.current = null;
+  };
   const liveCamera = useRef({ camera, surface, setCamera });
   useEffect(() => {
     liveCamera.current = { camera, surface, setCamera };
@@ -312,7 +321,12 @@ export function GermanyMap({
         rect = element.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
       setMoving(false);
-      anchor = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+      const position = surfacePoint(live.surface, rect, {
+        x: event.clientX,
+        y: event.clientY,
+      });
+      if (!position) return;
+      anchor = position;
       if (wheelFrame.current === null) targetZoom = live.camera.zoom;
       targetZoom = wheelZoomTarget(
         targetZoom ?? live.camera.zoom,
@@ -325,10 +339,20 @@ export function GermanyMap({
         wheelFrame.current = requestAnimationFrame(tick);
       }
     };
+    const activePointers = pointers.current;
+    const cancel = () => {
+      cancelWheel();
+      activePointers.clear();
+      drag.current = null;
+    };
     element.addEventListener('wheel', wheel, { passive: false });
+    document.addEventListener('visibilitychange', cancel);
+    window.addEventListener('pagehide', cancel);
     return () => {
       element.removeEventListener('wheel', wheel);
-      if (wheelFrame.current !== null) cancelAnimationFrame(wheelFrame.current);
+      document.removeEventListener('visibilitychange', cancel);
+      window.removeEventListener('pagehide', cancel);
+      cancel();
     };
   }, []);
   const scale = camera.zoom;
@@ -341,6 +365,10 @@ export function GermanyMap({
     const board = avoidDrawers ? element.closest('[data-map-table]') : null;
     const measure = () => {
       const rect = element.getBoundingClientRect();
+      const width = element.clientWidth,
+        height = element.clientHeight;
+      const sx = rect.width ? width / rect.width : 1,
+        sy = rect.height ? height / rect.height : 1;
       const insets = {
         ...NO_INSETS,
         ...(avoidDrawers ? { left: 52, right: 52 } : {}),
@@ -350,29 +378,30 @@ export function GermanyMap({
         .forEach((drawer) => {
           if (drawer.hidden || drawer.dataset.drawerOpen === 'false') return;
           const parent = board!.getBoundingClientRect();
-          const bounds = {
-            left: parent.left + board!.clientLeft + drawer.offsetLeft,
-            top: parent.top + board!.clientTop + drawer.offsetTop,
-            right:
-              parent.left +
-              board!.clientLeft +
-              drawer.offsetLeft +
-              (Number(drawer.dataset.mapObstacleWidth) || drawer.offsetWidth),
-          };
+          const left =
+            (parent.left - rect.left) * sx +
+            board!.clientLeft +
+            drawer.offsetLeft;
+          const top =
+            (parent.top - rect.top) * sy + board!.clientTop + drawer.offsetTop;
           const edge = drawer.dataset.mapObstacle as keyof typeof insets;
           if (edge === 'left')
-            insets.left = Math.max(0, bounds.right - rect.left + 12);
-          if (edge === 'right')
-            insets.right = Math.max(0, rect.right - bounds.left + 12);
-          if (edge === 'bottom')
-            insets.bottom = Math.max(0, rect.bottom - bounds.top + 12);
+            insets.left = Math.max(
+              0,
+              left +
+                (Number(drawer.dataset.mapObstacleWidth) ||
+                  drawer.offsetWidth) +
+                12,
+            );
+          if (edge === 'right') insets.right = Math.max(0, width - left + 12);
+          if (edge === 'bottom') insets.bottom = Math.max(0, height - top + 12);
         });
       setSurface((previous) =>
-        previous.width === rect.width &&
-        previous.height === rect.height &&
+        previous.width === width &&
+        previous.height === height &&
         JSON.stringify(previous.insets) === JSON.stringify(insets)
           ? previous
-          : { width: rect.width, height: rect.height, insets },
+          : { width, height, insets },
       );
     };
     const observer = new ResizeObserver(measure);
@@ -511,9 +540,13 @@ export function GermanyMap({
       setCamera(focusCamera(camera, surface, [POSITIONS[id]!]));
     select(id);
   };
-  const labelSize = 16 / displayScale;
+  const typeSize = Math.max(
+    16,
+    Math.min(25, Math.min(surface.width / 118, surface.height / 68)),
+  );
+  const labelSize = typeSize / displayScale;
   const routeLabelSize =
-    (16 + 2.5 * Math.log2(Math.max(1, camera.zoom))) / displayScale;
+    (typeSize + 2.5 * Math.log2(Math.max(1, camera.zoom))) / displayScale;
   const safe = safeMapRect(surface);
   const labelBounds = visibleRect(surface, camera.center, displayScale, safe);
   const houses = layoutHouses(networks, regions, displayScale);
@@ -529,13 +562,14 @@ export function GermanyMap({
     houseBounds: houses.bounds,
     visible: labelBounds,
     routeFontSize: routeLabelSize,
+    cityFontSize: typeSize,
     regionMode: phase === 'regions',
     obstacles: avoidDrawers
       ? [
           {
             x: labelBounds.x,
             y: labelBounds.y,
-            width: 128 / displayScale,
+            width: 193 / displayScale,
             height: 65 / displayScale,
           },
           ...(surface.insets.bottom
@@ -566,18 +600,13 @@ export function GermanyMap({
   const occupantsFor = (cityId: string) =>
     networks.filter((network) => network.cities.includes(cityId));
   const zoom = (value: number) => {
-    if (wheelFrame.current !== null) {
-      cancelAnimationFrame(wheelFrame.current);
-      wheelFrame.current = null;
-    }
+    cancelWheel();
     setMoving(false);
     setCamera(zoomCamera(camera, surface, value));
   };
   const pointerDown = (event: PointerEvent<SVGSVGElement>) => {
-    if (wheelFrame.current !== null) {
-      cancelAnimationFrame(wheelFrame.current);
-      wheelFrame.current = null;
-    }
+    cancelWheel();
+    if (pointers.current.size >= 2 || event.button !== 0) return;
     pointers.current.set(event.pointerId, {
       x: event.clientX,
       y: event.clientY,
@@ -588,6 +617,13 @@ export function GermanyMap({
       camera,
       startX: event.clientX,
       startY: event.clientY,
+      midpoint:
+        points.length === 2
+          ? {
+              x: (points[0]!.x + points[1]!.x) / 2,
+              y: (points[0]!.y + points[1]!.y) / 2,
+            }
+          : { x: event.clientX, y: event.clientY },
       distance:
         points.length === 2
           ? Math.hypot(points[0]!.x - points[1]!.x, points[0]!.y - points[1]!.y)
@@ -613,30 +649,41 @@ export function GermanyMap({
     });
     const points = [...pointers.current.values()],
       state = drag.current;
-    if (points.length === 2 && state.distance > 0) {
-      const rect = frame.current!.getBoundingClientRect();
+    const rect = frame.current!.getBoundingClientRect();
+    const start = surfacePoint(surface, rect, state.midpoint);
+    if (!start) return;
+    if (points.length === 2) {
+      const midpoint = surfacePoint(surface, rect, {
+        x: (points[0]!.x + points[1]!.x) / 2,
+        y: (points[0]!.y + points[1]!.y) / 2,
+      });
+      if (!midpoint || !state.distance) return;
+      const distance = Math.hypot(
+        points[0]!.x - points[1]!.x,
+        points[0]!.y - points[1]!.y,
+      );
       setCamera(
-        zoomCamera(
+        pinchCamera(
           state.camera,
           surface,
-          (state.camera.zoom *
-            Math.hypot(
-              points[0]!.x - points[1]!.x,
-              points[0]!.y - points[1]!.y,
-            )) /
-            state.distance,
-          {
-            x: (points[0]!.x + points[1]!.x) / 2 - rect.left,
-            y: (points[0]!.y + points[1]!.y) / 2 - rect.top,
-          },
+          start,
+          midpoint,
+          distance / state.distance,
         ),
       );
       state.moved = true;
     } else {
-      const dx = event.clientX - state.startX,
-        dy = event.clientY - state.startY;
-      if (Math.hypot(dx, dy) > 5) state.moved = true;
-      if (state.moved) setCamera(panCamera(state.camera, surface, dx, dy));
+      const at = surfacePoint(surface, rect, points[0]!);
+      if (!at) return;
+      if (
+        Math.hypot(event.clientX - state.startX, event.clientY - state.startY) >
+        5
+      )
+        state.moved = true;
+      if (state.moved)
+        setCamera(
+          panCamera(state.camera, surface, at.x - start.x, at.y - start.y),
+        );
     }
   };
   const pointerUp = (event: PointerEvent<SVGSVGElement>) => {
@@ -657,12 +704,13 @@ export function GermanyMap({
         startX: point.x,
         startY: point.y,
         distance: 0,
+        midpoint: point,
         moved: true,
         houseCity: null,
       };
       return;
     }
-    if (!moved && !frozen && event.type !== 'pointercancel') {
+    if (!moved && !frozen && event.type === 'pointerup') {
       const houseCity = drag.current?.houseCity;
       if (houseCity && regions.includes(POSITIONS[houseCity]!.region)) {
         pickCity(houseCity, true);
@@ -774,6 +822,17 @@ export function GermanyMap({
       })}
     </dl>
   );
+  const overviewButton = (
+    <button
+      type="button"
+      className="pg-overview-trigger"
+      aria-label="查看电网全图"
+      aria-haspopup="dialog"
+      onClick={() => setInspect('overview')}
+    >
+      全图
+    </button>
+  );
   const switchView = (
     <div className="pg-map-view-switch" role="group" aria-label="地图视图">
       <button
@@ -790,6 +849,7 @@ export function GermanyMap({
       >
         清晰
       </button>
+      {!zoomInFooter && overviewButton}
     </div>
   );
   const detailsButton = selectedCity && (
@@ -798,7 +858,8 @@ export function GermanyMap({
       className="pg-map-detail-trigger"
       title="城位与相邻线路费用"
       aria-label={selectedCity.name + '城市详情'}
-      onClick={() => setCityDetailOpen(true)}
+      aria-haspopup="dialog"
+      onClick={() => setInspect('city')}
     >
       城位
     </button>
@@ -806,7 +867,9 @@ export function GermanyMap({
   const zoomControls = (
     <div className="pg-map-zoom" aria-label="地图缩放">
       {zoomInFooter && switchView}
-      {planning && detailsButton}
+      {planning && detailsButton
+        ? detailsButton
+        : zoomInFooter && overviewButton}
       <button
         type="button"
         aria-label="放大地图"
@@ -826,10 +889,7 @@ export function GermanyMap({
       <button
         type="button"
         onClick={() => {
-          if (wheelFrame.current !== null) {
-            cancelAnimationFrame(wheelFrame.current);
-            wheelFrame.current = null;
-          }
+          cancelWheel();
           setMoving(false);
           setCamera(
             clampCamera({ ...initialCamera(), follow: false }, surface),
@@ -878,6 +938,7 @@ export function GermanyMap({
           onPointerMove={pointerMove}
           onPointerUp={pointerUp}
           onPointerCancel={pointerUp}
+          onLostPointerCapture={pointerUp}
           style={{
             width: MAP_FRAME.width * displayScale,
             height: MAP_FRAME.height * displayScale,
@@ -1456,21 +1517,42 @@ export function GermanyMap({
             ))}
         </div>
       )}
-      {cityDetailOpen && selectedCity && (
+      {(inspect === 'overview' || (inspect === 'city' && selectedCity)) && (
         <OverlayPanel
-          title={selectedCity.name + '城市详情'}
-          close={() => setCityDetailOpen(false)}
+          className="pg-map-overview-panel"
+          title={
+            inspect === 'city' && selectedCity
+              ? selectedCity.name + '城市详情'
+              : '电网全图'
+          }
+          close={() => setInspect(null)}
         >
-          <div className="pg-screen pg-panel">
-            <section
-              className="pg-map-panel pg-map-polished pg-map-details"
-              data-map-selection-preserve
-            >
-              {cityInfo}
-              <h3>相邻线路费用</h3>
-              {linkPrices}
-            </section>
-          </div>
+          <GridOverview
+            regions={regions}
+            networks={networks}
+            selected={selected}
+            windowRect={labelBounds}
+            move={(point) => {
+              cancelWheel();
+              setMoving(false);
+              setCamera(
+                focusCamera({ ...camera, follow: false }, surface, [point]),
+              );
+              setInspect(null);
+            }}
+          />
+          {inspect === 'city' && (
+            <div className="pg-screen pg-panel">
+              <section
+                className="pg-map-panel pg-map-polished pg-map-details"
+                data-map-selection-preserve
+              >
+                {cityInfo}
+                <h3>相邻线路费用</h3>
+                {linkPrices}
+              </section>
+            </div>
+          )}
         </OverlayPanel>
       )}
     </section>

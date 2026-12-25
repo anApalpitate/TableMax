@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   cameraScale,
+  surfacePoint,
+  pinchCamera,
   MIN_MAP_ZOOM,
   CLASSIC_MAP_FRAME,
   clampCamera,
@@ -15,6 +17,39 @@ import {
 } from './map-camera';
 describe('cropped map camera', () => {
   const surface = { width: 1280, height: 620, insets: NO_INSETS };
+  it('keeps the world point under a moving pinch midpoint after display zoom and page offsets', () => {
+    const start = initialCamera();
+    for (const display of [1, 1.25, 1.5, 2]) {
+      const frame = {
+        left: 32,
+        top: -118,
+        width: surface.width * display,
+        height: surface.height * display,
+      };
+      const a = surfacePoint(surface, frame, {
+        x: 32 + display * 730,
+        y: -118 + display * 285,
+      })!;
+      const b = surfacePoint(surface, frame, {
+        x: 32 + display * 800,
+        y: -118 + display * 366,
+      })!;
+      expect(a).toEqual({ x: 730, y: 285 });
+      const end = pinchCamera(start, surface, a, b, 1.53);
+      expect(end.follow).toBe(false);
+      const point = (c: typeof start, p: typeof a) => ({
+        x:
+          c.center.x + (p.x - surface.width / 2) / cameraScale(surface, c.zoom),
+        y:
+          c.center.y +
+          (p.y - surface.height / 2) / cameraScale(surface, c.zoom),
+      });
+      expect(point(end, b).x).toBeCloseTo(point(start, a).x, 6);
+      expect(point(end, b).y).toBeCloseTo(point(start, a).y, 6);
+      expect(pinchCamera(start, surface, a, b, 0)).toBe(start);
+      expect(surfacePoint(surface, { ...frame, width: 0 }, b)).toBeUndefined();
+    }
+  });
   it('allows four-direction movement at minimum zoom and bounds large drags', () => {
     const camera = initialCamera();
     for (const [dx, dy] of [

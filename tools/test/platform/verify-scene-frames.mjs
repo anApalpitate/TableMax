@@ -102,6 +102,10 @@ function geometry(root) {
         text: parseFloat(getComputedStyle(el).fontSize),
       };
     }),
+    map: [...root.querySelectorAll('.pg-map-frame')]
+      .find((el) => el.clientWidth > 0)
+      ?.getBoundingClientRect()
+      .toJSON(),
     stage: root
       .querySelector(
         '.uno-table,.av-council,.rk-table,.pg-board,.ra-table,.pokemon-screen',
@@ -162,6 +166,18 @@ await verifyTable('catalog', async (env) => {
                     r.width / r.height > 0.52,
                 ),
                 JSON.stringify({ name: row.name, rack: m.rack }),
+              );
+            }
+            if (scene === 'power-grid' && row.width === 3840) {
+              assert(
+                m.content.width >= 0.84 * m.client[0] &&
+                  m.content.height >= 0.84 * m.client[1],
+                JSON.stringify({ row: row.name, content: m.content }),
+              );
+              assert(
+                m.map?.width > 0.73 * m.client[0] &&
+                  m.map?.height > 0.63 * m.client[1],
+                JSON.stringify({ row: row.name, map: m.map }),
               );
             }
             if (row.device === 'desktop' && row.width === 3840) {

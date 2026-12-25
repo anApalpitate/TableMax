@@ -185,6 +185,82 @@ await verifyTable('power-grid', async (env) => {
           .map((o) => o.cityId),
       );
       assert.equal(available.length, 2);
+      const boardOf = (c) => c.frame.locator('.pg-map-panel:visible').first();
+      const showWhole = async (c, label, city = null) => {
+        const view = boardOf(c);
+        const opener = view.locator(
+          city ? '.pg-map-detail-trigger' : '.pg-overview-trigger',
+        );
+        await opener.waitFor();
+        const button = await opener.boundingBox();
+        assert(
+          button.width >= 44 && button.height >= 44,
+          JSON.stringify(button),
+        );
+        if (c === phone) await opener.tap();
+        else await opener.click();
+        const chart = c.frame.locator('.pg-map-overview-panel');
+        await chart.waitFor();
+        assert.equal(await chart.locator('[data-grid-link]').count(), 83);
+        assert.equal(await chart.locator('[data-grid-node]').count(), 42);
+        assert.equal(await chart.locator('[data-grid-piece]').count(), 31);
+        assert.equal(await chart.locator('[data-grid-leg]').count(), 0);
+        if (city)
+          assert.equal(
+            await chart
+              .locator('[data-grid-destination]')
+              .getAttribute('data-grid-destination'),
+            city,
+          );
+        const width = await chart
+          .locator('.pg-chart-window')
+          .getAttribute('width');
+        assert(+width > 0);
+        const fits = await chart.evaluate(
+          (n) => n.scrollWidth <= n.clientWidth + 1,
+        );
+        assert(fits);
+        await shot(c, label);
+        return chart;
+      };
+      await showWhole(admin, 'overview');
+      await admin.page.keyboard.press('Escape');
+      await admin.frame
+        .locator('.pg-map-overview-panel')
+        .waitFor({ state: 'detached' });
+      assert(
+        await admin.frame
+          .locator('.pg-overview-trigger')
+          .evaluate((el) => el === document.activeElement),
+      );
+      await showWhole(phone, 'overview');
+      const phoneBoard = boardOf(phone);
+      const chartButton = phone.frame.locator('.pg-chart-pan');
+      const area = await chartButton.boundingBox();
+      const firstCenter = await phoneBoard.getAttribute('data-map-center');
+      await chartButton.tap({
+        position: { x: area.width * 0.67, y: area.height * 0.6 },
+      });
+      await phone.frame
+        .locator('.pg-map-overview-panel')
+        .waitFor({ state: 'detached' });
+      assert.notEqual(
+        await phoneBoard.getAttribute('data-map-center'),
+        firstCenter,
+      );
+      assert.equal(await phoneBoard.getAttribute('data-map-follow'), 'false');
+      await phoneBoard.getByRole('button', { name: '恢复跟随' }).tap();
+      await targetPoint(phone, 'koln');
+      assert.equal(await cities.inputValue(), '');
+      assert.equal(attempts(), 0);
+      checks.overview = {
+        nodes: 42,
+        links: 83,
+        occupied: 31,
+        manualTouch: true,
+        privateRoutes: 0,
+      };
+
       const checkBill = async (c, city, label) => {
         const quote = current().buildOptions.find((o) => o.cityId === city);
         const inspect = c.frame.locator('.pg-route-open');
@@ -210,7 +286,111 @@ await verifyTable('power-grid', async (env) => {
             (cost) => cost + ' 电币',
           ),
         );
+        const map = dialog.locator('.pg-grid-diagram');
+        const destination = map.locator('[data-grid-destination]');
+        assert.equal(
+          await destination.getAttribute('data-grid-destination'),
+          city,
+        );
+        assert.equal(await map.locator('[data-grid-leg]').count(), legs.length);
+        assert.equal(await map.locator('[data-grid-node]').count(), 42);
+        assert.equal(await map.locator('[data-grid-link]').count(), 83);
+        for (const observer of [admin, other]) {
+          assert.equal(
+            await observer.frame
+              .locator('[data-grid-leg],.pg-connection-bill')
+              .count(),
+            0,
+          );
+        }
+        const verifyVisible = async () => {
+          const check = await dialog.evaluate((node) => {
+            const marker = node
+              .querySelector('[data-grid-destination]')
+              .getBoundingClientRect();
+            const diagram = node
+              .querySelector('svg.pg-grid-diagram')
+              .getBoundingClientRect();
+            const whole = node.getBoundingClientRect();
+            const fee = node
+              .querySelector('.pg-bill-total')
+              .getBoundingClientRect();
+            const scroll = node.querySelector('.pg-bill-segments');
+            const close = node
+              .querySelector('.panel-heading button')
+              .getBoundingClientRect();
+            const orb = document
+              .querySelector('.interaction-orb')
+              ?.getBoundingClientRect();
+            const unobstructed =
+              !orb ||
+              close.right <= orb.left ||
+              close.left >= orb.right ||
+              close.top >= orb.bottom ||
+              close.bottom <= orb.top;
+            const touch = [...scroll.querySelectorAll('button')].every(
+              (n) => n.getBoundingClientRect().height >= 44,
+            );
+            return {
+              overflow: node.scrollWidth - node.clientWidth,
+              inner: scroll.scrollWidth - scroll.clientWidth,
+              unobstructed,
+              touch,
+              height: scroll.clientHeight,
+              first: diagram.top >= 0 && diagram.bottom < innerHeight,
+              within:
+                marker.left >= diagram.left &&
+                marker.right <= diagram.right &&
+                marker.top >= diagram.top &&
+                marker.bottom <= diagram.bottom,
+              complete:
+                fee.bottom <= whole.bottom + 1 && fee.top >= diagram.bottom - 1,
+            };
+          });
+          assert(
+            check.overflow <= 1 &&
+              check.inner <= 1 &&
+              check.unobstructed &&
+              check.first &&
+              check.within &&
+              check.complete &&
+              check.touch &&
+              check.height >= 44,
+            JSON.stringify({ city, check }),
+          );
+          return check;
+        };
+        const entryView = await verifyVisible();
         await shot(c, label);
+        const segment = dialog.locator('.pg-bill-segments button').last();
+        if (c === phone) await segment.tap();
+        else await segment.click();
+        assert.equal(await segment.getAttribute('aria-pressed'), 'true');
+        assert.equal(
+          await map.locator('[data-emphasis]').getAttribute('data-grid-leg'),
+          String(legs.length - 1),
+        );
+        await verifyVisible();
+        if (city === 'flensburg') {
+          checks.billScreens = [entryView];
+          for (const [width, height] of [
+            [390, 660],
+            [320, 568],
+            [390, 844],
+          ]) {
+            await c.page.setViewportSize({ width, height });
+            await segment.scrollIntoViewIfNeeded();
+            checks.billScreens.push(await verifyVisible());
+            await shot(c, 'trace-' + height);
+            assert.equal(
+              await destination.getAttribute('data-grid-destination'),
+              city,
+            );
+          }
+        }
+        if (c === phone) await segment.tap();
+        else await segment.click();
+        assert.equal(await map.locator('[data-emphasis]').count(), 0);
         await c.page.keyboard.press('Escape');
         await dialog.waitFor({ state: 'detached' });
         assert.equal(
@@ -267,6 +447,53 @@ await verifyTable('power-grid', async (env) => {
       assert.equal(await price.textContent(), '总价 19 电币');
       assert.equal((await shot(phone, 'select')).charges, 1);
       assert.deepEqual(await checkBill(phone, 'koln', 'bill'), [4]);
+      // Pinch and slide both fingers over the same physical target. Compare
+      // the browser's city centre with the independent touch centroid.
+      const [cx, cy] = await targetPoint(phone, 'koln');
+      const zoomStart = Number(await phoneBoard.getAttribute('data-map-zoom'));
+      const session = await phone.page.context().newCDPSession(phone.page);
+      const gesture = (type, d, x, y) =>
+        session.send('Input.dispatchTouchEvent', {
+          type,
+          touchPoints: d
+            ? [
+                { x: x - d, y, id: 21 },
+                { x: x + d, y, id: 22 },
+              ]
+            : [],
+        });
+      try {
+        await gesture('touchStart', 25, cx, cy);
+        await gesture('touchMove', 35, cx + 16, cy - 12);
+        await gesture('touchEnd', 0, cx, cy);
+        await phone.sync();
+      } finally {
+        await session.detach();
+      }
+      const [movedX, movedY] = await targetPoint(phone, 'koln');
+      const movedZoom = Number(await phoneBoard.getAttribute('data-map-zoom'));
+      const pinchError = Math.hypot(cx + 16 - movedX, cy - 12 - movedY);
+      assert(
+        movedZoom > zoomStart && pinchError < 2,
+        JSON.stringify({
+          zoomStart,
+          movedZoom,
+          pinchError,
+          cx,
+          cy,
+          movedX,
+          movedY,
+        }),
+      );
+      checks.pinch = { zoomStart, movedZoom, pinchError };
+      assert.equal(await cities.inputValue(), 'koln');
+      assert.equal(attempts(), 0);
+      const detail = await showWhole(phone, 'detail', 'koln');
+      await detail.getByRole('button', { name: '回到科隆' }).tap();
+      await detail.waitFor({ state: 'detached' });
+      assert.equal(await cities.inputValue(), 'koln');
+      await targetPoint(phone, 'koln');
+      assert.equal(attempts(), 0);
       checks.rotation = await checkPhoneRotation(
         { matrix },
         scene,
@@ -369,9 +596,90 @@ await verifyTable('power-grid', async (env) => {
       await watch(desk);
       const initial = await shot(desk, 'ready');
       assert.equal(initial.options, 2);
+      const deskView = boardOf(desk);
+      const reset = async () => {
+        await deskView
+          .getByRole('button', { name: '复位', exact: true })
+          .click();
+        await deskView.getByRole('button', { name: '恢复跟随' }).click();
+        await desk.sync();
+      };
+      const gallery = await showWhole(desk, 'overview');
+      const chart = gallery.locator('.pg-chart-pan');
+      await chart.focus();
+      await chart.press('ArrowRight');
+      await chart.press('ArrowDown');
+      assert.equal(await gallery.locator('.pg-chart-cross').count(), 1);
+      await chart.press('Enter');
+      await gallery.waitFor({ state: 'detached' });
+      assert.equal(await deskView.getAttribute('data-map-follow'), 'false');
+      await reset();
+      const beforeZoom = Number(await deskView.getAttribute('data-map-zoom'));
+      const [x, y] = await targetPoint(desk, 'koln');
+      await desk.page.mouse.move(x, y);
+      await desk.page.mouse.wheel(0, -135);
+      await deskView.evaluate(async (el, start) => {
+        for (
+          let step = 0;
+          step < 60 && Number(el.dataset.mapZoom) <= start;
+          step++
+        )
+          await new Promise((r) => requestAnimationFrame(r));
+      }, beforeZoom);
+      const afterZoom = Number(await deskView.getAttribute('data-map-zoom'));
+      assert(afterZoom > beforeZoom);
+      const [zx, zy] = await targetPoint(desk, 'koln');
+      const deviation = Math.hypot(x - zx, y - zy);
+      assert(deviation < 2, JSON.stringify({ x, y, zx, zy, deviation }));
+      const startPan = await deskView.getAttribute('data-map-center');
+      await desk.page.mouse.down();
+      await desk.page.mouse.move(zx + 28, zy - 18, { steps: 6 });
+      await desk.page.mouse.up();
+      assert.notEqual(await deskView.getAttribute('data-map-center'), startPan);
+      assert.equal(
+        await desk.frame.locator('.pg-build-controls select').inputValue(),
+        '',
+      );
+      await reset();
+      checks.camera = {
+        beforeZoom,
+        afterZoom,
+        deviation,
+        keyboardPan: true,
+        mousePan: true,
+      };
       await desk.page.mouse.click(...(await targetPoint(desk, 'koln')));
       await desk.frame.locator('.pg-build-preview').waitFor();
       await shot(desk, 'select');
+      const seen = attempts();
+      await desk.page.setViewportSize({ width: 3840, height: 2160 });
+      const inline = desk.frame.locator('.pg-route-open .pg-grid-diagram');
+      await inline.waitFor();
+      assert.equal(
+        await inline
+          .locator('[data-grid-destination]')
+          .getAttribute('data-grid-destination'),
+        'koln',
+      );
+      assert.equal(await inline.locator('[data-grid-leg]').count(), 1);
+      const wide = await shot(desk, 'selected-4k');
+      assert(wide.submit.y + wide.submit.height <= wide.height && wide.enabled);
+      await desk.frame
+        .locator('.pg-build-preview .pg-primary')
+        .click({ trial: true });
+      assert(
+        wide.map.width > 1800 && wide.map.height > 1050,
+        JSON.stringify(wide),
+      );
+      await targetPoint(desk, 'koln');
+      await desk.page.setViewportSize({ width: 1280, height: 720 });
+      await inline.waitFor({ state: 'detached' });
+      await desk.sync();
+      assert.equal(
+        await desk.frame.locator('.pg-build-controls select').inputValue(),
+        'koln',
+      );
+      assert.equal(attempts(), seen);
       assert.deepEqual(await checkBill(desk, 'koln', 'bill'), [4]);
       const revision = host().revision;
       await desk.frame.locator('.pg-build-preview .pg-primary').click();
