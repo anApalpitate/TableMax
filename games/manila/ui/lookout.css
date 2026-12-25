@@ -242,3 +242,31 @@
     line-height: 1.12;
   }
 }
+
+/* Keep both actions visible on short screens. The detail itself may scroll
+   while the draft and the inspected boat stay mounted. */
+.mn-detail-card:has(> .mn-survey-entry) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.mn-detail-card:has(> .mn-survey-entry) > header {
+  flex: none;
+  position: static;
+  margin-bottom: 0;
+}
+.mn-detail-card:has(> .mn-survey-entry) .mn-detail-body {
+  min-height: 36px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.mn-detail-card .mn-survey-entry {
+  flex: none;
+  min-height: 46px;
+  margin: 0 auto 3px;
+  font-size: 18px;
+  font-weight: 700;
+  color: #fffbe7;
+  background: linear-gradient(#1e736b, #114b51);
+  border-radius: 26px;
+}

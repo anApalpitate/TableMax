@@ -249,6 +249,48 @@ await verifyTable('manila', async (env) => {
         assert.deepEqual(view(token).gameView.result, result);
       assert.equal(g().market.ginseng, 0);
       await each('settled');
+      const preserved = host().revision;
+      const ship = phone.frame.locator(
+        '.mn-lane[data-mn-cargo="ginseng"] .mn-lane-heading .mn-detail-button',
+      );
+      await ship.evaluate((el) =>
+        el.scrollIntoView({
+          block: 'center',
+          inline: 'nearest',
+          behavior: 'instant',
+        }),
+      );
+      await ship.tap();
+      const card = phone.frame.locator('.mn-detail-card');
+      await card.waitFor();
+      const watch = card.locator('.mn-survey-entry');
+      assert(
+        await watch.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return (
+            r.top >= 0 &&
+            r.bottom <= innerHeight &&
+            r.height >= 44 &&
+            el.contains(
+              el.ownerDocument.elementFromPoint(
+                r.left + r.width / 2,
+                r.top + r.height / 2,
+              ),
+            )
+          );
+        }),
+      );
+      await snap(phone, 'settled-ship');
+      await watch.tap();
+      const observed = phone.frame.locator('.mn-survey-window');
+      await observed.waitFor();
+      assert.equal(
+        await observed.locator('[data-observe-cargo=ginseng]').textContent(),
+        '坞A',
+      );
+      await phone.page.keyboard.press('Escape');
+      await observed.waitFor({ state: 'detached' });
+      assert.equal(host().revision, preserved);
       await inspectPort('docked', '坞A');
       assert.equal(await admin.frame.locator('.mn-mooring').count(), 2);
       assert.equal(await admin.frame.locator('.mn-cradle').count(), 1);

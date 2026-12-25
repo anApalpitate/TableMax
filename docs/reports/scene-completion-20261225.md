@@ -71,3 +71,11 @@
 [场景生成器](../../tools/test/README.md#联合检查与同局报告)使用已有登记，选择联合运行时追加风险参数与三份必要证据。临时构建先写入独立目录，再一次移交给核验程序，避免另一检查读到写了一半的输出。各次编译、文件复核、隔离房间与数据库保留。[计划、竞争写入与探针单测](../../artifacts/maintenance/test-history/runs/9d9e7ca3-980d-42e2-b855-e05dd4d784db/results.json)、[旧游戏库失败重放](../../artifacts/maintenance/test-history/runs/6883945c-c30a-4f51-b58e-8ed4bae30b43/results.json)和[检查器反例](../../artifacts/maintenance/test-history/runs/46a9f762-62c3-4a2d-aa35-98e4059c9872/results.json)均通过。改前 13 项共 283 个具名画面、6 张附加图，另有 67 次客户端同步观测。旧报告不能补认未记录的席号和分支。
 
 [四组工作台](../../artifacts/maintenance/test-history/runs/0ea7541a-3d25-42e6-96b0-385b7eb5af45/results.json)从真实截图产生窗口打开。电力公司回退后有两个电脑玩家同时在线，[工作台](../../artifacts/maintenance/scene-complete-261225/ui/loom-a-construction/report.json)选中实际操作的第一席，手机端亦按指定席号取投影。工具拒绝将原图换成另一测试席的视角。
+
+### 首轮联合结果与遮挡复查
+
+[首轮联合检查](../../artifacts/maintenance/test-history/runs/055713d4-671a-48af-8f29-9ab0f141935f/results.json)在 `aa1f7507` 上实际执行 15 项，均通过。[逐图核对](../../artifacts/maintenance/scene-complete-261225/review/compare/comparison.json)确认 340 个具名画面中 283 个与起点同名、同尺寸、同版本、同测试窗口序号，另有 57 个新增画面。旧轮没有真实席序和分支字段，不能补认。41 个画面有中心未命中或文字裁切候选。另保留运行期间的 [8+8 原局证据](../../artifacts/maintenance/test-history/runs/bf37ea00-a883-4e4a-8e1c-01351fbca235/results.json)。以下产品修正后需重新构建合流。
+
+[船卡和画廊复验](../../artifacts/maintenance/test-history/runs/9bac366f-763c-4e75-b85b-f353c423caef/results.json)将观察与关闭保持可见，长内容独立滚动。管理端船卡在 1280×720、1180×640 往返，按钮为 138×46 与 44×44，逐次核对指针中心和焦点。画廊小屏姓名和动作换行。保留其他中心未命中的原始计数，另外记录滚动边界、浮窗和非矩形物件等可能原因。
+
+[短屏检查](../../artifacts/maintenance/scene-complete-261225/ui/reach-a-frames/report.json)在 320×568 滚至 UNO 末张牌、拉密末个牌块和电力收益按钮，实测三者中心都能命中，等待席仍不能出牌。另验收益面板开关，未发动作。[首轮两项](../../artifacts/maintenance/test-history/runs/e735bf0b-be25-421a-9cf6-a63caf221e8c/results.json)通过马尼拉手机结算后观察坞 A。太阳神误选公开席牌悬停入口，个人区实际是计分规则按钮。[定向复验](../../artifacts/maintenance/test-history/runs/b47dc418-817a-40fd-b22d-2b39e93e6048/results.json)改用个人区末项，鼠标和回车打开对应规则，退出后焦点仍在原处，未发命令。

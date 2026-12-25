@@ -79,6 +79,52 @@ function measure(root) {
   };
 }
 
+async function inspectBoat(details) {
+  const visible = await details.evaluate(async (el) => {
+    for (let i = 0; i < 4; i++)
+      await new Promise((done) => requestAnimationFrame(done));
+    const panel = el.getBoundingClientRect();
+    const entry = el.querySelector('.mn-survey-entry');
+    const close = el.querySelector('.mn-close');
+    const confirm = el.ownerDocument
+      .querySelector('.mn-confirm')
+      ?.getBoundingClientRect();
+    const controls = [close, entry].map((n) => {
+      const b = n.getBoundingClientRect();
+      const center = el.ownerDocument.elementFromPoint(
+        b.x + b.width / 2,
+        b.y + b.height / 2,
+      );
+      return {
+        width: b.width,
+        height: b.height,
+        inside:
+          b.top >= panel.top &&
+          b.bottom <= panel.bottom + 1 &&
+          b.left >= panel.left &&
+          b.right <= panel.right + 1,
+        hit: n.contains(center),
+      };
+    });
+    return {
+      controls,
+      top: panel.top,
+      bottom: panel.bottom,
+      limit: Math.min(innerHeight, confirm?.top ?? innerHeight),
+      window: innerHeight,
+    };
+  });
+  assert(
+    visible.controls.every(
+      (c) => c.hit && c.inside && c.width >= 44 && c.height >= 44,
+    ) &&
+      visible.top >= -1 &&
+      visible.bottom <= visible.limit + 1,
+    JSON.stringify(visible),
+  );
+  return visible;
+}
+
 async function survey(client, boats) {
   const { page, frame, device } = client;
   const tap = (b) => (device === 'phone' ? b.tap() : b.click());
@@ -91,6 +137,7 @@ async function survey(client, boats) {
         '.mn-lane[data-mn-cargo="ginseng"] .mn-lane-heading .mn-detail-button',
       )
       .click();
+    await inspectBoat(frame.locator('.mn-detail-card'));
     await frame.getByRole('button', { name: '观察这条航道' }).click();
   } else await frame.locator('.mn-sail-log').click();
   const surface = frame.locator('.mn-survey-window'),
@@ -394,9 +441,30 @@ await verifyTable('manila', async (env) => {
           .getByText(/整船分红池/)
           .first()
           .waitFor();
+        out.boatInspection = [await inspectBoat(details)];
         await admin.capture('inspect', measure);
+        await admin.page.setViewportSize({ width: 1180, height: 640 });
+        out.boatInspection.push(await inspectBoat(details));
+        await admin.page.setViewportSize({ width: 1280, height: 720 });
+        out.boatInspection.push(await inspectBoat(details));
         await admin.page.keyboard.press('Escape');
         await details.waitFor({ state: 'detached' });
+        assert(
+          await model.evaluate((el) => el.ownerDocument.activeElement === el),
+        );
+        await model.press('Enter');
+        await details.waitFor();
+        await details.locator('.mn-survey-entry').press('Enter');
+        const chart = admin.frame.locator('.mn-survey-window');
+        await chart.waitFor();
+        assert.equal(
+          await chart
+            .locator('[data-observe-cargo][aria-pressed=true]')
+            .getAttribute('data-observe-cargo'),
+          'silk',
+        );
+        await admin.page.keyboard.press('Escape');
+        await chart.waitFor({ state: 'detached' });
         assert.equal(host().revision, start);
         if (env.report.joint || process.env.TABLEMAX_SCENE_SWEEP === '1') {
           await sweepScene(env, [admin, desk, phone], {

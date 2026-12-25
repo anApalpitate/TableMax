@@ -77,6 +77,17 @@ const measure = (root) => {
     price: rect(q('.ma-auction__price strong')),
     orb,
     overlap,
+    summary:
+      innerWidth <= 639
+        ? [
+            ...root.querySelectorAll(
+              '.ma-player-footer .ma-latest__copy p:first-child > :is(strong,span)',
+            ),
+          ].map((n) => ({
+            overflow: n.scrollWidth - n.clientWidth,
+            height: n.scrollHeight - n.clientHeight,
+          }))
+        : [],
     wallet: rect(q('.ma-wallet')),
     input: rect(q('#ma-bid-amount')),
     controls: [...root.querySelectorAll('.ma-bid button,.ma-bid input')].map(
@@ -93,6 +104,10 @@ function checkLayout(m) {
     m.overlap,
     [],
     'Resting interaction button overlaps game controls',
+  );
+  assert(
+    m.summary.every((row) => row.overflow <= 1 && row.height <= 1),
+    'Saved actor and action clipped',
   );
   if (m.bottom !== undefined)
     assert.ok(m.bottom <= m.height + 1, 'Management footer below viewport');

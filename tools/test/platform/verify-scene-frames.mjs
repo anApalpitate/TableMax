@@ -119,6 +119,87 @@ function geometry(root) {
     over: root.ownerDocument.documentElement.scrollWidth - innerWidth,
   };
 }
+async function checkCompactScroll(scene, client, submissions) {
+  const selector = {
+    'power-grid': '.pg-phone-table .pg-waiting .pg-income-trigger',
+    rummikub: '.rk-rack[data-own-rack] button[data-tile-id]',
+    uno: '.uno-hand-scroll .uno-hand-card',
+  }[scene];
+  if (!selector) return;
+  const before = submissions();
+  const target = client.frame.locator(selector).last();
+  await target.waitFor({ state: 'attached' });
+  const result = await target.evaluate(async (el) => {
+    const doc = el.ownerDocument;
+    const parents = [];
+    for (let node = el.parentElement; node; node = node.parentElement) {
+      if (
+        node.scrollWidth > node.clientWidth ||
+        node.scrollHeight > node.clientHeight
+      )
+        parents.push([node, node.scrollLeft, node.scrollTop]);
+    }
+    const inspect = () => {
+      const r = el.getBoundingClientRect();
+      const x = r.x + r.width / 2,
+        y = r.y + r.height / 2;
+      return {
+        width: r.width,
+        height: r.height,
+        inside:
+          r.left >= -1 &&
+          r.top >= -1 &&
+          r.right <= innerWidth + 1 &&
+          r.bottom <= innerHeight + 1,
+        hit: el.contains(doc.elementFromPoint(x, y)),
+      };
+    };
+    const first = inspect();
+    el.scrollIntoView({
+      block: 'center',
+      inline: 'center',
+      behavior: 'instant',
+    });
+    await new Promise((r) =>
+      requestAnimationFrame(() => requestAnimationFrame(r)),
+    );
+    const last = inspect();
+    const moved = parents.some(
+      ([node, x, y]) => node.scrollLeft !== x || node.scrollTop !== y,
+    );
+    return { first, last, moved };
+  });
+  assert(
+    result.last.inside &&
+      result.last.hit &&
+      Math.min(result.last.width, result.last.height) >= 43.9,
+    JSON.stringify({ scene, result }),
+  );
+  if (!result.first.hit) assert(result.moved);
+  // Waiting seats may browse a disabled card, they cannot play it.
+  result.interactive = await target.isEnabled();
+  if (result.interactive) await target.tap({ trial: true });
+  else
+    assert(
+      await target.evaluate(
+        (el) => el.getAttribute('aria-disabled') === 'true' || el.disabled,
+      ),
+    );
+  await client.capture('reachable-320x568', geometry);
+  if (scene === 'power-grid') {
+    await target.tap();
+    const card = client.frame.locator('.pg-income-dialog[open]');
+    await card.waitFor();
+    await card.getByRole('button', { name: '关闭发电收益' }).tap();
+    await card.waitFor({ state: 'detached' });
+  }
+  assert.equal(
+    submissions(),
+    before,
+    'Browsing an edge object submitted a game command',
+  );
+  return result;
+}
 await verifyTable('catalog', async (env) => {
   const include =
     process.env.TABLEMAX_SCENE_SET?.split(',') ?? Object.keys(tables);
@@ -130,7 +211,7 @@ await verifyTable('catalog', async (env) => {
     await withTable(
       env,
       { scene, game, seed: 19, names: names.slice(0, n) },
-      async ({ host, open, tokens, send, hostToken }) => {
+      async ({ host, open, tokens, send, hostToken, submissions }) => {
         if (host().paused) await send(hostToken, { type: 'resume' });
         const admin = await open('host'),
           player = await open('desktop', tokens[0]),
@@ -149,7 +230,19 @@ await verifyTable('catalog', async (env) => {
             '3440x1440',
             '3840x2160',
           ],
-          check(m, row) {
+          async check(m, row, client) {
+            if (
+              row.device === 'phone' &&
+              row.width === 320 &&
+              row.height === 568
+            ) {
+              const result = await checkCompactScroll(
+                scene,
+                client,
+                submissions,
+              );
+              if (result) (env.report.reach ??= {})[scene] = result;
+            }
             assert.equal(m.screens, 1, row.name);
             if (
               scene === 'rummikub' &&

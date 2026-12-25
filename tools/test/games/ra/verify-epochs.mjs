@@ -60,7 +60,7 @@ await verifyTable('ra', async (env) => {
   await withTable(
     env,
     { scene, game, names, seed: 1 },
-    async ({ open, act, host, view, tokens, committed }) => {
+    async ({ open, act, host, view, tokens, committed, submissions }) => {
       const table = () => host().gameView;
       const admin = await open('host'),
         desk = await open('desktop', tokens[0]),
@@ -124,6 +124,55 @@ await verifyTable('ra', async (env) => {
       const all = async (label) => {
         await sync();
         for (const c of clients) await snap(c, label);
+        if (label === 'loss' || label === 'epoch-2') {
+          const count = submissions();
+          const tile = desk.frame
+            .locator('.ra-personal .ra-holding-tile:visible')
+            .last();
+          await tile.scrollIntoViewIfNeeded();
+          const inspect = await tile.evaluate((el) => {
+            const r = el.getBoundingClientRect();
+            return {
+              width: r.width,
+              height: r.height,
+              hit: el.contains(
+                el.ownerDocument.elementFromPoint(
+                  r.left + r.width / 2,
+                  r.top + r.height / 2,
+                ),
+              ),
+            };
+          });
+          assert(
+            inspect.hit && Math.min(inspect.width, inspect.height) >= 44,
+            JSON.stringify({ label, inspect }),
+          );
+          const intended = await tile.getAttribute('aria-controls');
+          if (label === 'loss') await tile.click();
+          else await tile.press('Enter');
+          const preview = desk.frame.locator('.ra-holding-dialog[open]');
+          await preview.waitFor();
+          assert.equal(await preview.getAttribute('id'), intended);
+          assert(await preview.getAttribute('data-rule'));
+          const internal = await preview.evaluate((el) => {
+            const b = el.getBoundingClientRect();
+            return (
+              b.x >= 0 &&
+              b.y >= 0 &&
+              b.right <= innerWidth + 1 &&
+              b.bottom <= innerHeight + 1
+            );
+          });
+          assert(internal);
+          await snap(desk, label + '-holding');
+          await desk.page.keyboard.press('Escape');
+          await preview.waitFor({ state: 'detached' });
+          assert(
+            await tile.evaluate((el) => el === el.ownerDocument.activeElement),
+          );
+          assert.equal(submissions(), count);
+          (env.report.holdings ??= []).push({ label, inspect, internal });
+        }
       };
       const hide = async () => {
         await admin.sync();

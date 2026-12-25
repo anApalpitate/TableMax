@@ -548,7 +548,8 @@ export function DetailButton({
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
   };
-  const show = () => {
+  const route = Boolean(observe);
+  const place = useCallback(() => {
     const rect = button.current?.getBoundingClientRect();
     if (!rect) return;
     const margin = 8;
@@ -580,7 +581,8 @@ export function DetailButton({
     const belowSpace = Math.max(0, bottomLimit - belowStart);
     const above = aboveSpace > belowSpace;
     const available = above ? aboveSpace : belowSpace;
-    if (available <= 0) return;
+    if (bottomLimit <= margin || (!route && available <= 0)) return false;
+    const limited = route && available < 172;
     setPosition({
       left: Math.max(
         margin,
@@ -589,14 +591,49 @@ export function DetailButton({
           window.innerWidth - Math.min(360, window.innerWidth - 16) - margin,
         ),
       ),
-      ...(above
-        ? { bottom: window.innerHeight - aboveEnd }
-        : { top: belowStart }),
-      maxHeight: Math.min(420, available),
+      ...(limited
+        ? { top: margin }
+        : above
+          ? { bottom: window.innerHeight - aboveEnd }
+          : { top: belowStart }),
+      maxHeight: Math.min(
+        route ? 520 : 420,
+        limited ? bottomLimit - margin : available,
+      ),
       overflowY: 'auto',
     });
-    setOpen(true);
+    return true;
+  }, [route]);
+  const show = () => {
+    if (place()) setOpen(true);
   };
+  useLayoutEffect(() => {
+    if (!open) return;
+    card.current
+      ?.querySelector<HTMLElement>('.mn-close')
+      ?.focus({ preventScroll: true });
+    let request = 0;
+    const layout = (event: Event) => {
+      if (
+        request ||
+        (event.target instanceof Node && card.current?.contains(event.target))
+      )
+        return;
+      request = requestAnimationFrame(() => {
+        request = 0;
+        if (!place()) setOpen(false);
+      });
+    };
+    window.addEventListener('resize', layout);
+    window.addEventListener('scroll', layout, true);
+    window.visualViewport?.addEventListener('resize', layout);
+    return () => {
+      cancelAnimationFrame(request);
+      window.removeEventListener('resize', layout);
+      window.removeEventListener('scroll', layout, true);
+      window.visualViewport?.removeEventListener('resize', layout);
+    };
+  }, [open, place]);
   useEffect(() => {
     if (!open) return;
     const close = (event: PointerEvent) => {
@@ -680,7 +717,7 @@ export function DetailButton({
                 <CloseMark />
               </button>
             </header>
-            <div>{detail}</div>
+            <div className="mn-detail-body">{detail}</div>
             {observe && (
               <button
                 type="button"

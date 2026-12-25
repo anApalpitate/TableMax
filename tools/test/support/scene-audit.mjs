@@ -61,6 +61,57 @@ export function measureSceneDocument(root) {
     if (candidates[key].length < 12)
       candidates[key].push([...rect(box), metric]);
   }
+  // Keep the raw centre miss. A scroll boundary, a temporarily covering
+  // panel and an irregular hit target call for different follow-up checks.
+  // No labels, form contents, IDs, selectors or class strings are retained.
+  const reasons = {
+    scroll: 0,
+    clip: 0,
+    panel: 0,
+    partial: 0,
+    vector: 0,
+    unresolved: 0,
+  };
+  function explain(button, b, x, y) {
+    for (
+      let parent = button.parentElement;
+      parent;
+      parent = parent.parentElement
+    ) {
+      const css = win.getComputedStyle(parent);
+      if (css.display === 'contents') continue;
+      const limit = parent.getBoundingClientRect();
+      const overflow =
+        x < limit.left || x >= limit.right ? css.overflowX : 'visible';
+      const vertical =
+        y < limit.top || y >= limit.bottom ? css.overflowY : 'visible';
+      if ([overflow, vertical].some((v) => v === 'auto' || v === 'scroll'))
+        return 'scroll';
+      if ([overflow, vertical].some((v) => v === 'clip' || v === 'hidden'))
+        return 'clip';
+    }
+    const top = doc.elementFromPoint(x, y);
+    if (
+      top?.closest('dialog[open],[role="dialog"],[role="alert"]') &&
+      !button.closest('dialog[open],[role="dialog"]')
+    )
+      return 'panel';
+    for (const a of [0.2, 0.5, 0.8])
+      for (const d of [0.2, 0.5, 0.8]) {
+        const px = b.x + a * b.width,
+          py = b.y + d * b.height;
+        if (
+          px >= 0 &&
+          px < width &&
+          py >= 0 &&
+          py < height &&
+          button.contains(doc.elementFromPoint(px, py))
+        )
+          return 'partial';
+      }
+    if (button instanceof win.SVGElement) return 'vector';
+    return 'unresolved';
+  }
   const dialog = doc.querySelector('dialog[open]');
   const surface = dialog ?? root;
   for (const button of surface.querySelectorAll(controls)) {
@@ -74,8 +125,10 @@ export function measureSceneDocument(root) {
     if (
       !button.matches(':disabled,[inert] *') &&
       !button.contains(doc.elementFromPoint(x, y))
-    )
+    ) {
       record('covered', b, 0);
+      reasons[explain(button, b, x, y)]++;
+    }
   }
   const walker = doc.createTreeWalker(surface, NodeFilter.SHOW_TEXT);
   const range = doc.createRange();
@@ -115,6 +168,7 @@ export function measureSceneDocument(root) {
     scroll: [win.scrollX, win.scrollY],
     counts,
     candidates,
+    reasons,
     interactions: win.__tablemaxSceneCounts(),
   };
 }

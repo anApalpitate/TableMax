@@ -9,6 +9,15 @@ function geometry(el) {
   return {
     height: trigger?.getBoundingClientRect().height,
     overflow: document.documentElement.scrollWidth - innerWidth,
+    clipped: [
+      ...el.querySelectorAll(
+        '.ma-player-footer .ma-latest__copy p:first-child>:is(strong,span)',
+      ),
+    ].filter(
+      (n) =>
+        n.scrollWidth > n.clientWidth + 1 ||
+        n.scrollHeight > n.clientHeight + 1,
+    ).length,
     buttons: el.querySelectorAll('.ma-sale-receipt,.ma-sold-lot').length,
     income: el.querySelectorAll('.ma-results__income>[data-seat-id]').length,
     wallet: !!q('.ma-wallet'),
@@ -33,6 +42,7 @@ await verifyTable('modern-art', async (env) => {
         const m = await c.capture(label, geometry);
         assert.ok(m.overflow <= 1);
         if (c === admin) assert(!m.wallet);
+        if (c === phone) assert.equal(m.clipped, 0);
         if (g().roundResult) {
           assert.equal(m.income, 5);
           assert(m.height >= 44);
