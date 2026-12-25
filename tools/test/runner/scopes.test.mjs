@@ -7,6 +7,8 @@ if (isDirectExecution(import.meta.url)) assertWorkspaceRoot();
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
+import { buildScenePlan } from './scene-plan.mjs';
+import { preparePlan } from './plan.mjs';
 import {
   allowsScope,
   gameIds,
@@ -25,6 +27,35 @@ const item = (script, args = []) => ({
   args,
 });
 const plan = (...tests) => ({ version: 1, tests });
+
+test('scene anchors reuse registered scopes, without granting another game or dropping a stale input', () => {
+  const options = {
+    scope: 'shared,game:modern-art',
+    task: 'lesson',
+    run: 'sample',
+    anchor: 'price',
+  };
+  const linked = buildScenePlan(root, options);
+  assert.deepEqual(linked.tests.map((t) => t.id).sort(), [
+    'auction',
+    'receipts',
+  ]);
+  assert(linked.selection.outside.some((x) => x.id === 'bids'));
+  assert(linked.tests.every((t) => !t.inputs.complete && t.args.length === 2));
+  for (const patch of [
+    { anchor: 'unknown' },
+    { run: '../x' },
+    { anchor: undefined, only: 'bids' },
+    { anchor: undefined, only: 'auction,auction' },
+    { anchor: undefined, replay: '../../bad' },
+  ])
+    assert.throws(() => buildScenePlan(root, { ...options, ...patch }));
+  linked.sceneInputs.files[0].sha256 = '0'.repeat(64);
+  assert.throws(
+    () => preparePlan(root, linked, undefined, options.scope, { index: {} }),
+    /stale/,
+  );
+});
 
 test('source auction, restart and package baselines only run in their declared scopes', () => {
   for (const [script, required] of [

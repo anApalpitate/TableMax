@@ -7,6 +7,7 @@ import { join, resolve } from 'node:path';
 import { build } from 'vite';
 import react from '@vitejs/plugin-react';
 import { materializeScene } from './scene-bundle.mjs';
+import { countSceneInputs, measureSceneDocument } from './scene-audit.mjs';
 import { assertWorkspaceRoot } from '../../shared/workspace-root.mjs';
 import { captureBrowserScreenshot } from './screenshots.mjs';
 import { safeHttpPort } from '../fixtures/safe-http-port.ts';
@@ -52,6 +53,7 @@ async function inventory(game) {
       'tools/test/support/source-table.mjs',
       'tools/test/support/scene-probe.mjs',
       'tools/test/support/scene-bundle.mjs',
+      'tools/test/support/scene-audit.mjs',
       'tools/test/support/scene-sweep.mjs',
       'tools/test/box/verify-living-room.mjs',
       'tools/test/platform/verify-scene-frames.mjs',
@@ -206,12 +208,21 @@ export async function verifyTable(
     errors: [],
     result: 'running',
   };
+  if (process.env.TABLEMAX_SCENE_AUDIT === '1')
+    report.audit = {
+      version: 1,
+      fixtures: [],
+      clients: [],
+      screenshotMs: 0,
+      pngBytes: 0,
+    };
   let browser;
   try {
     const files = await inventory(game);
     const input = JSON.stringify(files, null, 2) + '\n';
     report.inputSha256 = digest(input);
     await writeFile(join(output, 'inputs.json'), input);
+    const buildStart = performance.now();
     const bundle = await materializeScene(
       resolve('tmp', task),
       await build({
@@ -250,14 +261,17 @@ export async function verifyTable(
     );
     const { webDir } = bundle;
     report.web = bundle.binding;
+    if (report.audit) report.audit.buildMs = performance.now() - buildStart;
     browser = await launchTestBrowser({
       channel: 'msedge',
       headless: !interactiveStudio,
     });
     report.browser = browser.version();
+    const runStart = performance.now();
     const env = { work, webDir, browser, report, output };
     if (menus) await runMenus(env, menus, run);
     else await run(env);
+    if (report.audit) report.audit.runMs = performance.now() - runStart;
     assert.deepEqual(report.errors, []);
     await bundle.verify();
     assert.ok(
@@ -377,10 +391,21 @@ export async function withTable(
       await send(token, { type: 'ready', ready: true });
     }
     if (!lobby) await send(hostToken, { type: 'start' });
+    if (report.audit)
+      report.audit.fixtures.push({
+        scene,
+        seed,
+        seats: names.length,
+        lobby,
+        catalog,
+        game: host().game?.id,
+        initialRevision: host().revision,
+      });
     const open = async (device, token = hostToken) => {
       const phone = device === 'phone';
       const admin = device === 'host';
       assert.equal(admin, token === hostToken);
+      const opened = performance.now();
       const page = await browser.newPage({
         viewport: phone
           ? { width: 390, height: 844 }
@@ -424,11 +449,18 @@ export async function withTable(
         ? page
         : page.frameLocator('iframe[data-player-frame]');
       const sync = async () => {
-        await frame
-          .locator('.room-root[data-room-revision="' + host().revision + '"]')
-          .waitFor();
+        const current = frame.locator(
+          '.room-root[data-room-revision="' + host().revision + '"]',
+        );
+        await current.waitFor();
+        if (report.audit) await current.evaluate(countSceneInputs, origin);
       };
       await sync();
+      const clientNumber = report.audit?.clients.push({
+        scene,
+        device,
+        sessionReadyMs: performance.now() - opened,
+      });
       const measureScreen = async (measure) => {
         await sync();
         const root = frame.locator('.room-root');
@@ -462,12 +494,27 @@ export async function withTable(
           name = base + '-' + i + '.png';
         }
         const metrics = await measureScreen(measure);
+        const observation = report.audit
+          ? await frame.locator('.room-root').evaluate(measureSceneDocument)
+          : undefined;
+        const start = performance.now();
         const png = await captureBrowserScreenshot(page, {
           path: join(output, name),
           animations: 'disabled',
         });
+        if (report.audit) {
+          report.audit.screenshotMs += performance.now() - start;
+          report.audit.pngBytes += png.length;
+        }
         report.captures.push({
           name,
+          ...(observation && {
+            scene,
+            device,
+            label,
+            clientNumber,
+            observation,
+          }),
           sha256: digest(png),
           revision: host().revision,
           viewport: page.viewportSize(),

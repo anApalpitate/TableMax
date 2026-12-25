@@ -343,30 +343,43 @@ const verificationScopes = {
   'tools/maintenance/verify-cleanup-idle.ps1': ['tooling'],
   'tools/test/games/avalon/verify-avalon.mjs': ['game:avalon'],
   'tools/test/games/avalon/verify-host-layout.mjs': ['game:avalon'],
-  'tools/test/games/avalon/verify-council.mjs': ['game:avalon', 'shared'],
-  'tools/test/games/ra/verify-epochs.mjs': ['game:ra', 'shared'],
-  'tools/test/games/modern-art/verify-receipts.mjs': [
-    'game:modern-art',
-    'shared',
-  ],
-  'tools/test/games/manila/verify-accounts.mjs': ['game:manila', 'shared'],
-  'tools/test/games/uno/verify-circle.mjs': ['game:uno', 'shared'],
-  'tools/test/games/pokemon-encounters/verify-garden.mjs': [
-    'game:pokemon-encounters',
-    'shared',
-  ],
+  'tools/test/games/avalon/verify-council.mjs': {
+    scopes: ['game:avalon', 'shared'],
+    scene: 'council seats team seals speech',
+  },
+  'tools/test/games/ra/verify-epochs.mjs': {
+    scopes: ['game:ra', 'shared'],
+    scene: 'epochs disk track holdings',
+  },
+  'tools/test/games/modern-art/verify-receipts.mjs': {
+    scopes: ['game:modern-art', 'shared'],
+    scene: 'receipts lot price collection',
+  },
+  'tools/test/games/manila/verify-accounts.mjs': {
+    scopes: ['game:manila', 'shared'],
+    scene: 'accounts dock receipt',
+  },
+  'tools/test/games/uno/verify-circle.mjs': {
+    scopes: ['game:uno', 'shared'],
+    scene: 'circle direction hand pile',
+  },
+  'tools/test/games/pokemon-encounters/verify-garden.mjs': {
+    scopes: ['game:pokemon-encounters', 'shared'],
+    scene: 'garden slots trail peek',
+  },
   'tools/test/games/manila/verify-manila.mjs': ['game:manila'],
-  'tools/test/games/manila/verify-projection.mjs': [
-    'game:manila',
-    'shared',
-    'tooling',
-  ],
-  'tools/test/games/manila/verify-voyage.mjs': ['game:manila', 'shared'],
-  'tools/test/games/manila/verify-skiff.mjs': [
-    'game:manila',
-    'shared',
-    'tooling',
-  ],
+  'tools/test/games/manila/verify-projection.mjs': {
+    scopes: ['game:manila', 'shared', 'tooling'],
+    scene: 'projection harbor cargo slot',
+  },
+  'tools/test/games/manila/verify-voyage.mjs': {
+    scopes: ['game:manila', 'shared'],
+    scene: 'voyage harbor dock',
+  },
+  'tools/test/games/manila/verify-skiff.mjs': {
+    scopes: ['game:manila', 'shared', 'tooling'],
+    scene: 'skiff harbor mesh',
+  },
   'tools/test/games/power-grid/verify-match.mjs': ['game:power-grid', 'shared'],
   'tools/test/games/manila/verify-manila-design.mjs': ['game:manila'],
   'tools/test/games/manila/verify-manila-touch.mjs': ['game:manila'],
@@ -385,15 +398,18 @@ const verificationScopes = {
     'game:modern-art',
     'tooling',
   ],
-  'tools/test/games/modern-art/verify-bidding.mjs': [
-    'game:modern-art',
-    'shared',
-  ],
+  'tools/test/games/modern-art/verify-bidding.mjs': {
+    scopes: ['game:modern-art', 'shared'],
+    scene: 'auction price lot collection',
+  },
   'tools/test/games/modern-art/verify-auction-sequence.mjs': [
     'game:modern-art',
     'shared',
   ],
-  'tools/test/games/ra/verify-bidding.mjs': ['game:ra', 'shared'],
+  'tools/test/games/ra/verify-bidding.mjs': {
+    scopes: ['game:ra', 'shared'],
+    scene: 'bids disk tiles price',
+  },
   'tools/test/games/modern-art/verify-modern-art-workspace.mjs': [
     'game:modern-art',
     'shared',
@@ -459,13 +475,16 @@ const verificationScopes = {
   'tools/test/support/viewport-matrix.test.mjs': ['tooling'],
   'tools/test/support/scene-probe.test.mjs': ['tooling'],
   'tools/test/support/scene-gallery.mjs': ['tooling'],
-  'tools/test/box/verify-living-room.mjs': ['box', 'shared', ...gameScopes],
+  'tools/test/box/verify-living-room.mjs': {
+    scopes: ['box', 'shared', ...gameScopes],
+    scene: 'lobby cover seats',
+  },
   'tools/dev/scene-studio.mjs': ['tooling', 'shared', 'game:modern-art'],
   'tools/test/games/power-grid/verify-power-grid-ui.mjs': ['game:power-grid'],
-  'tools/test/games/power-grid/verify-construction.mjs': [
-    'game:power-grid',
-    'shared',
-  ],
+  'tools/test/games/power-grid/verify-construction.mjs': {
+    scopes: ['game:power-grid', 'shared'],
+    scene: 'construction city fee supply',
+  },
   'tools/test/games/pokemon-encounters/pokemon-layout-debug.mjs': [
     'game:pokemon-encounters',
     'shared',
@@ -605,11 +624,10 @@ const verificationScopes = {
     ...gameScopes,
   ],
   'tools/test/platform/verify-orb-layout.mjs': ['shared', ...gameScopes],
-  'tools/test/platform/verify-scene-frames.mjs': [
-    'shared',
-    'tooling',
-    ...gameScopes,
-  ],
+  'tools/test/platform/verify-scene-frames.mjs': {
+    scopes: ['shared', 'tooling', ...gameScopes],
+    scene: 'frames stage plane',
+  },
   'tools/test/games/modern-art/verify-modern-art-debug.mjs': [
     'box',
     'shared',
@@ -637,7 +655,10 @@ const verificationScopes = {
     'game:power-grid',
   ],
   'tools/test/games/rummikub/verify-rummikub-ui.mjs': ['game:rummikub'],
-  'tools/test/games/rummikub/verify-workshop.mjs': ['game:rummikub', 'shared'],
+  'tools/test/games/rummikub/verify-workshop.mjs': {
+    scopes: ['game:rummikub', 'shared'],
+    scene: 'workshop rack meld tiles',
+  },
   'tools/test/games/rummikub/verify-rummikub-runtime.mjs': ['game:rummikub'],
   'tools/test/games/uno/verify-uno.mjs': ['game:uno'],
   'tools/test/games/uno/verify-uno-source.mjs': ['box', 'shared', 'game:uno'],
@@ -887,6 +908,14 @@ export function verificationTestScopes(item) {
 
 // Only the declared base scopes. Commands still require argument-aware
 // verificationTestScopes / validateBatchScope before they may run.
+export function registeredScenes() {
+  return Object.entries(verificationScopes).flatMap(([script, entry]) => {
+    if (!entry.scene) return [];
+    const [id, ...anchors] = entry.scene.split(' ');
+    return [{ id, script, anchors, scopes: [...entry.scopes] }];
+  });
+}
+
 export function registeredScopes(script) {
   const registration = verificationScopes[script];
   return registration?.scopes ?? registration;

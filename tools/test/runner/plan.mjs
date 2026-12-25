@@ -61,6 +61,11 @@ export function preparePlan(
   )
     throw new Error('Version 2 requires explicit registered checks');
   const allowed = parseScope(scope);
+  if (plan.sceneInputs !== undefined) {
+    if (changes !== undefined)
+      throw new Error('Scene plan already binds a change manifest');
+    changes = plan.sceneInputs;
+  }
   if (changes !== undefined) {
     validateOwnedChanges(root, changes);
   }

@@ -83,6 +83,20 @@ node tools/test/platform/verify-save-storage-games.mjs <上一步最后一行JSO
 
 ## 电力公司与马尼拉源码联验
 
+### 从锚点或改动生成场景计划
+
+[生成器](runner/scene-plan.mjs)只读取[现有登记](runner/scopes.mjs)中说明了场景参数的检查。传任务 ID、全新轮名与范围，默认只读预览。可以传改动路径或版本 1 的 `--changes` 清单，按游戏归属、静态引用和共享影响筛选。再用 `--anchor=price` 等局部属性收窄，或用 `--only=auction,receipts` 指定完整检查。查看 `outside`、`excluded`、`unknown`、`review` 和额外单测，另查动态依赖。不能用小范围计划抵扣合流与必须的真实流程。
+
+```powershell
+node tools/test/runner/scene-plan.mjs --task=gallery-work --run=light-a --scope=shared,game:modern-art --anchor=price games/modern-art/ui/GalleryWall.tsx --write
+$env:TABLEMAX_SCENE_AUDIT='1'
+node tools/test/runner/test-scoped.mjs --scope=shared,game:modern-art --plan=tmp/gallery-work/light-a.json
+```
+
+仅 `--write` 写版本 2 计划，路径、脚本和当前改动哈希失效会阻止执行。按原参数复现时用 `--replay=<原轮UUID>/<原检查ID>` 替代锚点，经核验后只重建原检查及支持的尺寸参数，使用新轮名。保留原轮错误并记录实质修正后再复验。历史环境变量需另核对。没有直接运行传入脚本或从报告恢复凭证的入口。
+
+`TABLEMAX_SCENE_AUDIT=1` 给[源码牌桌](support/source-table.mjs)添加分角色的[运行观察](support/scene-audit.mjs)，包含初始存档版本、夹具种子、人数、视口、聚焦位置、热区和文字诊断、手势计数、首次会话同步时间、截图字节与耗时。同一文档的计数按帧累计，重载后重新计数，滚动以 160 毫秒间隔分段，包含脚本导致的滚动。候选遮挡须结合滚动范围、刻意叠放、真实命中与图像复核。没有记录按键值、表单值或卡牌名称。版本与设备相同也不能证明不同身份的结果一致。
+
 ### 三端物件定位
 
 通过版本 2 计划运行[马尼拉派遣定位](games/manila/verify-projection.mjs)，范围为 `game:manila,shared,tooling`。测试项用 `runtime: "node"`、`nodeArgs: ["--import=tsx"]`、`args: ["任务ID","新轮名"]` 和动态输入 `inputs: {"complete":false}`，任务与轮名使用小写英文、数字和短横线。沿用下方的回环服务与隔离 SQLite。浏览器按真实印刷位置点击，检查命中对象、派遣草稿、横屏门禁、重复回执和落盘。对照页在 `tmp/<任务ID>/ui/<新轮名>/preview.html`，读取同轮证据中的实际画面。只允许明确列出的公共锚点，逐图验证输入与哈希。角色私有截图限隔离审阅。
