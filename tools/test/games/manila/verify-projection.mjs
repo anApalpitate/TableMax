@@ -71,11 +71,156 @@ function measure(root) {
     horizontal,
     lanes,
     unreadable,
+    sea: root.querySelector('.mn-lanes').getBoundingClientRect().toJSON(),
     shore: { color: paint.color, fill: paint.backgroundImage },
     selected: anchor?.getBoundingClientRect().toJSON(),
     confirm: confirm?.getBoundingClientRect().toJSON(),
     viewport: root.ownerDocument.defaultView.innerHeight,
   };
+}
+
+async function survey(client, boats) {
+  const { page, frame, device } = client;
+  const tap = (b) => (device === 'phone' ? b.tap() : b.click());
+  if (device === 'phone') {
+    await tap(frame.getByRole('button', { name: '菜单', exact: true }));
+    await tap(frame.getByRole('button', { name: '观察港湾', exact: true }));
+  } else if (device === 'desktop') {
+    await frame
+      .locator(
+        '.mn-lane[data-mn-cargo="ginseng"] .mn-lane-heading .mn-detail-button',
+      )
+      .click();
+    await frame.getByRole('button', { name: '观察这条航道' }).click();
+  } else await frame.locator('.mn-sail-log').click();
+  const surface = frame.locator('.mn-survey-window'),
+    home = frame.locator('.mn-survey-home');
+  await surface.waitFor();
+  if (device === 'desktop')
+    assert.equal(
+      await frame.locator('.mn-survey-index [aria-pressed=true]').count(),
+      1,
+    );
+  const transform = () =>
+    surface.locator('[data-view-transform]').getAttribute('transform');
+  const geometry = () =>
+    surface.evaluate((el) => {
+      const clip = el.getBoundingClientRect();
+      return {
+        axis: el.dataset.axis,
+        contained:
+          clip.left >= 0 &&
+          clip.right <= innerWidth + 1 &&
+          clip.top >= 0 &&
+          clip.bottom <= innerHeight + 1,
+        boats: [...el.querySelectorAll('[data-observe-cargo]')].map((node) => {
+          const r = node.getBoundingClientRect(),
+            x = r.left + r.width / 2,
+            y = r.top + r.height / 2;
+          const label = node.querySelector('span').getBoundingClientRect();
+          return {
+            cargo: node.dataset.observeCargo,
+            caption: node.textContent,
+            size: Math.min(r.width, r.height),
+            hit: node.contains(el.ownerDocument.elementFromPoint(x, y)),
+            labelInside:
+              label.left >= clip.left - 1 &&
+              label.right <= clip.right + 1 &&
+              label.bottom <= clip.bottom + 1 &&
+              label.top >= clip.top - 1,
+          };
+        }),
+      };
+    });
+  await tap(home);
+  const original = await transform(),
+    info = await geometry();
+  assert.equal(info.axis, device === 'phone' ? 'vertical' : 'horizontal');
+  assert(info.contained, JSON.stringify(info));
+  assert.equal(info.boats.length, 3);
+  for (const [i, b] of boats.entries()) {
+    const marker = info.boats[i];
+    assert.equal(marker.cargo, b.cargo);
+    assert(
+      marker.hit && marker.labelInside && marker.size >= 43.9,
+      JSON.stringify(marker),
+    );
+    assert.equal(
+      marker.caption,
+      b.destination === 'sea'
+        ? b.position === 13
+          ? '海上 13 格'
+          : b.position + ' 格'
+        : (b.destination === 'port' ? '港' : '坞') + 'ABC'[b.destinationIndex],
+    );
+  }
+  await client.capture('harbor', () => true);
+  await tap(surface.locator('[data-observe-cargo="ginseng"]'));
+  assert.notEqual(await transform(), original);
+  await client.capture('closer', () => true);
+  await tap(home);
+  assert.equal(await transform(), original);
+  const box = await surface.boundingBox();
+  if (device === 'phone') {
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type, d) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: d
+          ? [1, -1].map((v, i) => ({
+              x: box.x + box.width * 0.49 + v * d,
+              y: box.y + box.height * 0.58,
+              id: i + 1,
+            }))
+          : [],
+      });
+    try {
+      await touch('touchStart', 25);
+      for (const d of [33, 45, 62]) await touch('touchMove', d);
+      await touch('touchEnd');
+      await frame
+        .locator('.mn-survey-tools output')
+        .filter({ hasText: /^2[34]\d%$/ })
+        .waitFor({ timeout: 2000 });
+      assert.notEqual(await transform(), original, 'Multi-touch magnification');
+    } finally {
+      await cdp.detach();
+    }
+    await tap(home);
+    await page.setViewportSize({ width: 320, height: 568 });
+    await client.measureScreen(() => true);
+    const compact = await geometry();
+    assert(
+      compact.contained &&
+        compact.boats.length === 3 &&
+        compact.boats.every((b) => b.hit && b.labelInside && b.size >= 43.9),
+      JSON.stringify(compact),
+    );
+    await client.capture('lookout-short', () => true);
+    await page.setViewportSize({ width: 390, height: 844 });
+  } else {
+    const x = box.x + box.width * 0.53,
+      y = box.y + box.height * 0.35;
+    await page.mouse.move(x, y);
+    await page.mouse.wheel(0, -120);
+    await frame
+      .locator('.mn-survey-tools output')
+      .filter({ hasText: '125%' })
+      .waitFor();
+    const zoomed = await transform();
+    await page.mouse.down();
+    await page.mouse.move(x + 38, y + 18, { steps: 5 });
+    await page.mouse.up();
+    assert.notEqual(await transform(), zoomed);
+    await surface.press('Home');
+    assert.equal(await transform(), original);
+  }
+  await frame
+    .locator('.mn-overlay--lookout .panel-heading button')
+    .last()
+    .click();
+  await surface.waitFor({ state: 'detached' });
+  return info;
 }
 
 async function travelToPoint(client) {
@@ -273,6 +418,17 @@ await verifyTable('manila', async (env) => {
             ],
             check(data, row) {
               assert.deepEqual(data.unreadable, [], row.name);
+              if (row.device === 'desktop' && row.width >= 1920) {
+                assert(
+                  data.sea.height >= row.info.height * 0.47 &&
+                    data.sea.width >= row.info.width * 0.55,
+                  JSON.stringify({
+                    name: row.name,
+                    sea: data.sea,
+                    info: row.info,
+                  }),
+                );
+              }
               assert.deepEqual(row.info.small, [], row.name);
               assert.equal(data.lanes.length, 3);
               assert.equal(
@@ -293,6 +449,8 @@ await verifyTable('manila', async (env) => {
           });
         }
       }
+      out.observations = { host: await survey(admin, before.boats) };
+      assert.equal(host().revision, start);
       const shifted = admin.frame.locator('.mn-boat[data-mn-cargo="silk"]');
       const drift = async () =>
         Math.abs(
@@ -320,6 +478,9 @@ await verifyTable('manila', async (env) => {
       out.desktopHit = await travelToPoint(desk);
       assert.match(await chosen(desk), /人参船2号位/);
       await capture(desk, 'selected');
+      out.observations.desktop = await survey(desk, before.boats);
+      assert.match(await chosen(desk), /人参船2号位/);
+      assert.equal(submissions(), count);
       await desk.frame
         .locator('.mn-confirm')
         .getByText('取消', { exact: true })
@@ -328,6 +489,9 @@ await verifyTable('manila', async (env) => {
       out.phoneHit = await travelToPoint(phone);
       assert.match(await chosen(phone), /人参船2号位/);
       await capture(phone, 'selected');
+      out.observations.phone = await survey(phone, before.boats);
+      assert.match(await chosen(phone), /人参船2号位/);
+      assert.equal(submissions(), count);
       out.rotation = await checkPhoneRotation(
         { ...env, matrix },
         scene,

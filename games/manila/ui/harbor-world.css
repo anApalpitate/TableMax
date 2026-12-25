@@ -601,3 +601,98 @@
       background-color 0.15s;
   }
 }
+
+/* Let the sea, rather than the cargo tag or the ledger, absorb spare height.
+   The bottom tray remains intrinsic so a longer decision can still scroll. */
+@media (min-width: 1500px) and (min-height: 850px) {
+  .mn-screen[data-mn-world][data-mn-layout='L']
+    .mn-layout:not(.mn-layout--result)
+    > .mn-main
+    .mn-board-scroll
+    > .mn-harbor {
+    min-height: calc(var(--mn-viewport-height) - 270 * var(--mn-unit));
+    grid-template-columns: minmax(0, 1fr) calc(405 * var(--mn-unit));
+    grid-template-rows: minmax(max-content, 1fr) auto auto;
+    gap: calc(8 * var(--mn-unit));
+  }
+  .mn-screen[data-mn-world][data-mn-layout='L'] .mn-harbor .mn-shore {
+    align-content: space-around;
+    align-self: stretch;
+  }
+  .mn-screen[data-mn-world][data-mn-layout='L']
+    .mn-layout
+    .mn-harbor
+    .mn-lanes {
+    grid-template-rows: repeat(3, minmax(max-content, 1fr));
+  }
+  .mn-screen[data-mn-world][data-mn-layout='L']
+    .mn-layout
+    .mn-main
+    .mn-harbor
+    .mn-lanes
+    > .mn-lane {
+    grid-template-columns: calc(154 * var(--mn-unit)) minmax(0, 1fr) calc(
+        220 * var(--mn-unit)
+      );
+    gap: calc(6 * var(--mn-unit));
+  }
+  .mn-screen[data-mn-world][data-mn-layout='L']
+    .mn-layout
+    .mn-main
+    .mn-harbor
+    .mn-lanes
+    > .mn-lane
+    > .mn-track {
+    height: calc(95 * var(--mn-unit));
+    margin-inline: calc(76 * var(--mn-unit));
+  }
+  .mn-screen[data-mn-world][data-mn-layout='L']
+    .mn-layout
+    .mn-main
+    .mn-harbor
+    .mn-track
+    .mn-boat {
+    width: calc(150 * var(--mn-unit));
+    height: calc(46 * var(--mn-unit));
+    top: calc(2 * var(--mn-unit));
+  }
+  .mn-screen[data-mn-world][data-mn-layout='L']
+    .mn-layout
+    .mn-main
+    .mn-harbor
+    .mn-track-cells {
+    height: calc(30 * var(--mn-unit));
+  }
+  .mn-screen[data-mn-world][data-mn-layout='L']
+    .mn-layout
+    .mn-main
+    .mn-harbor
+    .mn-track-cells
+    > span {
+    width: min(100%, calc(29 * var(--mn-unit)));
+    height: calc(29 * var(--mn-unit));
+    display: grid;
+    place-items: center;
+    justify-self: center;
+    font-size: clamp(16px, calc(15 * var(--mn-unit)), 26px);
+    line-height: 1;
+  }
+  .mn-screen[data-mn-world][data-mn-layout='L']
+    .mn-layout
+    :is(
+      .mn-lane-heading,
+      .mn-crew,
+      .mn-dock-group,
+      .mn-specialist-group,
+      .mn-board-market,
+      .mn-merchant-rack
+    ) {
+    zoom: var(--mn-piece-scale);
+  }
+  .mn-screen[data-mn-world][data-mn-layout='L']
+    .mn-controls
+    :is(button, .mn-confirm-description) {
+    font-size: clamp(18px, calc(17 * var(--mn-unit)), 26px);
+    min-height: calc(48 * var(--mn-unit));
+  }
+}

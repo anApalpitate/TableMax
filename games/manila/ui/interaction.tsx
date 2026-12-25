@@ -527,6 +527,7 @@ export function DropTarget({
 
 export function DetailButton({
   title,
+  observe,
   children,
   detail,
   className = '',
@@ -534,6 +535,7 @@ export function DetailButton({
   title: string;
   children: ReactNode;
   detail: ReactNode;
+  observe?: (() => void) | undefined;
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -679,6 +681,19 @@ export function DetailButton({
               </button>
             </header>
             <div>{detail}</div>
+            {observe && (
+              <button
+                type="button"
+                className="mn-survey-entry"
+                onClick={() => {
+                  setOpen(false);
+                  button.current?.focus({ preventScroll: true });
+                  observe();
+                }}
+              >
+                观察这条航道
+              </button>
+            )}
           </div>,
           document.body,
         )}

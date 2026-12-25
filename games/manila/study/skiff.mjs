@@ -1,6 +1,6 @@
 // Isolated comparison rig. It is not imported by the game entry. All mesh
 // coordinates are local to the existing animated hull; it cannot take input.
-export function mountSkiffs(root, { noDevice = false } = {}) {
+export function mountSkiffs(root, { noDevice = false, failLoad = false } = {}) {
   const doc = root.ownerDocument;
   const started = performance.now();
   const stats = {
@@ -53,6 +53,7 @@ export function mountSkiffs(root, { noDevice = false } = {}) {
       if (gl && buffer) gl.deleteBuffer(buffer);
     };
     try {
+      if (failLoad) throw Error('Isolated mesh load failed');
       gl = noDevice
         ? null
         : canvas.getContext('webgl2', {
@@ -84,6 +85,7 @@ export function mountSkiffs(root, { noDevice = false } = {}) {
         uniform vec3 attitude;
         uniform vec2 frame;
         uniform float portrait;
+        out vec4 projected;
         out vec3 pigment;
         out vec3 world;
         out vec3 plank;
@@ -102,6 +104,7 @@ export function mountSkiffs(root, { noDevice = false } = {}) {
           vec2 pixel=vec2(p.x,view.y);
           if(portrait>0.5)pixel=vec2(-pixel.y,pixel.x);
           gl_Position=vec4(pixel/frame,view.x/150.,1.);
+          projected=gl_Position;
           pigment=albedo;
         }`,
       );
@@ -124,6 +127,11 @@ export function mountSkiffs(root, { noDevice = false } = {}) {
           float grain=wood*(fiber*.065-joinery*.42);
           color=vec4(pigment*(.59+.44*diffuse+grain)+vec3(.14,.11,.05)*sheen,1.);
         }`,
+      );
+      gl.transformFeedbackVaryings(
+        program,
+        ['projected'],
+        gl.INTERLEAVED_ATTRIBS,
       );
       gl.linkProgram(program);
       if (!gl.getProgramParameter(program, gl.LINK_STATUS))
@@ -227,7 +235,18 @@ export function mountSkiffs(root, { noDevice = false } = {}) {
       stats.triangles += data.length / 18;
       buffer = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+      // Append three diagnostic vertices outside the draw range. Transform
+      // feedback reads the actual shader projection without changing the mesh.
+      const marks = [
+        [99, 0, 11],
+        [0, 0, 0],
+        [-79, 17, 1],
+      ];
+      gl.bufferData(
+        gl.ARRAY_BUFFER,
+        new Float32Array([...data, ...marks.flatMap((p) => [...p, 0, 0, 0])]),
+        gl.STATIC_DRAW,
+      );
       for (const i of [0, 1]) {
         gl.enableVertexAttribArray(i);
         gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 24, i * 12);
@@ -275,6 +294,41 @@ export function mountSkiffs(root, { noDevice = false } = {}) {
         draw();
         stats.fitting++;
       }
+      canvas.measureHull = () => {
+        const result = new Float32Array(12);
+        const feedback = gl.createBuffer();
+        try {
+          gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER, feedback);
+          gl.bufferData(
+            gl.TRANSFORM_FEEDBACK_BUFFER,
+            result.byteLength,
+            gl.STREAM_READ,
+          );
+          gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, feedback);
+          gl.enable(gl.RASTERIZER_DISCARD);
+          gl.beginTransformFeedback(gl.POINTS);
+          gl.drawArrays(gl.POINTS, data.length / 6, marks.length);
+          gl.endTransformFeedback();
+          gl.getBufferSubData(gl.TRANSFORM_FEEDBACK_BUFFER, 0, result);
+          if (gl.getError() !== gl.NO_ERROR)
+            throw Error('Projection read failed');
+          const box = canvas.getBoundingClientRect();
+          return Object.fromEntries(
+            ['bow', 'center', 'cleat'].map((key, i) => [
+              key,
+              {
+                x: box.x + ((result[i * 4] + 1) * box.width) / 2,
+                y: box.y + ((1 - result[i * 4 + 1]) * box.height) / 2,
+              },
+            ]),
+          );
+        } finally {
+          gl.disable(gl.RASTERIZER_DISCARD);
+          gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
+          gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER, null);
+          gl.deleteBuffer(feedback);
+        }
+      };
       const lost = () => {
         stats.lost++;
         dispose();
@@ -294,6 +348,7 @@ export function mountSkiffs(root, { noDevice = false } = {}) {
       resize.observe(model);
       jobs.push(() => resize.disconnect());
       const motion = () => {
+        if (doc.hidden || !model.isConnected) return;
         const animation = model
           .getAnimations()
           .find((a) => a.playState === 'running');
@@ -308,11 +363,25 @@ export function mountSkiffs(root, { noDevice = false } = {}) {
         cancelAnimationFrame(frame);
         motion();
       });
+      // A branch may unload the cargo without changing the hull element.
+      // Fall back to the authorized layered terminal rather than retaining
+      // a stale 3D crate or building a new context during settlement.
+      const load = new MutationObserver(() => {
+        if (model.querySelector('.mn-freight') !== cargo) dispose();
+      });
+      load.observe(model, { childList: true });
+      jobs.push(() => load.disconnect());
       observer.observe(model, {
         attributes: true,
         attributeFilter: ['data-voyaging'],
       });
       jobs.push(() => observer.disconnect());
+      const visibility = () => {
+        cancelAnimationFrame(frame);
+        if (!doc.hidden && model.isConnected) draw();
+      };
+      doc.addEventListener('visibilitychange', visibility);
+      jobs.push(() => doc.removeEventListener('visibilitychange', visibility));
       stats.ready++;
       stops.push(dispose);
     } catch (e) {

@@ -180,7 +180,7 @@ export async function verifyTable(
   game,
   run,
   menus,
-  { interactiveStudio = false, studio = false } = {},
+  { interactiveStudio = false, studio = false, historyCache = false } = {},
 ) {
   assertWorkspaceRoot();
   assert(
@@ -277,6 +277,9 @@ export async function verifyTable(
     browser = await launchTestBrowser({
       channel: 'msedge',
       headless: !interactiveStudio,
+      ...(historyCache
+        ? { ignoreDefaultArgs: ['--disable-back-forward-cache'] }
+        : {}),
     });
     report.browser = browser.version();
     const runStart = performance.now();

@@ -17,7 +17,8 @@ import {
   type GameClient,
   type GameHost,
 } from '@tablemax/web-host';
-import type { Action, ManilaView } from '../rules/view';
+import { HarborLookout } from '../ui/HarborLookout';
+import type { Action, CargoId, ManilaView } from '../rules/view';
 import {
   HarborBoard,
   Market,
@@ -62,13 +63,22 @@ function ManilaScreen({ session }: { session: GameHost }) {
   const wide = net.available.width >= 900 && net.available.height >= 601;
   const frame =
     role === 'player'
-      ? undefined
+      ? wide
+        ? tableFrame(net.available.width, net.available.height, 1440, 900, 2)
+        : undefined
       : tableFrame(net.available.width, net.available.height, 1920, 1080, 1.8);
   // On wide tables the status joins the header's grid. Keep it inside the
   // toolbar so the host measures its text and avatar when placing the receipt.
   const statusInToolbar = role !== 'player' || wide;
   const game = view?.gameView as ManilaView | null;
-  const [panel, setPanel] = useState<'menu' | 'rules' | 'ledger' | null>(null);
+  const [panel, setPanel] = useState<
+    'menu' | 'rules' | 'ledger' | 'lookout' | null
+  >(null);
+  const [inspected, setInspected] = useState<CargoId | null>(null);
+  const observe = (cargo: CargoId | null) => {
+    setInspected(cargo);
+    setPanel('lookout');
+  };
   const [financeBoundary, setFinanceBoundary] = useState<string | null>(null);
   const [selection, setSelection] = useState<{
     boundary: string;
@@ -312,7 +322,13 @@ function ManilaScreen({ session }: { session: GameHost }) {
           </div>
         </div>
         {game.boats.length > 0 && (
-          <div className="mn-sail-log">
+          <button
+            type="button"
+            className="mn-sail-log"
+            onClick={() => observe(null)}
+            title="观察港湾"
+            aria-label={'观察港湾，航行 ' + Math.min(3, game.movement) + '/3'}
+          >
             <CopperMark kind="voyage" />
             <span>航行 {Math.min(3, game.movement)}/3</span>
             <span className="mn-sail-knots" aria-hidden="true">
@@ -320,7 +336,7 @@ function ManilaScreen({ session }: { session: GameHost }) {
                 <i key={step} data-complete={game.movement >= step} />
               ))}
             </span>
-          </div>
+          </button>
         )}
         <DecisionCountdown
           view={view}
@@ -596,6 +612,7 @@ function ManilaScreen({ session }: { session: GameHost }) {
                 <div className="mn-main">
                   <HarborBoard
                     compactHeading={role !== 'player'}
+                    observe={observe}
                     game={game}
                     names={names}
                     actions={actions}
@@ -648,15 +665,27 @@ function ManilaScreen({ session }: { session: GameHost }) {
           navigation={panel === 'menu'}
           className={`mn-overlay mn-theme mn-overlay--${panel}`}
           title={
-            panel === 'rules'
-              ? '马尼拉图文规则'
-              : panel === 'ledger'
-                ? '商人账本'
-                : '港湾菜单'
+            panel === 'lookout'
+              ? '港湾全景'
+              : panel === 'rules'
+                ? '马尼拉图文规则'
+                : panel === 'ledger'
+                  ? '商人账本'
+                  : '港湾菜单'
           }
           close={() => setPanel(null)}
         >
-          {panel === 'rules' ? (
+          {panel === 'lookout' ? (
+            game?.boats.length ? (
+              <HarborLookout
+                key={[view?.instanceId, view?.branch, game.voyage].join(':')}
+                game={game}
+                initial={inspected}
+              />
+            ) : (
+              <p>本航次尚未装船</p>
+            )
+          ) : panel === 'rules' ? (
             <RulesGuide {...manilaRulebook} />
           ) : panel === 'ledger' && game ? (
             <div className="mn-ledger">
@@ -704,6 +733,15 @@ function ManilaScreen({ session }: { session: GameHost }) {
             </div>
           ) : (
             <>
+              {!!game?.boats.length && (
+                <button
+                  type="button"
+                  className="mn-survey-entry"
+                  onClick={() => observe(null)}
+                >
+                  观察港湾
+                </button>
+              )}
               <div className="dialog-actions game-menu-settings">
                 <Settings session={session} />
               </div>

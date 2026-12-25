@@ -4,7 +4,13 @@ import { berthLabel } from './presentation';
 import { railPercent } from './harbor-space';
 import { SeaChart } from './SeaChart';
 import { avatarFor, type GameHost } from '@tablemax/web-host';
-import type { Action, ManilaView, ShareView, SpaceView } from '../rules/view';
+import type {
+  Action,
+  CargoId,
+  ManilaView,
+  ShareView,
+  SpaceView,
+} from '../rules/view';
 import { cargoColors, cargoNames, seatColors, spaceName } from './labels';
 import {
   CargoArt,
@@ -179,6 +185,7 @@ export function HarborBoard({
   locked,
   select,
   compactHeading = false,
+  observe,
   market,
   children,
 }: {
@@ -189,6 +196,7 @@ export function HarborBoard({
   locked: boolean;
   select(action: Action): void;
   compactHeading?: boolean;
+  observe?: (cargo: CargoId) => void;
   market?: ReactNode;
   children?: ReactNode;
 }) {
@@ -426,6 +434,11 @@ export function HarborBoard({
                   {cargo ? (
                     <DetailButton
                       title={`${cargoNames[cargo]}货船详情`}
+                      observe={
+                        game.boats.length && observe
+                          ? () => observe(cargo)
+                          : undefined
+                      }
                       detail={
                         <CargoDetail
                           game={game}
@@ -608,6 +621,7 @@ export function HarborBoard({
                     ) : cargo && !setup && !pilot ? (
                       <DetailButton
                         className="mn-skiff-inspect"
+                        observe={observe ? () => observe(cargo) : undefined}
                         title={
                           '查看' + cargoNames[cargo] + '船，' + destination
                         }
