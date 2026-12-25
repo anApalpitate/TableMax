@@ -501,6 +501,21 @@ function RaScreen({ session }: { session: GameHost }) {
                             </span>
                           )}
                         </div>
+                        {viewport.available.width >= 1000 &&
+                          viewport.available.height >= 580 && (
+                            <div
+                              className="ra-public-wallet"
+                              role="group"
+                              aria-label="本时代太阳盘"
+                            >
+                              {player.disks.map((value) => (
+                                <SunDisk key={value} value={value} />
+                              ))}
+                              {Array.from({ length: player.spent }, (_, i) => (
+                                <SunDisk key={'back-' + i} />
+                              ))}
+                            </div>
+                          )}
                       </article>
                     );
                   })}

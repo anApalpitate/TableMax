@@ -263,3 +263,166 @@
     overflow: auto;
   }
 }
+
+/* The wide player can compare the remaining public disks without leaving
+   the current bid. Spent disks are anonymous backs, including one's own. */
+.ra-public-wallet {
+  display: none;
+}
+@media (min-width: 1000px) and (min-height: 580px) {
+  [data-player-display='wide']
+    .ra-table[data-ra-world]
+    .ra-player-table
+    .ra-compact-auction
+    article {
+    grid-template-rows: auto auto;
+    align-content: start;
+    gap: 3px 6px;
+    padding: 6px;
+    border-radius: 16px 16px 9px 9px;
+  }
+  [data-player-display='wide'] .ra-compact-auction .ra-auction-seat-name {
+    overflow: visible;
+    white-space: normal;
+    word-break: break-all;
+    text-wrap: balance;
+    line-height: 1.2;
+  }
+  [data-player-display='wide']
+    .ra-player-table
+    .ra-compact-auction
+    .ra-public-wallet {
+    grid-column: 1/-1;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 3px;
+    padding-top: 4px;
+    border-top: 1px solid #f7df994d;
+  }
+  [data-player-display='wide'] .ra-public-wallet .ra-sun {
+    width: clamp(28px, 2.65vw, 64px);
+    filter: drop-shadow(0 2px 1px #1b16139d);
+  }
+  [data-player-display='wide']
+    .ra-player-table
+    .ra-compact-auction
+    .ra-player-seat-status {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  [data-player-display='wide']
+    .ra-compact-auction
+    .ra-player-seat-status:has(.ra-seat-badges:empty):not(
+      :has(.ra-wide-seat-label)
+    ) {
+    display: none;
+  }
+}
+@media (min-width: 1500px) and (min-height: 920px) {
+  [data-player-display='wide'] .ra-table[data-ra-world] .ra-player-layout {
+    padding-top: clamp(14px, 4dvh, 65px);
+  }
+  [data-player-display='wide'] .ra-table .ra-player-layout > div {
+    gap: calc(16 * var(--ra-display-unit));
+  }
+  [data-player-display='wide'] .ra-table .ra-player-table .ra-board {
+    padding: calc(17 * var(--ra-display-unit));
+    border-radius: calc(38 * var(--ra-display-unit))
+      calc(38 * var(--ra-display-unit)) calc(16 * var(--ra-display-unit))
+      calc(16 * var(--ra-display-unit));
+  }
+  [data-player-display='wide'] .ra-player-layout .ra-player-table .ra-lot {
+    gap: calc(9 * var(--ra-display-unit));
+    margin-top: calc(14 * var(--ra-display-unit));
+  }
+  [data-player-display='wide'] .ra-player-table .ra-track {
+    margin-block: calc(14 * var(--ra-display-unit));
+  }
+  [data-player-display='wide'] .ra-table .ra-player-layout .ra-compact-auction,
+  [data-player-display='wide'] .ra-table .ra-player-layout .ra-recap-wide {
+    gap: calc(10 * var(--ra-display-unit));
+    padding: calc(12 * var(--ra-display-unit));
+    border-radius: calc(14 * var(--ra-display-unit));
+  }
+  [data-player-display='wide']
+    .ra-table
+    .ra-player-layout
+    .ra-player-table
+    .ra-compact-auction
+    article {
+    padding: calc(10 * var(--ra-display-unit));
+    gap: calc(8 * var(--ra-display-unit));
+  }
+  [data-player-display='wide']
+    .ra-player-layout
+    :is(
+      .ra-public-wallet,
+      .ra-turn-controls,
+      .ra-bid-options,
+      .ra-personal-discs
+    ) {
+    gap: calc(8 * var(--ra-display-unit));
+  }
+  [data-player-display='wide']
+    .ra-player-layout
+    .ra-player-self
+    :is(.ra-personal, .ra-actions, .ra-decision-panel) {
+    padding: calc(16 * var(--ra-display-unit));
+  }
+  [data-player-display='wide']
+    .ra-player-layout
+    :is(
+      .ra-wide-seats-title,
+      .ra-personal .ra-personal-heading h2,
+      .ra-personal-heading strong,
+      .ra-recap-result h2
+    ) {
+    font-size: calc(21 * var(--ra-display-unit));
+  }
+  [data-player-display='wide']
+    .ra-player-layout
+    :is(.ra-forecast, .ra-personal-heading, .ra-player-board-nav) {
+    padding-block: calc(10 * var(--ra-display-unit));
+  }
+  [data-player-display='wide']
+    .ra-player-layout
+    :is(
+      .ra-turn-controls,
+      .ra-bid-options,
+      .ra-player-board-nav,
+      .ra-recap-wide
+    )
+    > button {
+    font-size: calc(18 * var(--ra-display-unit));
+    min-height: calc(48 * var(--ra-display-unit));
+  }
+  [data-player-display='wide']
+    .ra-player-layout
+    :is(
+      .ra-recap-exchange,
+      .ra-wide-recap,
+      .ra-wide-seat-label,
+      .ra-decision-note,
+      .ra-board-note
+    ) {
+    font-size: calc(17 * var(--ra-display-unit));
+  }
+  [data-player-display='wide']
+    .ra-player-layout
+    :is(.ra-personal-discs, .ra-bid-options, .ra-recap-exchange)
+    .ra-sun {
+    width: calc(38 * var(--ra-display-unit));
+    height: auto;
+  }
+  [data-player-display='wide']
+    .ra-player-layout
+    .ra-recap-tiles
+    .ra-preview-tile {
+    inline-size: calc(49 * var(--ra-display-unit));
+    min-block-size: calc(58 * var(--ra-display-unit));
+  }
+  [data-player-display='wide'] .ra-player-layout .ra-recap-tiles .ra-tile {
+    block-size: calc(52 * var(--ra-display-unit));
+  }
+}

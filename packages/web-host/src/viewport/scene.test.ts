@@ -1,6 +1,24 @@
 import { describe, it, expect } from 'vitest';
-import { sceneAnchor, sceneAxis, sceneFrame, sceneCamera } from './scene';
+import {
+  chooseSceneBox,
+  sceneAnchor,
+  sceneAxis,
+  sceneFrame,
+  sceneCamera,
+} from './scene';
 describe('world and screen coordinates', () => {
+  it('tries placements in order with independent edge and neighbour clearance', () => {
+    const board = { x: -20, y: 50, width: 300, height: 240 };
+    const price = { x: 0, y: 90, width: 60, height: 24 };
+    const near = { ...price, x: 63.5 };
+    const clear = { ...price, x: 64 };
+    expect(chooseSceneBox(board, [price, near, clear], [price], 4)).toBe(clear);
+    expect(chooseSceneBox(board, [{ ...price, y: 53 }], [], 4)).toBeUndefined();
+    expect(chooseSceneBox(board, [{ ...price, y: 53 }], [], 4, 3)?.y).toBe(53);
+    expect(chooseSceneBox(board, [price], [price])).toBeUndefined();
+    for (const width of [0, -1, Infinity, NaN])
+      expect(chooseSceneBox(board, [{ ...price, width }], [])).toBeUndefined();
+  });
   it('fits the reference table inside a displaced CSS rectangle, without scaling by DPR', () => {
     const camera = sceneCamera(
       { x: -600, y: -400, width: 1200, height: 800 },

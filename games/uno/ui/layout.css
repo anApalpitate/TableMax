@@ -6,6 +6,13 @@
   text-overflow: clip;
 }
 .uno-screen[data-uno-viewport] {
+  --uno-unit: 1px;
+}
+.uno-screen[data-uno-layout='H'],
+[data-player-display='wide'] .uno-screen[data-uno-layout='L'] {
+  --uno-unit: var(--uno-frame-scale, 1px);
+}
+.uno-screen[data-uno-viewport] {
   height: var(--uno-viewport-height, 100dvh);
   padding-top: max(8px, var(--uno-safe-top));
   padding-bottom: max(10px, var(--uno-safe-bottom));
@@ -135,22 +142,28 @@
   display: inline-block;
   white-space: nowrap;
 }
+/* Keep standalone and portrait presentation bounded. Only the explicit
+   wide player workspace allocates the larger playing surface. */
+[data-player-display='wide'] .uno-screen--player[data-uno-layout='L'] {
+  --uno-desk-width: var(--uno-work-width);
+  --uno-desk-height: var(--uno-work-height);
+}
 .uno-screen--player[data-uno-layout='L'] {
   padding-top: max(
     8px,
     var(--uno-safe-top),
-    calc((var(--uno-viewport-height) - 900px) / 2)
+    calc((var(--uno-viewport-height) - var(--uno-desk-height, 900px)) / 2)
   );
   padding-bottom: max(
     10px,
     var(--uno-safe-bottom),
-    calc((var(--uno-viewport-height) - 900px) / 2)
+    calc((var(--uno-viewport-height) - var(--uno-desk-height, 900px)) / 2)
   );
   padding-inline: max(
     18px,
     var(--uno-safe-left),
     var(--uno-safe-right),
-    calc((var(--uno-net-width) - 1440px) / 2)
+    calc((var(--uno-net-width) - var(--uno-desk-width, 1440px)) / 2)
   );
 }
 .uno-screen--player[data-uno-layout='L'][data-phase='playing'] {

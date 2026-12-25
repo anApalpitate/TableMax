@@ -240,9 +240,12 @@ export function Hand({
       >
         <div
           className="uno-hand-cards"
+          style={
+            { '--uno-slots': Math.max(1, ordered.length - 1) } as CSSProperties
+          }
           data-insert-end={drag && drag.before === null ? true : undefined}
         >
-          {ordered.map((card) => (
+          {ordered.map((card, index) => (
             <button
               type="button"
               key={card.id}
@@ -285,7 +288,14 @@ export function Hand({
               aria-label={`${cardName(card)}${card.id === self.drawnCardId ? '，刚摸到' : ''}${legalIds.has(card.id) ? '，可出牌' : ''}`}
               style={
                 {
-                  '--card-tilt': `${((Array.from(card.id).reduce((sum, char) => sum + char.charCodeAt(0), 0) % 5) - 2) * 0.65}deg`,
+                  '--card-tilt':
+                    ordered.length < 2 || ordered.length > 12
+                      ? '0deg'
+                      : (index / (ordered.length - 1) - 0.5) * 4 + 'deg',
+                  '--card-rise':
+                    ordered.length < 2 || ordered.length > 12
+                      ? '0px'
+                      : (index / (ordered.length - 1) - 0.5) ** 2 * 24 + 'px',
                 } as CSSProperties
               }
             >

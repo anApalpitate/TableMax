@@ -217,3 +217,176 @@
     min-height: calc(45 * var(--uno-unit));
   }
 }
+
+/* Public backs show the size of the packet, never a face or a card ID. */
+@media (min-width: 1220px) and (min-height: 690px) {
+  .uno-screen[data-uno-world][data-uno-layout='H'] .uno-seats .uno-seat {
+    --fan: calc(44 * var(--uno-unit));
+    grid-template-columns:
+      clamp(40px, calc(50 * var(--uno-unit)), 4vw) minmax(0, 1fr)
+      var(--fan);
+    width: clamp(238px, 18vw, calc(330 * var(--uno-unit)));
+    column-gap: calc(8 * var(--uno-unit));
+  }
+  .uno-screen[data-uno-world][data-uno-layout='H'] .uno-seats .uno-mini-hand {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    --uno-card-width: calc(24 * var(--uno-unit));
+    filter: drop-shadow(1px 3px 2px #00172e60);
+  }
+  .uno-screen[data-uno-world] .uno-mini-hand > .uno-card {
+    flex: none;
+    background: #fff8e3;
+    padding: 2px;
+    transform: rotate(-10deg);
+    border-radius: 4px;
+  }
+  .uno-screen[data-uno-world] .uno-mini-hand > .uno-card + .uno-card {
+    margin-left: calc(-19 * var(--uno-unit));
+  }
+  .uno-screen[data-uno-world] .uno-mini-hand .uno-card:nth-child(2) {
+    transform: rotate(-5deg) translateY(-2px);
+  }
+  .uno-screen[data-uno-world] .uno-mini-hand .uno-card:nth-child(3) {
+    transform: translateY(-3px);
+  }
+  .uno-screen[data-uno-world] .uno-mini-hand .uno-card:nth-child(4) {
+    transform: rotate(5deg) translateY(-2px);
+  }
+  .uno-screen[data-uno-world] .uno-mini-hand .uno-card:nth-child(5) {
+    transform: rotate(10deg);
+  }
+  .uno-screen[data-uno-world] .uno-mini-hand .uno-card-print {
+    background:
+      radial-gradient(
+        ellipse 40% 34% at 50% 50%,
+        #f3c359 0 18%,
+        #dd3c20 23% 86%,
+        #fff1d8 90% 95%,
+        transparent 98%
+      ),
+      #142139;
+  }
+  .uno-screen[data-uno-world] .uno-mini-hand .uno-card-print > * {
+    display: none;
+  }
+}
+
+/* The fan's pitch is based on the hand well, not the outside browser.
+   Keep the middle of each exposed face available for direct play. */
+.uno-screen[data-uno-world] .uno-hand-scroll {
+  scrollbar-color: #92704e transparent;
+  overscroll-behavior-inline: contain;
+}
+.uno-screen[data-uno-world] .uno-hand-cards .uno-hand-card {
+  translate: 0 var(--card-rise);
+}
+.uno-screen[data-uno-world]
+  .uno-hand-cards
+  .uno-hand-card:is(:focus-visible, .uno-hand-card--dragging) {
+  z-index: 2;
+}
+@media (min-width: 960px) {
+  .uno-screen[data-uno-world][data-uno-layout='L'] .uno-hand-scroll {
+    container-type: inline-size;
+    padding-block: calc(25 * var(--uno-unit)) calc(20 * var(--uno-unit));
+  }
+  .uno-screen[data-uno-world][data-uno-layout='L'] .uno-hand-cards {
+    justify-content: center;
+    gap: 0;
+  }
+  .uno-screen[data-uno-world][data-uno-layout='L'] .uno-hand-card {
+    --uno-card-width: clamp(
+      96px,
+      min(21cqi, 17dvh, calc(131 * var(--uno-unit))),
+      218px
+    );
+    --uno-pitch: clamp(
+      calc(var(--uno-card-width) * 0.55),
+      calc((100cqi - 18px - var(--uno-card-width)) / var(--uno-slots)),
+      calc(var(--uno-card-width) + 7px)
+    );
+  }
+  .uno-screen[data-uno-world][data-uno-layout='L']
+    .uno-hand-card
+    + .uno-hand-card {
+    margin-left: calc(var(--uno-pitch) - var(--uno-card-width));
+  }
+  .uno-screen[data-uno-world][data-uno-layout='L'] .uno-hand-section {
+    border-radius: calc(26 * var(--uno-unit)) calc(26 * var(--uno-unit))
+      calc(44 * var(--uno-unit)) calc(44 * var(--uno-unit));
+    padding: calc(16 * var(--uno-unit));
+    background: linear-gradient(165deg, #fffdf4, #ffedcd);
+    box-shadow:
+      inset 0 0 0 2px #cfad71,
+      inset 0 -6px 0 #d69749,
+      0 4px 0 #96622d,
+      0 12px 16px #72491938;
+  }
+  .uno-screen[data-uno-world][data-uno-layout='L'] .uno-hand-heading {
+    border-bottom: 1px solid #bf9d6266;
+    padding-bottom: calc(8 * var(--uno-unit));
+  }
+  .uno-screen[data-uno-world][data-uno-layout='L'] .uno-table .uno-pile {
+    --uno-card-width: min(25cqw, calc((84cqh - 76px) * 0.64), 18dvh, 240px);
+  }
+  .uno-screen[data-uno-world][data-uno-layout='L'] .uno-table {
+    container-type: size;
+    overflow: clip;
+  }
+  .uno-screen[data-uno-world][data-uno-layout='L']
+    .uno-table
+    .uno-play-direction {
+    display: grid;
+    width: min(81%, 83cqh, calc(480 * var(--uno-unit)));
+    top: 45%;
+  }
+  .uno-screen[data-uno-world][data-uno-layout='L'] .uno-table .uno-piles {
+    gap: calc(56 * var(--uno-unit));
+  }
+  .uno-screen[data-uno-world][data-uno-layout='L']
+    .uno-table
+    .uno-active-color {
+    bottom: calc(14 * var(--uno-unit));
+  }
+}
+@media (min-width: 1580px) and (min-height: 900px) {
+  .uno-screen[data-uno-world][data-uno-layout='L']
+    .uno-seats--compact
+    .uno-seat {
+    grid-template-columns: calc(44 * var(--uno-unit)) minmax(0, 1fr);
+    padding: calc(11 * var(--uno-unit));
+    column-gap: calc(9 * var(--uno-unit));
+  }
+  .uno-screen[data-uno-world][data-uno-layout='L']
+    .uno-seats--compact
+    .uno-seat-avatar {
+    width: calc(43 * var(--uno-unit));
+    height: calc(43 * var(--uno-unit));
+  }
+  .uno-screen[data-uno-world][data-uno-layout='L']
+    :is(
+      .uno-seat-info strong,
+      .uno-seat-info > span,
+      .uno-seat-info b,
+      .uno-seat-order,
+      .uno-latest,
+      .uno-table .uno-pile-label
+    ) {
+    font-size: clamp(16px, calc(15 * var(--uno-unit)), 26px);
+  }
+  .uno-screen[data-uno-world][data-uno-layout='L']
+    :is(
+      .uno-active-color,
+      .uno-turn-identity strong,
+      .uno-primary,
+      .uno-hand-heading h2
+    ) {
+    font-size: clamp(20px, calc(20 * var(--uno-unit)), 36px);
+  }
+  .uno-screen[data-uno-world][data-uno-layout='L'] .uno-primary {
+    min-height: calc(44 * var(--uno-unit));
+  }
+}

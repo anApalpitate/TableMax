@@ -1,5 +1,10 @@
 import { useLayoutEffect, useRef, type CSSProperties } from 'react';
-import { avatarFor, ScenePlane, type GameHost } from '@tablemax/web-host';
+import {
+  avatarFor,
+  chooseSceneBox,
+  ScenePlane,
+  type GameHost,
+} from '@tablemax/web-host';
 import type { UnoView } from '../types';
 import { Card } from './Card';
 import { colorNames } from './Hand';
@@ -16,85 +21,81 @@ export function Seats({
   flow?: boolean;
 }) {
   const container = useRef<HTMLDivElement>(null);
+  const pending = game.drawFour != null;
   const seatIdentity = game.seatOrder.join('|');
   useLayoutEffect(() => {
     if (compact || flow || !container.current) return;
     const root = container.current;
     const place = () => {
       const bounds = root.getBoundingClientRect();
-      const central = [
-        ...(root.parentElement?.querySelectorAll(
-          '.uno-piles .uno-card,.uno-pile-label,.uno-active-color,.uno-table-pending',
-        ) ?? []),
-      ].map((element) => element.getBoundingClientRect());
-      const pile = central.length
-        ? {
-            left: Math.min(...central.map((rect) => rect.left)),
-            right: Math.max(...central.map((rect) => rect.right)),
-            top: Math.min(...central.map((rect) => rect.top)),
-            bottom: Math.max(...central.map((rect) => rect.bottom)),
-          }
-        : null;
-      const clamp = (value: number, min: number, max: number) =>
-        Math.max(min, Math.min(max, value));
-      [...root.querySelectorAll<HTMLElement>('.uno-seat')].forEach(
-        (seat, index, all) => {
-          const angle = (index / all.length) * Math.PI * 2 - Math.PI / 2;
-          const halfW = seat.offsetWidth / 2,
-            halfH = seat.offsetHeight / 2;
-          const minX = halfW + 12,
-            maxX = bounds.width - halfW - 12;
-          const minY = halfH + 12,
-            maxY = bounds.height - halfH - 12;
-          let x = clamp(
-            bounds.width * (0.5 + Math.sin(angle) * 0.44),
-            minX,
-            maxX,
+      if (!bounds.width || !bounds.height) return;
+      const stage = {
+        x: 0,
+        y: 0,
+        width: root.clientWidth,
+        height: root.clientHeight,
+      };
+      const sx = stage.width / bounds.width,
+        sy = stage.height / bounds.height;
+      const occupied = central
+        .map((el) => el.getBoundingClientRect())
+        .filter((rect) => rect.width && rect.height)
+        .map((rect) => ({
+          x: (rect.left - bounds.left) * sx,
+          y: (rect.top - bounds.top) * sy,
+          width: rect.width * sx,
+          height: rect.height * sy,
+        }));
+      const clamp = (n: number, min: number, max: number) =>
+        Math.max(min, Math.min(n, max));
+      const positions = players.map((seat, index) => {
+        const angle = (index / players.length) * Math.PI * 2 - Math.PI / 2;
+        const width = seat.offsetWidth,
+          height = seat.offsetHeight;
+        const left = (x: number) => clamp(x, 12, stage.width - width - 12);
+        const top = (y: number) => clamp(y, 12, stage.height - height - 12);
+        const x = left(
+          stage.width * (0.5 + Math.sin(angle) * 0.44) - width / 2,
+        );
+        const y = top(
+          stage.height * (0.5 - Math.cos(angle) * 0.43) - height / 2,
+        );
+        const ideal = { x, y, width, height };
+        const other = occupied
+          .flatMap((b) => [
+            { ...ideal, x: left(b.x - width - 14) },
+            { ...ideal, x: left(b.x + b.width + 14) },
+            { ...ideal, y: top(b.y - height - 14) },
+            { ...ideal, y: top(b.y + b.height + 14) },
+          ])
+          .sort(
+            (a, b) =>
+              Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y),
           );
-          let y = clamp(
-            bounds.height * (0.5 - Math.cos(angle) * 0.43),
-            minY,
-            maxY,
-          );
-          if (pile) {
-            const left = pile.left - bounds.left - 16 - halfW;
-            const right = pile.right - bounds.left + 16 + halfW;
-            const top = pile.top - bounds.top - 16 - halfH;
-            const bottom = pile.bottom - bounds.top + 16 + halfH;
-            if (x > left && x < right && y > top && y < bottom) {
-              const options = [
-                { x: left, y },
-                { x: right, y },
-                { x, y: top },
-                { x, y: bottom },
-              ]
-                .filter(
-                  (point) =>
-                    point.x >= minX &&
-                    point.x <= maxX &&
-                    point.y >= minY &&
-                    point.y <= maxY,
-                )
-                .sort(
-                  (a, b) =>
-                    Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y),
-                );
-              if (options[0]) ({ x, y } = options[0]);
-            }
-          }
-          seat.style.setProperty('--seat-x', `${x}px`);
-          seat.style.setProperty('--seat-y', `${y}px`);
-        },
-      );
+        const options = [ideal, ...other];
+        const position =
+          chooseSceneBox(stage, options, occupied, 12, 10) ??
+          chooseSceneBox(stage, options, occupied, 2, 6) ??
+          ideal;
+        occupied.push(position);
+        return { seat, x: position.x + width / 2, y: position.y + height / 2 };
+      });
+      for (const { seat, x, y } of positions) {
+        seat.style.setProperty('--seat-x', x + 'px');
+        seat.style.setProperty('--seat-y', y + 'px');
+      }
     };
+    const players = [...root.querySelectorAll<HTMLElement>('.uno-seat')];
+    const central = [
+      ...(root.parentElement?.querySelectorAll(
+        '.uno-piles .uno-card,.uno-pile-label,.uno-active-color,.uno-table-pending',
+      ) ?? []),
+    ];
     const observer = new ResizeObserver(place);
-    observer.observe(root);
-    root
-      .querySelectorAll('.uno-seat')
-      .forEach((seat) => observer.observe(seat));
+    for (const node of [root, ...players, ...central]) observer.observe(node);
     place();
     return () => observer.disconnect();
-  }, [compact, flow, seatIdentity, game.stage]);
+  }, [compact, flow, seatIdentity, game.stage, pending]);
   const seatsById = new Map(seats.map((seat) => [seat.id, seat]));
   return (
     <div

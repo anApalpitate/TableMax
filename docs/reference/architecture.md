@@ -56,6 +56,8 @@ flowchart TB
 
 宿主按 CSS 净区提供[场景计算](../../packages/web-host/src/viewport/scene.ts)。`sceneFrame` 限定宽高和放大上限。空间不足仍由游戏重排。轴向位置与地图分别用 `sceneAxis`、`sceneCamera` 投影及反算，零面积或无效变换不接收位置输入。`sceneAnchor` 把实测物件中心换算到演出层。空矩形、非有限量和中心在层外时返回空值。滚动、换尺寸后由使用方重测，上一帧位置不能替代当前命中。[ScenePlane](../../packages/web-host/src/viewport/ScenePlane.tsx) 用 SVG 的等比居中取景承载不干预点击和读屏的图案。交互件、文字与焦点仍由对应页面维护。
 
+[位置选择](../../packages/web-host/src/viewport/scene.ts)由游戏按优先级提供候选框，`chooseSceneBox` 只在同一坐标系中比较可见范围、边距与已占用区域。无解返回空值，游戏保留等价入口或重排。电网提供城市和计费路径，UNO 提供席位与牌堆。[已保存结果的定位](../../packages/web-host/src/viewport/scene-motion.ts)用 `sceneLanding` 检查同一文档、可见中心和父级裁切，以图层实测大小换回局部 CSS 坐标。`observeSceneMotion` 合并同帧变化，不维护常驻绘制循环。隐藏、中断和减少动态时终止订阅，动作、音效及队列仍由游戏维护。
+
 接入示例见 [UNO 牌桌](../../games/uno/ui/Board.tsx)与[手牌索引](../../games/uno/ui/HandOverview.tsx)。行牌方向来自当前公开投影，索引在本人手牌可滚范围内双向换算，滑动本身不发命令。[实测入口](../../tools/test/README.md#三端物件定位)使用已有的范围和证据账本，重放同一局面、测试视口变化与手势取消。开发工具不进入游戏目录或运行包。
 
 ## 可执行的依赖与资源边界

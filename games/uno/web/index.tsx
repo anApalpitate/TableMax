@@ -92,7 +92,13 @@ function UnoScreen({ session }: { session: GameHost }) {
           1080,
           2,
         )
-      : null;
+      : sceneFrame(
+          viewport.available.width,
+          viewport.available.height,
+          1440,
+          900,
+          2,
+        );
   const game = view?.gameView as UnoView | null;
   const [panel, setPanel] = useState<
     'menu' | 'rules' | 'players' | 'history' | null
@@ -200,11 +206,9 @@ function UnoScreen({ session }: { session: GameHost }) {
       data-uno-narrow-table={narrowTable || undefined}
       style={
         {
-          ...(frame && {
-            '--uno-work-width': frame.width + 'px',
-            '--uno-work-height': frame.height + 'px',
-            '--uno-unit': frame.scale + 'px',
-          }),
+          '--uno-work-width': frame.width + 'px',
+          '--uno-work-height': frame.height + 'px',
+          '--uno-frame-scale': frame.scale + 'px',
           '--uno-viewport-height': `${viewport.viewport.height}px`,
           '--uno-net-width': `${viewport.available.width}px`,
           '--uno-safe-top': 'env(safe-area-inset-top, 0px)',

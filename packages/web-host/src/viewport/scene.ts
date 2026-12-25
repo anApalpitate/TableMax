@@ -49,6 +49,35 @@ export function sceneFrame(
 type Point = { x: number; y: number };
 type Bounds = Point & { width: number; height: number };
 
+// All boxes are expressed in one space, which can be the map's units or
+// local CSS pixels. The owner supplies ordered alternatives, including any
+// callout or outside position. Never silently overlap a mandatory object.
+export function chooseSceneBox(
+  stage: Bounds,
+  candidates: readonly Bounds[],
+  occupied: readonly Bounds[],
+  gap = 0,
+  inset = gap,
+) {
+  if (!Number.isFinite(gap + inset) || gap < 0 || inset < 0) return;
+  return candidates.find(
+    (b) =>
+      b.width > 0 &&
+      b.height > 0 &&
+      b.x >= stage.x + inset &&
+      b.y >= stage.y + inset &&
+      b.x + b.width <= stage.x + stage.width - inset &&
+      b.y + b.height <= stage.y + stage.height - inset &&
+      occupied.every(
+        (other) =>
+          b.x + b.width + gap <= other.x ||
+          other.x + other.width + gap <= b.x ||
+          b.y + b.height + gap <= other.y ||
+          other.y + other.height + gap <= b.y,
+      ),
+  );
+}
+
 /** An orthographic transform in CSS pixels. The caller owns the safe rectangle,
  * camera policy and clamping. Inverse coordinates deliberately remain unbounded
  * so a caller can reject a pointer in a letterbox rather than snapping it. */

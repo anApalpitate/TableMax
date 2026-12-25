@@ -1,6 +1,14 @@
-import { useEffect, useId, useState, type ReactNode } from 'react';
 import {
-  sceneAnchor,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useId,
+  useState,
+  type ReactNode,
+} from 'react';
+import {
+  observeSceneMotion,
+  sceneLanding,
   SettingHelp,
   type GameHost,
   type GameSetupSettingsProps,
@@ -112,15 +120,9 @@ function buildFrames(
   });
 }
 
-function flightsFor({ scene, game }: Frame): Flight[] {
+function flightsFor({ scene, game }: Frame, layer: HTMLElement): Flight[] {
   if (scene.kind !== 'won' && scene.kind !== 'god') return [];
-  const stage = { x: 0, y: 0, width: innerWidth, height: innerHeight };
-  const centerOf = (el: Element | null | undefined) => {
-    if (!el) return null;
-    const rect = el.getBoundingClientRect();
-    const p = sceneAnchor(stage, rect);
-    return p ? { ...p, width: rect.width } : null;
-  };
+  const centerOf = (el: Element | null | undefined) => sceneLanding(layer, el);
   const card = Array.from(
     document.querySelectorAll<HTMLElement>('[data-ra-seat]'),
   ).find((item) => item.dataset.raSeat === scene.seat);
@@ -163,6 +165,7 @@ export function RaPresentation({
   audioEnabled: boolean;
   children: (table?: SettlementTable) => ReactNode;
 }) {
+  const layer = useRef<HTMLDivElement>(null);
   const feedback = liveRaFeedback(session);
   const [active, setActive] = useState<{
     queue: Frame[];
@@ -180,13 +183,14 @@ export function RaPresentation({
       reduced,
       audioEnabled && !document.hidden,
     );
-    const flights = reduced ? [] : flightsFor(frames[0]!);
+    const background = document.hidden;
     const request = requestAnimationFrame(() => {
       setQueuedRevision(feedback.revision);
+      if (background || document.hidden) return;
       setActive((current) =>
         current
           ? { ...current, queue: [...current.queue, ...frames] }
-          : { queue: frames, flights },
+          : { queue: frames, flights: [] },
       );
     });
     return () => cancelAnimationFrame(request);
@@ -194,33 +198,46 @@ export function RaPresentation({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [revision]);
   const frame = active?.queue[0];
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const element = layer.current;
     if (
+      !element ||
       !frame ||
       frame.reducedMotion ||
       !['god', 'won'].includes(frame.scene.kind)
     )
       return;
-    let request = 0;
-    const reframe = () => {
-      cancelAnimationFrame(request);
-      request = requestAnimationFrame(() => {
-        const flights = flightsFor(frame);
-        // Update existing CSS motion paths without restarting the receipt,
-        // resetting its clock, or allowing an old frame to mutate a new one.
+    // Intersect with the previous paths. A disappeared endpoint cannot
+    // introduce an old tile again when its scroll region becomes visible.
+    let live: Set<string> | undefined;
+    const targets = document.querySelectorAll(
+      '.ra-central-disk,.ra-lot > li,[data-ra-seat]',
+    );
+    return observeSceneMotion(
+      element,
+      [...targets],
+      () => {
+        const flights = flightsFor(frame, element).filter(
+          (f) => !live || live.has(f.id ?? f.move!),
+        );
+        live = new Set(flights.map((f) => f.id ?? f.move!));
         setActive((current) =>
           current?.queue[0] === frame ? { ...current, flights } : current,
         );
-      });
-    };
-    window.addEventListener('resize', reframe);
-    window.addEventListener('scroll', reframe, true);
-    return () => {
-      cancelAnimationFrame(request);
-      window.removeEventListener('resize', reframe);
-      window.removeEventListener('scroll', reframe, true);
-    };
+      },
+      () =>
+        setActive((current) =>
+          current?.queue[0] === frame ? undefined : current,
+        ),
+    );
   }, [frame]);
+  useEffect(() => {
+    const stop = () => {
+      if (document.hidden) setActive(undefined);
+    };
+    document.addEventListener('visibilitychange', stop);
+    return () => document.removeEventListener('visibilitychange', stop);
+  }, []);
   useEffect(() => {
     if (!frame) return;
     const timer = window.setTimeout(() => {
@@ -231,7 +248,7 @@ export function RaPresentation({
         if (!next) return undefined;
         return {
           queue,
-          flights: next.reducedMotion ? [] : flightsFor(next),
+          flights: [],
         };
       });
     }, frame.duration);
@@ -270,6 +287,7 @@ export function RaPresentation({
       {curtain}
       {children(table)}
       <div
+        ref={layer}
         className="ra-scene"
         key={frame.key}
         data-scene={scene.kind}

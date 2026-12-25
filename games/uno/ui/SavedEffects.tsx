@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type CSSProperties } from 'react';
+import { observeSceneMotion, sceneLanding } from '@tablemax/web-host';
 import type { UnoView } from '../types';
 import { Card } from './Card';
 import {
@@ -159,54 +160,76 @@ export function SavedEffect({ game }: { game: UnoView }) {
       '.uno-draw-pile > .uno-card',
     );
     const hand = document.querySelector<HTMLElement>('.uno-hand-scroll');
-    const point = (node: HTMLElement | null, fallback: HTMLElement) => {
-      const rect = (node ?? fallback).getBoundingClientRect();
-      return {
-        x: rect.left + rect.width / 2,
-        y: rect.top + rect.height / 2,
-        width: rect.width,
-        height: rect.height,
-      };
-    };
-    if (discard) {
-      const land = point(discard, element);
-      element.style.setProperty('--land-x', `${land.x}px`);
-      element.style.setProperty('--land-y', `${land.y}px`);
-    }
-    for (const flight of element.querySelectorAll<HTMLElement>('.uno-flight')) {
-      const draw = flight.dataset.flight === 'draw';
+    const flights = [
+      ...element.querySelectorAll<HTMLElement>('.uno-flight'),
+    ].map((node) => {
+      const draw = node.dataset.flight === 'draw';
       const owner = draw ? (latest.targets[0] ?? latest.actor) : latest.actor;
       const actor = owner === game.self?.seatId && hand ? hand : seat(owner);
-      const from = point(draw ? deck : actor, element);
-      const to = point(draw ? actor : discard, element);
-      // On the shared table, stop at the near edge of the recipient's
-      // plaque. Keep the name and the updated hand count visible.
-      if (draw && actor && actor !== hand && to.width && to.height) {
-        const dx = from.x - to.x,
-          dy = from.y - to.y;
-        const reach = Math.max(
-          Math.abs(dx) / (to.width / 2 + 15),
-          Math.abs(dy) / (to.height / 2 + 18),
+      return { node, draw, actor };
+    });
+    const monitored = [
+      ...new Set([discard, deck, ...flights.map((f) => f.actor)]),
+    ];
+    const stop = observeSceneMotion(
+      element,
+      [...monitored, discard?.closest('.uno-table')],
+      () => {
+        const points = new Map(
+          monitored.map((el) => [el, sceneLanding(element, el)]),
         );
-        if (reach > 1) {
-          to.x += dx / reach;
-          to.y += dy / reach;
+        const land = points.get(discard);
+        if (land) {
+          element.style.setProperty('--land-x', land.x + 'px');
+          element.style.setProperty('--land-y', land.y + 'px');
+        } else {
+          element.style.removeProperty('--land-x');
+          element.style.removeProperty('--land-y');
         }
-      }
-      flight.style.setProperty('--from-x', `${from.x}px`);
-      flight.style.setProperty('--from-y', `${from.y}px`);
-      flight.style.setProperty('--to-x', `${to.x}px`);
-      flight.style.setProperty('--to-y', `${to.y}px`);
-      flight.style.setProperty(
-        '--uno-card-width',
-        `${draw ? 64 : Math.min(190, to.width)}px`,
-      );
-    }
+        for (const { node, draw, actor } of flights) {
+          const from = points.get(draw ? deck : actor);
+          const target = points.get(draw ? actor : discard);
+          // A resize can move the old seat outside the clip for one frame.
+          // Keep the animation clock running while hiding that stale path.
+          // Changing display here would restart the animation after reflow.
+          node.style.visibility = from && target ? '' : 'hidden';
+          if (!from || !target) {
+            continue;
+          }
+          const to = { ...target };
+          // Leave the recipient's name and public hand count readable.
+          if (draw && actor !== hand) {
+            const dx = from.x - to.x,
+              dy = from.y - to.y;
+            const reach = Math.max(
+              Math.abs(dx) / (to.width / 2 + 15),
+              Math.abs(dy) / (to.height / 2 + 18),
+            );
+            if (reach > 1) {
+              to.x += dx / reach;
+              to.y += dy / reach;
+            }
+          }
+          node.style.setProperty('--from-x', from.x + 'px');
+          node.style.setProperty('--from-y', from.y + 'px');
+          node.style.setProperty('--to-x', to.x + 'px');
+          node.style.setProperty('--to-y', to.y + 'px');
+          node.style.setProperty(
+            '--uno-card-width',
+            (draw ? 64 : Math.min(260, to.width)) + 'px',
+          );
+        }
+      },
+      () => {
+        for (const { node } of flights) node.hidden = true;
+      },
+    );
     const highlighted = latest.targets
       .map((id) => seat(id))
       .filter((node): node is HTMLElement => Boolean(node));
     for (const target of highlighted) target.dataset.feedbackTarget = 'true';
     return () => {
+      stop();
       for (const target of highlighted)
         target.removeAttribute('data-feedback-target');
     };

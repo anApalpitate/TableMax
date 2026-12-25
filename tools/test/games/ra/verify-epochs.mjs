@@ -84,6 +84,38 @@ await verifyTable('ra', async (env) => {
           );
           if (table().phase !== 'ended') assert(!m.scoreLabels);
         }
+        if (c === desk && table().phase !== 'ended') {
+          const wallets = await c.frame
+            .locator('.ra-public-wallet')
+            .evaluateAll((nodes) =>
+              nodes.map((row) => {
+                const b = row.getBoundingClientRect();
+                const card = row.closest('article').getBoundingClientRect();
+                return {
+                  inside:
+                    b.width > 0 &&
+                    b.left >= card.left &&
+                    b.right <= card.right &&
+                    b.bottom <= card.bottom &&
+                    row.scrollWidth <= row.clientWidth + 1,
+                  values: [...row.querySelectorAll('.ra-sun')].map((el) =>
+                    el.hasAttribute('data-value')
+                      ? Number(el.dataset.value)
+                      : null,
+                  ),
+                };
+              }),
+            );
+          assert.equal(wallets.length, table().players.length);
+          for (const [i, player] of table().players.entries()) {
+            assert(wallets[i].inside, 'Public disks clipped for seat ' + i);
+            assert.deepEqual(
+              wallets[i].values,
+              [...player.disks, ...Array(player.spent).fill(null)],
+              'Only public disk faces, never a spent value',
+            );
+          }
+        }
         if (label === 'full') {
           assert.equal(m.slots, 8);
           assert.equal(m.filled, 8);

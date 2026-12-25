@@ -25,6 +25,7 @@ export function useHandOrder(
     x: number;
     y: number;
     lastX: number;
+    owner: HTMLButtonElement;
     before: string | null;
     held: boolean;
     moved: boolean;
@@ -39,8 +40,12 @@ export function useHandOrder(
       if (gesture.current.held || gesture.current.moved)
         suppress.current = Date.now() + 500;
     }
+    const old = gesture.current;
     gesture.current = null;
+    if (old?.owner.hasPointerCapture(old.pointer))
+      old.owner.releasePointerCapture(old.pointer);
     cancelAnimationFrame(frame.current);
+    frame.current = 0;
     edge.current = 0;
     setDrag(null);
   };
@@ -71,9 +76,14 @@ export function useHandOrder(
     const stop = () => {
       if (gesture.current) cancel();
     };
+    const background = () => {
+      if (document.hidden) stop();
+    };
+    document.addEventListener('visibilitychange', background);
     window.addEventListener('resize', stop);
     window.addEventListener('blur', stop);
     return () => {
+      document.removeEventListener('visibilitychange', background);
       window.removeEventListener('resize', stop);
       window.removeEventListener('blur', stop);
     };
@@ -96,16 +106,19 @@ export function useHandOrder(
     return null;
   };
   const tick = () => {
-    if (!gesture.current?.held || !scroll.current) return;
-    scroll.current.scrollLeft += edge.current;
-    if (edge.current) {
-      gesture.current.before = insertion(
-        gesture.current.lastX,
-        gesture.current.id,
-      );
-      setDrag({ id: gesture.current.id, before: gesture.current.before });
+    frame.current = 0;
+    const pending = gesture.current,
+      list = scroll.current;
+    if (!pending?.held || !list) return;
+    const original = list.scrollLeft;
+    if (edge.current) list.scrollLeft += edge.current;
+    const before = insertion(pending.lastX, pending.id);
+    if (before !== pending.before) {
+      pending.before = before;
+      setDrag({ id: pending.id, before });
     }
-    frame.current = requestAnimationFrame(tick);
+    if (edge.current && list.scrollLeft !== original)
+      frame.current = requestAnimationFrame(tick);
   };
   const down = (event: PointerEvent<HTMLButtonElement>, id: string) => {
     if (locked || event.button !== 0 || !event.isPrimary) return;
@@ -116,6 +129,7 @@ export function useHandOrder(
     const pending = {
       id,
       pointer: event.pointerId,
+      owner: target,
       x: event.clientX,
       y: event.clientY,
       lastX: event.clientX,
@@ -126,7 +140,6 @@ export function useHandOrder(
         if (gesture.current !== pending || pending.moved) return;
         pending.held = true;
         setDrag({ id, before: id });
-        frame.current = requestAnimationFrame(tick);
       }, 320),
     };
     gesture.current = pending;
@@ -150,8 +163,9 @@ export function useHandOrder(
     }
     event.preventDefault();
     pending.lastX = event.clientX;
-    pending.before = insertion(event.clientX, pending.id);
-    setDrag({ id: pending.id, before: pending.before });
+    if (Math.abs(event.clientX - pending.x) > 4) pending.moved = true;
+    if (!frame.current && pending.moved)
+      frame.current = requestAnimationFrame(tick);
     const bounds = scroll.current.getBoundingClientRect();
     edge.current =
       event.clientX < bounds.left + 32
@@ -163,7 +177,18 @@ export function useHandOrder(
   const up = (event: PointerEvent<HTMLButtonElement>) => {
     const pending = gesture.current;
     if (!pending || pending.pointer !== event.pointerId) return;
-    if (pending.held && pending.before !== pending.id) {
+    if (pending.held && pending.moved && scroll.current) {
+      const box = scroll.current.getBoundingClientRect();
+      if (
+        event.clientX < box.left - 8 ||
+        event.clientX > box.right + 8 ||
+        event.clientY < box.top - 8 ||
+        event.clientY > box.bottom + 8
+      ) {
+        cancel();
+        return;
+      }
+      pending.before = insertion(event.clientX, pending.id);
       const ids = current.ids.filter((id) => id !== pending.id);
       ids.splice(
         pending.before ? Math.max(0, ids.indexOf(pending.before)) : ids.length,

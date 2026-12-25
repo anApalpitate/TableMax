@@ -166,6 +166,18 @@ await verifyTable('catalog', async (env) => {
             }
             if (row.device === 'desktop' && row.width === 3840) {
               assert(m.client[0] > m.client[1] && m.client[0] > 1920, row.name);
+              if (scene === 'uno') {
+                assert(
+                  m.content.width > m.client[0] * 0.8 &&
+                    m.content.height > m.client[1] * 0.8,
+                  JSON.stringify(m.content),
+                );
+                assert(
+                  m.stage.width > m.client[0] * 0.4 &&
+                    m.stage.height > m.client[1] * 0.5,
+                  row.name,
+                );
+              }
               if (scene === 'rummikub') {
                 assert(
                   m.content.width > m.client[0] * 0.8 &&

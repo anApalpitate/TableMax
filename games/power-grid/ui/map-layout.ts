@@ -1,3 +1,4 @@
+import { chooseSceneBox } from '@tablemax/web-host';
 import {
   BOARD_HEIGHT,
   GERMANY_CITIES,
@@ -126,8 +127,6 @@ export function mapLabels({
     y >= visible.y + gap &&
     x + width <= visible.x + visible.width - gap &&
     y + height <= visible.y + visible.height - gap;
-  const free = (box: Box) =>
-    inside(box) && !reserved.some((other) => intersects(box, other, gap));
   function put(
     anchorX: number,
     anchorY: number,
@@ -136,9 +135,13 @@ export function mapLabels({
     points: Point[],
     force = false,
   ): Label | null {
-    for (const point of points) {
-      const box = centered(point.x, point.y, width, height);
-      if (!free(box)) continue;
+    const box = chooseSceneBox(
+      visible,
+      points.map((point) => centered(point.x, point.y, width, height)),
+      reserved,
+      gap,
+    );
+    if (box) {
       reserved.push(box);
       return { ...box, anchorX, anchorY };
     }
@@ -160,10 +163,10 @@ export function mapLabels({
             visible.y + visible.height - height - gap,
           ),
         );
-        const box = { x, y, width, height };
-        if (free(box)) {
-          reserved.push(box);
-          return { ...box, anchorX, anchorY };
+        const candidate = { x, y, width, height };
+        if (chooseSceneBox(visible, [candidate], reserved, gap)) {
+          reserved.push(candidate);
+          return { ...candidate, anchorX, anchorY };
         }
       }
     }

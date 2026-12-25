@@ -31,6 +31,8 @@ process.env.TEMP = process.env.TMP = join(work, 'browser-temp');
 process.env.TABLEMAX_AUTO_MAINTENANCE = '0';
 const sourceFiles = [
   'packages/web-host/src/viewport/viewport.ts',
+  'packages/web-host/src/viewport/scene.ts',
+  'packages/web-host/src/viewport/scene-motion.ts',
   'packages/web-host/src/viewport/useViewportSnapshot.ts',
   'packages/web-host/src/index.tsx',
   'tools/test/platform/verify-viewport-measurement.mjs',
@@ -60,7 +62,9 @@ try {
     `
 import React,{useId,useState} from 'react';
 import{createRoot}from'react-dom/client';
-import{useViewportSnapshot}from ${JSON.stringify(resolve('packages/web-host/src/index.tsx'))};
+import{useViewportSnapshot,sceneLanding,observeSceneMotion}from ${JSON.stringify(resolve('packages/web-host/src/index.tsx'))};
+(window as any).measureLanding=sceneLanding;
+(window as any).watchLanding=observeSceneMotion;
 function Probe(){const id=useId(),[mounted,setMounted]=useState(false),[safe,setSafe]=useState('env(safe-area-inset-bottom, 0px)');const snapshot=useViewportSnapshot('[data-measured-root="'+id+'"]','--safe-');return <main><h1>CSS viewport fixture</h1><button id="mount" onClick={()=>setMounted(v=>!v)}>Toggle root</button><button id="safe" onClick={()=>setSafe('34px')}>Inset 34</button><button id="safe20" onClick={()=>setSafe('20px')}>Inset 20</button><output id="measure">{JSON.stringify(snapshot)}</output>{mounted&&<section data-measured-root={id} style={{'--safe-top':'env(safe-area-inset-top, 0px)','--safe-bottom':safe,'--safe-left':'0px','--safe-right':'0px'} as React.CSSProperties}>Measured root {id}</section>}</main>}
 const root=createRoot(document.querySelector('#root')!);root.render(<Probe/>);(window as any).dispose=()=>root.unmount();
 `,
@@ -138,6 +142,87 @@ const root=createRoot(document.querySelector('#root')!);root.render(<Probe/>);(w
   await page.evaluate(() => window.dispose());
   assert.equal(await page.evaluate(() => window.resizeBalance), 0);
   report.checks.push('resize-subscriptions-cleaned');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  report.anchors = await page.evaluate(async () => {
+    const layer = document.createElement('section');
+    layer.style.cssText =
+      'width:200px;height:180px;position:absolute;left:14px;top:18px';
+    const scroller = document.createElement('div');
+    scroller.style.cssText =
+      'width:190px;height:110px;overflow:auto;position:absolute;top:10px;left:5px';
+    const target = document.createElement('button');
+    target.style.cssText =
+      'position:absolute;left:40px;top:50px;width:60px;height:32px';
+    const extra = document.createElement('div');
+    extra.style.height = '300px';
+    scroller.append(extra, target);
+    layer.append(scroller);
+    document.body.append(layer);
+    const settle = () =>
+      new Promise((done) =>
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => requestAnimationFrame(done)),
+        ),
+      );
+    let count = 0,
+      closed = 0,
+      point;
+    const stop = window.watchLanding(
+      layer,
+      [target],
+      () => {
+        count++;
+        point = window.measureLanding(layer, target);
+      },
+      () => {
+        closed++;
+      },
+    );
+    const rows = [];
+    for (const zoom of [1, 1.25, 1.5, 1]) {
+      layer.style.zoom = zoom;
+      scroller.scrollTop = 0;
+      window.dispatchEvent(new Event('resize'));
+      await settle();
+      const initial = point;
+      const before = count;
+      for (let i = 0; i < 15; i++) scroller.dispatchEvent(new Event('scroll'));
+      await settle();
+      const coalesced = count - before;
+      scroller.scrollTop = 24;
+      await settle();
+      const after = point;
+      scroller.scrollTop = 104;
+      await settle();
+      rows.push({ zoom, initial, after, coalesced, clipped: point === null });
+    }
+    const idle = count;
+    await settle();
+    const quiet = count === idle;
+    window.dispatchEvent(new Event('resize'));
+    window.dispatchEvent(new Event('pagehide'));
+    stop();
+    window.dispatchEvent(new Event('resize'));
+    await settle();
+    target.remove();
+    const absent = window.measureLanding(layer, target);
+    layer.remove();
+    return { rows, quiet, closed, absent, stale: count !== idle };
+  });
+  for (const row of report.anchors.rows) {
+    assert(
+      Math.abs(row.initial.x - 75) < 0.6 && Math.abs(row.initial.y - 76) < 0.6,
+      JSON.stringify(row),
+    );
+    assert(Math.abs(row.after.y - 52) < 0.6, JSON.stringify(row));
+    assert.equal(row.coalesced, 1);
+    assert(row.clipped);
+  }
+  assert(report.anchors.quiet && !report.anchors.stale);
+  assert.equal(report.anchors.absent, null);
+  assert.equal(report.anchors.closed, 1);
+  assert.equal(await page.evaluate(() => window.resizeBalance), 0);
+  report.checks.push('zoom-100-125-150-scroll-clipping-interrupt-cleanup');
   const outer = await context.newPage();
   await outer.goto(server.url);
   await outer.evaluate(() => {

@@ -27,12 +27,27 @@ function layout(root) {
     b.left < a.right &&
     b.top < a.bottom;
   const direction = root.querySelector('.uno-play-direction');
+  const table = root.querySelector('.uno-table')?.getBoundingClientRect();
+  const ring = direction?.getBoundingClientRect();
+  const faces = [...root.querySelectorAll('.uno-hand-card')]
+    .map((el) => el.getBoundingClientRect())
+    .filter((b) => b.width);
   return {
     overlap: seats.some(
       (seat, i) =>
         seats.slice(i + 1).some((b) => hits(seat, b)) ||
         stacks.some((b) => hits(seat, b)),
     ),
+    exposed: faces.map(
+      (b, i) => Math.min(b.right, faces[i + 1]?.left ?? b.right) - b.left,
+    ),
+    ringBox: ring?.toJSON(),
+    tableBox: table?.toJSON(),
+    ringInside:
+      table &&
+      ring &&
+      ring.top >= table.top - 0.5 &&
+      ring.bottom <= table.bottom + 0.5,
     totalSeatArea: Math.round(
       seats.reduce((n, s) => n + s.width * s.height, 0),
     ),
@@ -95,6 +110,15 @@ await verifyTable('uno', async (env) => {
         assert.equal(m.overlap, false);
         assert(m.overflow <= 1);
         if (c === admin) assert.equal(m.hand, 0);
+        if (c === desk)
+          assert(
+            m.ringInside,
+            'Direction ring crosses the seat or status area',
+          );
+        assert(
+          m.exposed.every((n) => n >= 44),
+          JSON.stringify({ device: c.device, label, pitch: m.exposed }),
+        );
         assert.equal(
           m.direction,
           table().direction === 1 ? '顺时针行牌' : '逆时针行牌',
@@ -162,6 +186,17 @@ await verifyTable('uno', async (env) => {
         .locator('.uno-hand-card--dragging')
         .waitFor({ state: 'detached' });
       assert.deepEqual(await ids(), initial);
+      await touch('touchStart', first.x + 16, first.y + 48);
+      await phone.frame.locator('.uno-hand-card--dragging').waitFor();
+      await touch('touchMove', first.x + 90, first.y + 48);
+      await phone.page.setViewportSize({ width: 390, height: 660 });
+      await phone.frame
+        .locator('.uno-hand-card--dragging')
+        .waitFor({ state: 'detached' });
+      await touch('touchEnd');
+      await phone.page.setViewportSize({ width: 390, height: 844 });
+      assert.deepEqual(await ids(), initial);
+      assert.equal(submissions(), start);
       await hand.first().press('Alt+ArrowRight');
       assert.deepEqual(await ids(), [
         initial[1],
@@ -196,6 +231,61 @@ await verifyTable('uno', async (env) => {
         .locator('.uno-cue-emblem')
         .evaluate((el) => getComputedStyle(el).scale);
       assert.match(symbols, /^-1/);
+      const flight = reverse.locator('[data-flight=play]');
+      const originalFlight = await flight.elementHandle();
+      for (const [width, height] of [
+        [1464, 824],
+        [1280, 720],
+      ]) {
+        await admin.page.setViewportSize({ width, height });
+        const path = await admin.page
+          .waitForFunction(
+            () => {
+              const flight = document.querySelector(
+                '.uno-saved-effect[data-uno-cue="reverse"] [data-flight="play"]',
+              );
+              const top = document
+                .querySelector('.uno-discard-pile > .uno-card')
+                ?.getBoundingClientRect();
+              if (!flight || !top) return false;
+              const trace = (window.sceneFlightTrace ??= []);
+              trace.push([
+                innerWidth,
+                performance.now(),
+                flight.hidden,
+                getComputedStyle(flight).visibility,
+                flight.style.getPropertyValue('--to-x'),
+                flight.style.getPropertyValue('--to-y'),
+                top.x + top.width / 2,
+                top.y + top.height / 2,
+              ]);
+              if (
+                flight.hidden ||
+                getComputedStyle(flight).visibility !== 'visible'
+              )
+                return false;
+              const value = (axis) =>
+                parseFloat(flight.style.getPropertyValue('--to-' + axis));
+              return (
+                Math.hypot(
+                  value('x') - top.x - top.width / 2,
+                  value('y') - top.y - top.height / 2,
+                ) < 1
+              );
+            },
+            null,
+            { timeout: 950 },
+          )
+          .finally(async () => {
+            env.report.flightTrace = await admin.page.evaluate(
+              () => window.sceneFlightTrace,
+            );
+          });
+        await path.dispose();
+        assert(await originalFlight.evaluate((node) => node.isConnected));
+      }
+      await originalFlight.dispose();
+      env.report.reframed = 'reverse';
       await inMotion('reverse');
       assert.equal(
         await phone.frame
