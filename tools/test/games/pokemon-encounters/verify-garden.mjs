@@ -135,6 +135,15 @@ await verifyTable('pokemon-encounters', async (env) => {
       assert.equal(await slot(phone, 4).getAttribute('aria-pressed'), 'true');
       await slot(phone, 1).tap();
       await snap(phone, 'pair');
+      assert.equal(await phone.frame.locator('.garden-pair-map').count(), 1);
+      for (const client of [admin, desk]) {
+        assert.equal(
+          await client.frame
+            .locator('.garden-pair-map,.garden-study [data-order]')
+            .count(),
+          0,
+        );
+      }
       const pair = () =>
         phone.frame
           .locator('button[data-pick-order]')
@@ -152,6 +161,23 @@ await verifyTable('pokemon-encounters', async (env) => {
         assert.equal(await slot(phone, 4).getAttribute('data-pick-order'), '1');
         assert.equal(await slot(phone, 1).getAttribute('data-pick-order'), '2');
         assert(await confirm(phone).isEnabled());
+        const inset = await phone.frame
+          .locator('.garden-pair-map')
+          .evaluate((el) => {
+            const b = el.getBoundingClientRect(),
+              p = el.closest('.submit-choice').getBoundingClientRect();
+            return {
+              marks: el.querySelectorAll('rect').length,
+              inside:
+                b.width > 0 &&
+                b.left >= p.left &&
+                b.right <= p.right &&
+                b.top >= p.top &&
+                b.bottom <= p.bottom,
+              images: el.querySelectorAll('image,img').length,
+            };
+          });
+        assert.deepEqual(inset, { marks: 6, inside: true, images: 0 });
       }
       const a = committed().boards[table().turnSeat];
       await save(phone, confirm(phone));
@@ -197,6 +223,49 @@ await verifyTable('pokemon-encounters', async (env) => {
       assert(await confirm(desk).isDisabled());
       await slot(desk, 5).click();
       await snap(desk, 'peek-target');
+      const study = desk.frame.locator('.garden-study');
+      assert.equal(
+        await study.locator('button[data-order="1"]').textContent(),
+        '6',
+      );
+      assert.equal(await study.locator('img,[data-slot]').count(), 0);
+      assert.equal(await admin.frame.locator('.garden-study').count(), 0);
+      const beforeShortcut = submissions();
+      const shortcut = study.locator('button[data-study-slot="5"]');
+      assert.equal(await study.locator('button:enabled').count(), 4);
+      await shortcut.click();
+      assert(await confirm(desk).isDisabled());
+      await shortcut.click();
+      assert.equal(await slot(desk, 5).getAttribute('aria-pressed'), 'true');
+      assert.equal(submissions(), beforeShortcut);
+      assert(
+        await shortcut.evaluate(
+          (el) => el.getBoundingClientRect().height >= 44,
+        ),
+      );
+      const countAtResize = submissions(),
+        heldRev = host().revision;
+      for (const [width, height, mode] of [
+        [650, 900, 'P'],
+        [1280, 720, 'L'],
+      ]) {
+        await desk.page.setViewportSize({ width, height });
+        await desk.frame
+          .locator('.pokemon-screen[data-layout="' + mode + '"]')
+          .waitFor();
+        await desk.measureScreen(layout);
+        const focus = await slot(desk, 5).evaluate(
+          (el) => el.ownerDocument.activeElement === el,
+        );
+        assert(
+          focus,
+          'Keyboard focus follows the selected public position in ' + mode,
+        );
+        assert.equal(await slot(desk, 5).getAttribute('aria-pressed'), 'true');
+        assert.equal(submissions(), countAtResize);
+        assert.equal(host().revision, heldRev);
+      }
+      env.report.focusRoundTrip = true;
       const prePeek = committed();
       // Never capture the private card, including on automatic failure screenshots.
       try {

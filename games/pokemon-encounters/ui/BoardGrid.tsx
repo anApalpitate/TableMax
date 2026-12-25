@@ -83,7 +83,11 @@ export function BoardGrid({
               selected.includes(index) ? selected.indexOf(index) + 1 : undefined
             }
             disabled={locked || !selectable.includes(index)}
-            aria-label={slot.label}
+            aria-label={
+              selected.length === 2 && selected.includes(index)
+                ? slot.label + '，第' + (selected.indexOf(index) + 1) + '个选择'
+                : slot.label
+            }
             aria-pressed={selected.includes(index)}
             onKeyDown={(event) => {
               if (

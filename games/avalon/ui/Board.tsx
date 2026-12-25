@@ -17,6 +17,8 @@ const ringCells = [
   [3, 1],
   [2, 1],
 ];
+import { councilCell } from './council-layout';
+import { TeamRibbons } from './TeamRibbons';
 import type { AvalonView, ProposalResult } from '../types';
 import { Crown, Relic, BallotMark } from './Relic';
 import { RoleCard } from './RoleCard';
@@ -243,6 +245,10 @@ export function Council({
           </g>
         </ScenePlane>
       </div>
+      {game.team.length > 0 &&
+        ['discussion', 'vote', 'quest'].includes(game.phase) && (
+          <TeamRibbons seats={game.team} />
+        )}
       <div className="av-council-center">
         <span className="av-table-sigil" aria-hidden="true">
           <Crown />
@@ -296,6 +302,7 @@ export function Council({
           ]
             .filter(Boolean)
             .join('，');
+          const cell = councilCell(game.seatOrder.length, index);
           const coordinate =
             game.seatOrder.length === 5
               ? [
@@ -325,6 +332,14 @@ export function Council({
                 {
                   '--seat-x': `${coordinate[0]}%`,
                   '--seat-y': `${coordinate[1]}%`,
+                  '--av-place': cell
+                    ? [
+                        cell.row,
+                        cell.column,
+                        'span 1',
+                        'span ' + cell.span,
+                      ].join(' / ')
+                    : undefined,
                   '--av-row': ringCells[index]?.[0],
                   '--av-column': ringCells[index]?.[1],
                 } as CSSProperties

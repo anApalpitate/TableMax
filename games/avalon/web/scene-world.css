@@ -144,7 +144,7 @@
   }
 }
 @media (min-width: 1500px) and (min-height: 900px) {
-  .avalon-screen[data-av-world][data-av-layout='H']
+  .avalon-screen[data-av-world]:is([data-av-layout='H'], [data-av-layout='L'])
     .av-council
     .av-seat
     .av-seat-portrait {
@@ -152,18 +152,20 @@
     height: calc(73 * var(--av-unit));
     margin-bottom: calc(11 * var(--av-unit));
   }
-  .avalon-screen[data-av-world][data-av-layout='H']
+  .avalon-screen[data-av-world]:is([data-av-layout='H'], [data-av-layout='L'])
     .av-council
     .av-seat
     > strong,
-  .avalon-screen[data-av-world][data-av-layout='H'] .av-status-bar strong {
+  .avalon-screen[data-av-world]:is([data-av-layout='H'], [data-av-layout='L'])
+    .av-status-bar
+    strong {
     font-size: calc(22 * var(--av-unit));
   }
-  .avalon-screen[data-av-world][data-av-layout='H']
+  .avalon-screen[data-av-world]:is([data-av-layout='H'], [data-av-layout='L'])
     .av-council
     .av-seat
     .av-seat-status,
-  .avalon-screen[data-av-world][data-av-layout='H']
+  .avalon-screen[data-av-world]:is([data-av-layout='H'], [data-av-layout='L'])
     :is(
       .av-quest-card-count,
       .av-score,
@@ -173,49 +175,143 @@
     ) {
     font-size: calc(18 * var(--av-unit));
   }
-  .avalon-screen[data-av-world][data-av-layout='H'] .av-council .av-seat-index {
+  .avalon-screen[data-av-world]:is([data-av-layout='H'], [data-av-layout='L'])
+    .av-council
+    .av-seat-index {
     width: calc(26 * var(--av-unit));
     height: calc(26 * var(--av-unit));
     font-size: calc(17 * var(--av-unit));
   }
-  .avalon-screen[data-av-world][data-av-layout='H']
+  .avalon-screen[data-av-world]:is([data-av-layout='H'], [data-av-layout='L'])
     .av-council
     .av-leader-crown {
     width: calc(38 * var(--av-unit));
     height: calc(28 * var(--av-unit));
     top: calc(-20 * var(--av-unit));
   }
-  .avalon-screen[data-av-world][data-av-layout='H']
+  .avalon-screen[data-av-world]:is([data-av-layout='H'], [data-av-layout='L'])
     .av-council
     .av-table-sigil {
     width: calc(60 * var(--av-unit));
     height: calc(60 * var(--av-unit));
   }
-  .avalon-screen[data-av-world][data-av-layout='H']
+  .avalon-screen[data-av-world]:is([data-av-layout='H'], [data-av-layout='L'])
     .av-council-center
     > strong {
     font-size: calc(28 * var(--av-unit));
   }
-  .avalon-screen[data-av-world][data-av-layout='H']
+  .avalon-screen[data-av-world]:is([data-av-layout='H'], [data-av-layout='L'])
     .av-campaign
     .av-quest-token {
     min-height: calc(100 * var(--av-unit));
     grid-template-columns: calc(60 * var(--av-unit)) minmax(0, 1fr);
   }
-  .avalon-screen[data-av-world][data-av-layout='H'] .av-campaign .av-pennant {
+  .avalon-screen[data-av-world]:is([data-av-layout='H'], [data-av-layout='L'])
+    .av-campaign
+    .av-pennant {
     width: calc(57 * var(--av-unit));
     height: calc(72 * var(--av-unit));
   }
-  .avalon-screen[data-av-world][data-av-layout='H']
+  .avalon-screen[data-av-world]:is([data-av-layout='H'], [data-av-layout='L'])
     .av-campaign
     .av-quest-token
     > strong {
     font-size: calc(24 * var(--av-unit));
   }
-  .avalon-screen[data-av-world][data-av-layout='H'] .av-campaign-side {
+  .avalon-screen[data-av-world]:is([data-av-layout='H'], [data-av-layout='L'])
+    .av-campaign-side {
     width: calc(306 * var(--av-unit));
   }
-  .avalon-screen[data-av-world][data-av-layout='H'] .av-pennant b {
+  .avalon-screen[data-av-world]:is([data-av-layout='H'], [data-av-layout='L'])
+    .av-pennant
+    b {
     font-size: calc(26 * var(--av-unit));
+  }
+}
+
+.av-team-ribbons {
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.88;
+  filter: drop-shadow(0 2px 2px #11221db0);
+}
+.avalon-screen[data-av-layout='P'] .av-team-ribbons {
+  display: none;
+}
+.avalon-screen[data-av-world] .av-public-footer .game-menu-entry {
+  min-height: 44px;
+  border-radius: 22px;
+}
+@media (min-width: 960px) and (min-height: 700px) {
+  .avalon-screen[data-av-world][data-av-layout='L'] {
+    --av-side: clamp(300px, 26vw, calc(365 * var(--av-unit)));
+    padding-inline: max(
+      12px,
+      var(--av-safe-left),
+      var(--av-safe-right),
+      calc((100% - var(--av-work-width)) / 2)
+    );
+    padding-block: max(
+      12px,
+      var(--av-safe-top),
+      var(--av-safe-bottom),
+      calc((var(--av-viewport-height) - var(--av-work-height)) / 2)
+    );
+  }
+  .avalon-screen[data-av-world][data-av-layout='L'][data-phase='discussion'],
+  .avalon-screen[data-av-world][data-av-layout='L'] .av-workspace--player {
+    grid-template-columns: minmax(0, 1fr) var(--av-side);
+    column-gap: calc(17 * var(--av-unit));
+  }
+  .avalon-screen[data-av-layout='L'][data-av-world] .av-council--expanded {
+    align-self: stretch;
+    min-height: calc(410 * var(--av-unit));
+  }
+  .avalon-screen[data-av-layout='L'][data-av-world]
+    .av-council--expanded
+    .av-council-seats {
+    position: absolute;
+    inset: 0;
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+    gap: calc(9 * var(--av-unit));
+    align-items: center;
+  }
+  .avalon-screen[data-av-world] .av-council--expanded .av-seat {
+    align-self: center;
+  }
+  .avalon-screen[data-av-world] .av-council .av-seat > strong {
+    border-radius: 20px 20px 9px 9px;
+    padding-inline: 6px;
+  }
+}
+@media (min-width: 1500px) and (min-height: 900px) {
+  .avalon-screen[data-av-world]:is([data-av-layout='H'], [data-av-layout='L'])
+    .av-council
+    .av-seat
+    > strong {
+    width: min(98%, calc(221 * var(--av-unit)));
+  }
+  .avalon-screen[data-av-world] .av-council--expanded .av-seat {
+    min-height: calc(155 * var(--av-unit));
+    padding-block: calc(8 * var(--av-unit));
+  }
+  .avalon-screen[data-av-world] .av-player-controls {
+    gap: calc(15 * var(--av-unit));
+    padding: calc(18 * var(--av-unit));
+  }
+  .avalon-screen[data-av-world]
+    :is(.av-player-controls, .av-public-footer)
+    button {
+    min-height: calc(48 * var(--av-unit));
+    font-size: clamp(18px, calc(18 * var(--av-unit)), 32px);
+  }
+  .avalon-screen[data-av-world] .av-player-controls h2 {
+    font-size: calc(23 * var(--av-unit));
+  }
+  .avalon-screen[data-av-world] .av-table-wood {
+    inset: 5% 4%;
   }
 }

@@ -222,6 +222,11 @@ await verifyTable('avalon', async (env) => {
           await admin.frame.locator('.av-seat--selected').count(),
           0,
         );
+        for (const client of [admin, phone, desk])
+          assert.equal(
+            await client.frame.locator('.av-team-ribbons').count(),
+            0,
+          );
         await snap(phone, 'rejected');
         db.exec('DROP TRIGGER deny_proposal');
       } finally {
@@ -245,6 +250,33 @@ await verifyTable('avalon', async (env) => {
       await snap(speaker, 'speaking');
       await snap(admin, 'speaking');
       await snap(desk, 'speaking');
+      for (const client of [desk, admin]) {
+        const ribbons = client.frame.locator('.av-team-ribbons [data-ribbon]');
+        assert.deepEqual(
+          (
+            await ribbons.evaluateAll((rows) =>
+              rows.map((n) => n.dataset.ribbon),
+            )
+          ).sort(),
+          [...table().team].sort(),
+        );
+        await ribbons.evaluateAll((nodes) => {
+          for (const n of nodes) {
+            const p = n.querySelector('path');
+            if (
+              p.getTotalLength() < 1 ||
+              getComputedStyle(n).display === 'none'
+            )
+              throw Error('Missing confirmed team ribbon');
+          }
+        });
+      }
+      assert.equal(
+        await admin.frame
+          .locator('.av-public-footer button')
+          .evaluate((el) => el.getBoundingClientRect().height >= 44),
+        true,
+      );
       await press(
         speaker,
         speaker.frame.locator('[data-av-action=finish-discussion]'),

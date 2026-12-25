@@ -172,7 +172,15 @@ function AvalonScreen({ session }: { session: GameHost }) {
           1080,
           2,
         )
-      : null;
+      : viewport.available.width >= 960
+        ? sceneFrame(
+            viewport.available.width,
+            viewport.available.height,
+            1440,
+            900,
+            2,
+          )
+        : null;
   const game = view?.gameView as AvalonView | null;
   const player = role === 'player';
   const [panel, setPanel] = useState<

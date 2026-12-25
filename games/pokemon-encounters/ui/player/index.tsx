@@ -1,4 +1,4 @@
-import { useState, useContext, type ReactNode } from 'react';
+import { useState, useContext, useRef, type ReactNode } from 'react';
 import { SavedMotion } from '../motion';
 import type { JsonValue } from '@tablemax/game-sdk';
 import type { Action } from '../../rules';
@@ -7,10 +7,97 @@ import { Board, CardFace } from '../cards';
 import { decisionGuidance } from '../decision-guidance';
 import { DecisionHint } from '../DecisionHint';
 
-import {
-  LandscapeDecisionLayout,
-  PortraitDecisionLayout,
-} from '../PlayerDecisionLayout';
+import { DecisionFrame } from '../PlayerDecisionLayout';
+import { original } from '../../variants/original';
+
+// A location-only inset, deliberately independent of the cards, art and
+// private peek. It shows the proposed pair even when the board is scrolled.
+function PairMap({ slots }: { slots: number[] }) {
+  const { columns, rows } = original.layout;
+  const point = (n: number) => ({
+    x: 8 + (n % columns) * 16,
+    y: 8 + Math.floor(n / columns) * 16,
+  });
+  const a = point(slots[0]!),
+    b = point(slots[1]!);
+  return (
+    <svg
+      className="garden-pair-map"
+      viewBox={`0 0 ${columns * 16} ${rows * 16}`}
+      aria-hidden="true"
+      focusable="false"
+    >
+      {Array.from({ length: columns * rows }, (_, i) => {
+        const { x, y } = point(i);
+        return (
+          <rect
+            key={i}
+            x={x - 6}
+            y={y - 6}
+            width="12"
+            height="12"
+            rx="3"
+            fill={
+              slots[0] === i
+                ? '#05665c'
+                : slots[1] === i
+                  ? '#ffcf52'
+                  : '#f9e6bb'
+            }
+            stroke={slots.includes(i) ? '#513b20' : '#af9566'}
+          />
+        );
+      })}
+      <path
+        d={`M${a.x} ${a.y} L${b.x} ${b.y}`}
+        stroke="#503815"
+        strokeWidth="2"
+        strokeDasharray="2 2"
+      />
+      <circle cx={a.x} cy={a.y} r="2.5" fill="#ffffff" />
+      <circle cx={b.x} cy={b.y} r="2.5" fill="#70421b" />
+    </svg>
+  );
+}
+
+/** Only slot numbers cross into the study, never cards or peek results. */
+function PositionStudy({
+  available,
+  selected,
+  locked,
+  select,
+}: {
+  locked: boolean;
+  select(slot: number): void;
+  available: readonly number[];
+  selected: readonly number[];
+}) {
+  const { columns, rows } = original.layout;
+  return (
+    <div
+      role="group"
+      aria-label="按位置选择卡位"
+      className="garden-study"
+      style={{ gridTemplateColumns: 'repeat(' + columns + ',1fr)' }}
+    >
+      {Array.from({ length: columns * rows }, (_, i) => (
+        <button
+          type="button"
+          key={i}
+          data-study-slot={i}
+          disabled={locked || !available.includes(i)}
+          aria-label={'选择位置 ' + (i + 1)}
+          aria-pressed={selected.includes(i)}
+          onClick={() => select(i)}
+          data-open={available.includes(i) || undefined}
+          data-order={selected.indexOf(i) + 1 || undefined}
+        >
+          {i + 1}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export function PlayerControls({
   view,
@@ -47,6 +134,20 @@ export function PlayerControls({
     ),
   );
   const [target, setTarget] = useState(targets[0] ?? '');
+  const otherSlots = actions.flatMap((a) =>
+    a.type === 'mew-target' && a.seat === target ? [a.slot] : [],
+  );
+  const chooseOther = (slot: number) =>
+    setSelection(
+      selection?.type === 'mew-target' &&
+        selection.seat === target &&
+        selection.slot === slot
+        ? null
+        : (actions.find(
+            (a) =>
+              a.type === 'mew-target' && a.seat === target && a.slot === slot,
+          ) ?? null),
+    );
   const chooseOwn = (slot: number) => {
     if (view.phase === 'snorlax-choice') {
       if (first === null || first === slot) {
@@ -195,9 +296,20 @@ export function PlayerControls({
       </span>
     </div>
   );
-  const Layout = landscape ? LandscapeDecisionLayout : PortraitDecisionLayout;
+  const decisionRoot = useRef<HTMLDivElement>(null);
+  const lastFocus = useRef<HTMLElement | null>(null);
   return (
     <div
+      ref={decisionRoot}
+      onFocusCapture={(event) => {
+        lastFocus.current = event.target;
+      }}
+      onBlurCapture={(event) => {
+        // A media query may hide the focused shortcut one frame before the
+        // parent switches layouts. Preserve that position, not a normal blur.
+        if (event.relatedTarget || event.target.getClientRects().length)
+          lastFocus.current = null;
+      }}
       className="pokemon-player"
       data-phase={view.phase}
       data-draft={selection ? 'ready' : first !== null ? 'partial' : undefined}
@@ -214,7 +326,10 @@ export function PlayerControls({
         setFirst(null);
       }}
     >
-      <Layout
+      <DecisionFrame
+        landscape={landscape}
+        root={decisionRoot}
+        lastFocus={lastFocus}
         context={
           <>
             {status}
@@ -285,11 +400,7 @@ export function PlayerControls({
                         <Board
                           view={view}
                           seatId={seat}
-                          slots={actions.flatMap((a) =>
-                            a.type === 'mew-target' && a.seat === seat
-                              ? [a.slot]
-                              : [],
-                          )}
+                          slots={otherSlots}
                           selected={
                             selection?.type === 'mew-target' &&
                             selection.seat === seat
@@ -297,20 +408,7 @@ export function PlayerControls({
                               : []
                           }
                           locked={locked}
-                          select={(slot) =>
-                            setSelection(
-                              selection?.type === 'mew-target' &&
-                                selection.seat === seat &&
-                                selection.slot === slot
-                                ? null
-                                : (actions.find(
-                                    (a) =>
-                                      a.type === 'mew-target' &&
-                                      a.seat === seat &&
-                                      a.slot === slot,
-                                  ) ?? null),
-                            )
-                          }
+                          select={chooseOther}
                         />
                       </section>
                     ))}
@@ -321,6 +419,21 @@ export function PlayerControls({
         }
         actions={
           <>
+            {landscape &&
+              !waiting &&
+              !view.peek &&
+              (ownSlots.length > 0 || view.phase === 'mew-other') && (
+                <PositionStudy
+                  selected={
+                    selection?.type === 'mew-target'
+                      ? [selection.slot]
+                      : selectedSlots
+                  }
+                  available={view.phase === 'mew-other' ? otherSlots : ownSlots}
+                  locked={locked}
+                  select={view.phase === 'mew-other' ? chooseOther : chooseOwn}
+                />
+              )}
             {landscape && view.peek && !waiting && closePeek}
             {waiting ? (
               <p className="waiting-turn">{waiting}</p>
@@ -361,6 +474,7 @@ export function PlayerControls({
                             )
                           ) : selection.type === 'swap' ? (
                             <span className="swap-preview">
+                              {!landscape && <PairMap slots={selectedSlots} />}
                               <b>{selectedSlots[0]! + 1}</b>
                               <span aria-hidden="true">⇄</span>
                               <b>{selectedSlots[1]! + 1}</b>交换位置

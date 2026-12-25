@@ -462,3 +462,78 @@
     padding: calc(16 * var(--garden-unit));
   }
 }
+
+/* A compact order diagram on phones and a second direct path to the same slot on desktop. */
+.pokemon-screen[data-garden] .garden-pair-map {
+  width: 44px;
+  height: 30px;
+  pointer-events: none;
+  flex: none;
+}
+.pokemon-screen[data-garden] .garden-study {
+  display: none;
+}
+@media (min-height: 650px) and (min-width: 960px) {
+  .pokemon-screen[data-garden]
+    .player-decision-workbench:has(
+      .decision-dashboard[data-player-zone='quiet']
+    )
+    .garden-study {
+    display: grid;
+    width: min(82%, calc(210 * var(--garden-unit)));
+    gap: calc(4 * var(--garden-unit));
+    margin: 0 auto calc(10 * var(--garden-unit));
+    padding: calc(6 * var(--garden-unit));
+    background: linear-gradient(164deg, #b4cfa288, #f6f5ce);
+    border: 1px solid #ae9153;
+    border-radius: 18px 10px;
+    box-shadow: inset 0 2px 4px #60401955;
+  }
+}
+.pokemon-screen[data-garden] .garden-study > button {
+  padding: 2px;
+  min-width: 44px;
+  min-height: max(44px, calc(34 * var(--garden-unit)));
+  box-shadow: none;
+  opacity: 1;
+  border-radius: 8px 5px 10px 6px;
+  border: 1px dashed #a78c5b;
+  background: #e6dec4;
+  color: #665531;
+  text-align: center;
+  font-size: calc(18 * var(--garden-unit));
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+.pokemon-screen[data-garden] .garden-study [data-open] {
+  color: #134c40;
+  border: 1px solid #62966c;
+  background: #ffffed;
+}
+.pokemon-screen[data-garden] .garden-study [data-order] {
+  color: #402604;
+  background: #ffdd6b;
+  border: 1px solid #a76a0c;
+  font-weight: 800;
+  box-shadow: inset 0 0 0 2px #fff5c9;
+}
+.pokemon-screen[data-garden]
+  [data-phase='snorlax-choice']
+  .garden-study
+  [data-order='1'] {
+  background: #075d52;
+  color: #fffef0;
+  box-shadow: inset 0 0 0 2px #72d8b6;
+}
+.pokemon-screen[data-garden][data-layout='P']
+  .game-table
+  .pokemon-player
+  .swap-preview {
+  gap: clamp(4px, 1.6vw, 8px);
+  white-space: nowrap;
+}
+@media (max-height: 680px) {
+  .pokemon-screen[data-garden].player .pokemon-board > .garden-sprig {
+    display: none;
+  }
+}

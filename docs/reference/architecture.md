@@ -44,7 +44,7 @@ flowchart TB
 
 ## 游戏呈现的当前分层
 
-`DecisionContent`父抽象下的手机与电脑实现决定信息密度：手机保留紧凑卡面与操作，电脑增加阶段抬头、牌源说明与研究图。两端共用控制器，旋转不重建草稿，不复制确认逻辑；外框仍用既有PlayerDecisionLayout。它们只属于宝可梦，未升级为所有游戏必须采用的布局框架，原则见[界面复用](ui-composition.md)。
+宝可梦原版用 [PlayerDecisionLayout](../../games/pokemon-encounters/ui/PlayerDecisionLayout.tsx) 区分竖向操作序列与宽屏场地、工作台。[同一决策控制器](../../games/pokemon-encounters/ui/player/index.tsx)持有位置、顺序和提交。手机保留紧凑卡面，电脑在适用阶段加位置研究图。实体控件与研究图来自同一合法选择。布局更换只恢复仍获授权的焦点。早期 DecisionContent 记录按当时玩法与版本追溯。原则见[界面复用](ui-composition.md)。
 
 保存反馈经playback解释，再由纯`PresentationClock`管理队列、计时、消费与取消；`presentation-anchors`读取实际授权DOM；React Context订阅并清理；`entrance-descriptors`仅提供演出时长／范围，SavedEffects消费描述和当前漫画切入渲染。运行播放不再依赖旧关节姿态元数据。实例／分支／角色组成授权连续性键，变化时消费已有反馈并取消旧计时；同一授权下正常进入下一小局，仍可播放该次新保存反馈。秘密卡面不得为动画补入公共DOM，减少动态继续走静态替代。
 
