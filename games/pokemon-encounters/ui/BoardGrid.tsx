@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { GardenSprig } from './GardenSprig';
 import { topology, type BoardLayout } from '../shared/topology';
 import { nextSelectableSlot } from './board-focus';
 
@@ -99,8 +100,9 @@ export function BoardGrid({
                 selectable,
               );
               if (next === null) return;
-              const target =
-                event.currentTarget.parentElement?.children.item(next);
+              const target = event.currentTarget.parentElement
+                ?.querySelectorAll('button[data-slot]')
+                .item(next);
               if (target instanceof HTMLButtonElement && !target.disabled) {
                 event.preventDefault();
                 target.focus();
@@ -139,6 +141,7 @@ export function BoardGrid({
           </div>
         );
       })}
+      {import.meta.env?.MODE === 'scene-trial' && select && <GardenSprig />}
     </div>
   );
 }

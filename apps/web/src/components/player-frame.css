@@ -230,3 +230,21 @@
     display: none;
   }
 }
+
+/* On large landscape displays keep the wide player frame landscape. Leave
+   the display switch outside it, and never rescale the embedded document. */
+.player-frame[data-scene-frame][data-player-display='wide']
+  .player-frame__viewport {
+  --frame-x: 96px;
+  --frame-y: 32px;
+  width: min(calc(100vw - var(--frame-x)), clamp(1600px, 160dvh, 2880px));
+  height: min(
+    calc(100dvh - var(--frame-y)),
+    clamp(1066.667px, calc((100vw - var(--frame-x)) * 0.68), 1800px)
+  );
+}
+.player-frame[data-scene-frame][data-workspace-layout='wide']
+  .player-frame__viewport {
+  --frame-x: 72px;
+  --frame-y: 16px;
+}

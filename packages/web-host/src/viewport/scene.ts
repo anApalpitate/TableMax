@@ -92,3 +92,22 @@ export function sceneCamera(
   };
   return { x, y, scale, project, read, bounds };
 }
+
+/** Convert the center of a measured object into the local CSS space of an
+ * overlay. Off-screen, empty and stale measurements cannot start a flight. */
+export function sceneAnchor(stage: Bounds, object: Bounds) {
+  const x = object.x - stage.x + object.width / 2;
+  const y = object.y - stage.y + object.height / 2;
+  if (
+    ![x, y, stage.width, stage.height, object.width, object.height].every(
+      Number.isFinite,
+    ) ||
+    Math.min(stage.width, stage.height, object.width, object.height) <= 0 ||
+    x < 0 ||
+    y < 0 ||
+    x > stage.width ||
+    y > stage.height
+  )
+    return null;
+  return { x, y };
+}

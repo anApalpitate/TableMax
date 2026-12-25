@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useState, type CSSProperties } from 'react';
-import { useViewportSnapshot } from '@tablemax/web-host';
+import { sceneFrame, useViewportSnapshot } from '@tablemax/web-host';
 
 type Layout = 'H' | 'P' | 'L';
 function preference() {
@@ -35,6 +35,10 @@ export function usePokemonViewport(player: boolean) {
         : width > height
           ? 'L'
           : 'P';
+  const frame =
+    import.meta.env?.MODE === 'scene-trial' && layout !== 'P'
+      ? sceneFrame(width, height, player ? 1440 : 1920, player ? 900 : 1080, 2)
+      : null;
   return {
     id,
     layout,
@@ -43,6 +47,11 @@ export function usePokemonViewport(player: boolean) {
     // P390 is a representative test viewport, not a newly promised minimum.
     belowMinimum: layout === 'H' && (width < 1280 || height < 720),
     style: {
+      ...(frame && {
+        '--garden-width': frame.width + 'px',
+        '--garden-height': frame.height + 'px',
+        '--garden-unit': frame.scale + 'px',
+      }),
       '--pokemon-net-width': `${width}px`,
       '--pokemon-net-height': `${height}px`,
       '--pokemon-safe-top': 'env(safe-area-inset-top, 0px)',

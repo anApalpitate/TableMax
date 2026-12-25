@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { sceneAxis, sceneFrame, sceneCamera } from './scene';
+import { sceneAnchor, sceneAxis, sceneFrame, sceneCamera } from './scene';
 describe('world and screen coordinates', () => {
   it('fits the reference table inside a displaced CSS rectangle, without scaling by DPR', () => {
     const camera = sceneCamera(
@@ -35,6 +35,19 @@ describe('world and screen coordinates', () => {
         expect(axis.read(axis.project(13))).toBe(13);
       }
     }
+  });
+  it('anchors to the visible center after a fractional scroll or resize, never to a stale edge', () => {
+    const stage = { x: 50.25, y: -20, width: 300, height: 144 };
+    const card = { x: 98.75, y: 16, width: 44, height: 62 };
+    expect(sceneAnchor(stage, card)).toEqual({ x: 70.5, y: 67 });
+    expect(sceneAnchor({ ...stage, x: 100.25 }, card)).toEqual({
+      x: 20.5,
+      y: 67,
+    });
+    expect(sceneAnchor({ ...stage, width: 70 }, card)).toBeNull();
+    expect(sceneAnchor(stage, { ...card, height: 0 })).toBeNull();
+    expect(sceneAnchor(stage, { ...card, y: Infinity })).toBeNull();
+    expect(sceneAnchor({ ...stage, width: NaN }, card)).toBeNull();
   });
   it('refuses zero or invalid transforms and never shrinks a workspace ceiling', () => {
     const area = { x: 0, y: 0, width: 40, height: 50 };

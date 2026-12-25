@@ -13,6 +13,7 @@ import { SavedMotion, ActionTargets, EffectTargets } from './motion';
 import { SavedEffects, type TrailAnchors } from './effects';
 import { ActivityFeed } from './ActivityFeed';
 import { WinTrack } from './WinTrack';
+import { GardenSprig } from './GardenSprig';
 import type { RoomFeedback } from '@tablemax/web-host';
 import { actionEffects } from './presentation-state';
 
@@ -218,6 +219,9 @@ export function GameTable({
                 data-seat={seat.id}
               >
                 <div className="seat-heading">
+                  {import.meta.env?.MODE === 'scene-trial' && !player && (
+                    <GardenSprig />
+                  )}
                   {game.matchWinners.includes(seat.id) && (
                     <span
                       className="winner-crown"

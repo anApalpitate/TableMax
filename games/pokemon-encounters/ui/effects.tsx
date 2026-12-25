@@ -12,7 +12,11 @@ import {
 } from '../../../assets/games/pokemon-encounters/catalog';
 import { drawMotifs, effectScene, additionalEntrances } from './effect-scene';
 import { SavedMotion } from './motion';
-import type { PublicAction, RoomFeedback } from '@tablemax/web-host';
+import {
+  sceneAnchor,
+  type PublicAction,
+  type RoomFeedback,
+} from '@tablemax/web-host';
 import { actionEffects, actionTrailScope } from './presentation-state';
 import './effects.css';
 import { AbilityEntrance } from './AbilityEntrance';
@@ -101,12 +105,7 @@ function SavedActionTrails({
     };
     const point = (element: Element | null | undefined): Point | null => {
       const rect = visibleRect(element);
-      return rect
-        ? {
-            x: rect.left + rect.width / 2 - bounds.left,
-            y: rect.top + rect.height / 2 - bounds.top,
-          }
-        : null;
+      return rect ? sceneAnchor(bounds, rect) : null;
     };
     const node = (
       tag: string,
@@ -289,13 +288,11 @@ function SavedActionTrails({
     const anchors = trailAnchors?.();
     const previousPoint = (rect: HeldAnchor | undefined) => {
       if (!rect) return null;
-      const p = {
-        x: rect.x - scrollX + rect.width / 2 - bounds.left,
-        y: rect.y - scrollY + rect.height / 2 - bounds.top,
-      };
-      return p.x >= 0 && p.x <= bounds.width && p.y >= 0 && p.y <= bounds.height
-        ? p
-        : null;
+      return sceneAnchor(bounds, {
+        ...rect,
+        x: rect.x - scrollX,
+        y: rect.y - scrollY,
+      });
     };
     const heldPoint = game.held
       ? point(held)

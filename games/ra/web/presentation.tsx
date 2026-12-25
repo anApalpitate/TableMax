@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import {
+  sceneAnchor,
   SettingHelp,
   type GameHost,
   type GameSetupSettingsProps,
@@ -71,8 +72,8 @@ type Flight = {
   id?: string;
   disk?: number;
   move?: 'paid' | 'received';
-  from: DOMRect;
-  to: DOMRect;
+  from: { x: number; y: number; width: number };
+  to: { x: number; y: number };
 };
 const entranceDuration = 1333;
 const reducedEntranceDuration = 500;
@@ -113,29 +114,34 @@ function buildFrames(
 
 function flightsFor({ scene, game }: Frame): Flight[] {
   if (scene.kind !== 'won' && scene.kind !== 'god') return [];
+  const stage = { x: 0, y: 0, width: innerWidth, height: innerHeight };
+  const centerOf = (el: Element | null | undefined) => {
+    if (!el) return null;
+    const rect = el.getBoundingClientRect();
+    const p = sceneAnchor(stage, rect);
+    return p ? { ...p, width: rect.width } : null;
+  };
   const card = Array.from(
     document.querySelectorAll<HTMLElement>('[data-ra-seat]'),
   ).find((item) => item.dataset.raSeat === scene.seat);
-  const to = card?.querySelector('.ra-seat-holdings')?.getBoundingClientRect();
-  if (!to) return [];
+  const to =
+    centerOf(card?.querySelector('.ra-seat-holdings')) ?? centerOf(card);
   const slots = document.querySelectorAll('.ra-lot > li');
   const boards =
     scene.kind === 'won' ? scene.tiles : [{ id: scene.id, slot: scene.slot }];
   const flights: Flight[] = boards.flatMap(({ id, slot }) => {
-    const from = slots[slot]?.getBoundingClientRect();
-    return from ? [{ id, from, to }] : [];
+    const from = centerOf(slots[slot]);
+    return from && to ? [{ id, from, to }] : [];
   });
   // A spent god leaves play. Its emblem is shown by RaEntrance, but only
   // the acquired tile travels. The vacated lot must remain empty.
   if (scene.kind === 'won') {
     const exchange = exchangeFor(scene, game.lastAuction);
-    const center = document
-      .querySelector('.ra-central-disk .ra-sun')
-      ?.getBoundingClientRect();
+    const center = centerOf(document.querySelector('.ra-central-disk .ra-sun'));
     const row = card?.querySelector('.ra-seat-summary-disks');
-    const seat = (
-      row?.querySelector('[data-spent]:last-child .ra-sun') ?? row
-    )?.getBoundingClientRect();
+    const seat = centerOf(
+      row?.querySelector('[data-spent]:last-child .ra-sun') ?? row,
+    );
     if (center && seat && exchange) {
       flights.push(
         { disk: exchange.paid, move: 'paid', from: seat, to: center },
@@ -188,6 +194,33 @@ export function RaPresentation({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [revision]);
   const frame = active?.queue[0];
+  useEffect(() => {
+    if (
+      !frame ||
+      frame.reducedMotion ||
+      !['god', 'won'].includes(frame.scene.kind)
+    )
+      return;
+    let request = 0;
+    const reframe = () => {
+      cancelAnimationFrame(request);
+      request = requestAnimationFrame(() => {
+        const flights = flightsFor(frame);
+        // Update existing CSS motion paths without restarting the receipt,
+        // resetting its clock, or allowing an old frame to mutate a new one.
+        setActive((current) =>
+          current?.queue[0] === frame ? { ...current, flights } : current,
+        );
+      });
+    };
+    window.addEventListener('resize', reframe);
+    window.addEventListener('scroll', reframe, true);
+    return () => {
+      cancelAnimationFrame(request);
+      window.removeEventListener('resize', reframe);
+      window.removeEventListener('scroll', reframe, true);
+    };
+  }, [frame]);
   useEffect(() => {
     if (!frame) return;
     const timer = window.setTimeout(() => {
@@ -269,12 +302,10 @@ export function RaPresentation({
             className="ra-scene-flight"
             style={
               {
-                left: from.left + from.width / 2,
-                top: from.top + from.height / 2,
-                '--dx':
-                  to.left + to.width / 2 - from.left - from.width / 2 + 'px',
-                '--dy':
-                  to.top + to.height / 2 - from.top - from.height / 2 + 'px',
+                left: from.x,
+                top: from.y,
+                '--dx': to.x - from.x + 'px',
+                '--dy': to.y - from.y + 'px',
                 '--flight-size': Math.min(move ? 68 : 101, from.width) + 'px',
                 '--flight-delay': Math.min(i, 8) * 17 + 'ms',
               } as React.CSSProperties

@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components -- Lazy adapter exports a GameClient. */
-import { useId, useState } from 'react';
+import { useId, useState, type CSSProperties } from 'react';
 import {
   RulebookIcon,
   SoundIcon,
@@ -14,6 +14,9 @@ import {
   ScreenLink,
   SessionFeedback,
   SettingHelp,
+  sceneAxis,
+  sceneFrame,
+  useViewportSnapshot,
   useAudioOutput,
   type GameClient,
   type GameHost,
@@ -41,6 +44,8 @@ import './table-details.css';
 import './player-wide.css';
 import './temple.css';
 import './era.css';
+import { WingedSun } from './WingedSun';
+import './nile.css';
 
 const causes = {
   drawRa: '抽到拉',
@@ -50,6 +55,20 @@ const causes = {
 const pushBoatPreference = 'tablemax:ra:auction-push-boat';
 
 function RaScreen({ session }: { session: GameHost }) {
+  const viewportId = useId();
+  const viewport = useViewportSnapshot(
+    `[data-ra-viewport="${viewportId}"]`,
+    '--ra-safe-',
+  );
+  const player = session.role === 'player';
+  const world = import.meta.env?.MODE === 'scene-trial';
+  const frame = sceneFrame(
+    viewport.available.width,
+    viewport.available.height,
+    player ? 1440 : 1920,
+    player ? 900 : 1080,
+    2,
+  );
   const canPlay = useAudioOutput();
   const [soundEnabled, setSoundEnabled] = useSoundPreference();
   const quiet =
@@ -184,10 +203,22 @@ function RaScreen({ session }: { session: GameHost }) {
   return (
     <main
       className="ra-table shell"
+      data-ra-viewport={viewportId}
+      data-ra-world={world || undefined}
+      data-epoch={game?.epoch}
+      style={
+        world
+          ? ({
+              '--ra-work-width': frame.width + 'px',
+              '--ra-work-height': frame.height + 'px',
+              '--ra-display-unit': frame.scale + 'px',
+            } as CSSProperties)
+          : undefined
+      }
       data-role={session.role}
       data-players={game?.players.length}
     >
-      <Horizon />
+      <Horizon epoch={world ? game?.epoch : undefined} />
       <header className="ra-header">
         <ScreenLink
           className="button secondary ra-home"
@@ -306,6 +337,7 @@ function RaScreen({ session }: { session: GameHost }) {
             <div className="ra-player-table">
               <section className="ra-board" aria-label="公共牌桌">
                 <div className="ra-status">
+                  {world && <WingedSun />}
                   <h2>
                     {game.epoch < 3 && (
                       <TableArt
@@ -714,7 +746,9 @@ function RaTrack({
   limit: number;
   pushKey: string;
 }) {
-  const position = drawn ? ((drawn - 0.5) / limit) * 100 : 0;
+  const position = drawn
+    ? (sceneAxis(0, 100, limit)?.project(drawn - 0.5) ?? 0)
+    : 0;
   return (
     <div className="ra-track">
       <span>

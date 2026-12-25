@@ -1,7 +1,12 @@
 import { memo, useId } from 'react';
 
-/** A static carved panorama. The horizon is never a progress indicator. */
-export const Horizon = memo(function Horizon() {
+/** The sun follows the public epoch. The numeric track stays authoritative. */
+export const Horizon = memo(function Horizon({
+  epoch = 1,
+}: {
+  epoch?: number | undefined;
+}) {
+  const shift = epoch === 3 ? 29 : epoch === 2 ? 14 : 0;
   const root = useId();
   const id = (name: string) => root + '-' + name;
   const paint = (name: string) => 'url(#' + id(name) + ')';
@@ -66,27 +71,29 @@ export const Horizon = memo(function Horizon() {
         </g>
       </defs>
       <path d="M0 0H1440V198H0Z" fill={paint('sky')} />
-      <ellipse cx="804" cy="153" rx="467" ry="158" fill={paint('light')} />
-      <g stroke="#ffde9c" fill="none">
-        <circle cx="804" cy="143" r="83" strokeWidth="2" />
-        <circle
-          cx="804"
-          cy="143"
-          r="88"
-          strokeDasharray="1 5"
-          strokeWidth="4"
-        />
-        <circle cx="804" cy="143" r="98" strokeOpacity=".34" />
-      </g>
-      <circle cx="804" cy="143" r="76" fill={paint('sun')} />
-      <g stroke="#ffce7c" strokeOpacity=".39" fill="none">
-        {Array.from({ length: 25 }, (_, i) => (
-          <path
-            key={i}
-            transform={`rotate(${i * 8 - 96} 804 143)`}
-            d={i % 3 ? 'M804 40V27' : 'M804 39V12'}
+      <g transform={`translate(0 ${shift})`}>
+        <ellipse cx="804" cy="153" rx="467" ry="158" fill={paint('light')} />
+        <g stroke="#ffde9c" fill="none">
+          <circle cx="804" cy="143" r="83" strokeWidth="2" />
+          <circle
+            cx="804"
+            cy="143"
+            r="88"
+            strokeDasharray="1 5"
+            strokeWidth="4"
           />
-        ))}
+          <circle cx="804" cy="143" r="98" strokeOpacity=".34" />
+        </g>
+        <circle cx="804" cy="143" r="76" fill={paint('sun')} />
+        <g stroke="#ffce7c" strokeOpacity=".39" fill="none">
+          {Array.from({ length: 25 }, (_, i) => (
+            <path
+              key={i}
+              transform={`rotate(${i * 8 - 96} 804 143)`}
+              d={i % 3 ? 'M804 40V27' : 'M804 39V12'}
+            />
+          ))}
+        </g>
       </g>
       <path
         d="M0 107Q150 126 330 149L442 118 498 137 549 129 632 159 682 147 721 158 798 171 923 142 1004 158 1160 103 1440 131V201H0Z"

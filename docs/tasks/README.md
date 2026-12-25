@@ -6,7 +6,7 @@
 
 ## 桌游场景架构革新
 
-[架构与逐款迁移](tabletop-scene-architecture.md) · [验证方案与首轮目标](tabletop-scene-validation.md)。[进度与证据](../reports/tabletop-scene-implementation.md)。前三款试点、编辑器、盒子、UNO、拉密和阿瓦隆已完成源码对照。接续宝可梦原版、太阳神和八款合流。默认入口尚未切换。
+[架构与逐款迁移](tabletop-scene-architecture.md) · [验证方案与首轮目标](tabletop-scene-validation.md)。[进度与证据](../reports/tabletop-scene-implementation.md)。第 0–4 批已完成源码联验。默认入口待整套撤回与签名装配核对。
 
 ## 真人与实机体验
 

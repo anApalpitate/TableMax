@@ -52,7 +52,7 @@ flowchart TB
 
 ## 场景几何与局部画面
 
-宿主按 CSS 净区提供[场景计算](../../packages/web-host/src/viewport/scene.ts)。`sceneFrame` 限定宽高和放大上限。空间不足仍由游戏重排。轴向位置与地图分别用 `sceneAxis`、`sceneCamera` 投影及反算，零面积或无效变换不接收位置输入。[ScenePlane](../../packages/web-host/src/viewport/ScenePlane.tsx) 用 SVG 的等比居中取景承载不干预点击和读屏的图案。交互件、文字与焦点仍由对应页面维护。
+宿主按 CSS 净区提供[场景计算](../../packages/web-host/src/viewport/scene.ts)。`sceneFrame` 限定宽高和放大上限。空间不足仍由游戏重排。轴向位置与地图分别用 `sceneAxis`、`sceneCamera` 投影及反算，零面积或无效变换不接收位置输入。`sceneAnchor` 把实测物件中心换算到演出层。空矩形、非有限量和中心在层外时返回空值。滚动、换尺寸后由使用方重测，上一帧位置不能替代当前命中。[ScenePlane](../../packages/web-host/src/viewport/ScenePlane.tsx) 用 SVG 的等比居中取景承载不干预点击和读屏的图案。交互件、文字与焦点仍由对应页面维护。
 
 接入示例见 [UNO 牌桌](../../games/uno/ui/Board.tsx)与[手牌索引](../../games/uno/ui/HandOverview.tsx)。行牌方向来自当前公开投影，索引在本人手牌可滚范围内双向换算，滑动本身不发命令。[实测入口](../../tools/test/README.md#三端物件定位)使用已有的范围和证据账本，重放同一局面、测试视口变化与手势取消。开发工具不进入游戏目录或运行包。
 

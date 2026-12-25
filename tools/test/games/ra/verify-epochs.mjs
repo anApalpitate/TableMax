@@ -22,6 +22,26 @@ function layout(root) {
       ),
   );
   return {
+    small: all('.ra-public-seats .ra-preview-tile:enabled').filter(
+      (el) =>
+        Math.min(
+          el.getBoundingClientRect().width,
+          el.getBoundingClientRect().height,
+        ) < 43.9,
+    ).length,
+    visibleHoldings: all('.ra-public-seats .ra-seat-holdings').every(
+      (el) =>
+        el.clientHeight + 1 >= el.scrollHeight &&
+        el.scrollWidth <= el.clientWidth + 1,
+    ),
+    height: innerHeight,
+    lastSeat: Math.max(
+      0,
+      ...all('.ra-public-seats article').map(
+        (el) => el.getBoundingClientRect().bottom,
+      ),
+    ),
+    overY: document.documentElement.scrollHeight - innerHeight,
     slots: lots.length,
     filled: all('.ra-lot [data-occupied="true"]').length,
     overlap,
@@ -54,6 +74,14 @@ await verifyTable('ra', async (env) => {
         assert(m.over <= 1 && !m.overlap && m.noArt === 0, JSON.stringify(m));
         if (c === admin) {
           assert(!m.privateTotal);
+          assert.equal(m.small, 0);
+          assert(
+            m.visibleHoldings && m.lastSeat <= m.height + 1 && m.overY <= 1,
+            'All five public holdings must fit ' +
+              label +
+              ': ' +
+              JSON.stringify(m),
+          );
           if (table().phase !== 'ended') assert(!m.scoreLabels);
         }
         if (label === 'full') {
@@ -136,6 +164,37 @@ await verifyTable('ra', async (env) => {
           if (!full) {
             await hide();
             await all('full');
+            for (const c of clients) {
+              const position = await c.frame
+                .locator('.ra-track-slots')
+                .evaluate((el) => {
+                  const boat = el
+                    .querySelector('.ra-track-token')
+                    .getBoundingClientRect();
+                  const marks = [...el.querySelectorAll('.ra-track-step')];
+                  const step = marks.findIndex(
+                    (m) => m.dataset.current === 'true',
+                  );
+                  const box = marks[step]?.getBoundingClientRect();
+                  return {
+                    index: step + 1,
+                    drawn: Number(el.getAttribute('aria-valuenow')),
+                    difference: box
+                      ? Math.abs(
+                          box.left + box.width / 2 - boat.left - boat.width / 2,
+                        )
+                      : null,
+                  };
+                });
+              assert.equal(position.index, before.raDrawn);
+              assert.equal(position.drawn, before.raDrawn);
+              if (before.raDrawn)
+                assert(
+                  position.difference !== null && position.difference <= 1.5,
+                  JSON.stringify(position),
+                );
+              (env.report.track ??= []).push({ device: c.device, ...position });
+            }
             privacy();
           }
           full++;
@@ -177,6 +236,64 @@ await verifyTable('ra', async (env) => {
         if (!wins && now.scenes.some((s) => s.kind === 'won')) {
           const receipt = admin.frame.locator('.ra-entrance-exchange');
           await receipt.waitFor();
+          const target = now.scenes.find((s) => s.kind === 'won').seat;
+          const resized = [];
+          const paid = admin.frame.locator('.ra-scene-flight[data-move=paid]');
+          await paid.waitFor();
+          const originalFlight = await paid.elementHandle();
+          for (const [width, height] of [
+            [1420, 790],
+            [1280, 720],
+          ]) {
+            await admin.page.setViewportSize({ width, height });
+            const match = await admin.page.waitForFunction(
+              (seatId) => {
+                const card = [
+                  ...document.querySelectorAll('[data-ra-seat]'),
+                ].find((el) => el.dataset.raSeat === seatId);
+                const center = document
+                  .querySelector('.ra-central-disk .ra-sun')
+                  ?.getBoundingClientRect();
+                const seat = card
+                  ?.querySelector(
+                    '.ra-seat-summary-disks [data-spent]:last-child .ra-sun',
+                  )
+                  ?.getBoundingClientRect();
+                if (!center || !seat) return false;
+                const near = (kind, from, to) => {
+                  const flight = document.querySelector(
+                    '.ra-scene-flight[data-move="' + kind + '"]',
+                  );
+                  if (!flight) return false;
+                  const x = parseFloat(flight.style.left),
+                    y = parseFloat(flight.style.top);
+                  const dx = parseFloat(flight.style.getPropertyValue('--dx')),
+                    dy = parseFloat(flight.style.getPropertyValue('--dy'));
+                  return (
+                    Math.hypot(
+                      x - from.left - from.width / 2,
+                      y - from.top - from.height / 2,
+                    ) < 1 &&
+                    Math.hypot(
+                      x + dx - to.left - to.width / 2,
+                      y + dy - to.top - to.height / 2,
+                    ) < 1
+                  );
+                };
+                return (
+                  near('paid', seat, center) && near('received', center, seat)
+                );
+              },
+              target,
+              { timeout: 1200 },
+            );
+            assert(await match.jsonValue());
+            assert(await originalFlight.evaluate((el) => el.isConnected));
+            await match.dispose();
+            resized.push({ width, height });
+          }
+          await originalFlight.dispose();
+          env.report.exchangeResize = resized;
           await admin.page.waitForFunction(() =>
             window.tablePlayback.some(
               (s) => s.volume === 0.5 && s.result === 'started',

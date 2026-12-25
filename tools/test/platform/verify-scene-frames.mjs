@@ -58,6 +58,23 @@ function geometry(root) {
   const rect = screens[0]?.getBoundingClientRect();
   return {
     layers,
+    progress: [
+      ...root.querySelectorAll(
+        '.pokemon-screen.host .decision-progress .progress-label',
+      ),
+    ].map((el) => {
+      const b = el.getBoundingClientRect();
+      const title = el.closest('.decision-status').getBoundingClientRect();
+      const visible = document.elementFromPoint(
+        b.x + b.width / 2,
+        b.y + b.height / 2,
+      );
+      return {
+        contained: b.top >= title.top - 1 && b.bottom <= title.bottom + 1,
+        front: el.contains(visible) || visible?.contains(el),
+        text: parseFloat(getComputedStyle(el).fontSize),
+      };
+    }),
     stage: root
       .querySelector(
         '.uno-table,.av-council,.rk-table,.pg-board,.ra-table,.pokemon-screen',
@@ -103,6 +120,17 @@ await verifyTable('catalog', async (env) => {
           ],
           check(m, row) {
             assert.equal(m.screens, 1, row.name);
+            if (row.device === 'desktop' && row.width === 3840) {
+              assert(m.client[0] > m.client[1] && m.client[0] > 1920, row.name);
+            }
+            if (scene === 'pokemon-encounters' && row.device === 'host') {
+              assert.equal(m.layers.length, n, row.name);
+              assert.equal(m.progress.length, n, row.name);
+              assert(
+                m.progress.every((p) => p.contained && p.front && p.text >= 16),
+                JSON.stringify({ name: row.name, progress: m.progress }),
+              );
+            }
             assert(
               m.rootWidth > 0 && m.rootHeight > 0 && m.over <= 1,
               row.name,

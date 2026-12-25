@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import * as game from '../../../../games/pokemon-encounters/index.ts';
-import { verifyTable, withTable } from '../../support/source-table.mjs';
+import {
+  checkDraftRotation,
+  verifyTable,
+  withTable,
+} from '../../support/source-table.mjs';
 import { beginFrameSample } from '../../support/frame-sample.mjs';
 import { beginPlaybackSample } from '../../support/playback-sample.mjs';
 import { withBlockedSave } from '../../support/blocked-save.mjs';
@@ -48,6 +52,7 @@ await verifyTable('pokemon-encounters', async (env) => {
       tokens,
       committed,
       retryLast,
+      submissions,
     }) => {
       const table = () => host().gameView;
       const current = tokens.find(
@@ -130,6 +135,24 @@ await verifyTable('pokemon-encounters', async (env) => {
       assert.equal(await slot(phone, 4).getAttribute('aria-pressed'), 'true');
       await slot(phone, 1).tap();
       await snap(phone, 'pair');
+      const pair = () =>
+        phone.frame
+          .locator('button[data-pick-order]')
+          .evaluateAll((nodes) =>
+            nodes.map((n) => [n.dataset.slot, n.dataset.pickOrder]),
+          );
+      await checkDraftRotation(env, scene, phone, submissions, pair);
+      for (const [width, height] of [
+        [320, 568],
+        [390, 660],
+        [390, 844],
+      ]) {
+        await phone.page.setViewportSize({ width, height });
+        await snap(phone, 'pair-' + width + 'x' + height);
+        assert.equal(await slot(phone, 4).getAttribute('data-pick-order'), '1');
+        assert.equal(await slot(phone, 1).getAttribute('data-pick-order'), '2');
+        assert(await confirm(phone).isEnabled());
+      }
       const a = committed().boards[table().turnSeat];
       await save(phone, confirm(phone));
       const b = committed().boards[view(current).self.seatId];
@@ -181,6 +204,36 @@ await verifyTable('pokemon-encounters', async (env) => {
         await desk.frame.locator('.private-peek').waitFor();
         assert.equal(view(next).gameView.peek.slot, 5);
         assert.equal(table().peek, null);
+        // The peek is confined to the private workbench. The chosen tile
+        // remains a genuine card back across resize and session restoration.
+        const secret = () => desk.frame.locator('.private-peek');
+        await desk.page.setViewportSize({ width: 1920, height: 1080 });
+        await secret().waitFor();
+        assert.equal(
+          await desk.frame.locator('.player-field .private-peek').count(),
+          0,
+        );
+        assert.equal(
+          await desk.frame
+            .locator('.player-field .pokemon-board .card-slot')
+            .nth(5)
+            .locator('.back')
+            .count(),
+          1,
+        );
+        const desktopSample = await samples[1]();
+        await desk.page.reload();
+        await secret().waitFor();
+        env.report.desktopBeforeReload = desktopSample;
+        samples[1] = await beginFrameSample(desk);
+        assert.equal(await secret().count(), 1);
+        assert.equal(
+          await desk.frame
+            .locator('.saved-action-trails,.ability-entrance')
+            .count(),
+          0,
+        );
+        await desk.page.setViewportSize({ width: 1280, height: 720 });
         assert.equal(view(current).gameView.peek, null);
         assert.equal(await admin.frame.locator('.private-peek').count(), 0);
         assert.equal(await phone.frame.locator('.private-peek').count(), 0);
