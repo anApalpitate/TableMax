@@ -225,52 +225,50 @@ export function Board({
       aria-label="公开牌桌"
       data-follow={game.activeColor ?? 'wild'}
     >
-      {import.meta.env?.MODE === 'scene-trial' && (
-        <ScenePlane width={1000} height={430} className="uno-race-ring">
-          <g
-            fill="none"
-            stroke="currentColor"
-            opacity=".56"
-            transform={
-              game.direction === 1 ? undefined : 'translate(1000 0) scale(-1 1)'
-            }
-          >
-            <ellipse
-              cx="500"
-              cy="215"
-              rx="461"
-              ry="191"
-              strokeWidth="2"
-              strokeDasharray="2 5"
-            />
-            <ellipse cx="500" cy="215" rx="449" ry="181" opacity=".65" />
-            {[1, -1].map((d) => (
-              <g
-                key={d}
-                transform={
-                  d === 1 ? undefined : 'translate(1000 430) rotate(180)'
-                }
-              >
-                <path
-                  d="M108 273Q10 129 310 66"
-                  strokeWidth="7"
-                  strokeDasharray="1 13"
-                  strokeLinecap="round"
-                  opacity=".55"
-                />
-                <path
-                  className="uno-speed"
-                  key={game.direction}
-                  d="M150 128Q190 87 309 66"
-                  strokeDasharray="55 9 8 6"
-                  strokeWidth="4"
-                />
-                <path d="m305 58 24 4-19 14Z" fill="currentColor" />
-              </g>
-            ))}
-          </g>
-        </ScenePlane>
-      )}
+      <ScenePlane width={1000} height={430} className="uno-race-ring">
+        <g
+          fill="none"
+          stroke="currentColor"
+          opacity=".56"
+          transform={
+            game.direction === 1 ? undefined : 'translate(1000 0) scale(-1 1)'
+          }
+        >
+          <ellipse
+            cx="500"
+            cy="215"
+            rx="461"
+            ry="191"
+            strokeWidth="2"
+            strokeDasharray="2 5"
+          />
+          <ellipse cx="500" cy="215" rx="449" ry="181" opacity=".65" />
+          {[1, -1].map((d) => (
+            <g
+              key={d}
+              transform={
+                d === 1 ? undefined : 'translate(1000 430) rotate(180)'
+              }
+            >
+              <path
+                d="M108 273Q10 129 310 66"
+                strokeWidth="7"
+                strokeDasharray="1 13"
+                strokeLinecap="round"
+                opacity=".55"
+              />
+              <path
+                className="uno-speed"
+                key={game.direction}
+                d="M150 128Q190 87 309 66"
+                strokeDasharray="55 9 8 6"
+                strokeWidth="4"
+              />
+              <path d="m305 58 24 4-19 14Z" fill="currentColor" />
+            </g>
+          ))}
+        </g>
+      </ScenePlane>
 
       <div
         className={`uno-play-direction uno-play-direction--${game.direction === 1 ? 'clockwise' : 'counterclockwise'}`}

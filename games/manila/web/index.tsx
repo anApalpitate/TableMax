@@ -61,7 +61,7 @@ function ManilaScreen({ session }: { session: GameHost }) {
   const net = useViewportSnapshot('.mn-screen[data-mn-layout]', '--mn-inset-');
   const wide = net.available.width >= 900 && net.available.height >= 601;
   const frame =
-    role === 'player' || import.meta.env?.MODE !== 'scene-trial'
+    role === 'player'
       ? undefined
       : tableFrame(net.available.width, net.available.height, 1920, 1080, 1.8);
   // On wide tables the status joins the header's grid. Keep it inside the
@@ -381,7 +381,7 @@ function ManilaScreen({ session }: { session: GameHost }) {
     <main
       className={`manila-screen mn-screen mn-screen--${role}${role === 'player' && wide ? ' mn-wide' : ''}`}
       data-mn-layout={role !== 'player' ? 'H' : wide ? 'L' : 'P'}
-      data-mn-world={import.meta.env?.MODE === 'scene-trial' || undefined}
+      data-mn-world
       style={
         {
           '--mn-viewport-width': `${net.viewport.width}px`,

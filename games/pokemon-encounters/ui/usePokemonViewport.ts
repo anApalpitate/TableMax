@@ -36,7 +36,7 @@ export function usePokemonViewport(player: boolean) {
           ? 'L'
           : 'P';
   const frame =
-    import.meta.env?.MODE === 'scene-trial' && layout !== 'P'
+    layout !== 'P'
       ? sceneFrame(width, height, player ? 1440 : 1920, player ? 900 : 1080, 2)
       : null;
   return {

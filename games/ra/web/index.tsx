@@ -61,7 +61,6 @@ function RaScreen({ session }: { session: GameHost }) {
     '--ra-safe-',
   );
   const player = session.role === 'player';
-  const world = import.meta.env?.MODE === 'scene-trial';
   const frame = sceneFrame(
     viewport.available.width,
     viewport.available.height,
@@ -204,21 +203,19 @@ function RaScreen({ session }: { session: GameHost }) {
     <main
       className="ra-table shell"
       data-ra-viewport={viewportId}
-      data-ra-world={world || undefined}
+      data-ra-world
       data-epoch={game?.epoch}
       style={
-        world
-          ? ({
-              '--ra-work-width': frame.width + 'px',
-              '--ra-work-height': frame.height + 'px',
-              '--ra-display-unit': frame.scale + 'px',
-            } as CSSProperties)
-          : undefined
+        {
+          '--ra-work-width': frame.width + 'px',
+          '--ra-work-height': frame.height + 'px',
+          '--ra-display-unit': frame.scale + 'px',
+        } as CSSProperties
       }
       data-role={session.role}
       data-players={game?.players.length}
     >
-      <Horizon epoch={world ? game?.epoch : undefined} />
+      <Horizon epoch={game?.epoch} />
       <header className="ra-header">
         <ScreenLink
           className="button secondary ra-home"
@@ -337,7 +334,7 @@ function RaScreen({ session }: { session: GameHost }) {
             <div className="ra-player-table">
               <section className="ra-board" aria-label="公共牌桌">
                 <div className="ra-status">
-                  {world && <WingedSun />}
+                  <WingedSun />
                   <h2>
                     {game.epoch < 3 && (
                       <TableArt

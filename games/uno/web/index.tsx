@@ -84,7 +84,7 @@ function UnoScreen({ session }: { session: GameHost }) {
   );
   const { role, view, connected, locked, canControl, command } = session;
   const frame =
-    import.meta.env?.MODE === 'scene-trial' && role === 'host'
+    role === 'host'
       ? sceneFrame(
           viewport.available.width,
           viewport.available.height,
@@ -188,7 +188,7 @@ function UnoScreen({ session }: { session: GameHost }) {
   return (
     <main
       className={`uno-screen uno-screen--${role}`}
-      data-uno-world={import.meta.env?.MODE === 'scene-trial' || undefined}
+      data-uno-world
       data-uno-reversing={
         (!player && shownSaved && game?.latest?.card?.kind === 'reverse') ||
         undefined

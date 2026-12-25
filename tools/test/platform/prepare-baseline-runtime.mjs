@@ -158,7 +158,15 @@ await writeFile(
 );
 await writeFile(
   join(app, 'web/catalog.json'),
-  JSON.stringify(modules.map(projectGameCatalog)) + '\n',
+  // The second argument is the public cover URL, not Array.map's index.
+  JSON.stringify(
+    modules.map((item) =>
+      projectGameCatalog(
+        item,
+        item.cover ? `/games/${item.id}/metadata/cover.webp` : null,
+      ),
+    ),
+  ) + '\n',
   { flag: 'wx' },
 );
 const assembled = performance.now();

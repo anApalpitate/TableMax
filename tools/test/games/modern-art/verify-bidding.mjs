@@ -292,20 +292,19 @@ await verifyBidding('modern-art', async (env) => {
             0,
           );
         const frameStops = await Promise.all(clients.map(beginFrameSample));
-        if (report.web.candidate)
-          await admin.frame.locator('.ma-screen').evaluate((el) => {
-            el.arrivals = [];
-            el.reviewObserver = new MutationObserver((records) => {
-              for (const record of records)
-                for (const node of record.addedNodes)
-                  if (node.nodeType === 1 && node.matches('.ma-salon-seal'))
-                    el.arrivals.push({
-                      anonymous: !node.textContent,
-                      hidden: node.getAttribute('aria-hidden'),
-                    });
-            });
-            el.reviewObserver.observe(el, { childList: true });
+        await admin.frame.locator('.ma-screen').evaluate((el) => {
+          el.arrivals = [];
+          el.reviewObserver = new MutationObserver((records) => {
+            for (const record of records)
+              for (const node of record.addedNodes)
+                if (node.nodeType === 1 && node.matches('.ma-salon-seal'))
+                  el.arrivals.push({
+                    anonymous: !node.textContent,
+                    hidden: node.getAttribute('aria-hidden'),
+                  });
           });
+          el.reviewObserver.observe(el, { childList: true });
+        });
         const checkpointId = host().history.at(-1).id;
         const branch = host().branch;
         for (const token of [seller, other, last]) {
@@ -334,7 +333,7 @@ await verifyBidding('modern-art', async (env) => {
         const result = host().gameView;
         assert.equal(result.auction, null);
         assert.equal(result.latest.amount, 37);
-        if (report.web.candidate) {
+        {
           await admin.frame.locator('.ma-sold-preview').first().waitFor();
           info.collection = await admin.frame
             .locator('.ma-screen')

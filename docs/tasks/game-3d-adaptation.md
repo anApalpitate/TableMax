@@ -2,7 +2,7 @@
 
 2026-12-24。两款游戏已完成[局部试点与源码实测](../reports/tabletop-relief-2026-12-24.md)，保留浅浮雕城市与微缩船模。完整三维相机、模型和渲染管线仍属[长期评估](roadmap.md#p3--长期待评估)，未排期。
 
-按[场景架构革新方案](tabletop-scene-architecture.md)推进二维相机与分层美术。[马尼拉局部实时 3D 对照](../reports/tabletop-scene-implementation.md#真实-3d-对照结论)已用同一航程比较船体，保留 2.5D，全面三维仍按本页启动条件单独评估。
+八款已按[场景架构方案](../archive/visual/tabletop-scene-architecture.md)接入二维构图与分层美术。[马尼拉局部实时 3D 对照](../reports/tabletop-scene-implementation.md#真实-3d-对照结论)已用同一航程比较船体，保留 2.5D，全面三维仍按本页启动条件单独评估。
 
 ## 局部类 3D 试点
 

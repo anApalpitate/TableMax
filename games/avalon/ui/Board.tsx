@@ -220,30 +220,28 @@ export function Council({
       <div className="av-table-wood" />
       <div className="av-table-engraving">
         <TableInlay />
-        {import.meta.env?.MODE === 'scene-trial' && (
-          <ScenePlane width={720} height={400} className="av-rose-glass">
-            <g
-              transform="translate(360 200)"
-              fill="none"
-              stroke="currentColor"
-              opacity=".24"
-            >
-              {[118, 126, 154].map((r) => (
-                <circle key={r} r={r} strokeWidth={r === 126 ? 3 : 1} />
-              ))}
-              {Array.from({ length: 16 }, (_, i) => (
-                <g key={i} transform={'rotate(' + i * 22.5 + ')'}>
-                  <path
-                    d="M0 -68Q-29-100 0-151Q29-100 0-68Z"
-                    fill={i % 2 ? '#c28b3d29' : '#0e776a73'}
-                  />
-                  <path d="M0 -125 6 -135 0 -145 -6 -135Z" fill="#ffdf86" />
-                  <path d="M-4 -155 0 -168 4 -155" />
-                </g>
-              ))}
-            </g>
-          </ScenePlane>
-        )}
+        <ScenePlane width={720} height={400} className="av-rose-glass">
+          <g
+            transform="translate(360 200)"
+            fill="none"
+            stroke="currentColor"
+            opacity=".24"
+          >
+            {[118, 126, 154].map((r) => (
+              <circle key={r} r={r} strokeWidth={r === 126 ? 3 : 1} />
+            ))}
+            {Array.from({ length: 16 }, (_, i) => (
+              <g key={i} transform={'rotate(' + i * 22.5 + ')'}>
+                <path
+                  d="M0 -68Q-29-100 0-151Q29-100 0-68Z"
+                  fill={i % 2 ? '#c28b3d29' : '#0e776a73'}
+                />
+                <path d="M0 -125 6 -135 0 -145 -6 -135Z" fill="#ffdf86" />
+                <path d="M-4 -155 0 -168 4 -155" />
+              </g>
+            ))}
+          </g>
+        </ScenePlane>
       </div>
       <div className="av-council-center">
         <span className="av-table-sigil" aria-hidden="true">

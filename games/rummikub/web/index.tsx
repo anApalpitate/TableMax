@@ -36,7 +36,7 @@ function RummikubScreen({ session }: { session: GameHost }) {
   const { role, view, connected, locked, canControl, command } = session;
   const net = useViewportSnapshot('.rk-screen[data-rk-layout]', '--rk-inset-');
   const frame =
-    import.meta.env?.MODE === 'scene-trial' && role === 'host'
+    role === 'host'
       ? sceneFrame(net.available.width, net.available.height, 1920, 1080, 2)
       : null;
   const game = view?.gameView as RummikubView | null;
@@ -117,7 +117,7 @@ function RummikubScreen({ session }: { session: GameHost }) {
   );
   return (
     <main
-      data-rk-world={import.meta.env?.MODE === 'scene-trial' || undefined}
+      data-rk-world
       className={`rk-screen rk-screen--${role}${saved ? ' rk-saved' : ''}`}
       data-rk-layout={
         role !== 'player' ? 'H' : net.available.width >= 960 ? 'L' : 'P'

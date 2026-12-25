@@ -202,7 +202,7 @@ export function PlayerFrame({ initialUrl }: { initialUrl: string }) {
   return (
     <main
       className="player-frame"
-      data-scene-frame={import.meta.env?.MODE === 'scene-trial' || undefined}
+      data-scene-frame
       data-player-display={mode}
       data-workspace-layout={contract ? mode : undefined}
     >

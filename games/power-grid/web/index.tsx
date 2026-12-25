@@ -440,7 +440,7 @@ function PowerGridScreen({ session }: { session: RoomSession }) {
     <main
       className={`pg-screen pg-screen--${role}${motion.length && view?.playMode !== 'test' ? ' pg-saved' : ''}`}
       data-pg-viewport={viewportId}
-      data-pg-world={import.meta.env?.MODE === 'scene-trial' || undefined}
+      data-pg-world
       style={
         {
           '--pg-viewport-height': `${net.viewport.height}px`,

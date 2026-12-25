@@ -138,7 +138,7 @@ export function RoomTable({
     >
       <div className="room-table__floor" aria-hidden="true" />
       <div className="room-table__felt">
-        {import.meta.env?.MODE === 'scene-trial' && !expanded && (
+        {!expanded && (
           <ScenePlane width={730} height={395} className="box-world-engraving">
             <g fill="none" stroke="currentColor" strokeWidth="1.4">
               <ellipse cx="365" cy="197.5" rx="343" ry="137" opacity=".29" />

@@ -207,10 +207,10 @@ await verifyTable('manila', async (env) => {
           await client.frame
             .locator('.mn-screen[data-mn-world] .mn-chart')
             .count(),
-          out.web.candidate ? 1 : 0,
+          1,
         );
         const visual = await client.capture(label, measure);
-        if (label === 'selected' && out.web.candidate) {
+        if (label === 'selected') {
           assert.ok(visual.selected && visual.confirm);
           assert.ok(
             visual.selected.bottom <= visual.confirm.top + 1,
@@ -241,7 +241,7 @@ await verifyTable('manila', async (env) => {
         }
       };
       for (const c of [admin, desk, phone]) await capture(c, 'decision');
-      if (out.web.candidate) {
+      {
         const model = admin.frame.locator('.mn-skiff-inspect').first();
         await model.click();
         const details = admin.frame.locator('.mn-detail-card');

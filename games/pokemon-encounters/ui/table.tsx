@@ -219,9 +219,7 @@ export function GameTable({
                 data-seat={seat.id}
               >
                 <div className="seat-heading">
-                  {import.meta.env?.MODE === 'scene-trial' && !player && (
-                    <GardenSprig />
-                  )}
+                  {!player && <GardenSprig />}
                   {game.matchWinners.includes(seat.id) && (
                     <span
                       className="winner-crown"

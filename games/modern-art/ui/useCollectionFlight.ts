@@ -9,14 +9,12 @@ export function useCollectionFlight(
   stage: RefObject<HTMLElement | null>,
   session: GameHost,
   game: ModernArtView | null,
-  enabled: boolean,
 ) {
   const { feedback, view, role, connected } = session;
   const history = useRef(new ModernArtSavedFeedback(feedback));
   const id = game?.latest?.id;
   const buyer = game?.latest?.verb === 'sale' ? game.latest.winner : undefined;
   const disabled =
-    !enabled ||
     !connected ||
     role === 'player' ||
     view?.paused ||

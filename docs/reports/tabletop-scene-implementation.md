@@ -1,6 +1,6 @@
 # 桌游场景架构实施记录
 
-[目标架构](../tasks/tabletop-scene-architecture.md) · [验证方法](../tasks/tabletop-scene-validation.md) · [检查入口](../../tools/test/README.md#三端物件定位)
+[目标架构](../archive/visual/tabletop-scene-architecture.md) · [验证方法](../archive/visual/tabletop-scene-validation.md) · [检查入口](../../tools/test/README.md#三端物件定位)
 
 本轮覆盖当前八款正式玩法、盒子和房间。使用隔离的源码构建、隐藏静音 Edge、127.0.0.1 回环服务与独立 SQLite。截图与角色均为测试数据。没有用现有安装包证明新画面，未做新导出、真实局域网、真人操作、物理设备或 Windows 系统 DPI 验收。
 
@@ -75,3 +75,25 @@
 - [尼罗河三时代](../../artifacts/maintenance/scene-atlas-261225/ui/join4-scene-ra/report.json)推进 322 步，36 次成交，含九次满槽、神迹、灾害、结算与恢复。换盘途中改变两次尺寸，实际盘心与双向轨迹一致，原件未重建。[原轮](../../artifacts/maintenance/scene-atlas-261225/ui/river4a-ra/report.json)终局末席底边超过 720，收紧展台并留足持有区后[复验通过](../../artifacts/maintenance/scene-atlas-261225/ui/river4b-ra/report.json)。
 - 切换前的[隔离装配](../../artifacts/maintenance/test-history/runs/9d5b42c7-2971-42ee-8465-b7e450ed1c73/results.json)保留八项原映射。[首次准备失败](../../artifacts/maintenance/test-history/runs/ef80333d-4943-4aa9-aeb4-4ee451185caf/results.json)因系统缺锁定 SDK。在任务目录用已有[官方 SHA-512](../../artifacts/maintenance/win-capacity-20261223/desktop/sdk-metadata.json)核验 9.0.102 后定向重建。未更改全局环境。
 - [共享与两款游戏的单测](../../artifacts/maintenance/test-history/runs/0ce51ebc-8704-494c-b960-e1d4474cba26/results.json)通过 73 个文件、467 个用例，另核对类型、格式与静态规则。[本批清理记录](../../artifacts/maintenance/tmp-retirements/scene-atlas-261225-phase4.json)只选择已替代的四份网页构建，保留原图、报告与切换前装配。
+
+## 第 5 批
+
+2026-12-25，从 `64eba751` 的整套候选切换到源码默认入口。盒子、过渡页、玩家框和八款不再读取试点模式。原来只在候选下核对的船模详情、确认位置与成交入藏现在直接断言。编辑器和局部实时网格仍只在工具侧使用。
+
+### 同一份场景输入
+
+[默认模式 13 项](../../artifacts/maintenance/test-history/runs/735a844e-c46e-4056-ba9d-9fd925f9fe49/results.json)全部重新执行。各自记录的网页签名以 `909d7cd76779` 开头，共 314 个成员、16,818,705 字节，合计 283 帧截图。与第 4 批签名不同，未复用其通过结论。单项约 15–88 秒。实际角色、净区、版本和原始图见各报告。
+
+- [游戏库、房间、重试与回厅](../../artifacts/maintenance/scene-atlas-261225/ui/final5-living-room/report.json)、[六款尺寸](../../artifacts/maintenance/scene-atlas-261225/ui/final5-scene-frames/report.json)、[航道定位](../../artifacts/maintenance/scene-atlas-261225/ui/final5-manila-projection/report.json)、[航行](../../artifacts/maintenance/scene-atlas-261225/ui/final5-manila-voyage/report.json)、[收支](../../artifacts/maintenance/scene-atlas-261225/ui/final5-manila-accounts/report.json)。
+- [现代艺术竞拍](../../artifacts/maintenance/scene-atlas-261225/matrix/final5-modern-art-bidding/report.json)与[结算](../../artifacts/maintenance/scene-atlas-261225/ui/final5-modern-art-receipts/report.json)、[电网](../../artifacts/maintenance/scene-atlas-261225/ui/final5-power-grid-construction/report.json)、[UNO](../../artifacts/maintenance/scene-atlas-261225/ui/final5-uno-circle/report.json)、[拉密](../../artifacts/maintenance/scene-atlas-261225/ui/final5-rummikub-workshop/report.json)、[阿瓦隆](../../artifacts/maintenance/scene-atlas-261225/ui/final5-avalon-council/report.json)、[花园](../../artifacts/maintenance/scene-atlas-261225/ui/final5-scene-pokemon-encounters/report.json)、[太阳神](../../artifacts/maintenance/scene-atlas-261225/ui/final5-scene-ra/report.json)。
+- [专项七项](../../artifacts/maintenance/test-history/runs/ffaf6402-ec33-4f90-876d-7b1017f0abd4/results.json)覆盖手牌、密集牌架、管理席、航道触控、选测、视口与编辑重放。[界面单测](../../artifacts/maintenance/test-history/runs/063a0100-b3de-4697-849a-90723a12c4b2/results.json)为 45 文件、285 项，与前批有重叠。[目录和物件诊断](../../artifacts/maintenance/test-history/runs/20afb431-c263-41ce-8a00-cc908333fbc0/results.json)另验。类型、ESLint、格式和 diff 分开核对。
+
+### 撤回与恢复
+
+[首轮签名网页](../../artifacts/maintenance/test-history/runs/27923551-fe06-4d1c-bfcb-8b0a9453f9e7/results.json)在现代艺术出现 `404 /host/1`。隔离装配直接将目录投影函数传给数组 map，第二个实参误取序号。按正式装配显式传入封面路径，增加逐款解码断言。对[改前](../../artifacts/maintenance/test-history/runs/0dc999f4-1780-40a3-a45e-27f4a82ff083/results.json)与[改后](../../artifacts/maintenance/test-history/runs/7261e1f0-66d9-44d8-b1a3-d443572e5df8/results.json)分别重建。各自与原轮逐文件比对，仅 `web/catalog.json` 改变，保留首轮失败。
+
+[最终映射与目录清单](../../artifacts/maintenance/scene-atlas-261225/final-mapping.json)核对两个签名隔离目录。八个发行引用均更新，模块声明、资源 ID、映射及各模块非网页成员哈希一致。内部八份代码 ZIP 合计增加 9,295 字节。未据此推算安装器大小。验证器核对了 Web 入口、样式、归档闭包、原件前后清单和实际渲染的场景标记。
+
+[双向演练](../../artifacts/maintenance/test-history/runs/33fea268-edf6-44fa-8b61-f032dbb00b59/results.json)用相同本地版本号、不同内容身份的[原装配](../../artifacts/maintenance/scene-atlas-261225/restore-before.json)和[新装配](../../artifacts/maintenance/scene-atlas-261225/restore-after.json)各跑八款。每款由签名 Worker 行动并保存。另一整套服务只读预检拒绝，逐文件内容与修改时间未变。原程序重启后实例、公开投影和历史一致，随后回退一个决策点。撤回须使用完整对应装配与原数据，不能混装或改写存档身份。此为源码隔离演练，未执行系统安装与降级。
+
+[本地对照检查](../../artifacts/maintenance/scene-atlas-261225/review/worlds/report.json)核对 59 个局面、101 张图，含一组独立 3D 取舍对照。打开 `tmp/scene-atlas-261225/worlds.html`，可选择端侧局面、并排看图和放大。执行任务清理也会删除审阅页。第 0–5 批源码开发完成。真人理解、真机与 LAN、物理 4K、系统 DPI、实际听感和 v1.1.0 起的跨版样本仍需对应条件。未改公开版本、导出、推广或发布。

@@ -141,7 +141,7 @@ export function BoardGrid({
           </div>
         );
       })}
-      {import.meta.env?.MODE === 'scene-trial' && select && <GardenSprig />}
+      {select && <GardenSprig />}
     </div>
   );
 }

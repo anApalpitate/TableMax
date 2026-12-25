@@ -4,6 +4,8 @@
 
 按主题进入下列目录，查具体阶段可用下方的分卷对照或按文件名搜索。历史路径与 SHA 表示原记录当时的输入。当前排期见[路线图](../tasks/roadmap.md)，现行交付见[验收](../reference/acceptance.md#当前源码与本地交付)。
 
+[桌游场景架构](visual/tabletop-scene-architecture.md)与[验证方案](visual/tabletop-scene-validation.md)于 2026-12-25 完成源码切换后归档。场景、反例、恢复及未验范围见[实施记录](../reports/tabletop-scene-implementation.md)。
+
 ## 按主题查找
 
 - **[交付与验收](delivery/)**。验收、安装、更新与发布证据。

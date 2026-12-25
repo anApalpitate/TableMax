@@ -52,11 +52,10 @@ function ModernArtScreen({ session }: { session: RoomSession }) {
   const { role, view, connected, command, locked, canControl, motion } =
     session;
   const game = view?.gameView as ModernArtView | null;
-  const scene = import.meta.env?.MODE === 'scene-trial';
   const stage = useRef<HTMLElement>(null);
-  useCollectionFlight(stage, session, game, scene);
+  useCollectionFlight(stage, session, game);
   const frame =
-    scene && role !== 'player'
+    role !== 'player'
       ? sceneFrame(
           viewport.available.width,
           viewport.available.height,
@@ -213,7 +212,7 @@ function ModernArtScreen({ session }: { session: RoomSession }) {
       className={`ma-screen ${role} ${saved ? 'ma-saved' : ''}`}
       data-ma-viewport={viewportId}
       ref={stage}
-      data-ma-world={scene || undefined}
+      data-ma-world
       style={
         {
           '--ma-viewport-height': `${viewport.viewport.height}px`,

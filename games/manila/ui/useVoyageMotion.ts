@@ -55,7 +55,7 @@ function moveHull(root: Element, leg: Passage, index: number) {
   );
   const animations = [glide];
   const stamp = lane.querySelector('.mn-cell-current');
-  if (import.meta.env?.MODE === 'scene-trial' && stamp) {
+  if (stamp) {
     // Highlight the confirmed reading on contact, without moving the number
     // or the pointer target underneath a player's finger.
     animations.push(

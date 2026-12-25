@@ -153,8 +153,7 @@ let server, browser;
 try {
   await build({
     configFile: false,
-    mode:
-      process.env.TABLEMAX_SCENE_TRIAL === '1' ? 'scene-trial' : 'production',
+    mode: 'production',
     root: work,
     plugins: [react()],
     resolve: {

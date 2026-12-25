@@ -4,10 +4,6 @@
 
 按优先级选工作见[开发路线图](roadmap.md)。各任务页维护具体做法和证据，路线图维护先后关系。需要分阶段执行时参照[Goal 提示词模板](../reference/goal-prompts.md#可复制模板)。
 
-## 桌游场景架构革新
-
-[架构与逐款迁移](tabletop-scene-architecture.md) · [验证方案与首轮目标](tabletop-scene-validation.md)。[进度与证据](../reports/tabletop-scene-implementation.md)。第 0–4 批已完成源码联验。默认入口待整套撤回与签名装配核对。
-
 ## 真人与实机体验
 
 - [ ] **统一体验回访（不阻塞开发）。** [八款游戏三端检查](../reports/tabletop-av-2026-12-24.md#联合验收)已在本机静音环境完成。有体验者和设备时，按实际版本集中记录首局理解、误触、听感（含后续短音效）、低配手机流畅度、4K 与 DPI、六端局域网及后台恢复。按[现场场景](mobile-room-sync.md#仍需独立接续)取样，含选城、船位与换机。缺设备时继续开发，发现可复现问题后另立修复项。

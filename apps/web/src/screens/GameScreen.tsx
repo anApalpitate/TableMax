@@ -18,12 +18,10 @@ export function GameScreen({
   if (client && session.view?.game) {
     return <PlatformGame session={session} client={client} />;
   }
-  const cover =
-    import.meta.env?.MODE === 'scene-trial' &&
-    gameCover(session.view?.game?.id);
+  const cover = gameCover(session.view?.game?.id);
   return (
     <main
-      data-box-world={import.meta.env?.MODE === 'scene-trial' || undefined}
+      data-box-world
       className="shell game-loading"
       aria-busy={!error && Boolean(session.view?.game)}
     >

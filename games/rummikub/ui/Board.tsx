@@ -8,26 +8,24 @@ import { parseMeld } from '../shared/melds';
 function TableInlay({ opening = false }: { opening?: boolean }) {
   return (
     <div className="rk-inlay-center" aria-hidden="true">
-      {import.meta.env?.MODE === 'scene-trial' && (
-        <ScenePlane width={880} height={210} className="rk-atelier">
-          <g stroke="currentColor" fill="none" opacity=".56">
-            {[1, -1].map((s) => (
-              <g
-                key={s}
-                transform={s === 1 ? undefined : 'translate(880 0) scale(-1 1)'}
-              >
-                <path d="M273 101H129Q90 101 90 65Q90 44 112 44Q130 44 130 58Q130 74 115 74M288 109H120Q78 109 78 151Q78 174 102 174Q118 174 118 160" />
-                <path d="M89 96 72 105 89 114 106 105Z" fill="currentColor" />
-                <circle cx="56" cy="105" r="4" fill="currentColor" />
-                <path
-                  d="M150 93 Q155 79 181 86Q172 93 150 93Z M172 115Q179 131 208 122Z"
-                  fill="currentColor"
-                />
-              </g>
-            ))}
-          </g>
-        </ScenePlane>
-      )}
+      <ScenePlane width={880} height={210} className="rk-atelier">
+        <g stroke="currentColor" fill="none" opacity=".56">
+          {[1, -1].map((s) => (
+            <g
+              key={s}
+              transform={s === 1 ? undefined : 'translate(880 0) scale(-1 1)'}
+            >
+              <path d="M273 101H129Q90 101 90 65Q90 44 112 44Q130 44 130 58Q130 74 115 74M288 109H120Q78 109 78 151Q78 174 102 174Q118 174 118 160" />
+              <path d="M89 96 72 105 89 114 106 105Z" fill="currentColor" />
+              <circle cx="56" cy="105" r="4" fill="currentColor" />
+              <path
+                d="M150 93 Q155 79 181 86Q172 93 150 93Z M172 115Q179 131 208 122Z"
+                fill="currentColor"
+              />
+            </g>
+          ))}
+        </g>
+      </ScenePlane>
 
       <svg
         className="rk-inlay"

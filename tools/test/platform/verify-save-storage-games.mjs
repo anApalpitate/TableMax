@@ -23,11 +23,25 @@ assertWorkspaceRoot();
 const { io } = createRequire(resolve('apps/web/package.json'))(
   'socket.io-client',
 );
-const arg = process.argv[2];
+const [, , arg, alternate, sceneMode] = process.argv;
 assert(
-  arg && process.argv.length === 3,
-  'Pass the path of a fresh source runtime under tmp/<task>/',
+  arg &&
+    (process.argv.length === 3 ||
+      (process.argv.length === 5 &&
+        alternate &&
+        ['before', 'after'].includes(sceneMode))),
+  'Pass an isolated app and optionally a peer app in the same task and before/after',
 );
+const sceneMarkers = {
+  'pokemon-encounters': 'data-garden',
+  'modern-art': 'data-ma-world',
+  'power-grid': 'data-pg-world',
+  rummikub: 'data-rk-world',
+  uno: 'data-uno-world',
+  avalon: 'data-av-world',
+  manila: 'data-mn-world',
+  ra: 'data-ra-world',
+};
 const home = resolve(arg),
   local = relative(resolve('tmp'), home).split(sep);
 assert(
@@ -39,6 +53,7 @@ const work = mkdtempSync(join(resolve('tmp', local[0]), 'save-verification-'));
 const read = (p) => JSON.parse(readFileSync(p, 'utf8'));
 const hash = (buf) => createHash('sha256').update(buf).digest('hex');
 const archive = join(home, 'preinstalled-games');
+const library = read(join(home, 'web/catalog.json'));
 const catalog = runtimeCatalog(read(join(archive, 'catalog.json')).payload);
 const selected = read(join(archive, 'bootstrap.json')).releaseIds;
 assert.equal(catalog.releases.length, 8);
@@ -56,10 +71,55 @@ const dataIdentity = {
   buildSha256: hash(JSON.stringify(frozen.files)),
 };
 assert.equal(dataIdentity.buildVersion, frozen.buildVersion);
+// Exercise the other complete build against this save without ever giving
+// it a write-capable session. The original service must then resume the room.
+async function alternateRuntime(path) {
+  const root = resolve(path);
+  const parts = relative(resolve('tmp', local[0]), root).split(sep);
+  assert.equal(parts.length, 2);
+  assert.match(parts[0], /^source-runtime-[a-zA-Z0-9]{6}$/);
+  assert.equal(parts[1], 'app');
+  for (const dir of [join(root, '..'), root])
+    assert(!lstatSync(dir).isSymbolicLink());
+  const manifest = read(join(root, '..', 'source-runtime.json'));
+  assert.equal(manifest.kind, 'isolated-source-test');
+  assert.equal(relative(manifest.app, root), '');
+  assert.equal(manifest.verification.passed, true);
+  assert.deepEqual(await inventory(root), manifest.files);
+  const buildSha256 = hash(JSON.stringify(manifest.files));
+  assert.notEqual(buildSha256, dataIdentity.buildSha256);
+  const buildVersion = read(join(root, 'package.json')).buildVersion;
+  assert.equal(buildVersion, manifest.buildVersion);
+  const other = join(root, 'preinstalled-games');
+  const ids = read(join(other, 'bootstrap.json')).releaseIds;
+  const releases = runtimeCatalog(
+    read(join(other, 'catalog.json')).payload,
+  ).releases;
+  assert.deepEqual([...ids].sort(), releases.map((r) => r.releaseId).sort());
+  const mapping = (rows) => rows.map((r) => [r.gameId, r.variantId]).sort();
+  assert.deepEqual(mapping(releases), mapping(catalog.releases));
+  assert.deepEqual(
+    releases.map((r) => r.gameId).sort(),
+    Object.keys(sceneMarkers).sort(),
+  );
+  assert(
+    ids.every((id) => !selected.includes(id)),
+    'Partial scene switch',
+  );
+  return {
+    root,
+    files: manifest.files,
+    dataIdentity: { buildVersion, buildSha256 },
+    ids,
+  };
+}
+const peer = alternate && (await alternateRuntime(alternate));
 const report = {
   scope:
     'isolated compiled service and signed preinstalled games, no installer',
   dataIdentity,
+  alternate: peer && { dataIdentity: peer.dataIdentity, releaseIds: peer.ids },
+  sceneMode,
   results: [],
   status: 'running',
 };
@@ -92,14 +152,19 @@ function snapshot(dir) {
   visit(dir);
   return files;
 }
-function inspect(config, expected) {
+function inspect(config, expected, app = home) {
   const before = snapshot(config.dataDir);
-  const r = spawnSync(process.execPath, [server, '--desktop-preflight'], {
-    ...spawnOptions,
-    input: JSON.stringify(config),
-    encoding: 'utf8',
-    timeout: 30000,
-  });
+  const r = spawnSync(
+    process.execPath,
+    [join(app, 'server.cjs'), '--desktop-preflight'],
+    {
+      ...spawnOptions,
+      cwd: app,
+      input: JSON.stringify(config),
+      encoding: 'utf8',
+      timeout: 30000,
+    },
+  );
   if (r.error) throw r.error;
   const result = JSON.parse(r.stdout);
   assert.equal(
@@ -221,6 +286,29 @@ async function open(config, action) {
           { timeout: 15000 },
         );
         await page.evaluate(() => document.fonts.ready.then(() => undefined));
+        if (peer) {
+          const marker = sceneMarkers[release.gameId];
+          const cover = library.find(
+            (item) => item.id === release.gameId,
+          )?.cover;
+          assert.equal(cover, `/games/${release.gameId}/metadata/cover.webp`);
+          const decoded = await page.evaluate(async (url) => {
+            const image = new Image();
+            image.src = url;
+            await image.decode();
+            return image.naturalWidth > 0 && image.naturalHeight > 0;
+          }, cover);
+          assert(decoded, 'Expected a readable catalog cover');
+          await page.locator('main').first().waitFor({ state: 'visible' });
+          const active = await page.evaluate(
+            (markers) =>
+              markers.filter((name) =>
+                document.querySelector('[' + name + ']'),
+              ),
+            Object.values(sceneMarkers),
+          );
+          assert.deepEqual(active, sceneMode === 'after' ? [marker] : []);
+        }
         const screenshot = await page.screenshot({ animations: 'disabled' });
         assert(loaded, 'Expected the selected, signed Web entry');
         assert.deepEqual(problems, []);
@@ -289,6 +377,19 @@ try {
       },
       'data-origin-incompatible',
     );
+    if (peer) {
+      inspect(
+        {
+          ...config,
+          dataIdentity: peer.dataIdentity,
+          webDir: join(peer.root, 'web'),
+          gamesDir: join(work, 'alternate-games'),
+        },
+        'data-origin-incompatible',
+        peer.root,
+      );
+      inspect(config, 'compatible');
+    }
     const result = await open(config, async ({ view, command, render }) => {
       const resumed = await view();
       assert.equal(resumed.game.releaseRef, releaseId);
@@ -310,6 +411,7 @@ try {
         releaseId,
         historyCount: before.history.length,
         hostRenderSha256,
+        alternateRejectedWithoutWrites: peer ? true : undefined,
         rollback: true,
       };
     });
@@ -317,6 +419,7 @@ try {
     report.results.push(result);
   }
   assert.deepEqual(await inventory(home), frozen.files);
+  if (peer) assert.deepEqual(await inventory(peer.root), peer.files);
   report.status = 'passed';
 } finally {
   await browser.close();

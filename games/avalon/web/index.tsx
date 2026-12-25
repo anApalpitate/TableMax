@@ -164,7 +164,7 @@ function AvalonScreen({ session }: { session: GameHost }) {
   );
   const { role, view, connected, locked, canControl, command } = session;
   const frame =
-    import.meta.env?.MODE === 'scene-trial' && role === 'host'
+    role === 'host'
       ? sceneFrame(
           viewport.available.width,
           viewport.available.height,
@@ -261,7 +261,7 @@ function AvalonScreen({ session }: { session: GameHost }) {
   return (
     <main
       className={`avalon-screen av-screen--${role}`}
-      data-av-world={import.meta.env?.MODE === 'scene-trial' || undefined}
+      data-av-world
       data-av-viewport={viewportId}
       data-av-layout={
         player ? (viewport.available.width >= 960 ? 'L' : 'P') : 'H'

@@ -126,8 +126,7 @@ try {
   await build({
     root: work,
     configFile: false,
-    mode:
-      process.env.TABLEMAX_SCENE_TRIAL === '1' ? 'scene-trial' : 'production',
+    mode: 'production',
     base: './',
     assetsInclude: ['**/*.flac'],
     plugins: [

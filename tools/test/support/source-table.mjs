@@ -190,7 +190,7 @@ export async function verifyTable(
   process.env.TABLEMAX_TEST_MAINTENANCE = '0';
   process.env.TEMP = process.env.TMP = work;
   const { launchTestBrowser } = await import('./browser-test.mjs');
-  const candidate = process.env.TABLEMAX_SCENE_TRIAL === '1';
+
   const report = {
     game,
     task,
@@ -216,7 +216,7 @@ export async function verifyTable(
       resolve('tmp', task),
       await build({
         configFile: false,
-        mode: candidate ? 'scene-trial' : 'production',
+        mode: 'production',
         envFile: false,
         publicDir: false,
         root: resolve('apps/web'),
@@ -249,7 +249,7 @@ export async function verifyTable(
       }),
     );
     const { webDir } = bundle;
-    report.web = { ...bundle.binding, candidate };
+    report.web = bundle.binding;
     browser = await launchTestBrowser({
       channel: 'msedge',
       headless: !interactiveStudio,

@@ -77,7 +77,7 @@ function PokemonScreen({ session }: { session: RoomSession }) {
   return (
     <SavedMotion.Provider value={view?.playMode === 'test' ? [] : motion}>
       <main
-        data-garden={import.meta.env?.MODE === 'scene-trial' || undefined}
+        data-garden
         data-pokemon-viewport={viewport.id}
         className={`pokemon-screen game-screen ${role} ${view?.playMode !== 'test' && feedback?.events.at(-1)?.kind === 'round-result' && motion.length ? 'saved-result' : ''}`}
         data-play-mode={view?.playMode ?? 'play'}

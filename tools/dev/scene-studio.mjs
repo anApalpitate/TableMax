@@ -77,7 +77,7 @@ const spec = {
   ],
   curve: { name: '--ma-ease', indices: [5, 6, 7, 8] },
 };
-process.env.TABLEMAX_SCENE_TRIAL = '1';
+
 const scene = 'atelier';
 const seed = 1;
 await verifyTable(

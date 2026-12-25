@@ -333,7 +333,7 @@ export function HarborBoard({
         </div>
         {market && <div className="mn-board-market">{market}</div>}
         <div className="mn-lanes">
-          {import.meta.env?.MODE === 'scene-trial' && <SeaChart />}
+          <SeaChart />
           {visible.map((boat, index) => {
             const cargo = boat.cargo;
             const data = game.cargos.find((entry) => entry.id === cargo);
@@ -605,10 +605,7 @@ export function HarborBoard({
                       >
                         {image}
                       </DropTarget>
-                    ) : cargo &&
-                      !setup &&
-                      !pilot &&
-                      import.meta.env?.MODE === 'scene-trial' ? (
+                    ) : cargo && !setup && !pilot ? (
                       <DetailButton
                         className="mn-skiff-inspect"
                         title={

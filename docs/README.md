@@ -6,6 +6,8 @@
 
 [联合专项阶段报告](reports/product-upgrade-2026-12-16.md)逐轮核对三条线的输入、实测、失败、未验证项和下一步。
 
+[桌游场景实施记录](reports/tabletop-scene-implementation.md)收录盒子和八款的实测。新接入先看[场景几何与局部画面](reference/architecture.md#场景几何与局部画面)。
+
 ## 开始开发
 
 - **编写或审阅 Goal**。查[设计与官方用法复核](reference/goal-prompts.md)、[可复制模板](reference/goal-prompts.md#可复制模板)和[电力公司示例](reference/goal-prompts.md#电力公司建城示例)。

@@ -159,15 +159,11 @@ function BoxScreenContent({ session }: { session: RoomSession }) {
     !session.awaitingConfirmation;
   return (
     <main
-      data-box-world={import.meta.env?.MODE === 'scene-trial' || undefined}
+      data-box-world
       className={`shell box-screen ${role}`}
       data-play-mode={view?.playMode ?? 'play'}
     >
-      <header
-        data-interaction-dock={
-          import.meta.env?.MODE === 'scene-trial' && !isHost ? '' : undefined
-        }
-      >
+      <header data-interaction-dock={!isHost ? '' : undefined}>
         <RepositoryLink>
           <img className="brand-mark" src={appIcon} alt="" />
           TableMax
