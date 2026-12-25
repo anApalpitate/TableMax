@@ -60,6 +60,52 @@ await verifyTable('modern-art', async (env) => {
           await c.frame
             .locator('[data-auction-entrance=open]')
             .waitFor({ state: 'attached' });
+        const rim = await phone.frame
+          .locator('[data-auction-entrance=open]')
+          .evaluate((el) => {
+            const r = el.getBoundingClientRect();
+            const title = el
+              .closest('.ma-auction__label h2')
+              ?.getBoundingClientRect();
+            return {
+              width: r.width,
+              height: r.height,
+              inside:
+                !!title &&
+                r.left >= title.left - 1 &&
+                r.right <= title.right + 1 &&
+                r.top >= title.top - 1 &&
+                r.bottom <= title.bottom + 1,
+              events: getComputedStyle(el).pointerEvents,
+              intersections: [
+                ...document.querySelectorAll(
+                  'button,input,.ma-auction__price,.ma-toolbar',
+                ),
+              ].filter((item) => {
+                const b = item.getBoundingClientRect();
+                return (
+                  b.width > 0 &&
+                  b.height > 0 &&
+                  b.left < r.right &&
+                  b.right > r.left &&
+                  b.top < r.bottom &&
+                  b.bottom > r.top
+                );
+              }).length,
+            };
+          });
+        assert.ok(
+          rim.width > 40 &&
+            rim.height > 14 &&
+            rim.inside &&
+            rim.events === 'none' &&
+            !rim.intersections,
+          JSON.stringify(rim),
+        );
+        env.report.title = rim;
+        assert.ok(
+          await admin.frame.locator('.ma-entrance__banner').isVisible(),
+        );
         await sample('上拍已保存');
         await delay(220);
         await sample('拍卖入场');
@@ -79,6 +125,10 @@ await verifyTable('modern-art', async (env) => {
           /37/,
         );
         committed();
+        for (const c of clients)
+          await c.frame
+            .locator('[data-auction-entrance]')
+            .waitFor({ state: 'detached', timeout: 900 });
         await sample('图片等待中，出价已保存');
       } finally {
         release();

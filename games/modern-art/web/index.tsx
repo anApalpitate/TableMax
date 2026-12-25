@@ -40,7 +40,7 @@ import { ModernArtSoundControl } from '../ui/audio';
 import { useAudioOutput } from '@tablemax/web-host';
 import { modernArtRulebook } from '../ui/RulesGuide';
 import { RulesGuide } from '@tablemax/web-host';
-import { AuctionEntrance } from '../ui/AuctionEntrance';
+import { useAuctionEntrance } from '../ui/AuctionEntrance';
 import { sceneFrame, useViewportSnapshot } from '@tablemax/web-host';
 
 function ModernArtScreen({ session }: { session: RoomSession }) {
@@ -54,6 +54,12 @@ function ModernArtScreen({ session }: { session: RoomSession }) {
   const game = view?.gameView as ModernArtView | null;
   const stage = useRef<HTMLElement>(null);
   useCollectionFlight(stage, session, game);
+  const opening = useAuctionEntrance(
+    session.feedback,
+    game,
+    view?.playMode === 'test' || view?.paused || !connected,
+    role === 'player',
+  );
   const frame =
     role !== 'player'
       ? sceneFrame(
@@ -63,7 +69,13 @@ function ModernArtScreen({ session }: { session: RoomSession }) {
           1080,
           1.8,
         )
-      : null;
+      : sceneFrame(
+          viewport.available.width,
+          viewport.available.height,
+          1440,
+          1000,
+          1.9,
+        );
   const clock =
     connected && game?.phase === 'auction'
       ? (view?.decisionClock ?? null)
@@ -160,6 +172,7 @@ function ModernArtScreen({ session }: { session: RoomSession }) {
           <RoundResult view={game} names={names} portraits={portraits} />
         ) : (
           <AuctionStage
+            opening={opening?.title}
             key={`${view.instanceId}:${view.branch}`}
             view={game}
             names={names}
@@ -217,10 +230,9 @@ function ModernArtScreen({ session }: { session: RoomSession }) {
         {
           '--ma-viewport-height': `${viewport.viewport.height}px`,
           '--ma-net-width': `${viewport.available.width}px`,
-          ...(frame && {
-            '--ma-management-width': frame.width + 'px',
-            '--ma-gallery-unit': frame.scale + 'px',
-          }),
+          '--ma-work-width': frame.width + 'px',
+          '--ma-work-height': frame.height + 'px',
+          '--ma-gallery-unit': frame.scale + 'px',
           '--ma-safe-top': 'env(safe-area-inset-top, 0px)',
           '--ma-safe-right': 'env(safe-area-inset-right, 0px)',
           '--ma-safe-bottom': 'env(safe-area-inset-bottom, 0px)',
@@ -469,11 +481,7 @@ function ModernArtScreen({ session }: { session: RoomSession }) {
           )}
         </OverlayPanel>
       )}
-      <AuctionEntrance
-        feedback={session.feedback}
-        game={game}
-        disabled={view?.playMode === 'test' || view?.paused || !connected}
-      />
+      {opening?.spotlight}
       <PlayModeControl session={session} />
     </main>
   );

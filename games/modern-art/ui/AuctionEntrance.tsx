@@ -16,76 +16,109 @@ const themes: Record<AuctionKind, { color: string; line: string }> = {
   double: { color: '#33826d', line: '同一画家，两幅联拍' },
 };
 
-/** Presentation follows newly committed public actions, never snapshots. */
-export function AuctionEntrance({
-  feedback,
-  game,
-  disabled,
-}: {
-  feedback: RoomFeedback | null;
-  game: ModernArtView | null;
-  disabled: boolean | undefined;
-}) {
+/** A fresh public save may illuminate one slot. Keep the consumer mounted
+ * across changes of lot so reconnecting never replays an old entrance. */
+export function useAuctionEntrance(
+  feedback: RoomFeedback | null,
+  game: ModernArtView | null,
+  disabled: boolean | undefined,
+  player: boolean,
+) {
   const seen = useRef(new ModernArtSavedFeedback(feedback));
   const [entrance, setEntrance] = useState<{
     key: string;
     kind: AuctionKind;
+    reduced: boolean;
   } | null>(null);
+  const key = modernArtFeedbackKey(feedback);
+  const latest = game?.latest;
+  const kind =
+    latest?.verb === 'offer'
+      ? latest.cards[0]?.auctionKind
+      : latest?.verb === 'double-add'
+        ? game?.auction?.kind
+        : null;
+  const live = game?.phase === 'auction' || game?.phase === 'double';
   useEffect(() => {
-    if (!feedback) {
-      const frame = window.requestAnimationFrame(() => setEntrance(null));
-      return () => window.cancelAnimationFrame(frame);
-    }
-    const fresh = seen.current.accept(feedback);
-    if (disabled) {
-      const frame = window.requestAnimationFrame(() => setEntrance(null));
-      return () => window.cancelAnimationFrame(frame);
-    }
-    if (!fresh) return;
-    const latest = game?.latest;
-    const kind =
-      latest?.verb === 'offer'
-        ? latest.cards[0]?.auctionKind
-        : latest?.verb === 'double-add'
-          ? game?.auction?.kind
-          : null;
-    if (!kind || (game?.phase !== 'auction' && game?.phase !== 'double'))
+    if (
+      !feedback ||
+      !seen.current.accept(feedback) ||
+      disabled ||
+      !live ||
+      !kind ||
+      document.hidden
+    )
       return;
-    const frame = window.requestAnimationFrame(() =>
-      setEntrance({ key: modernArtFeedbackKey(feedback), kind }),
-    );
+    const frame = window.requestAnimationFrame(() => {
+      if (document.hidden) return;
+      const reduced = window.matchMedia(
+        '(prefers-reduced-motion: reduce)',
+      ).matches;
+      setEntrance({ key, kind, reduced });
+    });
     return () => window.cancelAnimationFrame(frame);
-  }, [feedback, game, disabled]);
+  }, [feedback, key, kind, live, disabled]);
   useEffect(() => {
     if (!entrance) return;
-    const timer = window.setTimeout(
-      () => setEntrance(null),
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-        ? 450
-        : 1600,
-    );
-    return () => window.clearTimeout(timer);
+    const stop = () => setEntrance(null);
+    const hide = () => {
+      if (document.hidden) stop();
+    };
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const timer = window.setTimeout(stop, entrance.reduced ? 450 : 1600);
+    document.addEventListener('visibilitychange', hide);
+    motion.addEventListener('change', stop);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', hide);
+      motion.removeEventListener('change', stop);
+    };
   }, [entrance]);
-  if (!entrance || disabled) return null;
-  const theme = themes[entrance.kind];
-  return (
-    <div
-      key={entrance.key}
-      className={`ma-entrance ma-entrance--${entrance.kind}`}
-      data-auction-entrance={entrance.kind}
-      aria-hidden="true"
-      style={{ '--ma-entrance-color': theme.color } as CSSProperties}
-    >
-      <div className="ma-entrance__rays" />
-      <div className="ma-entrance__seal">
-        <AuctionMark kind={entrance.kind} />
+  if (
+    !entrance ||
+    disabled ||
+    !live ||
+    entrance.key !== key ||
+    entrance.kind !== kind
+  )
+    return null;
+  const theme = themes[kind];
+  const style = { '--ma-entrance-color': theme.color } as CSSProperties;
+  if (player || entrance.reduced)
+    return {
+      title: (
+        <span
+          key={key}
+          className="ma-opening-rim"
+          data-auction-entrance={kind}
+          aria-hidden="true"
+          style={style}
+        >
+          <span className="ma-entrance__rays" />
+          <span className="ma-entrance__seal" />
+        </span>
+      ),
+    };
+  return {
+    spotlight: (
+      <div
+        key={key}
+        className={`ma-entrance ma-entrance--${kind}`}
+        data-auction-entrance={kind}
+        aria-hidden="true"
+        style={style}
+      >
+        <div className="ma-entrance__rays" />
+        <div className="ma-entrance__seal">
+          <AuctionMark kind={kind} />
+        </div>
+        <div className="ma-entrance__banner">
+          <span>拍卖开场</span>
+          <strong>{auctionNames[kind]}</strong>
+          <p>{theme.line}</p>
+        </div>
+        <div className="ma-entrance__sweep" />
       </div>
-      <div className="ma-entrance__banner">
-        <span>拍卖开场</span>
-        <strong>{auctionNames[entrance.kind]}</strong>
-        <p>{theme.line}</p>
-      </div>
-      <div className="ma-entrance__sweep" />
-    </div>
-  );
+    ),
+  };
 }

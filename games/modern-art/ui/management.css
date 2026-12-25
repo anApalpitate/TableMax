@@ -521,7 +521,7 @@
 
 @media (min-width: 2200px) and (min-height: 1000px) {
   .ma-screen:not(.player)[data-ma-viewport] {
-    --ma-management-width: clamp(2050px, 91vw, 3420px);
+    --ma-work-width: clamp(2050px, 91vw, 3420px);
   }
 
   .ma-screen .ma-table--management {
@@ -529,7 +529,7 @@
     --ma-gallery-card-min: clamp(115px, 5.1vw, 196px);
     --ma-exhibit-type: clamp(20px, 0.79vw, 30px);
     --ma-exhibit-heading: clamp(32px, 1.3vw, 48px);
-    max-width: var(--ma-management-width);
+    max-width: var(--ma-work-width);
     column-gap: clamp(20px, 0.9vw, 34px);
   }
   .ma-screen .ma-table--management:has(.ma-auction) {

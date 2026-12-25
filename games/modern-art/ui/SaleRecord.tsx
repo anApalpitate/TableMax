@@ -19,12 +19,14 @@ export function SaleRecord({
   sale,
   children,
   className,
+  summaryOnly = false,
 }: {
   gallery: PublicGallery;
   names: People;
   sale: ModernArtLog;
   children: ReactNode;
   className: string;
+  summaryOnly?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   if (
@@ -39,6 +41,10 @@ export function SaleRecord({
     sale.actor === sale.winner
       ? '银行（拍卖师自购）'
       : owner(gallery, names, sale.actor);
+  const payee =
+    sale.actor === sale.winner
+      ? '银行'
+      : '第 ' + (gallery.seatOrder.indexOf(sale.actor) + 1) + ' 席';
   const bids = sale.sealedBids;
   const disclosed =
     bids && gallery.seatOrder.every((id) => Object.hasOwn(bids, id));
@@ -49,9 +55,17 @@ export function SaleRecord({
         className={className}
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
-        aria-label={`查看成交明细，${buyer}以${money(sale.amount)}拍得${sale.cards.length}幅`}
+        aria-label={`查看成交明细，${buyer}以${money(sale.amount)}拍得${sale.cards.length}幅，收款方为${receiver}`}
       >
         {children}
+        {!summaryOnly && (
+          <span
+            className="ma-sale-payment"
+            data-payment-to={sale.actor === sale.winner ? 'bank' : 'seller'}
+          >
+            {payee}收款
+          </span>
+        )}
       </button>
       {open && (
         <OverlayPanel

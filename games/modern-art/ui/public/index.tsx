@@ -472,6 +472,7 @@ export function MarketHistory({ view }: { view: ModernArtView }) {
 }
 
 export function AuctionStage({
+  opening,
   view,
   names,
   portraits,
@@ -486,6 +487,7 @@ export function AuctionStage({
   countdown?: ReactNode;
   activityMessage?: string | undefined;
   waitingNotice?: ReactNode;
+  opening?: ReactNode;
   management?: boolean;
 }) {
   const auction = view.auction;
@@ -630,7 +632,10 @@ export function AuctionStage({
           <AuctionMark kind={auction.kind} />
         </span>
         <div>
-          <h2>{title}</h2>
+          <h2>
+            {title}
+            {opening}
+          </h2>
           <p
             title={`拍卖人 ${sellerNumber === null ? '' : `${sellerNumber} `}${names[auction.seller] ?? '玩家'}`}
           >
@@ -1043,6 +1048,7 @@ export function PublicLog({
           {entry.verb === 'sale' && (
             <SaleRecord
               className="secondary ma-log-review"
+              summaryOnly
               gallery={{ artists: view.artists, seatOrder: view.seatOrder }}
               names={names}
               sale={entry}

@@ -167,6 +167,12 @@ await verifyTable('modern-art', async (env) => {
             if (selfBuys === 1) {
               await sync();
               const receipt = admin.frame.locator('.ma-sold-lot');
+              for (const c of clients) {
+                const tag = c.frame.locator('[data-payment-to=bank]');
+                assert.equal(await tag.innerText(), '银行收款');
+                assert.ok(await tag.isVisible());
+              }
+              await snap(phone, 'self-buy');
               await receipt.click();
               const review = admin.frame.locator('.ma-record');
               assert.match(await review.innerText(), /银行/);

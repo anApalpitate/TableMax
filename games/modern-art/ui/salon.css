@@ -367,3 +367,235 @@
     height: auto;
   }
 }
+
+/* The title stays in normal flow. A painted rule and a passing glint
+   communicate a fresh lot without masking any decision or price. */
+.ma-screen[data-ma-world] .ma-auction__label h2 {
+  position: relative;
+  isolation: isolate;
+  width: fit-content;
+  max-width: 100%;
+}
+.ma-opening-rim {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: 4px;
+  pointer-events: none;
+  background:
+    linear-gradient(
+        96deg,
+        var(--ma-entrance-color),
+        #ffdd9b 58%,
+        var(--ma-entrance-color)
+      )
+      left bottom / 100% 2px no-repeat,
+    linear-gradient(
+      0deg,
+      color-mix(in srgb, var(--ma-entrance-color) 50%, transparent),
+      transparent 80%
+    );
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ma-opening-rim .ma-entrance__rays {
+    inset: 0;
+    opacity: 1;
+    background: linear-gradient(
+      118deg,
+      transparent 35%,
+      #fff3bc50 51%,
+      transparent 67%
+    );
+    animation: ma-title-shine 900ms var(--ma-ease) both;
+  }
+  .ma-opening-rim .ma-entrance__seal {
+    position: absolute;
+    inset: auto 0 0;
+    width: 100%;
+    height: 3px;
+    border: 0;
+    border-radius: 2px;
+    box-shadow: none;
+    background: #ffeeac;
+    transform-origin: left;
+    animation: ma-title-ink 1.5s var(--ma-ease) both;
+  }
+  @keyframes ma-title-shine {
+    from {
+      transform: translateX(-70%);
+    }
+    to {
+      transform: translateX(70%);
+    }
+  }
+  @keyframes ma-title-ink {
+    from {
+      transform: scaleX(0);
+    }
+    42% {
+      transform: scaleX(1);
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+}
+.ma-screen[data-ma-world] .ma-sale-payment {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  gap: 6px;
+  color: #f4e5be;
+  font-size: clamp(16px, 1.1vw, 26px);
+  line-height: 1.32;
+  font-weight: 600;
+}
+.ma-screen[data-ma-world] .ma-sale-payment::before {
+  content: '';
+  width: 0.8em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #fff6b8, #d7952c);
+  box-shadow:
+    inset 0 0 0 2px #ffdd8e,
+    inset 0 0 0 3px #ad6e28,
+    0 2px #955c16;
+}
+.ma-screen[data-ma-world] .ma-sold-lot:has(.ma-sale-payment) {
+  row-gap: 6px;
+}
+.ma-screen[data-ma-world] .ma-sold-lot .ma-sold-preview {
+  margin-bottom: 6px;
+}
+@media (max-width: 759px) {
+  .ma-screen.player[data-ma-world] .ma-sale-receipt {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px;
+    text-align: left;
+    justify-items: start;
+  }
+  .ma-screen.player[data-ma-world] .ma-sale-receipt strong {
+    grid-column: 1/-1;
+    grid-row: 2;
+    text-align: left;
+  }
+}
+
+/* Two or three shelves use the height of the private rack. Page buttons,
+   focus order and horizontal scroll advance by complete columns. */
+@media (min-width: 1500px) and (min-height: 900px) {
+  [data-player-layout='wide'] .ma-screen.player[data-ma-world] {
+    --ma-sign-type: clamp(18px, calc(16 * var(--ma-gallery-unit)), 26px);
+    --ma-lot-size: calc(380 * var(--ma-gallery-unit));
+  }
+  [data-player-layout='wide']
+    .ma-screen.player[data-ma-world]
+    #ma-private-hand:not([hidden]) {
+    container: ma-rack / size;
+  }
+  [data-player-layout='wide']
+    .ma-screen.player[data-ma-world]
+    .ma-table
+    .ma-auction__paintings:has(> :nth-child(2)) {
+    --ma-paintings: 2;
+    gap: 18px;
+  }
+  [data-player-layout='wide']
+    .ma-screen.player[data-ma-world]
+    .ma-table
+    .ma-auction__paintings
+    > .ma-card {
+    --ma-print-width: clamp(
+      94px,
+      min(calc((100cqw - 38px) / var(--ma-paintings, 1)), calc(100cqh - 129px)),
+      var(--ma-lot-size)
+    );
+    flex: 0 0 var(--ma-print-width);
+    width: var(--ma-print-width);
+    max-width: 100%;
+  }
+  [data-player-layout='wide']
+    .ma-screen.player[data-ma-world]
+    .ma-table
+    .ma-auction__paintings
+    .ma-card
+    :is(.ma-card__foot, .ma-card__artist-name),
+  [data-player-layout='wide']
+    .ma-screen.player[data-ma-world]
+    .ma-table
+    :is(
+      .ma-auction__label p,
+      .ma-auction__participants > span,
+      .ma-theme > p,
+      .ma-market--summary .ma-artist h3,
+      .ma-artist__value,
+      .ma-artist__count strong,
+      .ma-player__operations button
+    ) {
+    font-size: var(--ma-sign-type);
+  }
+  [data-player-layout='wide']
+    .ma-screen.player[data-ma-world]
+    .ma-table
+    .ma-auction__label
+    h2 {
+    font-size: clamp(22px, calc(22 * var(--ma-gallery-unit)), 38px);
+  }
+  [data-player-layout='wide']
+    .ma-screen.player[data-ma-world]
+    .ma-table
+    .ma-auction__price
+    > strong:not(.ma-theme__price-tag) {
+    font-size: clamp(36px, calc(40 * var(--ma-gallery-unit)), 74px);
+  }
+  [data-player-layout='wide']
+    .ma-screen.player[data-ma-world]
+    .ma-table
+    .ma-player__operations {
+    padding: calc(12 * var(--ma-gallery-unit));
+  }
+  [data-player-layout='wide']
+    .ma-screen.player[data-ma-world]
+    .ma-table
+    .ma-bid__submit
+    button {
+    min-height: clamp(46px, calc(42 * var(--ma-gallery-unit)), 70px);
+  }
+  @container ma-rack (min-height: 730px) {
+    [data-player-layout='wide']
+      .ma-screen.player[data-ma-world]
+      #ma-hand-gallery {
+      --ma-shelves: 2;
+      --ma-rack-card: min(
+        310px,
+        max(174px, 31cqw),
+        calc((100cqh - 110px) / var(--ma-shelves) - 122px)
+      );
+      display: grid;
+      grid-template-rows: repeat(var(--ma-shelves), max-content);
+      grid-template-columns: none;
+      grid-auto-flow: column;
+      grid-auto-columns: var(--ma-rack-card);
+      gap: 18px 12px;
+      align-content: center;
+      align-items: start;
+      padding: 10px 8px 16px;
+    }
+    [data-player-layout='wide']
+      .ma-screen.player[data-ma-world]
+      #ma-hand-gallery
+      .ma-hand__card {
+      width: 100%;
+    }
+  }
+  @container ma-rack (min-height: 1100px) {
+    [data-player-layout='wide']
+      .ma-screen.player[data-ma-world]
+      #ma-hand-gallery:has(> :nth-child(7)) {
+      --ma-shelves: 3;
+    }
+  }
+}

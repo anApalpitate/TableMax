@@ -201,12 +201,52 @@ await verifyBidding('modern-art', async (env) => {
           clients,
           measure,
           layout,
-          inspect: (_, { device, width, height }, metrics) => {
+          inspect: async (client, { device, width, height }, metrics) => {
             checkLayout(metrics);
             assert.ok(
               metrics.lot?.width > 0 && metrics.price?.height > 0,
               'Missing auction contents',
             );
+            if (width === 3840 && height === 2160 && device === 'desktop') {
+              const display = await client.frame
+                .locator('.ma-auction__paintings')
+                .evaluate((el) => {
+                  const rect = el.getBoundingClientRect();
+                  const art = el
+                    .querySelector('.ma-card__art')
+                    .getBoundingClientRect();
+                  const rack = document.querySelector('#ma-hand-gallery');
+                  const bounds = rack.getBoundingClientRect();
+                  const cards = [
+                    ...rack.querySelectorAll('.ma-hand__card'),
+                  ].map((c) => c.getBoundingClientRect());
+                  return {
+                    offset: Math.abs(
+                      rect.x + rect.width / 2 - art.x - art.width / 2,
+                    ),
+                    visible: cards.filter(
+                      (c) =>
+                        c.left >= bounds.left - 1 &&
+                        c.right <= bounds.right + 1 &&
+                        c.top >= bounds.top - 1 &&
+                        c.bottom <= bounds.bottom + 1,
+                    ).length,
+                    total: cards.length,
+                    overflow: rack.scrollHeight - rack.clientHeight,
+                  };
+                });
+              assert.ok(
+                metrics.lot.width >= 385 && display.offset < 2,
+                JSON.stringify({ display, lot: metrics.lot }),
+              );
+              assert.ok(
+                display.visible >= Math.min(6, display.total) &&
+                  display.overflow <= 1,
+                JSON.stringify(display),
+              );
+              info.exhibition = display;
+              await client.capture('gallery-4k', measure);
+            }
             info.sizes.push({ device, width, height, metrics });
           },
         });
@@ -370,6 +410,13 @@ await verifyBidding('modern-art', async (env) => {
         for (const c of clients) {
           const button = receipt(c);
           await button.waitFor();
+          const payment = button.locator('[data-payment-to=seller]');
+          assert.equal(await payment.innerText(), '第 1 席收款');
+          assert.ok(await payment.isVisible());
+          assert.match(
+            await button.getAttribute('aria-label'),
+            /收款方为1 席 · 夏至/,
+          );
           const box = await button.boundingBox();
           assert.ok(box && box.width >= 44 && box.height >= 44);
           if (c === desk) {
