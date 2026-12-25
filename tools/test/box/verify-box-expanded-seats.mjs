@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve, relative, sep } from 'node:path';
 import { build } from 'vite';
+import { leanCatalogPlugin } from '../../build/lean-catalog.mjs';
 import react from '@vitejs/plugin-react';
 import { assertWorkspaceRoot } from '../../shared/workspace-root.mjs';
 import { serveFixture } from '../support/fixture-server.mjs';
@@ -22,15 +23,14 @@ assert.ok(
 );
 const run = arg('run');
 assert.match(run ?? '', /^[a-z0-9-]+$/);
-const task = resolve(arg('task') ?? 'tmp/avalon-box-seats-20261024-d1');
-assert.ok(task.startsWith(resolve('tmp') + sep));
-const output = resolve(
-  'artifacts/maintenance/avalon-box-seats-20261024-d1',
-  run,
-);
+const relativeTask = arg('task') ?? 'tmp/avalon-box-seats-20261024-d1';
+assert.match(relativeTask, /^tmp\/[a-z0-9][a-z0-9-]{0,95}$/);
+const task = resolve(relativeTask);
+const output = resolve('artifacts/maintenance', relativeTask.slice(4), run);
 const work = join(task, run);
 await mkdir(work, { recursive: true });
-await mkdir(output, { recursive: true });
+await mkdir(resolve(output, '..'), { recursive: true });
+await mkdir(output);
 const browserTemp = join(task, 'browser-temp');
 await mkdir(browserTemp, { recursive: true });
 process.env.TEMP = browserTemp;
@@ -68,6 +68,7 @@ const save = () =>
   );
 const sizes = [
   [320, 568],
+  [390, 660],
   [390, 844],
   [844, 390],
   [1280, 720],
@@ -81,6 +82,9 @@ const compareIds = new Set([
   'player-10-5-390x844',
   'host-10-10-1920x1080',
   'player-10-10-844x390',
+  'host-10-10-3840x2160',
+  'host-7-7-1280x720',
+  'player-12-12-390x844',
 ]);
 const matrix = [];
 const add = (role, capacity, occupied, size) =>
@@ -178,6 +182,7 @@ try {
             return frozenCss;
         },
       },
+      leanCatalogPlugin(resolve('.')),
       react(),
       {
         name: 'record-fixture-inputs',
@@ -213,6 +218,9 @@ try {
     logLevel: 'error',
   });
   assert.ok(moduleFiles.includes(cssPath));
+  assert.ok(
+    moduleFiles.includes(resolve('apps/web/src/screens/scene-world.css')),
+  );
   report.inputs.before = await fingerprint();
   server = await serveFixture(report.bundle);
   browser = await launchTestBrowser({ channel: 'msedge', headless: true });
@@ -354,6 +362,16 @@ try {
           item.role === 'player' && item.occupied ? 1 : 0,
         );
         if (item.capacity > 6) {
+          if (item.size[0] === 3840 && item.role === 'host') {
+            assert(
+              layout.table.width > 1920,
+              'Large room still uses a small central table',
+            );
+            assert(
+              layout.grid.width > 1850,
+              'Expanded slots did not use the stage',
+            );
+          }
           const expected =
             layout.containerWidth >= 900
               ? 5

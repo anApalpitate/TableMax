@@ -197,8 +197,12 @@
 }
 .box-screen .stage button:not(:disabled):active,
 .box-screen .invite-friends__open:active,
-.game-library button:not(:disabled):active {
+.game-library button:not(:disabled, .game-library__item > button):active {
   translate: 0 2px;
+}
+.game-library .game-library__item > button:enabled:active {
+  /* Translating this button would move its cover-sized hit area on press. */
+  box-shadow: inset 0 3px 5px #06332eb3;
 }
 .box-screen .controls .invite-friends h2 {
   color: #154f45;

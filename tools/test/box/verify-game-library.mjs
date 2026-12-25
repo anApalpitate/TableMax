@@ -15,12 +15,19 @@ import { serveFixture } from '../support/fixture-server.mjs';
 import { verificationOutput } from '../support/verification-output.mjs';
 import { leanCatalogPlugin } from '../../build/lean-catalog.mjs';
 
-const output = verificationOutput('game-library', 'run-' + Date.now());
-await mkdir(output, { recursive: true });
 const task = process.argv
   .find((value) => value.startsWith('--task='))
   ?.slice(7);
 if (task) assert.match(task, /^tmp\/[a-z0-9-]+$/);
+const run =
+  process.argv.find((value) => value.startsWith('--evidence='))?.slice(11) ??
+  'run-' + Date.now();
+assert.match(run, /^[a-z0-9][a-z0-9-]{0,70}$/);
+const output = task
+  ? resolve('artifacts/maintenance', task.slice(4), 'game-library', run)
+  : verificationOutput('game-library', run);
+await mkdir(resolve(output, '..'), { recursive: true });
+await mkdir(output);
 const work = await mkdtemp(resolve(task ?? 'tmp', 'box-layout-'));
 process.env.TEMP = process.env.TMP = work;
 await writeFile(

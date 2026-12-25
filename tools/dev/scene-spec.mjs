@@ -128,13 +128,29 @@ export function sceneTargets(spec, device) {
   }));
 }
 export function sceneIdentity(
-  { signature, input, scene, label, revision, seats, seed },
+  {
+    signature,
+    input,
+    scene,
+    label,
+    revision,
+    seats,
+    seed,
+    generation = 1,
+    branch = 0,
+    name,
+  },
   device,
   seat,
 ) {
   assert(
     devices.includes(device) &&
       Number.isSafeInteger(revision) &&
+      revision >= 0 &&
+      Number.isSafeInteger(generation) &&
+      generation >= 1 &&
+      Number.isSafeInteger(branch) &&
+      branch >= 0 &&
       Number.isSafeInteger(seats),
   );
   assert([signature, input].every((v) => /^[a-f0-9]{64}$/.test(v)));
@@ -149,6 +165,9 @@ export function sceneIdentity(
     input,
     scene,
     label,
+    name,
+    generation,
+    branch,
     revision,
     seats,
     seed,

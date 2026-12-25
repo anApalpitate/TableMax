@@ -1,5 +1,7 @@
 import { useGameDetails } from '../game-clients/details';
-import { useState } from 'react';
+import { useState, useId, type CSSProperties } from 'react';
+import { sceneFrame, useViewportSnapshot } from '@tablemax/web-host';
+import { useCoverTone } from '../assets/cover-tone';
 import {
   AVATAR_PRESETS,
   playerNameError,
@@ -113,6 +115,19 @@ function BoxScreenContent({ session }: { session: RoomSession }) {
     },
   );
   const cover = gameCover(game?.id);
+  const light = useCoverTone(cover);
+  const boxId = useId();
+  const viewport = useViewportSnapshot(
+    `[data-box-viewport="${boxId}"]`,
+    '--box-safe-',
+  );
+  const frame = sceneFrame(
+    viewport.available.width,
+    viewport.available.height,
+    1600,
+    1080,
+    1.85,
+  );
   const owner = view?.seats.find((seat) => seat.id === view.ownerSeatId);
   const position = self
     ? view?.seats.findIndex((seat) => seat.id === self.id)
@@ -160,6 +175,14 @@ function BoxScreenContent({ session }: { session: RoomSession }) {
   return (
     <main
       data-box-world
+      data-box-viewport={boxId}
+      style={
+        {
+          '--box-width': frame.width + 'px',
+          '--box-height': frame.height + 'px',
+          '--box-unit': frame.scale + 'px',
+        } as CSSProperties
+      }
       className={`shell box-screen ${role}`}
       data-play-mode={view?.playMode ?? 'play'}
     >
@@ -195,15 +218,14 @@ function BoxScreenContent({ session }: { session: RoomSession }) {
           <RoomManagementControl session={session} returnToLobby />
         </div>
       </header>
-      <section className="hero">
-        {cover && game && (
+      <section className="hero" style={light.style}>
+        {cover && game && !light.failed && (
           <img
             key={cover}
             src={cover}
             alt={`${game.name}游戏封面`}
-            onError={(event) => {
-              event.currentTarget.hidden = true;
-            }}
+            onLoad={light.onLoad}
+            onError={light.onError}
           />
         )}
         <div className="box-game-title">

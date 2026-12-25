@@ -13,6 +13,10 @@
     repeating-linear-gradient(47deg, #ffe9a90a 0 1px, transparent 1px 3px),
     #0f5a51;
   --room-gold: #d9983f;
+  --box-safe-left: env(safe-area-inset-left, 0px);
+  --box-safe-right: env(safe-area-inset-right, 0px);
+  --box-safe-top: env(safe-area-inset-top, 0px);
+  --box-safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 .box-screen[data-box-world] > header .brand {
   color: #12463c;
@@ -31,9 +35,13 @@
 .box-screen[data-box-world] > .hero:has(.box-game-title) {
   border-radius: 30px 16px 30px 16px;
   background:
-    radial-gradient(ellipse at 12% 0, #40948177, transparent 70%),
+    radial-gradient(
+      ellipse at 12% 0,
+      color-mix(in srgb, var(--box-pigment, #409481) 55%, transparent),
+      transparent 77%
+    ),
     repeating-linear-gradient(49deg, #fff6c709 0 1px, transparent 1px 4px),
-    linear-gradient(113deg, #176257, #0c3e42);
+    linear-gradient(113deg, #124942, #0c3e42);
   box-shadow:
     inset 0 0 0 2px #d1a559,
     inset 0 0 0 5px #153e3f,
@@ -224,7 +232,24 @@
   color: #fffae8;
   border: 5px solid #966136;
   border-radius: 42px 22px;
-  background: radial-gradient(ellipse at top, #248370, #0b4544 85%);
+  background: #104a44;
+  background:
+    radial-gradient(
+      ellipse at 48% 24%,
+      color-mix(in srgb, var(--box-pigment, #218a78) 72%, #fff0d3),
+      transparent 51%
+    ),
+    repeating-radial-gradient(
+      ellipse at 49% 36%,
+      #ffdd970a 0 1px,
+      transparent 1px 18px
+    ),
+    repeating-linear-gradient(42deg, transparent 0 4px, #ffe9b409 4px 6px),
+    linear-gradient(
+      158deg,
+      color-mix(in srgb, var(--box-pigment, #267869) 39%, #0a3f3f),
+      #0d3a3a 75%
+    );
   box-shadow:
     inset 0 0 0 2px #e8c282,
     inset 0 0 0 6px #0c5047,
@@ -237,8 +262,8 @@
   min-height: 44px;
 }
 .game-loading[data-box-world] .game-loading__cover {
-  max-width: min(54vw, 240px);
-  max-height: min(30vh, 200px);
+  max-width: min(59vw, 280px);
+  max-height: min(32vh, 240px);
   border-radius: 9px;
   transform: rotate(-5deg);
   box-shadow:
@@ -271,18 +296,11 @@
   background:
     radial-gradient(ellipse at 45% 22%, #ffffffa6, transparent 72%),
     repeating-linear-gradient(41deg, #fff4ca22 0 1px, transparent 1px 4px),
-    var(--lid, #b5d6da);
+    radial-gradient(ellipse at center, #fff8e8 5%, transparent 88%),
+    color-mix(in srgb, var(--box-pigment, #669283) 49%, #ffefca);
   box-shadow: inset 0 -3px #54371240;
 }
-:root:has(.box-screen[data-box-world]) .game-library__item:nth-child(3n + 2) {
-  --lid: #f3c38c;
-}
-:root:has(.box-screen[data-box-world]) .game-library__item:nth-child(3n) {
-  --lid: #d1c6e1;
-}
-:root:has(.box-screen[data-box-world]) .game-library__item[data-current] {
-  --lid: #7dc9ad;
-}
+
 :root:has(.box-screen[data-box-world])
   .game-library__item[data-current]
   .game-library__cover
@@ -318,5 +336,300 @@
     dialog.box-overlay-panel[open]:has(.interaction-orb[data-default-position])
     > .panel-heading {
     padding-inline-end: 58px;
+  }
+}
+
+/* A single focus stop. Clicking the pictured lid or the existing action
+   reaches the very same enabled button. Planned and full boxes stay inert. */
+:root:has(.box-screen[data-box-world]) .game-library__item {
+  isolation: isolate;
+  position: relative;
+}
+:root:has(.box-screen[data-box-world]) .game-library__item > button:enabled {
+  position: static;
+  cursor: pointer;
+}
+:root:has(.box-screen[data-box-world])
+  .game-library__item
+  > button:enabled::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  z-index: 2;
+  cursor: pointer;
+}
+:root:has(.box-screen[data-box-world])
+  .game-library__item
+  > button:focus-visible::after {
+  box-shadow:
+    inset 0 0 0 4px #133e37,
+    inset 0 0 0 6px #ffda79;
+}
+:root:has(.box-screen[data-box-world])
+  .game-library-panel
+  .game-library__cover
+  > img {
+  filter: drop-shadow(-1px 1.5px #65452f) drop-shadow(-3px 3.5px #f2e0be)
+    drop-shadow(-5px 6px #78522f) drop-shadow(-5px 9px 6px #24180c5c);
+}
+@media (min-width: 721px) {
+  .game-library-panel .game-library__item .game-library__details {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .game-library-panel
+    .game-library__item
+    :is(.game-library__tags, .game-library__players) {
+    margin-top: 0;
+  }
+  .game-library-panel .game-library__item .game-library__players {
+    min-height: 28px;
+  }
+  .game-library-panel .game-library__item .game-library__capacity-warning {
+    margin: 0;
+    line-height: 1.25;
+  }
+}
+@media (min-width: 960px) and (max-height: 850px) {
+  .dialog-surface.overlay-panel.game-library-panel {
+    --box-panel-inset: 12px;
+    max-height: 94dvh;
+    width: min(96vw, 1240px);
+  }
+  .dialog-surface.overlay-panel.game-library-panel > .panel-heading {
+    padding: 5px 12px;
+    margin-bottom: 8px;
+  }
+  .game-library-panel .game-library .game-library__filters {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin-bottom: 10px;
+  }
+  .game-library-panel
+    .game-library
+    :is(.game-library__search-row, .game-library__categories) {
+    margin: 0;
+    gap: 6px;
+  }
+  .game-library-panel .game-library__search-row {
+    flex: 1 1 490px;
+  }
+  .game-library-panel .game-library .game-library__conflict {
+    padding: 5px 12px;
+    margin-bottom: 10px;
+  }
+  .game-library-panel .game-library .game-library__heading {
+    margin-block: 0 6px;
+  }
+  .game-library-panel .game-library .game-library__list {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 18px 14px;
+  }
+  .game-library-panel .game-library .game-library__item > .game-library__cover {
+    height: clamp(112px, 22dvh, 184px);
+    aspect-ratio: auto;
+  }
+  .game-library-panel
+    .game-library
+    .game-library__item
+    > .game-library__details {
+    gap: 5px;
+    padding: 9px 11px;
+  }
+  .game-library-panel .game-library .game-library__item > button {
+    margin: 2px 12px 12px;
+    width: calc(100% - 24px);
+  }
+}
+@media (min-width: 1500px) and (min-height: 860px) {
+  .dialog-surface.overlay-panel.game-library-panel {
+    width: min(93vw, 2320px);
+    max-height: 93dvh;
+  }
+  .game-library-panel .game-library .game-library__list {
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(clamp(240px, 15vw, 330px), 1fr)
+    );
+    gap: clamp(18px, 1.15vw, 32px);
+  }
+  .game-library-panel .game-library .game-library__cover {
+    aspect-ratio: 1.35;
+  }
+}
+@media (min-width: 1650px) and (min-height: 1000px) {
+  .box-screen[data-box-world]:not(.player),
+  [data-player-display='wide'] .box-screen.player[data-box-world] {
+    max-width: var(--box-width);
+    min-height: min(100dvh, var(--box-height));
+    margin-block: max(0px, calc((100dvh - var(--box-height)) / 2));
+    gap: calc(6 * var(--box-unit));
+  }
+  .box-screen.host[data-box-world] > .grid {
+    grid-template-columns: minmax(0, 1fr) calc(292 * var(--box-unit));
+    gap: calc(22 * var(--box-unit));
+  }
+  [data-player-display='wide'] .box-screen.player[data-box-world] .stage {
+    grid-template-columns: minmax(0, 1fr) calc(340 * var(--box-unit));
+  }
+  .box-screen[data-box-world]
+    :is(.room-heading, .header-status, .host-lobby, .box-player-dock, .controls)
+    :is(button, select, label, strong),
+  .box-screen[data-box-world] > header .connection {
+    font-size: clamp(18px, calc(15 * var(--box-unit)), 25px);
+  }
+  .box-screen[data-box-world] > header .brand,
+  .box-screen[data-box-world] .controls h2 {
+    font-size: clamp(23px, calc(21 * var(--box-unit)), 34px);
+  }
+  .box-screen[data-box-world] > .hero > img {
+    width: calc(64 * var(--box-unit));
+    height: calc(80 * var(--box-unit));
+  }
+  .box-screen[data-box-world] > .hero .box-game-title h1 {
+    font-size: clamp(28px, calc(27 * var(--box-unit)), 48px);
+  }
+  .box-screen[data-box-world] > .hero .tabletop-mark {
+    width: calc(226 * var(--box-unit));
+    height: auto;
+  }
+  .box-screen[data-box-world] .grid .stage .room-table {
+    --seat-height: calc(212 * var(--box-unit));
+    --box-name-size: clamp(19px, calc(17 * var(--box-unit)), 30px);
+    --box-seat-small: clamp(16px, calc(14 * var(--box-unit)), 24px);
+    border-radius: calc(32 * var(--box-unit));
+    padding: calc(25 * var(--box-unit));
+  }
+  .box-screen[data-box-world]
+    .stage
+    .room-table:not(.room-table--expanded)
+    .room-table__seats {
+    inset: calc(38 * var(--box-unit)) calc(29 * var(--box-unit));
+  }
+  .box-screen[data-box-world]
+    .stage
+    .room-table:not(.room-table--expanded)
+    .room-table__seat {
+    max-width: calc(254 * var(--box-unit));
+  }
+  .box-screen[data-box-world] .grid .stage .room-table .room-table__seat {
+    grid-template-rows:
+      calc(68 * var(--box-unit)) calc(56 * var(--box-unit))
+      repeat(2, calc(27 * var(--box-unit)));
+    padding: calc(10 * var(--box-unit));
+    border-radius: calc(27 * var(--box-unit)) calc(27 * var(--box-unit))
+      calc(16 * var(--box-unit)) calc(16 * var(--box-unit));
+  }
+  .box-screen[data-box-world]
+    .grid
+    .stage
+    .room-table
+    .room-table__seat
+    .room-table__name {
+    font-size: var(--box-name-size);
+    line-height: 1.3;
+  }
+  .box-screen[data-box-world]
+    .grid
+    .stage
+    .room-table
+    .room-table__seat
+    :is(
+      .room-table__identity,
+      .room-table__identity span,
+      .room-table__ready,
+      .room-table__seat-number
+    ) {
+    font-size: var(--box-seat-small);
+    line-height: 1.32;
+  }
+  .box-screen[data-box-world]
+    .grid
+    .stage
+    .room-table
+    .room-table__seat
+    .room-table__ready {
+    font-size: var(--box-name-size);
+    padding: 0 12px;
+  }
+  .box-screen[data-box-world]
+    .grid
+    .stage
+    .room-table
+    .room-table__seat
+    .room-table__avatar {
+    width: calc(62 * var(--box-unit));
+    height: calc(62 * var(--box-unit));
+  }
+  .box-screen[data-box-world]
+    .grid
+    .stage
+    .room-table
+    .room-table__seat
+    .room-table__seat-number {
+    width: calc(28 * var(--box-unit));
+    height: calc(28 * var(--box-unit));
+  }
+  .box-screen[data-box-world]
+    .grid
+    .stage
+    .room-table
+    .room-table__felt
+    strong {
+    font-size: clamp(22px, calc(20 * var(--box-unit)), 34px);
+  }
+  .box-screen[data-box-world]
+    .stage
+    .room-table--expanded[data-layout='grid']
+    .room-table__seats {
+    gap: calc(16 * var(--box-unit));
+    padding-block: calc(8 * var(--box-unit));
+    flex: 1;
+    align-content: center;
+  }
+  .box-screen[data-box-world]
+    .stage
+    .room-table:not(.room-table--expanded)
+    .room-table__floor {
+    border-radius: calc(24 * var(--box-unit));
+  }
+  .box-screen[data-box-world]
+    .stage
+    .room-table:not(.room-table--expanded)
+    .room-table__floor::after {
+    border-radius: calc(22 * var(--box-unit));
+  }
+}
+
+@media (min-width: 1650px) and (min-height: 1000px) {
+  .box-screen[data-box-world]
+    .grid
+    .stage
+    .room-table.room-table--expanded[data-layout='grid'][data-capacity] {
+    display: flex;
+    flex-direction: column;
+    max-width: none;
+    width: 100%;
+  }
+  .box-screen[data-box-world] .controls .invite-friends .qr {
+    width: calc(196 * var(--box-unit));
+    height: auto;
+    aspect-ratio: 1;
+    image-rendering: pixelated;
+  }
+  .box-screen[data-box-world] .controls .invite-friends {
+    gap: calc(16 * var(--box-unit));
+    padding: calc(8 * var(--box-unit));
+  }
+  .box-screen[data-box-world]
+    .controls
+    .invite-friends
+    :is(.invite-friends__open, .invite-friends__empty) {
+    font-size: clamp(18px, calc(15 * var(--box-unit)), 25px);
   }
 }

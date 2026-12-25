@@ -113,6 +113,127 @@ await verifyTable('catalog', async (env) => {
           images.every((img) => img.naturalWidth > 0),
         ),
       );
+      const palette = async (node) =>
+        node.evaluate((el) =>
+          el.style.getPropertyValue('--box-pigment').trim(),
+        );
+      const pigments = await thumbs.evaluateAll((images) =>
+        images.map((img) =>
+          getComputedStyle(img.parentElement)
+            .getPropertyValue('--box-pigment')
+            .trim(),
+        ),
+      );
+      assert(
+        new Set(pigments.filter(Boolean)).size >= 3,
+        JSON.stringify(pigments),
+      );
+      const activeColor = await palette(
+        library.locator('[data-game-id="modern-art"] .game-library__cover'),
+      );
+      assert(activeColor);
+      const layoutRows = [];
+      for (const [width, height] of [
+        [1280, 720],
+        [1920, 1080],
+        [3840, 2160],
+        [1280, 720],
+      ]) {
+        await admin.page.setViewportSize({ width, height });
+        await admin.measureScreen(measure);
+        const result = await library.evaluate((node) => {
+          const list = node.querySelector('.game-library__list');
+          const tiles = [...list.querySelectorAll('.game-library__item')];
+          const content = node
+            .closest('.box-overlay-panel__content')
+            .getBoundingClientRect();
+          const first = tiles[0].getBoundingClientRect();
+          const top = tiles.filter(
+            (t) => Math.abs(t.getBoundingClientRect().top - first.top) <= 1,
+          );
+          const buttons = top
+            .map((t) => t.querySelector('button'))
+            .filter(Boolean);
+          return {
+            cols: top.length,
+            clipped: buttons.filter((b) => {
+              const r = b.getBoundingClientRect();
+              return (
+                r.bottom > content.bottom + 1 ||
+                r.height < 44 ||
+                r.top < content.top - 1
+              );
+            }).length,
+            count: buttons.length,
+            overflow: list.scrollWidth - list.clientWidth,
+            order: tiles.every((t, i) => {
+              if (!i) return true;
+              const a = tiles[i - 1].getBoundingClientRect(),
+                b = t.getBoundingClientRect();
+              return (
+                b.top > a.top + 2 ||
+                (Math.abs(a.top - b.top) < 1 && b.left > a.left)
+              );
+            }),
+            descriptions: tiles.every((t) => {
+              const button = t.querySelector('button');
+              return (
+                !button ||
+                document.getElementById(
+                  button.getAttribute('aria-describedby'),
+                ) === t.querySelector('h3')
+              );
+            }),
+          };
+        });
+        assert(
+          result.overflow <= 1 &&
+            result.clipped === 0 &&
+            result.order &&
+            result.descriptions &&
+            result.count > 0,
+          JSON.stringify({ width, result }),
+        );
+        layoutRows.push({ width, height, ...result });
+        if (width === 3840) await admin.capture('library-4k', measure);
+      }
+      assert.deepEqual(layoutRows[0], layoutRows.at(-1));
+      assert(layoutRows[2].cols > layoutRows[0].cols);
+      const hitCover = async (id) => {
+        const item = library.locator('[data-game-id="' + id + '"]');
+        const cover = item.locator('.game-library__cover');
+        await cover.scrollIntoViewIfNeeded();
+        const target = await cover.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return {
+            x: r.left + r.width / 2,
+            y: r.top + r.height / 2,
+            owns:
+              document.elementFromPoint(
+                r.left + r.width / 2,
+                r.top + r.height / 2,
+              ) === el.parentElement.querySelector('button'),
+          };
+        });
+        const enabled = await item.locator('button').isEnabled();
+        assert.equal(target.owns, enabled, id);
+        await admin.page.mouse.move(target.x, target.y);
+        await admin.page.mouse.down();
+        try {
+          const pressed = await item.evaluate(
+            (el, { x, y }) =>
+              document.elementFromPoint(x, y) === el.querySelector('button'),
+            target,
+          );
+          assert.equal(pressed, enabled, id + ' active hit area');
+        } finally {
+          await admin.page.mouse.up();
+        }
+      };
+      await hitCover('pokemon-encounters');
+      await hitCover('rummikub');
+      assert.equal(host().revision, rev);
+      assert.equal(submissions(), sub);
       await thumbs
         .last()
         .evaluate((img) => img.dispatchEvent(new Event('error')));
@@ -134,6 +255,12 @@ await verifyTable('catalog', async (env) => {
       await search.fill('现代艺术');
       await library.locator('[data-game-id="modern-art"]').waitFor();
       await admin.capture('filtered', measure);
+      assert.equal(
+        await palette(
+          library.locator('[data-game-id="modern-art"] .game-library__cover'),
+        ),
+        activeColor,
+      );
       assert.equal(await library.locator('[data-game-id]').count(), 1);
       await search.fill('');
       await admin.page.keyboard.press('Escape');
@@ -252,14 +379,48 @@ await verifyTable('catalog', async (env) => {
           });
         assert(bounds, 'Ready controls on ' + width + 'x' + height);
       }
+      for (const c of [admin, desktop]) {
+        const size = c.page.viewportSize();
+        await c.page.setViewportSize({ width: 3840, height: 2160 });
+        const large = await c.capture('ready-4k', measure);
+        const usable = await c.frame.locator('.box-screen').evaluate((el) => {
+          const r = el.getBoundingClientRect(),
+            table = el.querySelector('.room-table').getBoundingClientRect();
+          const names = [...el.querySelectorAll('.room-table__name')].map(
+            (n) =>
+              n.scrollHeight <= n.clientHeight + 1 &&
+              n.scrollWidth <= n.clientWidth + 1,
+          );
+          return {
+            width: r.width / innerWidth,
+            height: r.height / innerHeight,
+            table: table.width / innerWidth,
+            names,
+          };
+        });
+        assert(
+          large.overflow <= 1 &&
+            usable.width > 0.7 &&
+            usable.height > 0.75 &&
+            usable.table > 0.55 &&
+            usable.names.every(Boolean),
+          JSON.stringify({ device: c.device, usable }),
+        );
+        assert.equal(await palette(c.frame.locator('.hero')), activeColor);
+        await c.page.setViewportSize(size);
+        await c.sync();
+      }
       const beforeStart = host().revision;
       const starts = submissions();
       let denied = 0;
       // Vite may first issue a modulepreload for the very same URL. Keep
       // that one entry unavailable until the error UI is actually visible.
       const entry = '**/assets/web-*.js';
-      const interrupt = (route) => {
+      let resume;
+      const held = new Promise((r) => (resume = r));
+      const interrupt = async (route) => {
         denied++;
+        await held;
         return route.abort('failed');
       };
       await admin.page.route(entry, interrupt);
@@ -270,10 +431,28 @@ await verifyTable('catalog', async (env) => {
         name: '重新加载',
         exact: true,
       });
+      try {
+        const busy = admin.frame.locator('.game-loading[aria-busy=true]');
+        await busy.waitFor();
+        await busy.locator('img').evaluate((img) => img.decode());
+        await admin.capture('opening', measure);
+        assert.equal(await palette(busy), activeColor);
+        assert.equal(submissions(), starts + 1);
+      } finally {
+        resume();
+      }
       await retry.waitFor();
       assert(denied >= 1);
       await admin.page.unroute(entry, interrupt);
       await admin.capture('interrupted', measure);
+      const failure = admin.frame.locator('.game-loading[aria-busy=false]');
+      await failure
+        .locator('img')
+        .evaluate((img) => img.dispatchEvent(new Event('error')));
+      await failure.locator('img').waitFor({ state: 'detached' });
+      assert.equal(await palette(failure), '');
+      assert(await retry.isEnabled());
+      await admin.capture('fallback', measure);
       const instance = host().instanceId;
       await retry.press('Enter');
       for (const c of clients) {
@@ -318,7 +497,39 @@ await verifyTable('catalog', async (env) => {
       assert.equal(host().joinOpen, true);
       assert.equal(submissions(), starts + 2);
       await admin.capture('returned', measure);
+      await enter.click();
+      await library.waitFor();
+      const returned = host();
+      assert.equal(returned.revision, 0);
+      await hitCover('power-grid');
+      await library.waitFor({ state: 'detached' });
+      assert.equal(host().game.id, 'power-grid');
+      assert.notEqual(host().instanceId, returned.instanceId);
+      assert.equal(host().revision, 0);
+      assert.equal(host().branch, 0);
+      assert.equal(host().status, 'lobby');
+      assert.deepEqual(
+        host().seats.map((s) => s.id),
+        returned.seats.map((s) => s.id),
+      );
+      assert.equal(submissions(), starts + 3);
+      for (const c of clients) {
+        await c.sync();
+        assert.equal(
+          await c.frame
+            .locator('.room-root')
+            .getAttribute('data-room-instance'),
+          host().instanceId,
+        );
+        assert.equal(await c.frame.locator('.hero h1').innerText(), '电力公司');
+      }
+      await admin.capture('selected-by-lid', measure);
       env.report.checks = {
+        layoutRows,
+        pigments,
+        openingMatches: true,
+        lidSelection: true,
+        deniedCoverClicks: 2,
         installed,
         stableAdmission: true,
         failedLoads: denied,

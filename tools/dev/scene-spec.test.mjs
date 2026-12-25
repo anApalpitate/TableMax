@@ -41,6 +41,9 @@ test('reviewed patches bind the measured version, source, build, seat and declar
   });
   for (const other of [
     { revision: 11 },
+    { generation: 2 },
+    { branch: 1 },
+    { name: 'lobby-host-ready-2.png' },
     { signature: 'c'.repeat(64) },
     { input: 'd'.repeat(64) },
     { label: 'after' },

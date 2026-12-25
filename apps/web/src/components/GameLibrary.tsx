@@ -1,6 +1,7 @@
 import { moduleFor } from '../catalog';
 import type { RoomSession } from '../session/useRoomSession';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
+import { useCoverTone } from '../assets/cover-tone';
 import { gameCover } from '../assets/game-covers';
 import { ConfirmationDialog } from './ConfirmationDialog';
 import { SelectionButton } from './game-library/SelectionButton';
@@ -25,6 +26,7 @@ export function GameLibrary({
   openSeats?: () => void;
 }) {
   const { view, isHost, locked, command } = session;
+  const prefix = useId();
   const [query, setQuery] = useState('');
   const [tag, setTag] = useState<string | null>(null);
   const [players, setPlayers] = useState<number | null>(null);
@@ -240,18 +242,12 @@ export function GameLibrary({
               undefined
             }
           >
-            <div className="game-library__cover">
-              {game.planned ? (
-                <CandidateCover id={game.id} />
-              ) : (
-                <LibraryCover src={gameCover(game.id)} />
-              )}
-              {view?.game?.id === game.id && !view.game.restoreOnly && (
-                <span className="game-library__current-badge">已选择</span>
-              )}
-            </div>
+            <LibraryCover
+              game={game}
+              current={view?.game?.id === game.id && !view.game.restoreOnly}
+            />
             <div className="game-library__details">
-              <h3>{game.displayName ?? game.name}</h3>
+              <h3 id={prefix + game.id}>{game.displayName ?? game.name}</h3>
               <div className="game-library__tags" aria-label="分类标签">
                 {game.tags.map((value) => (
                   <span key={value}>{value}</span>
@@ -284,16 +280,19 @@ export function GameLibrary({
                   ? '版次与人数待确认'
                   : `${game.min}–${game.max} 人`}
               </span>
-              {game.max !== null && (view?.seats.length ?? 0) > game.max && (
-                <span className="game-library__capacity-warning">
-                  最多 {game.max} 席
-                </span>
-              )}
+              {!isHost &&
+                game.max !== null &&
+                (view?.seats.length ?? 0) > game.max && (
+                  <span className="game-library__capacity-warning">
+                    最多 {game.max} 席
+                  </span>
+                )}
             </div>
             {game.planned ? (
               <span className="game-library__planned-status">待开发</span>
             ) : isHost ? (
               <SelectionButton
+                describedBy={prefix + game.id}
                 disabled={
                   game.development ||
                   locked ||
@@ -375,19 +374,34 @@ export function GameLibrary({
   );
 }
 
-function LibraryCover({ src }: { src: string | undefined }) {
-  const [failed, setFailed] = useState(false);
-  return src && !failed ? (
-    <img
-      src={src}
-      alt=""
-      width="96"
-      height="120"
-      onError={() => setFailed(true)}
-    />
-  ) : (
-    <span className="game-library__placeholder" aria-hidden="true">
-      ⚄
-    </span>
+function LibraryCover({
+  game,
+  current,
+}: {
+  game: LibraryGame;
+  current: boolean;
+}) {
+  const src = game.planned ? undefined : gameCover(game.id);
+  const light = useCoverTone(src);
+  return (
+    <div className="game-library__cover" style={light.style}>
+      {game.planned ? (
+        <CandidateCover id={game.id} />
+      ) : src && !light.failed ? (
+        <img
+          src={src}
+          alt=""
+          width="96"
+          height="120"
+          onLoad={light.onLoad}
+          onError={light.onError}
+        />
+      ) : (
+        <span className="game-library__placeholder" aria-hidden="true">
+          ⚄
+        </span>
+      )}
+      {current && <span className="game-library__current-badge">已选择</span>}
+    </div>
   );
 }

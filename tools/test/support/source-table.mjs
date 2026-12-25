@@ -357,6 +357,14 @@ export async function withTable(
   const reviewers = [];
   const view = (token) => room.view(token);
   const host = () => view(hostToken);
+  // Lobby switches create a fresh instance at revision zero. Bind every
+  // measurement to all three coordinates, keeping opaque IDs out of reports.
+  const instances = new Map();
+  const locationOf = ({ instanceId, branch, revision }) => {
+    if (!instances.has(instanceId))
+      instances.set(instanceId, instances.size + 1);
+    return { generation: instances.get(instanceId), branch, revision };
+  };
   const committed = () => {
     const db = new DatabaseSync(join(work, scene, 'room.sqlite'), {
       readOnly: true,
@@ -466,14 +474,18 @@ export async function withTable(
         ? page
         : page.frameLocator('iframe[data-player-frame]');
       const sync = async () => {
+        const { instanceId, branch, revision } = host();
+        assert.match(instanceId, /^[a-zA-Z0-9_-]+$/);
         const current = frame.locator(
-          '.room-root[data-room-revision="' + host().revision + '"]',
+          `.room-root[data-room-instance="${instanceId}"][data-room-branch="${branch}"][data-room-revision="${revision}"]`,
         );
         await current.waitFor();
         if (report.audit) await current.evaluate(countSceneInputs, origin);
       };
       await sync();
+      const seat = admin ? 0 : tokens.indexOf(token) + 1;
       const clientNumber = report.audit?.clients.push({
+        seat,
         scene,
         device,
         sessionReadyMs: performance.now() - opened,
@@ -510,6 +522,8 @@ export async function withTable(
         for (let i = 2; report.captures.some((c) => c.name === name); i++) {
           name = base + '-' + i + '.png';
         }
+        const snapshot = host();
+        const location = locationOf(snapshot);
         const metrics = await measureScreen(measure);
         const observation = report.audit
           ? await frame.locator('.room-root').evaluate(measureSceneDocument)
@@ -521,6 +535,11 @@ export async function withTable(
         });
         if (report.audit) {
           report.audit.screenshotMs += performance.now() - start;
+          assert.deepEqual(
+            locationOf(host()),
+            location,
+            'Scene changed while capturing ' + name,
+          );
           report.audit.pngBytes += png.length;
         }
         report.captures.push({
@@ -530,10 +549,14 @@ export async function withTable(
             device,
             label,
             clientNumber,
+            seat,
+            branch: location.branch,
+            generation: location.generation,
+            game: snapshot.game?.id,
             observation,
           }),
           sha256: digest(png),
-          revision: host().revision,
+          revision: location.revision,
           viewport: page.viewportSize(),
           metrics,
         });
@@ -557,6 +580,8 @@ export async function withTable(
             seed,
             seats: names.length,
             device,
+            branch,
+            generation: location.generation,
             revision,
             signature: report.web.signature,
             input: report.inputSha256,
@@ -576,7 +601,7 @@ export async function withTable(
           sync,
           measureScreen,
           device,
-          seat: admin ? 0 : tokens.indexOf(token) + 1,
+          seat,
           authorized: () => {
             const role = view(token).self;
             return admin

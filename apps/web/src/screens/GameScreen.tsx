@@ -1,6 +1,7 @@
 import { PlatformGame } from '../session/gameHostAdapter';
 import type { GameClient } from '../game-clients/registry';
 import type { RoomSession } from '../session/useRoomSession';
+import { useCoverTone } from '../assets/cover-tone';
 import { gameCover } from '../assets/game-covers';
 import { ScreenLink } from '../components/ScreenLink';
 
@@ -15,27 +16,28 @@ export function GameScreen({
   error: string;
   retry(): void;
 }) {
+  const cover = gameCover(session.view?.game?.id);
+  const light = useCoverTone(cover);
   if (client && session.view?.game) {
     return <PlatformGame session={session} client={client} />;
   }
-  const cover = gameCover(session.view?.game?.id);
   return (
     <main
       data-box-world
+      style={light.style}
       className="shell game-loading"
       aria-busy={!error && Boolean(session.view?.game)}
     >
       <ScreenLink className="button secondary" href={`/${session.role}`}>
         ‹ 盒子
       </ScreenLink>
-      {cover && (
+      {cover && !light.failed && (
         <img
           className="game-loading__cover"
           src={cover}
           alt=""
-          onError={(event) => {
-            event.currentTarget.hidden = true;
-          }}
+          onLoad={light.onLoad}
+          onError={light.onError}
         />
       )}
       <h1>{session.view?.game?.name ?? 'TableMax'}</h1>

@@ -56,6 +56,7 @@ const unitScopes = {
   'packages/web-host/src/resource-url.test.ts': ['shared', 'tooling'],
   'packages/web-host/src/viewport/viewport.test.ts': ['shared'],
   'packages/web-host/src/viewport/scene.test.ts': ['shared'],
+  'apps/web/src/assets/cover-tone.test.ts': ['box'],
   'apps/web/src/components/game-library/filter.test.ts': ['box'],
   'apps/web/src/content/feedback.test.ts': ['box', 'shared'],
   'apps/web/src/components/notifications/notification-center.test.ts': ['box'],
