@@ -53,6 +53,7 @@ import {
 import './box-refinements.css';
 import './box-lobby.css';
 import './box-tabletop.css';
+import './scene-world.css';
 
 type BoxPanel =
   'intro' | 'seats' | 'library' | 'bot-info' | 'avatars' | 'transfer' | null;
@@ -158,10 +159,15 @@ function BoxScreenContent({ session }: { session: RoomSession }) {
     !session.awaitingConfirmation;
   return (
     <main
+      data-box-world={import.meta.env?.MODE === 'scene-trial' || undefined}
       className={`shell box-screen ${role}`}
       data-play-mode={view?.playMode ?? 'play'}
     >
-      <header>
+      <header
+        data-interaction-dock={
+          import.meta.env?.MODE === 'scene-trial' && !isHost ? '' : undefined
+        }
+      >
         <RepositoryLink>
           <img className="brand-mark" src={appIcon} alt="" />
           TableMax

@@ -1,0 +1,219 @@
+/* Lane markings sit behind the piles. Turn direction still comes from the
+ public game projection. Legal hand actions retain their original hit boxes. */
+.uno-screen[data-uno-world] .uno-table {
+  --track-paint: #8acbff;
+  isolation: isolate;
+  background: radial-gradient(
+    ellipse at 44% 47%,
+    #178095,
+    #12607a 56%,
+    #133257 100%
+  );
+  border-radius: clamp(22px, 4vw, 64px);
+  border-color: #14374d;
+  box-shadow:
+    inset 0 0 0 3px #e3bb73,
+    inset 0 0 0 6px #0b3749,
+    inset 0 0 28px #05203fa1,
+    0 3px #69462e,
+    0 6px 10px #351d133d;
+}
+.uno-screen[data-uno-world] [data-follow='red'] {
+  --track-paint: #ff9577;
+}
+.uno-screen[data-uno-world] [data-follow='blue'] {
+  --track-paint: #84eaff;
+}
+.uno-screen[data-uno-world] [data-follow='green'] {
+  --track-paint: #8afc9a;
+}
+.uno-screen[data-uno-world] [data-follow='yellow'] {
+  --track-paint: #ffe97d;
+}
+.uno-screen[data-uno-world] .uno-race-ring {
+  color: var(--track-paint);
+  pointer-events: none;
+  z-index: -1;
+}
+.uno-screen[data-uno-world] .uno-seat {
+  border-radius: 40px 18px 18px 40px;
+  box-shadow:
+    inset 0 1px #b3ddf533,
+    0 3px #102540,
+    0 5px 7px #07233875;
+}
+.uno-screen[data-uno-world] .uno-seat.uno-seat--current {
+  background: linear-gradient(140deg, #ffe791, #ffbe4e);
+  color: #34200c;
+  box-shadow:
+    inset 0 0 0 2px #fff4bf,
+    0 3px #99501d,
+    0 7px 12px #07233870;
+}
+.uno-screen[data-uno-world] .uno-seat-avatar img {
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px #fff8db,
+    0 3px #ba8243;
+}
+.uno-screen[data-uno-world] .uno-pile-layer {
+  filter: drop-shadow(2px 5px 3px #0419284a);
+}
+.uno-screen[data-uno-world] .uno-table .uno-pile-label {
+  color: #fff8df;
+  background: #0e314ee6;
+  border-radius: 22px;
+  padding-inline: 8px;
+}
+.uno-screen[data-uno-world] .uno-toolbar .uno-icon-button,
+.uno-screen[data-uno-world] .uno-hand-section .uno-icon-button,
+.uno-screen[data-uno-world] .uno-primary {
+  border-radius: 24px;
+}
+.uno-screen[data-uno-world] .uno-turn-bar {
+  border-radius: 22px;
+  background: linear-gradient(120deg, #122c49, #156580);
+  box-shadow: 0 2px 0 #e5a93b;
+}
+.uno-screen[data-uno-world] .uno-hand-section {
+  background: linear-gradient(170deg, #fffef5, #fff2d8);
+  border-radius: 18px;
+  box-shadow:
+    inset 0 0 0 1px #d4ae71,
+    0 2px 4px #331f0d30;
+}
+.uno-screen[data-uno-world] .uno-hand-card--legal:not(:disabled):focus-visible {
+  outline: 3px solid #0d5564;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .uno-screen[data-uno-world][data-uno-reversing] .uno-race-ring .uno-speed {
+    animation: uno-pass-line 0.62s ease-out both;
+  }
+  @keyframes uno-pass-line {
+    0% {
+      stroke-dashoffset: 110;
+      opacity: 0;
+    }
+    38% {
+      opacity: 0.93;
+    }
+    100% {
+      stroke-dashoffset: 0;
+      opacity: 0.5;
+    }
+  }
+}
+
+.uno-screen[data-uno-world] .uno-seat-info > strong {
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+.uno-screen[data-uno-world] .uno-seat .uno-seat-number {
+  box-shadow: 0 2px 2px #0e2a3c70;
+}
+.uno-screen[data-uno-world] .uno-table--player .uno-pile-label {
+  line-height: 1.25;
+}
+@media (max-width: 560px) {
+  .uno-screen[data-uno-world] .uno-table--player {
+    border-radius: 24px;
+  }
+  .uno-screen[data-uno-world] .uno-table--player .uno-race-ring {
+    opacity: 0.56;
+  }
+}
+
+/* Bound both axes. A tall monitor must not turn the racing oval into a
+   vertical track. Only public pieces gain size, never the player's hit map. */
+.uno-screen[data-uno-world][data-uno-layout='H'] {
+  padding-inline: max(
+    12px,
+    var(--uno-safe-left),
+    var(--uno-safe-right),
+    calc((var(--uno-net-width) - var(--uno-work-width)) / 2)
+  );
+  padding-block: max(
+    10px,
+    var(--uno-safe-top),
+    var(--uno-safe-bottom),
+    calc((var(--uno-viewport-height) - var(--uno-work-height)) / 2)
+  );
+}
+.uno-screen[data-uno-world] .uno-table::before {
+  border-radius: inherit;
+  inset: 7px;
+}
+@media (min-width: 1580px) and (min-height: 900px) {
+  .uno-screen[data-uno-world][data-uno-layout='H'] .uno-seats .uno-seat {
+    --portrait: calc(58 * var(--uno-unit));
+    grid-template-columns: var(--portrait) minmax(0, 1fr);
+    width: calc(300 * var(--uno-unit));
+    min-height: calc(96 * var(--uno-unit));
+    gap: calc(14 * var(--uno-unit));
+    padding: calc(12 * var(--uno-unit)) calc(17 * var(--uno-unit));
+    border-radius: calc(50 * var(--uno-unit)) calc(22 * var(--uno-unit))
+      calc(22 * var(--uno-unit)) calc(50 * var(--uno-unit));
+  }
+  .uno-screen[data-uno-world][data-uno-layout='H'] .uno-seats .uno-seat-avatar {
+    width: var(--portrait);
+    height: var(--portrait);
+  }
+  .uno-screen[data-uno-world][data-uno-layout='H']
+    .uno-seats
+    .uno-seat-info
+    strong,
+  .uno-screen[data-uno-world][data-uno-layout='H'] .uno-turn-identity strong {
+    font-size: calc(23 * var(--uno-unit));
+  }
+  .uno-screen[data-uno-world][data-uno-layout='H']
+    :is(
+      .uno-seat-info > span,
+      .uno-seat-info b,
+      .uno-seat-points,
+      .uno-table .uno-pile-label,
+      .uno-turn-note,
+      .uno-table-pending,
+      .uno-active-color,
+      .uno-latest
+    ) {
+    font-size: calc(19 * var(--uno-unit));
+  }
+  .uno-screen[data-uno-world][data-uno-layout='H'] .uno-seat .uno-seat-number {
+    width: calc(30 * var(--uno-unit));
+    height: calc(30 * var(--uno-unit));
+    font-size: calc(17 * var(--uno-unit));
+  }
+  .uno-screen[data-uno-world][data-uno-layout='H'] .uno-table {
+    --stack: calc(178 * var(--uno-unit));
+    border-radius: calc(80 * var(--uno-unit));
+  }
+  .uno-screen[data-uno-world][data-uno-layout='H'] .uno-play-direction {
+    width: calc(726 * var(--uno-unit));
+  }
+  .uno-screen[data-uno-world][data-uno-layout='H'] .uno-piles {
+    gap: calc(86 * var(--uno-unit));
+  }
+  .uno-screen[data-uno-world][data-uno-layout='H'] .uno-pile {
+    --uno-card-width: var(--stack);
+  }
+  .uno-screen[data-uno-world][data-uno-layout='H'] .uno-active-color {
+    top: calc(50% + 214 * var(--uno-unit));
+    padding: calc(7 * var(--uno-unit)) calc(19 * var(--uno-unit));
+  }
+  .uno-screen[data-uno-world][data-uno-layout='H'] .uno-table-pending {
+    top: calc(50% - 220 * var(--uno-unit));
+  }
+  .uno-screen[data-uno-world][data-uno-layout='H'] .uno-turn-bar {
+    min-height: calc(62 * var(--uno-unit));
+    padding-inline: calc(13 * var(--uno-unit));
+  }
+  .uno-screen[data-uno-world][data-uno-layout='H'] .uno-turn-identity img {
+    width: calc(46 * var(--uno-unit));
+    height: calc(46 * var(--uno-unit));
+  }
+  .uno-screen[data-uno-world][data-uno-layout='H'] .uno-latest {
+    min-height: calc(45 * var(--uno-unit));
+  }
+}

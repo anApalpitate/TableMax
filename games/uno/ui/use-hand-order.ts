@@ -65,19 +65,35 @@ export function useHandOrder(
     // Server decisions cancel gestures, but never reset committed manual order.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [boundary, locked, cards.map((card) => card.id).join('|')]);
+  useEffect(() => {
+    // The pointer and the insertion preview belong to one layout. Keep the
+    // manual order but discard an unfinished gesture if that layout vanishes.
+    const stop = () => {
+      if (gesture.current) cancel();
+    };
+    window.addEventListener('resize', stop);
+    window.addEventListener('blur', stop);
+    return () => {
+      window.removeEventListener('resize', stop);
+      window.removeEventListener('blur', stop);
+    };
+  }, []);
   const insertion = (x: number, id: string) => {
     const buttons = [
       ...(scroll.current?.querySelectorAll<HTMLButtonElement>(
         '[data-card-id]',
       ) ?? []),
     ];
-    return (
-      buttons.find(
-        (button) =>
-          x < button.getBoundingClientRect().left + 22 &&
-          button.dataset.cardId !== id,
-      )?.dataset.cardId ?? null
-    );
+    // Split the exposed part of each card in two. Hidden overlap is not a
+    // usable drop target, and the last card exposes its full face.
+    const faces = buttons.map((button) => button.getBoundingClientRect());
+    for (const [i, button] of buttons.entries()) {
+      if (button.dataset.cardId === id) continue;
+      const face = faces[i]!;
+      const right = Math.min(face.right, faces[i + 1]?.left ?? face.right);
+      if (x < (face.left + right) / 2) return button.dataset.cardId ?? null;
+    }
+    return null;
   };
   const tick = () => {
     if (!gesture.current?.held || !scroll.current) return;

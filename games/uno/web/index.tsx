@@ -15,6 +15,7 @@ import {
   ScreenLink,
   SessionFeedback,
   useAudioOutput,
+  sceneFrame,
   useViewportSnapshot,
   type GameClient,
   type GameHost,
@@ -31,6 +32,7 @@ import { UnoSetupSettings } from '../ui/SetupSettings';
 import '../ui/style.css';
 import '../ui/layout.css';
 import '../ui/tabletop.css';
+import './scene-world.css';
 
 function CatchUnoControl({
   timing,
@@ -81,6 +83,16 @@ function UnoScreen({ session }: { session: GameHost }) {
     '--uno-safe-',
   );
   const { role, view, connected, locked, canControl, command } = session;
+  const frame =
+    import.meta.env?.MODE === 'scene-trial' && role === 'host'
+      ? sceneFrame(
+          viewport.available.width,
+          viewport.available.height,
+          1920,
+          1080,
+          2,
+        )
+      : null;
   const game = view?.gameView as UnoView | null;
   const [panel, setPanel] = useState<
     'menu' | 'rules' | 'players' | 'history' | null
@@ -176,6 +188,11 @@ function UnoScreen({ session }: { session: GameHost }) {
   return (
     <main
       className={`uno-screen uno-screen--${role}`}
+      data-uno-world={import.meta.env?.MODE === 'scene-trial' || undefined}
+      data-uno-reversing={
+        (!player && shownSaved && game?.latest?.card?.kind === 'reverse') ||
+        undefined
+      }
       data-uno-viewport={viewportId}
       data-uno-layout={
         player ? (viewport.available.width >= 960 ? 'L' : 'P') : 'H'
@@ -183,6 +200,11 @@ function UnoScreen({ session }: { session: GameHost }) {
       data-uno-narrow-table={narrowTable || undefined}
       style={
         {
+          ...(frame && {
+            '--uno-work-width': frame.width + 'px',
+            '--uno-work-height': frame.height + 'px',
+            '--uno-unit': frame.scale + 'px',
+          }),
           '--uno-viewport-height': `${viewport.viewport.height}px`,
           '--uno-net-width': `${viewport.available.width}px`,
           '--uno-safe-top': 'env(safe-area-inset-top, 0px)',

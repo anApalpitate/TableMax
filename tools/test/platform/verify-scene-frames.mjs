@@ -1,0 +1,147 @@
+import assert from 'node:assert/strict';
+import { verifyTable, withTable } from '../support/source-table.mjs';
+import { sweepScene } from '../support/scene-sweep.mjs';
+import * as avalon from '../../../games/avalon/index.ts';
+import * as uno from '../../../games/uno/index.ts';
+import * as rummikub from '../../../games/rummikub/index.ts';
+import * as pokemon from '../../../games/pokemon-encounters/index.ts';
+import * as ra from '../../../games/ra/index.ts';
+import * as power from '../../../games/power-grid/index.ts';
+const tables = {
+  uno: [uno, 6, '.uno-screen'],
+  rummikub: [rummikub, 4, '.rk-screen'],
+  avalon: [avalon, 10, '.avalon-screen'],
+  'pokemon-encounters': [pokemon, 6, '.pokemon-screen'],
+  ra: [ra, 5, '.ra-table'],
+  'power-grid': [power, 6, '.pg-screen'],
+};
+const names = [
+  '八个汉字测试玩家',
+  'SixteenLetterABC',
+  '云帆ArtStudio12',
+  '三月',
+  '夏日',
+  '秋叶',
+  '冬雪',
+  '桃枝',
+  '青苔',
+  '月白',
+];
+function geometry(root) {
+  const layers = [...root.querySelectorAll('[data-scene-plane]')]
+    .filter((s) => s.clientWidth && s.clientHeight)
+    .map((svg) => {
+      const a = svg.firstElementChild?.getBoundingClientRect();
+      const matrix = svg.getScreenCTM();
+      const box = svg.getBoundingClientRect();
+      const { width, height } = svg.viewBox.baseVal;
+      const center = new DOMPoint(width / 2, height / 2).matrixTransform(
+        matrix,
+      );
+      const error = Math.hypot(
+        center.x - box.left - box.width / 2,
+        center.y - box.top - box.height / 2,
+      );
+      return {
+        decorative: svg.getAttribute('aria-hidden') === 'true',
+        inert: getComputedStyle(svg).pointerEvents === 'none',
+        width: svg.clientWidth,
+        height: svg.clientHeight,
+        error,
+        uniform: Math.abs(matrix.a - matrix.d) < 0.001,
+        finite: !!a && Number.isFinite(a.x + a.y + a.width + a.height),
+      };
+    });
+  // The connection wrapper intentionally uses display: contents. Only the
+  // mounted game owns a CSS box (the player's document may be an iframe).
+  const screens = root.querySelectorAll('main');
+  const rect = screens[0]?.getBoundingClientRect();
+  return {
+    layers,
+    stage: root
+      .querySelector(
+        '.uno-table,.av-council,.rk-table,.pg-board,.ra-table,.pokemon-screen',
+      )
+      ?.getBoundingClientRect()
+      .toJSON(),
+    screens: screens.length,
+    rootWidth: rect?.width ?? 0,
+    rootHeight: rect?.height ?? 0,
+    client: [innerWidth, innerHeight],
+    over: root.ownerDocument.documentElement.scrollWidth - innerWidth,
+  };
+}
+await verifyTable('catalog', async (env) => {
+  const include =
+    process.env.TABLEMAX_SCENE_SET?.split(',') ?? Object.keys(tables);
+  assert(
+    include.length && include.every((game) => Object.hasOwn(tables, game)),
+  );
+  for (const scene of include) {
+    const [game, n, selector] = tables[scene];
+    await withTable(
+      env,
+      { scene, game, seed: 19, names: names.slice(0, n) },
+      async ({ host, open, tokens, send, hostToken }) => {
+        if (host().paused) await send(hostToken, { type: 'resume' });
+        const admin = await open('host'),
+          player = await open('desktop', tokens[0]),
+          phone = await open('phone', tokens[1]);
+        const clients = [admin, player, phone];
+        for (const client of clients)
+          await client.frame.locator('main' + selector).waitFor();
+        const rev = host().revision;
+        await sweepScene(env, clients, {
+          label: 'sizing',
+          measure: geometry,
+          risks: [
+            '390x660',
+            '2560x1440',
+            '2560x1600',
+            '3440x1440',
+            '3840x2160',
+          ],
+          check(m, row) {
+            assert.equal(m.screens, 1, row.name);
+            assert(
+              m.rootWidth > 0 && m.rootHeight > 0 && m.over <= 1,
+              row.name,
+            );
+            if (
+              ['uno', 'rummikub', 'avalon'].includes(scene) &&
+              row.device === 'host'
+            )
+              assert.equal(m.layers.length, 1, row.name);
+            if (
+              ['uno', 'rummikub', 'avalon'].includes(scene) &&
+              row.device === 'host' &&
+              row.width >= 1920
+            ) {
+              assert(
+                m.stage.width >
+                  Math.min(row.width, (row.height * 16) / 9) * 0.58,
+                row.name,
+              );
+              assert(m.stage.height > row.height * 0.5, row.name);
+              if (scene === 'uno')
+                assert(m.stage.width > m.stage.height * 1.65, row.name);
+            }
+            assert(
+              m.layers.every(
+                (l) =>
+                  l.finite &&
+                  l.inert &&
+                  l.decorative &&
+                  l.error <= 1 &&
+                  l.uniform,
+              ),
+              row.name,
+            );
+          },
+        });
+        assert.equal(host().revision, rev);
+        assert.equal(host().gameView.self ?? null, null);
+      },
+    );
+  }
+});

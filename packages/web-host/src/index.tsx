@@ -37,6 +37,7 @@ export {
 } from './preferences/turn-output';
 export { useViewportSnapshot } from './viewport/useViewportSnapshot';
 export { sceneAxis, sceneFrame, sceneCamera } from './viewport/scene';
+export { ScenePlane } from './viewport/ScenePlane';
 export type {
   ViewportSnapshot,
   ViewportMeasurement,

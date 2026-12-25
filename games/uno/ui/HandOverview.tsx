@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
+import { sceneAxis } from '@tablemax/web-host';
 import type { Card } from '../types';
 
 /** The strip follows the owner's local ordering. Sliding never focuses or
@@ -24,7 +25,8 @@ export function HandOverview({
       step = 0;
     const sync = () => {
       const max = list.scrollWidth - list.clientWidth;
-      if (max < 1 || step <= 0) return;
+      const axis = sceneAxis(0, max, 1000);
+      if (!axis || max < 1 || step <= 0) return;
       const x = Math.max(0, Math.min(max, list.scrollLeft));
       const first = Math.max(
         1,
@@ -42,7 +44,7 @@ export function HandOverview({
                 ),
               ),
             );
-      slider.value = String(Math.round((1000 * x) / max));
+      slider.value = String(Math.round(axis.read(x)));
       const text = first + '–' + last;
       if (readout.textContent !== text) {
         readout.textContent = text;
@@ -113,11 +115,15 @@ export function HandOverview({
           }}
           onInput={(e) => {
             const list = scroll.current;
-            if (list)
+            if (!list) return;
+            const axis = sceneAxis(
+              0,
+              list.scrollWidth - list.clientWidth,
+              1000,
+            );
+            if (axis)
               list.scrollTo({
-                left:
-                  (e.currentTarget.valueAsNumber / 1000) *
-                  (list.scrollWidth - list.clientWidth),
+                left: axis.project(e.currentTarget.valueAsNumber),
                 behavior: 'instant',
               });
           }}

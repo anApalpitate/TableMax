@@ -53,6 +53,8 @@ async function inventory(game) {
       'tools/test/support/scene-probe.mjs',
       'tools/test/support/scene-bundle.mjs',
       'tools/test/support/scene-sweep.mjs',
+      'tools/test/box/verify-living-room.mjs',
+      'tools/test/platform/verify-scene-frames.mjs',
       'tools/dev/scene-studio.mjs',
       'tools/dev/scene-editor.mjs',
       'tools/dev/scene-editor.css',
@@ -287,21 +289,28 @@ export async function verifyTable(
   }
 }
 
-export async function withTable(env, { game, scene, seed, names }, run) {
+export async function withTable(
+  env,
+  { game, scene, seed, names, lobby = false, catalog = false },
+  run,
+) {
   const { browser, report, output, work, webDir } = env;
   // Windows can allocate a Fetch-blocked port (for example, 4045) for port 0.
   const port = await safeHttpPort();
+  if (catalog) assert.equal(report.game, 'catalog');
   const service = await createService(
     { dataDir: join(work, scene), webDir, host: '127.0.0.1', port },
-    {
-      bot: game.bot,
-      variantId: game.variantId,
-      rules: {
-        ...game.rules,
-        initialize: (ctx) =>
-          game.rules.initialize({ ...ctx, random: new RandomSource(seed) }),
-      },
-    },
+    catalog
+      ? undefined
+      : {
+          bot: game.bot,
+          variantId: game.variantId,
+          rules: {
+            ...game.rules,
+            initialize: (ctx) =>
+              game.rules.initialize({ ...ctx, random: new RandomSource(seed) }),
+          },
+        },
   );
   const { room, hostToken } = service;
   let submissions = 0;
@@ -367,7 +376,7 @@ export async function withTable(env, { game, scene, seed, names }, run) {
       tokens.push(token);
       await send(token, { type: 'ready', ready: true });
     }
-    await send(hostToken, { type: 'start' });
+    if (!lobby) await send(hostToken, { type: 'start' });
     const open = async (device, token = hostToken) => {
       const phone = device === 'phone';
       const admin = device === 'host';
@@ -408,7 +417,9 @@ export async function withTable(env, { game, scene, seed, names }, run) {
         },
         { admin, token, origin },
       );
-      await page.goto(origin + (admin ? '/host/game' : '/player/game'));
+      await page.goto(
+        origin + (admin ? '/host' : '/player') + (lobby ? '' : '/game'),
+      );
       const frame = admin
         ? page
         : page.frameLocator('iframe[data-player-frame]');
@@ -669,6 +680,43 @@ export async function checkViewports(
   }
 }
 
+// Standalone interaction checks reuse the matrix guard and compare the
+// entire local draft in memory. Never put hidden IDs or choices in the report.
+export async function checkDraftRotation(
+  env,
+  scene,
+  phone,
+  submissions,
+  readDraft,
+) {
+  const matrix = {
+    checks: [{ kind: 'rotation', device: 'phone', width: 844, height: 390 }],
+    rows: [],
+  };
+  const {
+    guardOpen,
+    inert,
+    blocked,
+    restored,
+    submissionsBefore,
+    submissionsAfter,
+  } = await checkPhoneRotation(
+    { ...env, matrix },
+    scene,
+    phone,
+    submissions,
+    readDraft,
+  );
+  (env.report.rotations ??= []).push({
+    scene,
+    guardOpen,
+    inert,
+    blocked,
+    restored,
+    submissionsBefore,
+    submissionsAfter,
+  });
+}
 export async function checkPhoneRotation(
   env,
   scene,

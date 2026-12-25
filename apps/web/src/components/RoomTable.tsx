@@ -1,3 +1,4 @@
+import { ScenePlane } from '@tablemax/web-host';
 import type { RoomView } from '@tablemax/protocol';
 import { avatarFor } from '../assets/avatars';
 import './room-table.css';
@@ -137,6 +138,34 @@ export function RoomTable({
     >
       <div className="room-table__floor" aria-hidden="true" />
       <div className="room-table__felt">
+        {import.meta.env?.MODE === 'scene-trial' && !expanded && (
+          <ScenePlane width={730} height={395} className="box-world-engraving">
+            <g fill="none" stroke="currentColor" strokeWidth="1.4">
+              <ellipse cx="365" cy="197.5" rx="343" ry="137" opacity=".29" />
+              <ellipse
+                cx="365"
+                cy="197.5"
+                rx="325"
+                ry="123"
+                strokeDasharray="2 6"
+              />
+              {[1, -1].map((sign) => (
+                <g
+                  key={sign}
+                  transform={
+                    sign === 1 ? undefined : 'translate(730 0) scale(-1 1)'
+                  }
+                >
+                  <path d="M54 198H239Q257 197 257 188Q257 177 244 181Q238 184 245 188" />
+                  <path d="M106 203H223Q255 203 262 212" />
+                  <path d="M47 198 59 190 71 198 59 206Z" fill="currentColor" />
+                  <circle cx="268" cy="198" r="3" fill="currentColor" />
+                </g>
+              ))}
+            </g>
+          </ScenePlane>
+        )}
+
         <span className="room-table__logo" aria-hidden="true">
           T
         </span>

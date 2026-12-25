@@ -85,29 +85,42 @@ export function Rack({
       /* Optional cache of this seat's authorized IDs and presentation mode. */
     }
   }, [cache]);
-  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+  useEffect(() => {
+    const stop = () => {
+      if (gesture.current) cancel();
+    };
+    window.addEventListener('resize', stop);
+    window.addEventListener('blur', stop);
+    return () => {
+      cancelAnimationFrame(frame.current);
+      window.removeEventListener('resize', stop);
+      window.removeEventListener('blur', stop);
+    };
+  }, []);
   const insertion = (x: number, y: number, id: string) => {
     const buttons = [
       ...(rack.current?.querySelectorAll<HTMLButtonElement>(
         'button[data-tile-id]',
       ) ?? []),
     ].filter((button) => button.dataset.tileId !== id);
-    const nearest = buttons.reduce<HTMLButtonElement | null>((best, button) => {
-      const distance = (entry: HTMLButtonElement) => {
-        const rect = entry.getBoundingClientRect();
-        return Math.hypot(
-          x - (rect.left + rect.width / 2),
-          y - (rect.top + rect.height / 2),
-        );
-      };
-      return !best || distance(button) < distance(best) ? button : best;
-    }, null);
-    if (!nearest) return id;
-    const rect = nearest.getBoundingClientRect();
-    const index = buttons.indexOf(nearest);
-    return x < rect.left + rect.width / 2 || y < rect.top
-      ? nearest.dataset.tileId!
-      : (buttons[index + 1]?.dataset.tileId ?? null);
+    // Read each tile once per preview, after any auto-scroll. Keep the
+    // physical tile ID separate from this frame's row and column.
+    let distance = Infinity;
+    let before: string | null = id;
+    for (const [index, button] of buttons.entries()) {
+      const rect = button.getBoundingClientRect();
+      if (!rect.width || !rect.height) continue;
+      const dx = x - rect.left - rect.width / 2;
+      const dy = y - rect.top - rect.height / 2;
+      const d = dx * dx + dy * dy;
+      if (d >= distance) continue;
+      distance = d;
+      before =
+        dx < 0 || y < rect.top
+          ? button.dataset.tileId!
+          : (buttons[index + 1]?.dataset.tileId ?? null);
+    }
+    return before;
   };
   const tick = () => {
     const pending = gesture.current;
@@ -122,7 +135,12 @@ export function Rack({
             ? 6
             : 0;
       if (edge) {
+        const previous = viewport.scrollTop;
         viewport.scrollTop += edge;
+        if (viewport.scrollTop === previous) {
+          frame.current = requestAnimationFrame(tick);
+          return;
+        }
         pending.before = insertion(pending.x, pending.y, pending.id);
         setDrag({ id: pending.id, before: pending.before });
       }

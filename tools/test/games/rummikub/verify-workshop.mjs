@@ -1,4 +1,8 @@
-import { verifyTable, withTable } from '../../support/source-table.mjs';
+import {
+  checkDraftRotation,
+  verifyTable,
+  withTable,
+} from '../../support/source-table.mjs';
 import { beginFrameSample } from '../../support/frame-sample.mjs';
 import { beginPlaybackSample } from '../../support/playback-sample.mjs';
 import { DatabaseSync } from 'node:sqlite';
@@ -22,9 +26,18 @@ function layout(root) {
 await verifyTable('rummikub', async (env) => {
   const scene = 'workshop';
   await withTable(
-    env,
+    { ...env, matrix: true },
     { game, scene, seed: 15, names: ['黄梨', '星月', '晨风', '西瓜'] },
-    async ({ host, view, open, send, tokens, hostToken, committed }) => {
+    async ({
+      host,
+      view,
+      open,
+      send,
+      tokens,
+      hostToken,
+      committed,
+      submissions,
+    }) => {
       const actor = tokens.find(
         (t) => view(t).self.seatId === host().gameView.turnSeat,
       );
@@ -47,6 +60,75 @@ await verifyTable('rummikub', async (env) => {
       const before = committed();
       const rev = host().revision;
       for (const c of all) await snap(c, 'start');
+      const attempts = submissions();
+      const rack = phone.frame.locator('[data-own-rack] [data-tile-id]');
+      const order = () =>
+        rack.evaluateAll((nodes) => nodes.map((el) => el.dataset.tileId));
+      const original = await order();
+      assert.equal(original.length, 14);
+      const arrange = phone.frame.getByRole('button', { name: '整理牌架' });
+      await arrange.tap();
+      const input = await phone.page.context().newCDPSession(phone.page);
+      const touch = (type, point) =>
+        input.send('Input.dispatchTouchEvent', {
+          type,
+          touchPoints: point ? [point] : [],
+        });
+      const ghost = phone.frame.locator('.rk-floating-tile');
+      const drag = async () => {
+        await rack.first().scrollIntoViewIfNeeded();
+        const a = await rack.first().boundingBox(),
+          b = await rack.nth(2).boundingBox();
+        const x = b.x + b.width * 0.82,
+          y = b.y + b.height / 2;
+        await touch('touchStart', {
+          x: a.x + a.width / 2,
+          y: a.y + a.height / 2,
+        });
+        await touch('touchMove', { x, y });
+        await ghost.waitFor();
+        const bounds = await ghost.locator('.rk-tile').boundingBox();
+        assert(
+          bounds.y + bounds.height < y,
+          'Dragged piece must clear the fingertip',
+        );
+        assert.equal(await phone.frame.locator('.rk-tile--insert').count(), 1);
+      };
+      await drag();
+      await snap(phone, 'lift');
+      await touch('touchCancel');
+      await ghost.waitFor({ state: 'detached' });
+      assert.deepEqual(await order(), original);
+      await drag();
+      await phone.page.setViewportSize({ width: 390, height: 660 });
+      await ghost.waitFor({ state: 'detached' });
+      await touch('touchEnd');
+      await phone.page.setViewportSize({ width: 390, height: 844 });
+      await phone.measureScreen(layout);
+      assert.deepEqual(await order(), original);
+      await drag();
+      await touch('touchEnd');
+      await input.detach();
+      await ghost.waitFor({ state: 'detached' });
+      assert.deepEqual(await order(), [
+        original[1],
+        original[2],
+        original[0],
+        ...original.slice(3),
+      ]);
+      await rack.nth(2).press('Alt+ArrowLeft');
+      await rack.nth(1).press('Alt+ArrowLeft');
+      assert.deepEqual(await order(), original);
+      await rack.first().press('Escape');
+      assert.equal(await arrange.getAttribute('aria-pressed'), 'false');
+      assert.equal(submissions(), attempts);
+      env.report.rack = {
+        drag: true,
+        cancel: true,
+        resize: true,
+        keyboard: true,
+        submissions: submissions() - attempts,
+      };
       const hostAudio = await beginPlaybackSample(admin);
       const playerAudio = await beginPlaybackSample(phone);
       const stop = await Promise.all(all.map(beginFrameSample));
@@ -75,6 +157,24 @@ await verifyTable('rummikub', async (env) => {
       assert.equal(host().gameView.self, null);
       assert.equal(host().gameView.table.length, 0);
       await snap(phone, 'valid');
+      const draft = async () => ({
+        rack: await order(),
+        table: await phone.frame
+          .locator('[data-draft-table] [data-tile-id]')
+          .evaluateAll((nodes) => nodes.map((el) => el.dataset.tileId)),
+        valid: await submit.isEnabled(),
+      });
+      const proposal = await draft();
+      assert.equal(
+        new Set([...proposal.rack, ...proposal.table]).size,
+        original.length,
+      );
+      assert.equal(
+        proposal.rack.length + proposal.table.length,
+        original.length,
+      );
+      await checkDraftRotation(env, scene, phone, submissions, draft);
+      assert.equal(submissions(), attempts);
       const db = new DatabaseSync(join(env.work, scene, 'room.sqlite'));
       try {
         db.exec(

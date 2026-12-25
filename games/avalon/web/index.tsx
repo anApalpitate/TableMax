@@ -15,6 +15,7 @@ import {
   SessionFeedback,
   avatarFor,
   useAudioOutput,
+  sceneFrame,
   useViewportSnapshot,
   type GameClient,
   type GameHost,
@@ -38,6 +39,7 @@ import '../ui/style.css';
 import '../ui/layout.css';
 import '../ui/council.css';
 import '../ui/heraldry.css';
+import './scene-world.css';
 
 function SavedAction({
   game,
@@ -161,6 +163,16 @@ function AvalonScreen({ session }: { session: GameHost }) {
     '--av-safe-',
   );
   const { role, view, connected, locked, canControl, command } = session;
+  const frame =
+    import.meta.env?.MODE === 'scene-trial' && role === 'host'
+      ? sceneFrame(
+          viewport.available.width,
+          viewport.available.height,
+          1920,
+          1080,
+          2,
+        )
+      : null;
   const game = view?.gameView as AvalonView | null;
   const player = role === 'player';
   const [panel, setPanel] = useState<
@@ -249,12 +261,18 @@ function AvalonScreen({ session }: { session: GameHost }) {
   return (
     <main
       className={`avalon-screen av-screen--${role}`}
+      data-av-world={import.meta.env?.MODE === 'scene-trial' || undefined}
       data-av-viewport={viewportId}
       data-av-layout={
         player ? (viewport.available.width >= 960 ? 'L' : 'P') : 'H'
       }
       style={
         {
+          ...(frame && {
+            '--av-work-width': frame.width + 'px',
+            '--av-work-height': frame.height + 'px',
+            '--av-unit': frame.scale + 'px',
+          }),
           '--av-viewport-height': `${viewport.viewport.height}px`,
         } as CSSProperties
       }

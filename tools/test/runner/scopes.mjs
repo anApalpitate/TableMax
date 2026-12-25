@@ -459,6 +459,7 @@ const verificationScopes = {
   'tools/test/support/viewport-matrix.test.mjs': ['tooling'],
   'tools/test/support/scene-probe.test.mjs': ['tooling'],
   'tools/test/support/scene-gallery.mjs': ['tooling'],
+  'tools/test/box/verify-living-room.mjs': ['box', 'shared', ...gameScopes],
   'tools/dev/scene-studio.mjs': ['tooling', 'shared', 'game:modern-art'],
   'tools/test/games/power-grid/verify-power-grid-ui.mjs': ['game:power-grid'],
   'tools/test/games/power-grid/verify-construction.mjs': [
@@ -604,6 +605,11 @@ const verificationScopes = {
     ...gameScopes,
   ],
   'tools/test/platform/verify-orb-layout.mjs': ['shared', ...gameScopes],
+  'tools/test/platform/verify-scene-frames.mjs': [
+    'shared',
+    'tooling',
+    ...gameScopes,
+  ],
   'tools/test/games/modern-art/verify-modern-art-debug.mjs': [
     'box',
     'shared',

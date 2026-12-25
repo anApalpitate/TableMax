@@ -3,7 +3,11 @@ import { isDeepStrictEqual } from 'node:util';
 import { join } from 'node:path';
 import { captureBrowserScreenshot } from '../../support/screenshots.mjs';
 import * as game from '../../../../games/uno/index.ts';
-import { verifyTable, withTable } from '../../support/source-table.mjs';
+import {
+  checkDraftRotation,
+  verifyTable,
+  withTable,
+} from '../../support/source-table.mjs';
 import { beginFrameSample } from '../../support/frame-sample.mjs';
 import { beginPlaybackSample } from '../../support/playback-sample.mjs';
 import { withBlockedSave } from '../../support/blocked-save.mjs';
@@ -57,6 +61,7 @@ await verifyTable('uno', async (env) => {
       send,
       committed,
       retryLast,
+      submissions,
       tokens,
       hostToken,
     }) => {
@@ -124,6 +129,59 @@ await verifyTable('uno', async (env) => {
       };
       await admin.frame.locator('.uno-table').waitFor();
       for (const c of clients) await snap(c, 'start');
+      const start = submissions();
+      const stripStart = phone.frame.locator('.uno-hand-scroll');
+      const hand = stripStart.locator('[data-card-id]');
+      const ids = () =>
+        hand.evaluateAll((nodes) => nodes.map((n) => n.dataset.cardId));
+      const initial = await ids();
+      const input = await phone.page.context().newCDPSession(phone.page);
+      const touch = (type, x, y) =>
+        input.send('Input.dispatchTouchEvent', {
+          type,
+          touchPoints: x === undefined ? [] : [{ x, y, id: 1 }],
+        });
+      await stripStart.scrollIntoViewIfNeeded();
+      const handle = await hand.nth(4).boundingBox();
+      const x = handle.x + 18,
+        y = handle.y + 48;
+      await touch('touchStart', x, y);
+      for (const delta of [18, 46, 80, 106])
+        await touch('touchMove', x - delta, y);
+      await touch('touchEnd');
+      assert(await stripStart.evaluate((el) => el.scrollLeft > 0));
+      assert.deepEqual(await ids(), initial);
+      assert.equal(submissions(), start);
+      await hand.first().press('Home');
+      const first = await hand.first().boundingBox();
+      await touch('touchStart', first.x + 16, first.y + 48);
+      await phone.frame.locator('.uno-hand-card--dragging').waitFor();
+      await touch('touchMove', first.x + 110, first.y + 48);
+      await touch('touchCancel');
+      await phone.frame
+        .locator('.uno-hand-card--dragging')
+        .waitFor({ state: 'detached' });
+      assert.deepEqual(await ids(), initial);
+      await hand.first().press('Alt+ArrowRight');
+      assert.deepEqual(await ids(), [
+        initial[1],
+        initial[0],
+        ...initial.slice(2),
+      ]);
+      await hand.nth(1).press('Alt+ArrowLeft');
+      assert.deepEqual(await ids(), initial);
+      await input.detach();
+      assert.equal(submissions(), start);
+      await phone.page.reload();
+      await phone.frame.locator('.uno-hand-card').first().waitFor();
+      assert.deepEqual(await ids(), initial);
+      env.report.hand = {
+        swipe: true,
+        cancel: true,
+        keyboard: true,
+        resume: true,
+        submissions: submissions() - start,
+      };
       const samples = await Promise.all(clients.map(beginFrameSample));
       const hear = await beginPlaybackSample(admin);
       await save(phone, card(phone, 'blue-reverse-b'));
@@ -160,6 +218,9 @@ await verifyTable('uno', async (env) => {
       const before = committed();
       await choose.tap();
       await snap(wild, 'choose');
+      await checkDraftRotation(env, scene, wild, submissions, () =>
+        wild.frame.locator('.uno-wild-selection').innerText(),
+      );
       await wild.frame.getByRole('button', { name: '取消', exact: true }).tap();
       assert.deepEqual(committed(), before);
       await choose.tap();

@@ -56,6 +56,7 @@ const inputPaths = [
   'games/avalon/ui/layout.css',
   'games/avalon/ui/council.css',
   'games/avalon/ui/heraldry.css',
+  'games/avalon/web/scene-world.css',
   'games/avalon/ui/Heraldry.tsx',
   'games/avalon/ui/presentation.ts',
   'games/avalon/ui/Effects.tsx',
@@ -152,6 +153,8 @@ let server, browser;
 try {
   await build({
     configFile: false,
+    mode:
+      process.env.TABLEMAX_SCENE_TRIAL === '1' ? 'scene-trial' : 'production',
     root: work,
     plugins: [react()],
     resolve: {

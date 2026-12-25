@@ -1,0 +1,221 @@
+/* The stained-glass tracery is independent of votes and identities. */
+.avalon-screen[data-av-world] .av-status-bar {
+  border-radius: 25px 10px 25px 10px;
+  background: linear-gradient(116deg, #571b2c, #8f3544 47%, #592338);
+  box-shadow:
+    inset 0 0 0 2px #d1a263,
+    inset 0 0 0 4px #682d35,
+    0 3px #4f2921;
+}
+.avalon-screen[data-av-world] .av-council {
+  isolation: isolate;
+}
+.avalon-screen[data-av-world] .av-council .av-table-wood {
+  box-shadow:
+    inset 0 0 0 2px #bd8642,
+    inset 0 0 0 7px #4a2718,
+    inset 0 0 0 10px #cb9554,
+    inset 0 8px 26px #36190b77,
+    0 8px 16px #41230b59;
+}
+.avalon-screen[data-av-world] .av-rose-glass {
+  pointer-events: none;
+  color: #ffd98b;
+  clip-path: ellipse(44% 42% at center);
+}
+.avalon-screen[data-av-world] .av-quest-token {
+  border-radius: 18px 18px 27px 27px;
+  box-shadow:
+    inset 0 0 0 2px #ffdb9157,
+    0 3px 0 #76442c,
+    0 6px 9px #37230e26;
+}
+.avalon-screen[data-av-world] .av-score,
+.avalon-screen[data-av-world] .av-discussion {
+  border-radius: 22px;
+  background: linear-gradient(135deg, #fffceb, #f6e0b8);
+  border-color: #815632;
+  box-shadow:
+    inset 0 0 0 3px #f6cf8738,
+    0 3px 0 #704129;
+}
+.avalon-screen[data-av-world]
+  .av-council
+  .av-seat[data-speaking='true']
+  .av-seat-portrait {
+  filter: drop-shadow(0 0 7px #ffec91);
+}
+.avalon-screen[data-av-world]
+  .av-council
+  .av-seat[data-speaking='true']
+  strong {
+  color: #42230e;
+  background: linear-gradient(135deg, #fff2bc, #f4bf59);
+  border-radius: 23px;
+}
+.avalon-screen[data-av-world] .av-seat .av-seat-status {
+  border-radius: 4px 4px 16px 16px;
+}
+.avalon-screen[data-av-world] .av-quest-token--current {
+  border-color: #f3c373;
+}
+.avalon-screen[data-av-world]
+  :is(.av-toolbar-icon, .av-primary, .av-speaking-action) {
+  border-radius: 26px;
+}
+.avalon-screen[data-av-world] .av-discussion-progress {
+  color: #124944;
+}
+.avalon-screen[data-av-world]
+  .av-quest-token--current:not(.av-quest-token--fail, .av-quest-token--success)
+  .av-quest-card-count {
+  text-shadow: 0 1px #432314;
+}
+.avalon-screen[data-av-world] .av-table-sigil {
+  box-shadow:
+    inset 0 0 0 2px #ffd790,
+    0 3px 0 #613620,
+    0 5px 10px #24130c88;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .avalon-screen[data-av-world][data-av-saved='true']
+    .av-seat[data-speaking='true']
+    .av-seat-status {
+    animation: av-speaker-pulse 0.58s ease-out;
+  }
+  @keyframes av-speaker-pulse {
+    0% {
+      filter: brightness(1.45);
+    }
+    100% {
+      filter: brightness(1);
+    }
+  }
+}
+
+.avalon-screen[data-av-world] .av-council .av-seat > strong {
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+.avalon-screen[data-av-world]
+  .av-council
+  .av-seat[data-submitted='true']:not(:has(.av-ballot-badge))
+  .av-seat-status {
+  background: linear-gradient(145deg, #753449, #53293e);
+  color: #fff2cd;
+  border-color: #b2824b;
+  box-shadow:
+    inset 0 0 0 1px #e7bd73a3,
+    0 2px 3px #1d10123d;
+  padding-inline: 5px;
+}
+.avalon-screen[data-av-world] .av-council .av-seat:focus-visible {
+  outline: 3px solid #ffcf6a;
+  outline-offset: 1px;
+}
+
+.avalon-screen[data-av-world][data-av-layout='H'] {
+  padding-inline: max(
+    12px,
+    var(--av-safe-left),
+    var(--av-safe-right),
+    calc((100% - var(--av-work-width)) / 2)
+  );
+  padding-block: max(
+    12px,
+    var(--av-safe-top),
+    var(--av-safe-bottom),
+    calc((var(--av-viewport-height) - var(--av-work-height)) / 2)
+  );
+}
+@media (min-width: 721px) {
+  .avalon-screen[data-av-world][data-av-viewport]
+    .av-council
+    .av-seat
+    > strong {
+    width: min(97%, max(174px, calc(193 * var(--av-unit, 1px))));
+  }
+  .avalon-screen[data-av-world][data-av-viewport]
+    .av-council
+    .av-seat
+    .av-seat-status {
+    min-width: min(66%, calc(154 * var(--av-unit, 1px)));
+  }
+}
+@media (min-width: 1500px) and (min-height: 900px) {
+  .avalon-screen[data-av-world][data-av-layout='H']
+    .av-council
+    .av-seat
+    .av-seat-portrait {
+    width: calc(73 * var(--av-unit));
+    height: calc(73 * var(--av-unit));
+    margin-bottom: calc(11 * var(--av-unit));
+  }
+  .avalon-screen[data-av-world][data-av-layout='H']
+    .av-council
+    .av-seat
+    > strong,
+  .avalon-screen[data-av-world][data-av-layout='H'] .av-status-bar strong {
+    font-size: calc(22 * var(--av-unit));
+  }
+  .avalon-screen[data-av-world][data-av-layout='H']
+    .av-council
+    .av-seat
+    .av-seat-status,
+  .avalon-screen[data-av-world][data-av-layout='H']
+    :is(
+      .av-quest-card-count,
+      .av-score,
+      .av-discussion,
+      .av-rejections,
+      .av-council-center > span
+    ) {
+    font-size: calc(18 * var(--av-unit));
+  }
+  .avalon-screen[data-av-world][data-av-layout='H'] .av-council .av-seat-index {
+    width: calc(26 * var(--av-unit));
+    height: calc(26 * var(--av-unit));
+    font-size: calc(17 * var(--av-unit));
+  }
+  .avalon-screen[data-av-world][data-av-layout='H']
+    .av-council
+    .av-leader-crown {
+    width: calc(38 * var(--av-unit));
+    height: calc(28 * var(--av-unit));
+    top: calc(-20 * var(--av-unit));
+  }
+  .avalon-screen[data-av-world][data-av-layout='H']
+    .av-council
+    .av-table-sigil {
+    width: calc(60 * var(--av-unit));
+    height: calc(60 * var(--av-unit));
+  }
+  .avalon-screen[data-av-world][data-av-layout='H']
+    .av-council-center
+    > strong {
+    font-size: calc(28 * var(--av-unit));
+  }
+  .avalon-screen[data-av-world][data-av-layout='H']
+    .av-campaign
+    .av-quest-token {
+    min-height: calc(100 * var(--av-unit));
+    grid-template-columns: calc(60 * var(--av-unit)) minmax(0, 1fr);
+  }
+  .avalon-screen[data-av-world][data-av-layout='H'] .av-campaign .av-pennant {
+    width: calc(57 * var(--av-unit));
+    height: calc(72 * var(--av-unit));
+  }
+  .avalon-screen[data-av-world][data-av-layout='H']
+    .av-campaign
+    .av-quest-token
+    > strong {
+    font-size: calc(24 * var(--av-unit));
+  }
+  .avalon-screen[data-av-world][data-av-layout='H'] .av-campaign-side {
+    width: calc(306 * var(--av-unit));
+  }
+  .avalon-screen[data-av-world][data-av-layout='H'] .av-pennant b {
+    font-size: calc(26 * var(--av-unit));
+  }
+}

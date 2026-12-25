@@ -50,6 +50,12 @@ flowchart TB
 
 样式所有权按用途划分：`theme.css`承接六份历史主题的原顺序；`layout.css`只按序装配牌桌、决策流、视口及工作台四段；`arena.css`保持当前主题。此次仅删除已证明完全重复的一条规则，其余覆盖不能仅凭静态搜索判死后删除。
 
+## 场景几何与局部画面
+
+宿主按 CSS 净区提供[场景计算](../../packages/web-host/src/viewport/scene.ts)。`sceneFrame` 限定宽高和放大上限。空间不足仍由游戏重排。轴向位置与地图分别用 `sceneAxis`、`sceneCamera` 投影及反算，零面积或无效变换不接收位置输入。[ScenePlane](../../packages/web-host/src/viewport/ScenePlane.tsx) 用 SVG 的等比居中取景承载不干预点击和读屏的图案。交互件、文字与焦点仍由对应页面维护。
+
+接入示例见 [UNO 牌桌](../../games/uno/ui/Board.tsx)与[手牌索引](../../games/uno/ui/HandOverview.tsx)。行牌方向来自当前公开投影，索引在本人手牌可滚范围内双向换算，滑动本身不发命令。[实测入口](../../tools/test/README.md#三端物件定位)使用已有的范围和证据账本，重放同一局面、测试视口变化与手势取消。开发工具不进入游戏目录或运行包。
+
 ## 可执行的依赖与资源边界
 
 [dependency-boundaries](../../tools/build/dependency-boundaries.mjs)同时被ESLint和独立构建消费，覆盖静态导入、导出、动态导入及私有路径。共享包不得读取games／游戏assets／apps；游戏只能依赖本游戏和已允许的公开契约。测试的Node夹具有精确位置例外，生产构建不接受该例外，防止测试便利进入运行载荷。

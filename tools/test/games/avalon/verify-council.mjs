@@ -5,7 +5,11 @@ import { beginFrameSample } from '../../support/frame-sample.mjs';
 import { beginPlaybackSample } from '../../support/playback-sample.mjs';
 import { AVATAR_PRESETS } from '../../../../packages/protocol/src/avatars.ts';
 import * as game from '../../../../games/avalon/index.ts';
-import { withTable, verifyTable } from '../../support/source-table.mjs';
+import {
+  checkDraftRotation,
+  withTable,
+  verifyTable,
+} from '../../support/source-table.mjs';
 
 const names = [
   '夏至',
@@ -67,9 +71,19 @@ await verifyTable('avalon', async (env) => {
     return m;
   };
   await withTable(
-    env,
+    { ...env, matrix: true },
     { game, scene: 'council', seed: 5, names },
-    async ({ tokens, open, act, host, view, committed, send, hostToken }) => {
+    async ({
+      tokens,
+      open,
+      act,
+      host,
+      view,
+      committed,
+      send,
+      hostToken,
+      submissions,
+    }) => {
       const avatars = host().seats.map((seat) => seat.avatarId);
       assert.equal(avatars.length, 10);
       assert.equal(new Set(avatars).size, 10);
@@ -163,6 +177,11 @@ await verifyTable('avalon', async (env) => {
       assert.ok(await confirm.isDisabled());
       for (const id of members) await seat(id).tap();
       await snap(phone, 'draft');
+      await checkDraftRotation(env, 'council', phone, submissions, () =>
+        phone.frame
+          .locator('.av-seat[aria-pressed=true]')
+          .evaluateAll((nodes) => nodes.map((n) => n.dataset.seatId)),
+      );
       assert.equal(
         await phone.frame.locator('[data-draft=true]').count(),
         members.length,
@@ -219,8 +238,7 @@ await verifyTable('avalon', async (env) => {
       checks.push(
         'only legal team additions; private draft retained across widths, clearing and reselection require no save',
       );
-      const actor = bySeat(table().discussion.current);
-      const speaker = await open('phone', actor);
+      const speaker = await open('phone', bySeat(table().discussion.current));
       await speaker.frame
         .locator('[data-av-action=finish-discussion]')
         .waitFor();
@@ -400,6 +418,95 @@ await verifyTable('avalon', async (env) => {
         'public quest review only reveals anonymous totals and team ballots, focus restored and stale review removed on rollback',
       );
       assert.deepEqual(await hear(), events);
+
+      // Replay the real branch after rollback. Targets come only from the
+      // acting seat, and the public table has no access to their selection.
+      if (host().paused) await send(hostToken, { type: 'resume' });
+      const completeQuest = async () => {
+        const participants = table().team.filter(
+          (id) => !table().submittedSeats.includes(id),
+        );
+        await Promise.all(
+          participants.map((id) =>
+            act(bySeat(id), { type: 'quest-card', card: 'success' }),
+          ),
+        );
+      };
+      await completeQuest();
+      for (let n = 1; n < 3; n++) {
+        assert.equal(table().phase, 'team');
+        const proposer = bySeat(table().leader);
+        await act(
+          proposer,
+          view(proposer).actions.find((a) => a.type === 'propose-team'),
+        );
+        for (let i = 0; i < names.length; i++) {
+          assert.equal(table().phase, 'discussion');
+          await act(bySeat(table().discussion.current), {
+            type: 'finish-discussion',
+          });
+        }
+        assert.equal(table().phase, 'vote');
+        await Promise.all(
+          tokens.map((t) => act(t, { type: 'vote-team', vote: 'approve' })),
+        );
+        assert.equal(table().phase, 'quest');
+        await completeQuest();
+      }
+      assert.equal(table().phase, 'assassinate');
+      assert.equal(table().revealedRoles, null);
+      const killer = bySeat(table().assassin);
+      const actor = killer === leader ? phone : await open('phone', killer);
+      const target = view(killer).actions.find(
+        (a) => a.type === 'assassinate',
+      ).target;
+      const decision = actor.frame.locator('[data-av-action=assassinate]');
+      await decision.waitFor();
+      assert(await decision.isDisabled());
+      await actor.page.reload();
+      await decision.waitFor();
+      assert.equal(
+        await actor.frame
+          .locator('[data-av-secret],.av-revealed-roles')
+          .count(),
+        0,
+      );
+      const start = submissions();
+      await actor.frame
+        .locator('.av-seat[data-seat-id="' + target + '"]')
+        .tap();
+      assert(await decision.isEnabled());
+      const name = host().seats.find((s) => s.id === target).name;
+      assert((await decision.innerText()).includes(name));
+      await admin.sync();
+      assert.equal(
+        await admin.frame
+          .locator('[data-target=true],.av-revealed-roles,[data-av-secret]')
+          .count(),
+        0,
+      );
+      assert.equal(table().assassinationTarget, null);
+      assert.equal(submissions(), start);
+      await snap(admin, 'last-decision');
+      await press(actor, decision);
+      await admin.frame.locator('.av-assassination-result').waitFor();
+      assert.equal(table().phase, 'ended');
+      assert.equal(table().assassinationTarget, target);
+      assert.equal(submissions(), start + 1);
+      assert.equal(
+        await admin.frame.locator('.av-revealed-roles article').count(),
+        names.length,
+      );
+      assert.equal(
+        await admin.frame
+          .locator('.av-assassination-result strong')
+          .innerText(),
+        name,
+      );
+      await snap(admin, 'ending');
+      checks.push(
+        'two concurrent voting rounds after recovery, private nomination of a legal assassination target and final public reveal after one confirmation',
+      );
     },
   );
 });

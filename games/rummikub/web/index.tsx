@@ -14,6 +14,7 @@ import {
   ScreenLink,
   SessionFeedback,
   useAudioOutput,
+  sceneFrame,
   useViewportSnapshot,
   type GameClient,
   type GameHost,
@@ -29,10 +30,15 @@ import '../ui/style.css';
 import '../ui/viewport-layout.css';
 import '../ui/tabletop.css';
 import '../ui/ivory.css';
+import './scene-world.css';
 
 function RummikubScreen({ session }: { session: GameHost }) {
   const { role, view, connected, locked, canControl, command } = session;
   const net = useViewportSnapshot('.rk-screen[data-rk-layout]', '--rk-inset-');
+  const frame =
+    import.meta.env?.MODE === 'scene-trial' && role === 'host'
+      ? sceneFrame(net.available.width, net.available.height, 1920, 1080, 2)
+      : null;
   const game = view?.gameView as RummikubView | null;
   const [panel, setPanel] = useState<
     'menu' | 'rules' | 'players' | 'history' | null
@@ -111,12 +117,18 @@ function RummikubScreen({ session }: { session: GameHost }) {
   );
   return (
     <main
+      data-rk-world={import.meta.env?.MODE === 'scene-trial' || undefined}
       className={`rk-screen rk-screen--${role}${saved ? ' rk-saved' : ''}`}
       data-rk-layout={
         role !== 'player' ? 'H' : net.available.width >= 960 ? 'L' : 'P'
       }
       style={
         {
+          ...(frame && {
+            '--rk-work-width': frame.width + 'px',
+            '--rk-work-height': frame.height + 'px',
+            '--rk-unit': frame.scale + 'px',
+          }),
           '--rk-viewport-width': `${net.viewport.width}px`,
           '--rk-viewport-height': `${net.viewport.height}px`,
           '--rk-safe-top': `${net.safeInsets.top}px`,
