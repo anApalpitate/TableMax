@@ -6,7 +6,7 @@ import {
   readFileSync,
   rmSync,
 } from 'node:fs';
-import { resolve, join, dirname } from 'node:path';
+import { resolve, sep, join, dirname } from 'node:path';
 import { test } from 'node:test';
 import { spawnSync } from 'node:child_process';
 import { preparePreset } from './presets.mjs';
@@ -17,8 +17,10 @@ import { checkCategories } from './scopes.mjs';
 import { summaryBudgetBytes } from './log-output.mjs';
 
 function fixture(t) {
-  mkdirSync('tmp', { recursive: true });
-  const root = mkdtempSync(resolve('tmp/efficiency-verification-'));
+  const parent = resolve(process.env.TABLEMAX_TASK_TMP ?? 'tmp');
+  assert(parent === resolve('tmp') || parent.startsWith(resolve('tmp') + sep));
+  mkdirSync(parent, { recursive: true });
+  const root = mkdtempSync(join(parent, 'efficiency-verification-'));
   for (const directory of ['apps', 'packages', 'games'])
     mkdirSync(join(root, directory));
   const write = (path, source) => {

@@ -79,3 +79,9 @@
 [船卡和画廊复验](../../artifacts/maintenance/test-history/runs/9bac366f-763c-4e75-b85b-f353c423caef/results.json)将观察与关闭保持可见，长内容独立滚动。管理端船卡在 1280×720、1180×640 往返，按钮为 138×46 与 44×44，逐次核对指针中心和焦点。画廊小屏姓名和动作换行。保留其他中心未命中的原始计数，另外记录滚动边界、浮窗和非矩形物件等可能原因。
 
 [短屏检查](../../artifacts/maintenance/scene-complete-261225/ui/reach-a-frames/report.json)在 320×568 滚至 UNO 末张牌、拉密末个牌块和电力收益按钮，实测三者中心都能命中，等待席仍不能出牌。另验收益面板开关，未发动作。[首轮两项](../../artifacts/maintenance/test-history/runs/e735bf0b-be25-421a-9cf6-a63caf221e8c/results.json)通过马尼拉手机结算后观察坞 A。太阳神误选公开席牌悬停入口，个人区实际是计分规则按钮。[定向复验](../../artifacts/maintenance/test-history/runs/b47dc418-817a-40fd-b22d-2b39e93e6048/results.json)改用个人区末项，鼠标和回车打开对应规则，退出后焦点仍在原处，未发命令。
+
+## 验证准备耗时
+
+首轮联合计划准备阶段约 69.3 秒。每项展开相同的 258 项输入，已共用文件字节，导入解析和父目录检查仍反复进行。[第一份对照](../../artifacts/maintenance/scene-complete-261225/planning-setup-difference.json)中旧方法从隔离副本载入，新方法在仓库内，读取次数为 261 与 259，独立阶段校验未过，不用该轮时间。
+
+[对等目录复核](../../artifacts/maintenance/scene-complete-261225/planning-benchmark.json)分别从已核对的旧、新方法副本解析相同 15 项描述和同一棵当前源码树。一次本机同步准备耗时从 69.09 秒到 2.09 秒。每边读 261 次，方法本身长度变化计入实际读取字节。逐项比对依赖路径、哈希、环境、组合、命令参数、证据和缺口，均一致。再开一个读取阶段重新读 261 次。该测量不含运行浏览器，也没有折算开发工时。[检查器回归](../../artifacts/maintenance/test-history/runs/0a66f9b3-e664-4c29-98aa-4a23a2599b6c/results.json)含循环、别名、缺项出现、越界、同长度变更、预设、复用、错误预算和失效检查。

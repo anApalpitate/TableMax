@@ -8,15 +8,17 @@ import {
   readFileSync,
   existsSync,
 } from 'node:fs';
-import { resolve, join } from 'node:path';
+import { resolve, sep, join } from 'node:path';
 import { preparePlan } from './plan.mjs';
 import { runPlan } from './run-plan.mjs';
 import { EvidenceIndex, fileRecord } from './evidence.mjs';
 import { TestHistory, testIdentity } from './history.mjs';
 
 function fixture(t) {
-  mkdirSync('tmp', { recursive: true });
-  const root = mkdtempSync(resolve('tmp/verification-plan-'));
+  const parent = resolve(process.env.TABLEMAX_TASK_TMP ?? 'tmp');
+  assert(parent === resolve('tmp') || parent.startsWith(resolve('tmp') + sep));
+  mkdirSync(parent, { recursive: true });
+  const root = mkdtempSync(join(parent, 'verification-plan-'));
   mkdirSync(join(root, 'tools/test/runner'), { recursive: true });
   writeFileSync(join(root, 'subject.json'), '{"value":1}');
   writeFileSync(join(root, 'unrelated.json'), '{}');

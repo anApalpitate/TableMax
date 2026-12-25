@@ -31,6 +31,7 @@ export const keyOf = (value) => digest(JSON.stringify(canonical(value)));
 export function createFingerprintStage() {
   return {
     cache: new Map(),
+    graphs: new Map(),
     environmentCache: new Map(),
     metrics: {
       reads: 0,
@@ -73,14 +74,24 @@ function environmentFacts(providers, stage) {
   return facts;
 }
 export function localFile(root, path) {
-  root = realpathSync(root);
+  return checkedPath(realpathSync(root), path);
+}
+function checkedPath(root, path, visited) {
   const absolute = resolve(root, path),
     name = relative(root, absolute);
   if (!name || name === '..' || name.startsWith('..' + sep) || isAbsolute(name))
     throw new Error('Input or evidence escapes workspace: ' + path);
-  for (let cursor = absolute; cursor !== root; cursor = dirname(cursor)) {
-    if (existsSync(cursor) && lstatSync(cursor).isSymbolicLink())
+  // Anchor parent traversal to the canonical root even on a case-insensitive
+  // volume when a loader reports an absolute path with different casing.
+  for (
+    let cursor = resolve(root, name);
+    cursor !== root;
+    cursor = dirname(cursor)
+  ) {
+    if (visited?.has(cursor)) break;
+    if (lstatSync(cursor, { throwIfNoEntry: false })?.isSymbolicLink())
       throw new Error('Linked input or evidence rejected: ' + path);
+    visited?.add(cursor);
   }
   return absolute;
 }
@@ -114,8 +125,12 @@ export function fingerprint(root, item, options = {}) {
     files = new Map(),
     gaps = [];
   const metricsBefore = { ...stage.metrics };
+  // Validate every unique path, but traverse a common parent only once
+  // within this fingerprint call. These checks also run for cached bytes.
+  const physicalRoot = realpathSync(root);
+  const visited = new Set();
   function read(path) {
-    const absolute = localFile(root, path);
+    const absolute = checkedPath(physicalRoot, path, visited);
     if (!cache.has(absolute)) {
       if (!lstatSync(absolute).isFile())
         throw new Error('Expected regular file: ' + path);
@@ -135,42 +150,78 @@ export function fingerprint(root, item, options = {}) {
     }
     return cache.get(absolute);
   }
-  const compilerOptions = existsSync(resolve(root, 'tsconfig.json'))
-    ? ts.convertCompilerOptionsFromJson(
-        JSON.parse(read('tsconfig.json').source).compilerOptions,
-        root,
-      ).options
-    : {};
-  compilerOptions.moduleResolution = ts.ModuleResolutionKind.Bundler;
-  function visit(path) {
-    const absolute = localFile(root, path);
-    if (files.has(absolute)) return;
-    const { record, source } = read(absolute);
-    files.set(absolute, record);
-    if (!/\.(?:[cm]?js|tsx?)$/.test(absolute)) return;
+  const settings = existsSync(resolve(root, 'tsconfig.json'))
+    ? read('tsconfig.json')
+    : null;
+  // The import graph belongs to this synchronous read phase. Separate plans
+  // and the two sides of each execution never share it. Keys distinguish
+  // the workspace and compiler configuration even in a mixed test fixture.
+  const graphId = JSON.stringify([physicalRoot, settings?.record.sha256]);
+  let graph = stage.graphs.get(graphId);
+  if (!graph) {
+    const options = settings
+      ? ts.convertCompilerOptionsFromJson(
+          JSON.parse(settings.source).compilerOptions,
+          root,
+        ).options
+      : {};
+    options.moduleResolution = ts.ModuleResolutionKind.Bundler;
+    graph = {
+      options,
+      imports: new WeakMap(),
+      resolutions: ts.createModuleResolutionCache(
+        physicalRoot,
+        ts.sys.useCaseSensitiveFileNames ? (s) => s : (s) => s.toLowerCase(),
+        options,
+      ),
+    };
+    stage.graphs.set(graphId, graph);
+  }
+  function importsOf(absolute, entry) {
+    const known = graph.imports.get(entry);
+    if (known) return known;
+    const { record, source } = entry;
     const requests = new Set(
       ts
         .preProcessFile(source, true, true)
-        .importedFiles.map((entry) => entry.fileName),
+        .importedFiles.map((spec) => spec.fileName),
     );
     for (const match of source.matchAll(/\brequire\(\s*['"]([^'"]+)['"]\s*\)/g))
       requests.add(match[1]);
+    const edges = [];
     for (const request of requests) {
       if (request.startsWith('node:')) continue;
       const found = ts.resolveModuleName(
         request,
         absolute,
-        compilerOptions,
+        graph.options,
         ts.sys,
+        graph.resolutions,
       ).resolvedModule?.resolvedFileName;
-      if (found && !found.includes('node_modules')) visit(found);
+      if (found && !found.includes('node_modules')) edges.push({ path: found });
       if (request.startsWith('.')) {
         const literal = resolve(dirname(absolute), request.split('?')[0]);
-        if (existsSync(literal) && lstatSync(literal).isFile()) visit(literal);
+        if (existsSync(literal) && lstatSync(literal).isFile())
+          edges.push({ path: literal });
         else if (!found)
-          gaps.push('Unresolved import: ' + record.path + ' -> ' + request);
+          edges.push({
+            gap: 'Unresolved import: ' + record.path + ' -> ' + request,
+          });
       } else if (!found && request.startsWith('@tablemax/'))
-        gaps.push('Unresolved workspace dependency: ' + request);
+        edges.push({ gap: 'Unresolved workspace dependency: ' + request });
+    }
+    graph.imports.set(entry, edges);
+    return edges;
+  }
+  function visit(path) {
+    const absolute = resolve(physicalRoot, path);
+    if (files.has(absolute)) return;
+    const entry = read(absolute);
+    files.set(absolute, entry.record);
+    if (!/\.(?:[cm]?js|tsx?)$/.test(absolute)) return;
+    for (const edge of importsOf(absolute, entry)) {
+      if (edge.path) visit(edge.path);
+      else gaps.push(edge.gap);
     }
   }
   function tree(path) {

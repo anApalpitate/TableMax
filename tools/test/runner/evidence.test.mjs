@@ -7,7 +7,7 @@ import {
   writeFileSync,
   rmSync,
 } from 'node:fs';
-import { resolve, join } from 'node:path';
+import { resolve, sep, join } from 'node:path';
 import {
   fingerprint,
   EvidenceIndex,
@@ -18,8 +18,10 @@ import {
 } from './evidence.mjs';
 
 function fixture(t) {
-  mkdirSync('tmp', { recursive: true });
-  const root = mkdtempSync(resolve('tmp/verification-evidence-'));
+  const parent = resolve(process.env.TABLEMAX_TASK_TMP ?? 'tmp');
+  assert(parent === resolve('tmp') || parent.startsWith(resolve('tmp') + sep));
+  mkdirSync(parent, { recursive: true });
+  const root = mkdtempSync(join(parent, 'verification-evidence-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   writeFileSync(join(root, 'check.mjs'), "import './subject.mjs';\n");
   writeFileSync(join(root, 'subject.mjs'), 'export const value = 1;\n');
@@ -162,7 +164,71 @@ test('legacy audit requires hash-bound original method/environment instead of in
   assert.ok(index.find(binding).proof);
   writeFileSync(join(root, 'original.json'), 'changed');
   assert.equal(index.find(binding).proof, undefined);
+  if (process.platform === 'win32') {
+    const mixed = join(root.toLowerCase(), 'check.mjs');
+    assert.equal(
+      readFileSync(localFile(root, mixed), 'utf8'),
+      readFileSync(join(root, 'check.mjs'), 'utf8'),
+    );
+  }
   assert.throws(() => localFile(root, '../outside'), /escapes/);
   assert.throws(() => atomicJson(root, '../outside.json', {}), /escapes/);
   assert.ok(readFileSync(join(root, 'audit.json')).length);
+});
+
+test('a shared planning pass preserves transitive order, cycles, gaps and compiler aliases across different checks', (t) => {
+  const { root, item } = fixture(t);
+  writeFileSync(
+    join(root, 'tsconfig.json'),
+    JSON.stringify({
+      compilerOptions: {
+        baseUrl: '.',
+        paths: { '@tablemax/local': ['./branch.ts'] },
+      },
+    }),
+  );
+  writeFileSync(
+    join(root, 'branch.ts'),
+    "import './leaf.mjs';import './missing.mjs';",
+  );
+  writeFileSync(join(root, 'leaf.mjs'), "import './branch.ts';");
+  writeFileSync(
+    join(root, 'other.mjs'),
+    "import './subject.mjs';import '@tablemax/unknown';",
+  );
+  writeFileSync(join(root, 'subject.mjs'), "import '@tablemax/local';");
+  const next = { ...item, script: 'other.mjs' };
+  const stage = createFingerprintStage();
+  const first = fingerprint(root, item, { stage }),
+    second = fingerprint(root, next, { stage });
+  assert.deepEqual(second.value, fingerprint(root, next).value);
+  assert.deepEqual(first.value, fingerprint(root, item).value);
+  assert.equal(second.metrics.reads, 1);
+  assert.equal(second.reusable, false);
+  assert.equal(
+    second.value.files.filter((f) => f.path === 'leaf.mjs').length,
+    1,
+  );
+  assert.deepEqual(second.value.gaps, [
+    'Unresolved import: branch.ts -> ./missing.mjs',
+    'Unresolved workspace dependency: @tablemax/unknown',
+  ]);
+  writeFileSync(join(root, 'missing.mjs'), 'export {};');
+  const fixed = fingerprint(root, next);
+  assert.equal(fixed.value.gaps.length, 1);
+  assert.notEqual(fixed.key, second.key);
+  writeFileSync(join(root, 'subject.mjs'), "import '../not-in-fixture.mjs';");
+  assert.throws(
+    () => fingerprint(root, { ...next, inputs: { files: ['../outside.mjs'] } }),
+    /escapes/,
+  );
+  writeFileSync(
+    join(root, 'tsconfig.json'),
+    JSON.stringify({ compilerOptions: {} }),
+  );
+  writeFileSync(join(root, 'subject.mjs'), "import '@tablemax/local';");
+  const changed = fingerprint(root, item);
+  assert.deepEqual(changed.value.gaps, [
+    'Unresolved workspace dependency: @tablemax/local',
+  ]);
 });
