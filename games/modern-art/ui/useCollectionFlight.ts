@@ -74,13 +74,16 @@ export function useCollectionFlight(
     token.className = 'ma-salon-seal';
     token.setAttribute('aria-hidden', 'true');
     root.append(token);
+    const css = getComputedStyle(root);
+    const rise = Math.min(
+      parseFloat(css.getPropertyValue('--ma-flight-rise') || '60'),
+      distance * 0.14,
+    );
+    const bend = parseFloat(css.getPropertyValue('--ma-flight-bend') || '0');
     const frames = Array.from({ length: 17 }, (_, i) => {
       const t = i / 16;
-      const x = start.x + (end.x - start.x) * t;
-      const y =
-        start.y +
-        (end.y - start.y) * t -
-        Math.sin(t * Math.PI) * Math.min(60, distance * 0.14);
+      const x = start.x + (end.x - start.x) * t + Math.sin(t * Math.PI) * bend;
+      const y = start.y + (end.y - start.y) * t - Math.sin(t * Math.PI) * rise;
       return {
         transform:
           'translate(' +
@@ -97,7 +100,9 @@ export function useCollectionFlight(
     });
     const flight = token.animate(frames, {
       duration: 460,
-      easing: 'cubic-bezier(.26,.07,.3,1)',
+      easing:
+        css.getPropertyValue('--ma-ease').trim() ||
+        'cubic-bezier(.26,.07,.3,1)',
     });
     const land = seat.animate(
       [

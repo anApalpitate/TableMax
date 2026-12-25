@@ -11,6 +11,8 @@
   color: #104e40;
 }
 .pokemon-screen[data-garden] .garden-sprig {
+  translate: var(--garden-branch-x, 0px) var(--garden-branch-y, 0px);
+  scale: var(--garden-branch-size, 1);
   position: absolute;
   display: block;
   width: clamp(68px, 26%, 156px);

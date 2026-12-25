@@ -3,6 +3,7 @@ import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import * as game from '../../games/modern-art/index.ts';
 import { verifyTable, withTable } from '../test/support/source-table.mjs';
+import { sceneSpec } from './scene-spec.mjs';
 import { mountSceneEditor } from './scene-editor.mjs';
 import { captureBrowserScreenshot } from '../test/support/screenshots.mjs';
 
@@ -16,66 +17,19 @@ assert(
   !interactiveStudio || !process.env.TABLEMAX_TEST_HISTORY_RUN_ID,
   'Automated checks are headless',
 );
+const display = sceneSpec(
+  process.cwd(),
+  'tools/test/games/modern-art/scene.json',
+);
 const spec = {
   id: 'modern-art/salon',
   title: '画廊 · 构图',
-  anchor: '.ma-auction__paintings',
-  motion: '.ma-wall-light',
+  anchor: display.core,
+  motion: display.motion,
   position: [0, 1],
   grip: [0.5, 0.34],
-  fields: [
-    {
-      label: '照明横移',
-      name: '--ma-light-offset',
-      min: -90,
-      max: 90,
-      step: 1,
-      start: 0,
-      unit: 'px',
-    },
-    {
-      label: '灯具高度',
-      name: '--ma-lamp-height',
-      min: -42,
-      max: 42,
-      step: 1,
-      start: 0,
-      unit: 'px',
-    },
-    {
-      label: '拱门高度',
-      name: '--ma-pool-y',
-      min: -65,
-      max: 65,
-      step: 1,
-      start: 0,
-      unit: 'px',
-    },
-    {
-      label: '拱门比例',
-      name: '--ma-arch-size',
-      min: 0.7,
-      max: 1.3,
-      step: 0.02,
-      start: 1,
-    },
-    {
-      label: '灯光强度',
-      name: '--ma-wall-brightness',
-      min: 0.1,
-      max: 1,
-      step: 0.05,
-      start: 1,
-    },
-    ...['起段时间', '起段进度', '收束时间', '收束进度'].map((label, i) => ({
-      label,
-      min: 0,
-      max: 1,
-      step: 0.01,
-      start: [0.2, 0.65, 0.22, 1][i],
-    })),
-  ],
-  curve: { name: '--ma-ease', indices: [5, 6, 7, 8] },
+  fields: display.fields,
+  curve: display.curve,
 };
 
 const scene = 'atelier';

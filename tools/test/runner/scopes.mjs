@@ -480,6 +480,8 @@ const verificationScopes = {
     scene: 'lobby cover seats',
   },
   'tools/dev/scene-studio.mjs': ['tooling', 'shared', 'game:modern-art'],
+  'tools/dev/scene-lab.mjs': ['tooling', 'shared', 'box', ...gameScopes],
+  'tools/dev/scene-spec.test.mjs': ['tooling'],
   'tools/test/games/power-grid/verify-power-grid-ui.mjs': ['game:power-grid'],
   'tools/test/games/power-grid/verify-construction.mjs': {
     scopes: ['game:power-grid', 'shared'],
@@ -762,6 +764,25 @@ export function scopedVitestIncludes(root, value, args = []) {
 
 export function verificationTestScopes(item) {
   const script = item.script.replaceAll('\\', '/');
+  if (script === 'tools/dev/scene-lab.mjs') {
+    const cases = item.args.filter((arg) => arg.startsWith('--case='));
+    if (
+      cases.length === 1 &&
+      cases[0] === '--case=start' &&
+      !item.args.includes('--interactive')
+    ) {
+      const games = item.args
+        .filter((s) => s.startsWith('--game='))
+        .map((s) => s.slice(7));
+      if (games.length !== 1 || !gameIds.includes(games[0]))
+        throw Error('Expected one known game');
+      return ['tooling', 'shared', 'game:' + games[0]];
+    }
+    const entry = registeredScenes().find((s) => '--case=' + s.id === cases[0]);
+    if (cases.length !== 1 || !entry || item.args.includes('--interactive'))
+      throw Error('Expected one registered automatic scene');
+    return [...new Set(['tooling', ...entry.scopes])];
+  }
   if (
     script === 'tools/test/platform/verify-public-screen-retirement-ui.mjs' &&
     item.args.includes('--power-grid-pilot')

@@ -1,0 +1,19 @@
+{
+  "title": "准备房间",
+  "stage": ".room-table",
+  "core": ".room-table__seats",
+  "anchor": "inlay",
+  "anchors": [
+    ["inlay", "桌心雕花", ".box-world-engraving"],
+    ["seats", "全部席位", ".room-table__seats"],
+    ["first", "第一席", ".room-table__seat--1"]
+  ],
+  "fields": [
+    ["--box-inlay-x", "桌花横移", -30, 30, 0, 1, "px"],
+    ["--box-inlay-y", "桌花纵移", -25, 25, 0, 1, "px"],
+    ["--box-inlay-size", "桌花比例", 0.7, 1.15, 1, 0.01]
+  ],
+  "drag": true,
+  "visual": ".box-world-engraving",
+  "style": "apps/web/src/screens/scene-world.css"
+}

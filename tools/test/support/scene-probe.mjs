@@ -34,49 +34,103 @@ export function readScene(root, recipe) {
     }
     return parents;
   };
-  const anchors = recipe.map(({ id, selector, target, stage, offset, hit }) => {
-    const matches = root.querySelectorAll(selector);
-    if (matches.length !== 1) return { id, count: matches.length };
-    const el = matches[0];
-    const button = target ? root.querySelector(target) : el;
-    const container = stage ? root.querySelector(stage) : root;
-    if (!button || !container)
-      return { id, count: 1, missing: !button ? 'target' : 'stage' };
-    const ink = bounds(el);
-    const rect = bounds(button);
-    const point = center(ink);
-    if (offset) {
-      point.x += offset.x;
-      point.y += offset.y;
-    }
-    const top = doc.elementFromPoint(point.x, point.y);
-    const style = win.getComputedStyle(el);
-    const obscured =
-      !el.getClientRects().length ||
-      style.visibility !== 'visible' ||
-      Number(style.opacity) === 0;
-    const visible = !obscured && ink.width > 0 && ink.height > 0;
-    const receiver = recipe.find((other) => {
-      const owner = root.querySelector(other.target ?? other.selector);
-      return owner && owner.contains(top);
-    });
-    return {
-      id,
-      count: 1,
-      visible,
-      ink,
-      rect,
-      point,
-      stage: bounds(container),
-      hit: hit === true ? button.contains(top) : undefined,
-      receiver: hit === true ? (receiver?.id ?? null) : undefined,
-      scroll: clips(el),
-      focused: button.contains(doc.activeElement),
-    };
-  });
+  const elements = (selector, visibleOnly) =>
+    [...root.querySelectorAll(selector)].filter(
+      (el) => !visibleOnly || el.getClientRects().length,
+    );
+  const anchors = recipe.map(
+    ({ id, selector, target, stage, offset, hit, visibleOnly, typography }) => {
+      const matches = elements(selector, visibleOnly);
+      if (matches.length !== 1) return { id, count: matches.length };
+      const el = matches[0];
+      const controls = target ? elements(target, visibleOnly) : [el];
+      const stages = stage ? elements(stage, visibleOnly) : [root];
+      if (controls.length > 1 || stages.length > 1)
+        return { id, count: Math.max(controls.length, stages.length) };
+      const button = controls[0];
+      const container = stages[0];
+      if (!button || !container)
+        return { id, count: 1, missing: !button ? 'target' : 'stage' };
+      const ink = bounds(el);
+      const rect = bounds(button);
+      const point = center(ink);
+      if (offset) {
+        point.x += offset.x;
+        point.y += offset.y;
+      }
+      const top = doc.elementFromPoint(point.x, point.y);
+      const style = win.getComputedStyle(el);
+      const obscured =
+        !el.getClientRects().length ||
+        style.visibility !== 'visible' ||
+        Number(style.opacity) === 0;
+      const visible =
+        !obscured &&
+        ink.width > 0 &&
+        ink.height > 0 &&
+        el.checkVisibility?.({
+          checkOpacity: true,
+          checkVisibilityCSS: true,
+        }) !== false;
+      // A neighbouring target can be a diagnostic-only element. Prefer
+      // the nearest named receiver, excluding the surrounding workspace.
+      let receiver;
+      if (hit)
+        for (let node = top; node && node !== root; node = node.parentElement) {
+          receiver = recipe.find(
+            (other) =>
+              !other.container && node.matches(other.target ?? other.selector),
+          );
+          if (receiver) break;
+        }
+      const font = typography ? parseFloat(style.fontSize) : undefined;
+      const lines = typography
+        ? new Set(
+            [...el.childNodes].flatMap((child) => {
+              if (child.nodeType !== 3 || !child.textContent.trim()) return [];
+              const range = doc.createRange();
+              range.selectNodeContents(child);
+              return [...range.getClientRects()].map((r) => Math.round(r.y));
+            }),
+          ).size
+        : undefined;
+      return {
+        id,
+        count: 1,
+        visible,
+        ink,
+        rect,
+        point,
+        stage: bounds(container),
+        hit: hit === true ? button.contains(top) : undefined,
+        receiver: hit === true ? (receiver?.id ?? null) : undefined,
+        scroll: clips(el),
+        focused: button.contains(doc.activeElement),
+        font,
+        lines,
+        ...(typography && lines
+          ? {
+              textOverflow:
+                el.scrollWidth > el.clientWidth + 1 ||
+                el.scrollHeight > el.clientHeight + 1,
+            }
+          : {}),
+        inFront: !!top && (el.contains(top) || button.contains(top)),
+        obstruction:
+          top && !button.contains(top) && !top.contains(el)
+            ? bounds(top)
+            : null,
+      };
+    },
+  );
   return {
     viewport,
+    focus:
+      doc.activeElement && root.contains(doc.activeElement)
+        ? bounds(doc.activeElement)
+        : null,
     pixelRatio: win.devicePixelRatio,
+    environment: bounds(root.querySelector('main') ?? root),
     scrollX: win.scrollX,
     scrollY: win.scrollY,
     overflow: Math.max(0, doc.documentElement.scrollWidth - viewport.width),
@@ -100,6 +154,9 @@ export function diagnoseScene(sample, recipe) {
       continue;
     }
     const { ink, point, rect, stage } = anchor;
+    if (spec.minFont && !(anchor.font >= spec.minFont)) note('small-type');
+    if (spec.maxLines && anchor.lines > spec.maxLines) note('line-wrap');
+    if (spec.typography && anchor.textOverflow) note('text-overflow');
     if (
       spec.inside &&
       (ink.x < stage.x - 1 ||

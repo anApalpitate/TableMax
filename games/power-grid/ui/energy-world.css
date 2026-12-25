@@ -8,7 +8,7 @@
 }
 [data-pg-world] .pg-map-frame {
   isolation: isolate;
-  border-radius: 20px;
+  border-radius: var(--pg-map-radius, 20px);
   background: #d4e0c6;
 }
 [data-pg-world] .pg-map-frame::after {
@@ -16,12 +16,12 @@
   position: absolute;
   pointer-events: none;
   inset: 0;
-  border: 2px solid #704e23;
+  border: var(--pg-map-bevel, 2px) solid #704e23;
   border-radius: inherit;
   box-shadow:
     inset 0 0 0 2px #edcb83,
     inset 0 0 0 3px #6d411a9e,
-    inset 0 4px 23px #243a344d;
+    inset 0 4px var(--pg-map-shade, 23px) #243a344d;
 }
 [data-pg-world] .pg-map-panel.pg-map-polished {
   border-radius: 20px;

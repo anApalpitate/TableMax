@@ -1,0 +1,31 @@
+{
+  "title": "太阳神",
+  "stage": ".ra-board",
+  "core": ".ra-lot",
+  "anchor": "wings",
+  "anchors": [
+    ["wings", "翼饰", ".ra-lintel"],
+    ["center", "中央盘", ".ra-central-disk .ra-sun"],
+    ["track", "拉轨", ".ra-track"],
+    ["lots", "石板槽", ".ra-lot"],
+    ["own", "本人持有", ".ra-personal", "player"]
+  ],
+  "fields": [
+    ["--ra-wings-x", "翼饰横移", -50, 50, 0, 1, "px"],
+    ["--ra-wings-y", "翼饰纵移", -10, 10, 0, 1, "px"],
+    ["--ra-wings-span", "翼饰比例", 0.7, 1.1, 1, 0.02]
+  ],
+  "drag": true,
+  "visual": ".ra-lintel",
+  "style": "games/ra/web/nile.css",
+  "checks": {
+    "center": {
+      "inside": true,
+      "stage": ".ra-board"
+    },
+    "track": {
+      "inside": true,
+      "stage": ".ra-board"
+    }
+  }
+}

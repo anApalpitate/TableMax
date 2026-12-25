@@ -1,0 +1,48 @@
+{
+  "title": "马尼拉",
+  "stage": ".mn-harbor",
+  "core": ".mn-lanes",
+  "anchor": "compass",
+  "anchors": [
+    ["compass", "罗盘", ".mn-windrose"],
+    ["silk", "丝绸船", ".mn-lane[data-mn-cargo=\"silk\"] .mn-boat"],
+    ["jade", "翡翠船", ".mn-lane[data-mn-cargo=\"jade\"] .mn-boat"],
+    ["ginseng", "人参船", ".mn-lane[data-mn-cargo=\"ginseng\"] .mn-boat"],
+    ["shore", "岸上岗位", ".mn-shore"],
+    ["confirm", "本人确认", ".mn-confirm", "player"],
+    [
+      "hold",
+      "人参船二号位",
+      "[data-mn-space=\"cargo-ginseng-1\"] button.mn-space--legal",
+      "player"
+    ]
+  ],
+  "fields": [
+    ["--mn-chart-x", "罗盘横移", -100, 100, 0, 1, "px"],
+    ["--mn-chart-y", "罗盘纵移", -120, 120, 0, 1, "px"],
+    ["--mn-chart-diameter", "罗盘比例", 0.6, 1.4, 1, 0.02],
+    ["--mn-chart-ink", "刻印深浅", 0.04, 0.4, 0.2, 0.01],
+    ["--mn-chart-angle", "罗盘角度", -45, 45, 14, 1, "deg"]
+  ],
+  "drag": true,
+  "visual": ".mn-windrose",
+  "style": "games/manila/ui/harbor-world.css",
+  "checks": {
+    "hold": {
+      "minTarget": 44,
+      "hit": true
+    },
+    "silk": {
+      "inside": true,
+      "stage": ".mn-lanes"
+    },
+    "jade": {
+      "inside": true,
+      "stage": ".mn-lanes"
+    },
+    "ginseng": {
+      "inside": true,
+      "stage": ".mn-lanes"
+    }
+  }
+}

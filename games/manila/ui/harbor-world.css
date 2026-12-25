@@ -86,10 +86,14 @@
   height: auto;
   top: 50%;
   left: 46%;
-  transform: translate(-50%, -50%) rotate(14deg);
+  transform: translate(
+      calc(-50% + var(--mn-chart-x, 0px)),
+      calc(-50% + var(--mn-chart-y, 0px))
+    )
+    rotate(var(--mn-chart-angle, 14deg)) scale(var(--mn-chart-diameter, 1));
   color: #fff5ca;
   stroke: currentColor;
-  opacity: 0.2;
+  opacity: var(--mn-chart-ink, 0.2);
 }
 .mn-chart .mn-float-line {
   position: absolute;

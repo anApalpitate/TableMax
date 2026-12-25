@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>TableMax · 构图工作台</title>
+    <link rel="stylesheet" href="scene-lab.css" />
+    <script defer src="scene-lab-client.js"></script>
+  </head>
+  <body>
+    <header>
+      <strong class="brand"
+        ><svg
+          viewBox="0 0 32 32"
+          width="34"
+          height="34"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          aria-hidden="true"
+        >
+          <path
+            d="M16 2 29 9v14l-13 7-13-7V9Zm0 28V16m-13-7 13 7 13-7M10 5.5l13 7"
+          />
+          <path
+            d="m9 18 2 1m9 4 4-2"
+            stroke-width="3"
+            stroke-linecap="round"
+          /></svg
+        >TableMax</strong
+      >
+      <h1 id="title">构图工作台</h1>
+      <div id="meta"></div>
+    </header>
+    <main>
+      <section class="desk">
+        <div id="toolbar">
+          <label
+            >观察物件
+            <select id="anchors"></select
+          ></label>
+          <button id="outlines" aria-pressed="true">定位框</button>
+          <button id="inspect" aria-pressed="false">单独看</button>
+          <button id="compare" aria-pressed="false">原构图</button>
+          <button id="play" hidden>预演路径</button>
+        </div>
+        <div id="views"></div>
+        <section class="diagnosis">
+          <div class="legend">
+            <span>净区</span><span>物件</span><span>命中区</span
+            ><span>裁切</span><span>焦点</span>
+          </div>
+          <div id="facts"></div>
+          <p id="notice" role="status"></p>
+        </section>
+      </section>
+      <aside>
+        <div class="row">
+          <h2 id="actor">调整构图</h2>
+          <button id="reset">复位</button>
+        </div>
+        <fieldset>
+          <legend>外框尺寸</legend>
+          <label
+            >宽 <output for="width"></output
+            ><input type="range" id="width" aria-label="外框宽度"
+          /></label>
+          <label
+            >高 <output for="height"></output
+            ><input type="range" id="height" aria-label="外框高度"
+          /></label>
+          <button id="scan" title="从当前宽度逐像素收窄，最多探测 18 次">
+            查找首次偏差
+          </button>
+        </fieldset>
+        <fieldset>
+          <legend>场景参数</legend>
+          <div id="fields"></div>
+        </fieldset>
+        <div class="row">
+          <button id="undo">撤销</button><button id="redo">重做</button>
+        </div>
+        <details>
+          <summary>查看与载入差异</summary>
+          <p id="file"></p>
+          <pre id="css"></pre>
+          <label>本端变更<textarea id="patch" readonly></textarea></label>
+          <label>粘贴已审阅变更<textarea id="load"></textarea></label>
+          <button id="restore">载入差异</button>
+        </details>
+      </aside>
+    </main>
+    <footer>隔离测试局 · 视口由真实游戏重新排版 · 只导出本端构图参数</footer>
+  </body>
+</html>

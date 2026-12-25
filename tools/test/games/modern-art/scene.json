@@ -1,0 +1,40 @@
+{
+  "title": "现代艺术",
+  "stage": ".ma-auction",
+  "core": ".ma-auction__paintings",
+  "anchor": "lot",
+  "anchors": [
+    ["lot", "拍品", ".ma-auction__paintings"],
+    ["price", "价格", ".ma-auction__price"],
+    ["bid", "本人出价", ".ma-bid", "player"],
+    ["market", "行情", ".ma-market"],
+    [
+      "buyer",
+      "第一收藏席",
+      ".ma-museum:first-of-type .ma-museum__portrait",
+      "host"
+    ]
+  ],
+  "fields": [
+    ["--ma-light-offset", "展灯横移", -90, 90, 0, 1, "px"],
+    ["--ma-lamp-height", "展灯高度", -42, 42, 0, 1, "px"],
+    ["--ma-pool-y", "拱廊纵移", -65, 65, 0, 1, "px"],
+    ["--ma-arch-size", "拱门比例", 0.7, 1.3, 1, 0.02],
+    ["--ma-wall-brightness", "灯光强度", 0.1, 1, 1, 0.05],
+    ["--ma-flight-rise", "印记弧高", 0, 120, 60, 2, "px"],
+    ["--ma-flight-bend", "印记横移", -84, 84, 0, 2, "px"],
+    ["--ma-scenery-depth", "展墙层次", -3, -1, -1, 1]
+  ],
+  "curve": "--ma-ease",
+  "path": ["lot", "buyer"],
+  "motion": ".ma-wall-light",
+  "visual": ".ma-wall-light",
+  "drag": true,
+  "style": "games/modern-art/ui/salon.css",
+  "checks": {
+    "price": {
+      "minFont": 16
+    }
+  },
+  "openingCore": ".ma-auction"
+}

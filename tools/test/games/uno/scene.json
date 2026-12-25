@@ -1,0 +1,35 @@
+{
+  "title": "UNO",
+  "stage": ".uno-table",
+  "core": ".uno-piles",
+  "anchor": "ring",
+  "anchors": [
+    ["ring", "方向环", ".uno-race-ring"],
+    ["deck", "牌库", ".uno-draw-pile > .uno-card"],
+    ["discard", "弃牌堆", ".uno-discard-pile > .uno-card"],
+    ["color", "跟色", ".uno-active-color"],
+    ["hand", "本人手牌区", ".uno-hand-scroll", "player"]
+  ],
+  "fields": [
+    ["--uno-track-x", "赛道横移", -36, 36, 0, 1, "px"],
+    ["--uno-track-y", "赛道纵移", -36, 36, 0, 1, "px"],
+    ["--uno-track-span", "环线比例", 0.7, 1.1, 1, 0.02]
+  ],
+  "drag": true,
+  "visual": ".uno-race-ring",
+  "style": "games/uno/web/scene-world.css",
+  "checks": {
+    "color": {
+      "inside": true,
+      "stage": ".uno-table"
+    },
+    "deck": {
+      "inside": true,
+      "stage": ".uno-table"
+    },
+    "discard": {
+      "inside": true,
+      "stage": ".uno-table"
+    }
+  }
+}

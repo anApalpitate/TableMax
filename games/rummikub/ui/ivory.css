@@ -43,6 +43,8 @@
   padding: 5px;
 }
 .rk-screen .rk-empty-table .rk-inlay {
+  translate: var(--rk-inlay-x, 0px) var(--rk-inlay-y, 0px);
+  scale: var(--rk-inlay-size, 1);
   width: clamp(190px, 40vw, 560px);
   max-width: 100%;
   max-height: min(17vh, 205px);

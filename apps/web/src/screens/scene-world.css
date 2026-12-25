@@ -177,6 +177,8 @@
 }
 
 .box-world-engraving {
+  translate: var(--box-inlay-x, 0px) var(--box-inlay-y, 0px);
+  scale: var(--box-inlay-size, 1);
   color: #ffe8ae;
   opacity: 0.54;
 }

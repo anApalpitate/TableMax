@@ -1,0 +1,20 @@
+{
+  "title": "电力公司",
+  "stage": ".pg-map-panel",
+  "core": ".pg-map-frame",
+  "anchor": "city",
+  "anchors": [
+    ["city", "科隆", "[data-city=\"koln\"] .pg-map-city-frame"],
+    ["viewport", "地图", ".pg-map-frame"],
+    ["zoom", "地图工具", ".pg-map-zoom"],
+    ["actions", "本人操作", ".pg-action-dock", "player"]
+  ],
+  "fields": [
+    ["--pg-map-radius", "地图圆角", 0, 40, 20, 1, "px"],
+    ["--pg-map-bevel", "黄铜边宽", 1, 5, 2, 1, "px"],
+    ["--pg-map-shade", "内侧阴影", 0, 40, 23, 1, "px"]
+  ],
+  "visual": ".pg-map-frame",
+  "style": "games/power-grid/ui/energy-world.css",
+  "openingCore": "main.pg-screen"
+}

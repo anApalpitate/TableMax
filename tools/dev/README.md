@@ -45,8 +45,28 @@ node tools/dev/dev.mjs
 
 2026-10-21早期隔离回归：四项隔离／数据保护单测通过；使用现有原生构建连续两次启动均为数据库首次启动，实际WebView2目录不同，退出清理完成，旧目录及外部目录内容保留。证据为`artifacts/maintenance/dev-session-h1I7Rv/report.json`。当时完整开发命令在组装阶段因现有开发盒子占用而停止，原失败记录保留，未关闭原实例或重写其构建目录；后续完整命令证明见上段。
 
+## 同局三端工作台
+
+[场景工作台](scene-lab.mjs)订阅实际检查中的具名截图时刻。默认只看管理端，所有场景使用隔离回环服务和测试席位。交互模式用下列命令，关闭查看窗口后继续原动作与断言。任务 ID、轮名使用小写字母、数字与连字符，每轮换新名称。`--view=all` 仅用于本机审阅合成测试席位，实际房间和产品页面都没有进入工作台的入口。
+
+```powershell
+node --import=tsx tools/dev/scene-lab.mjs harbor-work tide-a --case=projection --at=projection-host-decision --view=all --interactive
+node --import=tsx tools/dev/scene-lab.mjs gallery-work light-a --case=auction --at=open-host-start --view=host --interactive
+node --import=tsx tools/dev/scene-lab.mjs bench-work council-a --case=start --game=avalon --seats=8 --seed=19 --view=all --interactive
+```
+
+- **选局面**。用[已登记检查](../test/runner/scopes.mjs)的场景 ID，`--at` 传该轮 `captures[].name` 去掉 .png 的精确名称。选项 `--seats`、`--revision`、`--input` 可分别核对预期人数、保存版本与该工具所记录的 input 指纹，变化即停止。`--case=start` 用[首局示例](scene-opening.mjs)，读取正式模块人数范围，允许设置人数和种子。其余局面只沿用原夹具的合法动作、身份和种子。工作台不代替原检查。
+- **对照**。可选 host、desktop、phone 或 all，各端独立同步到同一版本。每个设备取该时刻已打开的首个授权测试窗口，指定端缺失会拒绝。选择黄色物件框后，只联动声明为公开的对象。切换角色、重新排版、查看原构图、拖动装饰仅影响试验视口；框选物件不会向游戏发送操作。宽高滑杆改变真实浏览器尺寸，手机只允许竖屏。查找首次偏差会从当前宽度向下逐像素探测最多 18 次，定位第一个异常或回到起始宽度。不能据此排除未覆盖区间的问题。
+- **导出**。用「查看与载入差异」复制当前端的 JSON 或阅读 CSS 变更。重走相同场景、席位、源码和资源输入后可粘贴回放；只接受规定范围内的离散参数。其他端的图像和手牌不进入差异，工作台不写回源文件。路径预演只表示选取的公开锚点与曲线，不能证明实际成交。自动检查去掉 `--interactive`，经[版本 2 计划](../test/README.md#从锚点或改动生成场景计划)在原场景范围加 tooling 执行。审批、回退和完整对局另走原流程。
+
+### 新增场景
+
+1. 先按[游戏接入](../../docs/reference/game-development.md)提供真实公开／玩家投影和操作。照[开局示例](scene-opening.mjs)在合法决策点运行 `withTable`，用 `client.capture` 标出提交前、拒写、返回确认及终态。确认只走原控件，并核对服务端保存版本与命中目标。复用例见[港湾派遣](../test/games/manila/verify-projection.mjs)。
+2. 在游戏对应的检查目录提供 `scene.json`。[港湾示例](../test/games/manila/scene.json)声明舞台、核心、命中、允许关联的公开区域、本人确认区、装饰参数和归属样式。角色字段限定 public、host、player、desktop、phone，面向自己才可见的物件必须明确限定。只传本角色的矩形，不要用包含手牌、角色、出价或凭证的选择器。游戏拥有实际样式与路径，工具不解释游戏规则。
+3. 在原范围登记附上唯一场景 ID 与锚点词，使用[计划生成](../test/runner/scene-plan.mjs)做定向回归。主观审图另记录，实际触控按目标区域独立点击，失效时保留原始输入和日志。工作台、配方和调试层均留在 tools，正式模块只读取自己的 CSS 参数。
+
 ## 场景编辑器
 
 在项目根用 `node --import=tsx tools/dev/scene-studio.mjs <任务ID> <新轮名> --interactive` 主动打开本机隔离画廊。两个标识均用小写字母、数字和连字符，轮名不可复用。关闭浏览器结束。保持当前锁定环境，脚本只在 127.0.0.1 创建测试局，不连接工作存档。自动检查用 tooling、shared、game:modern-art 的版本 2 计划，传 `--import=tsx` 和两个标识，省略交互开关，隐藏静音运行。
 
-在同一公开拍卖局面拖动展灯、调整拱门与曲线，撤销、重做或复制构图差异。在「载入已审阅差异」中粘贴相同场景的参数可重新查看。只接受登记的数值、单位、范围与曲线，禁止自由 CSS、改游戏命令或写入生产源码。编辑器独立于实际发行。此版示例是现代艺术展墙，其余游戏按实际需求提供自己的几何与参数。
+在同一公开拍卖局面拖动展灯、调整拱门与曲线，撤销、重做或复制构图差异。在「载入已审阅差异」中粘贴相同场景的参数可重新查看。只接受登记的数值、单位、范围与曲线，禁止自由 CSS、改游戏命令或写入生产源码。编辑器独立于实际发行。本入口保留画廊直接编辑体验。三端联动与其余游戏使用上方工作台，两个入口共用画廊的参数范围。

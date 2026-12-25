@@ -27,6 +27,17 @@ import {
 export const digest = (bytes) =>
   createHash('sha256').update(bytes).digest('hex');
 
+// Local tools subscribe to the fixture's semantic checkpoints, never to its
+// command channel. Only test clients and metadata can reach the observer.
+let review;
+export function attachSceneReview(observer) {
+  assert(!review && typeof observer?.visit === 'function');
+  review = observer;
+  return () => {
+    review = undefined;
+  };
+}
+
 async function inventory(game) {
   const files = execFileSync(
     'git',
@@ -54,6 +65,7 @@ async function inventory(game) {
       'tools/test/support/scene-probe.mjs',
       'tools/test/support/scene-bundle.mjs',
       'tools/test/support/scene-audit.mjs',
+      ...(review?.inputs ?? []),
       'tools/test/support/scene-sweep.mjs',
       'tools/test/box/verify-living-room.mjs',
       'tools/test/platform/verify-scene-frames.mjs',
@@ -271,6 +283,7 @@ export async function verifyTable(
     const env = { work, webDir, browser, report, output };
     if (menus) await runMenus(env, menus, run);
     else await run(env);
+    if (review) report.review = await review.finish();
     if (report.audit) report.audit.runMs = performance.now() - runStart;
     assert.deepEqual(report.errors, []);
     await bundle.verify();
@@ -329,7 +342,7 @@ export async function withTable(
   const { room, hostToken } = service;
   let submissions = 0;
   const lastActions = new Map();
-  if (env.matrix) {
+  if (env.matrix || review) {
     const command = room.command.bind(room);
     room.command = (...args) => {
       submissions++;
@@ -338,6 +351,7 @@ export async function withTable(
     };
   }
   const clients = [];
+  const reviewers = [];
   const view = (token) => room.view(token);
   const host = () => view(hostToken);
   const committed = () => {
@@ -520,8 +534,53 @@ export async function withTable(
           viewport: page.viewportSize(),
           metrics,
         });
+        if (review?.accepts(name)) {
+          const { revision, branch, instanceId } = host();
+          const count = submissions;
+          const verify = () => {
+            const current = host();
+            assert(
+              current.revision === revision &&
+                current.branch === branch &&
+                current.instanceId === instanceId &&
+                submissions === count,
+              'Scene changed while reviewing',
+            );
+          };
+          await review.visit({
+            name,
+            scene,
+            label,
+            seed,
+            seats: names.length,
+            device,
+            revision,
+            signature: report.web.signature,
+            input: report.inputSha256,
+            browser,
+            output,
+            clients: reviewers.filter((c) => !c.page.isClosed()),
+            verify,
+          });
+          verify();
+        }
         return metrics;
       };
+      if (review)
+        reviewers.push({
+          page,
+          frame,
+          sync,
+          measureScreen,
+          device,
+          seat: admin ? 0 : tokens.indexOf(token) + 1,
+          authorized: () => {
+            const role = view(token).self;
+            return admin
+              ? role?.role === 'host'
+              : role?.role === 'player' && !!role.seatId;
+          },
+        });
       return { page, frame, sync, capture, measureScreen, device };
     };
     await run({

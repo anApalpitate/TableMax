@@ -1,0 +1,25 @@
+{
+  "title": "拉密",
+  "stage": ".rk-table",
+  "core": ".rk-table",
+  "anchor": "inlay",
+  "anchors": [
+    ["inlay", "桌面镶嵌", ".rk-inlay"],
+    ["first", "第一组", ".rk-meld:first-of-type", "host"],
+    ["rack", "本人牌架", "[data-own-rack]", "player"]
+  ],
+  "fields": [
+    ["--rk-inlay-x", "镶嵌横移", -40, 40, 0, 1, "px"],
+    ["--rk-inlay-y", "镶嵌纵移", -16, 16, 0, 1, "px"],
+    ["--rk-inlay-size", "镶嵌比例", 0.6, 1.1, 1, 0.02]
+  ],
+  "drag": true,
+  "visual": ".rk-inlay",
+  "style": "games/rummikub/ui/ivory.css",
+  "checks": {
+    "inlay": {
+      "inside": true,
+      "stage": ".rk-table"
+    }
+  }
+}

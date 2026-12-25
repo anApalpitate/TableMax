@@ -31,6 +31,8 @@
   --track-paint: #ffe97d;
 }
 .uno-screen[data-uno-world] .uno-race-ring {
+  translate: var(--uno-track-x, 0px) var(--uno-track-y, 0px);
+  scale: var(--uno-track-span, 1);
   color: var(--track-paint);
   pointer-events: none;
   z-index: -1;

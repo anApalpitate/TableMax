@@ -72,6 +72,8 @@
   isolation: isolate;
 }
 .ra-table[data-ra-world] .ra-lintel {
+  translate: var(--ra-wings-x, 0px) var(--ra-wings-y, 0px);
+  scale: var(--ra-wings-span, 1);
   position: absolute;
   left: 18%;
   right: 18%;

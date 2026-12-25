@@ -19,6 +19,8 @@
     0 8px 16px #41230b59;
 }
 .avalon-screen[data-av-world] .av-rose-glass {
+  translate: var(--av-rose-x, 0px) var(--av-rose-y, 0px);
+  scale: var(--av-rose-size, 1);
   pointer-events: none;
   color: #ffd98b;
   clip-path: ellipse(44% 42% at center);

@@ -1,0 +1,36 @@
+{
+  "title": "花园牌阵",
+  "stage": ".game-table",
+  "core": ".pokemon-screen:not(.player) .game-seats, .pokemon-screen.player .pokemon-board",
+  "anchor": "sprig",
+  "anchors": [
+    ["sprig", "花枝", ".game-seat:first-child .garden-sprig"],
+    [
+      "field",
+      "牌阵",
+      ".pokemon-screen:not(.player) .game-seats, .pokemon-screen.player .pokemon-board"
+    ],
+    ["status", "行动区", ".decision-status"],
+    ["selection", "本人确认", ".submit-choice", "player"],
+    [
+      "first",
+      "本人第一格",
+      ".pokemon-board button[data-slot]:first-child",
+      "player"
+    ]
+  ],
+  "fields": [
+    ["--garden-branch-x", "花枝横移", -15, 15, 0, 1, "px"],
+    ["--garden-branch-y", "花枝纵移", -8, 8, 0, 1, "px"],
+    ["--garden-branch-size", "花枝比例", 0.6, 1.15, 1, 0.05]
+  ],
+  "drag": true,
+  "visual": ".game-seat:first-child .garden-sprig",
+  "style": "games/pokemon-encounters/web/garden.css",
+  "checks": {
+    "first": {
+      "minTarget": 44,
+      "hit": true
+    }
+  }
+}

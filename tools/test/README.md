@@ -97,6 +97,8 @@ node tools/test/runner/test-scoped.mjs --scope=shared,game:modern-art --plan=tmp
 
 `TABLEMAX_SCENE_AUDIT=1` 给[源码牌桌](support/source-table.mjs)添加分角色的[运行观察](support/scene-audit.mjs)，包含初始存档版本、夹具种子、人数、视口、聚焦位置、热区和文字诊断、手势计数、首次会话同步时间、截图字节与耗时。同一文档的计数按帧累计，重载后重新计数，滚动以 160 毫秒间隔分段，包含脚本导致的滚动。候选遮挡须结合滚动范围、刻意叠放、真实命中与图像复核。没有记录按键值、表单值或卡牌名称。版本与设备相同也不能证明不同身份的结果一致。
 
+[同局三端工作台](../dev/README.md#同局三端工作台)沿用具名检查中的真实截图时刻，或按正式人数选择合法开局。所需范围由登记推导，测试中不可传交互窗口开关。
+
 ### 三端物件定位
 
 通过版本 2 计划运行[马尼拉派遣定位](games/manila/verify-projection.mjs)，范围为 `game:manila,shared,tooling`。测试项用 `runtime: "node"`、`nodeArgs: ["--import=tsx"]`、`args: ["任务ID","新轮名"]` 和动态输入 `inputs: {"complete":false}`，任务与轮名使用小写英文、数字和短横线。沿用下方的回环服务与隔离 SQLite。浏览器按真实印刷位置点击，检查命中对象、派遣草稿、横屏门禁、重复回执和落盘。对照页在 `tmp/<任务ID>/ui/<新轮名>/preview.html`，读取同轮证据中的实际画面。只允许明确列出的公共锚点，逐图验证输入与哈希。角色私有截图限隔离审阅。

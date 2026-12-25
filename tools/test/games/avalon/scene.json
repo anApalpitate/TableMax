@@ -1,0 +1,26 @@
+{
+  "title": "阿瓦隆",
+  "stage": ".av-council",
+  "core": ".av-council-center",
+  "anchor": "rose",
+  "anchors": [
+    ["rose", "玫瑰窗", ".av-rose-glass"],
+    ["leader", "队长", ".av-seat--leader .av-seat-portrait"],
+    ["council", "议会中心", ".av-council-center"],
+    ["controls", "本人操作", ".av-player-controls", "player"]
+  ],
+  "fields": [
+    ["--av-rose-x", "窗花横移", -25, 25, 0, 1, "px"],
+    ["--av-rose-y", "窗花纵移", -25, 25, 0, 1, "px"],
+    ["--av-rose-size", "窗花比例", 0.7, 1.1, 1, 0.02]
+  ],
+  "drag": true,
+  "visual": ".av-rose-glass",
+  "style": "games/avalon/web/scene-world.css",
+  "checks": {
+    "leader": {
+      "inside": true,
+      "stage": ".av-council"
+    }
+  }
+}
