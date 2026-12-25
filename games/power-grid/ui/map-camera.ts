@@ -1,3 +1,4 @@
+import { sceneCamera } from '@tablemax/web-host';
 // Decorative extensions never move the classic board's world coordinates.
 export const MIN_MAP_ZOOM = 0.64;
 export const CLASSIC_MAP_FRAME = { x: 0, y: 0, width: 1200, height: 900 };
@@ -44,6 +45,17 @@ export function safeMapRect(surface: MapSurface) {
     top,
     bottom: Math.min(height, bottom),
   };
+}
+export function mapProjection(
+  surface: Pick<MapSurface, 'width' | 'height'>,
+  center: MapPoint,
+  scale: number,
+) {
+  return sceneCamera(
+    MAP_FRAME,
+    { x: 0, y: 0, width: surface.width, height: surface.height },
+    { center, scale },
+  );
 }
 export function clampCamera(camera: MapCamera, surface: MapSurface): MapCamera {
   const zoom = Math.max(MIN_MAP_ZOOM, Math.min(4, camera.zoom));
@@ -191,13 +203,19 @@ export function zoomCamera(
   const next = Math.max(MIN_MAP_ZOOM, Math.min(4, zoom));
   const previousScale = cameraScale(surface, camera.zoom);
   const nextScale = cameraScale(surface, next);
-  const dx = (anchor?.x ?? surface.width / 2) - surface.width / 2;
-  const dy = (anchor?.y ?? surface.height / 2) - surface.height / 2;
+  const point = anchor ?? { x: surface.width / 2, y: surface.height / 2 };
+  const previous = mapProjection(surface, camera.center, previousScale)?.read(
+    point,
+  );
+  const projected = mapProjection(surface, camera.center, nextScale)?.read(
+    point,
+  );
+  if (!previous || !projected) return camera;
   return clampCamera(
     {
       center: {
-        x: camera.center.x + dx / previousScale - dx / nextScale,
-        y: camera.center.y + dy / previousScale - dy / nextScale,
+        x: camera.center.x + (previous.x - projected.x),
+        y: camera.center.y + (previous.y - projected.y),
       },
       zoom: next,
       follow: false,
@@ -213,8 +231,9 @@ export function focusVisible(
 ) {
   const rect = safeMapRect(surface),
     scale = cameraScale(surface, camera.zoom);
-  const x = surface.width / 2 + (point.x - camera.center.x) * scale;
-  const y = surface.height / 2 + (point.y - camera.center.y) * scale;
+  const position = mapProjection(surface, camera.center, scale)?.project(point);
+  if (!position) return false;
+  const { x, y } = position;
   return (
     x >= rect.left + 22 &&
     x <= rect.right - 22 &&

@@ -12,6 +12,7 @@ import { artistPresentation } from '../artist-presentation';
 import { marketValueParts } from '../market-value';
 import { MarketTips } from '../MarketTips';
 import { AuctionTheme } from '../AuctionTheme';
+import { GalleryWall } from '../GalleryWall';
 import { SaleRecord, IncomeRecord } from '../SaleRecord';
 import { sortPaintings, type PaintingSort } from '../sorting';
 
@@ -506,6 +507,9 @@ export function AuctionStage({
         className={`ma-auction ma-auction--waiting ${offering ? 'ma-auction--offer' : ''}`}
         aria-label="拍卖台"
       >
+        {import.meta.env?.MODE === 'scene-trial' && (
+          <GalleryWall layout={sale ? 'sold' : 'waiting'} />
+        )}
         {management && sale?.winner && sale.amount !== null && (
           <SaleRecord
             key={sale.id}
@@ -616,6 +620,9 @@ export function AuctionStage({
             (auction.actingSeats.includes(seat) ? '可行动' : '等待'));
   return (
     <section className="ma-auction" aria-label="拍卖台">
+      {import.meta.env?.MODE === 'scene-trial' && (
+        <GalleryWall layout={auction.kind + auction.cards.length} />
+      )}
       {(countdown ||
         (view.self &&
           view.phase === 'auction' &&

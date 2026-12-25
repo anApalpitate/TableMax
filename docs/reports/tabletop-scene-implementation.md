@@ -45,3 +45,13 @@
 [候选四项联验](../../artifacts/maintenance/test-history/runs/0ccbfd93-a59a-4859-a9be-285c3e24bd91/results.json)分项约 13–20 秒。与第 0 批同一网页编译口径，产物为 16,748,157 字节，净增 15,190 字节。此处为开发网页全量产物，不能换算安装包。已核对[八组离线对照](../../artifacts/maintenance/scene-atlas-261225/review/phase-one/report.json)，本机在 `tmp/scene-atlas-261225/phase-one.html` 打开。
 
 [本批清理](../../artifacts/maintenance/tmp-retirements/scene-atlas-261225-phase1.json)只选逐文件匹配保留目录且已过保护期的 12 份改前网页副本。复核 3,756 个文件，按原清单一次删除 200,795,604 字节，未删除对照图、原件和账本。下批从现代艺术的展台与价格开始，核实同一空间计算对不同题材是否成立。
+
+## 第 2 批
+
+02:41 从 `fd7e80b1` 进入三款游戏的共享层验证。[运行结果](../../artifacts/maintenance/test-history/runs/ba838491-6317-4048-9a09-956cd9e9f6ce/results.json)中重点是同一新构建内的不同玩法。代理审图与浏览器结果分列，实际脚本耗时约 14–26 秒一项。会话有较长间隔，未据此推算开发净节省。
+
+- **相机。** [几何模块](../../packages/web-host/src/viewport/scene.ts)只接收数值和矩形。马尼拉使用反向航道与展示边界，现代艺术按真实画框摆放展灯，电力公司把地图的平移、标注可见区与指针缩放映射到同一平面。选城计价、席位和动效仍在各游戏。[坐标与原视口](../../artifacts/maintenance/test-history/runs/948a239c-1b03-4627-8e38-1756a37967de/results.json)、[两款游戏源码](../../artifacts/maintenance/test-history/runs/88436cbf-5a2e-4a89-8886-b596d07f5fae/results.json)及[马尼拉复验](../../artifacts/maintenance/scene-atlas-261225/ui/pilot2-manila-projection/report.json)通过。保留原宿主入口与所有原有导出。
+- **画廊。** [五种拍卖](../../artifacts/maintenance/scene-atlas-261225/ui/pilot2-modern-art/report.json)保留原画册，按题材加拱廊、展灯、黄铜画框和桌边操作。长昵称平衡换行，修正暗色灯光与卖方姓名的对比。[报价重放](../../artifacts/maintenance/scene-atlas-261225/ui/pilot2-modern-art-bidding/report.json)覆盖过期报价、断写、重试、暗标隔离与成交。确认时公开席牌只出现一次无文本印记，两个玩家端不产生该物件。[尺寸增测](../../artifacts/maintenance/scene-atlas-261225/matrix/ma-risk-02/report.json)在加入收藏印记前完成，不能当作终版动效证据。
+- **电力公司。** [六人建城](../../artifacts/maintenance/scene-atlas-261225/ui/pilot2-power-grid/report.json)用原有德国地形与城市，抬高已建房屋，以搪瓷、铜边与独立费牌区分连接和供电。科隆支出 15 加 4，未改变合法清单、地图拓扑或推荐顺序。版本 13 保存失败时无成功效果，重试至 14，七端同步，回退恢复 19 电币，电脑重新选城一致。
+- **工具。** 初次[控件歧义](../../artifacts/maintenance/scene-atlas-261225/ui/studio-01/report.json)用正确的滑杆语义解决。后续实际看图发现内联样式未生效，新增[面板位置反例](../../artifacts/maintenance/scene-atlas-261225/ui/studio-03/report.json)，改由隔离构建提供同源样式。保留服务策略。[最终复验](../../artifacts/maintenance/scene-atlas-261225/ui/studio-06/report.json)验证键盘、拖动、换边、窄屏折叠、撤销、重做、重新载入和拒绝错场景与越界，操作前后价格位置、版本和提交次数不变。[实际画面](../../artifacts/maintenance/scene-atlas-261225/ui/studio-06/studio.png)。
+- **接续。** 保留第 0 批基线、当前构建和证据供统一验收。对已过期的任务内独立构建按实际引用和清单核对。下一批先固定盒子和房间，再验证手牌、牌组及身份桌。

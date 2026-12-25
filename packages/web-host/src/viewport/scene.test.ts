@@ -1,0 +1,49 @@
+import { describe, it, expect } from 'vitest';
+import { sceneAxis, sceneFrame, sceneCamera } from './scene';
+describe('world and screen coordinates', () => {
+  it('fits the reference table inside a displaced CSS rectangle, without scaling by DPR', () => {
+    const camera = sceneCamera(
+      { x: -600, y: -400, width: 1200, height: 800 },
+      { x: 10, y: 40, width: 960, height: 600 },
+    )!;
+    expect(camera.scale).toBe(0.75);
+    expect(camera.bounds).toEqual({ x: 40, y: 40, width: 900, height: 600 });
+    expect(camera.project({ x: 200, y: 80 })).toEqual({ x: 640, y: 400 });
+    expect(camera.read({ x: 10, y: 40 }).x).toBeLessThan(-600);
+  });
+  it('honours a custom zoom and focal point, inverts fractional and reversed coordinates', () => {
+    for (const width of [320, 390.5, 620, 621, 1280, 1920, 2560, 3440, 3840]) {
+      for (const scale of [0.65, 1, 1.25, 1.5, 2, 4]) {
+        const center = { x: 12.345, y: 78 };
+        const camera = sceneCamera(
+          { x: -300, y: -225, width: 1800, height: 1350 },
+          { x: 12.5, y: 33, width, height: 740 },
+          { scale, center },
+        )!;
+        expect(camera.project(center)).toEqual({ x: 12.5 + width / 2, y: 403 });
+        for (const p of [
+          center,
+          { x: -7, y: 54 },
+          { x: 0, y: 0 },
+          { x: 1279, y: 114.25 },
+        ]) {
+          expect(camera.read(camera.project(p)).x).toBeCloseTo(p.x, 8);
+          expect(camera.read(camera.project(p)).y).toBeCloseTo(p.y, 8);
+        }
+        const axis = sceneAxis(width, 5, 13)!;
+        expect(axis.read(axis.project(0))).toBe(0);
+        expect(axis.read(axis.project(13))).toBe(13);
+      }
+    }
+  });
+  it('refuses zero or invalid transforms and never shrinks a workspace ceiling', () => {
+    const area = { x: 0, y: 0, width: 40, height: 50 };
+    expect(sceneCamera(area, { ...area, width: 0 })).toBeUndefined();
+    expect(sceneCamera(area, area, { scale: -1 })).toBeUndefined();
+    expect(
+      sceneCamera(area, area, { center: { x: NaN, y: 0 } }),
+    ).toBeUndefined();
+    expect(() => sceneFrame(10, 20, 0, 10, 1)).toThrow(RangeError);
+    expect(sceneFrame(0, 0, 100, 90, 2).scale).toBe(1);
+  });
+});

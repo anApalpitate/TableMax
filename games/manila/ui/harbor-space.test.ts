@@ -1,11 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import {
-  axis,
+  sceneAxis as axis,
+  sceneFrame as tableFrame,
+} from '@tablemax/web-host';
+import {
   railPercent,
   readRail,
   voyageAxis,
   voyageOffset,
-  tableFrame,
 } from './harbor-space';
 
 describe('harbor coordinates', () => {

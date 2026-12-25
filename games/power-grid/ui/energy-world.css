@@ -1,0 +1,177 @@
+/* Brushed enamel, porcelain isolators and machined brass. Only occupied
+   cities cast a raised shadow. Price labels stay on top of the rail. */
+[data-pg-world] {
+  --pg-brass: linear-gradient(158deg, #ffe493, #cd933a 74%, #b87527);
+  --pg-enamel: linear-gradient(156deg, #196469, #103e48 88%);
+  --pg-porcelain: linear-gradient(138deg, #fffef4, #fff6de 73%, #f2e4bd);
+  --pg-ridge: inset 0 1px #fffcde, 0 2px 0 #957144, 0 4px 9px #151b1233;
+}
+[data-pg-world] .pg-map-frame {
+  isolation: isolate;
+  border-radius: 20px;
+  background: #d4e0c6;
+}
+[data-pg-world] .pg-map-frame::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  border: 2px solid #704e23;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 2px #edcb83,
+    inset 0 0 0 3px #6d411a9e,
+    inset 0 4px 23px #243a344d;
+}
+[data-pg-world] .pg-map-panel.pg-map-polished {
+  border-radius: 20px;
+  box-shadow:
+    0 3px #603b19,
+    0 6px 10px #50381b45;
+}
+[data-pg-world]
+  .pg-map-panel
+  .pg-map-city[data-occupied]:not([data-occupied='0'])
+  .pg-map-base {
+  filter: drop-shadow(0 1px 0 #5c4017) drop-shadow(1px 2px 2px #19281977);
+}
+[data-pg-world] .pg-map-panel .pg-map-city-label rect {
+  rx: 7px;
+  stroke: #80582b;
+  stroke-opacity: 0.7;
+}
+[data-pg-world] .pg-map-panel .pg-map-city--selected .pg-map-city-label rect {
+  stroke: #ffe294;
+  stroke-opacity: 1;
+}
+[data-pg-world] .pg-map-panel .pg-map-house-marker {
+  filter: drop-shadow(0.8px 1px 0.55px #30200ca8);
+}
+[data-pg-world] .pg-map-panel .pg-map-route-label rect {
+  rx: 12px;
+}
+[data-pg-world] .pg-map-panel .pg-map-route-label--selected rect {
+  stroke-width: 1.5px;
+  fill: #ffdc7d;
+}
+[data-pg-world] .pg-map-panel .pg-map-routes [data-charge='true'] {
+  filter: drop-shadow(0 0 2px #ffedaf);
+}
+[data-pg-world] .pg-map-view-switch {
+  border-radius: 22px;
+  background: var(--pg-porcelain);
+  box-shadow: var(--pg-ridge);
+}
+[data-pg-world] .pg-map-panel .pg-map-view-switch button,
+[data-pg-world] .pg-map-panel .pg-map-zoom button,
+[data-pg-world] .pg-board-edge {
+  border-radius: 22px;
+}
+[data-pg-world] .pg-map-panel .pg-map-zoom button {
+  background: var(--pg-porcelain);
+  color: #163c40;
+  box-shadow: var(--pg-ridge);
+}
+[data-pg-world] .pg-map-table .pg-board-companies {
+  background: linear-gradient(125deg, #fffdf3f5, #f5ebd2f5);
+  border: 1px solid #8c6336;
+  border-radius: 20px 20px 12px 12px;
+  box-shadow:
+    inset 0 0 0 2px #ffefa9,
+    0 -2px 8px #30231433;
+}
+[data-pg-world] .pg-board-edge {
+  border-color: #835a2f;
+  background: var(--pg-porcelain);
+  box-shadow: var(--pg-ridge);
+}
+[data-pg-world] .pg-map-table .pg-board-latest {
+  border-radius: 22px;
+  box-shadow: 0 2px 4px #402b1326;
+}
+[data-pg-world] .pg-build-controls {
+  border-radius: 16px;
+  background: var(--pg-porcelain);
+}
+[data-pg-world] .pg-primary:not(:disabled) {
+  border-radius: 20px;
+  background: var(--pg-enamel);
+  color: #fff9df;
+  box-shadow:
+    inset 0 1px #fffffd80,
+    0 2px #07313d,
+    0 4px 7px #0e26273d;
+}
+[data-pg-world] .pg-board-market-tabs button,
+[data-pg-world] .pg-phone-map button:not(.pg-map-to-action),
+[data-pg-world] .pg-company-inspect-entry {
+  border-radius: 22px;
+}
+[data-pg-world] .pg-company-card {
+  border-radius: 14px 14px 10px 10px;
+  box-shadow:
+    inset 0 1px #fff,
+    0 2px 4px #1a322630;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-pg-world] .pg-map-zoom button:active {
+    translate: 0 1px;
+  }
+}
+
+[data-pg-world] .pg-board-companies .pg-company-overview-card {
+  border-radius: 16px 16px 11px 11px;
+  background-image: linear-gradient(160deg, #fffef3bf, #ffe9b240);
+  box-shadow:
+    inset 0 0 0 1px #fff8cf80,
+    0 2px 4px #4b32152e;
+}
+[data-pg-world] .pg-board-companies .pg-company-overview-plant {
+  border-radius: 6px 13px 13px 6px;
+}
+[data-pg-world] .pg-company-card--acting .pg-overview-metric {
+  font-weight: 700;
+}
+[data-pg-world] .pg-board-companies .pg-supply-receipt {
+  border-radius: 20px;
+  background: var(--pg-brass);
+  color: #292214;
+}
+[data-pg-world].pg-screen > .pg-toolbar {
+  border-radius: 20px 20px 12px 12px;
+  background:
+    radial-gradient(ellipse at 20% 0, #36746f, transparent 55%),
+    var(--pg-enamel);
+  box-shadow:
+    inset 0 -2px #ffcf72,
+    0 3px 6px #23251447;
+}
+[data-pg-world] .pg-toolbar button {
+  border-radius: 50px;
+}
+[data-pg-world] .pg-map-panel .pg-city-picker {
+  border-radius: 26px 13px 13px 26px;
+}
+[data-pg-world] .pg-map-panel .pg-city-picker select {
+  border-radius: 22px;
+}
+[data-pg-world] .pg-company-overview-card .pg-mini-plant {
+  border-radius: 4px;
+}
+[data-pg-world] .pg-map-panel .pg-map-house-marker .pg-piece {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-pg-world].pg-saved .pg-supply-receipt {
+    animation: pg-meter-confirm 0.6s ease-out;
+  }
+  @keyframes pg-meter-confirm {
+    0% {
+      box-shadow: 0 0 0 2px #ffe680;
+    }
+    100% {
+      box-shadow: 0 0 0 9px transparent;
+    }
+  }
+}

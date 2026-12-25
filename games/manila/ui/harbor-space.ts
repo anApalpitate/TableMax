@@ -1,42 +1,6 @@
-// A position belongs to an oriented world interval. Its CSS projection can
-// grow or reverse direction without changing the ordered game objects.
-export function axis(start: number, end: number, units: number) {
-  const span = end - start;
-  if (
-    !Number.isFinite(span) ||
-    !Number.isFinite(units) ||
-    span === 0 ||
-    units <= 0
-  )
-    return;
-  const project = (value: number) =>
-    value === units ? end : start + (value / units) * span;
-  const read = (pixel: number) =>
-    pixel === start ? 0 : ((pixel - start) / span) * units;
-  return { project, read };
-}
+import { sceneAxis as axis } from '@tablemax/web-host';
 
 const trackEnd = 13;
-
-// Larger tables get a bounded amount of extra room. This is measured once in
-// usable CSS pixels, never by device pixel ratio or a second display zoom.
-export function tableFrame(
-  width: number,
-  height: number,
-  baseWidth: number,
-  baseHeight: number,
-  max: number,
-) {
-  const scale = Math.max(
-    1,
-    Math.min(max, width / baseWidth, height / baseHeight),
-  );
-  return {
-    width: Math.round(baseWidth * scale),
-    height: Math.round(baseHeight * scale),
-    scale,
-  };
-}
 type Track = Pick<DOMRect, 'top' | 'bottom' | 'left' | 'right'>;
 export function voyageAxis(rect: Track, vertical: boolean) {
   return vertical

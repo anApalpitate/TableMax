@@ -31,6 +31,7 @@ import { GridEmblem, TransmissionLine } from '../ui/GridScene';
 import { PHASE_LABELS, PLAYER_COLORS } from '../ui/labels';
 import { PlayerControls } from '../ui/player';
 import { GermanyMap } from '../ui/map';
+import '../ui/energy-world.css';
 import { PowerGridSoundControl, PowerGridSavedEffects } from '../ui/audio';
 import {
   mapTerrain,
@@ -439,6 +440,7 @@ function PowerGridScreen({ session }: { session: RoomSession }) {
     <main
       className={`pg-screen pg-screen--${role}${motion.length && view?.playMode !== 'test' ? ' pg-saved' : ''}`}
       data-pg-viewport={viewportId}
+      data-pg-world={import.meta.env?.MODE === 'scene-trial' || undefined}
       style={
         {
           '--pg-viewport-height': `${net.viewport.height}px`,

@@ -44,7 +44,7 @@ import '../ui/host-layout.css';
 import '../ui/harbor-layout.css';
 import '../ui/stage.css';
 import { useBoardAnchor } from '../ui/useBoardAnchor';
-import { tableFrame } from '../ui/harbor-space';
+import { sceneFrame as tableFrame } from '@tablemax/web-host';
 import { useActionGuidance } from '../ui/useActionGuidance';
 import { VoyageResultCard } from '../ui/VoyageResult';
 import '../ui/voyage-layout.css';

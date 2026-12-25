@@ -1,5 +1,6 @@
 /* eslint-disable react-refresh/only-export-components -- Lazy adapters expose one platform client object. */
-import { useId, useState, type CSSProperties } from 'react';
+import { useId, useState, useRef, type CSSProperties } from 'react';
+import { useCollectionFlight } from '../ui/useCollectionFlight';
 import type { JsonValue } from '@tablemax/game-sdk';
 import type { Action, ModernArtView } from '../ui/view';
 import {
@@ -20,6 +21,7 @@ import '../ui/management.css';
 import '../ui/bidding.css';
 import '../ui/gallery.css';
 import '../ui/records.css';
+import '../ui/salon.css';
 import { MenuIcon, RulebookIcon } from '@tablemax/web-host';
 import type { GameClient, GameHost as RoomSession } from '@tablemax/web-host';
 import { ScreenLink } from '@tablemax/web-host';
@@ -39,7 +41,7 @@ import { useAudioOutput } from '@tablemax/web-host';
 import { modernArtRulebook } from '../ui/RulesGuide';
 import { RulesGuide } from '@tablemax/web-host';
 import { AuctionEntrance } from '../ui/AuctionEntrance';
-import { useViewportSnapshot } from '@tablemax/web-host';
+import { sceneFrame, useViewportSnapshot } from '@tablemax/web-host';
 
 function ModernArtScreen({ session }: { session: RoomSession }) {
   const viewportId = useId();
@@ -50,6 +52,19 @@ function ModernArtScreen({ session }: { session: RoomSession }) {
   const { role, view, connected, command, locked, canControl, motion } =
     session;
   const game = view?.gameView as ModernArtView | null;
+  const scene = import.meta.env?.MODE === 'scene-trial';
+  const stage = useRef<HTMLElement>(null);
+  useCollectionFlight(stage, session, game, scene);
+  const frame =
+    scene && role !== 'player'
+      ? sceneFrame(
+          viewport.available.width,
+          viewport.available.height,
+          1920,
+          1080,
+          1.8,
+        )
+      : null;
   const clock =
     connected && game?.phase === 'auction'
       ? (view?.decisionClock ?? null)
@@ -197,10 +212,16 @@ function ModernArtScreen({ session }: { session: RoomSession }) {
     <main
       className={`ma-screen ${role} ${saved ? 'ma-saved' : ''}`}
       data-ma-viewport={viewportId}
+      ref={stage}
+      data-ma-world={scene || undefined}
       style={
         {
           '--ma-viewport-height': `${viewport.viewport.height}px`,
           '--ma-net-width': `${viewport.available.width}px`,
+          ...(frame && {
+            '--ma-management-width': frame.width + 'px',
+            '--ma-gallery-unit': frame.scale + 'px',
+          }),
           '--ma-safe-top': 'env(safe-area-inset-top, 0px)',
           '--ma-safe-right': 'env(safe-area-inset-right, 0px)',
           '--ma-safe-bottom': 'env(safe-area-inset-bottom, 0px)',

@@ -1,0 +1,369 @@
+/* A skylit gallery. Warm stucco frames public prices, navy velvet carries
+   the current works. The original artist colours and artwork stay untouched. */
+.ma-screen[data-ma-world][data-ma-viewport] {
+  --gallery-green: #143e47;
+  --gallery-edge: #79532e7a;
+  --ma-price-accent: #ffda80;
+  --ma-light-offset: 0px;
+  --ma-pool-y: 0px;
+  --ma-arch-size: 1;
+  --ma-lamp-height: 0px;
+  --ma-ease: cubic-bezier(0.2, 0.65, 0.22, 1);
+  --ma-wall-brightness: 1;
+  --ma-rim: inset 0 1px 0 #fff9, 0 2px 0 #a57b47, 0 6px 10px #50260626;
+  background:
+    radial-gradient(ellipse 70% 68% at 46% -9%, #fffff7, transparent 76%),
+    repeating-linear-gradient(
+      118deg,
+      transparent 0 76px,
+      #85571c09 77px 78px,
+      transparent 79px 132px
+    ),
+    linear-gradient(155deg, #f3e8ce, #f5eee0 44%, #e4c9a4);
+  color: #232e38;
+}
+.ma-screen[data-ma-world] .ma-toolbar {
+  border-bottom: 1px solid #8d5f362b;
+}
+.ma-screen[data-ma-world] .ma-brand strong {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 700;
+  letter-spacing: 0.045em;
+  color: #162f3c;
+}
+.ma-screen[data-ma-world] .ma-toolbar :is(button, .button) {
+  border-radius: 24px;
+  color: #193c45;
+  background: linear-gradient(132deg, #fffcf2, #f6e8cd);
+  box-shadow:
+    0 2px 0 #a17c55,
+    inset 0 0 0 3px #fffef385;
+}
+.ma-screen[data-ma-world] .ma-round {
+  border-radius: 30px;
+  font-variant-numeric: tabular-nums;
+}
+.ma-screen[data-ma-world]
+  .ma-table
+  :is(
+    .ma-market,
+    .ma-results,
+    .ma-player__cards,
+    .ma-player__operations,
+    .ma-latest
+  ) {
+  border-radius: 18px 18px 14px 14px;
+  border-color: #af8d62;
+  box-shadow: var(--ma-rim);
+  background: linear-gradient(155deg, #fffefa, #fff9eb 73%, #fff4d4);
+}
+.ma-screen[data-ma-world] .ma-market--exhibit .ma-section-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ma-screen[data-ma-world] .ma-market--exhibit .ma-section-heading h2::before {
+  content: '';
+  display: block;
+  width: 8px;
+  height: 1em;
+  border-radius: 50px;
+  background: #d69d46;
+  box-shadow: inset -2px -1px #a57634;
+}
+.ma-screen[data-ma-world] .ma-exhibit-prices thead th {
+  border-radius: 18px 18px 0 0;
+  box-shadow: inset 0 1px 0 #ffffff66;
+}
+.ma-screen[data-ma-world] .ma-exhibit-prices tbody td {
+  background: linear-gradient(100deg, #f3e7d3, #faf2e1);
+}
+.ma-screen[data-ma-world] .ma-exhibit-prices tbody tr:last-child td {
+  border-radius: 0 0 10px 10px;
+}
+.ma-screen[data-ma-world] .ma-exhibit-prices tbody td[data-featured] {
+  background: #d1e5db;
+  color: #0d4143;
+}
+.ma-screen[data-ma-world] .ma-table .ma-center .ma-auction {
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse 65% 86% at 25% 18%, #3e7581aa, transparent 84%),
+    repeating-linear-gradient(90deg, #fff1bf07 0 1px, transparent 1px 6px),
+    linear-gradient(123deg, #183245, #112c42 50%, #12334a);
+  border: 1px solid #2c2630;
+  border-radius: 24px 24px 14px 14px;
+  box-shadow:
+    inset 0 0 0 3px #ddb773,
+    inset 0 0 0 5px #715e42,
+    inset 0 -17px 34px #08131bb3,
+    0 3px #4f3723,
+    0 8px 15px #44261133;
+}
+.ma-screen[data-ma-world] .ma-wall {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: -1;
+  border-radius: inherit;
+  overflow: hidden;
+}
+.ma-screen[data-ma-world] .ma-wall-light {
+  translate: calc(var(--ma-light-offset) * var(--ma-pixel))
+    calc(var(--ma-lamp-height) * var(--ma-pixel));
+  opacity: var(--ma-wall-brightness);
+}
+.ma-screen[data-ma-world] .ma-wall .ma-wall-arch {
+  translate: 0 var(--ma-pool-y);
+  scale: var(--ma-arch-size);
+}
+.ma-screen[data-ma-world]
+  .ma-table
+  .ma-center
+  .ma-auction:has(.ma-theme--sealed) {
+  background:
+    radial-gradient(ellipse at 24% 34%, #714466, transparent 61%),
+    linear-gradient(140deg, #452840, #261f38);
+}
+.ma-screen[data-ma-world]
+  .ma-table
+  .ma-center
+  .ma-auction:has(.ma-theme--double) {
+  background:
+    radial-gradient(ellipse at 32% 25%, #447b6b, transparent 67%),
+    linear-gradient(150deg, #165b53, #0b3336);
+}
+.ma-screen[data-ma-world]
+  .ma-table
+  .ma-center
+  .ma-auction:has(.ma-theme--fixed) {
+  background:
+    radial-gradient(ellipse at 24% 22%, #935442, transparent 63%),
+    linear-gradient(150deg, #6d3b34, #41232b);
+}
+.ma-screen[data-ma-world]
+  .ma-table
+  .ma-center
+  .ma-auction:has(.ma-theme--once) {
+  background:
+    radial-gradient(ellipse at 26% 33%, #536e91, transparent 64%),
+    linear-gradient(140deg, #354974, #1c2d4b);
+}
+.ma-screen[data-ma-world] .ma-table .ma-auction__label :is(p, h2) {
+  text-shadow:
+    0 1px 2px #071724,
+    0 0 4px #071724;
+}
+.ma-screen[data-ma-world].player .ma-wall-light {
+  opacity: calc(0.43 * var(--ma-wall-brightness));
+}
+.ma-screen[data-ma-world] .ma-wall .ma-wall-rim {
+  opacity: 0.15;
+}
+.ma-screen[data-ma-world] .ma-auction__paintings {
+  isolation: isolate;
+  background: transparent;
+}
+.ma-screen[data-ma-world] .ma-auction__paintings > .ma-card,
+.ma-screen[data-ma-world] .ma-sold-preview .ma-card {
+  box-shadow:
+    inset 0 0 0 1px #fff7e1,
+    0 0 0 1px #68471d,
+    0 0 0 3px #c59243,
+    0 0 0 4px #f8d999,
+    0 0 0 5px #785637,
+    3px 6px 0 3px #684429,
+    7px 12px 16px #0e1329ba;
+  border-radius: 4px;
+}
+.ma-screen[data-ma-world] .ma-table .ma-auction__price {
+  position: relative;
+  text-align: center;
+  text-shadow: 0 1px #0a1721;
+}
+.ma-screen[data-ma-world] .ma-table .ma-theme__price-tag {
+  text-shadow: 0 1px #fff3;
+}
+.ma-screen[data-ma-world]
+  .ma-auction__price.ma-theme
+  > strong:not(.ma-theme__price-tag) {
+  color: var(--ma-price-accent);
+}
+.ma-screen[data-ma-world] .ma-auction__participants > span {
+  border-radius: 20px;
+  box-shadow: 0 2px 1px #0004;
+}
+.ma-screen[data-ma-world] .ma-table .ma-auction .ma-auction__mark {
+  box-shadow:
+    0 2px 0 #78502c,
+    0 5px 8px #04172ba6,
+    inset 0 0 0 2px #fdeac8,
+    inset 0 0 0 4px #aa743d;
+}
+.ma-screen[data-ma-world] .ma-auction .ma-theme__stairs i {
+  border-radius: 5px 5px 0 0;
+  box-shadow:
+    0 3px #997445,
+    1px 6px 7px #092537;
+}
+.ma-screen[data-ma-world] .ma-table .ma-museum {
+  border-radius: 15px 15px 9px 9px;
+  border-color: #a27c4e;
+  box-shadow:
+    inset 0 2px #fff5cc,
+    0 2px #906340,
+    0 6px 12px #2a141323;
+}
+.ma-screen[data-ma-world] .ma-table .ma-museum--active {
+  border-color: #136658;
+  box-shadow:
+    inset 0 0 0 2px #278774,
+    0 2px #174942,
+    0 5px 10px #1f2a2c36;
+}
+.ma-screen[data-ma-world] .ma-table .ma-museum__screen {
+  border-radius: 13px 13px 0 0;
+}
+.ma-screen[data-ma-world] .ma-table .ma-museum__name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  text-wrap: balance;
+  word-break: break-all;
+}
+.ma-screen[data-ma-world] .ma-museum__portrait {
+  border-radius: 50%;
+  background: linear-gradient(120deg, #fffdf6, #e3cfab);
+  box-shadow:
+    0 0 0 1px #ad8754,
+    0 1px 4px #70430d38;
+}
+.ma-screen[data-ma-world].player .ma-table .ma-hand {
+  background: linear-gradient(120deg, #d9c7a2, #f7eacb);
+  border-radius: 14px;
+  box-shadow: inset 0 4px 9px #53371a33;
+}
+.ma-screen[data-ma-world].player .ma-table .ma-hand__card > .ma-card {
+  border-radius: 8px;
+}
+.ma-screen[data-ma-world].player .ma-table .ma-player__operations {
+  border-left: 4px solid #b5833e;
+}
+.ma-screen[data-ma-world].player .ma-table :is(.ma-bid__floor, .ma-bid__step) {
+  border-radius: 50%;
+}
+.ma-screen[data-ma-world].player
+  .ma-table
+  :is(.ma-bid__submit, .ma-controls__simple)
+  button {
+  border-radius: 28px;
+}
+.ma-screen[data-ma-world] .ma-market--summary .ma-artist {
+  border-radius: 14px 14px 7px 7px;
+}
+.ma-screen[data-ma-world] .ma-table--management .ma-museum__screen h3 {
+  min-height: 44px;
+  height: auto;
+}
+.ma-screen[data-ma-world] .ma-table--management .ma-museum__name {
+  max-height: none;
+  white-space: normal;
+}
+@media (min-width: 1140px) and (min-height: 680px) {
+  .ma-screen[data-ma-world] .ma-table--management:has(.ma-auction) {
+    --ma-exhibit-height: clamp(342px, min(calc(100dvh - 334px), 62dvh), 1296px);
+    grid-template-rows: var(--ma-exhibit-height) minmax(0, 1fr) auto;
+  }
+  .ma-screen[data-ma-world]
+    .ma-table--management
+    .ma-auction:not(.ma-auction--waiting) {
+    grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
+    gap: 8px 12px;
+  }
+  .ma-screen[data-ma-world]
+    .ma-table--management
+    .ma-auction__paintings
+    > .ma-card {
+    width: clamp(
+      74px,
+      min(calc((100cqw - 20px) / var(--ma-lot-count, 1)), calc(100cqh - 84px)),
+      calc(440 * var(--ma-gallery-unit, 1px))
+    );
+  }
+  .ma-screen[data-ma-world]
+    .ma-table--management
+    .ma-auction__paintings:has(> :nth-child(2)) {
+    --ma-lot-count: 2;
+    gap: 16px;
+  }
+  .ma-screen[data-ma-world] .ma-table--management .ma-theme {
+    background: radial-gradient(ellipse, #02192d45, transparent 69%);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ma-screen.ma-saved[data-ma-world] .ma-wall-light {
+    animation: ma-salon-lamp 1.05s var(--ma-ease);
+  }
+  @keyframes ma-salon-lamp {
+    0% {
+      opacity: 0.42;
+    }
+    40% {
+      opacity: 1;
+    }
+    75% {
+      opacity: 0.84;
+    }
+  }
+}
+
+.ma-screen[data-ma-world] {
+  position: relative;
+}
+.ma-salon-seal {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 8;
+  pointer-events: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    #ffedbc 12%,
+    #c28228 14% 16%,
+    #ffe3a1 18% 51%,
+    #9a5621 53% 56%,
+    #f6c366 58%
+  );
+  box-shadow:
+    inset 0 1px #ffefba,
+    0 3px #91511b,
+    1px 6px 5px #38210855;
+}
+.ma-salon-seal::after {
+  content: '';
+  position: absolute;
+  inset: 10px;
+  background: #94552e;
+  transform: rotate(45deg);
+  border: 2px solid #ffeab4;
+}
+.ma-screen[data-ma-world]
+  .ma-table--management
+  .ma-museums:not(:has(.ma-museum__collection .ma-card)) {
+  align-content: center;
+}
+@media (min-width: 1180px) and (min-height: 690px) {
+  .ma-screen[data-ma-world]
+    .ma-table--management
+    .ma-museums:not(:has(.ma-museum__collection .ma-card))
+    .ma-museum__portrait {
+    width: clamp(46px, 4.5vw, 82px);
+    height: auto;
+  }
+}

@@ -53,6 +53,9 @@ async function inventory(game) {
       'tools/test/support/scene-probe.mjs',
       'tools/test/support/scene-bundle.mjs',
       'tools/test/support/scene-sweep.mjs',
+      'tools/dev/scene-studio.mjs',
+      'tools/dev/scene-editor.mjs',
+      'tools/dev/scene-editor.css',
       'tools/test/support/scene-preview.mjs',
       'tools/test/support/scene-preview.html',
       'tools/test/support/frame-sample.mjs',
@@ -157,8 +160,17 @@ async function runMenus(env, menus, run) {
   }
 }
 
-export async function verifyTable(game, run, menus) {
+export async function verifyTable(
+  game,
+  run,
+  menus,
+  { interactiveStudio = false, studio = false } = {},
+) {
   assertWorkspaceRoot();
+  assert(
+    !interactiveStudio || !process.env.TABLEMAX_TEST_HISTORY_RUN_ID,
+    'Registered checks stay headless',
+  );
   const [task, id, ...extra] = process.argv.slice(2);
   assert.ok(
     (menus || !extra.length) &&
@@ -207,7 +219,19 @@ export async function verifyTable(game, run, menus) {
         publicDir: false,
         root: resolve('apps/web'),
         cacheDir: join(work, 'vite'),
-        plugins: [react()],
+        plugins: [
+          react(),
+          studio && {
+            name: 'isolated-scene-editor',
+            async generateBundle() {
+              this.emitFile({
+                type: 'asset',
+                fileName: 'assets/scene-editor.css',
+                source: await readFile('tools/dev/scene-editor.css'),
+              });
+            },
+          },
+        ],
         resolve: { dedupe: ['react', 'react-dom'] },
         define: { 'import.meta.env.PROD': 'false' },
         build: {
@@ -224,7 +248,10 @@ export async function verifyTable(game, run, menus) {
     );
     const { webDir } = bundle;
     report.web = { ...bundle.binding, candidate };
-    browser = await launchTestBrowser({ channel: 'msedge', headless: true });
+    browser = await launchTestBrowser({
+      channel: 'msedge',
+      headless: !interactiveStudio,
+    });
     report.browser = browser.version();
     const env = { work, webDir, browser, report, output };
     if (menus) await runMenus(env, menus, run);

@@ -6,7 +6,7 @@
 
 ## 桌游场景架构革新
 
-[架构与逐款迁移](tabletop-scene-architecture.md) · [验证方案与首轮目标](tabletop-scene-validation.md)。[进度与证据](../reports/tabletop-scene-implementation.md)。已锁定改前基线并验证马尼拉候选。接续现代艺术和电力公司，盒子、房间及全部正式玩法完成后统一切换。
+[架构与逐款迁移](tabletop-scene-architecture.md) · [验证方案与首轮目标](tabletop-scene-validation.md)。[进度与证据](../reports/tabletop-scene-implementation.md)。三款试点与场景编辑器已完成源码验证。接续盒子和中段玩法，全部完成后统一切换。
 
 ## 真人与实机体验
 

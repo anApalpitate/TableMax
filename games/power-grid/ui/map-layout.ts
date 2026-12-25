@@ -4,7 +4,7 @@ import {
   GERMANY_EDGES,
   GERMANY_REGIONS,
 } from '../data/germany';
-import { MAP_FRAME } from './map-camera';
+import { MAP_FRAME, mapProjection } from './map-camera';
 
 export const MAP_CITIES = GERMANY_CITIES.map((city) => ({
   ...city,
@@ -299,26 +299,16 @@ export function visibleRect(
   scale: number,
   safe: { top: number; left: number; bottom: number; right: number },
 ) {
-  const x = Math.max(
-    MAP_FRAME.x,
-    center.x + (safe.left - surface.width / 2) / scale,
-  );
-  const y = Math.max(
-    MAP_FRAME.y,
-    center.y + (safe.top - surface.height / 2) / scale,
-  );
+  const camera = mapProjection(surface, center, scale);
+  if (!camera) return { x: center.x, y: center.y, width: 0, height: 0 };
+  const a = camera.read({ x: safe.left, y: safe.top });
+  const b = camera.read({ x: safe.right, y: safe.bottom });
+  const x = Math.max(MAP_FRAME.x, a.x);
+  const y = Math.max(MAP_FRAME.y, a.y);
   return {
     x,
     y,
-    width:
-      Math.min(
-        MAP_FRAME.x + MAP_FRAME.width,
-        center.x + (safe.right - surface.width / 2) / scale,
-      ) - x,
-    height:
-      Math.min(
-        MAP_FRAME.y + MAP_FRAME.height,
-        center.y + (safe.bottom - surface.height / 2) / scale,
-      ) - y,
+    width: Math.max(0, Math.min(MAP_FRAME.x + MAP_FRAME.width, b.x) - x),
+    height: Math.max(0, Math.min(MAP_FRAME.y + MAP_FRAME.height, b.y) - y),
   };
 }

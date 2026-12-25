@@ -1,0 +1,128 @@
+:host {
+  position: fixed;
+  z-index: 2147483500;
+  inset: 0;
+  pointer-events: none;
+  font:
+    16px/1.35 'Microsoft YaHei',
+    sans-serif;
+  color: #fff7dd;
+}
+* {
+  box-sizing: border-box;
+}
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+  accent-color: #ffca72;
+}
+button {
+  border: 1px solid #769c94;
+  background: #21534b;
+  border-radius: 14px;
+  min-height: 44px;
+  padding: 4px 12px;
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.55;
+}
+button:focus-visible,
+input:focus-visible {
+  outline: 3px solid #ffd892;
+}
+button:enabled:hover {
+  background: #38675f;
+}
+section,
+summary {
+  pointer-events: auto;
+}
+section {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  width: min(338px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  background: #143c38f7;
+  border: 1px solid #b7a46a;
+  box-shadow: 0 8px 36px #14262050;
+  border-radius: 18px;
+  padding: 14px;
+}
+section.right {
+  left: auto;
+  right: 12px;
+}
+header,
+footer,
+label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+h2 {
+  font-size: 18px;
+  margin: 0;
+  letter-spacing: 0.04em;
+}
+.value {
+  color: #ffda98;
+  font-variant-numeric: tabular-nums;
+}
+label {
+  margin: 10px 0 0;
+  padding: 5px 0;
+  border-bottom: 1px solid #53766a;
+}
+input {
+  width: 100%;
+  height: 29px;
+  margin: 0;
+}
+textarea {
+  width: 100%;
+  height: 124px;
+  border-radius: 8px;
+  background: #102d28;
+  resize: vertical;
+  padding: 8px;
+  margin: 8px 0;
+  font:
+    14px/1.45 Consolas,
+    monospace;
+}
+footer {
+  margin: 12px 0 0;
+}
+footer button {
+  flex: auto;
+}
+button.handle {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  width: 44px;
+  min-height: 44px;
+  color: #352912;
+  background: #ffd885;
+  box-shadow: 0 0 0 5px #fff9;
+  border: 2px solid #49433a;
+  font-size: 26px;
+  cursor: move;
+  pointer-events: auto;
+  touch-action: none;
+}
+.note {
+  margin: 8px 0 0;
+  font-size: 15px;
+  color: #f2e2bd;
+}
+[hidden] {
+  display: none;
+}

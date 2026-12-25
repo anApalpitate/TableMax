@@ -20,6 +20,7 @@ import {
   NO_INSETS,
   initialCamera,
   cameraScale,
+  mapProjection,
   clampCamera,
   focusCamera,
   constructionCamera,
@@ -494,6 +495,11 @@ export function GermanyMap({
     onFocusOccluded,
   ]);
   const displayScale = Math.max(0.01, cameraScale(surface, scale));
+  const frameBounds = mapProjection(
+    surface,
+    camera.center,
+    displayScale,
+  )?.bounds;
   const pickCity = (id: string, toggle = false) => {
     if (frozen) return;
     setMoving(false);
@@ -876,7 +882,7 @@ export function GermanyMap({
             width: MAP_FRAME.width * displayScale,
             height: MAP_FRAME.height * displayScale,
             transformOrigin: '0 0',
-            transform: `translate(${surface.width / 2 - (camera.center.x - MAP_FRAME.x) * displayScale}px,${surface.height / 2 - (camera.center.y - MAP_FRAME.y) * displayScale}px)`,
+            transform: `translate(${frameBounds?.x ?? 0}px,${frameBounds?.y ?? 0}px)`,
             transition:
               moving && animateFocus ? 'transform 320ms ease-out' : 'none',
           }}

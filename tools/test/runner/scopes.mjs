@@ -55,6 +55,7 @@ const unitScopes = {
   'packages/platform-core/src/release-pinning.test.ts': ['shared'],
   'packages/web-host/src/resource-url.test.ts': ['shared', 'tooling'],
   'packages/web-host/src/viewport/viewport.test.ts': ['shared'],
+  'packages/web-host/src/viewport/scene.test.ts': ['shared'],
   'apps/web/src/components/game-library/filter.test.ts': ['box'],
   'apps/web/src/content/feedback.test.ts': ['box', 'shared'],
   'apps/web/src/components/notifications/notification-center.test.ts': ['box'],
@@ -458,6 +459,7 @@ const verificationScopes = {
   'tools/test/support/viewport-matrix.test.mjs': ['tooling'],
   'tools/test/support/scene-probe.test.mjs': ['tooling'],
   'tools/test/support/scene-gallery.mjs': ['tooling'],
+  'tools/dev/scene-studio.mjs': ['tooling', 'shared', 'game:modern-art'],
   'tools/test/games/power-grid/verify-power-grid-ui.mjs': ['game:power-grid'],
   'tools/test/games/power-grid/verify-construction.mjs': [
     'game:power-grid',

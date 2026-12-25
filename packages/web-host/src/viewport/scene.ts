@@ -1,0 +1,94 @@
+// A position belongs to an oriented world interval. Its CSS projection can
+// grow or reverse direction without changing the ordered game objects.
+export function sceneAxis(start: number, end: number, units: number) {
+  const span = end - start;
+  if (
+    !Number.isFinite(span) ||
+    !Number.isFinite(units) ||
+    span === 0 ||
+    units <= 0
+  )
+    return;
+  const project = (value: number) =>
+    value === units ? end : start + (value / units) * span;
+  const read = (pixel: number) =>
+    pixel === start ? 0 : ((pixel - start) / span) * units;
+  return { project, read };
+}
+
+// Larger tables get a bounded amount of extra room. This is measured once in
+// usable CSS pixels, never by device pixel ratio or a second display zoom.
+export function sceneFrame(
+  width: number,
+  height: number,
+  baseWidth: number,
+  baseHeight: number,
+  max: number,
+) {
+  if (
+    ![width, height, baseWidth, baseHeight, max].every(Number.isFinite) ||
+    width < 0 ||
+    height < 0 ||
+    baseWidth <= 0 ||
+    baseHeight <= 0 ||
+    max < 1
+  ) {
+    throw new RangeError('Invalid scene bounds');
+  }
+  const scale = Math.max(
+    1,
+    Math.min(max, width / baseWidth, height / baseHeight),
+  );
+  return {
+    width: Math.round(baseWidth * scale),
+    height: Math.round(baseHeight * scale),
+    scale,
+  };
+}
+
+type Point = { x: number; y: number };
+type Bounds = Point & { width: number; height: number };
+
+/** An orthographic transform in CSS pixels. The caller owns the safe rectangle,
+ * camera policy and clamping. Inverse coordinates deliberately remain unbounded
+ * so a caller can reject a pointer in a letterbox rather than snapping it. */
+export function sceneCamera(
+  world: Bounds,
+  stage: Bounds,
+  options: { center?: Point; scale?: number } = {},
+) {
+  const center = options.center ?? {
+    x: world.x + world.width / 2,
+    y: world.y + world.height / 2,
+  };
+  const scale =
+    options.scale ??
+    Math.min(stage.width / world.width, stage.height / world.height);
+  if (
+    ![
+      world.x,
+      world.y,
+      stage.x,
+      stage.y,
+      center.x,
+      center.y,
+      scale,
+      world.width,
+      world.height,
+      stage.width,
+      stage.height,
+    ].every(Number.isFinite) ||
+    Math.min(scale, world.width, world.height, stage.width, stage.height) <= 0
+  )
+    return;
+  const x = stage.x + stage.width / 2 - center.x * scale;
+  const y = stage.y + stage.height / 2 - center.y * scale;
+  const project = (p: Point) => ({ x: x + p.x * scale, y: y + p.y * scale });
+  const read = (p: Point) => ({ x: (p.x - x) / scale, y: (p.y - y) / scale });
+  const bounds = {
+    ...project(world),
+    width: world.width * scale,
+    height: world.height * scale,
+  };
+  return { x, y, scale, project, read, bounds };
+}
