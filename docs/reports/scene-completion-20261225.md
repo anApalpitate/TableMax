@@ -1,8 +1,37 @@
 # 场景架构落地复核 · 2026-12-25
 
-[原方案](../archive/visual/tabletop-scene-architecture.md) · [验证判据](../archive/visual/tabletop-scene-validation.md) · [上次切换记录](tabletop-scene-implementation.md)
+[原方案](../archive/visual/tabletop-scene-architecture.md) · [验证判据](../archive/visual/tabletop-scene-validation.md) · [上次切换记录](tabletop-scene-implementation.md) · [签名装配与恢复](#签名装配与恢复)
 
 本轮从 `ab93dbed` 复核。上一轮已经统一默认入口，仍存在宽屏只有外框变大、稀疏桌面偏角、预览和编辑器各适用于一款游戏等缺口。按原访谈先看构图、实体感、直接操作与演出，再用同局三端验证收益。默认延续 2.5D。美术取舍是执行者判断，不能代表真人反馈。
+
+## 最终联合验收
+
+本次补齐的是已经切换默认入口后的界面、调试和验证。以产品源码 `ff337b9a` 对应的 [15 项联合运行](../../artifacts/maintenance/test-history/runs/51f118ed-b839-42a6-ac58-9ee4ada9a623/results.json)为准，后续提交只涉及工具和文档。15 项实际执行，全部通过，未复用旧通过记录。浏览器均使用同一套 314 个网页成员，合计 16,899,022 字节，内容指纹以 `67ba1b5a625b` 开头。开发网页与签名装配分开计算。
+
+**本机审阅**可打开 `tmp/scene-complete-261225/scenes.html`，保留与仓库的相对目录。可按游戏和视角筛选、选择对照起点、并排或滑动、原尺寸放大、查看来源。第 10 组有航行实录，第 11 组对照分层与网格，第 12 组为开发工作台，第 13 组是独立签名装配。[离线核验](../../artifacts/maintenance/scene-complete-261225/review/scenes/report.json)检查了 132 个局面、254 张图与另计的 210 个连续帧。图中 81 个局面有对照，其中 41 个可选革新前画面。实录分别保留管理端 107 帧与手机 103 帧的采集时间。[浏览器操作](../../artifacts/maintenance/test-history/runs/8b9e519a-4530-4c90-b589-1939edc53053/results.json)包括原图、筛选、滑动分界、回放与返回终态。早期图缺少席号与分支，按原记录的镜头和版本展示，没有补认缺失字段。清理本任务的临时目录会删除审阅页和连续帧，正式验收截图及报告保留。
+
+| 范围           | 本轮代表动作及实测出处                                                                                                                                                                                                                                                                                                                                    |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 盒子与房间     | [切换游戏、坐满、撤席、准备、设置、首载中断与重试](../../artifacts/maintenance/scene-complete-261225/ui/united-lobby/report.json)。从封面进入和按键选择共用一个命令。                                                                                                                                                                                     |
+| 马尼拉         | [三端点选及相机](../../artifacts/maintenance/scene-complete-261225/ui/united-projection/report.json)检出旧偏移量、遮挡、错目标和 2.5 格偏差。另验[派遣及航行](../../artifacts/maintenance/scene-complete-261225/ui/united-voyage/report.json)与[未决去向、掠夺及结算](../../artifacts/maintenance/scene-complete-261225/ui/united-accounts/report.json)。 |
+| 现代艺术       | [五种拍卖与四轮收入](../../artifacts/maintenance/scene-complete-261225/ui/united-receipts/report.json)，[45 组视口与局面](../../artifacts/maintenance/scene-complete-261225/matrix/united-auction/report.json)检查长昵称、价格、拒写、暗标、重连和回退。                                                                                                  |
+| 电力公司       | [六人密集建设](../../artifacts/maintenance/scene-complete-261225/ui/united-construction/report.json)逐段核对费用，保留选城和草稿。双指、滚轮、键盘和全图导航不提交建设。                                                                                                                                                                                  |
+| UNO            | [方向、手牌、私有质疑和抓漏](../../artifacts/maintenance/scene-complete-261225/ui/united-circle/report.json)，逆向动画中改宽度，累计补六和回退后重走。                                                                                                                                                                                                    |
+| 拉密           | [首出、拖动、撤销、拒写后重试](../../artifacts/maintenance/scene-complete-261225/ui/united-workshop/report.json)。只在保存后公开 33 点的第一组。                                                                                                                                                                                                          |
+| 阿瓦隆         | [十席宣誓、提名、发言、密投和刺杀](../../artifacts/maintenance/scene-complete-261225/ui/united-council/report.json)。公开端的固定侧区留给讨论进度和记录，避免推移座位。                                                                                                                                                                                   |
+| 宝可梦奇遇原版 | [选位、双目标交换、焦点和私看](../../artifacts/maintenance/scene-complete-261225/ui/united-garden/report.json)。电脑版研究图直接使用相同的牌位与选择动作。                                                                                                                                                                                                |
+| 太阳神         | [三个时代 322 步](../../artifacts/maintenance/scene-complete-261225/ui/united-epochs/report.json)包括 36 次胜拍和 4 次灾害，[17 组竞拍视口与局面](../../artifacts/maintenance/scene-complete-261225/matrix/united-bids/report.json)另验。                                                                                                                 |
+| 共享呈现       | [六款多尺寸巡检](../../artifacts/maintenance/scene-complete-261225/ui/united-frames/report.json)记录 72 张尺寸画面和 3 张滚动后画面。港湾与画廊使用各自的矩阵。                                                                                                                                                                                           |
+
+[独立对账](../../artifacts/maintenance/scene-complete-261225/review/together/comparison.json)逐项核对运行器回执、声明输入、网页成员、截图索引及 PNG 摘要。当前 75 次客户端会话、346 个具名画面，管理 130、电脑 81、手机 135，另有 6 张演出关键帧。原 283 个同名测试镜头全部可配对，新增 63 个。原表没有证据哈希绑定的字段只作为历史观察，不抵扣当前验收。
+
+- **操作与可达性。** 相同手机测试路径中，派遣人参船第 2 位到确认前各 1 次点击和 1 个滚动段，UNO 选色前各 1 次点击，阿瓦隆测试提名前各 6 次点击。计数含脚本准备，重载后重新开始。额外打开全图、点分段或测试无效卡片的脚本不与旧流程比点击总数。没有真人效率结论。
+- **画面复核。** 未出现小控件、字号或文字裁切探针命中。保留 243 次矩形中心未命中的观察，其中 58 次处于滚动边界，95 次在裁切层外，9 次被浮窗覆盖，18 次只露出局部，54 次是矢量物件，9 次尚未分类。单凭矩形不认定可操作。逐场复验见[遮挡复查](#首轮联合结果与遮挡复查)。[剩余提示](../../artifacts/maintenance/test-history/runs/b7444b20-585d-494a-8800-776cefc47213/results.json)在马尼拉两处重现。手机原 15 个控件滚动后均能命中，重连页 3 个控件待状态稳定后均能命中，均恢复原位置且无提交。没有将观察量清零。
+- **运行耗时。** 此轮计划准备约 2.29 秒，执行及前后复核 472.70 秒。输入指纹合计 34.40 秒。真实场景脚本计时中截图占 123.74 秒，346 张具名 PNG 合计 376,850,238 字节。相同网页成员沿用本任务已有字节，每项仍重新编译。两轮的场景内容和本机负载有别，准备阶段的专门对照见[验证准备耗时](#验证准备耗时)。
+- **分层与网格。** [同航程试验](../../artifacts/maintenance/scene-complete-261225/ui/united-skiff/report.json)实收隐藏、冻结、恢复、返回可见。停泊静止 1.51 秒新增绘制 0 帧，快速连续 6 个动作可收敛。禁用缓存与预热后导航至船身可点约 292 和 258 毫秒。管理分层与网格的活动帧间隔 P95 约 15.4 和 14.7 毫秒。JS 堆最高抽样 22.30 MB，未计显存及原生内存。辨认优势有限，网格保留在独立工具中。
+- **其他验证。** [64 个文件 378 个实际单测](../../artifacts/maintenance/test-history/runs/dbe9d9e3-bc78-43d6-ab51-e64749cb9c7d/results.json)均通过。账本另记 64 个模块和 43 个套件，不能把 485 个记录都称作用例。[七项专项](../../artifacts/maintenance/test-history/runs/6830ffce-f865-4257-b840-4330caab33d9/results.json)覆盖 UNO、拉密、阿瓦隆、马尼拉和开发工具。[工作台复验](../../artifacts/maintenance/test-history/runs/8e6e1aac-ead0-4584-ba6b-62595ea5f80f/results.json)使用与联合运行相同的网页构建。另做类型、ESLint、项目格式和差异检查。
+
+本次只改变源码和开发验证。使用已有视觉和声音资源。未修改公开版、生成新安装器、发布或部署。物理手机、4K 电视、真实局域网、Windows 系统 DPI、听感、发热和 v1.1.0 起的真实跨版样本未验证。
 
 ## 实测基线与选测
 

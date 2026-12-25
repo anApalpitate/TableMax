@@ -6,7 +6,7 @@
 
 [联合专项阶段报告](reports/product-upgrade-2026-12-16.md)逐轮核对三条线的输入、实测、失败、未验证项和下一步。
 
-[桌游场景实施记录](reports/tabletop-scene-implementation.md)收录盒子和八款的实测。新接入先看[场景几何与局部画面](reference/architecture.md#场景几何与局部画面)。
+[场景架构落地复核](reports/scene-completion-20261225.md#最终联合验收)收录盒子、八款游戏、满员三端与工作台实测。[分批实施记录](reports/tabletop-scene-implementation.md)保留首次切换与撤回依据。新接入先看[场景几何与局部画面](reference/architecture.md#场景几何与局部画面)。
 
 ## 开始开发
 
