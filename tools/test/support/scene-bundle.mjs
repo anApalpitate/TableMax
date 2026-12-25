@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  rename,
+  stat,
+  readFile,
+  readdir,
+  writeFile,
+} from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { localFile } from '../runner/evidence.mjs';
 
@@ -36,18 +44,34 @@ export async function materializeScene(taskRoot, build) {
     (sum, name) => sum + output.get(name).bytes.length,
     0,
   );
-  let created = false;
-  try {
-    await mkdir(base);
-    created = true;
-  } catch (error) {
-    if (error.code !== 'EEXIST') throw error;
-  }
-  if (created) {
+  // Multiple local callers can finish a build at once. Make the complete
+  // directory visible in one step. A competing output must still pass the
+  // full inventory below. Temporary siblings remain under the same task.
+  let written = 0;
+  const present = async () => {
+    try {
+      return (await stat(base)).isDirectory();
+    } catch (error) {
+      if (error.code === 'ENOENT') return false;
+      throw error;
+    }
+  };
+  if (!(await present())) {
+    const staging = await mkdtemp(join(taskRoot, 'pending-web-'));
     for (const name of entries) {
-      const file = localFile(base, name);
+      const file = localFile(staging, name);
       await mkdir(dirname(file), { recursive: true });
       await writeFile(file, output.get(name).bytes, { flag: 'wx' });
+    }
+    written = size;
+    try {
+      await rename(staging, base);
+    } catch (error) {
+      if (
+        !['EEXIST', 'ENOTEMPTY', 'EPERM', 'EACCES'].includes(error.code) ||
+        !(await present())
+      )
+        throw error;
     }
   }
   const verify = async () => {
@@ -89,7 +113,7 @@ export async function materializeScene(taskRoot, build) {
       signature,
       members: entries.length,
       bytes: size,
-      written: created ? size : 0,
+      written,
     },
   };
 }

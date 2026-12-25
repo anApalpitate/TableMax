@@ -14,6 +14,12 @@ test('only identical fresh web builds share their output, mutations invalidate i
       { type: 'chunk', fileName: 'assets/application.js', code },
     ],
   });
+  const competing = await Promise.all([
+    materializeScene(root, build('concurrent')),
+    materializeScene(root, build('concurrent')),
+  ]);
+  assert.equal(competing[0].webDir, competing[1].webDir);
+  for (const run of competing) await run.verify();
   const first = await materializeScene(root, build('first'));
   assert.equal(first.binding.written, 9);
   const same = await materializeScene(root, build('first'));

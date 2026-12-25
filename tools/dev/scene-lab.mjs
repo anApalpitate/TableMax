@@ -6,7 +6,7 @@ import { assertWorkspaceRoot } from '../shared/workspace-root.mjs';
 import { sceneArc } from '../../packages/web-host/src/viewport/scene.ts';
 import { reviewOpening } from './scene-opening.mjs';
 import { gameIds, registeredScenes } from '../test/runner/scopes.mjs';
-import { localFile } from '../test/runner/evidence.mjs';
+import { digest, localFile } from '../test/runner/evidence.mjs';
 import { attachSceneReview } from '../test/support/source-table.mjs';
 import { probeScene } from '../test/support/scene-probe.mjs';
 import { launchTestBrowser } from '../test/support/browser-test.mjs';
@@ -24,9 +24,10 @@ assertWorkspaceRoot();
 const args = process.argv.splice(4);
 const options = new Map();
 for (const arg of args) {
-  const row = /^--(case|at|view|revision|seats|input|seed|game)=(.+)$/.exec(
-    arg,
-  );
+  const row =
+    /^--(case|at|view|revision|seats|input|seed|game|desktop-seat|phone-seat)=(.+)$/.exec(
+      arg,
+    );
   const key = row?.[1] ?? arg;
   assert(
     (row || arg === '--interactive') && !options.has(key),
@@ -60,6 +61,14 @@ assert(
 );
 const view = options.get('view') ?? 'host';
 assert(view === 'all' || devices.includes(view), 'Invalid view');
+for (const name of ['desktop', 'phone']) {
+  const seat = options.get(name + '-seat');
+  if (seat !== undefined)
+    assert(
+      (view === 'all' || view === name) && /^(?:[1-9]|1[0-2])$/.test(seat),
+      'Select an existing player seat for this view',
+    );
+}
 const interactive = options.has('--interactive');
 assert(
   !interactive || !process.env.TABLEMAX_TEST_HISTORY_RUN_ID,
@@ -135,7 +144,21 @@ const detach = attachSceneReview({
     const requested = view === 'all' ? devices : [view];
     const actors = new Map();
     for (const device of requested) {
-      const client = context.clients.find((c) => c.device === device);
+      const requestedSeat = options.get(device + '-seat');
+      const choices = context.clients.filter(
+        (c) => c.device === device && c.authorized(),
+      );
+      const client =
+        requestedSeat !== undefined
+          ? choices.find((c) => c.seat === Number(requestedSeat))
+          : (choices.find((c) => c.page === context.observedPage) ??
+            choices[0]);
+      if (device === context.device)
+        assert.equal(
+          client?.page,
+          context.observedPage,
+          'A different test seat owns the requested capture',
+        );
       assert(
         client?.authorized(),
         'No authorized live ' + device + ' at this checkpoint',
@@ -197,6 +220,7 @@ const detach = attachSceneReview({
       revision: context.revision,
       input: context.input,
       counts: {},
+      viewers: meta.layout.map(({ device, seat }) => ({ device, seat })),
       observations: [],
       verified: false,
     };
@@ -557,8 +581,17 @@ async function verifyControl(page, meta, stats, output) {
     ),
   );
   await page.setViewportSize({ width: 1550, height: 980 });
-  if (stats.view === 'host')
-    await captureBrowserScreenshot(page, { path: join(output, 'studio.png') });
+  if (stats.view === 'host') {
+    const screenshot = await captureBrowserScreenshot(page, {
+      path: join(output, 'studio.png'),
+    });
+    stats.screenshot = {
+      name: 'studio.png',
+      sha256: digest(screenshot),
+      viewport: page.viewportSize(),
+      device: 'host',
+    };
+  }
   stats.exercises = [
     'input binding',
     'role guard',

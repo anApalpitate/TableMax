@@ -402,6 +402,11 @@ const verificationScopes = {
   'tools/test/games/modern-art/verify-bidding.mjs': {
     scopes: ['game:modern-art', 'shared'],
     scene: 'auction price lot collection',
+    jointArgs: [
+      '--matrix=risk',
+      '--risk=all',
+      '--boundary=desktop:959x650,desktop:960x650,host:1219x720,host:1220x720',
+    ],
   },
   'tools/test/games/modern-art/verify-auction-sequence.mjs': [
     'game:modern-art',
@@ -410,6 +415,11 @@ const verificationScopes = {
   'tools/test/games/ra/verify-bidding.mjs': {
     scopes: ['game:ra', 'shared'],
     scene: 'bids disk tiles price',
+    jointArgs: [
+      '--matrix=risk',
+      '--risk=390x660,2560x1440,2560x1600,3440x1440,3840x2160',
+      '--boundary=desktop:1071x740,desktop:1072x740,desktop:1073x740',
+    ],
   },
   'tools/test/games/modern-art/verify-modern-art-workspace.mjs': [
     'game:modern-art',
@@ -476,6 +486,8 @@ const verificationScopes = {
   'tools/test/support/viewport-matrix.test.mjs': ['tooling'],
   'tools/test/support/scene-probe.test.mjs': ['tooling'],
   'tools/test/support/scene-gallery.mjs': ['tooling'],
+  'tools/test/support/scene-comparison.mjs': ['tooling'],
+  'tools/test/support/scene-comparison.test.mjs': ['tooling'],
   'tools/test/box/verify-living-room.mjs': {
     scopes: ['box', 'shared', ...gameScopes],
     scene: 'lobby cover seats',
@@ -934,7 +946,15 @@ export function registeredScenes() {
   return Object.entries(verificationScopes).flatMap(([script, entry]) => {
     if (!entry.scene) return [];
     const [id, ...anchors] = entry.scene.split(' ');
-    return [{ id, script, anchors, scopes: [...entry.scopes] }];
+    return [
+      {
+        id,
+        script,
+        anchors,
+        scopes: [...entry.scopes],
+        jointArgs: [...(entry.jointArgs ?? [])],
+      },
+    ];
   });
 }
 

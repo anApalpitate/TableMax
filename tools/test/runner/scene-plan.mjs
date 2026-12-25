@@ -55,32 +55,51 @@ function replayCase(root, replay, entries) {
     slug(task) && /^[a-z][a-z0-9-]{0,69}$/.test(round),
     'Invalid prior task or run',
   );
-  if (args.length) {
+  const sampling = args[0] === '--joint' ? args.slice(1) : args;
+  if (args[0] === '--joint')
+    assert.deepEqual(
+      sampling,
+      entry.jointArgs,
+      'Joint sample settings changed',
+    );
+  if (sampling.length) {
     assert(
       entry.script.endsWith('/verify-bidding.mjs'),
       'Unsupported scene parameters',
     );
-    parseViewportOptions(owner(entry.script), args);
+    parseViewportOptions(owner(entry.script), sampling);
   }
   return { entry, args, previous: id + '/' + caseId };
 }
 
 export function buildScenePlan(
   root,
-  { task, run, scope, paths = [], anchor, only, replay, changes },
+  {
+    task,
+    run,
+    scope,
+    paths = [],
+    anchor,
+    only,
+    replay,
+    changes,
+    joint = false,
+  },
 ) {
   assert(slug(task) && slug(run), 'Use a short task and unique run name');
   const allowed = parseScope(scope);
   const entries = registeredScenes();
   assert.equal(new Set(entries.map((s) => s.id)).size, entries.length);
   assert(
-    [!!only, !!replay, !!anchor].filter(Boolean).length <= 1,
-    'Choose one of --only, --replay or --anchor',
+    [!!only, !!replay, !!anchor, !!joint].filter(Boolean).length <= 1,
+    'Choose one of --only, --replay, --joint or --anchor',
   );
   assert(
-    only || anchor || replay || paths.length || changes,
+    only || anchor || replay || paths.length || changes || joint,
     'Specify a path, --changes, --anchor, --only or --replay',
   );
+  if (joint)
+    assert(!paths.length && !changes, 'A joint check cannot be narrowed');
   const previous = replay ? replayCase(root, replay, entries) : undefined;
   const list = only?.split(',');
   if (list)
@@ -123,13 +142,15 @@ export function buildScenePlan(
       (owner(script)
         ? products.has('game:' + owner(script))
         : products.has('box') && scopes.includes('box'));
-    const match = list
-      ? list.includes(id)
-      : previous
-        ? previous.entry.id === id
-        : anchor
-          ? anchors.includes(anchor) && (!impact || relevant)
-          : relevant;
+    const match = joint
+      ? true
+      : list
+        ? list.includes(id)
+        : previous
+          ? previous.entry.id === id
+          : anchor
+            ? anchors.includes(anchor) && (!impact || relevant)
+            : relevant;
     if (!match) {
       if (relevant) excluded.push(id);
       continue;
@@ -141,17 +162,40 @@ export function buildScenePlan(
     assert(existsSync(localFile(root, script)), 'Missing verifier ' + script);
     const name = run + '-' + id;
     assert(name.length <= 70, 'Result name too long');
-    const args = [task, name, ...(previous?.args ?? [])];
+    const args = [
+      task,
+      name,
+      ...(joint ? ['--joint', ...entry.jointArgs] : (previous?.args ?? [])),
+    ];
+    const prefix =
+      'artifacts/maintenance/' +
+      task +
+      '/' +
+      sceneArea(args) +
+      '/' +
+      name +
+      '/';
     selected.push({
       id,
       runtime: 'node',
       script,
       nodeArgs: ['--import=tsx'],
       args,
+      envKeys: [
+        'TABLEMAX_SCENE_AUDIT',
+        'TABLEMAX_SCENE_SWEEP',
+        'TABLEMAX_SCENE_SET',
+      ],
+      evidence: [
+        'report.json',
+        'inputs.json',
+        ...(args.includes('--joint') ? ['screenshot-index.json'] : []),
+      ].map((file) => prefix + file),
       inputs: { complete: false },
     });
   }
-  if (list || previous) assert(!outside.length, 'Explicit case outside scope');
+  if (joint || list || previous)
+    assert(!outside.length, 'Explicit case outside scope');
   assert(
     selected.length,
     'No authorized scenes; check paths, anchors and registered scopes',
@@ -175,6 +219,7 @@ export function buildScenePlan(
     sceneInputs: { version: 1, files: [...inputs.values()] },
     selection: {
       scope,
+      joint,
       anchor,
       previous: previous?.previous,
       outside,
@@ -186,6 +231,10 @@ export function buildScenePlan(
     },
   };
 }
+function sceneArea(args) {
+  return args.length > (args[2] === '--joint' ? 3 : 2) ? 'matrix' : 'ui';
+}
+
 if (isDirectExecution(import.meta.url)) {
   assertWorkspaceRoot();
   const root = process.cwd();
@@ -193,6 +242,7 @@ if (isDirectExecution(import.meta.url)) {
   for (const token of process.argv.slice(2)) {
     if (!token.startsWith('-')) parsed.paths.push(token);
     else if (token === '--write' && !parsed.write) parsed.write = true;
+    else if (token === '--joint' && !parsed.joint) parsed.joint = true;
     else {
       const arg = /^--(scope|task|run|anchor|only|replay|changes)=(.+)$/.exec(
         token,
@@ -211,7 +261,7 @@ if (isDirectExecution(import.meta.url)) {
         'artifacts/maintenance/' +
         parsed.task +
         '/' +
-        (test.args.length > 2 ? 'matrix' : 'ui') +
+        sceneArea(test.args) +
         '/' +
         test.args[1];
       assert(!existsSync(localFile(root, result)), 'Use a fresh result name');

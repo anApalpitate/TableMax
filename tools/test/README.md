@@ -99,6 +99,17 @@ node tools/test/runner/test-scoped.mjs --scope=shared,game:modern-art --plan=tmp
 
 [同局三端工作台](../dev/README.md#同局三端工作台)沿用具名检查中的真实截图时刻，或按正式人数选择合法开局。所需范围由登记推导，测试中不可传交互窗口开关。
 
+### 联合检查与同局报告
+
+需要合流时，用 `--joint` 替代筛选条件。按当前[登记](runner/scopes.mjs)纳入全部具名场景和各自的风险参数，必须授权所含的范围。会启用运行观察、港湾尺寸检查及两款竞拍的风险项。不能指定 `TABLEMAX_SCENE_SET`。这种计划将三份产物列为必要证据，运行器检查是否由本轮刷新。新场景默认覆盖普通输入，可在已有登记中用 `jointArgs` 附加该检查支持的参数。
+
+```powershell
+node tools/test/runner/scene-plan.mjs --scope=full --task=table-review --run=candidate --joint --write
+node tools/test/runner/test-scoped.mjs --scope=full --plan=tmp/table-review/candidate.json
+```
+
+联合检查结束后，使用 tooling 范围的版本 2 计划执行 [scene-comparison.mjs](support/scene-comparison.mjs)。按顺序传任务 ID、新报告名、联合轮 UUID、可选的同任务基线轮 UUID。生成 `artifacts/maintenance/<任务>/review/<报告名>/comparison.json`。保留网页目录直到校验结束。检查实际执行、范围、源码、网页目录、首尾输入、角色和每张 PNG。旧基线单列，缺席号、分支或实例顺序时，只能说具名测试画面相符。新增、缺少、尺寸或相机不同的画面单列，不能用来比较操作成本。运行时间包含截图，点击、按键和指针是不同观察量，不能相加作步骤数。合流通过不替代规则、兼容、签名、实机和安装验收。
+
 ### 三端物件定位
 
 通过版本 2 计划运行[马尼拉派遣定位](games/manila/verify-projection.mjs)，范围为 `game:manila,shared,tooling`。测试项用 `runtime: "node"`、`nodeArgs: ["--import=tsx"]`、`args: ["任务ID","新轮名"]` 和动态输入 `inputs: {"complete":false}`，任务与轮名使用小写英文、数字和短横线。沿用下方的回环服务与隔离 SQLite。浏览器按真实印刷位置点击，检查命中对象、派遣草稿、横屏门禁、重复回执和落盘。对照页在 `tmp/<任务ID>/ui/<新轮名>/preview.html`，读取同轮证据中的实际画面。只允许明确列出的公共锚点，逐图验证输入与哈希。角色私有截图限隔离审阅。

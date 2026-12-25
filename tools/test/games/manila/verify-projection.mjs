@@ -398,7 +398,7 @@ await verifyTable('manila', async (env) => {
         await admin.page.keyboard.press('Escape');
         await details.waitFor({ state: 'detached' });
         assert.equal(host().revision, start);
-        if (process.env.TABLEMAX_SCENE_SWEEP === '1') {
+        if (env.report.joint || process.env.TABLEMAX_SCENE_SWEEP === '1') {
           await sweepScene(env, [admin, desk, phone], {
             label: 'extent',
             measure,

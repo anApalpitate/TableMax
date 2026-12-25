@@ -94,12 +94,10 @@ async function inventory(game) {
 
 // Compile the actual application with the development client loader. No changes to
 // the production entry, package registry, installed games or working save directory.
+const joint = process.argv[4] === '--joint';
+const samplingArgs = () => process.argv.slice(joint ? 5 : 4);
 export function verifyBidding(game, run) {
-  return verifyTable(
-    game,
-    run,
-    parseViewportOptions(game, process.argv.slice(4)),
-  );
+  return verifyTable(game, run, parseViewportOptions(game, samplingArgs()));
 }
 
 async function runMenus(env, menus, run) {
@@ -187,7 +185,13 @@ export async function verifyTable(
     !interactiveStudio || !process.env.TABLEMAX_TEST_HISTORY_RUN_ID,
     'Registered checks stay headless',
   );
-  const [task, id, ...extra] = process.argv.slice(2);
+  const [task, id] = process.argv.slice(2);
+  const extra = samplingArgs();
+  if (joint)
+    assert(
+      !process.env.TABLEMAX_SCENE_SET && !review && !studio,
+      'Joint scene must be complete and independent',
+    );
   assert.ok(
     (menus || !extra.length) &&
       [task, id, game].every((s) => s && /^[a-z0-9][a-z0-9-]{0,69}$/.test(s)),
@@ -209,6 +213,7 @@ export async function verifyTable(
     game,
     task,
     id,
+    joint,
     node: process.version,
     head: execFileSync('git', ['rev-parse', 'HEAD'], {
       encoding: 'utf8',
@@ -220,9 +225,9 @@ export async function verifyTable(
     errors: [],
     result: 'running',
   };
-  if (process.env.TABLEMAX_SCENE_AUDIT === '1')
+  if (joint || process.env.TABLEMAX_SCENE_AUDIT === '1')
     report.audit = {
-      version: 1,
+      version: 2,
       fixtures: [],
       clients: [],
       screenshotMs: 0,
@@ -430,6 +435,7 @@ export async function withTable(
       const phone = device === 'phone';
       const admin = device === 'host';
       assert.equal(admin, token === hostToken);
+      const expectedSeat = view(token).self?.seatId;
       const opened = performance.now();
       const page = await browser.newPage({
         viewport: phone
@@ -540,6 +546,10 @@ export async function withTable(
             location,
             'Scene changed while capturing ' + name,
           );
+          assert(
+            admin ? seat === 0 : seat > 0 && seat <= names.length,
+            'Unregistered scene viewer',
+          );
           report.audit.pngBytes += png.length;
         }
         report.captures.push({
@@ -587,6 +597,7 @@ export async function withTable(
             input: report.inputSha256,
             browser,
             output,
+            observedPage: page,
             clients: reviewers.filter((c) => !c.page.isClosed()),
             verify,
           });
@@ -606,7 +617,9 @@ export async function withTable(
             const role = view(token).self;
             return admin
               ? role?.role === 'host'
-              : role?.role === 'player' && !!role.seatId;
+              : role?.role === 'player' &&
+                  !!role.seatId &&
+                  role.seatId === expectedSeat;
           },
         });
       return { page, frame, sync, capture, measureScreen, device };

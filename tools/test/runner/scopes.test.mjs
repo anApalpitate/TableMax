@@ -13,6 +13,7 @@ import {
   allowsScope,
   gameIds,
   parseScope,
+  registeredScenes,
   scopedVitestIncludes,
   selectUnitTests,
   unitTestScopes,
@@ -57,6 +58,41 @@ test('scene anchors reuse registered scopes, without granting another game or dr
   );
 });
 
+test('joint review binds every current registration, viewport risk flags and independent evidence', () => {
+  const opts = { scope: 'full', task: 'gallery', run: 'review', joint: true };
+  const built = buildScenePlan(root, opts);
+  assert.deepEqual(
+    built.tests.map((t) => t.id),
+    registeredScenes().map((e) => e.id),
+  );
+  for (const t of built.tests) {
+    assert.equal(t.args[2], '--joint');
+    assert(!t.inputs.complete);
+    assert(t.envKeys.includes('TABLEMAX_SCENE_SET'));
+    const matrix = t.script.endsWith('/verify-bidding.mjs');
+    const prefix =
+      'artifacts/maintenance/gallery/' +
+      (matrix ? 'matrix' : 'ui') +
+      '/review-' +
+      t.id +
+      '/';
+    assert.deepEqual(
+      t.evidence,
+      ['report.json', 'inputs.json', 'screenshot-index.json'].map(
+        (name) => prefix + name,
+      ),
+    );
+    if (matrix) assert(t.args.includes('--matrix=risk'));
+  }
+  for (const wrong of [
+    { only: 'bids' },
+    { anchor: 'price' },
+    { scope: 'shared,game:ra' },
+    { paths: ['apps/web/src/styles.css'] },
+  ]) {
+    assert.throws(() => buildScenePlan(root, { ...opts, ...wrong }));
+  }
+});
 test('source auction, restart and package baselines only run in their declared scopes', () => {
   for (const [script, required] of [
     [
