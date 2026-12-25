@@ -1,0 +1,290 @@
+import assert from 'node:assert/strict';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import { join } from 'node:path';
+import { AVATAR_PRESETS } from '../../../packages/protocol/src/avatars.ts';
+import { captureBrowserScreenshot } from './screenshots.mjs';
+import { digest } from '../runner/evidence.mjs';
+
+// This is a normal table with synthetic players and distinct browser
+// contexts. The host never joins. No connection or player token is logged.
+export async function checkSignedClients({
+  browser,
+  release,
+  code,
+  marker,
+  output,
+  io,
+  service,
+}) {
+  const { view, command, origin, hostToken } = service;
+  const { gameId, variantId, releaseId } = release;
+  const names = [
+    '星河',
+    '林间',
+    '青葵',
+    '海边',
+    '流萤',
+    '山川',
+    '雨燕',
+    '石竹',
+    '薄荷',
+    '云杉',
+    '国槐',
+    '碧空',
+  ];
+  const count = release.module.catalog.max;
+  assert(Number.isInteger(count) && count >= 2 && count <= names.length);
+  const result = { gameId, releaseId, seats: count, roles: [] };
+  const expected = [release.module.entries.web, ...release.module.styles].map(
+    (path) => {
+      const file = code.files.find((f) => f.path === path);
+      assert(
+        file &&
+          path.startsWith('web/') &&
+          Number.isSafeInteger(file.size) &&
+          file.size > 0,
+      );
+      return {
+        path: '/game-packages/' + releaseId + '/' + path,
+        sha256: file.sha256,
+        bytes: file.size,
+      };
+    },
+  );
+  assert(expected.length > 1);
+  const players = [],
+    pages = [],
+    issues = [];
+  async function post(endpoint, body) {
+    const response = await fetch(origin + '/api/session/' + endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(5000),
+    });
+    const data = await response.json();
+    assert(response.ok && data.ok, gameId + ' ' + endpoint + ' failed');
+    return data;
+  }
+  try {
+    if ((await view()).game?.id !== gameId)
+      await command({ type: 'select-game', gameId });
+    if (variantId && (await view()).game?.releaseRef !== releaseId)
+      await command({ type: 'select-variant', variantId });
+    assert.equal((await view()).game.releaseRef, releaseId);
+    if (!(await view()).joinOpen)
+      await command({ type: 'join-open', open: true });
+    for (let i = 0; i < count; i++) {
+      const { token } = await post('join', {
+        name: names[i],
+        avatarId: AVATAR_PRESETS[i].id,
+        requestKey: randomBytes(32).toString('hex'),
+      });
+      const socket = io(origin, {
+        auth: { token },
+        transports: ['websocket'],
+        forceNew: true,
+        reconnection: false,
+      });
+      players.push({ token, socket, seat: i + 1 });
+      await once(socket, 'room:view', { signal: AbortSignal.timeout(8000) });
+      const { revision, instanceId, branch } = (await post('view', { token }))
+        .view;
+      const reply = await socket.timeout(6000).emitWithAck('room:command', {
+        revision,
+        instanceId,
+        branch,
+        actionId: randomUUID(),
+        command: { type: 'ready', ready: true },
+      });
+      assert(reply.ok, 'Unable to ready a test seat');
+    }
+    const fresh = await command({ type: 'start' });
+    assert.equal(fresh.seats.length, count);
+    assert.equal(fresh.game.releaseRef, releaseId);
+    assert(
+      !fresh.self.seatId &&
+        fresh.self.role === 'host' &&
+        fresh.actions.length === 0,
+    );
+    const seats = await Promise.all(
+      players.map(async ({ token, seat }) => {
+        const { view: own } = await post('view', { token });
+        assert(
+          own.self.role === 'player' &&
+            own.self.seatId === fresh.seats[seat - 1].id,
+        );
+        assert.equal(own.game.releaseRef, releaseId);
+        assert.equal(own.instanceId, fresh.instanceId);
+        return { token, seat, active: !!own.actions.length };
+      }),
+    );
+    const active = seats.find((p) => p.active),
+      other = seats.find((p) => p !== active);
+    assert(active && other);
+    const clients = [];
+    for (const [role, account] of [
+      ['host', { token: hostToken, seat: 0 }],
+      ['desktop', other],
+      ['phone', active],
+    ]) {
+      const phone = role === 'phone',
+        admin = role === 'host';
+      const page = await browser.newPage({
+        viewport: phone
+          ? { width: 390, height: 844 }
+          : { width: 1280, height: 720 },
+        ...(phone
+          ? {
+              hasTouch: true,
+              isMobile: true,
+              userAgent:
+                'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36',
+            }
+          : {}),
+        reducedMotion: 'reduce',
+      });
+      pages.push(page);
+      page.setDefaultTimeout(12000);
+      await page.addInitScript(
+        ({ origin, admin, token }) => {
+          if (location.origin !== origin) return;
+          if (admin) sessionStorage.setItem('tablemax-host', token);
+          else {
+            localStorage.setItem('tablemax-player', token);
+            localStorage.setItem('tablemax-workspace-display-mode-v2', 'wide');
+            localStorage.setItem('tablemax-player-display-mode', 'wide');
+          }
+        },
+        { origin, admin, token: account.token },
+      );
+      const received = new Map();
+      await page.route('**/*', (route) => {
+        if (new URL(route.request().url()).origin === origin)
+          return route.continue();
+        issues.push(role + ' non-local request');
+        return route.abort();
+      });
+      page.on('pageerror', (err) => issues.push(role + ' ' + err.name));
+      page.on('response', (response) => {
+        const path = new URL(response.url()).pathname;
+        if (response.status() >= 400)
+          issues.push(role + ' status ' + response.status());
+        if (!path.startsWith('/game-packages/')) return;
+        if (!path.startsWith('/game-packages/' + releaseId + '/'))
+          issues.push(role + ' unexpected release');
+        if (expected.some((f) => f.path === path) && response.ok())
+          received.set(path, response);
+      });
+      const frame = admin
+        ? page
+        : page.frameLocator('iframe[data-player-frame]');
+      async function sync(current) {
+        assert.equal(current.instanceId, fresh.instanceId);
+        assert.equal(current.branch, fresh.branch);
+        const root = frame
+          .locator(
+            '.room-root[data-room-instance="' +
+              current.instanceId +
+              '"][data-room-branch="' +
+              current.branch +
+              '"][data-room-revision="' +
+              current.revision +
+              '"] [' +
+              marker +
+              ']',
+          )
+          .first();
+        await root.waitFor();
+        return root;
+      }
+      async function loaded() {
+        assert.equal(
+          received.size,
+          expected.length,
+          'Signed entry or style missing',
+        );
+        for (const file of expected) {
+          const response = received.get(file.path);
+          assert(response);
+          const body = await response.body();
+          assert.equal(body.length, file.bytes, role + ' mapped length');
+          assert.equal(digest(body), file.sha256, role + ' mapped bytes');
+        }
+        assert.deepEqual(issues, []);
+      }
+      const started = performance.now();
+      await page.goto(origin + (admin ? '/host/game' : '/player/game'));
+      const root = await sync(fresh);
+      const mountedMs = performance.now() - started;
+      await loaded();
+      const geometry = await root.evaluate(async (node) => {
+        const doc = node.ownerDocument;
+        await doc.fonts.ready;
+        const images = [...doc.images].filter(
+          (img) => img.loading !== 'lazy' && img.currentSrc,
+        );
+        await Promise.all(images.map((img) => img.decode()));
+        await new Promise((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(done)),
+        );
+        const b = node.getBoundingClientRect();
+        return {
+          width: innerWidth,
+          height: innerHeight,
+          visible: b.width > 0 && b.height > 0 && b.top < innerHeight,
+          overflow: doc.documentElement.scrollWidth - innerWidth,
+          images: images.length,
+          buttons: node.querySelectorAll('button').length,
+        };
+      });
+      assert(
+        geometry.visible && geometry.buttons > 0 && geometry.overflow <= 1,
+        JSON.stringify({ gameId, role, geometry }),
+      );
+      const shot =
+        gameId + '-' + (variantId ?? 'default') + '-' + role + '.png';
+      const image = await captureBrowserScreenshot(page, {
+        path: join(output, shot),
+        animations: 'disabled',
+      });
+      result.roles.push({
+        role,
+        seat: account.seat,
+        geometry,
+        mountedMs,
+        shot,
+        sha256: digest(image),
+        verifiedMembers: received.size,
+      });
+      clients.push({ sync, page, loaded, received });
+    }
+    const paused = await command({ type: 'pause' });
+    assert(paused.paused);
+    await Promise.all(clients.map((c) => c.sync(paused)));
+    const resumed = await command({ type: 'resume' });
+    assert(!resumed.paused);
+    await Promise.all(clients.map((c) => c.sync(resumed)));
+    const mobile = clients[2];
+    mobile.received.clear();
+    await mobile.page.reload();
+    await mobile.sync(resumed);
+    await mobile.loaded();
+    const end = await view();
+    assert.equal(end.revision, resumed.revision);
+    assert.equal(end.instanceId, fresh.instanceId);
+    assert.equal(end.game.releaseRef, releaseId);
+    assert.deepEqual(issues, []);
+    result.synced = {
+      pause: paused.revision,
+      resume: resumed.revision,
+      reloaded: true,
+    };
+    result.status = 'passed';
+    return result;
+  } finally {
+    await Promise.all(pages.map((page) => page.close()));
+    for (const p of players) p.socket.disconnect();
+  }
+}

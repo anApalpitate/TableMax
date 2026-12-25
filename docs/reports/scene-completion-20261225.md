@@ -85,3 +85,13 @@
 首轮联合计划准备阶段约 69.3 秒。每项展开相同的 258 项输入，已共用文件字节，导入解析和父目录检查仍反复进行。[第一份对照](../../artifacts/maintenance/scene-complete-261225/planning-setup-difference.json)中旧方法从隔离副本载入，新方法在仓库内，读取次数为 261 与 259，独立阶段校验未过，不用该轮时间。
 
 [对等目录复核](../../artifacts/maintenance/scene-complete-261225/planning-benchmark.json)分别从已核对的旧、新方法副本解析相同 15 项描述和同一棵当前源码树。一次本机同步准备耗时从 69.09 秒到 2.09 秒。每边读 261 次，方法本身长度变化计入实际读取字节。逐项比对依赖路径、哈希、环境、组合、命令参数、证据和缺口，均一致。再开一个读取阶段重新读 261 次。该测量不含运行浏览器，也没有折算开发工时。[检查器回归](../../artifacts/maintenance/test-history/runs/0a66f9b3-e664-4c29-98aa-4a23a2599b6c/results.json)含循环、别名、缺项出现、越界、同长度变更、预设、复用、错误预算和失效检查。
+
+## 签名装配与恢复
+
+从[旧的已验目录](../../artifacts/maintenance/scene-atlas-261225/final-mapping.json)只读复制原切换前的 107 个应用文件。复制前后逐个核对大小、摘要和清单，另存[来源记录](../../artifacts/maintenance/scene-complete-261225/peer-copy.json)，仅测试描述中的本地路径指向副本。当前装配使用项目锁定的 .NET 9.0.102，复核临时 SDK 的 SHA-512 后在本任务目录解压。未改变全局环境、版本、交付指针或在用牌局。
+
+- [最终编译与签名](../../artifacts/maintenance/test-history/runs/df23bb52-3cdb-49c7-867a-33fc034314f4/results.json)沿用本地 1.0.9.4。八个签名发行、16 个代码和资源包。旧装配虽有候选样式，开关值仍是未启用。初次静态核对将样式标记出现误当启用，又把按内容变化的 CSS 文件名误当固定元数据。改查两个实际入口的值，分别核对目录、内嵌模块声明、CSS 成员和浏览器实际载入的页面。复查最终输入时发现静态比对仍指向首轮目录，修正为新目录后确认只有本轮最后改过的现代艺术和马尼拉两款变动。
+- [文件清单及字节](../../artifacts/maintenance/scene-complete-261225/verified-mapping.json)中，所有游戏的规则、人机、玩法说明和资源映射与原装配一致。八份内部代码 ZIP 从本轮起点 1,982,562 增至 2,050,437 字节，增量 67,875。试验网格、调试层及工作台未进入正式入口。隔离装配应用目录 102,312,394 字节，不能由此推算完整安装器大小。
+- [存档重启](../../artifacts/maintenance/test-history/runs/7a751b37-ca88-498e-98e7-d68161a6dbbb/results.json)之后，为同一工具补入[满员三端检查](../../tools/test/support/signed-clients.mjs)。[第一次](../../artifacts/maintenance/test-history/runs/ced257ea-f036-4b18-8816-65fdb9deab81/results.json)误读清单中的长度字段，[第二次](../../artifacts/maintenance/test-history/runs/0b2c09f7-2e4c-4d3f-a641-ebacf31570e1/results.json)进度文件占用了最终报告路径。改读 size，进度只写临时目录，正式报告维持排他新建。两轮均不计通过。
+- [三项复验](../../artifacts/maintenance/test-history/runs/f0bae03d-f238-4bd8-84c9-c1af53b04c96/results.json)全部通过。[满员](../../artifacts/maintenance/scene-complete-261225/seated/seats-c/report.json)共 47 席，24 份三端实图，逐份核验所选发行的入口和样式响应，暂停、恢复、手机刷新。两套构建各八款的 Worker 决策保存、另一套只读拒绝、原装配恢复、公开历史及回退分别见[原装配](../../artifacts/maintenance/scene-complete-261225/clients-restore-before.json)和[当前装配](../../artifacts/maintenance/scene-complete-261225/clients-restore-after.json)。拒载前后原文件摘要与修改时间不变。
+- 同一预装测试按输入互斥。[当前源码签名载荷](../../artifacts/maintenance/test-history/runs/7a926086-e7cd-442f-8496-a47d249c2952/results.json)执行 7 项，跳过历史协议项。[既有历史模块副本](../../artifacts/maintenance/test-history/runs/d683b952-bc33-48e9-9a72-f3a406c7995c/results.json)执行该拒载项，跳过当前协议的 7 项。没有运行原安装器，也不据此推定 v1.1.0 及以后跨版存档兼容。

@@ -23,14 +23,20 @@ assertWorkspaceRoot();
 const { io } = createRequire(resolve('apps/web/package.json'))(
   'socket.io-client',
 );
-const [, , arg, alternate, sceneMode] = process.argv;
+const [, , arg, peerOrScene, sceneMode] = process.argv;
+const threeClients =
+  process.argv.length === 4 && peerOrScene?.startsWith('--seated=');
+const alternate = threeClients ? undefined : peerOrScene;
+const sample = threeClients ? peerOrScene.slice(9) : null;
+if (threeClients) assert.match(sample, /^[a-z][a-z0-9-]{0,62}$/);
 assert(
   arg &&
     (process.argv.length === 3 ||
+      threeClients ||
       (process.argv.length === 5 &&
         alternate &&
         ['before', 'after'].includes(sceneMode))),
-  'Pass an isolated app and optionally a peer app in the same task and before/after',
+  'Pass an isolated app followed by --seated=run, or by a peer app in the same task and before/after',
 );
 const sceneMarkers = {
   'pokemon-encounters': 'data-garden',
@@ -49,6 +55,21 @@ assert(
 );
 for (let i = 0; i <= local.length; i++)
   assert(!lstatSync(resolve('tmp', ...local.slice(0, i))).isSymbolicLink());
+let output;
+if (threeClients) {
+  assert.equal(local.length, 3);
+  assert.match(local[0], /^[a-z0-9][a-z0-9-]{0,80}$/);
+  assert.match(local[1], /^source-runtime-[A-Za-z0-9]{6}$/);
+  assert.equal(local[2], 'app');
+  const { localFile } = await import('../runner/evidence.mjs');
+  const parent = localFile(
+    process.cwd(),
+    'artifacts/maintenance/' + local[0] + '/seated',
+  );
+  mkdirSync(parent, { recursive: true });
+  output = localFile(parent, sample);
+  mkdirSync(output);
+}
 const work = mkdtempSync(join(resolve('tmp', local[0]), 'save-verification-'));
 const read = (p) => JSON.parse(readFileSync(p, 'utf8'));
 const hash = (buf) => createHash('sha256').update(buf).digest('hex');
@@ -64,6 +85,7 @@ assert.deepEqual(
 const server = join(home, 'server.cjs');
 const frozen = read(join(home, '..', 'source-runtime.json'));
 assert.equal(frozen.kind, 'isolated-source-test');
+assert.equal(frozen.verification.passed, true);
 assert.equal(relative(frozen.app, home), '');
 assert.deepEqual(await inventory(home), frozen.files);
 const dataIdentity = {
@@ -115,8 +137,9 @@ async function alternateRuntime(path) {
 }
 const peer = alternate && (await alternateRuntime(alternate));
 const report = {
-  scope:
-    'isolated compiled service and signed preinstalled games, no installer',
+  scope: threeClients
+    ? 'Full synthetic tables. Isolated signed runtime, three independent loopback clients, no installer or device claim.'
+    : 'isolated compiled service and signed preinstalled games, no installer',
   dataIdentity,
   alternate: peer && { dataIdentity: peer.dataIdentity, releaseIds: peer.ids },
   sceneMode,
@@ -317,7 +340,12 @@ async function open(config, action) {
         await page.close();
       }
     }
-    return await action({ view, command, render });
+    return await action({
+      view,
+      command,
+      render,
+      ...(threeClients && { origin, hostToken: ready.hostToken }),
+    });
   } finally {
     socket?.disconnect();
     if (child.exitCode === null && !child.killed)
@@ -327,7 +355,14 @@ async function open(config, action) {
     assert.equal(code, 0, 'Service did not drain');
   }
 }
-const browser = await launchTestBrowser({ headless: true });
+const browser = await launchTestBrowser({
+  headless: true,
+  ...(threeClients && { channel: 'msedge' }),
+});
+const reportPath = output
+  ? join(output, 'report.json')
+  : join(work, 'verification.json');
+if (threeClients) report.browser = browser.version();
 try {
   for (const release of catalog.releases) {
     const { gameId, variantId, releaseId } = release;
@@ -344,6 +379,32 @@ try {
       playMode: 'test',
       dataIdentity,
     };
+    if (threeClients) {
+      const { checkSignedClients } =
+        await import('../support/signed-clients.mjs');
+      const { safeHttpPort } = await import('../fixtures/safe-http-port.ts');
+      const code = catalog.blobs.find((b) => b.id === release.code);
+      assert(code && sceneMarkers[gameId]);
+      const row = await open(
+        { ...config, playMode: 'play', port: await safeHttpPort() },
+        (service) =>
+          checkSignedClients({
+            browser,
+            release,
+            code,
+            output,
+            service,
+            io,
+            marker: sceneMarkers[gameId],
+          }),
+      );
+      report.results.push(row);
+      writeFileSync(
+        join(work, 'seated-progress.json'),
+        JSON.stringify(report, null, 2) + '\n',
+      );
+      continue;
+    }
     const before = await open(config, async ({ command, view }) => {
       if ((await view()).game?.id !== gameId)
         await command({ type: 'select-game', gameId });
@@ -420,13 +481,15 @@ try {
   }
   assert.deepEqual(await inventory(home), frozen.files);
   if (peer) assert.deepEqual(await inventory(peer.root), peer.files);
+  assert.equal(report.results.length, catalog.releases.length);
   report.status = 'passed';
+} catch (error) {
+  report.status = 'failed';
+  throw error;
 } finally {
   await browser.close();
-  writeFileSync(
-    join(work, 'verification.json'),
-    JSON.stringify(report, null, 2) + '\n',
-    { flag: 'wx' },
-  );
+  writeFileSync(reportPath, JSON.stringify(report, null, 2) + '\n', {
+    flag: 'wx',
+  });
 }
 console.log(report.status, report.results.length);

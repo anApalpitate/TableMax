@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>TableMax · 新一桌</title>
+    <title>TableMax · 场景对照</title>
     <style>
       :root {
         color-scheme: light;
@@ -344,6 +344,347 @@
           font-size: 21px;
         }
       }
+
+      [hidden] {
+        display: none !important;
+      }
+      .controls {
+        gap: 10px 15px;
+        margin: 18px 0 13px;
+      }
+      .controls label {
+        max-width: 100%;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .controls select {
+        color: var(--ink);
+        border: 1px solid #b6bfaa;
+        border-radius: 14px;
+        padding: 6px 28px 6px 12px;
+        background-color: var(--sheet);
+        min-width: 0;
+      }
+      #mark {
+        margin-top: 4px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 14px;
+        align-items: center;
+      }
+      #mark .origin {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        flex-wrap: wrap;
+      }
+      #mark .origin button {
+        padding: 6px 13px;
+        border-radius: 20px;
+        color: #355648;
+        background: #ebe8d7;
+        box-shadow: inset 0 0 0 1px #d8cfb6;
+      }
+      #mark .origin button[aria-pressed='true'] {
+        color: #fff9ee;
+        background: #78401e;
+        box-shadow: none;
+      }
+      .pair.split {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto;
+        position: relative;
+        gap: 0;
+        padding: 4px;
+        overflow: hidden;
+        justify-items: center;
+        background: #ebe7d7;
+        border: 1px solid var(--rule);
+        border-radius: 18px;
+      }
+      .pair.split figure.active {
+        grid-area: 1/1;
+        width: fit-content;
+        max-width: 100%;
+        padding: 0;
+        border: none;
+        box-shadow: none;
+        border-radius: 14px;
+        position: relative;
+        overflow: hidden;
+      }
+      .pair.split figure.active figcaption {
+        display: none;
+      }
+      .pair.split figure.active img {
+        max-width: 100%;
+        width: auto;
+        max-height: 73vh;
+      }
+      .pair.split figure.active.reveal {
+        z-index: 2;
+        clip-path: inset(0 0 0 var(--cut, 50%));
+      }
+      .pair.split figure.active.reveal::after {
+        content: '';
+        position: absolute;
+        left: var(--cut, 50%);
+        top: 0;
+        bottom: 0;
+        width: 3px;
+        pointer-events: none;
+        background: #fff8c1;
+        box-shadow: 2px 0 4px #0009;
+      }
+      #guide {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-block: 0 12px;
+        color: var(--text);
+        font-size: 16px;
+      }
+      #guide b {
+        flex: none;
+      }
+      #divider {
+        accent-color: var(--brand);
+        flex: 1;
+        min-width: 56px;
+        height: 44px;
+        margin: 0;
+      }
+      .controls .step {
+        gap: 7px;
+      }
+      #notes {
+        line-height: 1.65;
+        color: #254d44;
+        font-size: 18px;
+      }
+      #credits {
+        padding: 12px 16px;
+        border: 1px solid #d8cdb4;
+        background: #fcf8ed;
+        border-radius: 13px;
+        overflow-wrap: anywhere;
+      }
+      #credits a {
+        color: #13584a;
+        text-underline-offset: 4px;
+      }
+      #credits summary {
+        cursor: pointer;
+        color: #6d4426;
+        font-weight: 700;
+        line-height: 2;
+      }
+      #credits article {
+        display: grid;
+        gap: 3px;
+        padding-block: 8px;
+      }
+      #credits span {
+        font-size: 16px;
+        overflow-wrap: anywhere;
+        color: #536259;
+      }
+      #credits article + article {
+        border-top: 1px dashed var(--rule);
+      }
+      .top .word {
+        letter-spacing: 0;
+      }
+      .top h1 {
+        font-size: 21px;
+      }
+      .controls .group {
+        flex-wrap: wrap;
+      }
+      .pair figure.active:not(.phone) {
+        justify-self: stretch;
+      }
+      @media (max-width: 1040px) {
+        .group button {
+          padding-inline: 11px;
+        }
+      }
+      @media (max-width: 590px) {
+        .top {
+          padding: 10px 12px;
+        }
+        .top h1 {
+          font-size: 18px;
+          border: 0;
+          padding: 0;
+        }
+        .controls {
+          gap: 8px;
+        }
+        .controls label {
+          width: 100%;
+        }
+        .controls select {
+          font-size: 16px;
+        }
+        .controls .group {
+          width: 100%;
+          justify-content: space-between;
+        }
+        .controls .group button {
+          flex: 1;
+          padding-inline: 2px;
+        }
+        .controls .step {
+          margin-left: 0;
+          justify-content: space-between;
+          width: 100%;
+        }
+        .controls .step output {
+          display: block;
+        }
+        #guide {
+          gap: 6px;
+        }
+        nav button {
+          font-size: 16px;
+          padding-inline: 10px;
+        }
+      }
+      @media (min-width: 961px) {
+        .top {
+          padding-block: 8px;
+        }
+        .word {
+          font-size: 24px;
+        }
+        main {
+          grid-template-columns: 188px minmax(0, 1fr);
+          padding: 17px clamp(16px, 2.1vw, 40px);
+          gap: clamp(20px, 2vw, 34px);
+        }
+        nav {
+          gap: 3px;
+        }
+        nav button {
+          padding: 7px 11px;
+        }
+        section {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) auto;
+          grid-auto-rows: max-content;
+          align-items: center;
+        }
+        section > * {
+          grid-column: 1/-1;
+        }
+        .kicker {
+          grid-column: 1;
+          grid-row: 1;
+          font-size: 16px;
+        }
+        h2 {
+          grid-column: 1;
+          grid-row: 2;
+          font-size: clamp(24px, 2.05vw, 36px);
+          line-height: 1.3;
+        }
+        #mark {
+          grid-column: 2;
+          grid-row: 1/3;
+          margin: 0;
+        }
+        #mark .origin {
+          margin-left: 12px;
+        }
+        .controls {
+          margin: 11px 0 9px;
+          gap: 8px;
+        }
+        .controls .group button {
+          padding-inline: 12px;
+        }
+        .step output {
+          margin: 0 4px;
+        }
+        .pair figure.active img,
+        .pair.split figure.active img {
+          max-height: max(310px, calc(100dvh - 320px));
+        }
+        #notes {
+          padding: 9px 0 14px;
+        }
+      }
+      @media (min-width: 961px) and (max-width: 1260px) {
+        .controls {
+          gap: 7px;
+        }
+        .controls .group button {
+          padding-inline: 7px;
+        }
+        .controls select {
+          font-size: 16px;
+          padding-inline: 5px;
+        }
+        .step output {
+          margin-inline: 0;
+        }
+        .step button {
+          width: 44px;
+        }
+      }
+      #sequence:not([hidden]) {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        background: #fffaf0;
+        border-radius: 16px;
+        padding: 7px 12px;
+        border: 1px solid var(--rule);
+        margin-bottom: 10px;
+      }
+      #sequence button {
+        border-radius: 22px;
+        border: 1px solid var(--rule);
+        padding-inline: 16px;
+        font-weight: 700;
+      }
+      #sequence #playback {
+        background: #115e53;
+        color: #fffdf7;
+        min-width: 110px;
+      }
+      #sequence #time {
+        font-size: 16px;
+        font-family: inherit;
+        font-variant-numeric: tabular-nums;
+        color: #294e45;
+        margin: 0;
+      }
+      #frame {
+        height: 44px;
+        min-width: 120px;
+        flex: 1;
+        accent-color: var(--brand);
+      }
+      @media (max-width: 760px) {
+        #frame {
+          order: 4;
+          flex-basis: 100%;
+        }
+        #sequence {
+          justify-content: space-between;
+        }
+      }
+      @media (min-width: 961px) {
+        #sequence:not([hidden]) + .pair img {
+          max-height: max(300px, calc(100dvh - 400px));
+        }
+      }
     </style>
   </head>
   <body>
@@ -380,22 +721,67 @@
         <div class="kicker"></div>
         <h2></h2>
         <p id="change"></p>
+        <div id="mark">
+          <div class="origin" hidden>
+            <span>对照起点</span>
+            <button id="oldest" aria-pressed="true">革新前</button>
+            <button id="recent" aria-pressed="false">本轮开始</button>
+          </div>
+        </div>
         <div class="controls">
-          <select aria-label="选择局面"></select>
+          <label><select aria-label="选择局面"></select></label>
+          <label>
+            <select id="device" aria-label="筛选视角">
+              <option value="all">全部视角</option>
+              <option value="host">管理展示</option>
+              <option value="desktop">电脑玩家</option>
+              <option value="phone">手机玩家</option>
+            </select>
+          </label>
           <div class="group" aria-label="显示方式">
-            <button data-mode="after">改后</button
-            ><button data-mode="both">并排</button
-            ><button data-mode="before">改前</button>
+            <button data-mode="after">当前</button>
+            <button data-mode="both">并排</button>
+            <button data-mode="split">滑动</button>
+            <button data-mode="before">对照</button>
           </div>
           <div class="step">
-            <button aria-label="上一个局面">‹</button><output></output
-            ><button aria-label="下一个局面">›</button>
+            <button aria-label="上一个局面">‹</button><output></output>
+            <button aria-label="下一个局面">›</button>
           </div>
+        </div>
+        <div id="guide" hidden>
+          <b></b
+          ><input
+            id="divider"
+            type="range"
+            min="0"
+            max="100"
+            value="50"
+            aria-label="对照分界"
+          /><b></b>
+        </div>
+        <div id="sequence" hidden>
+          <button id="playback" aria-pressed="false">播放实录</button>
+          <input
+            type="range"
+            id="frame"
+            min="0"
+            value="0"
+            step="1"
+            aria-label="航行帧"
+          />
+          <output id="time" for="frame"></output>
+          <button id="poster">看终态</button>
         </div>
         <div class="pair"><!--figures--></div>
         <p id="notes" aria-live="polite"></p>
+        <details id="credits">
+          <summary>查看本页实测来源</summary>
+          <div></div>
+        </details>
       </section>
     </main>
+    <!--recordings-->
     <dialog aria-label="原尺寸画面">
       <img alt="" /><button>关闭原图</button>
     </dialog>
@@ -404,42 +790,232 @@
       const find = (s) => document.querySelector(s),
         all = (s) => [...document.querySelectorAll(s)];
       const menu = find('nav'),
-        scenes = find('select'),
+        scenes = find('[aria-label="选择局面"]'),
+        role = find('#device'),
         modes = all('[data-mode]'),
-        zoom = find('dialog');
+        zoom = find('dialog'),
+        guide = find('#guide'),
+        divide = find('#divider'),
+        pair = find('.pair');
       let current = 0,
         index = 0,
-        mode = 'after';
+        mode = 'after',
+        oldest = true;
+      const visible = () =>
+        data[current].items
+          .map((row, i) => ({ row, i }))
+          .filter(({ row }) => role.value === 'all' || row.role === role.value);
+      const sources = (ids) => {
+        const box = find('#credits div');
+        box.replaceChildren();
+        for (const id of ids.filter(Boolean)) {
+          const info = document.getElementById(id).dataset;
+          const line = document.createElement('article'),
+            heading = document.createElement('b'),
+            link = document.createElement('a'),
+            digest = document.createElement('span');
+          heading.textContent = info.caption + ' · ' + info.info;
+          link.href = info.origin;
+          link.textContent = info.filename + ' · 源报告';
+          link.target = '_blank';
+          link.rel = 'noopener';
+          digest.textContent = 'SHA-256　' + info.hash;
+          line.append(heading, link, digest);
+          box.append(line);
+        }
+      };
+      let motion;
+      const strip = find('#sequence');
+      const clock = find('#playback');
+      const stepFilm = find('#frame');
+      const clockText = find('#time');
+      function pauseClip() {
+        if (!motion) return;
+        motion.loading = null;
+        cancelAnimationFrame(motion.animation);
+        motion.animation = 0;
+        clock.textContent = '播放实录';
+        clock.setAttribute('aria-pressed', 'false');
+      }
+      function unmountClip() {
+        if (!motion) return;
+        pauseClip();
+        motion.image.src = motion.poster;
+        motion.image.alt = motion.alt;
+        motion.caption.textContent = motion.label;
+        strip.hidden = true;
+        motion = null;
+      }
+      function seekFrame(k) {
+        const m = motion,
+          frame = m.frames[k];
+        m.index = k;
+        if (m.image.getAttribute('src') !== frame.src) m.image.src = frame.src;
+        m.image.alt = m.alt + ' · 实录第 ' + (k + 1) + ' 帧';
+        m.caption.textContent = '实录 · 第 ' + (k + 1) + ' 帧';
+        clockText.value =
+          (frame.ms / 1000).toFixed(3) +
+          ' / ' +
+          (m.duration / 1000).toFixed(3) +
+          ' 秒';
+        stepFilm.value = k;
+      }
+      function armClip(row) {
+        if (!row.replay) return;
+        const frames = [
+          ...document
+            .getElementById(row.replay)
+            .content.querySelectorAll('img'),
+        ].map((el) => ({
+          src: el.getAttribute('src'),
+          ms: Number(el.dataset.ms),
+        }));
+        const figure = document.getElementById(row.after);
+        const image = figure.querySelector('img');
+        const caption = figure.querySelector('figcaption b');
+        motion = {
+          frames,
+          image,
+          caption,
+          label: caption.textContent,
+          poster: image.getAttribute('src'),
+          alt: image.alt,
+          index: 0,
+          duration: frames.at(-1).ms,
+        };
+        strip.hidden = false;
+        stepFilm.max = frames.length - 1;
+        stepFilm.value = 0;
+        clockText.value =
+          frames.length +
+          ' 帧 · ' +
+          (motion.duration / 1000).toFixed(3) +
+          ' 秒';
+      }
+      clock.onclick = async () => {
+        const m = motion;
+        if (!m) return;
+        if (m.animation) {
+          pauseClip();
+          return;
+        }
+        const id = (m.buffer ??= Promise.all(
+          m.frames.map(async (frame) => {
+            const pic = new Image();
+            pic.src = frame.src;
+            await pic.decode();
+            return pic;
+          }),
+        ));
+        const token = (m.loading = Symbol());
+        clock.textContent = '读取本地帧';
+        try {
+          await id;
+        } catch {
+          if (motion === m) {
+            clock.textContent = '无法读取本地帧';
+            m.buffer = null;
+          }
+          return;
+        }
+        if (motion !== m || token !== m.loading || document.hidden) return;
+        if (m.index === m.frames.length - 1) m.index = 0;
+        const start = performance.now() - m.frames[m.index].ms;
+        clock.textContent = '暂停';
+        clock.setAttribute('aria-pressed', 'true');
+        const tick = (now) => {
+          if (motion !== m) return;
+          let next = m.index;
+          while (
+            next + 1 < m.frames.length &&
+            m.frames[next + 1].ms <= now - start
+          )
+            next++;
+          seekFrame(next);
+          if (next === m.frames.length - 1) {
+            pauseClip();
+            clock.textContent = '重播';
+            return;
+          }
+          m.animation = requestAnimationFrame(tick);
+        };
+        m.animation = requestAnimationFrame(tick);
+      };
+      stepFilm.oninput = () => {
+        if (!motion) return;
+        pauseClip();
+        seekFrame(stepFilm.valueAsNumber);
+      };
+      find('#poster').onclick = () => draw();
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) pauseClip();
+      });
+
       const draw = () => {
+        unmountClip();
         const group = data[current],
           row = group.items[index];
+        const left = oldest && row.historical ? row.historical : row.before;
+        const subset = visible();
         scenes.value = String(index);
-        find('output').textContent = index + 1 + ' / ' + group.items.length;
+        find('.step output').textContent =
+          subset.findIndex((x) => x.i === index) + 1 + ' / ' + subset.length;
         find('#notes').textContent = row.note;
-        const layout = row.before ? mode : 'after';
+        find('.origin').hidden = !row.historical;
+        find('#oldest').setAttribute('aria-pressed', String(oldest));
+        find('#recent').setAttribute('aria-pressed', String(!oldest));
+        const layout = left ? mode : 'after';
         modes.forEach((b) => {
           b.disabled = !row.before && b.dataset.mode !== 'after';
           b.setAttribute('aria-pressed', String(b.dataset.mode === layout));
+          if (b.dataset.mode === 'after') b.textContent = row.new ?? '当前';
+          if (b.dataset.mode === 'before') b.textContent = row.old ?? '对照';
         });
-        all('figure').forEach((f) =>
+        all('figure').forEach((f) => {
           f.classList.toggle(
             'active',
-            (f.id === row.before && layout !== 'after') ||
+            (f.id === left && layout !== 'after') ||
               (f.id === row.after && layout !== 'before'),
-          ),
-        );
+          );
+          f.classList.toggle('reveal', f.id === row.after);
+        });
+        const split = layout === 'split';
+        pair.classList.toggle('split', split);
+        guide.hidden = !split;
+        if (split) {
+          find('#guide b:first-child').textContent =
+            document.getElementById(left).dataset.caption;
+          find('#guide b:last-child').textContent = document.getElementById(
+            row.after,
+          ).dataset.caption;
+        }
+        sources([row.historical, row.before, row.after]);
+        if (layout === 'after') armClip(row);
+        const url = '#' + (current + 1) + '-' + (index + 1);
+        if (location.hash !== url) history.replaceState(null, '', url);
       };
-      function changeGroup(i) {
+      function options() {
+        const subset = visible();
+        if (!subset.some((x) => x.i === index)) index = subset[0].i;
+        scenes.replaceChildren(
+          ...subset.map(({ row, i }) => new Option(row.title, i)),
+        );
+        draw();
+      }
+      function changeGroup(i, n = 0) {
         current = i;
-        index = 0;
+        index = n;
         const group = data[i];
+        for (const option of role.options) {
+          option.disabled =
+            option.value !== 'all' &&
+            !group.items.some((x) => x.role === option.value);
+        }
+        if (role.selectedOptions[0]?.disabled) role.value = 'all';
         find('h2').textContent = group.heading;
         find('#change').textContent = group.summary;
         find('.kicker').textContent =
           String(i + 1).padStart(2, '0') + '　/　' + group.title;
-        scenes.replaceChildren(
-          ...group.items.map((item, n) => new Option(item.title, n)),
-        );
         [...menu.children].forEach((btn, n) =>
           btn.setAttribute('aria-current', String(n === i)),
         );
@@ -447,7 +1023,7 @@
           block: 'nearest',
           inline: 'nearest',
         });
-        draw();
+        options();
       }
       for (const [i, g] of data.entries()) {
         const btn = document.createElement('button'),
@@ -464,28 +1040,46 @@
             draw();
           }),
       );
+      divide.oninput = () => {
+        pair.style.setProperty('--cut', divide.value + '%');
+      };
+      find('#oldest').onclick = () => {
+        oldest = true;
+        if (mode === 'after') mode = 'both';
+        draw();
+      };
+      find('#recent').onclick = () => {
+        oldest = false;
+        if (mode === 'after') mode = 'both';
+        draw();
+      };
       scenes.onchange = () => {
         index = Number(scenes.value);
         draw();
       };
+      role.onchange = options;
       function step(dir) {
-        const n = data[current].items.length;
-        index = (index + n + dir) % n;
+        const list = visible(),
+          n = list.findIndex((x) => x.i === index);
+        index = list[(n + dir + list.length) % list.length].i;
         draw();
       }
       all('.step button').forEach(
         (btn, i) => (btn.onclick = () => step(i ? 1 : -1)),
       );
       document.addEventListener('keydown', (e) => {
-        if (zoom.open || e.target === scenes) return;
+        if (zoom.open || e.target.matches('select,input')) return;
         if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
           e.preventDefault();
           step(e.key === 'ArrowRight' ? 1 : -1);
         }
       });
-      zoom.onclick = () => zoom.close();
+      zoom.onclick = (e) => {
+        if (e.target !== find('dialog img')) zoom.close();
+      };
       for (const img of all('figure img')) {
         img.onclick = () => {
+          pauseClip();
           const full = find('dialog img');
           full.src = img.src;
           full.alt = img.alt;
@@ -499,7 +1093,15 @@
           }
         };
       }
-      changeGroup(0);
+      const deepLink = () => {
+        const match = /^#([0-9]+)-([0-9]+)$/.exec(location.hash);
+        if (match && data[+match[1] - 1]?.items[+match[2] - 1]) {
+          role.value = 'all';
+          changeGroup(+match[1] - 1, +match[2] - 1);
+        } else changeGroup(0);
+      };
+      window.addEventListener('hashchange', deepLink);
+      deepLink();
     </script>
   </body>
 </html>

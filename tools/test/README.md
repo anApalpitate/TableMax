@@ -79,6 +79,7 @@ node tools/test/platform/verify-save-storage-games.mjs <上一步最后一行JSO
 
 - [原生检查](desktop/verify-native-safety.mjs)及[服务关闭](desktop/verify-service-stop.mjs)传 `--source-runtime=tmp/<任务ID>/source-runtime-<六位后缀>`。前者选完整八款依赖，后者选 `shared,tooling`。设置 `TABLEMAX_TASK_TMP=tmp/<任务ID>`，使用原目录与清单核对前后字节，避免混用新服务和旧发行。
 - [八玩法恢复](platform/verify-save-storage-games.mjs)单套运行传运行目录下的 `app`。整套场景切换演练分别传 `<原app> <新app> before` 和 `<新app> <原app> after`，限定同一任务下两个独立的隔离构建。检查八款映射全部更新、目录封面可解码、实际签名网页场景标记、另一构建只读拒绝、原构建恢复与决策点回退。使用同一全范围和 `--import=tsx`。Playwright 浏览器目录绑定本机锁定缓存。预装单测的 `TABLEMAX_TEST_SOURCE_PACKAGES` 和 `TABLEMAX_TEST_SOURCE_WORKER` 分别指向同一 `app` 中的 `preinstalled-games` 和 `bot-worker.cjs`。
+- [签名满员三端](support/signed-clients.mjs)复用[编译服务入口](platform/verify-save-storage-games.mjs)。使用同一全范围的版本 2 计划和 `--import=tsx`，传 `tmp/<任务ID>/source-runtime-<六位后缀>/app` 和 `--seated=<新轮名>`。将 `artifacts/maintenance/<任务ID>/seated/<新轮名>/` 中的 report.json、screenshot-index.json 列为 evidence。只读已验证的隔离装配，逐款开满合成席位，三端核对实际网页代码和 CSS 字节，暂停、恢复，再让手机刷新。与存档恢复分轮执行，不选择或启动安装器。
 - [竞拍重连](games/modern-art/verify-room-resume.mjs)使用 `box,shared,game:modern-art` 与 `--import=tsx`，传任务 ID 和新轮名，核对后台冻结、断网、延迟回执、换机与回退。测试仅访问隔离回环服务。
 
 ## 电力公司与马尼拉源码联验
@@ -127,6 +128,10 @@ node tools/test/runner/test-scoped.mjs --scope=full --plan=tmp/table-review/cand
 [船体对照](games/manila/verify-skiff.mjs)与三端定位采用相同参数和检查范围。使用当前五人航程分别打开两份授权管理画面，在同一保存动作比较原船和真实网格，并在玩家草稿中验证无设备及上下文丢失的回落。只在验证进程使用研究模型。三维专项为独立浏览器保留后退缓存，按可见性、冻结和恢复事件核对返回后的原页面。用 WebGL2 变换反馈读取船首、船心与系泊点，另记静桌重画、快速行动和抽样 JS 堆。正式场景已默认启用。三端定位另加 `TABLEMAX_SCENE_SWEEP=1` 时复用[尺寸选择](support/viewport-matrix.mjs)并加入本游戏边界。
 
 [离线场景对照](support/scene-gallery.mjs)以 tooling 版本 2 计划运行，两个参数依次为任务 ID 和新页面名。读取 `tmp/<任务ID>/<页面名>.gallery.json` 中的 `limitations` 与 `groups`。每组有 title、heading、summary 和 items。每项提供 title、note、role（host／desktop／phone）、after 及可选 before，画面以 [轮名, PNG 文件名] 引用同一任务中已通过的源码牌桌报告。比对角色、版本、游戏、视口与逐图 SHA 后生成同名 HTML。自动打开并核验离线切换、按键、放大、移动端和依赖加载。页面不能替代实际交互检查。
+
+- 有 `comparison` 时填联合对照报告名。可用第三个值 `matrix` 指向竞拍报告。两轮必须在报告的具名配对中。船体试验限同一轮、相同视角和保存版本，用 `study: true` 标记，old、new 分别给出画法名。开发工具仅允许引用同一网页构建的已验证管理端工作台截图。
+- 有更早归档时，`earlier` 写原任务 task 与审阅页 id。在已配对的项中用 `historical` 指向原来已交付的同名局面。旧画面缺失的输入不补认。签名满员图单列，第三个值用 `seated`，顶层同名对象中提供 run、identity、report 和 index，后三项为隔离构建、通过报告和截图索引各自的 SHA-256。
+- 实录用独立条目，`replay: true` 和 after 引用到港终态。核对该角色的原始帧索引、时间顺序、数量与每帧 SHA。只有点击时播放，支持暂停、逐帧和返回终态。交付时保留本任务下的时序图、原报告和目录关系。
 
 按[首轮记录](../../docs/reports/tabletop-relief-2026-12-24.md)选用版本 2 计划。`runtime` 为 `node`，`nodeArgs` 为 `["--import=tsx"]`，`args` 依次传任务 ID（不含 `tmp/`）和全新轮名。`game:power-grid,shared` 登记[建城与保存](games/power-grid/verify-construction.mjs)及[三人整局](games/power-grid/verify-match.mjs)。`game:manila,shared` 登记[五端航行](games/manila/verify-voyage.mjs)。均使用回环服务和隔离 SQLite，报告在 `artifacts/maintenance/<任务ID>/ui/<轮名>/`。
 

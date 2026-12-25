@@ -30,7 +30,8 @@ for (const arg of args) {
     );
   const key = row?.[1] ?? arg;
   assert(
-    (row || arg === '--interactive') && !options.has(key),
+    (row || arg === '--interactive' || arg === '--reach-only') &&
+      !options.has(key),
     'Unexpected or duplicate lab argument',
   );
   options.set(key, row?.[2] ?? true);
@@ -70,6 +71,11 @@ for (const name of ['desktop', 'phone']) {
     );
 }
 const interactive = options.has('--interactive');
+const reachOnly = options.has('--reach-only');
+assert(
+  !reachOnly || !interactive,
+  'Reachability checks are isolated and unattended',
+);
 assert(
   !interactive || !process.env.TABLEMAX_TEST_HISTORY_RUN_ID,
   'Automation must be headless',
@@ -224,6 +230,33 @@ const detach = attachSceneReview({
       observations: [],
       verified: false,
     };
+    if (reachOnly) {
+      assert(
+        requested.includes(context.device),
+        'Reachability checks must include the captured device',
+      );
+      stats.reach = {};
+      for (const [device, { client }] of actors) {
+        context.verify();
+        assert(client.authorized());
+        const result = await client.frame
+          .locator('.room-root')
+          .evaluate(verifyReach);
+        stats.reach[device] = result;
+        await client.sync();
+        context.verify();
+        assert(client.authorized());
+        assert(
+          result.tested > 0 &&
+            result.restored &&
+            result.unresolved.length === 0,
+          JSON.stringify({ device, at, ...result }),
+        );
+      }
+      stats.verified = true;
+      outcome = stats;
+      return;
+    }
     // Never navigate the game pages, add controls to their DOM or relay a
     // selector supplied by the viewer. Only fixed game-owned CSS parameters.
     async function request(msg) {
@@ -601,4 +634,114 @@ async function verifyControl(page, meta, stats, output) {
     'anchor overlay',
     'narrow control',
   ];
+}
+
+// Read through an already opened test view. The browser keeps the actual
+// node references. Do not export labels, content, seat IDs or input values.
+async function verifyReach(root) {
+  const doc = root.ownerDocument,
+    win = doc.defaultView;
+  const layer = doc.querySelector('dialog[open]') ?? root;
+  const tick = () =>
+    new Promise((r) =>
+      win.requestAnimationFrame(() => win.requestAnimationFrame(r)),
+    );
+  function eligible(node) {
+    const b = node.getBoundingClientRect();
+    return (
+      node.isConnected &&
+      b.width > 0 &&
+      b.height > 0 &&
+      !node.matches(':disabled,[inert] *') &&
+      node.checkVisibility?.({
+        checkOpacity: true,
+        checkVisibilityCSS: true,
+      }) !== false
+    );
+  }
+  const point = (n) => {
+    const r = n.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  };
+  const within = ({ x, y }) =>
+    x >= 0 && y >= 0 && x < win.innerWidth && y < win.innerHeight;
+  function hit(n) {
+    const pos = point(n);
+    return (
+      eligible(n) &&
+      within(pos) &&
+      n.contains(doc.elementFromPoint(pos.x, pos.y))
+    );
+  }
+  const nodes = [
+    ...layer.querySelectorAll(
+      'button,a[href],select,textarea,input:not([type=hidden])',
+    ),
+  ].filter((n) => eligible(n) && within(point(n)));
+  const parents = new Map();
+  for (const el of nodes) {
+    for (let p = el.parentElement; p; p = p.parentElement) {
+      if (p.scrollWidth > p.clientWidth || p.scrollHeight > p.clientHeight)
+        parents.set(p, [p.scrollLeft, p.scrollTop]);
+    }
+  }
+  const restore = () => {
+    for (const [p, [x, y]] of parents)
+      if (p.isConnected && (p.scrollLeft !== x || p.scrollTop !== y))
+        p.scrollTo({ left: x, top: y, behavior: 'instant' });
+  };
+  const missed = nodes.filter((n) => !hit(n));
+  const settled = win.performance.now() + 1750;
+  const data = {
+    tested: nodes.length,
+    initialMisses: missed.length,
+    settled: 0,
+    scrolled: 0,
+    unresolved: [],
+    restored: false,
+  };
+  try {
+    for (const n of missed) {
+      if (hit(n)) {
+        data.settled++;
+        continue;
+      }
+      const p = point(n);
+      const moves = [...parents].some(([owner]) => owner.contains(n));
+      if (moves) {
+        n.scrollIntoView({
+          block: 'center',
+          inline: 'center',
+          behavior: 'instant',
+        });
+        await tick();
+      }
+      if (!hit(n) && win.performance.now() < settled) {
+        while (win.performance.now() < settled && n.isConnected && !hit(n))
+          await tick();
+      }
+      if (hit(n)) {
+        const now = point(n);
+        if (Math.hypot(p.x - now.x, p.y - now.y) > 1 && moves) data.scrolled++;
+        else data.settled++;
+      } else
+        data.unresolved.push({
+          x: Math.round(p.x),
+          y: Math.round(p.y),
+          mounted: n.isConnected,
+        });
+      restore();
+      await tick();
+    }
+  } finally {
+    restore();
+    await tick();
+  }
+  data.restored = [...parents].every(
+    ([node, [x, y]]) =>
+      node.isConnected &&
+      Math.abs(node.scrollLeft - x) < 1 &&
+      Math.abs(node.scrollTop - y) < 1,
+  );
+  return data;
 }
