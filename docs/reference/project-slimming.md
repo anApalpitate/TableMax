@@ -1,5 +1,17 @@
 # 项目瘦身与最近结果
 
+## 任务收尾改造与历史复审（2026-12-26）
+
+[任务专用流程](workspace-maintenance.md#开发任务收尾与中断回收)先登记实际输出，再在所有验证和交付依赖核对结束时统一收尾。原有共享清理保留近期、交付、来源、进程和路径检查。
+
+**新任务实测。** 盒子大厅三轮和盒子及八款游戏的 15 项联合验证均通过。首次预览拦截了一份内部检查页。补充生成器标识和字节核验后，重建比对旧页并补跑马尼拉专项通过。[试点摘要](../../artifacts/maintenance/task-records/close-pilot-261226/summary.json)记录 19 次场景通过，收尾清掉 1,089 个文件、486,639,588 字节。临时目录、场景报告目录和五个运行目录均无残留。对独立生产者模拟中断，[下一次开始](../../artifacts/maintenance/task-close-261226/recovery.log)回收了只属于该生产者的 26 字节副本。
+
+**历史范围。** 对 `tmp` 和 `artifacts/maintenance` 按一级名称分组，[1,945 组](../../artifacts/maintenance/task-close-261226/frozen/groups.json)仅作定位线索。118 份原任务清单可绑定。复核生成路径、当前交付、审阅页、实际引用、报告、截图和副本校验值后，12 组有通过门禁的候选。剔除并行维护已选择的文件，不重放旧清单。上轮统计只代表当时状态。
+
+- [历史预览](../../artifacts/maintenance/task-close-261226/history-preview.log)与[单次台账](../../artifacts/maintenance/reviewed-retirements/task-close-261226.json)均为 10,676 个文件、5,123,503,008 字节。最大一类是 3,081,523,862 字节的普通通过截图。其余为已确认的隔离测试状态、非交付录屏帧、临时运行副本、编译结果和逐成员核对的重复 SDK 包。详见[分类](../../artifacts/maintenance/task-close-261226/frozen/categories.json)。
+- [清前](../../artifacts/maintenance/task-close-261226/frozen/before-links.json)与[清后](../../artifacts/maintenance/task-close-261226/frozen/after-links.json)比对 941 项交付链接与 1,715 项保留引用，均一致。逐项核对所选文件均已移除。此项只证明文件与哈希，未逐页重做交互。含已退役成员的旧清理入口失效，[原报告中的已清画面](../../artifacts/maintenance/task-close-261226/frozen/scene-history.json)不能凭旧索引复看或代替原件核验。
+- **工作区仍高于目标。** [初次盘点](../../artifacts/maintenance/task-close-261226/before.json)为 26,364,690,765 字节，当时另有维护工作正在收尾。按同一工具和交付指针，[执行前](../../artifacts/maintenance/task-close-261226/preapply.json)为 26,393,871,374 字节，[清后](../../artifacts/maintenance/task-close-261226/after.json)为 21,223,776,353 字节，净减 5,170,095,021 字节。期间另回收本次盘点临时文件 47,169,383 字节，其他写入和变化净增 577,370 字节。新场景试点在执行前测量之前已收尾，不重复加算。两次均含两处嵌套仓库，跳过 1,791 个重解析点，扫描与保护错误均为零。严格低于 6 GB 仍差 15,223,776,354 字节。剩余项包括交付对照、历史迁移原档、安装验收和未证明可删除的文件。本轮已消耗唯一历史清理编号。
+
 ## 场景改造产物复审（2026-12-26）
 
 **授权再提交后部分完成。** 并行界面任务收尾后，按用户授权使用原 ID 和原 SHA [再次预览](../../artifacts/maintenance/slim-261226-1329/authorized-preview.log)。[执行前](../../artifacts/maintenance/slim-261226-1329/authorized-before.json)为 28,689,884,867 字节，[清后](../../artifacts/maintenance/slim-261226-1329/after.json)为 27,643,337,494 字节，**净减 1,046,547,373 字节**，两次扫描均无错误。审计及同期写入抵消 121,808 字节。相对最初盘点净减 439,390,926 字节，距严格低于 6 GB 仍差 21,643,337,495 字节。采样早于本段更新及提交。
