@@ -70,52 +70,27 @@ test('frozen cache preview rejects altered plans, retention drift, duplicate and
     references,
     candidates: [candidate],
   };
-  const check = (value, context = { base, retained, references }) => {
+  const context = { base, retained, references };
+  const check = (value, overrides) => {
     const bytes = Buffer.from(JSON.stringify(value));
-    return consumeCachePlan(bytes, cachePlanHash(bytes), context);
+    return consumeCachePlan(bytes, cachePlanHash(bytes), {
+      ...context,
+      ...overrides,
+    });
   };
   assert.equal(check(plan).length, 1);
   assert.throws(
-    () =>
-      consumeCachePlan(Buffer.from('{}'), 'a'.repeat(64), {
-        base,
-        retained,
-        references,
-      }),
+    () => consumeCachePlan(Buffer.from('{}'), 'a'.repeat(64), context),
     /hash mismatch/,
   );
-  assert.throws(
-    () => check(plan, { base, retained, references: [] }),
-    /retention inputs/,
-  );
-  assert.throws(
-    () => check(plan, { base, retained: new Set(), references }),
-    /retention inputs/,
-  );
-  assert.throws(
-    () => check({ ...plan, candidates: [candidate, candidate] }),
-    /candidate/,
-  );
-  assert.throws(
-    () =>
-      check({
-        ...plan,
-        candidates: [{ ...candidate, path: resolve('tmp/outside') }],
-      }),
-    /candidate/,
-  );
-  assert.throws(
-    () =>
-      check({
-        ...plan,
-        candidates: [
-          {
-            ...candidate,
-            key: [...retained][0],
-            path: resolve(base, [...retained][0]),
-          },
-        ],
-      }),
-    /candidate/,
-  );
+  assert.throws(() => check(plan, { references: [] }), /retention inputs/);
+  assert.throws(() => check(plan, { retained: new Set() }), /retention inputs/);
+  const [pinned] = retained;
+  const invalid = {
+    duplicate: [candidate, candidate],
+    outside: [{ ...candidate, path: resolve('tmp/outside') }],
+    protected: [{ ...candidate, key: pinned, path: resolve(base, pinned) }],
+  };
+  for (const [reason, candidates] of Object.entries(invalid))
+    assert.throws(() => check({ ...plan, candidates }), /candidate/, reason);
 });

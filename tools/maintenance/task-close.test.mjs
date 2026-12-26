@@ -43,8 +43,32 @@ function fixture(t) {
   const put = (p, text = 'ok') => {
     const file = resolve(root, p);
     mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, text);
+    writeFileSync(file, typeof text === 'string' ? text : JSON.stringify(text));
   };
+  function passedRun(owner = id) {
+    const run = '11111111-1111-1111-1111-111111111111';
+    const base = 'artifacts/maintenance/test-history/runs/' + run + '/';
+    const report = base + 'results.json';
+    put(report, { run: { id: run, state: 'passed' } });
+    recordOutputs(root, owner, 'verification', [report], {
+      run,
+      state: 'passed',
+    });
+    return { run, base };
+  }
+  function runInTask(source, run = '') {
+    const env = {
+      ...process.env,
+      TABLEMAX_TASK_ID: id,
+      TABLEMAX_TEST_HISTORY_RUN_ID: run,
+    };
+    delete env.TABLEMAX_TEST_HISTORY_DIR;
+    execFileSync(process.execPath, ['--input-type=module', '-e', source], {
+      cwd: root,
+      env,
+      windowsHide: true,
+    });
+  }
   const has = (p) => existsSync(resolve(root, p));
   const close = (args = {}) => closeTask(root, id, { apply: true, ...args });
   const delivery = {
@@ -64,6 +88,8 @@ function fixture(t) {
     output,
     control,
     put,
+    passedRun,
+    runInTask,
     has,
     close,
     delivery,
@@ -164,23 +190,21 @@ test('a completed automatic no-op leaves no log directory, blocked work stays', 
   const folder =
     'artifacts/maintenance/v1.0.9/automatic-maintenance/1000-12345678-1234-1234-1234-123456789012';
   const marker = folder + '/coordinator.json';
-  put(marker, JSON.stringify({ pid: process.pid }));
+  put(marker, { pid: process.pid });
   const owner = snapshot(root, marker);
   put(folder + '/task.log');
   const finish = () => finishCoordinator(root, resolve(root, folder), owner);
-  put(folder + '/result.json', JSON.stringify({ result: 'blocked' }));
+  put(folder + '/result.json', { result: 'blocked' });
   assert.equal(finish(), false);
   assert(has(folder));
-  put(
-    folder + '/result.json',
-    JSON.stringify({ result: 'completed', errors: [] }),
-  );
+  put(folder + '/result.json', { result: 'completed', errors: [] });
   assert.equal(finish(), true);
   assert(!has(folder));
 });
 
 test('a tracked reader protects the original receipt and an unlisted run file cannot disappear', (t) => {
-  const { root, id, put, control, register, close, has } = fixture(t);
+  const { root, id, put, control, register, close, has, passedRun } =
+    fixture(t);
   register();
   close();
   execFileSync('git', ['init', '--quiet'], { cwd: root, windowsHide: true });
@@ -194,17 +218,8 @@ test('a tracked reader protects the original receipt and an unlisted run file ca
   assert.equal(audit.review[0].id, id);
   assert(has(control + '/summary.json'));
   beginTask(root, 'other');
-  const run = '33333333-3333-3333-3333-333333333333';
-  const base = 'artifacts/maintenance/test-history/runs/' + run + '/';
-  put(
-    base + 'results.json',
-    JSON.stringify({ run: { id: run, state: 'passed' } }),
-  );
+  const { run, base } = passedRun('other');
   put(base + 'extra.bin', '1234');
-  recordOutputs(root, 'other', 'verification', [base + 'results.json'], {
-    run,
-    state: 'passed',
-  });
   const result = closeTask(root, 'other', { apply: true });
   assert.equal(result.retention.kind, 'review');
   assert.deepEqual(result.outside, [{ run, count: 1, bytes: 4 }]);
@@ -212,18 +227,11 @@ test('a tracked reader protects the original receipt and an unlisted run file ca
 });
 
 test('reusable proof belongs only to its active task and disappears on close', (t) => {
-  const { root, id, work, register, close, has, path } = fixture(t);
-  const env = { ...process.env, TABLEMAX_TASK_ID: id };
-  delete env.TABLEMAX_TEST_HISTORY_DIR;
+  const { work, register, close, has, path, runInTask } = fixture(t);
   const evidence = new URL('../test/runner/evidence.mjs', import.meta.url).href;
   register();
   const binding = { test: 'reuse' };
-  execFileSync(
-    process.execPath,
-    [
-      '--input-type=module',
-      '-e',
-      `
+  runInTask(`
     import assert from 'node:assert/strict';
     import {EvidenceIndex,keyOf} from ${JSON.stringify(evidence)};
     const value=${JSON.stringify(binding)};
@@ -231,10 +239,7 @@ test('reusable proof belongs only to its active task and disappears on close', (
     const item={value,key:keyOf(value),reusable:true};
     index.save(item,[${JSON.stringify(path)}]);
     assert(index.find(item).proof);
-  `,
-    ],
-    { env, cwd: root, windowsHide: true },
-  );
+  `);
   const index = work + '/reuse/' + keyOf(binding) + '.json';
   assert(has(index));
   close();
@@ -331,7 +336,7 @@ test('visual handoff must be complete and independent before cleanup', (t) => {
       { kind: 'actual-rendering', role: 'host', viewport: '800', path: image },
     ],
   };
-  put(dir + 'preview.json', JSON.stringify(preview));
+  put(dir + 'preview.json', preview);
   put(preview.html, '<img src="../../../tmp/alpha/scratch/report.log">');
   register();
   assert.throws(() => close());
@@ -353,13 +358,10 @@ test('matching index without matching pixels cannot substantiate reuse', (t) => 
   const file = 'shots/example.png',
     index = 'shots/screenshot-index.json';
   put(file);
-  put(
-    index,
-    JSON.stringify({
-      schemaVersion: 1,
-      records: [{ ...snapshot(root, file), path: 'example.png' }],
-    }),
-  );
+  put(index, {
+    schemaVersion: 1,
+    records: [{ ...snapshot(root, file), path: 'example.png' }],
+  });
   const cache = new EvidenceIndex(root);
   cache.save(binding, [index]);
   assert(cache.find(binding).proof);
@@ -374,24 +376,14 @@ test('a registered playback follows the baseline, unrelated JPEG never enters th
     file = output + '/ui/batch/report.json';
   const frame = base + 'frame-0.jpg';
   put(frame);
-  put(
-    base + 'frames.json',
-    JSON.stringify([
-      { name: 'frame-0.jpg', sha256: snapshot(root, frame).sha256 },
-    ]),
-  );
-  put(
-    file,
-    JSON.stringify({
-      task: id,
-      id: 'batch',
-      result: 'passed',
-      phoneFilm: {
-        count: 1,
-        index: snapshot(root, base + 'frames.json').sha256,
-      },
-    }),
-  );
+  const index = base + 'frames.json';
+  put(index, [{ name: 'frame-0.jpg', sha256: snapshot(root, frame).sha256 }]);
+  put(file, {
+    task: id,
+    id: 'batch',
+    result: 'passed',
+    phoneFilm: { count: 1, index: snapshot(root, index).sha256 },
+  });
   recordOutputs(root, id, 'scene', [file], {
     run: 'batch',
     area: 'ui',
@@ -458,8 +450,8 @@ test('studio and review collect only indexed passing captures after the last rea
         purpose: 'key',
       },
     ];
-    put(base + 'screenshot-index.json', JSON.stringify({ records }));
-    put(base + 'report.json', JSON.stringify(report));
+    put(base + 'screenshot-index.json', { records });
+    put(base + 'report.json', report);
     recordScene(root, report, 'ui', new Set());
   }
   assert.equal(close({ apply: false }).count, 7);
@@ -530,15 +522,12 @@ test('only verified temporary galleries retire and a referenced page blocks reti
   put(config);
   put(page);
   put(base + 'desktop.png');
-  put(
-    base + 'report.json',
-    JSON.stringify({
-      task: id,
-      id: 'draft',
-      result: 'passed',
-      html: snapshot(root, page).sha256,
-    }),
-  );
+  put(base + 'report.json', {
+    task: id,
+    id: 'draft',
+    result: 'passed',
+    html: snapshot(root, page).sha256,
+  });
   recordOutputs(
     root,
     id,
@@ -553,12 +542,8 @@ test('only verified temporary galleries retire and a referenced page blocks reti
 });
 
 test('report captures need a passing parent, never claim failures or delivery outputs', (t) => {
-  const { root, id, put, has, output, close } = fixture(t);
-  const run = '11111111-1111-1111-1111-111111111111';
-  const report =
-    'artifacts/maintenance/test-history/runs/' + run + '/results.json';
-  put(report, JSON.stringify({ run: { id: run, state: 'passed' } }));
-  recordOutputs(root, id, 'verification', [report], { run, state: 'passed' });
+  const { root, id, put, has, output, close, passedRun } = fixture(t);
+  const { run } = passedRun();
   for (const [name, owner] of [
     ['first', run],
     ['aborted', 'missing'],
@@ -594,23 +579,15 @@ test('formal screenshots preserve the exact caller options and return bytes', as
 });
 
 test('a scoped producer records new report PNGs without overwriting existing files', (t) => {
-  const { root, id, output, close, put, has } = fixture(t);
-  const run = '22222222-2222-2222-2222-222222222222';
-  const report =
-    'artifacts/maintenance/test-history/runs/' + run + '/results.json';
-  put(report, JSON.stringify({ run: { id: run, state: 'passed' } }));
-  recordOutputs(root, id, 'verification', [report], { run, state: 'passed' });
+  const { output, close, has, passedRun, runInTask } = fixture(t);
+  const { run } = passedRun();
   const path = output + '/sample/screenshots/frame.png';
   const module = new URL(
     '../test/support/report-screenshots.mjs',
     import.meta.url,
   );
-  execFileSync(
-    process.execPath,
-    [
-      '--input-type=module',
-      '-e',
-      `
+  runInTask(
+    `
     import assert from 'node:assert/strict';
     import {captureReportScreenshot} from ${JSON.stringify(module.href)};
     const bytes=Buffer.from('frame');
@@ -621,16 +598,7 @@ test('a scoped producer records new report PNGs without overwriting existing fil
     assert.equal(await write(),bytes);
     await assert.rejects(write,/fresh task capture/);
   `,
-    ],
-    {
-      cwd: root,
-      env: {
-        ...process.env,
-        TABLEMAX_TASK_ID: id,
-        TABLEMAX_TEST_HISTORY_RUN_ID: run,
-      },
-      windowsHide: true,
-    },
+    run,
   );
   assert(has(path));
   close();

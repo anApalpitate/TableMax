@@ -14,7 +14,7 @@ import {
   rmSync,
   lstatSync,
 } from 'node:fs';
-import { basename, resolve, dirname } from 'node:path';
+import { resolve, dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -64,7 +64,13 @@ function integrationConfig(root, limit) {
   );
   return config;
 }
-function runVitest(root, config, label, sharedRun = '') {
+function writeSingleCase(root, file, name, expected = 1) {
+  writeFileSync(
+    resolve(root, file),
+    `import{test,expect}from${JSON.stringify(testLibUrl)};test(${JSON.stringify(name)},()=>expect(1).toBe(${expected}));`,
+  );
+}
+function runVitest(root, config, expectedStatus, sharedRun = '') {
   const temporary = resolve(root, 'runtime-temp');
   mkdirSync(temporary, { recursive: true });
   const result = spawnSync(
@@ -89,11 +95,13 @@ function runVitest(root, config, label, sharedRun = '') {
       timeout: 45000,
     },
   );
-  const prefix = resolve(evidence, `${basename(root)}-${label}`);
-  writeFileSync(`${prefix}-stdout.log`, result.stdout ?? '');
-  writeFileSync(`${prefix}-stderr.log`, result.stderr ?? '');
-  assert.equal(result.error, undefined, result.error?.message);
-  return result;
+  assert.ifError(result.error);
+  assert.equal(
+    result.status,
+    expectedStatus,
+    result.stdout + '\n' + result.stderr,
+  );
+  return new TestHistory(root, 'history');
 }
 function latestReport(history) {
   return history.report(
@@ -227,24 +235,11 @@ test('ordering starts with observed failures, then untested cases, then healthy 
   };
   const healthyGroup = scoped('healthy-group'),
     riskyGroup = scoped('risky-group');
-  history.record(
-    run,
-    'healthy-case-only',
-    rawIdentity(root, healthyGroup.tasks[0]),
-    'passed',
-  );
-  history.record(
-    run,
-    'risky-case-pass',
-    rawIdentity(root, riskyGroup.tasks[0]),
-    'passed',
-  );
-  history.record(
-    run,
-    'risky-case-fail',
-    rawIdentity(root, riskyGroup.tasks[0]),
-    'failed',
-  );
+  const healthy = rawIdentity(root, healthyGroup.tasks[0]);
+  const risky = rawIdentity(root, riskyGroup.tasks[0]);
+  history.record(run, 'healthy-case-only', healthy, 'passed');
+  history.record(run, 'risky-case-pass', risky, 'passed');
+  history.record(run, 'risky-case-fail', risky, 'failed');
   file.tasks = [healthyGroup, riskyGroup];
   sortSuite(file, history);
   assert.deepEqual(
@@ -378,8 +373,7 @@ test('Vitest joins a parent failure budget without finishing it or dispatching b
     `import{test,expect}from${JSON.stringify(testLibUrl)};test('broken',()=>expect(1).toBe(2));test('unstarted',()=>expect(1).toBe(1));`,
   );
   history.close();
-  assert.equal(runVitest(root, config, 'shared-budget', runId).status, 1);
-  const after = new TestHistory(root, 'history');
+  const after = runVitest(root, config, 1, runId);
   const report = after.report(runId);
   assert.equal(report.run.state, 'running');
   assert.equal(report.run.failures, 2);
@@ -400,28 +394,12 @@ test('real Vitest runner orders cases from persistent history and bails without 
     `import{test,expect}from${JSON.stringify(testLibUrl)};test('healthy',()=>expect(1).toBe(1));test.skip('skip',()=>{});test('broken-one',()=>expect(1).toBe(2));test('broken-two',()=>expect(1).toBe(2));test('unstarted',()=>expect(1).toBe(1));`,
   );
   const seed = history.start(2);
-  history.record(
-    seed,
-    'seed-one',
-    testIdentity('vitest', 'cases.test.mjs', ['broken-one']),
-    'failed',
-  );
-  history.record(
-    seed,
-    'seed-two',
-    testIdentity('vitest', 'cases.test.mjs', ['broken-two']),
-    'failed',
-  );
-  history.record(
-    seed,
-    'seed-healthy',
-    testIdentity('vitest', 'cases.test.mjs', ['healthy']),
-    'passed',
-  );
+  const identity = (name) => testIdentity('vitest', 'cases.test.mjs', [name]);
+  history.record(seed, 'seed-one', identity('broken-one'), 'failed');
+  history.record(seed, 'seed-two', identity('broken-two'), 'failed');
+  history.record(seed, 'seed-healthy', identity('healthy'), 'passed');
   history.close();
-  const result = runVitest(root, config, 'threshold');
-  assert.equal(result.status, 1, result.stdout + '\n' + result.stderr);
-  const after = new TestHistory(root, 'history');
+  const after = runVitest(root, config, 1);
   const saved = latestReport(after);
   const cases = saved.cases.filter((row) => row.kind === 'vitest');
   assert.deepEqual(
@@ -429,14 +407,8 @@ test('real Vitest runner orders cases from persistent history and bails without 
     ['broken-one', 'broken-two'],
   );
   assert.ok(cases.every((row) => row.total === 2 && row.passed === 0));
-  assert.equal(
-    after.get(testIdentity('vitest', 'cases.test.mjs', ['healthy']).id).total,
-    1,
-  );
-  assert.equal(
-    after.get(testIdentity('vitest', 'cases.test.mjs', ['unstarted']).id),
-    undefined,
-  );
+  assert.equal(after.get(identity('healthy').id).total, 1);
+  assert.equal(after.get(identity('unstarted').id), undefined);
   assert.equal(saved.run.state, 'stopped');
   after.close();
 });
@@ -445,60 +417,34 @@ test('real multi-file sorting survives restart and a repaired test improves its 
   const { root, history } = fixture();
   const config = integrationConfig(root, 1);
   const previous = history.start(1);
-  history.record(
-    previous,
-    'broken',
-    testIdentity('vitest', 'z-risk.test.mjs', ['risk']),
-    'failed',
-  );
-  history.record(
-    previous,
-    'healthy',
-    testIdentity('vitest', 'a-healthy.test.mjs', ['healthy']),
-    'passed',
-  );
+  const riskCase = testIdentity('vitest', 'z-risk.test.mjs', ['risk']);
+  const healthyCase = testIdentity('vitest', 'a-healthy.test.mjs', ['healthy']);
+  history.record(previous, 'broken', riskCase, 'failed');
+  history.record(previous, 'healthy', healthyCase, 'passed');
   history.close();
-  writeFileSync(
-    resolve(root, 'z-risk.test.mjs'),
-    `import{test,expect}from${JSON.stringify(testLibUrl)};test('risk',()=>expect(1).toBe(2));`,
-  );
-  writeFileSync(
-    resolve(root, 'a-healthy.test.mjs'),
-    `import{test,expect}from${JSON.stringify(testLibUrl)};test('healthy',()=>expect(1).toBe(1));`,
-  );
-  assert.equal(runVitest(root, config, 'failure').status, 1);
-  let after = new TestHistory(root, 'history');
+  writeSingleCase(root, 'z-risk.test.mjs', 'risk', 2);
+  writeSingleCase(root, 'a-healthy.test.mjs', 'healthy');
+  const failed = runVitest(root, config, 1);
   assert.deepEqual(
-    latestReport(after)
+    latestReport(failed)
       .cases.filter((row) => row.kind === 'vitest')
       .map((row) => row.file),
     ['z-risk.test.mjs'],
   );
-  assert.equal(
-    after.get(testIdentity('vitest', 'a-healthy.test.mjs', ['healthy']).id)
-      .total,
-    1,
-  );
-  after.close();
-  writeFileSync(
-    resolve(root, 'z-risk.test.mjs'),
-    `import{test,expect}from${JSON.stringify(testLibUrl)};test('risk',()=>expect(1).toBe(1));`,
-  );
-  const repaired = runVitest(root, config, 'repaired');
-  assert.equal(repaired.status, 0, repaired.stdout + '\n' + repaired.stderr);
-  after = new TestHistory(root, 'history');
-  const saved = latestReport(after);
+  assert.equal(failed.get(healthyCase.id).total, 1);
+  failed.close();
+  writeSingleCase(root, 'z-risk.test.mjs', 'risk');
+  const repaired = runVitest(root, config, 0);
+  const saved = latestReport(repaired);
   assert.equal(saved.run.state, 'passed');
   assert.deepEqual(
     saved.cases.filter((row) => row.kind === 'vitest').map((row) => row.file),
     ['z-risk.test.mjs', 'a-healthy.test.mjs'],
   );
-  const risk = after.get(
-    testIdentity('vitest', 'z-risk.test.mjs', ['risk']).id,
-  );
+  const risk = repaired.get(riskCase.id);
   assert.equal(risk.passed, 1);
   assert.equal(risk.total, 3);
-  after.close();
+  repaired.close();
 });
 
 test('a real failing suite hook stops later work without fabricating outcomes for unstarted test bodies', () => {
@@ -509,9 +455,7 @@ test('a real failing suite hook stops later work without fabricating outcomes fo
     resolve(root, 'hooks.test.mjs'),
     `import{describe,beforeAll,test,expect}from${JSON.stringify(testLibUrl)};describe('broken-group',()=>{beforeAll(()=>{throw Error('fixture hook failure')});test('unstarted-body',()=>expect(1).toBe(1));});test('later',()=>expect(1).toBe(1));`,
   );
-  const result = runVitest(root, config, 'hook');
-  assert.equal(result.status, 1, result.stdout + '\n' + result.stderr);
-  const after = new TestHistory(root, 'history');
+  const after = runVitest(root, config, 1);
   const saved = latestReport(after);
   assert.equal(saved.run.state, 'stopped');
   assert.equal(saved.run.failures, 1);
@@ -540,13 +484,8 @@ test('a real module collection error counts once and prevents the next file from
     resolve(root, 'z-import.test.mjs'),
     "throw Error('fixture collection failure');",
   );
-  writeFileSync(
-    resolve(root, 'a-healthy.test.mjs'),
-    `import{test,expect}from${JSON.stringify(testLibUrl)};test('never-started',()=>expect(1).toBe(1));`,
-  );
-  const result = runVitest(root, config, 'collection');
-  assert.equal(result.status, 1, result.stdout + '\n' + result.stderr);
-  const after = new TestHistory(root, 'history');
+  writeSingleCase(root, 'a-healthy.test.mjs', 'never-started');
+  const after = runVitest(root, config, 1);
   const saved = latestReport(after);
   assert.equal(saved.run.state, 'stopped');
   assert.equal(saved.run.failures, 1);
@@ -565,15 +504,15 @@ test('old successful runs expire without changing totals, failed attempts or imp
   const { history } = fixture();
   try {
     const identity = testIdentity('verification', 'sample.mjs', ['check']);
-    const failed = history.start(2);
-    history.record(failed, failed + ':1', identity, 'failed');
-    history.finish(failed, 'failed', 1);
-    const old = history.start(2);
-    history.record(old, old + ':1', identity, 'passed');
-    history.finish(old, 'passed', 0);
-    const imported = history.start(2);
-    history.record(imported, 'external', identity, 'passed');
-    history.finish(imported, 'passed', 0);
+    function completed(status, eventId) {
+      const id = history.start(2);
+      history.record(id, eventId ?? id + ':1', identity, status);
+      history.finish(id, status, status === 'failed' ? 1 : 0);
+      return id;
+    }
+    const failed = completed('failed');
+    const old = completed('passed');
+    completed('passed', 'external');
     history.db.exec("UPDATE runs SET finished='2001-01-01T00:00:00.000Z'");
     const active = history.start(2);
     assert.equal(history.report(old).run, undefined);
@@ -587,11 +526,7 @@ test('old successful runs expire without changing totals, failed attempts or imp
       false,
     );
     assert.equal(history.get(identity.id).total, 3);
-    for (let i = 0; i < 36; i++) {
-      const id = history.start(2);
-      history.record(id, id + ':1', identity, 'passed');
-      history.finish(id, 'passed', 0);
-    }
+    for (let i = 0; i < 36; i++) completed('passed');
     history.start(2);
     assert.equal(
       history.db
