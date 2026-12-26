@@ -1,6 +1,6 @@
 ---
 name: tablemax-workspace-slimming
-description: 盘点 TableMax 项目容量、复审历史产物或执行已授权的工作区瘦身。系统盘清理和安装器包体优化跳过。
+description: 盘点 TableMax 项目容量，按任务定位增长，复审历史产物或执行已授权的工作区深度瘦身。系统盘清理和安装器包体优化跳过。
 ---
 
 # TableMax 工作区瘦身
@@ -12,6 +12,12 @@ description: 盘点 TableMax 项目容量、复审历史产物或执行已授权
 仓库根目录使用 PowerShell 7.2+ 执行 [Measure-Workspace.ps1](scripts/Measure-Workspace.ps1)。小范围盘点明确指定 `-Root`。只需字节和缺口时加 `-Summary`，绑定现行交付加 `-BindCurrentDelivery`。默认严格低于 6 GB，用户另定时传 `-LimitBytes`。默认只输出 JSON。仅显式 `-Report` 向仓库内已有普通父目录写全新完整报告。
 
 含 Git 和嵌套仓库，按普通路径逻辑长度计，不跟随链接，非原子快照。先看 `completeForOrdinaryFiles`、`projectionMetadataComplete` 和错误计数。不完整只报下界。未知、重复估计和预算均不代表可删除量。查[盘点参数与核算](../../../tools/maintenance/README.md#盘点参数与核算)再用保护、哈希、试压或清单。只读到预算为止。
+
+## 深度瘦身
+
+1. 一次全库盘点同时留起点和分组。已有本轮维护目录时用 `-BindCurrentDelivery -Summary -Report <新文件>`，再读报告的 `taskReview.groups`。它合并 `tmp` 和 `artifacts/maintenance` 下的同名一级目录，按排除已知保护及近期文件后的 `unclassifiedBytes` 降序排列。同名只提供线索。用 `-Top` 控制条数，另看省略量、散落文件与其他根目录，勿把分组再加到总量。
+2. 先查大组的生成器、原任务清单与实际读者。临时工具副本要与保留原包逐成员比对。场景复审从审阅页、回放帧、[对比工具](../../../tools/test/support/scene-comparison.mjs)反查两端构建和截图。保留有效基线、终验和失败反例。通过的中间画面按[同场景替代规则](../../../docs/reference/workspace-maintenance.md#证据留存与低频工具)核对输入、视角、局面与新旧 SHA，区分同字节副本和无法复原的旧画面。
+3. 预览前检查其他任务是否仍在写入。记录活动范围、当前交付、开发快照及保留来源。跨轮退役会让旧清单失效，交付时列明受影响的入口。以新清单执行，清后核对每个路径、保留件与文档入链。
 
 ## 按需复审
 

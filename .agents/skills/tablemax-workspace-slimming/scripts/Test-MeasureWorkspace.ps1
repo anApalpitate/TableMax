@@ -83,6 +83,28 @@ try {
     $rejected = $false
     try { & $measure -Root $root -Summary -Report $out | Out-Null } catch { $rejected = $true }
     Confirm-TestCondition $rejected 'summary rejects report overwrite'
+    foreach ($part in 'tmp/alpha','artifacts/maintenance/alpha','tmp/other','tmp/.env-hidden') {
+        $dir = Join-Path $root $part
+        Assert-TestLocation $dir
+        New-Item -ItemType Directory -Path $dir | Out-Null
+        $created.Add($dir)
+        $path = Join-Path $dir 'fixture.txt'
+        [IO.File]::WriteAllText($path, $payload)
+        $ordinary.Add($path)
+        if ($part -ne 'tmp/alpha') {
+            [IO.File]::SetLastWriteTimeUtc($path,[DateTime]::UtcNow.AddHours(-1))
+        }
+    }
+    $rank = & $measure -Root $root -Depth 1 -Top 1 -Protect 'tmp/alpha' | ConvertFrom-Json
+    $first = $rank.taskReview.groups[0]
+    Confirm-TestCondition ($first.name -eq 'alpha' -and $rank.taskReview.directoryNames -eq 3) 'pair roots before ranking, excluding loose files'
+    Confirm-TestCondition ($first.usage.temporaryBytes -eq $payload.Length -and $first.usage.maintenanceBytes -eq $payload.Length) 'separate task contributions'
+    Confirm-TestCondition ($first.usage.protectedOrRecentBytes -eq $payload.Length -and $first.usage.unclassifiedBytes -eq $payload.Length) 'recent and protected overlap counted once'
+    Confirm-TestCondition ($rank.taskReview.omittedBytes -eq 2 * $payload.Length -and $rank.taskReview.omittedUnclassifiedBytes -eq $payload.Length) 'omitted task totals'
+    $all = & $measure -Root $root -Protect 'artifacts/maintenance/alpha' | ConvertFrom-Json
+    Confirm-TestCondition ($all.taskReview.groups[0].name -eq 'other' -and $all.taskReview.groups.name -notcontains '.env-hidden') 'rank by unclassified bytes and redact sensitive names'
+    $brief = & $measure -Root $root -Summary | ConvertFrom-Json
+    Confirm-TestCondition (-not $brief.taskReview -and $brief.inventory.ordinaryLogicalBytes -eq $all.inventory.ordinaryLogicalBytes) 'grouping does not change the summary budget'
     Write-Host "$checks checks passed"
 } finally {
     foreach ($file in $ordinary) { Assert-TestLocation $file; [IO.File]::Delete($file) }

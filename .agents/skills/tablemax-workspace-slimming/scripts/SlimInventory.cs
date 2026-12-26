@@ -84,6 +84,13 @@ namespace TableMax
             }
         }
 
+        // A shared folder name is a review lead, not proof of shared ownership.
+        private sealed class TaskUsage
+        {
+            public long temporaryBytes, maintenanceBytes, protectedOrRecentBytes, unclassifiedBytes;
+            public long bytes => temporaryBytes + maintenanceBytes;
+        }
+
         private static bool Within(string path, string prefix) =>
             path.Equals(prefix, StringComparison.OrdinalIgnoreCase) ||
             path.StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase);
@@ -352,6 +359,7 @@ namespace TableMax
             var groups = new Dictionary<string, Totals>(Paths);
             var possibleDuplicates = new Dictionary<long, List<Observed>>();
             var evidence = new Dictionary<string, Totals>(Paths);
+            var tasks = new Dictionary<string, TaskUsage>(Paths);
             var extensions = new HashSet<string>(o.HashExtensions, Paths);
             var pending = new HashSet<string>(o.TrialReports, Paths);
             long trialBytes = 0, trialCompressed = 0;
@@ -371,6 +379,18 @@ namespace TableMax
                 if (Within(file.Path, "artifacts/maintenance") || Within(file.Path, "tmp")) {
                     var bucket = Within(file.Path, "tmp") ? "tmp/" : "artifacts/maintenance/";
                     Count(evidence, bucket + EvidenceKind(file.Path), file, recent, guarded);
+                    // Include immediate subdirectories only, independent of -Depth.
+                    var end = file.Path.IndexOf('/', bucket.Length);
+                    if (end > bucket.Length) {
+                        var name = file.Path.Substring(bucket.Length, end - bucket.Length);
+                        if (Sensitive(name)) name = "[sensitive paths]";
+                        if (!tasks.TryGetValue(name, out var usage))
+                            tasks.Add(name, usage = new TaskUsage());
+                        if (bucket == "tmp/") usage.temporaryBytes += file.Bytes;
+                        else usage.maintenanceBytes += file.Bytes;
+                        if (guarded || recent) usage.protectedOrRecentBytes += file.Bytes;
+                        else usage.unclassifiedBytes += file.Bytes;
+                    }
                 }
                 if (pending.Remove(file.Path)) {
                     var compressed = TrialSize(o.Root, file);
@@ -456,6 +476,8 @@ namespace TableMax
             }).ToArray();
 
             var manifestPresent = o.ManifestPath != null;
+            var rankedTasks = tasks.OrderByDescending(pair => pair.Value.unclassifiedBytes)
+                .ThenByDescending(pair => pair.Value.bytes).ThenBy(pair => pair.Key, Paths).ToArray();
             var projection = checked(total.bytes - manifestMatched + o.AdditionalBytes);
             var bound = checked(protectedOrRecent + o.AdditionalBytes);
             var inventory = new {
@@ -490,6 +512,13 @@ namespace TableMax
                 version = 1, root = o.Root, startedUtc = started.ToString("O"), finishedUtc = DateTime.UtcNow.ToString("O"),
                 recentCutoffUtc = new DateTime(recentCutoff, DateTimeKind.Utc).ToString("O"),
                 inventory, budget, rootFiles, directoryLevels, currentDelivery = o.CurrentDelivery,
+                taskReview = new {
+                    directoryNames = rankedTasks.Length,
+                    omittedBytes = rankedTasks.Skip(o.Top).Sum(pair => pair.Value.bytes),
+                    omittedUnclassifiedBytes = rankedTasks.Skip(o.Top).Sum(pair => pair.Value.unclassifiedBytes),
+                    groups = rankedTasks.Take(o.Top).Select(pair => new { name = pair.Key, usage = pair.Value }).ToArray(),
+                    note = "Matching immediate folder names under tmp and artifacts/maintenance only. Unclassified bytes are neither verified savings nor permission to delete."
+                },
                 evidenceByType = evidence.OrderByDescending(pair => pair.Value.bytes)
                     .Select(pair => new { category = pair.Key, totals = pair.Value }).ToArray(),
                 compressionTrial = new {
