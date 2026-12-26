@@ -141,7 +141,13 @@ function CueEmblem({ cue, drawCount }: { cue: UnoCue; drawCount: number }) {
 }
 
 /** Mounted only by the existing new-saved-result gate in the UNO screen. */
-export function SavedEffect({ game }: { game: UnoView }) {
+export function SavedEffect({
+  game,
+  layoutRevision,
+}: {
+  game: UnoView;
+  layoutRevision: number;
+}) {
   const layer = useRef<HTMLDivElement>(null);
   const latest = game.latest;
   useLayoutEffect(() => {
@@ -228,12 +234,14 @@ export function SavedEffect({ game }: { game: UnoView }) {
       .map((id) => seat(id))
       .filter((node): node is HTMLElement => Boolean(node));
     for (const target of highlighted) target.dataset.feedbackTarget = 'true';
+    // A viewport change can move both piles without resizing either card.
+    // Rebind after the table commits, without restarting the flight.
     return () => {
       stop();
       for (const target of highlighted)
         target.removeAttribute('data-feedback-target');
     };
-  }, [latest, game.self?.seatId]);
+  }, [latest, game.self?.seatId, layoutRevision]);
   if (!latest) return null;
   const cue = unoSavedCue(latest, game.phase);
   const presentation = cue ? unoCuePresentation[cue] : null;

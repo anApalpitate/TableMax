@@ -42,6 +42,7 @@ export {
   sceneArc,
   sceneAxis,
   sceneFrame,
+  tableWorkspace,
   sceneCamera,
 } from './viewport/scene';
 export { ScenePlane } from './viewport/ScenePlane';

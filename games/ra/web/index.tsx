@@ -15,7 +15,7 @@ import {
   SessionFeedback,
   SettingHelp,
   sceneAxis,
-  sceneFrame,
+  tableWorkspace,
   useViewportSnapshot,
   useAudioOutput,
   type GameClient,
@@ -61,13 +61,7 @@ function RaScreen({ session }: { session: GameHost }) {
     '--ra-safe-',
   );
   const player = session.role === 'player';
-  const frame = sceneFrame(
-    viewport.available.width,
-    viewport.available.height,
-    player ? 1440 : 1920,
-    player ? 900 : 1080,
-    2,
-  );
+  const frame = tableWorkspace(viewport.available, player);
   const canPlay = useAudioOutput();
   const [soundEnabled, setSoundEnabled] = useSoundPreference();
   const quiet =

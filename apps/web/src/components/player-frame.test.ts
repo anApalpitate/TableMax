@@ -5,9 +5,8 @@ import {
   phoneIsLandscape,
   playerDisplayKey,
   playerFramePath,
-  readPlayerDisplay,
+  workspaceMinimum,
   readWorkspaceDisplay,
-  savePlayerDisplay,
   saveWorkspaceDisplay,
   workspaceDisplayKey,
   workspaceLayout,
@@ -33,7 +32,7 @@ describe('phone-only orientation policy', () => {
   });
 });
 
-describe('opt-in game workspace layout', () => {
+describe('shared player workspace', () => {
   it('keeps portrait until the player chooses wide, even on a landscape display', () => {
     expect(workspaceLayout(1280, 720, 'portrait')).toBe('portrait');
     expect(workspaceLayout(844, 390, 'portrait')).toBe('portrait');
@@ -43,14 +42,19 @@ describe('opt-in game workspace layout', () => {
     expect(workspaceSpace(844, 390)).toEqual({ width: 772, height: 374 });
     expect(workspaceSpace(1280, 720)).toEqual({ width: 1208, height: 704 });
     expect(workspaceSpace(0, 0)).toEqual({ width: 0, height: 0 });
+    const required = workspaceMinimum('640x320');
     const minimum = workspaceSpace(712, 336);
-    expect(workspaceLayout(minimum.width, minimum.height, 'wide')).toBe('wide');
+    expect(
+      workspaceLayout(minimum.width, minimum.height, 'wide', required),
+    ).toBe('wide');
     const narrow = workspaceSpace(711, 336);
-    expect(workspaceLayout(narrow.width, narrow.height, 'wide')).toBe(
+    expect(workspaceLayout(narrow.width, narrow.height, 'wide', required)).toBe(
       'portrait',
     );
     const short = workspaceSpace(712, 335);
-    expect(workspaceLayout(short.width, short.height, 'wide')).toBe('portrait');
+    expect(workspaceLayout(short.width, short.height, 'wide', required)).toBe(
+      'portrait',
+    );
   });
   it('honours a portrait override and safely falls back without changing the preference', () => {
     expect(workspaceLayout(1280, 668, 'portrait')).toBe('portrait');
@@ -58,7 +62,7 @@ describe('opt-in game workspace layout', () => {
     expect(workspaceLayout(959, 700, 'wide')).toBe('wide');
     expect(workspaceLayout(1280, 668, 'wide')).toBe('wide');
   });
-  it('starts the new button preference in portrait without migrating old auto or wide choices', () => {
+  it('prefers explicit v2, then legacy values, and writes only v2', () => {
     const values = new Map<string, string>([
       ['tablemax-workspace-display-mode-v1', 'wide'],
       [playerDisplayKey, 'wide'],
@@ -69,16 +73,39 @@ describe('opt-in game workspace layout', () => {
         values.set(key, value);
       },
     };
-    expect(readWorkspaceDisplay(storage)).toBe('portrait');
+    expect(readWorkspaceDisplay(storage)).toBe('wide');
     values.set(workspaceDisplayKey, 'auto');
+    expect(readWorkspaceDisplay(storage)).toBe('wide');
+    values.set(playerDisplayKey, 'broken');
     expect(readWorkspaceDisplay(storage)).toBe('portrait');
+    values.set(playerDisplayKey, 'portrait');
     saveWorkspaceDisplay(storage, 'wide');
     expect(readWorkspaceDisplay(storage)).toBe('wide');
-    expect(readPlayerDisplay(storage)).toBe('wide');
+    expect(values.get(playerDisplayKey)).toBe('portrait');
+    values.set(playerDisplayKey, 'wide');
     saveWorkspaceDisplay(storage, 'portrait');
     expect(readWorkspaceDisplay(storage)).toBe('portrait');
     expect(values.get('tablemax-workspace-display-mode-v1')).toBe('wide');
     expect(values.get(playerDisplayKey)).toBe('wide');
+  });
+  it('does not change the stored choice when either dimension fails or the game changes', () => {
+    const sizes = ['640x320', '728x320', '900x601'];
+    const picks = sizes.map((space) =>
+      workspaceLayout(688, 484, 'wide', workspaceMinimum(space)),
+    );
+    expect(picks).toEqual(['wide', 'portrait', 'portrait']);
+    for (const bad of [
+      undefined,
+      'invalid',
+      '20x0',
+      '900x-42',
+      '900x601px',
+      '10000x400',
+      '900x1900',
+    ])
+      expect(workspaceMinimum(bad)).toEqual({ width: 728, height: 320 });
+    expect(workspaceSpace(3840, 2160)).toEqual({ width: 2880, height: 1800 });
+    expect(workspaceSpace(3440, 720).width).toBe(1600);
   });
   it('keeps the default and current button choice usable with unavailable storage', () => {
     expect(readWorkspaceDisplay(null)).toBe('portrait');
@@ -207,17 +234,17 @@ describe('player display preferences', () => {
   });
   it('defaults safely and tolerates blocked storage', () => {
     for (const value of [null, '', 'broken', 'portrait'])
-      expect(readPlayerDisplay({ getItem: () => value })).toBe('portrait');
-    expect(readPlayerDisplay(null)).toBe('portrait');
+      expect(readWorkspaceDisplay({ getItem: () => value })).toBe('portrait');
+    expect(readWorkspaceDisplay(null)).toBe('portrait');
     expect(
-      readPlayerDisplay({
+      readWorkspaceDisplay({
         getItem: () => {
           throw new Error('blocked');
         },
       }),
     ).toBe('portrait');
     expect(() =>
-      savePlayerDisplay(
+      saveWorkspaceDisplay(
         {
           setItem: () => {
             throw new Error('blocked');
@@ -235,10 +262,10 @@ describe('player display preferences', () => {
         values.set(key, value);
       },
     };
-    savePlayerDisplay(storage, 'wide');
-    expect(readPlayerDisplay(storage)).toBe('wide');
-    expect([...values.keys()]).toEqual([playerDisplayKey]);
-    savePlayerDisplay(storage, 'portrait');
-    expect(readPlayerDisplay(storage)).toBe('portrait');
+    saveWorkspaceDisplay(storage, 'wide');
+    expect(readWorkspaceDisplay(storage)).toBe('wide');
+    expect([...values.keys()]).toEqual([workspaceDisplayKey]);
+    saveWorkspaceDisplay(storage, 'portrait');
+    expect(readWorkspaceDisplay(storage)).toBe('portrait');
   });
 });

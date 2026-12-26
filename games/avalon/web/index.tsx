@@ -15,7 +15,7 @@ import {
   SessionFeedback,
   avatarFor,
   useAudioOutput,
-  sceneFrame,
+  tableWorkspace,
   useViewportSnapshot,
   type GameClient,
   type GameHost,
@@ -164,23 +164,9 @@ function AvalonScreen({ session }: { session: GameHost }) {
   );
   const { role, view, connected, locked, canControl, command } = session;
   const frame =
-    role === 'host'
-      ? sceneFrame(
-          viewport.available.width,
-          viewport.available.height,
-          1920,
-          1080,
-          2,
-        )
-      : viewport.available.width >= 960
-        ? sceneFrame(
-            viewport.available.width,
-            viewport.available.height,
-            1440,
-            900,
-            2,
-          )
-        : null;
+    role === 'host' || viewport.available.width >= 960
+      ? tableWorkspace(viewport.available, role !== 'host')
+      : null;
   const game = view?.gameView as AvalonView | null;
   const player = role === 'player';
   const [panel, setPanel] = useState<
@@ -268,6 +254,7 @@ function AvalonScreen({ session }: { session: GameHost }) {
     : undefined;
   return (
     <main
+      data-player-min-wide={role === 'player' ? '960x320' : undefined}
       className={`avalon-screen av-screen--${role}`}
       data-av-world
       data-av-viewport={viewportId}

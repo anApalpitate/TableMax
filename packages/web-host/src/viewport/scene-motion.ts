@@ -59,7 +59,13 @@ export function observeSceneMotion(
   const preference = win.matchMedia('(prefers-reduced-motion: reduce)');
   let request = 0,
     closed = false;
-  const observer = new win.ResizeObserver(queue);
+  // ResizeObserver already runs after layout and before paint. Waiting one
+  // more frame can draw a stale endpoint on a short flight during a resize.
+  const observer = new win.ResizeObserver(() => {
+    if (request) win.cancelAnimationFrame(request);
+    request = 0;
+    refresh();
+  });
   function stop() {
     if (closed) return;
     closed = true;

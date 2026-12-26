@@ -5,9 +5,32 @@ import {
   sceneArc,
   sceneAxis,
   sceneFrame,
+  tableWorkspace,
   sceneCamera,
 } from './scene';
 describe('world and screen coordinates', () => {
+  it('keeps pointer anchors stable with a nonzero viewport origin and local zoom', () => {
+    const world = { x: 0, y: 0, width: 200, height: 100 },
+      stage = { x: 30, y: 50, width: 400, height: 200 };
+    const camera = sceneCamera(world, stage)!;
+    const from = { x: 130, y: 100 },
+      to = { x: 190, y: 150 };
+    const center = camera.moveCenter(from, to, 4);
+    expect(center).toEqual({ x: 60, y: 25 });
+    if (!center) throw new Error('Missing center');
+    expect(
+      sceneCamera(world, stage, { center, scale: 4 })!.project({
+        x: 50,
+        y: 25,
+      }),
+    ).toEqual(to);
+    expect(camera.moveCenter(from, to, 0)).toBeUndefined();
+    expect(camera.moveCenter(from, { x: NaN, y: 0 }, 4)).toBeUndefined();
+    expect(tableWorkspace(stage, true).width).toBe(1440);
+    expect(
+      tableWorkspace({ width: 3840, height: 2160 }, false, { max: 1.8 }).width,
+    ).toBe(3456);
+  });
   it('preserves exact public endpoints and applies the owner’s deflection limit in local coordinates', () => {
     const a = { x: 180.25, y: -16 },
       b = { x: 120.25, y: 64 };

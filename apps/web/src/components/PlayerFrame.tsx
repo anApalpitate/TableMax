@@ -4,14 +4,13 @@ import {
   isPhonePlayer,
   phoneIsLandscape,
   playerFramePath,
-  readPlayerDisplay,
+  workspaceMinimum,
+  workspaceDisplayKey,
   readWorkspaceDisplay,
-  savePlayerDisplay,
   saveWorkspaceDisplay,
   type PlayerDisplay,
   workspaceLayout,
   workspaceSpace,
-  type WorkspacePreference,
 } from './player-frame';
 import './player-frame.css';
 import { PhoneOrientationGuard } from './PhoneOrientationGuard';
@@ -26,40 +25,26 @@ export function PlayerFrame({ initialUrl }: { initialUrl: string }) {
     phoneIsLandscape(screen.orientation?.type, screen.width, screen.height),
   );
   const blocked = phone && landscape;
-  const [large, setLarge] = useState(
-    () => window.matchMedia('(min-width: 800px)').matches,
-  );
-  const [preferred, setPreferred] = useState<PlayerDisplay>(() => {
+  const preference = (): PlayerDisplay => {
     try {
-      return readPlayerDisplay(window.localStorage);
+      return readWorkspaceDisplay(window.localStorage);
     } catch {
       return 'portrait';
     }
-  });
-  const [contract, setContract] = useState(false);
+  };
+  const [displayPreference, setPreferred] = useState<PlayerDisplay>(preference);
+  const [declaration, setDeclaration] = useState<string>();
+  const minimum = workspaceMinimum(declaration);
   const [space, setSpace] = useState(() =>
     workspaceSpace(window.innerWidth, window.innerHeight),
   );
-  const [workspacePreference, setWorkspacePreference] =
-    useState<WorkspacePreference>(() => {
-      try {
-        return readWorkspaceDisplay(window.localStorage);
-      } catch {
-        return 'portrait';
-      }
-    });
-  const mode = phone
-    ? contract
-      ? 'portrait'
-      : 'mobile'
-    : contract
-      ? workspaceLayout(space.width, space.height, workspacePreference)
-      : desktop && large
-        ? preferred
-        : 'mobile';
   const canSwitchWorkspace =
-    workspaceLayout(space.width, space.height, 'wide') === 'wide';
-  const displayPreference = contract ? workspacePreference : preferred;
+    desktop &&
+    !phone &&
+    workspaceLayout(space.width, space.height, 'wide', minimum) === 'wide';
+  const layout = canSwitchWorkspace ? displayPreference : 'portrait';
+  // Legacy compact consumers (including the box library) still select mobile.
+  const mode = canSwitchWorkspace ? layout : 'mobile';
   const frame = useRef<HTMLIFrameElement>(null);
   const disconnect = useRef<(() => void) | null>(null);
   const applyDisplay = useCallback(() => {
@@ -71,12 +56,11 @@ export function PlayerFrame({ initialUrl }: { initialUrl: string }) {
       )
         return;
       child.document.documentElement.dataset.playerDisplay = mode;
-      if (contract) child.document.documentElement.dataset.playerLayout = mode;
-      else delete child.document.documentElement.dataset.playerLayout;
+      child.document.documentElement.dataset.playerLayout = layout;
     } catch {
       /* An unrelated document does not receive player presentation. */
     }
-  }, [mode, contract]);
+  }, [mode, layout]);
   useEffect(() => {
     let previousWidth = window.innerWidth;
     const changed = () => {
@@ -95,18 +79,27 @@ export function PlayerFrame({ initialUrl }: { initialUrl: string }) {
   }, []);
   useEffect(applyDisplay, [applyDisplay]);
   useEffect(() => {
-    const query = window.matchMedia('(min-width: 800px)');
-    const changed = () => setLarge(query.matches);
-    query.addEventListener('change', changed);
-    return () => query.removeEventListener('change', changed);
+    const changed = (e: StorageEvent) => {
+      if (
+        e.key === workspaceDisplayKey &&
+        (e.newValue === 'wide' || e.newValue === 'portrait')
+      )
+        setPreferred(e.newValue);
+    };
+    window.addEventListener('storage', changed);
+    return () => window.removeEventListener('storage', changed);
   }, []);
   const loaded = useCallback(() => {
     applyDisplay();
     disconnect.current?.();
+    setDeclaration(undefined);
     const child = frame.current?.contentWindow;
     if (!child) return;
     try {
-      if (child.location.origin !== window.location.origin) return;
+      if (
+        !playerFramePath(new URL(child.location.href), window.location.origin)
+      )
+        return;
     } catch {
       return;
     }
@@ -126,29 +119,32 @@ export function PlayerFrame({ initialUrl }: { initialUrl: string }) {
       }
     };
     child.addEventListener('popstate', synchronize);
-    const detect = () =>
-      setContract(
-        Boolean(
-          child.document.querySelector(
-            '[data-player-layout-contract="three-v1"]',
-          ),
-        ),
+    const doc = child.document;
+    const detect = () => {
+      const main = doc.querySelector<HTMLElement>(
+        '.room-root main, #root > main',
       );
+      const declared = main?.dataset.playerMinWide;
+      setDeclaration(
+        declared ??
+          (main?.dataset.playerLayoutContract === 'three-v1'
+            ? '640x320'
+            : undefined),
+      );
+    };
     const observer = new MutationObserver(detect);
     observer.observe(child.document.documentElement, {
       subtree: true,
       childList: true,
       attributes: true,
-      attributeFilter: ['data-player-layout-contract'],
+      attributeFilter: ['data-player-layout-contract', 'data-player-min-wide'],
     });
     let focusFrame = 0;
     const focusChanged = () => {
       cancelAnimationFrame(focusFrame);
       focusFrame = requestAnimationFrame(() => {
         if (
-          !child.document.activeElement?.matches(
-            'input,textarea,[contenteditable="true"]',
-          )
+          !doc.activeElement?.matches('input,textarea,[contenteditable="true"]')
         )
           setSpace(workspaceSpace(window.innerWidth, window.innerHeight));
       });
@@ -204,7 +200,7 @@ export function PlayerFrame({ initialUrl }: { initialUrl: string }) {
       className="player-frame"
       data-scene-frame
       data-player-display={mode}
-      data-workspace-layout={contract ? mode : undefined}
+      data-workspace-layout={layout}
     >
       <div className="player-frame__scene" aria-hidden="true">
         <span className="player-frame__cards player-frame__cards--left" />
@@ -212,7 +208,7 @@ export function PlayerFrame({ initialUrl }: { initialUrl: string }) {
         <span className="player-frame__chip player-frame__chip--left" />
         <span className="player-frame__chip player-frame__chip--right" />
       </div>
-      {!phone && (contract ? canSwitchWorkspace : desktop && large) && (
+      {canSwitchWorkspace && (
         <button
           type="button"
           className="player-frame__display"
@@ -223,11 +219,9 @@ export function PlayerFrame({ initialUrl }: { initialUrl: string }) {
           aria-pressed={displayPreference === 'wide'}
           onClick={() => {
             const next = displayPreference === 'wide' ? 'portrait' : 'wide';
-            if (contract) setWorkspacePreference(next);
-            else setPreferred(next);
+            setPreferred(next);
             try {
-              if (contract) saveWorkspaceDisplay(window.localStorage, next);
-              else savePlayerDisplay(window.localStorage, next);
+              saveWorkspaceDisplay(window.localStorage, next);
             } catch {
               /* Memory preference remains usable. */
             }

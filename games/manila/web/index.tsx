@@ -45,7 +45,7 @@ import '../ui/host-layout.css';
 import '../ui/harbor-layout.css';
 import '../ui/stage.css';
 import { useBoardAnchor } from '../ui/useBoardAnchor';
-import { sceneFrame as tableFrame } from '@tablemax/web-host';
+import { tableWorkspace } from '@tablemax/web-host';
 import { useActionGuidance } from '../ui/useActionGuidance';
 import { VoyageResultCard } from '../ui/VoyageResult';
 import '../ui/voyage-layout.css';
@@ -62,13 +62,16 @@ import '../ui/market-board.css';
 function ManilaScreen({ session }: { session: GameHost }) {
   const { view, role, command, connected, locked, canControl } = session;
   const net = useViewportSnapshot('.mn-screen[data-mn-layout]', '--mn-inset-');
-  const wide = net.available.width >= 900 && net.available.height >= 601;
+  const minWide = { width: 900, height: 601 };
+  const wide =
+    net.available.width >= minWide.width &&
+    net.available.height >= minWide.height;
   const frame =
-    role === 'player'
-      ? wide
-        ? tableFrame(net.available.width, net.available.height, 1440, 900, 2)
-        : undefined
-      : tableFrame(net.available.width, net.available.height, 1920, 1080, 1.8);
+    role === 'player' && !wide
+      ? undefined
+      : tableWorkspace(net.available, role === 'player', {
+          max: role === 'player' ? 2 : 1.8,
+        });
   // On wide tables the status joins the header's grid. Keep it inside the
   // toolbar so the host measures its text and avatar when placing the receipt.
   const statusInToolbar = role !== 'player' || wide;
@@ -403,6 +406,9 @@ function ManilaScreen({ session }: { session: GameHost }) {
       className={`manila-screen mn-screen mn-screen--${role}${role === 'player' && wide ? ' mn-wide' : ''}`}
       data-mn-layout={role !== 'player' ? 'H' : wide ? 'L' : 'P'}
       data-mn-world
+      data-player-min-wide={
+        role === 'player' ? minWide.width + 'x' + minWide.height : undefined
+      }
       style={
         {
           '--mn-viewport-width': `${net.viewport.width}px`,

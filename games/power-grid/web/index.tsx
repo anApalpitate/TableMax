@@ -53,7 +53,7 @@ import { RulesGuide } from '@tablemax/web-host';
 import { powerGridRulebookFor } from '../ui/RulesGuide';
 import { avatarFor } from '@tablemax/web-host';
 import { useAudioOutput } from '@tablemax/web-host';
-import { sceneFrame, useViewportSnapshot } from '@tablemax/web-host';
+import { tableWorkspace, useViewportSnapshot } from '@tablemax/web-host';
 
 const logCategories = [
   { id: 'all', label: '全部记录', verbs: [] as string[] },
@@ -99,10 +99,9 @@ function PowerGridScreen({ session }: { session: RoomSession }) {
   );
   const { role, view, connected, command, locked, canControl, motion } =
     session;
-  const frame =
-    role === 'player'
-      ? sceneFrame(net.available.width, net.available.height, 1440, 900, 1.92)
-      : sceneFrame(net.available.width, net.available.height, 1920, 1080, 1.85);
+  const frame = tableWorkspace(net.available, role === 'player', {
+    max: role === 'player' ? 1.92 : 1.85,
+  });
   const game = view?.gameView as PowerGridView | null;
   const canPlay = useAudioOutput();
   const [panel, setPanel] = useState<
@@ -443,6 +442,7 @@ function PowerGridScreen({ session }: { session: RoomSession }) {
   );
   return (
     <main
+      data-player-min-wide={role === 'player' ? '960x320' : undefined}
       className={`pg-screen pg-screen--${role}${motion.length && view?.playMode !== 'test' ? ' pg-saved' : ''}`}
       data-pg-viewport={viewportId}
       data-pg-world

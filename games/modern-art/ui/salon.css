@@ -615,11 +615,11 @@
    collection links share a light footer with the latest announcement. */
 @media (max-width: 639px) {
   .ma-screen.player[data-ma-world][data-ma-viewport] {
-    padding-top: max(6px, var(--ma-safe-top));
-    gap: 6px;
+    --ma-phone-gap: clamp(2px, calc(5dvh - 31px), 6px);
+    gap: var(--ma-phone-gap);
   }
   .ma-screen.player[data-ma-world] .ma-table {
-    gap: 6px;
+    gap: var(--ma-phone-gap, 6px);
   }
   .ma-screen.player[data-ma-world] .ma-table .ma-market--summary {
     position: relative;
@@ -690,15 +690,15 @@
   }
   .ma-screen.player[data-ma-world] .ma-table .ma-player__operations {
     min-block-size: 0;
-    padding: 6px 8px;
-    gap: 4px;
+    padding: var(--ma-phone-gap, 6px) 8px;
+    gap: min(4px, var(--ma-phone-gap, 6px));
     border-radius: 12px;
   }
   .ma-screen.player[data-ma-world] .ma-player__operations .ma-wallet {
     padding-bottom: 3px;
   }
   .ma-screen.player[data-ma-world] .ma-player__operations .ma-bid__submit {
-    margin-top: 4px;
+    margin-top: min(4px, var(--ma-phone-gap, 6px));
   }
   .ma-screen.player[data-ma-world] .ma-table .ma-player__cards {
     padding-block: 3px;

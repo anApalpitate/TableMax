@@ -1,6 +1,6 @@
 import { useGameDetails } from '../game-clients/details';
 import { useState, useId, type CSSProperties } from 'react';
-import { sceneFrame, useViewportSnapshot } from '@tablemax/web-host';
+import { tableWorkspace, useViewportSnapshot } from '@tablemax/web-host';
 import { useCoverTone } from '../assets/cover-tone';
 import {
   AVATAR_PRESETS,
@@ -121,13 +121,10 @@ function BoxScreenContent({ session }: { session: RoomSession }) {
     `[data-box-viewport="${boxId}"]`,
     '--box-safe-',
   );
-  const frame = sceneFrame(
-    viewport.available.width,
-    viewport.available.height,
-    1600,
-    1080,
-    1.85,
-  );
+  const frame = tableWorkspace(viewport.available, false, {
+    width: 1600,
+    max: 1.85,
+  });
   const owner = view?.seats.find((seat) => seat.id === view.ownerSeatId);
   const position = self
     ? view?.seats.findIndex((seat) => seat.id === self.id)

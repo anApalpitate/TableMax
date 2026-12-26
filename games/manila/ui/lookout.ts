@@ -57,14 +57,12 @@ export function harborCamera(vertical: boolean, size: Surface, camera: Camera) {
   };
   const transform = sceneCamera(world, stage, { center, scale })!;
   function move(from: Point, to: Point, nextZoom = zoom): Camera {
-    const anchor = transform.read(from);
     const amount = Math.max(1, Math.min(3.5, nextZoom));
+    const next = transform.moveCenter(from, to, amount * fit!.scale);
+    if (!next) return { zoom, center };
     return {
       zoom: amount,
-      center: {
-        x: anchor.x - (to.x - size.width / 2) / (amount * fit!.scale),
-        y: anchor.y - (to.y - size.height / 2) / (amount * fit!.scale),
-      },
+      center: next,
     };
   }
   return { ...transform, move, center, zoom };

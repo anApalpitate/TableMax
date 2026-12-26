@@ -15,7 +15,7 @@ import {
   ScreenLink,
   SessionFeedback,
   useAudioOutput,
-  sceneFrame,
+  tableWorkspace,
   useViewportSnapshot,
   type GameClient,
   type GameHost,
@@ -83,22 +83,7 @@ function UnoScreen({ session }: { session: GameHost }) {
     '--uno-safe-',
   );
   const { role, view, connected, locked, canControl, command } = session;
-  const frame =
-    role === 'host'
-      ? sceneFrame(
-          viewport.available.width,
-          viewport.available.height,
-          1920,
-          1080,
-          2,
-        )
-      : sceneFrame(
-          viewport.available.width,
-          viewport.available.height,
-          1440,
-          900,
-          2,
-        );
+  const frame = tableWorkspace(viewport.available, role !== 'host');
   const game = view?.gameView as UnoView | null;
   const [panel, setPanel] = useState<
     'menu' | 'rules' | 'players' | 'history' | null
@@ -193,6 +178,7 @@ function UnoScreen({ session }: { session: GameHost }) {
                 : `${names[game?.turnSeat ?? ''] ?? '下一位'}的回合`;
   return (
     <main
+      data-player-min-wide={role === 'player' ? '960x320' : undefined}
       className={`uno-screen uno-screen--${role}`}
       data-uno-world
       data-uno-reversing={
@@ -209,7 +195,9 @@ function UnoScreen({ session }: { session: GameHost }) {
           '--uno-work-width': frame.width + 'px',
           '--uno-work-height': frame.height + 'px',
           '--uno-frame-scale': frame.scale + 'px',
-          '--uno-viewport-height': `${viewport.viewport.height}px`,
+          '--uno-viewport-height': player
+            ? `${viewport.viewport.height}px`
+            : '100dvh',
           '--uno-net-width': `${viewport.available.width}px`,
           '--uno-safe-top': 'env(safe-area-inset-top, 0px)',
           '--uno-safe-right': 'env(safe-area-inset-right, 0px)',
@@ -605,6 +593,7 @@ function UnoScreen({ session }: { session: GameHost }) {
             )}
           {shownSaved && (
             <SavedEffect
+              layoutRevision={viewport.revision}
               key={`${view.instanceId}:${view.branch}:${game.latest?.serial}`}
               game={game}
             />

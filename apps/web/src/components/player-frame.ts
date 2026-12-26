@@ -32,17 +32,38 @@ export function phoneIsLandscape(
 export const playerDisplayKey = 'tablemax-player-display-mode';
 
 export type WorkspacePreference = PlayerDisplay;
-// The button-based workspace starts in portrait instead of inheriting v1 auto/wide.
+// Write a single explicit choice. Older records remain a read-only fallback.
 export const workspaceDisplayKey = 'tablemax-workspace-display-mode-v2';
+export type WorkspaceMinimum = Readonly<{ width: number; height: number }>;
+export const defaultMinimum: WorkspaceMinimum = { width: 728, height: 320 };
+export function workspaceMinimum(value: string | undefined): WorkspaceMinimum {
+  const match = /^([1-9]\d{2,3})x([1-9]\d{2,3})$/.exec(value ?? '');
+  if (!match) return defaultMinimum;
+  const width = Number(match[1]),
+    height = Number(match[2]);
+  return width >= 320 && width <= 2880 && height >= 320 && height <= 1800
+    ? { width, height }
+    : defaultMinimum;
+}
+
 export function workspaceSpace(width: number, height: number) {
-  return { width: Math.max(0, width - 72), height: Math.max(0, height - 16) };
+  // Match the CSS caps even if the current iframe is in portrait.
+  const available = Math.max(0, width - 72);
+  return {
+    width: Math.min(available, Math.max(1600, Math.min(2880, height * 1.6))),
+    height: Math.min(
+      Math.max(0, height - 16),
+      Math.max(1066.667, Math.min(1800, available * 0.68)),
+    ),
+  };
 }
 export function workspaceLayout(
   width: number,
   height: number,
   preference: WorkspacePreference,
+  minimum: WorkspaceMinimum = defaultMinimum,
 ): PlayerDisplay {
-  const fits = width >= 640 && height >= 320;
+  const fits = width >= minimum.width && height >= minimum.height;
   return preference === 'wide' && fits ? 'wide' : 'portrait';
 }
 
@@ -50,9 +71,11 @@ export function readWorkspaceDisplay(
   storage: Pick<Storage, 'getItem'> | null,
 ): PlayerDisplay {
   try {
-    return storage?.getItem(workspaceDisplayKey) === 'wide'
-      ? 'wide'
-      : 'portrait';
+    for (const key of [workspaceDisplayKey, playerDisplayKey]) {
+      const value = storage?.getItem(key);
+      if (value === 'portrait' || value === 'wide') return value;
+    }
+    return 'portrait';
   } catch {
     return 'portrait';
   }
@@ -88,25 +111,4 @@ export function isDesktopPlayer(device: {
   return /Windows|Win32|Win64|Mac|Linux|CrOS|Chrome OS/i.test(
     platform + device.userAgent,
   );
-}
-
-export function readPlayerDisplay(
-  storage: Pick<Storage, 'getItem'> | null,
-): PlayerDisplay {
-  try {
-    return storage?.getItem(playerDisplayKey) === 'wide' ? 'wide' : 'portrait';
-  } catch {
-    return 'portrait';
-  }
-}
-
-export function savePlayerDisplay(
-  storage: Pick<Storage, 'setItem'> | null,
-  mode: PlayerDisplay,
-) {
-  try {
-    storage?.setItem(playerDisplayKey, mode);
-  } catch {
-    // Private/blocked storage must not disable this session's layout control.
-  }
 }

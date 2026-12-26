@@ -46,6 +46,16 @@ export function sceneFrame(
   };
 }
 
+// Reference art dimensions constrain growth only. Local controls still reflow
+// against the actual surface, including at sizes below the reference artwork.
+export function tableWorkspace(
+  available: { width: number; height: number },
+  player: boolean,
+  { width = player ? 1440 : 1920, height = player ? 900 : 1080, max = 2 } = {},
+) {
+  return sceneFrame(available.width, available.height, width, height, max);
+}
+
 type Point = { x: number; y: number };
 type Bounds = Point & { width: number; height: number };
 
@@ -119,7 +129,21 @@ export function sceneCamera(
     width: world.width * scale,
     height: world.height * scale,
   };
-  return { x, y, scale, project, read, bounds };
+  // Keep the same world point beneath a cursor or pinch midpoint. Each game
+  // still owns zoom limits, clamping, insets and the decision to follow.
+  function moveCenter(from: Point, to: Point, nextScale: number) {
+    if (
+      !(nextScale > 0) ||
+      ![nextScale, from.x, from.y, to.x, to.y].every(Number.isFinite)
+    )
+      return;
+    const anchor = read(from);
+    return {
+      x: anchor.x - (to.x - stage.x - stage.width / 2) / nextScale,
+      y: anchor.y - (to.y - stage.y - stage.height / 2) / nextScale,
+    };
+  }
+  return { x, y, scale, project, read, bounds, moveCenter };
 }
 
 /** Convert the center of a measured object into the local CSS space of an

@@ -204,19 +204,15 @@ export function zoomCamera(
   const previousScale = cameraScale(surface, camera.zoom);
   const nextScale = cameraScale(surface, next);
   const point = anchor ?? { x: surface.width / 2, y: surface.height / 2 };
-  const previous = mapProjection(surface, camera.center, previousScale)?.read(
-    point,
-  );
-  const projected = mapProjection(surface, camera.center, nextScale)?.read(
-    point,
-  );
-  if (!previous || !projected) return camera;
+  const center = mapProjection(
+    surface,
+    camera.center,
+    previousScale,
+  )?.moveCenter(point, point, nextScale);
+  if (!center) return camera;
   return clampCamera(
     {
-      center: {
-        x: camera.center.x + (previous.x - projected.x),
-        y: camera.center.y + (previous.y - projected.y),
-      },
+      center,
       zoom: next,
       follow: false,
     },

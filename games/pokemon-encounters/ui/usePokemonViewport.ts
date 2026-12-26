@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useState, type CSSProperties } from 'react';
-import { sceneFrame, useViewportSnapshot } from '@tablemax/web-host';
+import { tableWorkspace, useViewportSnapshot } from '@tablemax/web-host';
 
 type Layout = 'H' | 'P' | 'L';
 function preference() {
@@ -36,9 +36,7 @@ export function usePokemonViewport(player: boolean) {
           ? 'L'
           : 'P';
   const frame =
-    layout !== 'P'
-      ? sceneFrame(width, height, player ? 1440 : 1920, player ? 900 : 1080, 2)
-      : null;
+    layout !== 'P' ? tableWorkspace(viewport.available, player) : null;
   return {
     id,
     layout,

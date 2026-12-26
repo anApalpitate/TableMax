@@ -151,8 +151,8 @@
 .player-frame__display {
   position: absolute;
   z-index: 2;
-  top: 18px;
-  right: 24px;
+  top: 8px;
+  right: 8px;
   display: grid;
   place-items: center;
   width: 48px;
@@ -180,14 +180,6 @@
   outline: 3px solid #8a5625;
   outline-offset: 4px;
 }
-.player-frame[data-player-display='wide'] {
-  padding: 16px 80px 16px 16px;
-}
-.player-frame[data-player-display='wide'] .player-frame__viewport {
-  width: min(1600px, calc(100vw - 96px));
-  height: calc(100dvh - 32px);
-  border-radius: 18px;
-}
 .player-frame[data-player-display='mobile'] {
   display: block;
   padding: 0;
@@ -203,48 +195,14 @@
   display: none;
 }
 
-.player-frame[data-workspace-layout] .player-frame__display {
-  top: 8px;
-  right: 8px;
-}
-.player-frame[data-workspace-layout='wide'] {
+.player-frame[data-player-display='wide'] {
   padding: 8px 64px 8px 8px;
 }
-.player-frame[data-workspace-layout='wide'] .player-frame__viewport {
-  width: min(1600px, calc(100vw - 72px));
-  height: calc(100dvh - 16px);
-}
-@media (max-width: 711px) {
-  .player-frame[data-workspace-layout='portrait'] {
-    display: block;
-    padding: 0;
-  }
-  .player-frame[data-workspace-layout='portrait'] .player-frame__viewport {
-    width: 100%;
-    max-width: none;
-    height: 100dvh;
-    border-radius: 0;
-    box-shadow: none;
-  }
-  .player-frame[data-workspace-layout='portrait'] .player-frame__scene {
-    display: none;
-  }
-}
-
-/* On large landscape displays keep the wide player frame landscape. Leave
-   the display switch outside it, and never rescale the embedded document. */
-.player-frame[data-scene-frame][data-player-display='wide']
-  .player-frame__viewport {
-  --frame-x: 96px;
-  --frame-y: 32px;
-  width: min(calc(100vw - var(--frame-x)), clamp(1600px, 160dvh, 2880px));
+.player-frame[data-player-display='wide'] .player-frame__viewport {
+  width: min(calc(100vw - 72px), clamp(1600px, 160dvh, 2880px));
   height: min(
-    calc(100dvh - var(--frame-y)),
-    clamp(1066.667px, calc((100vw - var(--frame-x)) * 0.68), 1800px)
+    calc(100dvh - 16px),
+    clamp(1066.667px, calc((100vw - 72px) * 0.68), 1800px)
   );
-}
-.player-frame[data-scene-frame][data-workspace-layout='wide']
-  .player-frame__viewport {
-  --frame-x: 72px;
-  --frame-y: 16px;
+  border-radius: 18px;
 }

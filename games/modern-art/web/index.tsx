@@ -41,7 +41,7 @@ import { useAudioOutput } from '@tablemax/web-host';
 import { modernArtRulebook } from '../ui/RulesGuide';
 import { RulesGuide } from '@tablemax/web-host';
 import { useAuctionEntrance } from '../ui/AuctionEntrance';
-import { sceneFrame, useViewportSnapshot } from '@tablemax/web-host';
+import { tableWorkspace, useViewportSnapshot } from '@tablemax/web-host';
 
 function ModernArtScreen({ session }: { session: RoomSession }) {
   const viewportId = useId();
@@ -60,22 +60,11 @@ function ModernArtScreen({ session }: { session: RoomSession }) {
     view?.playMode === 'test' || view?.paused || !connected,
     role === 'player',
   );
-  const frame =
-    role !== 'player'
-      ? sceneFrame(
-          viewport.available.width,
-          viewport.available.height,
-          1920,
-          1080,
-          1.8,
-        )
-      : sceneFrame(
-          viewport.available.width,
-          viewport.available.height,
-          1440,
-          1000,
-          1.9,
-        );
+  const frame = tableWorkspace(
+    viewport.available,
+    role === 'player',
+    role === 'player' ? { height: 1000, max: 1.9 } : { max: 1.8 },
+  );
   const clock =
     connected && game?.phase === 'auction'
       ? (view?.decisionClock ?? null)
@@ -226,6 +215,7 @@ function ModernArtScreen({ session }: { session: RoomSession }) {
       data-ma-viewport={viewportId}
       ref={stage}
       data-ma-world
+      data-player-min-wide={role === 'player' ? '640x320' : undefined}
       style={
         {
           '--ma-viewport-height': `${viewport.viewport.height}px`,
