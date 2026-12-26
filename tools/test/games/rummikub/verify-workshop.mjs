@@ -4,6 +4,7 @@ import {
   withTable,
 } from '../../support/source-table.mjs';
 import { beginFrameSample } from '../../support/frame-sample.mjs';
+import { paintedTable } from '../../support/table-scene.mjs';
 import { beginPlaybackSample } from '../../support/playback-sample.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
@@ -15,6 +16,34 @@ function layout(root) {
   ].map((el) => el.getBoundingClientRect());
   return {
     rack: rects.length,
+    boardModels: root.querySelectorAll(
+      '.rk-table[data-physical] [data-tile-id][data-physical]',
+    ).length,
+    rackModels: root.querySelectorAll(
+      '[data-own-rack] [data-tile-id][data-physical]',
+    ).length,
+    selectedModels: root.querySelectorAll('[data-selected=true][data-physical]')
+      .length,
+    bounds: [
+      '.rk-table',
+      '.rk-workspace-scroll',
+      '.rk-rack-section',
+      '[data-own-rack]',
+      '[data-own-rack] [data-tile-id]',
+    ].map((selector) => {
+      const el = root.querySelector(selector);
+      if (!el) return null;
+      const { x, y, width, height } = el.getBoundingClientRect();
+      return [
+        selector,
+        el.hasAttribute('data-physical'),
+        getComputedStyle(el).display,
+        x,
+        y,
+        width,
+        height,
+      ];
+    }),
     small: rects.filter((b) => b.width < 44 || b.height < 44).length,
     publicTiles: root.querySelectorAll('[data-saved-table] [data-tile-id]')
       .length,
@@ -41,12 +70,14 @@ await verifyTable('rummikub', async (env) => {
       const actor = tokens.find(
         (t) => view(t).self.seatId === host().gameView.turnSeat,
       );
-      const desk = await open(
+      const ready = (role, seat) =>
+        paintedTable(env.report, open, role, seat, '.rk-table');
+      const desk = await ready(
           'desktop',
           tokens.find((t) => t !== actor),
         ),
-        phone = await open('phone', actor),
-        admin = await open('host');
+        phone = await ready('phone', actor),
+        admin = await ready('host');
       const all = [admin, desk, phone];
       const sync = () => Promise.all(all.map((c) => c.sync()));
       const snap = async (c, name) => {
@@ -54,6 +85,11 @@ await verifyTable('rummikub', async (env) => {
         assert(b.overflow <= 1);
         assert.equal(b.small, 0);
         if (c === admin) assert.equal(b.rack, 0);
+        if (c === admin && name === 'placed') assert.equal(b.boardModels, 3);
+        if (c === phone && name === 'start')
+          assert.equal(b.rackModels, 14, JSON.stringify(b));
+        if (c === phone && name === 'valid')
+          assert.equal(b.boardModels, 3, JSON.stringify(b));
       };
       await admin.page.emulateMedia({ reducedMotion: 'no-preference' });
       await phone.frame.locator('[data-turn-workshop]').waitFor();

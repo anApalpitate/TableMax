@@ -26,11 +26,13 @@ import { turnScope } from '../ui/draft';
 import { RummikubSoundControl } from '../ui/audio';
 import { rummikubRulebook } from '../ui/RulesGuide';
 import { scoreLabel } from '../ui/labels';
+import { RackScene } from './RackScene';
 import '../ui/style.css';
 import '../ui/viewport-layout.css';
 import '../ui/tabletop.css';
 import '../ui/ivory.css';
 import './scene-world.css';
+import './scene.css';
 
 function RummikubScreen({ session }: { session: GameHost }) {
   const { role, view, connected, locked, canControl, command } = session;
@@ -142,6 +144,14 @@ function RummikubScreen({ session }: { session: GameHost }) {
       data-phase={game?.phase}
       data-play-mode={view?.playMode ?? 'play'}
     >
+      {game?.phase === 'playing' && (
+        <RackScene
+          compact={
+            role === 'player' &&
+            (net.available.width < 960 || net.available.height < 580)
+          }
+        />
+      )}
       <header
         className="rk-toolbar"
         data-interaction-dock={role === 'player' || undefined}

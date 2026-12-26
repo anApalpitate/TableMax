@@ -322,6 +322,10 @@ export function PlayerWorkshop({
   return (
     <div className="rk-workshop" data-turn-workshop data-draft-scope={scope}>
       <div className="rk-workshop-nav">
+        <div className="rk-dual-heading">
+          <h2>桌面草稿</h2>
+          <span className="rk-draft-label">仅你可见</span>
+        </div>
         <div className="rk-section-nav" role="group" aria-label="工作区位置">
           <button
             type="button"
