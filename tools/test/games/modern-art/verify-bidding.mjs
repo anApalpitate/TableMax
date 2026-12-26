@@ -13,6 +13,9 @@ import {
 
 import { assertDraft, assertStable } from '../../support/viewport-matrix.mjs';
 
+// Open and sealed auctions share a submit control. Only the open auction
+// exposes an enabled/disabled bid action when the minimum changes.
+const openBid = '[data-ma-action=bid]';
 const layout = {
   subject: '.ma-auction__paintings .ma-card__art',
   // The sealed-bid player layout uses per-seat envelopes instead of the
@@ -194,7 +197,7 @@ await verifyBidding('modern-art', async (env) => {
           }
         };
         const amount = phone.frame.locator('#ma-bid-amount');
-        const submit = phone.frame.locator('.ma-bid [type=submit]');
+        const submit = phone.frame.locator(layout.action);
         assert.equal(
           await admin.frame
             .locator('.ma-wallet,.ma-bid,.ma-private-bid')
@@ -329,9 +332,7 @@ await verifyBidding('modern-art', async (env) => {
             after: await deskDraft.inputValue(),
             min: Number(await deskDraft.getAttribute('min')),
             expectedMin: 38,
-            disabled: await desk.frame
-              .locator('[data-ma-action=bid]')
-              .isDisabled(),
+            disabled: await desk.frame.locator(openBid).isDisabled(),
           };
           assertDraft(info.draft);
         }
@@ -560,7 +561,7 @@ await verifyBidding('modern-art', async (env) => {
         inspect: async (c, item, metrics) => {
           checkLayout(metrics);
           if (item.device === 'phone' && item.kind !== 'full') {
-            const submit = c.frame.locator('[data-ma-action=bid]');
+            const submit = c.frame.locator(openBid);
             await submit.scrollIntoViewIfNeeded();
             await submit.tap({ trial: true });
             checkLayout(await c.capture('short-' + item.height, measure));
