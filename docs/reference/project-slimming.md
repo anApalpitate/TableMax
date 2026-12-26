@@ -1,5 +1,15 @@
 # 项目瘦身与最近结果
 
+## 审阅输出与隔离运行时回收（2026-12-26）
+
+**本轮只清理 `artifacts` 内的历史产物。** [开始盘点](../../artifacts/maintenance/artifact-review-261226-b/before.json)时该目录有 10,844,015,562 字节。同期[另一次维护](#历史验证与临时副本续清2026-12-26)在这里删除了 6,558 个文件、3,411,401,522 字节。本轮排除这些成员，复核 22 个一级目录。真实安装提取证明、完整交付及恢复材料、旧 Electron 迁移原档、研究和素材原件、测试历史、在用审阅依赖及来源未明的文件继续保留。
+
+本轮[单次执行](../../artifacts/maintenance/reviewed-retirements/artifact-review-261226-b.json)删除 11 个已完成任务的 834 张过程图，共 **502,907,858 字节**。含源码布局检查、图册走查，以及已有后续通过记录的失败轮中与失败无关的普通截图。保留原报告、失败反例和复验关联。旧报告中的图片路径不保证可复看，已退役成员见[执行清单](../../artifacts/maintenance/artifact-review-261226-b/approved.json)和[来源分组](../../artifacts/maintenance/artifact-review-261226-b/review.json)。[逐项复核](../../artifacts/maintenance/artifact-review-261226-b/verified.json)确认候选均已移除，1,913 份保留件哈希不变，包含 53 个页面的 2,012 条依赖关系。执行前后目录净减 502,903,231 字节，差额 4,627 字节为执行台账。未重新操作全部历史页面。
+
+**新任务实测。** [两个通过轮次](../../artifacts/maintenance/task-records/artifact-review-261226-b/summary.json)覆盖隐藏工作台、阿瓦隆审阅、隔离源码运行时构建和离线图册。连同本次盘点临时文件，收尾回收 815 个文件、166,809,884 字节，未识别残留为零。该数跨 `tmp` 和 `artifacts`，不累加至历史净减。交付测试会话的解压副本做了隔离回归和现行清单路径核对，未启动安装器。
+
+[收尾盘点](../../artifacts/maintenance/task-records/artifact-review-261226-b/after.json)时全库逻辑体积 14,985,390,626 字节，仍高于 6 GB 目标。两次盘点均含嵌套仓库，跳过 1,791 个重解析点，扫描和保护错误均为零，当前交付指针未变。计入本次盘点报告后，`artifacts` 复测为 59,490 个文件、6,938,919,159 字节。整个时段目录净减 3,905,096,403 字节，含并行维护和新增记录，按逻辑文件长度计量。
+
 ## 历史验证与临时副本续清（2026-12-26）
 
 **本轮净减 5.57 GB，终值 15.65 GB，未达到 6 GB。** [起点](../../artifacts/maintenance/deep-261226-b/before.json) 21,223,895,262 字节，[执行前](../../artifacts/maintenance/deep-261226-b/preapply.json) 21,374,643,114 字节，[清后](../../artifacts/maintenance/task-records/deep-261226-b/after.json) 15,653,066,521 字节。三次均统计普通路径的逻辑长度，包含两个嵌套仓库，跳过 1,791 个重解析点，扫描与保护检查错误均为零。非原子快照，数字不代表 NTFS 实际释放量。
