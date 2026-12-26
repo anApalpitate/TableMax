@@ -294,7 +294,7 @@ export function allowed(task, kind, path) {
   }
 }
 function isSceneEngineMember(name) {
-  return /^runtime\/v1\/godot-4\.8-db4f4b1b\/(?:godot\.(?:wasm\.gz|js|audio\.(?:position\.)?worklet\.js)|(?:LICENSE|COPYRIGHT)\.txt)$/.test(
+  return /^runtime\/v1\/godot-4\.8-db4f4b1b\/(?:scene-worker\.js|godot\.(?:wasm\.gz|js|audio\.(?:position\.)?worklet\.js)|(?:LICENSE|COPYRIGHT)\.txt)$/.test(
     name,
   );
 }

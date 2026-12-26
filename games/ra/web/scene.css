@@ -1,0 +1,55 @@
+.ra-table[data-ra-world] > [data-table-scene] {
+  z-index: -1;
+}
+.ra-table[data-ra-world]:has(> [data-table-scene='ready']) .ra-horizon {
+  visibility: hidden;
+}
+.ra-table.shell[data-ra-world]:has(> [data-table-scene='ready'])
+  .ra-board[data-physical-board] {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: #fff4d3;
+}
+.ra-table[data-ra-world]:has(> [data-table-scene='ready'])
+  .ra-board[data-physical-board]::before,
+.ra-table[data-ra-world]:has(> [data-table-scene='ready'])
+  .ra-board[data-physical-board]
+  .ra-lot
+  > li::before {
+  visibility: hidden;
+}
+.ra-table[data-ra-world]:has(> [data-table-scene='ready'])
+  .ra-board[data-physical-board]
+  .ra-lot
+  > li {
+  background: transparent;
+  box-shadow: none;
+  border-color: transparent;
+}
+.ra-table[data-ra-world]:has(> [data-table-scene='ready'])
+  .ra-board[data-physical-board]
+  .ra-lot
+  .ra-tile {
+  filter: none;
+  border-radius: 10% 10% 5% 5%;
+  scale: 0.94;
+}
+.ra-table[data-ra-world]:has(> [data-table-scene='ready'])
+  .ra-board[data-physical-board]
+  .ra-central-disk
+  .ra-sun {
+  box-shadow: none;
+}
+.ra-table[data-ra-world]:has(> [data-table-scene='ready'])
+  .ra-board[data-physical-board]
+  :is(.ra-status h2, .ra-center-label, .ra-board-note, .ra-track) {
+  color: #fffaf0;
+  text-shadow: 0 1px 2px #2f190d;
+}
+.ra-table[data-ra-world]:has(> [data-table-scene='ready'])
+  :is(.ra-compact-auction article, .ra-seat-summary):not([data-active='true']) {
+  background: linear-gradient(145deg, #235e61, #123f48);
+  color: #fff9e7;
+  border-color: #ddaf69;
+}

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { paintedTable } from '../../support/table-scene.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import * as game from '../../../../games/ra/index.ts';
@@ -100,11 +101,22 @@ await verifyBidding('ra', async (env) => {
       };
       checkProjection();
       assert.equal(table().actor, view(draw).self.seatId);
-      const phone = await open('phone', caller);
-      const desk = await open('desktop', first);
-      const admin = await open('host');
+      const ready = (role, seat) =>
+        paintedTable(env.report, open, role, seat, '.ra-board');
+      const phone = await ready('phone', caller);
+      const desk = await ready('desktop', first);
+      const admin = await ready('host');
       const clients = [phone, desk, admin];
-      for (const c of clients) await c.frame.locator('.ra-table').waitFor();
+      for (const c of clients) {
+        await c.frame.locator('.ra-table').waitFor();
+        assert.equal(
+          await c.frame
+            .locator('.ra-board[data-physical-board] .ra-lot > li')
+            .count(),
+          8,
+          c.device,
+        );
+      }
       await desk.frame.locator('html[data-player-display=wide]').waitFor();
       assert.ok((await desk.measureScreen(measure)).width >= 1000);
       const capture = async (label) => {

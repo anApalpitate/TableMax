@@ -97,6 +97,8 @@ SQLite 使用 `node:sqlite` 的 `DatabaseSync`，只封装打开、准备语句�
 
 ### Godot Web 桌面场景
 
+支持离屏 WebGL 2 的环境优先在[专用 Worker](../../tools/build/scene-worker.js)内运行单线程模板。页面通过 [OffscreenCanvas](https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/transferControlToOffscreen) 转交绘制，原有 DOM 处理输入。Worker 只为固定模板提供无交互的画布接口，禁用声音与持久目录。单次只有一个活动实例。卸载后释放引擎和画布，空闲脚本宿主最多保留 45 秒。新桌不复用上一桌的实例或回调。缺少离屏支持时走同页模板。两条路径出错均保留网页棋盘。实际浏览器支持与运行速度仍按设备实测。
+
 采用 Godot 4.8 stable 的 Compatibility、GDScript、WebGL 2 和单线程 Web 模板。编译时按[场景构建](../../tools/build/README.md#桌面场景)取得固定字节与原始许可。Windows、Mac 或其他浏览器玩家只连房间服务，运行时从同源读取，局域网无需访问第三方。完整 Mac 主机另行交付。盒子和二维游戏不请求引擎。浏览器没有 WebGL 2 或启动失败时，保留同一局的横屏棋盘和操作。
 
 平台只带一份版本化的 `/runtime/v1/godot-4.8-db4f4b1b/`，包含同目录下的 `LICENSE.txt` 与 `COPYRIGHT.txt`。Wasm 按 `application/wasm` 返回，预先 gzip 压缩，客户端不接受时按协商解压。允许同文档进桌的受控页面编译 Wasm，保留原有脚本来源、嵌入策略与桌面桥接校验。仅开发工具使用 Godot 编辑器。产品中无本机引擎进程。

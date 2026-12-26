@@ -45,6 +45,16 @@ async function sceneInputs(root, game) {
   };
   await visit(workspace, '');
   if (!spec['table.gd']) throw Error('Scene entry missing');
+  // Only games deriving their view from the screen-space geometry helper
+  // receive it. Independent worlds keep their own camera and mesh pipeline.
+  if (
+    /^extends "res:\/\/geometry\.gd"/m.test(
+      await readFile(spec['table.gd'], 'utf8'),
+    )
+  ) {
+    if (spec['geometry.gd']) throw Error('Reserved scene helper');
+    spec['geometry.gd'] = resolve(root, shell, 'geometry.gd');
+  }
   const files = {};
   for (const [name, path] of Object.entries(spec))
     files[name] = sha((await readFile(path, 'utf8')).replaceAll('\r\n', '\n'));

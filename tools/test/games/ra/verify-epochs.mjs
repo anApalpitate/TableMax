@@ -4,6 +4,7 @@ import { captureBrowserScreenshot } from '../../support/screenshots.mjs';
 import * as game from '../../../../games/ra/index.ts';
 import { verifyTable, withTable } from '../../support/source-table.mjs';
 import { beginFrameSample } from '../../support/frame-sample.mjs';
+import { paintedTable } from '../../support/table-scene.mjs';
 import { beginPlaybackSample } from '../../support/playback-sample.mjs';
 
 function layout(root) {
@@ -62,9 +63,11 @@ await verifyTable('ra', async (env) => {
     { scene, game, names, seed: 1 },
     async ({ open, act, host, view, tokens, committed, submissions }) => {
       const table = () => host().gameView;
-      const admin = await open('host'),
-        desk = await open('desktop', tokens[0]),
-        phone = await open('phone', tokens[3]);
+      const ready = (role, seat) =>
+        paintedTable(env.report, open, role, seat, '.ra-board');
+      const admin = await ready('host'),
+        desk = await ready('desktop', tokens[0]),
+        phone = await ready('phone', tokens[3]);
       const clients = [admin, desk, phone];
       await admin.page.emulateMedia({ reducedMotion: 'no-preference' });
       for (const c of clients) await c.frame.locator('.ra-table').waitFor();

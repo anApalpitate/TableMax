@@ -10,6 +10,8 @@ export interface TableSceneProps {
   still?: boolean;
   /** Sample animated HTML anchors only while their saved motion is active. */
   tracking?: (root: HTMLElement) => boolean;
+  /** Subtrees that own local edits, such as a rack or a reorderable group. */
+  watch?: string;
 }
 
 /** One bounded, detachable scene. HTML remains the input and accessibility
@@ -21,6 +23,7 @@ export function TableScene({
   compact = false,
   still = false,
   tracking,
+  watch,
 }: TableSceneProps) {
   const holder = useRef<HTMLDivElement>(null);
   const update = useRef<() => void>(() => {});
@@ -50,7 +53,8 @@ export function TableScene({
     let queued = 0;
     let previous = '';
     let visible = true;
-    let send: ((payload: string) => void) | undefined;
+    let send:
+      ((payload: string, width?: number, height?: number) => void) | undefined;
     let stop: (() => void) | undefined;
     const fail = () => {
       if (disposed) return;
@@ -82,8 +86,10 @@ export function TableScene({
       );
       const width = Math.max(1, Math.round(rect.width * scale));
       const height = Math.max(1, Math.round(rect.height * scale));
-      if (canvas.width !== width) canvas.width = width;
-      if (canvas.height !== height) canvas.height = height;
+      if (canvas.dataset.renderer !== 'worker') {
+        if (canvas.width !== width) canvas.width = width;
+        if (canvas.height !== height) canvas.height = height;
+      }
       if (!stop) {
         stop = mountScene(canvas, pack, game, {
           ready(write) {
@@ -104,12 +110,14 @@ export function TableScene({
         const json = JSON.stringify({
           width: rect.width,
           height: rect.height,
+          pixelWidth: width,
+          pixelHeight: height,
           compact: options.compact,
           still: options.still || reduced.matches,
           scene,
         });
         if (json !== previous) {
-          send(json);
+          send(json, width, height);
           previous = json;
         }
         if (options.tracking?.(root)) refresh();
@@ -120,6 +128,45 @@ export function TableScene({
     }
     const size = new ResizeObserver(refresh);
     size.observe(node);
+    const changes =
+      watch &&
+      new MutationObserver((records) => {
+        for (const entry of records) {
+          if (node.contains(entry.target)) continue;
+          if (entry.target instanceof Element && entry.target.closest(watch)) {
+            refresh();
+            return;
+          }
+          if (
+            entry.type === 'childList' &&
+            [...entry.addedNodes, ...entry.removedNodes].some(
+              (child) =>
+                child instanceof Element &&
+                (child.matches(watch) || child.querySelector(watch)),
+            )
+          ) {
+            refresh();
+            return;
+          }
+        }
+      });
+    if (changes)
+      changes.observe(root, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: [
+          'class',
+          'style',
+          'aria-pressed',
+          'data-selected',
+          'data-fresh',
+          'data-occupied',
+          'data-face',
+          'data-kind',
+          'data-state',
+        ],
+      });
     const visibleArea = new IntersectionObserver(([entry]) => {
       visible = Boolean(entry?.isIntersecting);
       refresh();
@@ -138,6 +185,7 @@ export function TableScene({
       disposed = true;
       cancelAnimationFrame(queued);
       size.disconnect();
+      if (changes) changes.disconnect();
       visibleArea.disconnect();
       root.removeEventListener('scroll', refresh, true);
       root.removeEventListener('transitionend', refresh);
@@ -150,7 +198,7 @@ export function TableScene({
       stop?.();
       canvas.remove();
     };
-  }, [pack, game]);
+  }, [pack, game, watch]);
   return (
     <div
       ref={holder}

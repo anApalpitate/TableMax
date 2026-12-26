@@ -463,7 +463,10 @@ export async function inputsFor(unit, phase = createReadPhase('inputs')) {
     await visit('tools/build/service-brotli.mjs');
   if (unit.kind === 'metadata')
     await visit('packages/game-sdk/src/metadata.mjs');
-  if (unit.id === 'platform-runtime') await visit('tools/build/godot-web.mjs');
+  if (unit.id === 'platform-runtime') {
+    await visit('tools/build/godot-web.mjs');
+    await visit('tools/build/scene-worker.js');
+  }
   if (
     unit.kind === 'resources' &&
     unit.inputs.some((file) => file.endsWith('.pck'))

@@ -158,6 +158,12 @@ it('serves role routes, rejects unknown APIs, and keeps data paths private', asy
   const dataDir = mkdtempSync(join(tmpdir(), 'tablemax-service-'));
   writeFileSync(join(webDir, 'index.html'), '<html>local fixture</html>');
   writeFileSync(join(webDir, 'fixture.js'), 'export const fixture = true;');
+  const display = 'runtime/v1/godot-4.8-db4f4b1b';
+  mkdirSync(join(webDir, display), { recursive: true });
+  writeFileSync(
+    join(webDir, display, 'scene-worker.js'),
+    'self.onmessage=()=>{};',
+  );
   const service = await createService(
     {
       host: '127.0.0.1',
@@ -172,6 +178,14 @@ it('serves role routes, rejects unknown APIs, and keeps data paths private', asy
     expect(health.statusCode).toBe(200);
     expect(health.body).not.toContain(dataDir);
     const asset = await service.app.inject('/fixture.js');
+    const worker = await service.app.inject('/' + display + '/scene-worker.js');
+    expect(worker.statusCode).toBe(200);
+    expect(worker.headers['content-security-policy']).toContain(
+      "script-src 'self' 'wasm-unsafe-eval';",
+    );
+    expect(worker.headers['content-security-policy']).not.toContain(
+      "'unsafe-eval'",
+    );
     expect(asset.statusCode).toBe(200);
     expect(asset.body).toBe('export const fixture = true;');
     expect(asset.headers['content-security-policy']).not.toContain(

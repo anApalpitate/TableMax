@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import * as game from '../../../../games/manila/index.ts';
 import { verifyTable, withTable } from '../../support/source-table.mjs';
+import { displayResources } from '../../support/table-scene.mjs';
 
 function geometry(root) {
   const rect = (el) => {
@@ -141,6 +142,7 @@ await verifyTable('manila', async (env) => {
         });
         await painted(client);
         const g = await client.capture('harbor', geometry);
+        g.resources.push(...(await displayResources(client.page)));
         assert.equal(g.slots.length, 3);
         if (client.device === 'phone') {
           assert.equal(g.ticks.length, 3);

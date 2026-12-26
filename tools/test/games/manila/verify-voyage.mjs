@@ -3,6 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { verifyTable, withTable, digest } from '../../support/source-table.mjs';
+import { paintedTable } from '../../support/table-scene.mjs';
 import { seed, names, sequence, voyageGame } from './voyage-fixture.mjs';
 const scene = 'voyage',
   diceSeed = 176592,
@@ -280,11 +281,13 @@ await verifyTable('manila', async (env) => {
       assert.equal(before.movement, 1);
       const mover = actor();
       assert.equal(mover, tokens[4]);
-      const admin = await open('host'),
-        player = await open('desktop', mover),
-        phone = await open('phone', tokens[1]),
-        still = await open('phone', tokens[2]),
-        tablet = await open('phone', tokens[3]);
+      const ready = (role, seat) =>
+        paintedTable(report, open, role, seat, '.mn-harbor');
+      const admin = await ready('host'),
+        player = await ready('desktop', mover),
+        phone = await ready('phone', tokens[1]),
+        still = await ready('phone', tokens[2]),
+        tablet = await ready('phone', tokens[3]);
       still.device = 'phone-reduced';
       tablet.device = 'tablet';
       await tablet.page.setViewportSize({ width: 900, height: 621 });

@@ -36,6 +36,7 @@ import {
   LotInspection,
 } from './player-board';
 import { Horizon } from './horizon';
+import { TempleScene } from './TempleScene';
 import { AuctionRecap, AuctionRecordPanel } from './auction-recap';
 import { DecisionControls, type Exchange } from './decision-controls';
 import { raRulebook } from './rules-guide';
@@ -47,6 +48,7 @@ import './era.css';
 import { WingedSun } from './WingedSun';
 import './nile.css';
 import './short-table.css';
+import './scene.css';
 
 const causes = {
   drawRa: '抽到拉',
@@ -212,6 +214,16 @@ function RaScreen({ session }: { session: GameHost }) {
       data-players={game?.players.length}
     >
       <Horizon epoch={game?.epoch} />
+      {game && (
+        <TempleScene
+          epoch={game.epoch}
+          player={player}
+          compact={
+            player &&
+            (viewport.available.width < 1000 || viewport.available.height < 580)
+          }
+        />
+      )}
       <header className="ra-header">
         <ScreenLink
           className="button secondary ra-home"

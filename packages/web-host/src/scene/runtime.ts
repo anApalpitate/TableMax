@@ -19,7 +19,7 @@ type Runtime = new (config: {
   onExit(): void;
   onPrintError(message: string): void;
 }) => Instance;
-type Write = (packet: string) => void;
+type Write = (packet: string, width?: number, height?: number) => void;
 type Bridge = {
   ready(id: string, receive: Write): void;
   painted(id: string): void;
@@ -48,6 +48,118 @@ function bounded<T>(promise: Promise<T>, timeout: number) {
     timer = setTimeout(() => reject(new Error('Scene timeout')), timeout);
   });
   return Promise.race([promise, deadline]).finally(() => clearTimeout(timer));
+}
+
+// A single threaded Web build can still own a dedicated display worker.
+// Long WebGL shader links then leave the room, controls and timer responsive.
+// Reuse only the script host. Each table gets a fresh engine, ID and canvas.
+let worker: Worker | undefined;
+let idleTimer: ReturnType<typeof setTimeout> | undefined;
+function discard(display: Worker) {
+  if (worker === display) worker = undefined;
+  display.terminate();
+}
+function idle(display: Worker) {
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => discard(display), 45000);
+}
+async function background(canvas: HTMLCanvasElement) {
+  if (
+    !window.Worker ||
+    !window.OffscreenCanvas ||
+    !canvas.transferControlToOffscreen
+  )
+    return;
+  clearTimeout(idleTimer);
+  if (worker) return worker;
+  const display = new Worker(base.slice(0, -5) + 'scene-worker.js', {
+    name: 'tablemax-display',
+  });
+  try {
+    const available = await bounded(
+      new Promise<boolean>((resolve, reject) => {
+        display.onmessage = ({ data }) => resolve(data.type === 'available');
+        display.onerror = () =>
+          reject(new Error('Cannot initialize the display worker'));
+      }),
+      12000,
+    );
+    if (!available) {
+      discard(display);
+      return;
+    }
+    display.onmessage = null;
+    display.onerror = null;
+    worker = display;
+    return display;
+  } catch (error) {
+    discard(display);
+    throw error;
+  }
+}
+async function drawInWorker(
+  display: Worker,
+  canvas: HTMLCanvasElement,
+  id: string,
+  path: string,
+  callback: Callback,
+  stop: Promise<void>,
+  fail: () => void,
+  active: () => boolean,
+) {
+  const exited = signal();
+  const painted = signal();
+  const onLoss = (event: Event) => {
+    event.stopImmediatePropagation();
+    fail();
+  };
+  canvas.addEventListener('webglcontextlost', onLoss);
+  canvas.id = id;
+  canvas.dataset.renderer = 'worker';
+  display.onmessage = ({ data }) => {
+    if (data.id !== id) return;
+    if (data.type === 'idle') {
+      exited.resolve();
+      fail();
+    }
+    if (!active()) return;
+    if (data.type === 'ready') {
+      callback.ready((packet, width, height) => {
+        if (active())
+          display.postMessage({ type: 'draw', id, packet, width, height });
+      });
+    } else if (data.type === 'painted') {
+      painted.resolve();
+      callback.painted();
+    } else if (data.type === 'failed') fail();
+  };
+  display.onerror = () => {
+    discard(display);
+    fail();
+  };
+  try {
+    const surface = canvas.transferControlToOffscreen();
+    display.postMessage({ type: 'mount', id, pack: path, canvas: surface }, [
+      surface,
+    ]);
+    await bounded(Promise.race([painted.promise, stop]), 37000);
+    await stop;
+  } catch {
+    fail();
+  } finally {
+    canvas.removeEventListener('webglcontextlost', onLoss);
+    if (worker === display) {
+      try {
+        display.postMessage({ type: 'stop', id });
+        await bounded(exited.promise, 2400);
+        idle(display);
+      } catch {
+        discard(display);
+      }
+    }
+    display.onmessage = null;
+    display.onerror = null;
+  }
 }
 
 async function loadRuntime(host: SceneWindow) {
@@ -122,6 +234,20 @@ export function mountScene(
     if (unavailable || !window.WebAssembly || !window.WebGL2RenderingContext)
       return fail();
     const path = scenePackPath(pack, window.location.origin, game);
+    const display = await background(canvas);
+    if (display) {
+      if (!alive) return idle(display);
+      return drawInWorker(
+        display,
+        canvas,
+        id,
+        path,
+        callback,
+        stop.promise,
+        fail,
+        () => alive && !broken,
+      );
+    }
     const Engine = await loadRuntime(host);
     if (!alive) return;
     canvas.id = id;
@@ -164,7 +290,11 @@ export function mountScene(
       },
     });
     host.TableMaxSurface = bridge;
-    canvas.addEventListener('webglcontextlost', fail);
+    const onLoss = (event: Event) => {
+      event.stopImmediatePropagation();
+      fail();
+    };
+    canvas.addEventListener('webglcontextlost', onLoss);
     let started = false;
     try {
       await bounded(engine.startGame(), 25000);
@@ -174,7 +304,7 @@ export function mountScene(
     } catch {
       fail();
     } finally {
-      canvas.removeEventListener('webglcontextlost', fail);
+      canvas.removeEventListener('webglcontextlost', onLoss);
       if (host.TableMaxSurface === bridge) delete host.TableMaxSurface;
       if (started) {
         try {

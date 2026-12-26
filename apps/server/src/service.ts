@@ -257,7 +257,11 @@ export async function createService(
     // Entering a table uses pushState, so its original box document needs
     // Wasm permission too. Neither arbitrary JS evaluation nor iframe access
     // to the management page is required.
-    const wasm = management || player ? " 'wasm-unsafe-eval'" : '';
+    const renderer =
+      /^\/runtime\/v1\/godot-4\.8-db4f4b1b\/scene-worker\.js$/.test(
+        request.url,
+      );
+    const wasm = management || player || renderer ? " 'wasm-unsafe-eval'" : '';
     reply.header(
       'Content-Security-Policy',
       `default-src 'self'; script-src 'self'${wasm}; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'none'; frame-ancestors ${player ? "'self'" : "'none'"}${management ? "; frame-src 'none'" : ''}`,

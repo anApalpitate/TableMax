@@ -1,0 +1,321 @@
+import assert from 'node:assert/strict';
+import { verifyTable, withTable } from '../support/source-table.mjs';
+import { phoneBox, phoneTable } from '../support/viewport-matrix.mjs';
+
+// One player document and one real catalog, with an isolated service. Measure
+// visible layout and first paint separately. No reload between any two rooms.
+await verifyTable('catalog', async (env) => {
+  await withTable(
+    env,
+    {
+      scene: 'switching',
+      catalog: true,
+      lobby: true,
+      names: ['浮云', '小舟', '霞光', '新月'],
+    },
+    async ({ open, send, host, hostToken, view, tokens, submissions }) => {
+      const me = tokens[0];
+      const user = await open('phone', me);
+      const { frame, page } = user;
+      page.on('console', (msg) => {
+        if (msg.text().startsWith('[table-3d]') || msg.type() === 'error')
+          console.log('display', msg.text().split('\n')[0].slice(0, 165));
+      });
+      const seat = view(me).self.seatId;
+      const doc = await frame.locator('html').elementHandle();
+      const box = frame.locator('.box-screen');
+      const scene = frame.locator('[data-table-scene]');
+      const requests = [];
+      const ids = new Set();
+      const route = (r) => {
+        const url = new URL(r.url());
+        if (/\.(pck|wasm)$|\/godot\.js$/.test(url.pathname))
+          requests.push(url.pathname);
+      };
+      page.on('request', route);
+      await box.waitFor();
+      assert.deepEqual(
+        await doc.evaluate(() =>
+          performance
+            .getEntriesByType('resource')
+            .filter((x) => /\.(pck|wasm)$|\/godot\.js$/.test(x.name))
+            .map((x) => x.name),
+        ),
+        [],
+      );
+      const state = () =>
+        doc.evaluate((el) => ({
+          live: el.isConnected,
+          table: document.querySelectorAll('main[data-player-table]').length,
+          canvases: document.querySelectorAll('[data-table-scene] canvas')
+            .length,
+          layers: document.querySelectorAll('[data-table-scene]').length,
+          media: [...document.querySelectorAll('video,audio')].filter(
+            (el) => !el.paused,
+          ).length,
+          ownsBridge: 'TableMaxSurface' in window,
+          width: innerWidth,
+          height: innerHeight,
+        }));
+      const screens = {
+        manila: '[data-mn-world]',
+        ra: '[data-ra-world]',
+        'power-grid': '[data-pg-world]',
+      };
+      const active = [];
+      env.report.switches = active;
+      // Measure where startup blocks on the diagnostic browser. Only timings
+      // are collected, never shader source, canvas data, or renderer identity.
+      await doc.evaluate(() => {
+        window.blocking = [];
+        const gl = window.WebGL2RenderingContext.prototype;
+        for (const key of [
+          'getProgramParameter',
+          'compileShader',
+          'linkProgram',
+          'getShaderParameter',
+          'getUniformLocation',
+          'readPixels',
+          'getParameter',
+          'getError',
+          'finish',
+          'flush',
+          'checkFramebufferStatus',
+          'texImage2D',
+        ]) {
+          const original = gl[key];
+          gl[key] = function (...args) {
+            const at = performance.now();
+            const result = original.apply(this, args);
+            const duration = performance.now() - at;
+            if (duration > 5) window.blocking.push({ key, at, duration });
+            return result;
+          };
+        }
+        if (PerformanceObserver.supportedEntryTypes.includes('longtask')) {
+          const observer = new PerformanceObserver((list) => {
+            for (const entry of list.getEntries())
+              window.blocking.push({
+                key: 'task',
+                at: entry.startTime,
+                duration: entry.duration,
+              });
+          });
+          observer.observe({ type: 'longtask' });
+        }
+      });
+      const start = async (gameId) => {
+        await send(hostToken, { type: 'select-game', gameId });
+        await user.sync();
+        assert.equal(host().game.id, gameId);
+        for (const token of tokens)
+          if (!host().seats.find((s) => s.id === view(token).self.seatId).ready)
+            await send(token, { type: 'ready', ready: true });
+        const from = requests.length;
+        await doc.evaluate(() => {
+          const start = performance.now();
+          const times = [];
+          let last = performance.now();
+          const loop = (now) => {
+            if (now > last) times.push(now - last);
+            last = now;
+            window.pulse = requestAnimationFrame(loop);
+          };
+          window.pulse = requestAnimationFrame(loop);
+          window.done = () => {
+            cancelAnimationFrame(window.pulse);
+            const sorted = times.sort((a, b) => a - b);
+            return {
+              samples: times.length,
+              p95: sorted[Math.max(0, Math.ceil(times.length * 0.95) - 1)],
+              worst: sorted.at(-1),
+              blocking: window.blocking
+                .filter((b) => b.at >= start)
+                .sort((a, b) => b.duration - a.duration)
+                .slice(0, 8)
+                .map(({ key, at, duration }) => ({
+                  key,
+                  at: Math.round(at - start),
+                  ms: Math.round(duration),
+                })),
+              loads: performance
+                .getEntriesByType('resource')
+                .filter(
+                  (r) => r.startTime >= start && /\.(?:wasm|pck)$/.test(r.name),
+                )
+                .map((r) => [
+                  r.name.split('.').at(-1),
+                  Math.round(r.responseEnd - start),
+                ]),
+            };
+          };
+        });
+        const t0 = performance.now();
+        await send(hostToken, { type: 'start' });
+        await page.setViewportSize(phoneTable);
+        await user.sync();
+        const table = frame.locator(screens[gameId]);
+        await table.waitFor();
+        const record = { gameId, controlsMs: performance.now() - t0 };
+        active.push(record);
+        const revision = host().revision;
+        const count = submissions();
+        assert.equal(view(me).self.seatId, seat);
+        assert.deepEqual(host().self, { role: 'host', seatId: null });
+        return async (mode) => {
+          if (mode === 'ready' && gameId === 'manila' && !ids.size) {
+            const ledger = frame.getByRole('button', {
+              name: '账本',
+              exact: true,
+            });
+            const initial = await scene.getAttribute('data-table-scene');
+            const click = performance.now();
+            await ledger.tap();
+            const panel = frame.locator('.mn-ledger');
+            await panel.waitFor();
+            record.ledger = {
+              initial,
+              ms: performance.now() - click,
+              display: await scene.getAttribute('data-table-scene'),
+            };
+            assert.equal(initial, 'pending');
+            await page.keyboard.press('Escape');
+            await panel.waitFor({ state: 'detached' });
+          }
+          if (mode !== 'flat') {
+            const result = frame.locator(
+              '[data-table-scene]:not([data-table-scene=pending])',
+            );
+            await result.waitFor({ state: 'attached', timeout: 40000 });
+            assert.equal(await result.getAttribute('data-table-scene'), mode);
+            if (mode === 'ready') {
+              const canvas = scene.locator('canvas');
+              await canvas.waitFor();
+              record.renderer = await canvas.getAttribute('data-renderer');
+              assert.equal(record.renderer, 'worker');
+              const id = await canvas.getAttribute('id');
+              assert.ok(id && !ids.has(id), 'an old canvas was reused');
+              ids.add(id);
+              record.paintedMs = performance.now() - t0;
+            }
+          }
+          const snap = await state();
+          record.surface = snap;
+          record.mode = mode;
+          record.frames = await doc.evaluate(() => window.done());
+          record.resources = requests
+            .slice(from)
+            .map((file) => file.split('.').at(-1));
+          assert.equal(snap.live, true);
+          assert.equal(snap.table, 1);
+          assert.equal(snap.layers, mode === 'flat' ? 0 : 1);
+          assert.equal(snap.canvases, mode === 'ready' ? 1 : 0);
+          if (mode === 'flat') assert.deepEqual(record.resources, []);
+          if (mode === 'ready') {
+            assert.equal(record.resources.filter((t) => t === 'pck').length, 1);
+            assert.equal(snap.ownsBridge, false);
+            const displays = page
+              .workers()
+              .filter((w) => w.url().endsWith('/scene-worker.js'));
+            assert.equal(displays.length, 1);
+            assert(await displays[0].evaluate(() => !!self.TableMaxSurface));
+          }
+          assert.equal(host().revision, revision);
+          assert.equal(submissions(), count);
+        };
+      };
+      const back = async () => {
+        const before = submissions();
+        await frame.locator('a[href="/player"]').first().tap();
+        await page.setViewportSize(phoneBox);
+        await box.waitFor();
+        await scene.waitFor({ state: 'detached' });
+        await page.waitForFunction(
+          () =>
+            !(
+              'TableMaxSurface' in
+              document.querySelector('iframe[data-player-frame]').contentWindow
+            ),
+        );
+        const snap = await state();
+        assert(snap.live);
+        assert.equal(snap.table, 0);
+        assert.equal(snap.layers, 0);
+        assert.equal(snap.media, 0);
+        assert.equal(submissions(), before);
+      };
+      const end = async () => {
+        await send(hostToken, { type: 'end' });
+        await user.sync();
+      };
+      let release;
+      const hold = new Promise((resolve) => {
+        release = resolve;
+      });
+      const requested = page.waitForRequest('**/godot.js', { timeout: 25000 });
+      await page.route(
+        '**/godot.js',
+        async (route) => {
+          await hold;
+          await route.continue();
+        },
+        { times: 1 },
+      );
+      try {
+        await Promise.all([start('manila'), requested]);
+        assert.equal(await scene.getAttribute('data-table-scene'), 'pending');
+        await back();
+      } finally {
+        release();
+      }
+      await doc.evaluate(() => window.done());
+      active.at(-1).mode = 'left-during-startup';
+      await end();
+      for (const game of ['manila', 'ra', 'power-grid', 'manila', 'ra']) {
+        const verify = await start(game);
+        await verify(game === 'power-grid' ? 'flat' : 'ready');
+        await back();
+        await end();
+      }
+      await doc.evaluate(() => {
+        window.previousWebGL2 = window.WebGL2RenderingContext;
+        window.WebGL2RenderingContext = undefined;
+      });
+      const fallback = await start('manila');
+      await fallback('fallback');
+      const at = host().revision;
+      const owner = tokens.find((t) =>
+        view(t).actions.some((a) => a.type === 'bid'),
+      );
+      assert.ok(owner);
+      if (owner === me) {
+        await frame.locator('#mn-bid-amount').fill('1');
+        await user.commit(frame.locator('[data-manila-action="bid"]'));
+      } else {
+        await send(owner, {
+          type: 'game',
+          action: { type: 'bid', amount: 1 },
+          decisionId: view(owner).decisionId,
+        });
+        await user.sync();
+      }
+      assert.equal(host().revision, at + 1);
+      await back();
+      await end();
+      await doc.evaluate(() => {
+        window.WebGL2RenderingContext = window.previousWebGL2;
+        delete window.previousWebGL2;
+      });
+      const resumed = await start('ra');
+      await resumed('ready');
+      await back();
+      await end();
+      assert.equal(ids.size, 5);
+      assert.equal(
+        requests.filter((file) => file.endsWith('/godot.js')).length,
+        1,
+      );
+      env.report.sameDocument = await doc.evaluate((el) => el.isConnected);
+    },
+  );
+});

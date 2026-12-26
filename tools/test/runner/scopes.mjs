@@ -656,6 +656,10 @@ const verificationScopes = {
     scopes: ['shared', 'tooling', ...gameScopes],
     scene: 'frames stage plane',
   },
+  'tools/test/platform/verify-table-switch.mjs': {
+    scopes: ['shared', 'tooling', 'box', ...gameScopes],
+    scene: 'switching lifecycle table',
+  },
   'tools/test/games/modern-art/verify-modern-art-debug.mjs': [
     'box',
     'shared',

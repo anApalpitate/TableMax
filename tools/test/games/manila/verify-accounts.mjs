@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { isDeepStrictEqual } from 'node:util';
 import { verifyTable, withTable } from '../../support/source-table.mjs';
+import { paintedTable } from '../../support/table-scene.mjs';
 import { withBlockedSave } from '../../support/blocked-save.mjs';
 import { beginFrameSample } from '../../support/frame-sample.mjs';
 import { beginPlaybackSample } from '../../support/playback-sample.mjs';
@@ -63,9 +64,11 @@ await verifyTable('manila', async (env) => {
       for (const id of [...sequence, 'pirate-1']) await station(id);
       assert.equal(g().phase, 'board');
       assert.equal(actor(), tokens[4]);
-      const admin = await open('host'),
-        desk = await open('desktop', tokens[0]),
-        phone = await open('phone', tokens[4]);
+      const ready = (role, seat) =>
+        paintedTable(env.report, open, role, seat, '.mn-harbor');
+      const admin = await ready('host'),
+        desk = await ready('desktop', tokens[0]),
+        phone = await ready('phone', tokens[4]);
       const clients = [admin, desk, phone];
       await admin.page.emulateMedia({ reducedMotion: 'no-preference' });
       const sync = () => Promise.all(clients.map((c) => c.sync()));

@@ -92,6 +92,10 @@ export async function prepareGodotWeb() {
     return promisify(inflateRaw)(bytes, { maxOutputLength: 9_705_503 });
   });
   const assets = new Map();
+  assets.set(
+    'scene-worker.js',
+    await readFile(resolve(workspaceRoot, 'tools/build/scene-worker.js')),
+  );
   for (const [file, expected] of Object.entries(members)) {
     const bytes = await cached(file, expected, async () => {
       const [program, args] =

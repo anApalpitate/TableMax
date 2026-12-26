@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { displayResources } from './table-scene.mjs';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { join } from 'node:path';
@@ -279,6 +280,9 @@ export async function checkSignedClients({
         JSON.stringify({ gameId, role, geometry }),
       );
       assert.equal(geometry.scene, pack ? 'ready' : 'flat');
+      geometry.wasmRequests += (await displayResources(page)).filter(
+        (r) => r.type === 'wasm',
+      ).length;
       assert.equal(geometry.wasmRequests, pack ? 1 : 0);
       const shot =
         gameId + '-' + (variantId ?? 'default') + '-' + role + '.png';
