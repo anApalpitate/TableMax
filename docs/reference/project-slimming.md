@@ -2,6 +2,13 @@
 
 ## 场景改造产物复审（2026-12-26）
 
+**授权再提交后部分完成。** 并行界面任务收尾后，按用户授权使用原 ID 和原 SHA [再次预览](../../artifacts/maintenance/slim-261226-1329/authorized-preview.log)。[执行前](../../artifacts/maintenance/slim-261226-1329/authorized-before.json)为 28,689,884,867 字节，[清后](../../artifacts/maintenance/slim-261226-1329/after.json)为 27,643,337,494 字节，**净减 1,046,547,373 字节**，两次扫描均无错误。审计及同期写入抵消 121,808 字节。相对最初盘点净减 439,390,926 字节，距严格低于 6 GB 仍差 21,643,337,495 字节。采样早于本段更新及提交。
+
+- [单次台账](../../artifacts/maintenance/reviewed-retirements/slim-261226-1329.json)记录已删除 890 张场景中间图，共 1,046,669,181 字节。其中 85 张有同字节保留件，805 张无法从替代图还原。第一组完成后进程检查发现 PID 6416，执行停止，未确认该进程的任务归属。ID 已消耗，未换 ID 补删。
+- [逐项复核](../../artifacts/maintenance/slim-261226-1329/verification.json)确认其余 20,662 个候选文件仍在，合计 3,242,789,815 字节，包括两组 SDK 副本、临时网页构建及 755 张中间图。3,659 个保留及排除路径的大小、时间戳与 SHA 一致。[12 份审阅页](../../artifacts/maintenance/slim-261226-1329/html-checked.json)引用的 568 个本地媒体文件齐全，含最终对比页的 254 张图与 210 个回放帧。此次只做文件和引用核对，未复跑浏览器。
+
+### 首次预览和拦截
+
 [起点](../../artifacts/maintenance/slim-261226-1329/start.json)为 28,082,728,420 字节。[预览](../../artifacts/maintenance/slim-261226-1329/preview-selected.log)后[执行前](../../artifacts/maintenance/slim-261226-1329/before.json)为 28,542,376,053 字节，含 Git 与两个嵌套仓库，跳过 1,791 个重解析点。当前交付 1.0.9.3 与开发快照 1.0.9.4 分别绑定。同期另有界面改造在写入。
 
 - [清单](../../artifacts/maintenance/slim-261226-1329/selected.json)逐项核对 21,552 个路径、4,289,458,996 字节。SDK 副本与保留原包逐成员比对，首次预览拒绝的同类 `data` 路径共 20 个，全部排除。另选 30 份临时网页构建和 1,645 张通过轮次的中间图。其中 150 张与保留图相同，余下 1,495 张若退役，不能从终验图还原。早期同名连写的现代艺术图片保留现有第 41 版和原报告，不能据此证明原路径还存有第 37 至 40 版。[来源与排除](../../artifacts/maintenance/slim-261226-1329/audit.json) · [镜头核对](../../artifacts/maintenance/slim-261226-1329/paired.json)
