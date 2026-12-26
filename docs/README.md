@@ -8,7 +8,7 @@
 
 [场景架构落地复核](reports/scene-completion-20261225.md#最终联合验收)收录盒子、八款游戏、满员三端与工作台实测。[分批实施记录](reports/tabletop-scene-implementation.md)保留首次切换与撤回依据。新接入先看[场景几何与局部画面](reference/architecture.md#场景几何与局部画面)。
 
-[多端适配与验证开发计划](tasks/layout-and-validation.md)列出两款竞拍试点、验证代码复用与逐款迁移条件。[调研和复算](reports/layout-and-validation-20261226.md)说明外窗与净区、滚动前后及跨断点验证的依据。
+[多端适配与验证实施报告](reports/layout-rollout-20261226.md)记录八款及盒子的统一外框、动作复用、实测跨界与选测对照。[调研和复算](reports/layout-and-validation-20261226.md)保留改造依据。
 
 ## 开始开发
 

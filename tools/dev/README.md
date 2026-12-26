@@ -71,6 +71,8 @@ node --import=tsx tools/dev/scene-lab.mjs bench-work council-a --case=start --ga
 
 ### 新增场景
 
+现有 [withTable](../test/support/source-table.mjs) 客户端的 `commit(button)` 在模拟手机上触发浏览器触控，在电脑上使用鼠标，`commit(field, { key: 'Enter' })` 走键盘。用于同一局同一分支恰好保存一步的操作。可用 `observer` 指定观察客户端，`revision` 锁定原决策。它会记录输入前矩形、滚动、双层命中以及保存后的版本和次数，不保存表单值。使用例见[宝可梦选位](../test/games/pokemon-encounters/verify-garden.mjs)和[现代艺术竞价](../test/games/modern-art/verify-bidding.mjs)。拒写、重试、打开详情、回退和切换游戏保留各自的业务断言。
+
 1. 先按[游戏接入](../../docs/reference/game-development.md)提供真实公开／玩家投影和操作。照[开局示例](scene-opening.mjs)在合法决策点运行 `withTable`，用 `client.capture` 标出提交前、拒写、返回确认及终态。确认只走原控件，并核对服务端保存版本与命中目标。复用例见[港湾派遣](../test/games/manila/verify-projection.mjs)。
 2. 在游戏对应的检查目录提供 `scene.json`。[港湾示例](../test/games/manila/scene.json)声明舞台、核心、命中、允许关联的公开区域、本人确认区、装饰参数和归属样式。角色字段限定 public、host、player、desktop、phone，面向自己才可见的物件必须明确限定。只传本角色的矩形，不要用包含手牌、角色、出价或凭证的选择器。游戏拥有实际样式与路径，工具不解释游戏规则。
 3. 在原范围登记附上唯一场景 ID 与锚点词，使用[计划生成](../test/runner/scene-plan.mjs)做定向回归。主观审图另记录，实际触控按目标区域独立点击，失效时保留原始输入和日志。工作台、配方和调试层均留在 tools，正式模块只读取自己的 CSS 参数。

@@ -80,6 +80,14 @@ flowchart LR
 
 游戏解释“从哪里到哪里”和主题，公共能力只处理几何、取消与减少动态。统一百分比坐标仍须说明所属容器；不能将手机、iframe和顶层窗口的坐标直接混用。
 
+## 电脑玩家外框与偏好
+
+2026-12-26 用户确认，电脑玩家在同一浏览器同源的盒子及各游戏共用横竖选择。按[外框逻辑](../../apps/web/src/components/player-frame.ts)先读 `tablemax-workspace-display-mode-v2`，仅接受 `wide` 和 `portrait`，缺失或无效再读 `tablemax-player-display-mode`，仍无有效值则默认竖屏。两键冲突时新版明确选择的竖屏也优先。手动切换只写新版，保留原键。存储受阻时本页仍可切换。此项不进入对局存档，不跨来源同步。
+
+[PlayerFrame](../../apps/web/src/components/PlayerFrame.tsx)保留同一个 iframe。电脑宽屏先从候选外窗扣除按钮和留白共 72×16 CSS px，再按[样式上限](../../apps/web/src/components/player-frame.css)计算候选区。游戏可以在玩家根 main 上用 `data-player-min-wide="900x601"` 声明最小净宽高，两个条件同时满足才可切换。缺失或无效时采用 728×320，旧 three-v1 页面保留 640×320。游戏内的安全区域由各文档按本地测量处理。窄窗临时竖排不改写偏好，放大后恢复。输入框聚焦时仅高度变化保留方向，失焦后再测。
+
+方向由 `data-player-layout` 表示。紧凑外框仍用 `data-player-display="mobile"` 兼容窄屏组件，不能用它推断设备、席位或权限。管理端的缩放与电脑玩家偏好分开。开发时核对两个旧键的相反取值、单键、坏值、空值、重开、缩窗、焦点和草稿，见[迁移检查](../../tools/test/games/modern-art/verify-modern-art-workspace.mjs)。
+
 ## 手机门禁属于平台的一次装配
 
 [通用手机门禁及验收要求](visual-design.md#手机仅竖屏与横屏提示2026-10-28)由平台一次装配。盒子和游戏玩家页共用 [PlayerFrame](../../apps/web/src/components/PlayerFrame.tsx) 和 [PhoneOrientationGuard](../../apps/web/src/components/PhoneOrientationGuard.tsx)。外框用顶层模态 dialog 与 iframe 的 inert 状态隔离底层输入，恢复时按仍有效的元素归还焦点。分类依据明确的移动设备信号，平板及未知设备沿用原布局；屏幕方向信号优先于可视区域测量。电脑横竖偏好仍由外框维护，游戏只管理本地布局和选择。

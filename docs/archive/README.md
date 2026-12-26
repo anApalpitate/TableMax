@@ -8,6 +8,8 @@
 
 ## 按主题查找
 
+- [多端适配与验证代码计划](engineering/layout-and-validation-20261226.md)于 2026-12-26 完成源码迁移后归档。[实施报告](../reports/layout-rollout-20261226.md)保留对照数据、失败和适用边界。
+
 - **[交付与验收](delivery/)**。验收、安装、更新与发布证据。
 - **[人机训练与试跑](bots/)**。训练批次、模型验收和冻结排表。另见[人机崛起：统一评估与分层策略升级](bots/bot-rise-20261217.md)、[UNO 真人体验试跑排表](bots/uno-human-pilot-slots-20261217.md)。
 - **[容量与清理](workspace/)**。工作区清理、安装包瘦身和历史占用。另见[深度瘦身剩余工作](workspace/installer-and-deep-slimming-20261217.md)。

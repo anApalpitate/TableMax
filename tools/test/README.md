@@ -597,6 +597,22 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/test/installation/
 
 ## 按场景选择验证尺寸
 
+需要根据实际布局补选时，先用 `--only=auction,bids --matrix=compare` 生成对照计划并执行。再把通过轮的 UUID 传给 `--coverage`。仅从执行成功且证据摘要对应的同款竞拍中提取旧选单遗漏和风险组独有的布局，保留分支两侧及短屏，附加到核心检查重新执行。下例为只读预览，写入和执行见[场景计划](#从锚点或改动生成场景计划)。
+
+```powershell
+node tools/test/runner/scene-plan.mjs --scope=shared,game:modern-art,game:ra --task=layout-example --run=selected-a --only=auction,bids --coverage=<已通过的对照轮UUID>
+```
+
+检查 `extraChecks`、场景前提和变更范围。该选项可加 `--probe`，不能混用其他菜单参数。旧观察只提供附加点，不复用通过结论。改外框、布局条件或输入内容时重新建立对照。4K、超宽、缩放、已知反例、独立容器和权限变化仍按风险单独选测。缺少输入、检查不全或结果不符时回到原选单查明原因。
+
+两款竞拍的[场景计划生成器](runner/scene-plan.mjs)支持在显式 `--only=auction`、`--only=bids` 或两者同时指定时传入下表参数。参数进入计划、报告目录与重放校验。不带 `--write` 仅预览。以下示例测量嵌入游戏文档宽度 960 的两侧及等值点，高度保持 650。外框由实际反馈求得。
+
+```powershell
+node tools/test/runner/scene-plan.mjs --task=layout-example --run=gallery-a --scope=shared,game:modern-art --only=auction --risk=390x660 --probe=width:960x650
+```
+
+`--probe=height:1000x580` 用相同方式检查高度。配合 core 或 risk 使用，不能与 legacy、compare 混用。只对包含电脑构图或风险样本的局面执行，每侧最多六次定位，宽屏不可达时报告缺口并失败。候选外窗与已有尺寸相同时保留各项原因，共用一次观察。检查内窗实际尺寸、显示方向及媒体条件，不能由它推断嵌套容器也跨界。联合检查包含两款的内窗探测，旧轮重放按原参数验证，不能补认新证据。
+
 [选择原则](../../docs/reference/validation.md#日常视口与按需加测)适用于下方《太阳神》和《现代艺术》的真实竞拍，以及[直接组件基线](platform/verify-public-screen-retirement-ui.mjs)。[选单与断言](support/viewport-matrix.mjs)按设备、实测净区、布局结构和场景记录结果。真实竞拍的版本 2 计划保留原来的任务 ID 与新轮次 ID，按需在两项位置参数之后追加下列参数。
 
 | 使用情形     | 追加参数                                                     | 实际范围                                                                                                             |

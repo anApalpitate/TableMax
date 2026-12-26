@@ -52,6 +52,8 @@ flowchart TB
 
 ## 场景几何与局部画面
 
+盒子和八款使用 [tableWorkspace](../../packages/web-host/src/viewport/scene.ts) 计算有上限的工作区，游戏按实际内容传入不同的参考宽高、放大上限及适用条件。实际外框见[电脑玩家外框与偏好](ui-composition.md#电脑玩家外框与偏好)。地图与港湾使用同一个正交变换的 `moveCenter` 在缩放时保持指针下的世界坐标。地图边界、跟随、费用和航道方向仍由各自游戏确定。
+
 盒子与八款游戏直接使用各自的场景组件。没有按游戏或构建模式选择旧界面的开关。管理端保留公开展示，玩家端按净区重排操作，宽屏外框单独留出显示切换位置。签名模块按一套完整映射装配。[切换与撤回记录](../reports/tabletop-scene-implementation.md#第-5-批)
 
 宿主按 CSS 净区提供[场景计算](../../packages/web-host/src/viewport/scene.ts)。`sceneFrame` 限定宽高和放大上限。空间不足仍由游戏重排。轴向位置与地图分别用 `sceneAxis`、`sceneCamera` 投影及反算，零面积或无效变换不接收位置输入。`sceneAnchor` 把实测物件中心换算到演出层。空矩形、非有限量和中心在层外时返回空值。滚动、换尺寸后由使用方重测，上一帧位置不能替代当前命中。[ScenePlane](../../packages/web-host/src/viewport/ScenePlane.tsx) 用 SVG 的等比居中取景承载不干预点击和读屏的图案。交互件、文字与焦点仍由对应页面维护。
