@@ -15,6 +15,8 @@ import '../ui/legacy.css';
 import '../ui/layout.css';
 import '../ui/field-guide.css';
 import './garden.css';
+import './scene.css';
+import { GardenScene } from './GardenScene';
 import { avatarFor } from '@tablemax/web-host';
 import { ScreenLink } from '@tablemax/web-host';
 import { SessionFeedback } from '@tablemax/web-host';
@@ -88,6 +90,17 @@ function PokemonScreen({ session }: { session: RoomSession }) {
         data-net-height={viewport.height}
         style={viewport.style}
       >
+        {game && !game.roundResult && (
+          <GardenScene
+            compact={
+              role === 'player' &&
+              (viewport.width < 980 || viewport.height < 580)
+            }
+            player={role === 'player'}
+            deck={game.deckCount}
+            discard={game.discardCount}
+          />
+        )}
         <div className="pokemon-workspace">
           <header
             className="game-toolbar"

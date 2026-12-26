@@ -6,6 +6,7 @@ import {
   withTable,
 } from '../../support/source-table.mjs';
 import { beginFrameSample } from '../../support/frame-sample.mjs';
+import { paintedTable } from '../../support/table-scene.mjs';
 import { beginPlaybackSample } from '../../support/playback-sample.mjs';
 import { withBlockedSave } from '../../support/blocked-save.mjs';
 
@@ -16,6 +17,11 @@ function layout(root) {
   const faces = all('.pokemon-board .pokemon-card.face > img');
   return {
     count: slots.length,
+    cardModels: all('.game-seats .card-slot .card-surface[data-physical]')
+      .length,
+    stands: all(
+      '.game-seats [data-physical].game-seat,.game-seats [data-physical].pokemon-board',
+    ).length,
     backs: backs.length,
     exposed: backs.filter(
       (b) =>
@@ -59,9 +65,11 @@ await verifyTable('pokemon-encounters', async (env) => {
         (t) => view(t).self.seatId === table().turnSeat,
       );
       const next = tokens[(tokens.indexOf(current) + 1) % tokens.length];
-      const phone = await open('phone', current),
-        desk = await open('desktop', next),
-        admin = await open('host');
+      const ready = (role, token) =>
+        paintedTable(env.report, open, role, token, '.game-table');
+      const phone = await ready('phone', current),
+        desk = await ready('desktop', next),
+        admin = await ready('host');
       const clients = [admin, desk, phone];
       const sync = () => Promise.all(clients.map((c) => c.sync()));
       const snap = async (c, label) => {
@@ -70,6 +78,14 @@ await verifyTable('pokemon-encounters', async (env) => {
         assert.equal(m.privatePeek, 0);
         assert.ok(m.overflow <= 1);
         assert.equal(m.count, c === admin ? 36 : 6);
+        if (label === 'draw') {
+          assert.equal(m.cardModels, m.count, c.device + JSON.stringify(m));
+          assert.equal(
+            m.stands,
+            c === admin ? 6 : 1,
+            c.device + JSON.stringify(m),
+          );
+        }
         if (c !== admin) assert(m.minWidth >= 44);
       };
       const slot = (c, n) => c.frame.locator('button.card-slot').nth(n);
