@@ -40,6 +40,7 @@ import '../ui/layout.css';
 import '../ui/council.css';
 import '../ui/heraldry.css';
 import './scene-world.css';
+import './short-table.css';
 
 function SavedAction({
   game,

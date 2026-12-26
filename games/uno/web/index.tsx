@@ -211,9 +211,7 @@ function UnoScreen({ session }: { session: GameHost }) {
     >
       <header
         className="uno-toolbar"
-        data-interaction-dock={
-          (player && viewport.available.width < 600) || undefined
-        }
+        data-interaction-dock={player || undefined}
       >
         <ScreenLink
           href={`/${role}`}

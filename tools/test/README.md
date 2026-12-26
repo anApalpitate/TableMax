@@ -1,5 +1,12 @@
 # 验证工具
 
+## 横屏桌面与跨浏览器
+
+按[开发任务的开始与收尾](../maintenance/README.md#开发任务的开始与收尾)建立任务，按变更范围通过版本 2 计划执行。场景入口 `--only=harbor3d` 检查实例、三人触控、失败与退桌重进。`--scope=full --only=switching` 检查同页八款切换、首次控件与首次渲染、回盒子、预加载中止和无 WebGL 2。逐款声画等待可用场景后单独取样，避免把冷启动与动作时序混算。
+
+- [快速整局](platform/verify-full-table.mjs) 使用 `full` 范围的 Node 计划，`nodeArgs` 为 `["--import=tsx"]`。`args` 依次给任务 ID、全新轮名和 `--match=manila-3` 一类的组合。人数与种子以脚本入口为准。只让默认策略看到本人信息，使用原房间命令和 SQLite，管理与一个手机页面检查开始、同步及终局。日志仅记公开阶段计数。独立的[电力公司整局](games/power-grid/verify-match.mjs)逐次点控件。
+- [WebKit 验证](platform/verify-webkit-tables.mjs) 用相同 Node 参数和 `full` 范围，只传任务 ID 和全新轮名。按锁定 Playwright 准备 WebKit，显式指定工作区 `PLAYWRIGHT_BROWSERS_PATH`。安卓与 iPhone 的浏览器标识只用于布局模拟。Windows 版 WebKit 与真实 Safari 单列。检查换桌、降级和性能时同时核对实际截图和浏览器警告。
+
 Windows 下直接运行 `test-scoped.mjs` 时，未指定任务的独立检查会自动创建单轮任务并在结束时收尾。需要跨轮重放或对照时，先显式建立任务。独立 `TABLEMAX_TEST_HISTORY_DIR` 由调用方负责收尾。日常多轮验证先按[任务入口](../maintenance/README.md#开发任务的开始与收尾)创建一个新 ID，传给场景计划及 `TABLEMAX_TASK_ID`。类型检查可用 `--incremental-cache=tmp/<id>/ts`。盒子与八款游戏的共用场景入口按任务登记，普通成功截图默认只在内存计算，联合、审阅、专项和明确指定 `TABLEMAX_TEST_SCREENSHOTS=all` 的运行先保留原图。工作台与审阅模式也登记成功输出，模式本身不要求长期留图。复验和对账后按[收尾规则](../../docs/reference/workspace-maintenance.md#开发任务收尾与中断回收)回收过程产物并核对残留。明确指定长期对照时才保留对应报告和它必需的执行记录、原图、构建及动态资源。仅留摘要的轮次不能直接用作 `--replay` 或 `--coverage` 的输入。
 
 正常流程昵称夹具使用最多8个中文字或16个半角字符，混合计长；布局边界覆盖8字中文、16字符无空格英文及混合输入，长度判断复用协议实现。超限拒绝与旧存档兼容测试须明确保留理由，历史报告不改写。统一要求见[昵称测试输入](../../docs/reference/validation.md#按变更范围选择检查)。

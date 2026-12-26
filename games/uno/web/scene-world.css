@@ -1,5 +1,22 @@
 /* Lane markings sit behind the piles. Turn direction still comes from the
  public game projection. Legal hand actions retain their original hit boxes. */
+@media (min-width: 640px) and (max-width: 959px) and (max-height: 500px) {
+  .uno-screen--player[data-player-table] .uno-seats--compact {
+    margin-inline-end: var(--interaction-orb-inset, 0px);
+  }
+  .uno-screen--player[data-player-table] .uno-seats--compact .uno-seat {
+    flex: 1 0 81px;
+    min-width: 0;
+    padding-inline: 3px;
+  }
+}
+:root:has(.uno-screen--player[data-player-table]) {
+  --interaction-orb-initial-y: 0;
+  --interaction-orb-scroll-with-page: 1;
+}
+.uno-screen--player[data-player-table] > .uno-toolbar[data-interaction-dock] {
+  padding-inline-end: var(--interaction-orb-inset, 0px);
+}
 .uno-screen[data-uno-world] .uno-table {
   --track-paint: #8acbff;
   isolation: isolate;

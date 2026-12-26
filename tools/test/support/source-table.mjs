@@ -86,6 +86,8 @@ async function inventory(game) {
       'tools/test/box/verify-living-room.mjs',
       'tools/test/platform/verify-scene-frames.mjs',
       'tools/test/platform/verify-table-switch.mjs',
+      'tools/test/platform/verify-full-table.mjs',
+      'tools/test/platform/verify-webkit-tables.mjs',
       'tools/dev/scene-studio.mjs',
       'tools/dev/scene-editor.mjs',
       'tools/dev/scene-editor.css',
@@ -210,7 +212,13 @@ export async function verifyTable(
   game,
   run,
   menus,
-  { interactiveStudio = false, studio = false, historyCache = false } = {},
+  {
+    interactiveStudio = false,
+    studio = false,
+    historyCache = false,
+    match,
+    webkitFixture = false,
+  } = {},
 ) {
   assertWorkspaceRoot();
   assert(
@@ -219,6 +227,11 @@ export async function verifyTable(
   );
   const [task, id] = process.argv.slice(2);
   const extra = samplingArgs();
+  if (match) {
+    assert(!joint && !menus && /^[a-z][a-z0-9-]*-\d+$/.test(match));
+    assert.deepEqual(extra, ['--match=' + match]);
+    extra.shift();
+  }
   if (joint)
     assert(
       !process.env.TABLEMAX_SCENE_SET && !review && !studio,
@@ -327,6 +340,7 @@ export async function verifyTable(
     if (report.audit) report.audit.buildMs = performance.now() - buildStart;
     browser = await launchTestBrowser({
       channel: 'msedge',
+      webkitFixture,
       headless: !interactiveStudio,
       ...(historyCache
         ? { ignoreDefaultArgs: ['--disable-back-forward-cache'] }
@@ -499,6 +513,7 @@ export async function withTable(
     const open = async (device, token = hostToken) => {
       const phone = device === 'phone';
       const admin = device === 'host';
+      const isWebKit = browser.browserType().name() === 'webkit';
       assert.equal(admin, token === hostToken);
       const expectedSeat = view(token).self?.seatId;
       const opened = performance.now();
@@ -512,8 +527,9 @@ export async function withTable(
           ? {
               hasTouch: true,
               isMobile: true,
-              userAgent:
-                'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36',
+              userAgent: isWebKit
+                ? 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
+                : 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36',
             }
           : {}),
         reducedMotion: 'reduce',
@@ -528,8 +544,16 @@ export async function withTable(
         return route.abort();
       });
       await page.addInitScript(
-        ({ admin, token, origin }) => {
+        ({ admin, token, origin, isWebKit }) => {
           if (location.origin !== origin) return;
+          if (isWebKit) {
+            localStorage.setItem('tablemax-sound-muted', 'true');
+            const play = HTMLMediaElement.prototype.play;
+            HTMLMediaElement.prototype.play = function () {
+              this.muted = true;
+              return play.call(this);
+            };
+          }
           if (admin) sessionStorage.setItem('tablemax-host', token);
           else {
             localStorage.setItem('tablemax-player', token);
@@ -537,7 +561,7 @@ export async function withTable(
             localStorage.setItem('tablemax-workspace-display-mode-v2', 'wide');
           }
         },
-        { admin, token, origin },
+        { admin, token, origin, isWebKit },
       );
       await page.goto(
         origin + (admin ? '/host' : '/player') + (lobby ? '' : '/game'),

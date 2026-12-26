@@ -125,7 +125,9 @@ export function RejectionTrack({ count }: { count: number }) {
       className="av-rejections"
       aria-label={`连续否决 ${count} 次，五次否决邪恶获胜`}
     >
-      <span>连续否决</span>
+      <span>
+        <span className="av-long-label">连续</span>否决
+      </span>
       <div className="av-rejection-seals">
         {Array.from({ length: 5 }, (_, index) => (
           <span key={index} className={index < count ? 'av-rejected-seal' : ''}>

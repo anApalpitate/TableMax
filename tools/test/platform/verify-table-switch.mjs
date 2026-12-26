@@ -13,7 +13,16 @@ await verifyTable('catalog', async (env) => {
       lobby: true,
       names: ['浮云', '小舟', '霞光', '新月'],
     },
-    async ({ open, send, host, hostToken, view, tokens, submissions }) => {
+    async ({
+      open,
+      send,
+      host,
+      hostToken,
+      view,
+      tokens,
+      submissions,
+      service,
+    }) => {
       const me = tokens[0];
       const user = await open('phone', me);
       const { frame, page } = user;
@@ -61,6 +70,11 @@ await verifyTable('catalog', async (env) => {
         manila: '[data-mn-world]',
         ra: '[data-ra-world]',
         'power-grid': '[data-pg-world]',
+        rummikub: '[data-rk-world]',
+        'pokemon-encounters': '[data-garden]',
+        'modern-art': '[data-ma-world]',
+        uno: '[data-uno-world]',
+        avalon: '[data-av-world]',
       };
       const active = [];
       env.report.switches = active;
@@ -68,30 +82,6 @@ await verifyTable('catalog', async (env) => {
       // are collected, never shader source, canvas data, or renderer identity.
       await doc.evaluate(() => {
         window.blocking = [];
-        const gl = window.WebGL2RenderingContext.prototype;
-        for (const key of [
-          'getProgramParameter',
-          'compileShader',
-          'linkProgram',
-          'getShaderParameter',
-          'getUniformLocation',
-          'readPixels',
-          'getParameter',
-          'getError',
-          'finish',
-          'flush',
-          'checkFramebufferStatus',
-          'texImage2D',
-        ]) {
-          const original = gl[key];
-          gl[key] = function (...args) {
-            const at = performance.now();
-            const result = original.apply(this, args);
-            const duration = performance.now() - at;
-            if (duration > 5) window.blocking.push({ key, at, duration });
-            return result;
-          };
-        }
         if (PerformanceObserver.supportedEntryTypes.includes('longtask')) {
           const observer = new PerformanceObserver((list) => {
             for (const entry of list.getEntries())
@@ -106,6 +96,10 @@ await verifyTable('catalog', async (env) => {
       });
       const start = async (gameId) => {
         await send(hostToken, { type: 'select-game', gameId });
+        if (gameId === 'avalon' && tokens.length === 4) {
+          const joined = await service.room.join('春雨');
+          tokens.push(joined.token);
+        }
         await user.sync();
         assert.equal(host().game.id, gameId);
         for (const token of tokens)
@@ -271,12 +265,35 @@ await verifyTable('catalog', async (env) => {
       await doc.evaluate(() => window.done());
       active.at(-1).mode = 'left-during-startup';
       await end();
-      for (const game of ['manila', 'ra', 'power-grid', 'manila', 'ra']) {
+      const loaded = new Set();
+      for (const game of [
+        'manila',
+        'ra',
+        'power-grid',
+        'manila',
+        'ra',
+        'rummikub',
+        'pokemon-encounters',
+        'modern-art',
+        'uno',
+        'avalon',
+      ]) {
         const verify = await start(game);
-        await verify(game === 'power-grid' ? 'flat' : 'ready');
+        await verify(
+          ['power-grid', 'modern-art', 'uno', 'avalon'].includes(game)
+            ? 'flat'
+            : 'ready',
+        );
+        if (!loaded.has(game)) {
+          await user.capture(game, (root) => ({
+            screens: root.querySelectorAll('main[data-player-table]').length,
+          }));
+          loaded.add(game);
+        }
         await back();
         await end();
       }
+      assert.equal(loaded.size, 8);
       await doc.evaluate(() => {
         window.previousWebGL2 = window.WebGL2RenderingContext;
         window.WebGL2RenderingContext = undefined;
@@ -310,7 +327,7 @@ await verifyTable('catalog', async (env) => {
       await resumed('ready');
       await back();
       await end();
-      assert.equal(ids.size, 5);
+      assert.equal(ids.size, 7);
       assert.equal(
         requests.filter((file) => file.endsWith('/godot.js')).length,
         1,

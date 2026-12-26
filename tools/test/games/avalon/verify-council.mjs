@@ -64,6 +64,23 @@ await verifyTable('avalon', async (env) => {
     const m = await c.capture(label, measure);
     assert.ok(m.overflow <= 1, JSON.stringify(m));
     assert.deepEqual(m.covered, []);
+    if (
+      c.device === 'phone' &&
+      ['draft', 'narrow-draft', 'speaking', 'vote', 'quest'].includes(label)
+    ) {
+      assert.equal(m.seats.length, 10);
+      assert(
+        m.stage.top >= 0 &&
+          m.stage.bottom <= m.height + 1 &&
+          m.controls.top >= 0 &&
+          m.controls.bottom <= m.height + 1,
+        JSON.stringify(m),
+      );
+      assert(
+        m.seats.every((s) => s.h >= 42 && s.w >= 42),
+        'All ten seat buttons retain 44px including borders',
+      );
+    }
     assert.ok(
       m.seats.every((s) => s.w + 1 >= s.x && s.h + 1 >= s.y),
       'Council seat content fits',

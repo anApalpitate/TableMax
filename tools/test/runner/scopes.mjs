@@ -660,6 +660,17 @@ const verificationScopes = {
     scopes: ['shared', 'tooling', 'box', ...gameScopes],
     scene: 'switching lifecycle table',
   },
+  'tools/test/platform/verify-full-table.mjs': [
+    'shared',
+    'tooling',
+    ...gameScopes,
+  ],
+  'tools/test/platform/verify-webkit-tables.mjs': [
+    'shared',
+    'box',
+    'tooling',
+    ...gameScopes,
+  ],
   'tools/test/games/modern-art/verify-modern-art-debug.mjs': [
     'box',
     'shared',

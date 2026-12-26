@@ -32,7 +32,24 @@ function layout(root) {
   const faces = [...root.querySelectorAll('.uno-hand-card')]
     .map((el) => el.getBoundingClientRect())
     .filter((b) => b.width);
+  const orb = root.ownerDocument
+    .querySelector('.interaction-orb')
+    ?.getBoundingClientRect();
+  const obscured = orb
+    ? [...root.querySelectorAll('button,a')]
+        .filter((el) => {
+          const r = el.getBoundingClientRect();
+          return (
+            !el.closest('.interaction-layer') &&
+            r.width &&
+            r.height &&
+            hits(orb, r)
+          );
+        })
+        .map((el) => el.className)
+    : [];
   return {
+    obscured,
     overlap: seats.some(
       (seat, i) =>
         seats.slice(i + 1).some((b) => hits(seat, b)) ||
@@ -101,6 +118,7 @@ await verifyTable('uno', async (env) => {
         assert.equal(m.seats, 6);
         assert.equal(m.evidence, 0);
         assert.equal(m.overlap, false);
+        if (c === phone) assert.deepEqual(m.obscured, [], label);
         assert(m.overflow <= 1);
         if (c === admin) assert.equal(m.hand, 0);
         if (c === desk)
