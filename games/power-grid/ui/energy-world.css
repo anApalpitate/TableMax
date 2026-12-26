@@ -494,6 +494,69 @@
     padding-inline-end: calc(var(--interaction-orb-inset, 0px) * 0.68);
   }
 }
+/* In a short landscape viewport the map and final amount stay in view.
+   Only the itemized route needs to scroll, even on a seven-leg quote. */
+@media (min-width: 500px) and (max-height: 540px) {
+  .dialog-surface.overlay-panel.pg-connection-bill[open] {
+    display: grid;
+    width: min(96vw, 860px);
+    height: calc(100dvh - 12px);
+    max-height: calc(100dvh - 12px);
+    padding: 7px 12px;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  .dialog-surface:is(.pg-map-overview-panel, .pg-connection-bill)
+    > .panel-heading {
+    padding: 0 var(--interaction-orb-inset, 0px) 3px 0;
+    margin: 0;
+  }
+  .pg-connection-bill[open] .pg-bill-body {
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    grid-template-areas: 'map terminals' 'map segments';
+    grid-template-rows: auto minmax(48px, 1fr);
+    gap: 4px 12px;
+  }
+  .pg-connection-bill .pg-bill-context:has(.pg-grid-diagram) {
+    display: contents;
+  }
+  .pg-connection-bill .pg-grid-diagram {
+    grid-area: map;
+    align-self: center;
+    justify-self: center;
+    min-width: 0;
+    min-height: 0;
+    max-height: 100%;
+    width: auto;
+    height: 100%;
+    max-width: 100%;
+    background: #245858;
+  }
+  .pg-connection-bill .pg-bill-at {
+    grid-area: terminals;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1px 5px;
+  }
+  .pg-connection-bill[open] .pg-bill-body .pg-bill-segments {
+    grid-area: segments;
+    min-height: 44px;
+    align-self: stretch;
+    overflow-y: auto;
+  }
+  .pg-connection-bill[open] .pg-bill-total {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.15fr;
+    margin: 0;
+  }
+  .pg-connection-bill .pg-bill-total > div {
+    min-width: 0;
+    gap: 4px;
+    border: 0;
+    flex-wrap: wrap;
+  }
+}
 @media (min-width: 2150px) and (min-height: 1220px) {
   .pg-screen[data-pg-world] .pg-toolbar.pg-toolbar--grouped {
     min-height: calc(47 * var(--pg-board-unit));

@@ -324,7 +324,8 @@ await verifyTable('manila', async (env) => {
         exact: true,
       });
       const receipt = phone.frame.locator('.mn-result-toggle');
-      const bar = phone.frame.locator('.mn-toolbar');
+      // The landscape toolbar uses display:contents; measure its actual back button.
+      const bar = phone.frame.locator('.mn-toolbar > .button');
       const top = (await bar.boundingBox()).y;
       await jump.tap();
       await receipt.tap();

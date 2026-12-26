@@ -206,7 +206,7 @@ function checkTravel(trace) {
   const { device, frames, modelPoses, reduced } = trace;
   assert.deepEqual(trace.collisions, [], device + ' sailing through digits');
   assert.equal(reduced, device === 'phone-reduced');
-  const axis = device.startsWith('phone') ? 1 : 0;
+  const axis = 0;
   for (const [i, count] of modelPoses.entries()) {
     const moving = frames.filter((f) => f.boats[i][5]);
     if (reduced) {
@@ -240,7 +240,7 @@ function checkTravel(trace) {
       device + ' skipped midcourse',
     );
     assert.equal(frames.at(-1).boats[i][5], false);
-    assert(axis === 1 ? end < start : end > start, device + ' wrong direction');
+    assert(end > start, device + ' wrong direction');
   }
 }
 
@@ -287,8 +287,8 @@ await verifyTable('manila', async (env) => {
         tablet = await open('phone', tokens[3]);
       still.device = 'phone-reduced';
       tablet.device = 'tablet';
-      await tablet.page.setViewportSize({ width: 621, height: 900 });
-      await still.page.setViewportSize({ width: 320, height: 640 });
+      await tablet.page.setViewportSize({ width: 900, height: 621 });
+      await still.page.setViewportSize({ width: 740, height: 360 });
       await admin.page.emulateMedia({ reducedMotion: 'no-preference' });
       await player.page.emulateMedia({ reducedMotion: 'no-preference' });
       await phone.page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -305,10 +305,7 @@ await verifyTable('manila', async (env) => {
           inspect,
         );
         assert(result.overflow <= 1);
-        assert.equal(
-          result.axis,
-          c === phone || c === still ? 'vertical' : 'horizontal',
-        );
+        assert.equal(result.axis, 'horizontal');
         assert.equal(result.lanes.length, 3);
         for (const lane of result.lanes) {
           assert.equal(lane.marks, 14);

@@ -5,13 +5,17 @@ import { mkdir } from 'node:fs/promises';
 
 /** Integration helper, invoked only by the existing source verifier. */
 export async function verifyGameFrameSmoke({ page, item, url, output }) {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 844, height: 390 });
   await page.goto(url + '?frame-game=' + item.key);
   const iframe = page.locator('iframe');
   await iframe.waitFor();
   const child = await (await iframe.elementHandle()).contentFrame();
   await child.waitForFunction(() => window.fixtureSession?.view?.gameView);
   await child.locator('main').first().waitFor();
+  await page
+    .locator('[data-table-surface=landscape] iframe:not([inert])')
+    .waitFor();
+  await child.locator('html[data-player-layout=wide]').waitFor();
   await iframe.evaluate((element) => {
     element.dataset.smokeIdentity = 'same-frame';
   });
@@ -54,9 +58,11 @@ export async function verifyGameFrameSmoke({ page, item, url, output }) {
     );
     screenshots.push(path);
   };
-  await capture('portrait');
-  await page.setViewportSize({ width: 844, height: 390 });
-  await page.locator('.phone-orientation-guard[open]').waitFor();
+  await capture('landscape');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page
+    .locator('.phone-orientation-guard[data-turn-to=landscape][open]')
+    .waitFor();
   assert(await iframe.evaluate((element) => element.inert));
   await page.keyboard.press('Escape');
   await page.keyboard.press('Tab');
@@ -64,7 +70,7 @@ export async function verifyGameFrameSmoke({ page, item, url, output }) {
     await page
       .locator('.phone-orientation-guard')
       .evaluate(
-        (element) => element.open && document.activeElement === element,
+        (element) => element.open && element.contains(document.activeElement),
       ),
   );
   assert.equal(await iframe.getAttribute('data-smoke-identity'), 'same-frame');
@@ -77,7 +83,7 @@ export async function verifyGameFrameSmoke({ page, item, url, output }) {
   );
   assert.deepEqual(await child.evaluate(() => window.fixtureCommands), []);
   await capture('guard');
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 844, height: 390 });
   await page.locator('.phone-orientation-guard').waitFor({ state: 'detached' });
   assert.equal(await iframe.getAttribute('data-smoke-identity'), 'same-frame');
   assert(

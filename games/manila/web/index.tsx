@@ -403,6 +403,7 @@ function ManilaScreen({ session }: { session: GameHost }) {
     ) : null;
   return (
     <main
+      data-player-table={role === 'player' ? 'landscape' : undefined}
       className={`manila-screen mn-screen mn-screen--${role}${role === 'player' && wide ? ' mn-wide' : ''}`}
       data-mn-layout={role !== 'player' ? 'H' : wide ? 'L' : 'P'}
       data-mn-world

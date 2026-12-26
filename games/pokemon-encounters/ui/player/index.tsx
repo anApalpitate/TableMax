@@ -474,7 +474,7 @@ export function PlayerControls({
                             )
                           ) : selection.type === 'swap' ? (
                             <span className="swap-preview">
-                              {!landscape && <PairMap slots={selectedSlots} />}
+                              <PairMap slots={selectedSlots} />
                               <b>{selectedSlots[0]! + 1}</b>
                               <span aria-hidden="true">⇄</span>
                               <b>{selectedSlots[1]! + 1}</b>交换位置

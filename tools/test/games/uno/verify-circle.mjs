@@ -158,7 +158,14 @@ await verifyTable('uno', async (env) => {
           type,
           touchPoints: x === undefined ? [] : [{ x, y, id: 1 }],
         });
+      // Seven cards can all fit in the wider landscape hand. Exercise the
+      // swipe on a real short viewport where cards extend beyond the well.
+      await phone.page.setViewportSize({ width: 660, height: 390 });
       await stripStart.scrollIntoViewIfNeeded();
+      assert(
+        await stripStart.evaluate((el) => el.scrollWidth > el.clientWidth),
+        'The swipe probe needs a hand wider than its viewport',
+      );
       const handle = await hand.nth(4).boundingBox();
       const x = handle.x + 18,
         y = handle.y + 48;
@@ -169,6 +176,8 @@ await verifyTable('uno', async (env) => {
       assert(await stripStart.evaluate((el) => el.scrollLeft > 0));
       assert.deepEqual(await ids(), initial);
       assert.equal(submissions(), start);
+      await phone.page.setViewportSize({ width: 844, height: 390 });
+      await phone.measureScreen(layout);
       await hand.first().press('Home');
       const first = await hand.first().boundingBox();
       await touch('touchStart', first.x + 16, first.y + 48);
@@ -182,12 +191,12 @@ await verifyTable('uno', async (env) => {
       await touch('touchStart', first.x + 16, first.y + 48);
       await phone.frame.locator('.uno-hand-card--dragging').waitFor();
       await touch('touchMove', first.x + 90, first.y + 48);
-      await phone.page.setViewportSize({ width: 390, height: 660 });
+      await phone.page.setViewportSize({ width: 660, height: 390 });
       await phone.frame
         .locator('.uno-hand-card--dragging')
         .waitFor({ state: 'detached' });
       await touch('touchEnd');
-      await phone.page.setViewportSize({ width: 390, height: 844 });
+      await phone.page.setViewportSize({ width: 844, height: 390 });
       assert.deepEqual(await ids(), initial);
       assert.equal(submissions(), start);
       await hand.first().press('Alt+ArrowRight');

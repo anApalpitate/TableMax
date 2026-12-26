@@ -9,6 +9,73 @@
   font-weight: 700;
 }
 
+/* Preserve all three horizontal sailing paths above the fold. A narrow
+   player table uses the same top rail as the desktop, without its wordmark. */
+@media (min-width: 621px) and (max-height: 600px) and (orientation: landscape) {
+  .mn-screen.mn-screen--player[data-player-table] {
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    gap: 2px 4px;
+  }
+  .mn-screen.mn-screen--player[data-player-table] > .mn-toolbar > .mn-brand {
+    display: none;
+  }
+  .mn-screen.mn-screen--player[data-player-table]
+    > .mn-toolbar
+    > .mn-toolbar-tools {
+    grid-area: 1/3;
+    margin-inline-end: 56px;
+  }
+  .mn-screen.mn-screen--player[data-player-table] .mn-status {
+    grid-area: 1/2;
+    min-height: 44px;
+    padding: 0 5px;
+    gap: 4px;
+  }
+  .mn-screen.mn-screen--player[data-player-table] > .mn-screen-feedback {
+    grid-area: 2/1/3/-1;
+  }
+  .mn-screen.mn-screen--player[data-player-table] > .mn-player-scroll {
+    grid-area: 3/1/4/-1;
+  }
+  .mn-screen.mn-screen--player[data-player-table] .mn-current-turn-copy {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 6px;
+    line-height: 1.16;
+  }
+  .mn-screen.mn-screen--player[data-player-table]
+    .mn-layout
+    > .mn-main
+    .mn-harbor
+    > .mn-lanes {
+    grid-template-rows: repeat(
+      3,
+      minmax(clamp(74px, calc((100dvh - 122px) / 3), 110px), auto)
+    );
+  }
+  .mn-screen.mn-screen--player[data-player-table]
+    .mn-layout
+    > .mn-main
+    .mn-harbor
+    > .mn-lanes
+    > .mn-lane {
+    padding-block: 2px;
+  }
+  .mn-screen.mn-screen--player[data-player-table]
+    .mn-harbor
+    .mn-lane
+    .mn-track {
+    min-height: 68px;
+    height: 68px;
+  }
+}
+
+.mn-screen.mn-screen--player[data-mn-layout='P']
+  .mn-action-link[data-mn-action-visible]:not(:focus-visible) {
+  display: none;
+}
 @media (max-width: 620px) {
   .mn-screen.mn-screen--player[data-mn-layout='P'] > .mn-toolbar {
     display: flex;
@@ -121,9 +188,7 @@
     width: 16px;
     height: 16px;
   }
-  .mn-screen.mn-screen--player[data-mn-layout='P'] .mn-stage-action:empty,
-  .mn-screen.mn-screen--player[data-mn-layout='P']
-    .mn-action-link[data-mn-action-visible]:not(:focus-visible) {
+  .mn-screen.mn-screen--player[data-mn-layout='P'] .mn-stage-action:empty {
     display: none;
   }
   .mn-screen.mn-screen--player[data-mn-layout='P'] .mn-status .mn-action-link {

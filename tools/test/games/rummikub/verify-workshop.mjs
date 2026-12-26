@@ -114,10 +114,10 @@ await verifyTable('rummikub', async (env) => {
       await ghost.waitFor({ state: 'detached' });
       assert.deepEqual(await order(), original);
       await drag();
-      await phone.page.setViewportSize({ width: 390, height: 660 });
+      await phone.page.setViewportSize({ width: 660, height: 390 });
       await ghost.waitFor({ state: 'detached' });
       await touch('touchEnd');
-      await phone.page.setViewportSize({ width: 390, height: 844 });
+      await phone.page.setViewportSize({ width: 844, height: 390 });
       await phone.measureScreen(layout);
       assert.deepEqual(await order(), original);
       await drag();

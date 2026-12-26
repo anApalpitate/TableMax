@@ -254,6 +254,7 @@ function AvalonScreen({ session }: { session: GameHost }) {
     : undefined;
   return (
     <main
+      data-player-table={role === 'player' ? 'landscape' : undefined}
       data-player-min-wide={role === 'player' ? '960x320' : undefined}
       className={`avalon-screen av-screen--${role}`}
       data-av-world

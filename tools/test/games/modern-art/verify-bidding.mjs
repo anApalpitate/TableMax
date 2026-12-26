@@ -557,7 +557,7 @@ await verifyBidding('modern-art', async (env) => {
         include: (item) =>
           item.kind === 'full' ||
           (item.device === 'phone' &&
-            ['320x568', '390x660'].includes(item.width + 'x' + item.height)),
+            ['568x320', '660x390'].includes(item.width + 'x' + item.height)),
         inspect: async (c, item, metrics) => {
           checkLayout(metrics);
           if (item.device === 'phone' && item.kind !== 'full') {

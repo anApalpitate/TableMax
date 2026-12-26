@@ -283,7 +283,11 @@ function BoxScreenContent({ session }: { session: RoomSession }) {
           </button>
         )}
         {Boolean(view?.gameView) && view && view.self.role === role && (
-          <ScreenLink className="button box-enter-game" href={`/${role}/game`}>
+          <ScreenLink
+            className="button box-enter-game"
+            href={`/${role}/game`}
+            data-enter-table={role === 'player' ? '' : undefined}
+          >
             进入牌桌
           </ScreenLink>
         )}
@@ -625,6 +629,7 @@ function BoxScreenContent({ session }: { session: RoomSession }) {
                           ? '请在座位设置调整人机等级'
                           : undefined
                       }
+                      data-enter-table={role === 'player' ? '' : undefined}
                       onClick={() => command({ type: 'start' })}
                     >
                       {hasUnsupportedLevel ? '人机等级不适用' : '开始游戏'}

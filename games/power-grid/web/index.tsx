@@ -442,6 +442,7 @@ function PowerGridScreen({ session }: { session: RoomSession }) {
   );
   return (
     <main
+      data-player-table={role === 'player' ? 'landscape' : undefined}
       data-player-min-wide={role === 'player' ? '960x320' : undefined}
       className={`pg-screen pg-screen--${role}${motion.length && view?.playMode !== 'test' ? ' pg-saved' : ''}`}
       data-pg-viewport={viewportId}

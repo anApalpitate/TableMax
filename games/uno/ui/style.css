@@ -2517,7 +2517,8 @@
     --uno-card-width: 76px;
   }
   .uno-screen--player .uno-hand-card + .uno-hand-card {
-    margin-left: -28px;
+    /* Leave the face and symbols legible on a shallow touch display. */
+    margin-left: -12px;
   }
 }
 

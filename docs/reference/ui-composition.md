@@ -82,7 +82,7 @@ flowchart LR
 
 ## 电脑玩家外框与偏好
 
-2026-12-26 用户确认，电脑玩家在同一浏览器同源的盒子及各游戏共用横竖选择。按[外框逻辑](../../apps/web/src/components/player-frame.ts)先读 `tablemax-workspace-display-mode-v2`，仅接受 `wide` 和 `portrait`，缺失或无效再读 `tablemax-player-display-mode`，仍无有效值则默认竖屏。两键冲突时新版明确选择的竖屏也优先。手动切换只写新版，保留原键。存储受阻时本页仍可切换。此项不进入对局存档，不跨来源同步。
+2026-12-26 用户确认，电脑玩家原先在同源的盒子及各游戏共用横竖选择。现行八款牌桌使用横向布局，此偏好只在盒子和未声明方向的旧页面中生效。按[外框逻辑](../../apps/web/src/components/player-frame.ts)先读 `tablemax-workspace-display-mode-v2`，仅接受 `wide` 和 `portrait`，缺失或无效再读 `tablemax-player-display-mode`，仍无有效值则默认竖屏。两键冲突时新版明确选择的竖屏也优先。手动切换只写新版，保留原键。存储受阻时本页仍可切换。此项不进入对局存档，不跨来源同步。
 
 [PlayerFrame](../../apps/web/src/components/PlayerFrame.tsx)保留同一个 iframe。电脑宽屏先从候选外窗扣除按钮和留白共 72×16 CSS px，再按[样式上限](../../apps/web/src/components/player-frame.css)计算候选区。游戏可以在玩家根 main 上用 `data-player-min-wide="900x601"` 声明最小净宽高，两个条件同时满足才可切换。缺失或无效时采用 728×320，旧 three-v1 页面保留 640×320。游戏内的安全区域由各文档按本地测量处理。窄窗临时竖排不改写偏好，放大后恢复。输入框聚焦时仅高度变化保留方向，失焦后再测。
 
@@ -90,7 +90,7 @@ flowchart LR
 
 ## 手机门禁属于平台的一次装配
 
-[通用手机门禁及验收要求](visual-design.md#手机仅竖屏与横屏提示2026-10-28)由平台一次装配。盒子和游戏玩家页共用 [PlayerFrame](../../apps/web/src/components/PlayerFrame.tsx) 和 [PhoneOrientationGuard](../../apps/web/src/components/PhoneOrientationGuard.tsx)。外框用顶层模态 dialog 与 iframe 的 inert 状态隔离底层输入，恢复时按仍有效的元素归还焦点。分类依据明确的移动设备信号，平板及未知设备沿用原布局；屏幕方向信号优先于可视区域测量。电脑横竖偏好仍由外框维护，游戏只管理本地布局和选择。
+平台在 [PlayerFrame](../../apps/web/src/components/PlayerFrame.tsx) 统一处理[方向、全屏与验收](visual-design.md#手机盒子与横屏对局)。游戏玩家根 main 声明 `data-player-table="landscape"`，只在同源玩家游戏页生效。外框保持同一 iframe，启用宽布局并扣除顶层安全区。盒子横竖偏好不改写。手机和平板在对局竖放时用 [PhoneOrientationGuard](../../apps/web/src/components/PhoneOrientationGuard.tsx) 阻断底层操作，恢复时归还仍有效的焦点。
 
 ## 游戏保留的边界与反例
 
@@ -110,7 +110,7 @@ flowchart LR
 
 不能用一次大范围CSS替换作为上述步骤的捷径。先接入一个能力、一个游戏，再记录通过／失败和收益；没有实际第二类消费者前，不扩大为通用布局DSL。旧导出及旧ABI保留；新增公共导出须按网页宿主版本、共享运行时与独立构建机制同步验证，旧存档仍用原冻结发行，不改写历史模块或构建字节。
 
-公共机制使用[门禁代表场景](visual-design.md#手机仅竖屏与横屏提示2026-10-28)验证；游戏适配核对各自真实操作结构、最密状态、秘密路径与内容下限。宝可梦卡宽和历史短屏测试数据只适用于原场景。
+公共机制使用[门禁代表场景](visual-design.md#手机盒子与横屏对局)验证；游戏适配核对各自真实操作结构、最密状态、秘密路径与内容下限。宝可梦卡宽和历史短屏测试数据只适用于原场景。
 
 报告绑定公共能力和游戏适配两侧的源码／参数SHA，记录外窗、iframe及净区；完整公共文件变化后，旧整文件指纹不匹配的证据不能直接宣称复用。点击要测实际按钮，滚动目标先滚至可见，详情必须展开后测边界。复用已有范围runner、失败预算、截图和HTML审阅工具；统一组织工具参数而不另建第二套账本。真实手机、Windows DPI、电视、服务持久化和安装器证明继续分层。
 

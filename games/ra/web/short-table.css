@@ -1,0 +1,142 @@
+/* Keep the public auction and the active player's bid in separate columns,
+   including on a phone with browser controls still present. */
+@media (orientation: landscape) and (min-width: 500px) {
+  :root:has(.ra-table[data-player-table='landscape']) {
+    --interaction-orb-initial-y: 0;
+    --interaction-orb-scroll-with-page: 0;
+  }
+}
+@media (orientation: landscape) and (min-width: 500px) and (max-width: 999px),
+  (orientation: landscape) and (min-width: 500px) and (max-height: 579px) {
+  :root[data-horizontal-table] .ra-table[data-role='player'] {
+    display: flex;
+    flex-direction: column;
+    block-size: 100dvh;
+    min-block-size: 0;
+    overflow: hidden;
+    padding: 4px 8px 6px;
+    gap: 6px;
+  }
+  .ra-table[data-player-table] > .ra-header {
+    padding-inline-end: var(--interaction-orb-inset, 0px);
+    min-height: 44px;
+    gap: 6px;
+    flex: none;
+    flex-wrap: nowrap;
+  }
+  .ra-table[data-player-table] > .ra-header h1 {
+    color: #ffda8d;
+  }
+  .ra-table[data-player-table] .ra-player-table .ra-lot-status {
+    color: #fff4d4;
+  }
+  .ra-table[data-player-table] .ra-player-layout {
+    display: grid;
+    flex: 1;
+    grid-template-columns: minmax(0, 1fr) clamp(248px, 40%, 350px);
+    grid-template-rows: minmax(0, 1fr);
+    min-height: 0;
+    gap: 8px;
+  }
+  .ra-table[data-player-table] :is(.ra-player-table, .ra-player-self) {
+    display: flex;
+    flex-flow: column;
+    min-width: 0;
+    gap: 6px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 2px 2px 6px;
+  }
+  .ra-table[data-player-table] :is(.ra-player-table, .ra-player-self) > * {
+    flex: none;
+  }
+  .ra-table[data-player-table] .ra-player-table .ra-board {
+    padding: 5px 8px;
+    border-radius: 16px;
+  }
+  .ra-table[data-player-table] .ra-player-table .ra-phone-ranking {
+    order: -1;
+  }
+  .ra-table[data-player-table] .ra-player-table .ra-board::before {
+    border-radius: 13px;
+  }
+  .ra-table[data-player-table] .ra-status {
+    display: flex;
+    gap: 3px;
+    flex-wrap: wrap;
+    min-height: 40px;
+  }
+  .ra-table[data-player-table] .ra-status :is(h2, strong) {
+    font-size: 18px;
+    line-height: 1.15;
+  }
+  .ra-table[data-player-table] .ra-status > strong {
+    padding: 3px 6px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .ra-table[data-player-table] .ra-status .ra-epoch-art,
+  .ra-table[data-player-table] .ra-board-ornament {
+    display: none;
+  }
+  .ra-table[data-player-table] .ra-central-disk .ra-sun {
+    width: 36px;
+  }
+  .ra-table[data-player-table] .ra-track {
+    margin-block: 3px;
+  }
+  .ra-table[data-player-table] .ra-lot {
+    grid-template-columns: repeat(8, minmax(44px, 1fr));
+    gap: 4px;
+    overflow-x: auto;
+    padding: 3px;
+    justify-content: start;
+  }
+  .ra-table[data-player-table] .ra-lot li {
+    min-inline-size: 44px;
+  }
+  .ra-table[data-player-table] .ra-lot-status {
+    margin-block: 2px;
+    min-height: 22px;
+  }
+  .ra-table[data-player-table] .ra-player-self {
+    --ra-text: #293d36;
+    --ra-surface: #faf0d7;
+    --ra-slot: #efe2c1;
+    --ra-edge: #a28556;
+    --ra-selection: #225e53;
+    --ra-selection-text: #fff5db;
+    color: var(--ra-text);
+  }
+  .ra-table[data-player-table] .ra-decision-panel {
+    position: relative;
+    inset: auto;
+    margin: 0;
+    gap: 5px;
+    padding: 7px;
+    background: var(--ra-surface);
+    color: var(--ra-text);
+  }
+  .ra-table[data-player-table] .ra-bid-facts > div {
+    padding: 3px;
+    min-width: 0;
+  }
+  .ra-table[data-player-table] .ra-bid-facts dd {
+    white-space: normal;
+    line-height: 1.14;
+  }
+  .ra-table[data-player-table] .ra-disk-fact {
+    gap: 2px;
+  }
+  .ra-table[data-player-table] .ra-bid-options button {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 2px;
+  }
+  .ra-table[data-player-table] .ra-bid-options .ra-sun {
+    width: 42px;
+  }
+  .ra-table[data-player-table] .ra-decision-note {
+    line-height: 1.2;
+  }
+}

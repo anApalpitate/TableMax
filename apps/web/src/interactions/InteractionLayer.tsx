@@ -357,7 +357,12 @@ export function InteractionLayer({ session }: { session: RoomSession }) {
         pageScroll,
         placement?.scroll,
       );
-    button.style.left = `${point.x}px`;
+    // Anchor the default orb to the edge even while a resize is in flight.
+    // Animating between stale absolute coordinates can cover the close button.
+    button.style.left =
+      placement && !dragging
+        ? `calc(100% - ${viewport.width - point.x}px)`
+        : `${point.x}px`;
     button.style.top = `${point.y}px`;
   });
   return (

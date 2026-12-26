@@ -40,6 +40,7 @@ export function componentViewports({
     return { mode, sizes: legacy };
   }
   const { checks, mode: selection } = selectViewportMatrix({
+    landscapeTable: false,
     game: 'modern-art',
     mode,
     risks,

@@ -188,7 +188,7 @@
   margin: 10px auto;
   padding: 6px 14px;
 }
-@media (max-width: 780px), (max-height: 515px) {
+@media (max-width: 780px) and (orientation: portrait), (max-width: 499px) {
   .mn-overlay.mn-overlay--lookout.dialog-surface {
     width: min(calc(100vw - 16px), 550px);
     padding: 10px;
@@ -230,6 +230,52 @@
   .mn-survey .mn-observe-boat span {
     padding: 1px 5px;
     border-radius: 12px;
+  }
+}
+
+@media (min-width: 500px) and (orientation: landscape) and (max-height: 590px) {
+  .mn-overlay.mn-overlay--lookout.dialog-surface {
+    width: min(calc(100vw - 18px), calc(160dvh + 114px));
+    height: calc(100dvh - 12px);
+    max-height: none;
+    padding: 8px 12px 12px;
+    border-radius: 16px;
+  }
+  .mn-overlay.mn-overlay--lookout.dialog-surface[open] {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .mn-overlay.mn-overlay--lookout.dialog-surface > .panel-heading {
+    margin: 0;
+    padding: 0 var(--interaction-orb-inset, 0px) 3px 4px;
+  }
+  .mn-survey {
+    margin-top: 8px;
+    grid-template-columns: minmax(0, 1fr) 220px;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 6px 12px;
+  }
+  .mn-survey-window {
+    aspect-ratio: auto;
+    min-height: 0;
+    height: 100%;
+    border-radius: 14px;
+  }
+  .mn-survey-index {
+    overflow-y: auto;
+    gap: 5px;
+    padding: 2px 3px;
+  }
+  .mn-survey-index button {
+    flex: none;
+    grid-template-columns: 36px 1fr auto;
+    padding: 2px 5px;
+    gap: 0 4px;
+  }
+  .mn-survey-index button .mn-cargo-art {
+    grid-row: 1;
+    width: 32px;
+    height: 32px;
   }
 }
 

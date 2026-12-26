@@ -47,6 +47,32 @@
   margin-left: 18px;
   font-size: 42px;
 }
+.phone-orientation-guard[data-turn-to='landscape']
+  .phone-orientation-guard__phone {
+  animation-direction: reverse;
+  transform: rotate(90deg);
+}
+.phone-orientation-guard[data-turn-to='landscape']
+  .phone-orientation-guard__content {
+  width: min(100%, 26rem);
+  line-height: 1.5;
+}
+.phone-orientation-guard button {
+  margin-top: 24px;
+  border: 1px solid #ffebbf;
+  border-radius: 14px;
+  color: #143e37;
+  background: linear-gradient(#ffedba, #eac068);
+  min-height: 48px;
+  padding: 10px 28px;
+  font-size: 18px;
+  font-weight: 700;
+  touch-action: manipulation;
+}
+.phone-orientation-guard button:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 4px;
+}
 @keyframes phone-return-to-portrait {
   0%,
   15% {
@@ -205,4 +231,25 @@
     clamp(1066.667px, calc((100vw - 72px) * 0.68), 1800px)
   );
   border-radius: 18px;
+}
+
+/* The game owns the whole usable rectangle. The box alone keeps its rail. */
+.player-frame[data-table-surface='landscape'] {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  box-sizing: border-box;
+  width: 100%;
+  height: 100dvh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: #163b32;
+}
+.player-frame[data-table-surface] .player-frame__scene {
+  display: none;
+}
+.player-frame[data-table-surface] .player-frame__viewport {
+  width: min(100%, clamp(1600px, 160dvh, 2880px));
+  height: min(100%, clamp(1066.667px, 68vw, 1800px));
+  border-radius: 0;
+  box-shadow: none;
 }

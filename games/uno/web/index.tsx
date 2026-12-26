@@ -178,6 +178,7 @@ function UnoScreen({ session }: { session: GameHost }) {
                 : `${names[game?.turnSeat ?? ''] ?? '下一位'}的回合`;
   return (
     <main
+      data-player-table={role === 'player' ? 'landscape' : undefined}
       data-player-min-wide={role === 'player' ? '960x320' : undefined}
       className={`uno-screen uno-screen--${role}`}
       data-uno-world

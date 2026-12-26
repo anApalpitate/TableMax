@@ -191,9 +191,9 @@ await verifyTable('avalon', async (env) => {
       assert.equal(await phone.frame.locator('.av-seat--selected').count(), 0);
       assert.equal(host().revision, previous);
       for (const id of [...members].reverse()) await seat(id).tap();
-      await phone.page.setViewportSize({ width: 320, height: 568 });
+      await phone.page.setViewportSize({ width: 568, height: 320 });
       await snap(phone, 'narrow-draft');
-      await phone.page.setViewportSize({ width: 390, height: 844 });
+      await phone.page.setViewportSize({ width: 844, height: 390 });
       assert.equal(
         await phone.frame.locator('.av-seat[aria-pressed=true]').count(),
         members.length,

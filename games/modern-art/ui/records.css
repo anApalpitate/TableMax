@@ -191,3 +191,30 @@
     transform: rotate(-8deg);
   }
 }
+/* The compact hand temporarily takes the place of the auction. Keep the
+   same public receipt and keyboard return target available in the footer. */
+.ma-screen.player[data-ma-world]
+  .ma-table
+  .ma-player-footer
+  button.ma-hand-receipt {
+  display: flex;
+  position: static;
+  width: 100%;
+  height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 3px 9px;
+  border: 1px solid #9b6b32;
+  border-radius: 12px;
+  color: #443120;
+  background: #fff7df;
+  font-size: 16px;
+}
+.ma-hand-receipt strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

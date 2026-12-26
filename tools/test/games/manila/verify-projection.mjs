@@ -223,7 +223,7 @@ async function survey(client, boats) {
   await tap(home);
   const original = await transform(),
     info = await geometry();
-  assert.equal(info.axis, device === 'phone' ? 'vertical' : 'horizontal');
+  assert.equal(info.axis, 'horizontal');
   assert(info.contained, JSON.stringify(info));
   assert.equal(info.boats.length, 3);
   for (const [i, b] of boats.entries()) {
@@ -275,7 +275,7 @@ async function survey(client, boats) {
       await cdp.detach();
     }
     await tap(home);
-    await page.setViewportSize({ width: 320, height: 568 });
+    await page.setViewportSize({ width: 568, height: 320 });
     await client.measureScreen(() => true);
     const compact = await geometry();
     assert(
@@ -285,7 +285,7 @@ async function survey(client, boats) {
       JSON.stringify(compact),
     );
     await client.capture('lookout-short', () => true);
-    await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize({ width: 844, height: 390 });
   } else {
     const x = box.x + box.width * 0.53,
       y = box.y + box.height * 0.35;
@@ -386,7 +386,7 @@ await verifyTable('manila', async (env) => {
   out.samples = [];
   out.injected = [];
   const matrix = {
-    checks: [{ kind: 'rotation', device: 'phone', width: 844, height: 390 }],
+    checks: [{ kind: 'rotation', device: 'phone', width: 390, height: 844 }],
     rows: [],
   };
   await withTable(

@@ -117,6 +117,7 @@ function RummikubScreen({ session }: { session: GameHost }) {
   );
   return (
     <main
+      data-player-table={role === 'player' ? 'landscape' : undefined}
       data-player-min-wide={role === 'player' ? '960x320' : undefined}
       data-rk-world
       className={`rk-screen rk-screen--${role}${saved ? ' rk-saved' : ''}`}

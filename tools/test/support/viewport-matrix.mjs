@@ -52,10 +52,15 @@ const kinds = {
 };
 const size = ({ width, height }) => width + 'x' + height;
 export const checkKey = (item) => item.device + ':' + size(item);
+export const phoneTable = Object.freeze({ width: 844, height: 390 });
+export const phoneBox = Object.freeze({ width: 390, height: 844 });
 
 export function selectViewportMatrix({ game, ...options }) {
   assert.ok(Object.hasOwn(original, game), 'Unknown bidding game');
-  return buildViewportMatrix(original[game], options);
+  return buildViewportMatrix(original[game], {
+    landscapeTable: true,
+    ...options,
+  });
 }
 
 // Game-owned fixtures can use the same current sizes without inheriting the
@@ -66,7 +71,7 @@ export function sceneViewports(options = {}) {
 
 function buildViewportMatrix(
   legacy,
-  { mode = 'core', risks = [], boundary = [] },
+  { mode = 'core', risks = [], boundary = [], landscapeTable = false },
 ) {
   assert.ok(['legacy', 'core', 'risk'].includes(mode), 'Unknown matrix');
   assert.ok(mode !== 'legacy' || legacy, 'No previous menu for this fixture');
@@ -85,13 +90,26 @@ function buildViewportMatrix(
   function add(device, dimensions, kind, reason) {
     assert.ok(Object.hasOwn(daily, device), 'Unknown role');
     assert.match(dimensions, /^[1-9]\d*x[1-9]\d*$/);
-    const [width, height] = dimensions.split('x').map(Number);
+    let [width, height] = dimensions.split('x').map(Number);
     assert.ok(
       Number.isSafeInteger(width) && Number.isSafeInteger(height),
       'Invalid viewport',
     );
-    if (device === 'phone' && width > height)
-      assert.equal(kind, 'rotation', 'No landscape phone gameplay');
+    if (device === 'phone') {
+      // Retain historical menu IDs but bind evidence to the viewport in use.
+      if (landscapeTable) {
+        if (kind === 'rotation') {
+          ({ width, height } = phoneBox);
+          reason = 'portrait-guard-and-restore';
+        } else if (width < height) [width, height] = [height, width];
+      } else if (width > height) {
+        assert.equal(
+          kind,
+          'rotation',
+          'This fixture has no landscape player frame',
+        );
+      }
+    }
     const row = { device, width, height, kind, reason };
     const existing = checks.find((c) => checkKey(c) === checkKey(row));
     if (!existing) checks.push(row);

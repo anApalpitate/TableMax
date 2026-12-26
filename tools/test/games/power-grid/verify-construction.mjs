@@ -98,7 +98,7 @@ await verifyTable('power-grid', async (env) => {
     },
   };
   const matrix = {
-    checks: [{ kind: 'rotation', width: 844, height: 390 }],
+    checks: [{ kind: 'rotation', device: 'phone', width: 390, height: 844 }],
     rows: [],
   };
   const checks = (env.report.checks = {});
@@ -374,9 +374,10 @@ await verifyTable('power-grid', async (env) => {
         if (city === 'flensburg') {
           checks.billScreens = [entryView];
           for (const [width, height] of [
-            [390, 660],
-            [320, 568],
-            [390, 844],
+            [740, 360],
+            [660, 390],
+            [568, 320],
+            [844, 390],
           ]) {
             await c.page.setViewportSize({ width, height });
             await segment.scrollIntoViewIfNeeded();
@@ -441,6 +442,9 @@ await verifyTable('power-grid', async (env) => {
       assert.equal(host().revision, start);
       assert.deepEqual(await sound(), []);
       checks.breakdown = { available, tooFar, free };
+      // In follow mode cancellation reframes all legal sites on the next paint.
+      await phone.measureScreen(measure);
+      assert.equal(await phoneBoard.getAttribute('data-map-follow'), 'true');
       await phone.page.touchscreen.tap(...(await targetPoint(phone, 'koln')));
       const price = phone.frame.locator('.pg-build-price');
       await price.waitFor();

@@ -58,7 +58,11 @@ export async function sweepScene(
     const initial = c.page.viewportSize();
     const checkpoint = c.checkpoint();
     try {
-      const steps = sceneViewports({ boundary, risks }).filter(
+      const steps = sceneViewports({
+        boundary,
+        risks,
+        landscapeTable: true,
+      }).filter(
         (t) =>
           t.device === c.device &&
           t.kind !== 'rotation' &&

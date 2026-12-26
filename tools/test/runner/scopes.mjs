@@ -64,6 +64,7 @@ const unitScopes = {
   'apps/desktop/src/display-controller.test.ts': ['shared'],
   'apps/desktop/src/runtime-guard.test.ts': ['shared'],
   'apps/web/src/components/player-frame.test.ts': ['shared'],
+  'apps/web/src/components/table-display.test.ts': ['shared'],
   'apps/web/src/components/WindowModeSettings.test.ts': ['shared'],
   'apps/web/src/navigation.test.ts': ['shared'],
   'apps/web/src/App.test.ts': ['shared'],
@@ -369,6 +370,10 @@ const verificationScopes = {
     scene: 'garden slots trail peek',
   },
   'tools/test/games/manila/verify-manila.mjs': ['game:manila'],
+  'tools/test/games/manila/verify-table-entry.mjs': {
+    scopes: ['game:manila', 'box', 'shared'],
+    scene: 'entry orientation fullscreen',
+  },
   'tools/test/games/manila/verify-projection.mjs': {
     scopes: ['game:manila', 'shared', 'tooling'],
     scene: 'projection harbor cargo slot',

@@ -13,6 +13,7 @@ import {
   SavedAction,
 } from '../ui/public';
 import { PlayerControls } from '../ui/player';
+import { SaleRecord } from '../ui/SaleRecord';
 import '../ui/style.css';
 import '../ui/public/avatars.css';
 import '../ui/player-wide.css';
@@ -52,6 +53,18 @@ function ModernArtScreen({ session }: { session: RoomSession }) {
   const { role, view, connected, command, locked, canControl, motion } =
     session;
   const game = view?.gameView as ModernArtView | null;
+  // In the short two-column layout the hand can replace the whole stage.
+  // Keep a single accessible sale receipt outside that switch.
+  const footerSale =
+    role === 'player' &&
+    game?.phase === 'offer' &&
+    viewport.available.width >= 640 &&
+    viewport.available.width < 960 &&
+    game.latest?.verb === 'sale' &&
+    game.latest.winner &&
+    game.latest.amount !== null
+      ? game.latest
+      : null;
   const stage = useRef<HTMLElement>(null);
   useCollectionFlight(stage, session, game);
   const opening = useAuctionEntrance(
@@ -161,6 +174,7 @@ function ModernArtScreen({ session }: { session: RoomSession }) {
           <RoundResult view={game} names={names} portraits={portraits} />
         ) : (
           <AuctionStage
+            receiptInFooter={Boolean(footerSale)}
             opening={opening?.title}
             key={`${view.instanceId}:${view.branch}`}
             view={game}
@@ -211,6 +225,7 @@ function ModernArtScreen({ session }: { session: RoomSession }) {
     ) : null;
   return (
     <main
+      data-player-table={role === 'player' ? 'landscape' : undefined}
       className={`ma-screen ${role} ${saved ? 'ma-saved' : ''}`}
       data-ma-viewport={viewportId}
       ref={stage}
@@ -384,7 +399,28 @@ function ModernArtScreen({ session }: { session: RoomSession }) {
             )}
             {role === 'player' && (
               <div className="ma-player-footer">
-                {!ended && <SavedAction view={game} names={names} />}
+                {!ended && !footerSale && (
+                  <SavedAction view={game} names={names} />
+                )}
+                {!ended && footerSale && (
+                  <SaleRecord
+                    key={footerSale.id}
+                    className="ma-sale-receipt ma-hand-receipt"
+                    gallery={{
+                      artists: game.artists,
+                      seatOrder: game.seatOrder,
+                    }}
+                    names={names}
+                    sale={footerSale}
+                  >
+                    <strong>
+                      {game.self?.seatId === footerSale.winner
+                        ? '你'
+                        : names[footerSale.winner!]}
+                      以 {footerSale.amount} 千元 拍得
+                    </strong>
+                  </SaleRecord>
+                )}
                 <button
                   className="secondary ma-record-control"
                   onClick={() => setPanel('log')}

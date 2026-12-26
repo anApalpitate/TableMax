@@ -148,9 +148,10 @@ await verifyTable('pokemon-encounters', async (env) => {
           );
       await checkDraftRotation(env, scene, phone, submissions, pair);
       for (const [width, height] of [
-        [320, 568],
-        [390, 660],
-        [390, 844],
+        [568, 320],
+        [660, 390],
+        [740, 360],
+        [844, 390],
       ]) {
         await phone.page.setViewportSize({ width, height });
         await snap(phone, 'pair-' + width + 'x' + height);
@@ -242,7 +243,8 @@ await verifyTable('pokemon-encounters', async (env) => {
       const countAtResize = submissions(),
         heldRev = host().revision;
       for (const [width, height, mode] of [
-        [650, 900, 'P'],
+        [650, 900, 'L'],
+        [740, 360, 'L'],
         [1280, 720, 'L'],
       ]) {
         await desk.page.setViewportSize({ width, height });

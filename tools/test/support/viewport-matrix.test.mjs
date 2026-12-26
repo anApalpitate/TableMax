@@ -15,6 +15,31 @@ import {
   summarizeViewports,
 } from './viewport-matrix.mjs';
 
+test('the playable phone and rotation probe swap only for migrated tables', () => {
+  const { checks } = selectViewportMatrix({
+    game: 'ra',
+    mode: 'risk',
+    landscapeTable: false,
+  });
+  const applied = selectViewportMatrix({
+    game: 'ra',
+    mode: 'risk',
+    landscapeTable: true,
+  }).checks;
+  const phone = (list, kind) =>
+    list.find((x) => x.device === 'phone' && x.kind === kind);
+  assert.equal(checkKey(phone(checks, 'full')), 'phone:390x844');
+  assert.equal(checkKey(phone(checks, 'rotation')), 'phone:844x390');
+  assert.equal(checkKey(phone(applied, 'full')), 'phone:844x390');
+  assert.equal(checkKey(phone(applied, 'rotation')), 'phone:390x844');
+  assert.equal(checkKey(phone(applied, 'narrow')), 'phone:568x320');
+  assert.deepEqual(
+    applied.filter((c) => c.device !== 'phone'),
+    checks.filter((c) => c.device !== 'phone'),
+  );
+  assert.equal(new Set(applied.map(checkKey)).size, checks.length);
+});
+
 const keys = (menu) => menu.checks.map(checkKey);
 test('shared layout defaults to primary surfaces and adds only requested net fixtures', () => {
   const games = ['a', 'b-dense'];
@@ -68,17 +93,17 @@ for (const game of ['modern-art', 'ra']) {
     () => {
       const [menu] = parseViewportOptions(game, []);
       assert.deepEqual(keys(menu), [
-        'phone:320x568',
-        'phone:390x844',
+        'phone:568x320',
+        'phone:844x390',
         'host:1920x1080',
         'host:1280x720',
         'desktop:1920x1080',
         'desktop:1280x720',
-        'phone:844x390',
+        'phone:390x844',
       ]);
       assert.deepEqual(
         menu.checks.filter((c) => c.kind === 'full').map(checkKey),
-        ['phone:390x844', 'host:1280x720', 'desktop:1280x720'],
+        ['phone:844x390', 'host:1280x720', 'desktop:1280x720'],
       );
       assert.equal(menu.checks.at(-1).kind, 'rotation');
     },
@@ -112,16 +137,17 @@ test('targeted risk and breakpoint sides stay independent of the full replay', (
   const game = 'modern-art';
   const [choice] = parseViewportOptions(game, [
     '--risk=390x660,712x336',
-    '--boundary=desktop:844x390,desktop:712x336,host:959x540,host:960x540',
+    '--boundary=desktop:844x390,desktop:712x336,host:959x540,host:960x540,phone:740x360',
   ]);
   assert.deepEqual(
     choice.checks.filter((c) => c.kind === 'risk').map(checkKey),
     [
-      'phone:390x660',
+      'phone:660x390',
       'desktop:712x336',
       'desktop:844x390',
       'host:959x540',
       'host:960x540',
+      'phone:740x360',
     ],
   );
   for (const bad of [
@@ -132,7 +158,7 @@ test('targeted risk and breakpoint sides stay independent of the full replay', (
     ['--risk=typo'],
     ['--risk=all,390x660'],
     ['--matrix=unknown'],
-    ['--boundary=phone:844x390'],
+    ['--boundary=phone:844x0'],
     ['--matrix=legacy', '--risk=all'],
     ['--matrix=compare', '--boundary=host:800x600'],
     ['--matrix=core', '--matrix=core'],

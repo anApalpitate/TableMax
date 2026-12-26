@@ -166,8 +166,8 @@ await verifyBidding('ra', async (env) => {
           if (c === phone) {
             assertViewport({ lot: metrics.lot, panel: metrics.panel });
             assert.ok(
-              metrics.panel.y >= metrics.lot.y + metrics.lot.height - 1,
-              'Bid controls cover lot',
+              metrics.panel.x >= metrics.lot.x + metrics.lot.width - 1,
+              'Landscape bidding must sit to the right of the visible lot',
             );
             await bids.locator('button').first().tap({ trial: true });
             await bids.locator('.ra-bid:enabled').last().tap({ trial: true });

@@ -33,7 +33,7 @@ test('use measured branches only for additional risk checks, never as evidence',
   assert.deepEqual(
     additionalRisks('ra', result).sort(),
     [
-      'phone:390x660',
+      'phone:660x390',
       'host:960x540',
       'desktop:712x336',
       'desktop:844x390',

@@ -185,7 +185,7 @@ async function checkCompactScroll(scene, client, submissions) {
         (el) => el.getAttribute('aria-disabled') === 'true' || el.disabled,
       ),
     );
-  await client.capture('reachable-320x568', geometry);
+  await client.capture('reachable-568x320', geometry);
   if (scene === 'power-grid') {
     await target.tap();
     const card = client.frame.locator('.pg-income-dialog[open]');
@@ -233,8 +233,8 @@ await verifyTable('catalog', async (env) => {
           async check(m, row, client) {
             if (
               row.device === 'phone' &&
-              row.width === 320 &&
-              row.height === 568
+              row.width === 568 &&
+              row.height === 320
             ) {
               const result = await checkCompactScroll(
                 scene,

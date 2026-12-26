@@ -55,7 +55,7 @@ type Props = PlayerDecisionLayoutProps & {
 export class DecisionFrame extends Component<Props> {
   getSnapshotBeforeUpdate(previous: Props) {
     const node = this.props.root.current;
-    if (!node || previous.landscape === this.props.landscape) return null;
+    if (!node) return null;
     const doc = node.ownerDocument;
     const focus =
       doc.activeElement === doc.body
@@ -63,6 +63,13 @@ export class DecisionFrame extends Component<Props> {
         : doc.activeElement;
     if (!focus || !node.contains(focus)) return null;
     const study = focus.getAttribute('data-study-slot');
+    // A compact landscape table retains the layout but hides the secondary
+    // position grid. Keep keyboard focus on the corresponding real slot.
+    if (
+      previous.landscape === this.props.landscape &&
+      (study === null || focus.getClientRects().length)
+    )
+      return null;
     if (study !== null && /^\d+$/.test(study))
       return 'button.card-slot:nth-child(' + (Number(study) + 1) + ')';
     const slot = focus.getAttribute('data-slot');

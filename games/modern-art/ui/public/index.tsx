@@ -472,6 +472,7 @@ export function MarketHistory({ view }: { view: ModernArtView }) {
 }
 
 export function AuctionStage({
+  receiptInFooter = false,
   opening,
   view,
   names,
@@ -488,6 +489,7 @@ export function AuctionStage({
   activityMessage?: string | undefined;
   waitingNotice?: ReactNode;
   opening?: ReactNode;
+  receiptInFooter?: boolean;
   management?: boolean;
 }) {
   const auction = view.auction;
@@ -573,33 +575,36 @@ export function AuctionStage({
           </span>
         )}
         {waitingNotice ?? <p className="ma-offer-status">{waitingLabel}</p>}
-        {!management && sale?.winner && sale.amount !== null && (
-          <SaleRecord
-            key={sale.id}
-            className="ma-sale-receipt"
-            gallery={{ artists: view.artists, seatOrder: view.seatOrder }}
-            sale={sale}
-            names={names}
-          >
-            <span className="ma-sold-preview" aria-hidden="true">
-              {sale.cards.map((card) => (
-                <ArtCard
-                  key={card.id}
-                  card={card}
-                  artist={view.artists.find((a) => a.id === card.artistId)}
-                />
-              ))}
-              <span className="ma-sale-seal">成交</span>
-            </span>
-            <span className="ma-ticket-title">
-              {paintingsLabel(view, sale)}
-            </span>
-            <strong>
-              {view.self?.seatId === sale.winner ? '你' : names[sale.winner]}以{' '}
-              {money(sale.amount)} 拍得
-            </strong>
-          </SaleRecord>
-        )}
+        {!management &&
+          !receiptInFooter &&
+          sale?.winner &&
+          sale.amount !== null && (
+            <SaleRecord
+              key={sale.id}
+              className="ma-sale-receipt"
+              gallery={{ artists: view.artists, seatOrder: view.seatOrder }}
+              sale={sale}
+              names={names}
+            >
+              <span className="ma-sold-preview" aria-hidden="true">
+                {sale.cards.map((card) => (
+                  <ArtCard
+                    key={card.id}
+                    card={card}
+                    artist={view.artists.find((a) => a.id === card.artistId)}
+                  />
+                ))}
+                <span className="ma-sale-seal">成交</span>
+              </span>
+              <span className="ma-ticket-title">
+                {paintingsLabel(view, sale)}
+              </span>
+              <strong>
+                {view.self?.seatId === sale.winner ? '你' : names[sale.winner]}
+                以 {money(sale.amount)} 拍得
+              </strong>
+            </SaleRecord>
+          )}
         {countdown}
       </section>
     );

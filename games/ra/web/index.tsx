@@ -46,6 +46,7 @@ import './temple.css';
 import './era.css';
 import { WingedSun } from './WingedSun';
 import './nile.css';
+import './short-table.css';
 
 const causes = {
   drawRa: '抽到拉',
@@ -195,6 +196,7 @@ function RaScreen({ session }: { session: GameHost }) {
   );
   return (
     <main
+      data-player-table={player ? 'landscape' : undefined}
       className="ra-table shell"
       data-ra-viewport={viewportId}
       data-ra-world

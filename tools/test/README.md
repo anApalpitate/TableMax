@@ -37,7 +37,7 @@ node tools/test/platform/verify-save-storage-games.mjs <上一步最后一行JSO
 
 手机采用[精简竖屏验收](../../docs/reference/visual-design.md#精简竖屏验收2026-11-18)。主尺寸保持390×844；新增短屏、320px边界只在下方设置入口运行固定的共享外壳代表，不给各游戏追加完整矩阵。旧专项视口清单保留为定向诊断参数，不能据此恢复全量尺寸组合。
 
-同入口的`--player-frame-smoke`仅与普通`--phase=layout-baseline`组合，脚本中的七款使用实际PlayerFrame和游戏iframe执行390×844→844×390→390×844门禁检查，绑定同iframe／document／根DOM、键盘不可绕过及无规则动作；原版宝可梦额外合法摸牌后选位，拉密额外建立私有草稿并核对保留。其余玩法草稿须各自专项证据，不能从该冒烟推定全覆盖。夹具独立存为`legal-frame-fixtures.json`。密集管理4K可显式选择`rummikub-dense-host-3840`，表示3840×2160 CSS、DPR 1浏览器模拟，不代表物理电视。
+同入口的`--player-frame-smoke`仅与普通`--phase=layout-baseline`组合，脚本中的七款使用实际PlayerFrame和游戏iframe执行 844×390→390×844→844×390 牌桌方向检查，绑定同iframe／document／根DOM、键盘不可绕过及无规则动作；原版宝可梦额外合法摸牌后选位，拉密额外建立私有草稿并核对保留。其余玩法草稿须各自专项证据，不能从该冒烟推定全覆盖。夹具独立存为`legal-frame-fixtures.json`。密集管理4K可显式选择`rummikub-dense-host-3840`，表示3840×2160 CSS、DPR 1浏览器模拟，不代表物理电视。
 
 共享净区专项使用 [verify-viewport-measurement.mjs](platform/verify-viewport-measurement.mjs) 的 `--task=tmp/<安全任务名> --evidence=<新轮名>`，按`shared,tooling`显式计划执行。它验证实际React公开导出、后挂载根、env／显式安全区、DPR 2、iframe本地尺寸、resize／卸载、100%／125%／150% CSS 缩放下的落点、滚动裁切、同帧合并和离页清理；不证明真机安全区。
 
@@ -86,6 +86,8 @@ node tools/test/platform/verify-save-storage-games.mjs <上一步最后一行JSO
 
 ## 电力公司与马尼拉源码联验
 
+[进桌与退桌](games/manila/verify-table-entry.mjs)用下方场景计划指定 `--only=entry`，范围为 `box,game:manila,shared`。使用回环三人局，两部模拟手机和电脑玩家。对照盒子竖放、开局自动进桌、全屏拒绝、主动再进桌与结束回盒子，检查座位、命令次数和原文档。浏览器拒绝为受控条件，不能代表设备全屏支持。
+
 ### 从锚点或改动生成场景计划
 
 [生成器](runner/scene-plan.mjs)只读取[现有登记](runner/scopes.mjs)中说明了场景参数的检查。传任务 ID、全新轮名与范围，默认只读预览。可以传改动路径或版本 1 的 `--changes` 清单，按游戏归属、静态引用和共享影响筛选。再用 `--anchor=price` 等局部属性收窄，或用 `--only=auction,receipts` 指定完整检查。查看 `outside`、`excluded`、`unknown`、`review` 和额外单测，另查动态依赖。不能用小范围计划抵扣合流与必须的真实流程。
@@ -123,7 +125,7 @@ node tools/test/runner/test-scoped.mjs --scope=full --plan=tmp/table-review/cand
 
 [房间全流程](box/verify-living-room.mjs)与[场景尺寸](platform/verify-scene-frames.mjs)使用相同的版本 2 计划、Node 参数和新轮名，前者范围为盒子、共享及全部游戏，后者为共享、工具及全部游戏。前者用真实源码目录，从初始玩法筛选并切换到现代艺术，阻断首次游戏脚本再重试。后者可用环境变量 `TABLEMAX_SCENE_SET` 选择脚本已列出的场景，以逗号分隔。报告保留外框和实际游戏主界面、各端净区及绘制层。不要用 `.room-root` 的尺寸判断游戏是否出现，该连接容器使用 `display: contents`。
 
-[UNO](games/uno/verify-circle.mjs)、[拉密](games/rummikub/verify-workshop.mjs)和[阿瓦隆](games/avalon/verify-council.mjs)使用对应游戏及共享范围。验证手机横屏时由 `checkDraftRotation` 在内存比较授权草稿，报告只记录遮罩、交互阻断、恢复和提交次数。桌面与窄屏的拖放、并发密投、刺杀确认另跟随真实流程。
+[UNO](games/uno/verify-circle.mjs)、[拉密](games/rummikub/verify-workshop.mjs)和[阿瓦隆](games/avalon/verify-council.mjs)使用对应游戏及共享范围。横屏操作后转竖屏再恢复，由 `checkDraftRotation` 在内存比较授权草稿，报告只记录遮罩、交互阻断、恢复和提交次数。桌面与窄屏的拖放、并发密投、刺杀确认另跟随真实流程。
 
 ### 航行与建城
 
@@ -617,14 +619,14 @@ node tools/test/runner/scene-plan.mjs --task=layout-example --run=gallery-a --sc
 
 [选择原则](../../docs/reference/validation.md#日常视口与按需加测)适用于下方《太阳神》和《现代艺术》的真实竞拍，以及[直接组件基线](platform/verify-public-screen-retirement-ui.mjs)。[选单与断言](support/viewport-matrix.mjs)按设备、实测净区、布局结构和场景记录结果。真实竞拍的版本 2 计划保留原来的任务 ID 与新轮次 ID，按需在两项位置参数之后追加下列参数。
 
-| 使用情形     | 追加参数                                                     | 实际范围                                                                                                             |
-| ------------ | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| 日常         | 省略或 `--matrix=core`                                       | 电脑管理与电脑玩家 1280×720，手机 390×844。1920×1080 对照构图，320×568 检查窄屏，手机 844×390 只验阻断和恢复         |
-| 定向风险     | `--risk=390x660,712x336,844x390`                             | 叠加短竖屏和两档紧凑电脑玩家。这里的 844×390 明确表示电脑                                                            |
-| 断点两侧     | `--boundary=desktop:711x336,desktop:712x336,desktop:713x336` | 只补指定外框。设备为 `host`、`desktop` 或 `phone`。禁止使用横向手机执行游戏                                          |
-| 全部既有风险 | `--matrix=risk` 或 `--risk=all`                              | 在核心组上补齐 7 种风险尺寸及独立的桌面 844×390。可单选 960×540、2560×1440、2560×1600、3440×1440 或 3840×2160 等规格 |
-| 复现旧选单   | `--matrix=legacy`                                            | 各游戏只回放旧入口实际到过的角色与尺寸，保留当前权限、回执与恢复断言                                                 |
-| 同一构建对照 | `--matrix=compare`                                           | 一次构建串行运行历史、核心、风险三组。另开新轮次追加 `--order=core-first` 可互换前两组顺序。与定向参数互斥           |
+| 使用情形     | 追加参数                                                                   | 实际范围                                                                                                             |
+| ------------ | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| 日常         | 省略或 `--matrix=core`                                                     | 电脑管理与电脑玩家 1280×720，手机牌桌 844×390。1920×1080 对照构图，568×320 检查短横屏，390×844 检查阻断和恢复。      |
+| 定向风险     | `--risk=390x660,712x336,844x390`                                           | 保留原样本名。手机对局把 390×660 转为 660×390，另两项为紧凑电脑玩家。                                                |
+| 断点两侧     | `--boundary=desktop:711x336,desktop:712x336,desktop:713x336,phone:740x360` | 只补指定外框。设备为 `host`、`desktop` 或 `phone`。盒子和早期独立组件夹具保留原布局。                                |
+| 全部既有风险 | `--matrix=risk` 或 `--risk=all`                                            | 在核心组上补齐 7 种风险尺寸及独立的桌面 844×390。可单选 960×540、2560×1440、2560×1600、3440×1440 或 3840×2160 等规格 |
+| 复现旧选单   | `--matrix=legacy`                                                          | 各游戏只回放旧入口实际到过的角色与尺寸，保留当前权限、回执与恢复断言                                                 |
+| 同一构建对照 | `--matrix=compare`                                                         | 一次构建串行运行历史、核心、风险三组。另开新轮次追加 `--order=core-first` 可互换前两组顺序。与定向参数互斥           |
 
 无参数的原始入口仍写入 `ui/<轮次ID>/`。带上述参数时写入 `matrix/<轮次ID>/`，两者分别位于 `tmp/<任务ID>/` 和 `artifacts/maintenance/<任务ID>/`。对照报告记录轮次顺序、三组独立耗时、组合数、分支、核心组缺口和风险组新增分支。先核根报告是否通过及输入是否稳定，不能单看子组。计时只反映本机执行开销。
 

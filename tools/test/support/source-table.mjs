@@ -23,6 +23,8 @@ import { RandomSource } from '../../../packages/platform-core/src/random.ts';
 import { AVATAR_PRESETS } from '../../../packages/protocol/src/avatars.ts';
 import {
   assertRotation,
+  phoneBox,
+  phoneTable,
   assertViewport,
   compareCoverage,
   layoutBranch,
@@ -157,7 +159,7 @@ async function runMenus(env, menus, run) {
       if (mode === 'core') assert.ok(matrix.summary.sizes.length <= 5);
       assert.deepEqual([...matrix.summary.fullSizes].sort(), [
         '1280x720',
-        '390x844',
+        '844x390',
       ]);
       report.result = 'passed';
     } catch (error) {
@@ -494,7 +496,9 @@ export async function withTable(
       const opened = performance.now();
       const page = await browser.newPage({
         viewport: phone
-          ? { width: 390, height: 844 }
+          ? lobby
+            ? phoneBox
+            : phoneTable
           : { width: 1280, height: 720 },
         ...(phone
           ? {
@@ -1035,9 +1039,7 @@ export async function checkViewports(
       row.elapsedMs = performance.now() - start;
     }
     const expected =
-      device === 'phone'
-        ? { width: 390, height: 844 }
-        : { width: 1280, height: 720 };
+      device === 'phone' ? phoneTable : { width: 1280, height: 720 };
     assert.deepEqual(
       client.page.viewportSize(),
       expected,
@@ -1056,7 +1058,7 @@ export async function checkDraftRotation(
   readDraft,
 ) {
   const matrix = {
-    checks: [{ kind: 'rotation', device: 'phone', width: 844, height: 390 }],
+    checks: [{ kind: 'rotation', device: 'phone', ...phoneBox }],
     rows: [],
   };
   const {
@@ -1093,6 +1095,20 @@ export async function checkPhoneRotation(
   const item = env.matrix.checks.find((c) => c.kind === 'rotation');
   const { width, height } = item;
   const { page, frame } = phone;
+  assert.deepEqual(
+    page.viewportSize(),
+    phoneTable,
+    'Table must be playable in landscape before rotation',
+  );
+  assert.deepEqual(
+    { width, height },
+    phoneBox,
+    'Game guard must be exercised in portrait',
+  );
+  const sameDocument = await frame.locator('html').elementHandle();
+  await page
+    .locator('[data-table-surface="landscape"] iframe:not([inert])')
+    .waitFor();
   const start = performance.now();
   const before = await readDraft();
   const submissionsBefore = submissions();
@@ -1110,7 +1126,9 @@ export async function checkPhoneRotation(
     };
   });
   await page.setViewportSize({ width, height });
-  const guard = page.locator('.phone-orientation-guard[open]');
+  const guard = page.locator(
+    '.phone-orientation-guard[data-turn-to="landscape"][open]',
+  );
   await guard.waitFor();
   const inert =
     (await page.locator('iframe[data-player-frame][inert]').count()) === 1;
@@ -1123,9 +1141,14 @@ export async function checkPhoneRotation(
     reachedFrame === 0 &&
     (await guard.isVisible()) &&
     (await guard.evaluate((el) => el.contains(el.ownerDocument.activeElement)));
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize(phoneTable);
   await page.locator('.phone-orientation-guard').waitFor({ state: 'detached' });
   await phone.sync();
+  assert(
+    await sameDocument.evaluate((el) => el === document.documentElement),
+    'Rotation replaced the player document',
+  );
+  await sameDocument.dispose();
   const restored =
     (await page.locator('iframe[data-player-frame]:not([inert])').count()) ===
     1;

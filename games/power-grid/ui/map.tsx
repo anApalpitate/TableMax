@@ -474,7 +474,7 @@ export function GermanyMap({
             true,
             routeOrigin ? POSITIONS[routeOrigin] : undefined,
           )
-        : !clearedSelection && camera.follow && targets.length
+        : camera.follow && targets.length
           ? constructionCamera(camera, surface, targets, false)
           : !clearedSelection &&
               (camera.follow || explicitSelection) &&
