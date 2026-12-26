@@ -474,6 +474,12 @@ const verificationScopes = {
     'tooling',
   ],
   'tools/test/desktop/verify-window-startup.mjs': ['box', 'shared', 'tooling'],
+  'tools/test/desktop/verify-table-host.mjs': [
+    'box',
+    'shared',
+    'tooling',
+    ...gameScopes,
+  ],
   'tools/test/desktop/verify-host-only-native.mjs': [
     'box',
     'shared',

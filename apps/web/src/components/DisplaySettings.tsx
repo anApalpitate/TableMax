@@ -11,7 +11,7 @@ import {
 } from '../interactions/useInteractionPreference';
 import { WindowModeSettings } from './WindowModeSettings';
 import { feedbackText } from '../content/feedback';
-import { SettingHelp } from '@tablemax/web-host';
+import { SettingHelp, useScenePreference } from '@tablemax/web-host';
 import './display-settings.css';
 import './settings-panel.css';
 
@@ -91,6 +91,8 @@ export function InteractionEffectsSetting({ role }: { role: ScreenRole }) {
 }
 
 export function VideoSettingsFields() {
+  const [spatial, setSpatial] = useScenePreference();
+  const sceneLabel = useId();
   const bridge = window.tablemaxDisplay;
   const [snapshot, setSnapshot] = useState<DisplaySnapshot | null>(null);
   const [busy, setBusy] = useState(false);
@@ -129,6 +131,27 @@ export function VideoSettingsFields() {
   return (
     <>
       <WindowModeSettings />
+      <div className="display-settings-choice scene-preference">
+        <SettingHelp
+          id={sceneLabel}
+          label="立体桌面"
+          hint="支持立体场景的游戏会优先使用 3D。加载慢或设备发热时，可切换到轻量棋盘。仅影响本设备。"
+        />
+        <button
+          type="button"
+          className="secondary"
+          role="switch"
+          aria-checked={spatial}
+          aria-labelledby={sceneLabel}
+          onClick={() => setSpatial(!spatial)}
+        >
+          <span
+            aria-hidden="true"
+            className={`settings-switch${spatial ? ' settings-switch--on' : ''}`}
+          />
+          {spatial ? '优先 3D' : '轻量棋盘'}
+        </button>
+      </div>
 
       {error && (
         <p className="display-settings-error" role="alert">

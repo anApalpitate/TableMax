@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { mountScene } from './runtime';
+import { useScenePreference } from '../preferences/useScenePreference';
 
 export interface TableSceneProps {
   game: string;
@@ -16,7 +17,14 @@ export interface TableSceneProps {
 
 /** One bounded, detachable scene. HTML remains the input and accessibility
  * surface, including while WebGL starts, is interrupted, or isn't available. */
-export function TableScene({
+export function TableScene(props: TableSceneProps) {
+  const [enabled] = useScenePreference();
+  return enabled ? (
+    <SceneSurface key={props.game + '|' + props.pack} {...props} />
+  ) : null;
+}
+
+function SceneSurface({
   game,
   pack,
   describe,
@@ -71,7 +79,14 @@ export function TableScene({
       const rect = node.getBoundingClientRect();
       const options = props.current;
       const hidden =
-        !visible || document.hidden || rect.width < 1 || rect.height < 1;
+        !visible ||
+        document.hidden ||
+        rect.width < 1 ||
+        rect.height < 1 ||
+        (window.parent !== window &&
+          root.closest('[data-player-table]') !== null &&
+          !document.documentElement.hasAttribute('data-horizontal-table')) ||
+        document.documentElement.hasAttribute('data-table-obscured');
       if (hidden) {
         if (send && previous !== 'hidden') {
           send('{"hidden":true}');
@@ -128,6 +143,11 @@ export function TableScene({
     }
     const size = new ResizeObserver(refresh);
     size.observe(node);
+    const guard = new MutationObserver(refresh);
+    guard.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-table-obscured', 'data-horizontal-table'],
+    });
     const changes =
       watch &&
       new MutationObserver((records) => {
@@ -185,6 +205,7 @@ export function TableScene({
       disposed = true;
       cancelAnimationFrame(queued);
       size.disconnect();
+      guard.disconnect();
       if (changes) changes.disconnect();
       visibleArea.disconnect();
       root.removeEventListener('scroll', refresh, true);

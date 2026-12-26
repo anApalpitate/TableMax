@@ -95,10 +95,14 @@ export function PlayerFrame({ initialUrl }: { initialUrl: string }) {
         'data-horizontal-table',
         table,
       );
+      child.document.documentElement.toggleAttribute(
+        'data-table-obscured',
+        blocked,
+      );
     } catch {
       /* An unrelated document does not receive player presentation. */
     }
-  }, [mode, layout, table]);
+  }, [mode, layout, table, blocked]);
   useEffect(() => {
     if (!handheld) return;
     const changed = () => {

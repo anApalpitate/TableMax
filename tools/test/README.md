@@ -2,6 +2,8 @@
 
 ## 横屏桌面与跨浏览器
 
+[Windows 管理窗口](desktop/verify-table-host.mjs)配合开发签名目录使用。版本 2 Node 计划采用 `full` 范围，`args` 传任务 ID、独占轮名和同一任务里的 `source-runtime-XXXXXX` 目录名。使用 [桌面夹具](support/desktop-fixture-binding.mjs)运行实际程序，隐藏、静音，只监听回环地址。按签名清单检查八款开桌、授权显示、退桌和实际写入发行映射。全程不读写真实玩家配置，也不作为安装器验收。
+
 按[开发任务的开始与收尾](../maintenance/README.md#开发任务的开始与收尾)建立任务，按变更范围通过版本 2 计划执行。场景入口 `--only=harbor3d` 检查实例、三人触控、失败与退桌重进。`--scope=full --only=switching` 检查同页八款切换、首次控件与首次渲染、回盒子、预加载中止和无 WebGL 2。逐款声画等待可用场景后单独取样，避免把冷启动与动作时序混算。
 
 - [快速整局](platform/verify-full-table.mjs) 使用 `full` 范围的 Node 计划，`nodeArgs` 为 `["--import=tsx"]`。`args` 依次给任务 ID、全新轮名和 `--match=manila-3` 一类的组合。人数与种子以脚本入口为准。只让默认策略看到本人信息，使用原房间命令和 SQLite，管理与一个手机页面检查开始、同步及终局。日志仅记公开阶段计数。独立的[电力公司整局](games/power-grid/verify-match.mjs)逐次点控件。

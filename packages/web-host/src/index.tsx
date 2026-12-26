@@ -59,6 +59,7 @@ export { BeginnerGuidanceSetting } from './components/BeginnerGuidanceSetting';
 export { SettingHelp } from './components/SettingHelp';
 export { SettingLockHelp } from './components/setting-lock-help';
 export { useGuidancePreference } from './preferences/useGuidancePreference';
+export { useScenePreference } from './preferences/useScenePreference';
 export {
   useSoundPreference,
   useSoundActivation,

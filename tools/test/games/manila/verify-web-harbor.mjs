@@ -186,6 +186,47 @@ await verifyTable('manila', async (env) => {
         .getByRole('button', { name: '确认派遣', exact: true })
         .waitFor();
       await phone.capture('quote', geometry);
+      const toggle = async (wasEnabled) => {
+        await phone.frame
+          .getByRole('button', { name: '菜单', exact: true })
+          .tap();
+        const settings = phone.frame.locator(
+          '.game-menu-settings .countdown-settings-control',
+        );
+        await settings.tap();
+        const options = phone.frame.locator('.unified-settings-panel');
+        await options.getByRole('button', { name: '视频', exact: true }).tap();
+        const button = options.getByRole('switch', { name: '立体桌面' });
+        assert.equal(
+          await button.getAttribute('aria-checked'),
+          String(wasEnabled),
+        );
+        await button.tap();
+        assert.equal(
+          await button.getAttribute('aria-checked'),
+          String(!wasEnabled),
+        );
+        await phone.page.keyboard.press('Escape');
+        await options.waitFor({ state: 'detached' });
+        if (await settings.isVisible())
+          await phone.page.keyboard.press('Escape');
+        await settings.waitFor({ state: 'detached' });
+        await phone.frame
+          .getByRole('button', { name: '确认派遣', exact: true })
+          .waitFor();
+        assert.equal(submissions(), before);
+      };
+      await toggle(true);
+      await phone.frame
+        .locator('[data-table-scene]')
+        .waitFor({ state: 'detached' });
+      assert.equal(
+        await other.frame.locator('[data-table-scene=ready] canvas').count(),
+        1,
+      );
+      await toggle(false);
+      await painted(phone);
+      env.report.preferencePreservedSelection = true;
       for (const client of [other, admin]) {
         assert.equal(
           await client.frame

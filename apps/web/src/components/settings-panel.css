@@ -69,6 +69,7 @@
   border: 1px solid #b7d2c6;
 }
 .settings-panel .interaction-effects-setting,
+.settings-panel--preferences .scene-preference,
 .settings-panel--preferences .interaction-button-setting,
 .settings-panel--preferences .sound-setting,
 .settings-panel--preferences .window-mode-setting,
@@ -81,6 +82,7 @@
   align-items: center;
 }
 .settings-panel .interaction-effects-setting button,
+.settings-panel--preferences .scene-preference > button,
 .settings-panel--preferences .interaction-button-setting button,
 .settings-panel--preferences .sound-setting > button {
   display: flex;
@@ -93,11 +95,19 @@
   color: #255a4c;
 }
 .settings-panel--preferences
-  :is(.interaction-effects-setting, .interaction-button-setting) {
+  :is(
+    .interaction-effects-setting,
+    .interaction-button-setting,
+    .scene-preference
+  ) {
   grid-template-columns: minmax(0, 1fr) max-content;
 }
 .settings-panel--preferences
-  :is(.interaction-effects-setting, .interaction-button-setting)
+  :is(
+    .interaction-effects-setting,
+    .interaction-button-setting,
+    .scene-preference
+  )
   button {
   padding-inline: 0;
   white-space: nowrap;

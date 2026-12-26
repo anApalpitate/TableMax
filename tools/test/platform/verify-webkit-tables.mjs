@@ -45,13 +45,30 @@ await verifyTable(
         const docs = await Promise.all(
           clients.map((c) => c.frame.locator('html').elementHandle()),
         );
+        const steps = new Map();
+        const diagnostics = (report.diagnostics = []);
+        let current = 'box';
         for (const client of clients) {
           client.page.on('console', (msg) => {
-            if (msg.type() === 'error' || msg.text().startsWith('[table-3d]'))
+            if (msg.type() === 'error' || msg.text().startsWith('[table-3d]')) {
+              const kind = msg.text().includes('Refused to apply a stylesheet')
+                ? 'snapshot-style'
+                : msg.text().includes('glBlitFramebuffer')
+                  ? 'webgl-blit'
+                  : msg.text().includes('PagedAllocator')
+                    ? 'allocator-exit'
+                    : 'other';
+              diagnostics.push({
+                game: current,
+                device: client.device,
+                step: steps.get(client) ?? 'box',
+                kind,
+              });
               console.log(
                 client.device,
                 msg.text().split('\n')[0].slice(0, 148),
               );
+            }
           });
           await client.frame.locator('.box-screen').waitFor();
           const loads = await client.frame
@@ -74,6 +91,8 @@ await verifyTable(
         }));
         const results = (report.tables = []);
         for (const [id, selector] of Object.entries(screens)) {
+          current = id;
+          for (const c of clients) steps.set(c, 'loading');
           await send(hostToken, { type: 'select-game', gameId: id });
           for (const token of tokens)
             if (
@@ -107,7 +126,9 @@ await verifyTable(
                 .waitFor({ state: 'attached', timeout: 45000 });
               record.ready = performance.now() - t0;
             }
+            steps.set(c, 'capture');
             const data = (record.view = await c.capture(id, geometry));
+            steps.set(c, 'playing');
             assert.equal(data.role, 'landscape');
             assert(
               data.width > data.height && data.overflow <= 1 && data.muted,
@@ -132,6 +153,7 @@ await verifyTable(
             await ledger.waitFor({ state: 'detached' });
           }
           for (const c of clients) {
+            steps.set(c, 'leaving');
             const exit = c.frame.locator('a[href="/player"]').first();
             if (c === phone) await exit.tap();
             else await exit.click();

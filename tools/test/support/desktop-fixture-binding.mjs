@@ -21,7 +21,12 @@ const digest = /^[a-f0-9]{64}$/;
 
 /** Test-only boot of the exact executable that will consume generated saves.
  * Keep its mutable package cache, native configuration and data in the test root. */
-export async function inspectDesktopFixtureBuild(executablePath, work, games) {
+export async function inspectDesktopFixtureBuild(
+  executablePath,
+  work,
+  games,
+  visit,
+) {
   const base = await realpath(resolve(work));
   const tempRoot = await realpath(resolve('tmp'));
   assert.ok(
@@ -134,6 +139,7 @@ export async function inspectDesktopFixtureBuild(executablePath, work, games) {
         variantId: game.variantId,
         releaseRef: current.game.releaseRef,
       });
+      if (visit) await visit({ host, origin, game, current, command, view });
     }
   } finally {
     socket?.disconnect();

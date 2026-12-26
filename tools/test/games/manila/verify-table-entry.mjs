@@ -43,6 +43,29 @@ await verifyTable('manila', async (env) => {
       await first.frame.locator('.box-screen').waitFor();
       await first.capture('box', measure);
       const before = submissions();
+      const preferences = first.frame.locator('.unified-settings-panel');
+      await first.frame
+        .getByRole('button', { name: '设置', exact: true })
+        .tap();
+      await preferences
+        .getByRole('button', { name: '视频', exact: true })
+        .tap();
+      const optIn = preferences.getByRole('switch', { name: '立体桌面' });
+      assert.equal(await optIn.getAttribute('aria-checked'), 'true');
+      await optIn.tap();
+      assert.equal(await optIn.getAttribute('aria-checked'), 'false');
+      await optIn.evaluate((el) => el.blur());
+      await first.frame.locator('.scene-preference').evaluate(async (node) => {
+        await Promise.all(
+          node
+            .getAnimations({ subtree: true })
+            .filter((a) => a.effect?.getTiming().iterations === 1)
+            .map((a) => a.finished.catch(() => {})),
+        );
+      });
+      await first.capture('light', measure);
+      await first.page.keyboard.press('Escape');
+      await preferences.waitFor({ state: 'detached' });
       await first.page.setViewportSize(phoneTable);
       await guard(first, 'portrait').waitFor();
       await inert(first).waitFor();
@@ -71,6 +94,14 @@ await verifyTable('manila', async (env) => {
       for (const c of [first, guest]) {
         await guard(c, 'landscape').waitFor();
         await inert(c).waitFor();
+        await c.frame
+          .locator('html[data-table-obscured]')
+          .waitFor({ state: 'attached' });
+        assert.equal(
+          c.page.workers().filter((w) => w.url().endsWith('/scene-worker.js'))
+            .length,
+          0,
+        );
       }
       assert.equal(await guest.page.evaluate(() => window.requestCount), 0);
       await guest.page.getByRole('button', { name: '全屏游玩' }).tap();
@@ -95,6 +126,16 @@ await verifyTable('manila', async (env) => {
         .locator('html[data-horizontal-table][data-player-layout=wide]')
         .waitFor();
       await admin.frame.locator('main.mn-screen--host').waitFor();
+      assert.equal(await first.frame.locator('[data-table-scene]').count(), 0);
+      assert.equal(
+        first.page.workers().filter((w) => w.url().endsWith('/scene-worker.js'))
+          .length,
+        0,
+      );
+      await guest.frame
+        .locator('[data-table-scene=ready] canvas')
+        .waitFor({ timeout: 40000 });
+      assert.equal(await first.frame.locator('.mn-exchange-model').count(), 4);
       assert.equal(host().gameView.self, null);
       assert.equal(await admin.frame.locator('[data-mn-wallet]').count(), 0);
       for (const [i, c] of clients.entries()) {
@@ -142,6 +183,7 @@ await verifyTable('manila', async (env) => {
         sameDocument: true,
         manualRotation: true,
         boxRestored: true,
+        isolatedPreference: true,
       };
     },
   );
