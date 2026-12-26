@@ -64,13 +64,12 @@ export function SaveStatus({
   const progress = !blocked && compactProgress;
   const notice = !blocked && !busy && messageKind === 'saved' && notices[0];
   const ref = useToolbarSavePosition(Boolean(notice) && !progress);
-  if (!toolbar && !progress && !notice) return null;
-
+  // Keep the live region mounted before the first confirmation, including in the lobby.
   return (
     <span
       ref={ref}
       className={
-        toolbar
+        toolbar || (!progress && !notice)
           ? 'toolbar-save-feedback'
           : notice
             ? 'box-save-feedback toolbar-save-feedback'
@@ -82,11 +81,13 @@ export function SaveStatus({
       data-visible={progress || notice ? 'true' : undefined}
       role="status"
     >
-      {progress
-        ? feedbackText('session.submitting')
-        : notice
-          ? `✓ ${feedbackText('session.saved')}`
-          : null}
+      {progress ? (
+        feedbackText('session.submitting')
+      ) : notice ? (
+        <span key={saveConfirmation} className="save-feedback__announcement">
+          {notice.message}
+        </span>
+      ) : null}
     </span>
   );
 }

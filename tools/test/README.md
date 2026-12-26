@@ -31,11 +31,11 @@ node tools/test/platform/verify-save-storage-games.mjs <上一步最后一行JSO
 
 [阿瓦隆十席议事](games/avalon/verify-council.mjs)使用 version 2 计划，范围 `game:avalon,shared`，Node 参数 `--import=tsx`，脚本参数依次为任务 ID 与全新轮次 ID。以种子 5 在本机回环服务开局，验证三种布局、十席头像、组队草稿、提名密投、匿名任务、历史回看和回退。前七席继续使用既有预设，超出末项后从预设列表开头顺取。报告、输入清单和截图索引在 `artifacts/maintenance/<任务 ID>/ui/<轮次 ID>/`，临时构建与隔离数据在 `tmp/<任务 ID>/ui/<轮次 ID>/`。
 
-[跨玩法界面验证](platform/verify-public-screen-retirement-ui.mjs)支持 `--phase=layout-baseline`。默认按 8 个玩法分别采集管理端 1280×720、手机玩家 390×844 和电脑玩家 1280×720。用 `--only=uno-host-1920,manila-player-320,power-grid-player-390x660` 只选指定组。可按实际需求指定 `-host-960`、`-host-2560x1440`、`-host-2560x1600`、`-host-3440`、`-host-3840`、`-desktop-712x336` 或 `-desktop-844x390`。直接组件按净区渲染，横向手机在独立的外框检查中验证。加 `--risk-density` 选择拉密至少 60 张桌面牌与电力公司 30 城的合法推进夹具。拉密会逐张核对完整授权投影，保留最后一手跨过 60 张的牌。加 `--prepare-only` 仅准备密集夹具，不产生渲染通过项。
+[跨玩法界面验证](platform/verify-public-screen-retirement-ui.mjs)支持 `--phase=layout-baseline`。此脚本覆盖七款，太阳神另用[真实竞拍](games/ra/verify-bidding.mjs)。默认分别采集管理端 1280×720、手机玩家 390×844 和电脑玩家 1280×720。用 `--only=uno-host-1920,manila-player-320,power-grid-player-390x660` 只选指定组。可按实际需求指定 `-host-960`、`-host-2560x1440`、`-host-2560x1600`、`-host-3440`、`-host-3840`、`-desktop-712x336` 或 `-desktop-844x390`。直接组件按净区渲染，横向手机在独立的外框检查中验证。加 `--risk-density` 选择拉密至少 60 张桌面牌与电力公司 30 城的合法推进夹具。拉密会逐张核对完整授权投影，保留最后一手跨过 60 张的牌。加 `--prepare-only` 仅准备密集夹具，不产生渲染通过项。
 
 手机采用[精简竖屏验收](../../docs/reference/visual-design.md#精简竖屏验收2026-11-18)。主尺寸保持390×844；新增短屏、320px边界只在下方设置入口运行固定的共享外壳代表，不给各游戏追加完整矩阵。旧专项视口清单保留为定向诊断参数，不能据此恢复全量尺寸组合。
 
-同入口的`--player-frame-smoke`仅与普通`--phase=layout-baseline`组合，八玩法使用实际PlayerFrame和游戏iframe执行390×844→844×390→390×844门禁检查，绑定同iframe／document／根DOM、键盘不可绕过及无规则动作；原版宝可梦额外合法摸牌后选位，拉密额外建立私有草稿并核对保留。其余玩法草稿须各自专项证据，不能从该冒烟推定全覆盖。夹具独立存为`legal-frame-fixtures.json`。密集管理4K可显式选择`rummikub-dense-host-3840`，表示3840×2160 CSS、DPR 1浏览器模拟，不代表物理电视。
+同入口的`--player-frame-smoke`仅与普通`--phase=layout-baseline`组合，脚本中的七款使用实际PlayerFrame和游戏iframe执行390×844→844×390→390×844门禁检查，绑定同iframe／document／根DOM、键盘不可绕过及无规则动作；原版宝可梦额外合法摸牌后选位，拉密额外建立私有草稿并核对保留。其余玩法草稿须各自专项证据，不能从该冒烟推定全覆盖。夹具独立存为`legal-frame-fixtures.json`。密集管理4K可显式选择`rummikub-dense-host-3840`，表示3840×2160 CSS、DPR 1浏览器模拟，不代表物理电视。
 
 共享净区专项使用 [verify-viewport-measurement.mjs](platform/verify-viewport-measurement.mjs) 的 `--task=tmp/<安全任务名> --evidence=<新轮名>`，按`shared,tooling`显式计划执行。它验证实际React公开导出、后挂载根、env／显式安全区、DPR 2、iframe本地尺寸、resize／卸载、100%／125%／150% CSS 缩放下的落点、滚动裁切、同帧合并和离页清理；不证明真机安全区。
 

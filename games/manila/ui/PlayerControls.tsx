@@ -423,32 +423,36 @@ export function PlayerControls({
             aria-live="polite"
             aria-atomic="true"
           >
-            <strong>
-              {setup
-                ? work.setupStep === 1
-                  ? `不装载${cargoNames[game.cargos.find((cargo) => !work.cargos.includes(cargo.id))!.id]}`
-                  : `起点合计 ${total} / 9`
-                : pilot
-                  ? chosen
-                    ? actionLabel(chosen, game)
-                    : '超出本次领航额度'
-                  : actionLabel(draft!, game)}
-            </strong>
-            {chosenSpace && (
-              <p>
+            <div className="mn-confirm-heading">
+              <strong>
+                {setup
+                  ? work.setupStep === 1
+                    ? `不装载${cargoNames[game.cargos.find((cargo) => !work.cargos.includes(cargo.id))!.id]}`
+                    : `起点合计 ${total} / 9`
+                  : pilot
+                    ? chosen
+                      ? actionLabel(chosen, game)
+                      : '超出本次领航额度'
+                    : actionLabel(draft!, game)}
+              </strong>
+              {chosenSpace && (
                 <span className="mn-payment-label">
                   {payment(chosenSpace.cost)}
                 </span>
+              )}
+            </div>
+            {chosenSpace && (
+              <p className="mn-confirm-consequence">
                 {chosenSpace.kind === 'insurance'
-                  ? ` · 即收 ${chosenSpace.payout} ₱，按当前港坞最多赔 ${insuranceCeiling(game, game.self!.seatId)} ₱（本人坞位免赔）`
+                  ? `即收 ${chosenSpace.payout} ₱，按当前港坞最多赔 ${insuranceCeiling(game, game.self!.seatId)} ₱（本人坞位免赔）`
                   : chosenSpace.kind === 'cargo'
-                    ? `；抵港平分 ${chosenSpace.payout} ₱，失航或遭掠夺无分红`
+                    ? `抵港平分 ${chosenSpace.payout} ₱，失航或遭掠夺无分红`
                     : chosenSpace.kind === 'port' ||
                         chosenSpace.kind === 'shipyard'
-                      ? `；至少${chosenSpace.index + 1}船${chosenSpace.kind === 'port' ? '抵港' : '入坞'}才领 ${chosenSpace.payout} ₱`
+                      ? `至少${chosenSpace.index + 1}船${chosenSpace.kind === 'port' ? '抵港' : '入坞'}才领 ${chosenSpace.payout} ₱`
                       : chosenSpace.kind === 'pirate'
-                        ? '；船停13格才有机会，未触发不退费用'
-                        : '；只得移动权，无直接分红，费用不退'}
+                        ? '船停13格才有机会，未触发不退费用'
+                        : '只得移动权，无直接分红，费用不退'}
               </p>
             )}
             {draft?.type === 'board' && (

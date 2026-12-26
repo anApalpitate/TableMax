@@ -9,7 +9,11 @@ import { launchTestBrowser } from '../../support/browser-test.mjs';
 import { serveFixture } from '../../support/fixture-server.mjs';
 import { captureBrowserScreenshot } from '../../support/screenshots.mjs';
 import { fingerprint as sourceFingerprint } from '../../runner/evidence.mjs';
-import { manilaViewport, registerClarityChecks } from './clarity-checks.mjs';
+import {
+  manilaViewport,
+  registerClarityChecks,
+  revealManilaActionShortcut,
+} from './clarity-checks.mjs';
 
 assertWorkspaceRoot();
 process.env.TABLEMAX_AUTO_MAINTENANCE = '0';
@@ -835,27 +839,36 @@ try {
             ['setup', 'place', 'pilot-small'].includes(phase)
           ) {
             const jump = page.getByRole('button', { name: '定位到本人操作区' });
-            await jump.click();
-            const position = await page.evaluate(() => {
-              const owner = document
-                .querySelector('.mn-player-scroll')
-                .getBoundingClientRect();
-              const action = document
-                .querySelector('#mn-action-area')
-                .getBoundingClientRect();
-              return {
-                windowScroll: scrollY,
-                actionTop: action.top,
-                ownerTop: owner.top,
-                ownerBottom: owner.bottom,
-              };
-            });
-            assert.equal(position.windowScroll, 0);
-            assert(
-              position.actionTop >= position.ownerTop - 1 &&
-                position.actionTop < position.ownerBottom - 44,
-              'Phase shortcut exposes the real action area in the existing scroll owner',
+            const restore = await revealManilaActionShortcut(
+              page,
+              settle,
+              phase,
             );
+            try {
+              await jump.click();
+              const position = await page.evaluate(() => {
+                const owner = document
+                  .querySelector('.mn-player-scroll')
+                  .getBoundingClientRect();
+                const action = document
+                  .querySelector('#mn-action-area')
+                  .getBoundingClientRect();
+                return {
+                  windowScroll: scrollY,
+                  actionTop: action.top,
+                  ownerTop: owner.top,
+                  ownerBottom: owner.bottom,
+                };
+              });
+              assert.equal(position.windowScroll, 0);
+              assert(
+                position.actionTop >= position.ownerTop - 1 &&
+                  position.actionTop < position.ownerBottom - 44,
+                'Phase shortcut exposes the real action area in the existing scroll owner',
+              );
+            } finally {
+              await restore();
+            }
           }
           if (role === 'player' || width === 1280)
             await shot(`semantics-${role}-${phase}`);

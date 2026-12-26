@@ -67,6 +67,15 @@ function measure(root) {
   const paint = getComputedStyle(label);
   const anchor = root.querySelector('.mn-space--legal[aria-pressed="true"]');
   const confirm = root.querySelector('.mn-confirm');
+  const market = root.querySelector('.mn-board-market [data-mn-market-board]');
+  const marketRect = market?.getBoundingClientRect();
+  const viewport = root.ownerDocument.defaultView.innerHeight;
+  const boardTop = root
+    .querySelector('.mn-player-scroll')
+    ?.getBoundingClientRect().top;
+  const trayTop = root
+    .querySelector('.mn-board-actions')
+    ?.getBoundingClientRect().top;
   return {
     horizontal,
     lanes,
@@ -75,7 +84,39 @@ function measure(root) {
     shore: { color: paint.color, fill: paint.backgroundImage },
     selected: anchor?.getBoundingClientRect().toJSON(),
     confirm: confirm?.getBoundingClientRect().toJSON(),
-    viewport: root.ownerDocument.defaultView.innerHeight,
+    viewport,
+    visibleBoardRatio:
+      boardTop != null && trayTop != null && confirm
+        ? (Math.min(trayTop, viewport) - boardTop) / viewport
+        : null,
+    jumpVisible: !!root.querySelector('.mn-action-link')?.getClientRects()
+      .length,
+    market: marketRect?.height
+      ? {
+          scale: [...market.querySelectorAll('.mn-market-scale > span')].map(
+            (el) => el.textContent,
+          ),
+          prices: market.querySelectorAll(
+            '.mn-market-track [aria-current=true]',
+          ).length,
+          stock: market.querySelectorAll('.mn-market-stock').length,
+          overlaps: [
+            ...root.querySelectorAll('.mn-dock-group, .mn-specialist-group'),
+          ]
+            .filter((el) => {
+              const r = el.getBoundingClientRect();
+              return (
+                Math.min(r.bottom, marketRect.bottom) -
+                  Math.max(r.top, marketRect.top) >
+                  1 &&
+                Math.min(r.right, marketRect.right) -
+                  Math.max(r.left, marketRect.left) >
+                  1
+              );
+            })
+            .map((el) => el.className),
+        }
+      : null,
   };
 }
 
@@ -402,7 +443,23 @@ await verifyTable('manila', async (env) => {
           1,
         );
         const visual = await client.capture(label, measure);
+        if (client === admin || client === desk) {
+          assert.deepEqual(visual.market, {
+            scale: ['0', '5', '10', '15', '20', '30'],
+            prices: 4,
+            stock: 4,
+            overlaps: [],
+          });
+        }
         if (label === 'selected') {
+          if (client === phone) {
+            assert.equal(
+              visual.jumpVisible,
+              false,
+              'No duplicate jump beside an in-view confirmation',
+            );
+            out.phoneBoardRatio = visual.visibleBoardRatio;
+          }
           assert.ok(visual.selected && visual.confirm);
           assert.ok(
             visual.selected.bottom <= visual.confirm.top + 1,
@@ -433,6 +490,61 @@ await verifyTable('manila', async (env) => {
         }
       };
       for (const c of [admin, desk, phone]) await capture(c, 'decision');
+      {
+        const ledger = phone.frame.getByRole('button', {
+          name: '账本',
+          exact: true,
+        });
+        await ledger.tap();
+        const panel = phone.frame.locator('.mn-ledger [data-mn-market-board]');
+        await panel.scrollIntoViewIfNeeded();
+        out.phoneMarket = await panel.evaluate((board) => {
+          const ticks = [...board.querySelectorAll('.mn-market-scale > span')];
+          const center = (node) => {
+            const r = node.getBoundingClientRect();
+            return r.left + r.width / 2;
+          };
+          return {
+            scale: ticks.map((tick) => tick.textContent),
+            offsets: [...board.querySelectorAll('.mn-market-row')].map(
+              (row) => {
+                const marker = row.querySelector('[aria-current=true]');
+                return (
+                  center(marker) -
+                  center(
+                    ticks.find(
+                      (tick) => tick.textContent === marker.textContent,
+                    ),
+                  )
+                );
+              },
+            ),
+            overflow: board.scrollWidth - board.clientWidth,
+          };
+        });
+        await phone.capture('ledger', measure);
+        assert.deepEqual(out.phoneMarket.scale, [
+          '0',
+          '5',
+          '10',
+          '15',
+          '20',
+          '30',
+        ]);
+        assert.equal(out.phoneMarket.offsets.length, 4);
+        assert(
+          out.phoneMarket.offsets.every((offset) => Math.abs(offset) < 2),
+          JSON.stringify(out.phoneMarket),
+        );
+        assert(out.phoneMarket.overflow <= 1);
+        await phone.page.keyboard.press('Escape');
+        await panel.waitFor({ state: 'detached' });
+        assert(
+          await ledger.evaluate(
+            (node) => node.ownerDocument.activeElement === node,
+          ),
+        );
+      }
       {
         const model = admin.frame.locator('.mn-skiff-inspect').first();
         await model.click();

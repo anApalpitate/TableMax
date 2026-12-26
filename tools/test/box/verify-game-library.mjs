@@ -147,6 +147,65 @@ try {
     window.patchBox({ view: { ...window.base, game: null, seats } });
   });
   const button = (name) => library.getByRole('button', { name, exact: true });
+  const setTable = (count, canManageSeats = true, status = 'lobby') =>
+    page.evaluate(
+      ({ count, canManageSeats, status }) => {
+        const seats = Array.from({ length: count }, (_, i) => ({
+          id: 'test' + i,
+          name: '玩家' + (i + 1),
+          avatarId: 'avatar-' + (i + 1),
+          controller: 'human',
+          online: true,
+          ready: false,
+          botDifficulty: null,
+        }));
+        window.patchBox({
+          canManageSeats,
+          view: {
+            ...window.base,
+            game: status === 'playing' ? window.base.game : null,
+            seats,
+            status,
+          },
+        });
+      },
+      { count, canManageSeats, status },
+    );
+  await setTable(5);
+  await button('本桌 5 人').waitFor();
+  const warning = library.locator('.game-library__conflict');
+  assert.equal(await warning.count(), 0);
+  assert(await button('最多 4 席').isDisabled());
+  assert(
+    await library.locator('[data-game-id="modern-art"] button').isEnabled(),
+  );
+  await captureBrowserScreenshot(page, {
+    path: join(output, 'five-seats.png'),
+  });
+  await button('本桌 5 人').click();
+  assert.equal(await library.locator('[data-game-id="rummikub"]').count(), 0);
+  assert.equal(await warning.count(), 0);
+  await button('本桌 5 人').click();
+  await library.getByRole('searchbox').fill('拉密');
+  await warning.waitFor();
+  assert.match(await warning.innerText(), /5 人/);
+  await setTable(5, false);
+  await button('调整座位').waitFor({ state: 'detached' });
+  await setTable(5, true, 'playing');
+  await warning.getByText(/结束对局/).waitFor();
+  assert.equal(await button('调整座位').count(), 0);
+  await setTable(5);
+  await library.getByRole('searchbox').fill('没有这个游戏');
+  await library.locator('.game-library__empty').waitFor();
+  assert.equal(await warning.count(), 0);
+  await button('调整座位').click();
+  await page.locator('.settings-panel--seats').waitFor();
+  await page.keyboard.press('Escape');
+  await setTable(4);
+  await page.getByRole('button', { name: '游戏库', exact: true }).click();
+  checked(
+    'Five seats: partial conflict, table filter, all over capacity, permissions, in play, empty results and seat settings.',
+  );
   await button('本桌 4 人').click();
   assert.equal(await library.locator('[data-game-id="avalon"]').count(), 0);
   assert.equal(

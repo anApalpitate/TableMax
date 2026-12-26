@@ -1,0 +1,152 @@
+@media (max-width: 639px) and (orientation: portrait) {
+  .pg-screen.pg-screen--player[data-pg-world] {
+    gap: 4px;
+  }
+  .pg-screen.pg-screen--player[data-pg-world]
+    > .pg-toolbar.pg-toolbar--grouped {
+    min-height: 48px;
+    padding-block: 1px;
+    border: 1px solid #446b60;
+    border-radius: 12px;
+    background: linear-gradient(115deg, #245954, #113b40);
+    box-shadow: inset 0 1px #73a59c6b;
+  }
+  .pg-screen.pg-screen--player[data-pg-world]:has(> .pg-status-bar)
+    > .pg-toolbar.pg-toolbar--grouped {
+    border-radius: 12px 12px 0 0;
+    margin-block-end: -4px;
+  }
+  .pg-screen.pg-screen--player[data-pg-world] .pg-toolbar .pg-box-link {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    font-size: 25px;
+    line-height: 1;
+  }
+  .pg-screen.pg-screen--player[data-pg-world] .pg-toolbar .pg-box-label {
+    display: none;
+  }
+  .pg-screen.pg-screen--player[data-pg-world] .pg-toolbar .pg-brand {
+    line-height: 1.05;
+  }
+  .pg-screen.pg-screen--player[data-pg-world] .pg-toolbar .pg-toolbar-tools {
+    gap: 2px;
+  }
+  .pg-screen.pg-screen--player[data-pg-world] .pg-toolbar .pg-toolbar-icon {
+    color: #fff8e6;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    box-shadow: none;
+  }
+  .pg-screen.pg-screen--player[data-pg-world]
+    .pg-toolbar
+    .pg-toolbar-icon:is(:hover, :focus-visible) {
+    border-color: #c3a76c;
+    background: #255d56;
+  }
+  .pg-screen.pg-screen--player[data-pg-world] > .pg-status-bar {
+    min-height: 34px;
+    padding: 2px 6px;
+    border: 1px solid #718b75;
+    border-top: 2px solid #bb9249;
+    border-inline-start: 3px solid #246c60;
+    border-radius: 0 0 10px 10px;
+    background: linear-gradient(110deg, #fffdf1, #f3f0dc);
+    box-shadow: 0 1px 2px #263b3126;
+  }
+  .pg-screen.pg-screen--player[data-pg-world] .pg-status-bar > div:first-child {
+    flex: 1 1 128px;
+    gap: 1px 5px;
+    line-height: 1.2;
+  }
+  .pg-screen.pg-screen--player[data-pg-world] .pg-status-bar .pg-status-actor {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .pg-screen.pg-screen--player[data-pg-world]
+    .pg-status-bar
+    .pg-status-actor
+    img {
+    width: 23px;
+    height: 23px;
+    flex: none;
+  }
+  .pg-screen.pg-screen--player[data-pg-world] .pg-status-bar .pg-cash {
+    padding: 1px 4px;
+    border-radius: 4px;
+    border-bottom-width: 1px;
+    white-space: nowrap;
+  }
+  .pg-screen.pg-screen--player[data-pg-world]
+    .pg-status-bar
+    .decision-countdown {
+    min-height: 30px;
+    padding: 1px 4px 4px;
+    border-radius: 6px;
+  }
+  .pg-screen.pg-screen--player[data-pg-world] .pg-phone-table {
+    gap: 4px;
+  }
+  .pg-screen.pg-screen--player[data-pg-world] .pg-game-progress {
+    background: #f8f4e4;
+    border-color: #a4ad94;
+    box-shadow: none;
+  }
+  .pg-screen.pg-screen--player[data-pg-world] .pg-action-dock {
+    padding-block: 1px 2px;
+    border-top-color: #b6aa86;
+    background: transparent;
+  }
+  .pg-screen.pg-screen--player[data-pg-world]
+    .pg-action-dock
+    .pg-build-controls {
+    gap: 3px;
+    padding: 3px;
+    border-radius: 9px;
+    box-shadow: none;
+  }
+  .pg-screen.pg-screen--player[data-pg-world]
+    .pg-action-dock
+    .pg-build-controls:has(.pg-build-preview) {
+    border-color: transparent;
+    background: transparent;
+  }
+  .pg-screen.pg-screen--player[data-pg-world]
+    .pg-action-dock
+    .pg-build-controls
+    .pg-build-preview {
+    gap: 4px;
+    padding: 4px 6px;
+    border-top-width: 2px;
+    border-radius: 8px;
+    box-shadow: none;
+  }
+  .pg-screen.pg-screen--player[data-pg-world] .pg-page-nav {
+    gap: 2px;
+    padding: 1px;
+    border: 1px solid #a1a88e;
+    border-radius: 9px;
+    background: #f7f2df;
+  }
+  .pg-screen.pg-screen--player[data-pg-world] .pg-page-nav button {
+    min-height: 44px;
+    padding: 0 2px;
+    border-radius: 6px;
+  }
+  .pg-screen.pg-screen--player[data-pg-world]
+    .pg-page-nav
+    button:not([aria-current='page']) {
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+  }
+  .pg-screen.pg-screen--player[data-pg-world]
+    .pg-page-nav
+    button:not([aria-current='page']):is(:hover, :focus-visible) {
+    background: #e7e7cb;
+  }
+}

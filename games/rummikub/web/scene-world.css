@@ -360,6 +360,102 @@
     0 2px #f9cf8b9c,
     0 5px #5428107d;
 }
+
+@media (orientation: portrait) {
+  .rk-screen[data-rk-world][data-rk-layout='P'] {
+    gap: 4px;
+  }
+
+  .rk-screen[data-rk-world][data-rk-layout='P'] .rk-turn-bar {
+    padding: 1px 5px 1px 8px;
+    border-radius: 22px 11px;
+  }
+
+  .rk-screen[data-rk-world][data-rk-layout='P'] .rk-turn-identity strong {
+    font-size: 18px;
+  }
+
+  .rk-screen[data-rk-world][data-rk-layout='P'] .rk-selection-bar {
+    align-items: center;
+  }
+
+  .rk-screen[data-rk-world][data-rk-layout='P']
+    .rk-selection-bar[data-has-selection='false']:not(:focus-within) {
+    display: none;
+  }
+
+  .rk-screen[data-rk-world][data-rk-layout='P'] .rk-workspace-scroll {
+    display: flex;
+    flex-direction: column;
+    padding-block: 2px 5px;
+    scrollbar-color: #827355 transparent;
+  }
+
+  .rk-screen[data-rk-world][data-rk-layout='P']
+    .rk-workspace-scroll
+    > .rk-table-section {
+    display: flex;
+    flex-direction: column;
+    flex: 1 0 auto;
+  }
+
+  .rk-screen[data-rk-world][data-rk-layout='P']
+    .rk-workspace-scroll
+    > .rk-rack-section {
+    flex: none;
+  }
+
+  .rk-screen[data-rk-world][data-rk-layout='P'] [data-draft-table] {
+    flex: 1 0 auto;
+  }
+
+  .rk-screen[data-rk-world][data-rk-layout='P']
+    [data-draft-table]:has(.rk-empty-table) {
+    align-content: stretch;
+    align-items: stretch;
+  }
+
+  .rk-screen[data-rk-world][data-rk-layout='P'] .rk-section-heading {
+    margin-bottom: 4px;
+  }
+
+  .rk-screen[data-rk-world][data-rk-layout='P'] .rk-opening-note {
+    border-width: 2px;
+    border-radius: 0;
+    background: transparent;
+    padding: 3px 8px;
+    margin-bottom: 6px;
+  }
+
+  .rk-screen[data-rk-world][data-rk-layout='P'] .rk-action-dock {
+    padding: 4px 6px;
+    box-shadow: none;
+  }
+
+  .rk-screen[data-rk-world][data-rk-layout='P'] .rk-turn-review {
+    margin-bottom: 3px;
+  }
+
+  .rk-screen[data-rk-world][data-rk-layout='P'] .rk-submit-actions button {
+    min-height: 44px;
+  }
+
+  .rk-screen[data-rk-world][data-rk-layout='P'] > .rk-latest {
+    height: auto;
+    min-height: 0;
+    padding: 3px 6px 3px 9px;
+    border: 0;
+    border-inline-start: 2px solid #a46c34;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .rk-screen[data-rk-world][data-rk-layout='P']
+    > .rk-latest[data-empty='true'] {
+    display: none;
+  }
+}
+
 @media (min-width: 960px) and (min-height: 620px) {
   .rk-screen[data-rk-world] .rk-saved-workspace--player .rk-rack-section {
     align-self: center;

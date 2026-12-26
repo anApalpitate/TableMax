@@ -682,7 +682,7 @@ function BoxScreenContent({ session }: { session: RoomSession }) {
           <GameLibrary
             session={session}
             close={() => setPanel(null)}
-            openSeats={() => setPanel('seats')}
+            {...(canManageSeats && { openSeats: () => setPanel('seats') })}
           />
         </OverlayPanel>
       )}

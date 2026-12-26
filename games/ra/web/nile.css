@@ -426,3 +426,89 @@
     height: 20px;
   }
 }
+
+@media (max-width: 639px) {
+  .ra-table[data-ra-world][data-role='player'] {
+    gap: 7px;
+    padding-top: max(6px, var(--ra-safe-top));
+    padding-bottom: max(10px, var(--ra-safe-bottom));
+    padding-inline: max(10px, var(--ra-safe-left), var(--ra-safe-right));
+  }
+  .ra-table[data-ra-world][data-role='player'] .ra-board {
+    padding-block: 8px;
+  }
+  .ra-table[data-ra-world][data-role='player'] .ra-board-ornament,
+  .ra-table[data-ra-world][data-role='player'] .ra-board-note:empty {
+    display: none;
+  }
+  .ra-table[data-ra-world][data-role='player'] .ra-board-note {
+    min-block-size: 26px;
+  }
+  .ra-table[data-ra-world][data-role='player'] .ra-compact-auction {
+    gap: 3px;
+    background: #e5dbc7;
+    border-block: 1px solid #b39d76;
+    border-radius: 7px;
+    box-shadow: none;
+  }
+  .ra-table[data-ra-world][data-role='player'] .ra-compact-auction article {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    min-block-size: 30px;
+    gap: 1px 3px;
+    padding: 2px 3px;
+    border-color: transparent;
+    border-radius: 6px;
+  }
+  .ra-table[data-ra-world][data-role='player']
+    .ra-compact-auction
+    article[data-active='true'] {
+    border-color: #cfab65;
+    box-shadow: none;
+  }
+  .ra-table[data-ra-world][data-role='player']
+    .ra-compact-auction
+    .ra-auction-seat-name {
+    line-height: 1.25;
+  }
+  .ra-table[data-ra-world][data-role='player']
+    .ra-personal[data-primary='true'] {
+    border-radius: 10px;
+  }
+  .ra-table[data-ra-world][data-role='player']
+    .ra-personal[data-primary='true']
+    .ra-personal-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    padding: 5px 8px;
+  }
+  .ra-table[data-ra-world][data-role='player']
+    .ra-personal[data-primary='true']
+    .ra-personal-disc-row {
+    margin-inline-end: auto;
+  }
+  .ra-table[data-ra-world][data-role='player']
+    .ra-personal[data-primary='true']
+    .ra-forecast {
+    padding: 4px 8px;
+    gap: 2px;
+  }
+  .ra-table[data-ra-world][data-role='player']
+    .ra-personal[data-primary='true']
+    .ra-forecast-heading {
+    min-height: 27px;
+    padding-block-end: 2px;
+  }
+  .ra-table[data-ra-world][data-role='player'] .ra-player-board-nav {
+    padding: 3px 5px;
+    background: transparent;
+  }
+  .ra-table[data-ra-world][data-role='player'] .ra-player-board-nav button {
+    border-radius: 8px;
+    box-shadow: none;
+  }
+}

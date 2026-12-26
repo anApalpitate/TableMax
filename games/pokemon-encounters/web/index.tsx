@@ -125,13 +125,15 @@ function PokemonScreen({ session }: { session: RoomSession }) {
                 >
                   朋友
                 </button>
-                <button
-                  className="secondary toolbar-history"
-                  aria-label="查看操作记录"
-                  onClick={() => setPanel('history')}
-                >
-                  记录
-                </button>
+                {viewport.layout !== 'P' && (
+                  <button
+                    className="secondary toolbar-history"
+                    aria-label="查看操作记录"
+                    onClick={() => setPanel('history')}
+                  >
+                    记录
+                  </button>
+                )}
               </>
             )}
             {role !== 'player' && <PlayModeBadge mode={view?.playMode} />}
@@ -300,6 +302,11 @@ function PokemonScreen({ session }: { session: RoomSession }) {
         {panel && (
           <OverlayPanel
             navigation={panel === 'menu'}
+            {...(panel === 'history' &&
+            role === 'player' &&
+            viewport.layout === 'P'
+              ? { back: () => setPanel('menu') }
+              : {})}
             {...(panel === 'friends'
               ? { className: 'pokemon-friends-panel' }
               : {})}
@@ -358,11 +365,20 @@ function PokemonScreen({ session }: { session: RoomSession }) {
                   </Settings>
                 </div>
 
-                {game && (
-                  <div className={`pokemon-screen pokemon-panel ${role}`}>
-                    <PublicLog view={game} names={names} />
-                  </div>
-                )}
+                {game &&
+                  (role === 'player' && viewport.layout === 'P' ? (
+                    <button
+                      type="button"
+                      className="game-menu-entry"
+                      onClick={() => setPanel('history')}
+                    >
+                      操作记录
+                    </button>
+                  ) : (
+                    <div className={`pokemon-screen pokemon-panel ${role}`}>
+                      <PublicLog view={game} names={names} />
+                    </div>
+                  ))}
               </>
             )}
           </OverlayPanel>

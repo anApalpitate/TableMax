@@ -611,32 +611,138 @@
     0 6px 9px #56312042;
 }
 
-/* A phone has room for a separate, wrapping public announcement below
-   the live controls. Keep the full actor and verb together with the seat. */
+/* On a phone the market opens from its price strip. The public record and
+   collection links share a light footer with the latest announcement. */
 @media (max-width: 639px) {
+  .ma-screen.player[data-ma-world][data-ma-viewport] {
+    padding-top: max(6px, var(--ma-safe-top));
+    gap: 6px;
+  }
+  .ma-screen.player[data-ma-world] .ma-table {
+    gap: 6px;
+  }
+  .ma-screen.player[data-ma-world] .ma-table .ma-market--summary {
+    position: relative;
+    border-radius: 12px;
+    padding: 4px 5px 5px;
+  }
+  .ma-screen.player[data-ma-world] .ma-market--summary > .ma-section-heading {
+    min-height: 22px;
+    padding: 0 3px;
+    margin-bottom: 4px;
+  }
+  .ma-screen.player[data-ma-world] .ma-market--summary .ma-section-heading h2 {
+    display: none;
+  }
+  .ma-screen.player[data-ma-world]
+    .ma-market--summary
+    .ma-market-history-control {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    display: flex;
+    align-items: flex-start;
+    gap: 5px;
+    justify-content: end;
+    width: 100%;
+    height: 100%;
+    padding: 4px 9px;
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    box-shadow: none;
+    color: #604525;
+    font-size: 16px;
+    line-height: 22px;
+    text-align: right;
+  }
+  .ma-screen.player[data-ma-world]
+    .ma-market--summary
+    .ma-market-history-control::after {
+    content: '';
+    inline-size: 6px;
+    block-size: 6px;
+    margin-block-start: 7px;
+    border: solid currentColor;
+    border-width: 1.5px 1.5px 0 0;
+    rotate: 45deg;
+  }
+  .ma-screen.player[data-ma-world]
+    .ma-market--summary
+    .ma-market-history-control:is(:hover, :active) {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px #906738;
+    transform: none;
+  }
+  .ma-screen.player[data-ma-world]
+    .ma-market--summary
+    .ma-market-history-control:focus-visible {
+    outline: 2px solid #166358;
+    outline-offset: 1px;
+  }
+  .ma-screen.player[data-ma-world] .ma-market--summary .ma-market__columns {
+    gap: 3px;
+  }
+  .ma-screen.player[data-ma-world] .ma-market--summary .ma-artist {
+    min-width: 0;
+    padding: 2px 0;
+    gap: 1px;
+  }
+  .ma-screen.player[data-ma-world] .ma-table .ma-player__operations {
+    min-block-size: 0;
+    padding: 6px 8px;
+    gap: 4px;
+    border-radius: 12px;
+  }
+  .ma-screen.player[data-ma-world] .ma-player__operations .ma-wallet {
+    padding-bottom: 3px;
+  }
+  .ma-screen.player[data-ma-world] .ma-player__operations .ma-bid__submit {
+    margin-top: 4px;
+  }
+  .ma-screen.player[data-ma-world] .ma-table .ma-player__cards {
+    padding-block: 3px;
+    border-radius: 12px;
+  }
   .ma-screen.player[data-ma-world] .ma-table .ma-player-footer {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: stretch;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    padding: 0 4px;
+    gap: 4px;
+    border-block-start: 1px solid #a881505e;
   }
   .ma-screen.player[data-ma-world] .ma-table .ma-player-footer > .ma-latest {
-    grid-column: 1/-1;
     height: auto;
-    min-height: 44px;
-    padding: 8px;
+    min-height: 0;
+    padding: 3px 0;
+    border: none;
+    background: none;
+    box-shadow: none;
+  }
+  .ma-screen.player[data-ma-world]
+    .ma-table
+    .ma-player-footer:not(:has(.ma-latest)) {
+    grid-template-columns: 1fr auto;
+    justify-items: end;
   }
   .ma-screen.player[data-ma-world]
     .ma-table
     .ma-player-footer
     .ma-latest__copy
     p:first-child {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-auto-flow: row;
+    display: block;
     width: 100%;
-    gap: 3px 7px;
     white-space: normal;
-    align-items: center;
+    line-height: 1.3;
+  }
+  .ma-screen.player[data-ma-world]
+    .ma-table
+    .ma-player-footer
+    .ma-latest__actor-number {
+    display: inline-grid;
+    vertical-align: middle;
+    margin-inline-end: 3px;
   }
   .ma-screen.player[data-ma-world]
     .ma-table
@@ -650,25 +756,14 @@
     text-overflow: clip;
     text-wrap: pretty;
   }
-  .ma-screen.player[data-ma-world]
-    .ma-table
-    .ma-player-footer
-    .ma-latest__copy
-    p:first-child
-    > span {
-    grid-column: 1/-1;
-  }
-  .ma-screen.player[data-ma-world]
-    .ma-table
-    .ma-player-footer
-    .ma-latest__copy
-    p:first-child
-    > strong:first-child {
-    grid-column: 1/-1;
-  }
   .ma-screen.player[data-ma-world] .ma-table .ma-player-footer > button {
     margin: 0;
-    width: 100%;
-    min-height: 46px;
+    width: auto;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 4px 5px;
+    border-radius: 8px;
+    background: #fff8ec9e;
+    box-shadow: none;
   }
 }

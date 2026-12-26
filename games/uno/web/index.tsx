@@ -220,9 +220,19 @@ function UnoScreen({ session }: { session: GameHost }) {
       data-phase={game?.phase}
       data-play-mode={view?.playMode ?? 'play'}
     >
-      <header className="uno-toolbar">
-        <ScreenLink href={`/${role}`} className="uno-box-link">
-          ‹ 盒子
+      <header
+        className="uno-toolbar"
+        data-interaction-dock={
+          (player && viewport.available.width < 600) || undefined
+        }
+      >
+        <ScreenLink
+          href={`/${role}`}
+          className="uno-box-link"
+          aria-label="返回盒子"
+        >
+          <span aria-hidden="true">‹</span>
+          <span className="uno-box-label">盒子</span>
         </ScreenLink>
         <strong className="uno-brand">UNO</strong>
         {game && (

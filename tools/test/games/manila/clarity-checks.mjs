@@ -28,6 +28,126 @@ const expenseNames = {
   insurance: '保险实付',
 };
 
+export function readManilaGuidance() {
+  const area = document.querySelector('#mn-action-area');
+  const owner = document.querySelector('.mn-player-scroll');
+  const entry = document.querySelector('.mn-action-link,.mn-payment-link');
+  const hasBox = (node) =>
+    Boolean(node?.getClientRects().length && !node.closest('[hidden]'));
+  const control = [
+    '.mn-confirm [data-mn-primary-control]:not(:disabled)',
+    '[data-mn-primary-control]:not(:disabled)',
+    'input:not(:disabled), select:not(:disabled), button:not(:disabled)',
+  ]
+    .map((selector) =>
+      [...(area?.querySelectorAll(selector) ?? [])].find(hasBox),
+    )
+    .find(Boolean);
+  const heading = area?.querySelector('h2:not(.mn-sr-only)');
+  const focusTarget = hasBox(heading) ? heading : control;
+  const description = area?.querySelector('.mn-confirm-description') ?? heading;
+  const visible = (node, fully) => {
+    if (!node || !owner || !hasBox(node)) return false;
+    const root = owner.getBoundingClientRect();
+    const box = node.getBoundingClientRect();
+    const top = Math.max(root.top, 0);
+    const bottom = Math.min(root.bottom, innerHeight);
+    return (
+      box.width > 0 &&
+      box.height > 0 &&
+      (fully
+        ? box.top >= top - 1 &&
+          box.bottom <= bottom + 1 &&
+          box.left >= root.left - 1 &&
+          box.right <= root.right + 1
+        : Math.min(box.bottom, bottom) - Math.max(box.top, top) >=
+            Math.min(box.height / 2, 22) &&
+          Math.min(box.right, root.right) > Math.max(box.left, root.left))
+    );
+  };
+  return {
+    state: entry?.getAttribute('data-mn-guidance') ?? null,
+    disabled: entry?.matches(':disabled') ?? true,
+    animation: entry ? getComputedStyle(entry).animationName : null,
+    duration: entry ? getComputedStyle(entry).animationDuration : null,
+    headingVisible: visible(focusTarget, false),
+    controlVisible: visible(control, false),
+    fullyVisible:
+      visible(control, true) &&
+      (!hasBox(description) || visible(description, true)),
+    focused: Boolean(focusTarget && document.activeElement === focusTarget),
+    primary: control?.outerHTML.slice(0, 200) ?? null,
+    entryVisible: hasBox(entry),
+    entryFocused: entry?.matches(':focus-visible') ?? false,
+    hidesVisibleShortcut:
+      innerWidth <= 620 &&
+      Boolean(entry?.matches('.mn-action-link')) &&
+      Boolean(entry?.closest('[data-mn-layout="P"]')),
+  };
+}
+
+export function assertManilaGuidanceVisibility(state, label) {
+  assert.equal(
+    state.entryVisible,
+    !(state.hidesVisibleShortcut && state.fullyVisible && !state.entryFocused),
+    `${label}: the shortcut follows the rendered action and its instructions (${JSON.stringify(state)})`,
+  );
+}
+
+// Put a fully visible decision back out of view without calling the shortcut.
+// Dense and sparse phases get the same navigation test at a real viewport.
+export async function revealManilaActionShortcut(page, settle, label) {
+  const originalSize = page.viewportSize();
+  assert(originalSize, `${label}: the fixture has an explicit viewport`);
+  const scroll = page.locator('.mn-player-scroll');
+  const reset = async () => {
+    if (page.viewportSize()?.height !== originalSize.height) {
+      await page.setViewportSize(originalSize);
+      await settle();
+    }
+  };
+  let state = await page.evaluate(readManilaGuidance);
+  assertManilaGuidanceVisibility(state, label);
+  if (state.entryVisible) return reset;
+  for (const viewHeight of [
+    ...new Set([originalSize.height, 560, 320, 240]),
+  ].filter((candidate) => candidate <= originalSize.height)) {
+    if (viewHeight !== page.viewportSize().height) {
+      await page.setViewportSize({
+        width: originalSize.width,
+        height: viewHeight,
+      });
+      await settle();
+    }
+    for (const edge of ['start', 'end']) {
+      await scroll.evaluate((owner, edge) => {
+        owner.scrollTo({
+          top: edge === 'start' ? 0 : owner.scrollHeight,
+          behavior: 'instant',
+        });
+      }, edge);
+      await settle();
+      state = await page.evaluate(readManilaGuidance);
+      assertManilaGuidanceVisibility(state, label);
+      if (state.entryVisible) {
+        assert.equal(
+          state.fullyVisible,
+          false,
+          `${label}: the decision moved out of view`,
+        );
+        assert.equal(
+          state.state,
+          'active',
+          `${label}: returning the shortcut never restarts breathing`,
+        );
+        return reset;
+      }
+    }
+  }
+  await reset();
+  assert.fail(`${label}: the off-screen decision never restored the shortcut`);
+}
+
 export async function registerClarityChecks({
   page,
   load,
@@ -57,43 +177,7 @@ export async function registerClarityChecks({
     assert.deepEqual(await commands(), [], label);
   const guidanceEntry = () =>
     page.locator('.mn-action-link,.mn-payment-link').first();
-  const guidanceState = () =>
-    page.evaluate(() => {
-      const area = document.querySelector('#mn-action-area');
-      const owner = document.querySelector('.mn-player-scroll');
-      const heading =
-        area?.querySelector('h2:not(.mn-sr-only)') ??
-        area?.querySelector('[data-mn-primary-control]');
-      const control =
-        area?.querySelector('[data-mn-primary-control]:not(:disabled)') ??
-        area?.querySelector(
-          'input:not(:disabled),select:not(:disabled),button:not(:disabled)',
-        );
-      const entry = document.querySelector('.mn-action-link,.mn-payment-link');
-      const visible = (node) => {
-        if (!node || !owner) return false;
-        const root = owner.getBoundingClientRect();
-        const box = node.getBoundingClientRect();
-        return (
-          box.width > 0 &&
-          box.height > 0 &&
-          Math.min(box.bottom, root.bottom, innerHeight) -
-            Math.max(box.top, root.top, 0) >=
-            Math.min(box.height / 2, 22) &&
-          Math.min(box.right, root.right) > Math.max(box.left, root.left)
-        );
-      };
-      return {
-        state: entry?.getAttribute('data-mn-guidance') ?? null,
-        disabled: entry?.matches(':disabled') ?? true,
-        animation: entry ? getComputedStyle(entry).animationName : null,
-        duration: entry ? getComputedStyle(entry).animationDuration : null,
-        headingVisible: visible(heading),
-        controlVisible: visible(control),
-        focused: !!heading && document.activeElement === heading,
-        primary: control?.outerHTML.slice(0, 200) ?? null,
-      };
-    });
+  const guidanceState = () => page.evaluate(readManilaGuidance);
   const waitActive = () =>
     page.waitForFunction(() =>
       ['.mn-action-link', '.mn-payment-link'].some(
@@ -122,11 +206,13 @@ export async function registerClarityChecks({
     await waitActive();
     const state = await guidanceState();
     assert(state.headingVisible && state.controlVisible, JSON.stringify(state));
+    assertManilaGuidanceVisibility(state, 'Natural arrival');
     assert.equal(
       state.focused,
       false,
       'Natural scrolling does not steal focus',
     );
+    return state;
   };
   const layout = () =>
     page.evaluate(() =>
@@ -320,13 +406,20 @@ export async function registerClarityChecks({
           const saved = document.querySelector(
             '.mn-toolbar .toolbar-save-feedback[data-visible="true"][data-positioned]',
           );
+          const announcement = saved?.querySelector(
+            '.save-feedback__announcement',
+          );
+          const style = saved && getComputedStyle(saved);
           if (
             !saved ||
-            getComputedStyle(saved).position !== 'fixed' ||
-            getComputedStyle(saved).clipPath !== 'none'
+            !announcement ||
+            style.position !== 'fixed' ||
+            Number(style.opacity) < 0.9 ||
+            style.backgroundImage === 'none' ||
+            style.pointerEvents !== 'none'
           )
             throw new Error(
-              'A saved confirmation must be visibly placed outside document flow',
+              'The save light must render outside flow without intercepting pointer input',
             );
           const read = (box) => ({
             x: box.x,
@@ -365,11 +458,7 @@ export async function registerClarityChecks({
               ? { x: left, y: top, right, bottom }
               : null;
           };
-          const range = document.createRange();
-          range.selectNodeContents(saved);
-          const savedBoxes = [...range.getClientRects()]
-            .filter((box) => box.width > 0 && box.height > 0)
-            .map(read);
+          const light = read(saved.getBoundingClientRect());
           const overlaps = (a, b) =>
             Math.min(a.right, b.right) - Math.max(a.x, b.x) > 0.5 &&
             Math.min(a.bottom, b.bottom) - Math.max(a.y, b.y) > 0.5;
@@ -403,7 +492,7 @@ export async function registerClarityChecks({
             }
           }
           for (const node of document.querySelectorAll(
-            '.mn-screen button,.mn-screen a[href],.mn-screen input,.mn-screen select,.mn-screen svg,.mn-screen img',
+            '.mn-screen button,.mn-screen a[href],.mn-screen input,.mn-screen select,.mn-screen svg,.mn-screen img,.interaction-orb',
           )) {
             if (
               saved.contains(node) ||
@@ -425,32 +514,42 @@ export async function registerClarityChecks({
               });
           }
           return {
-            text: saved.textContent,
-            boxes: savedBoxes,
+            text: announcement.textContent,
+            statusRole: saved.getAttribute('role'),
+            announcementClip: getComputedStyle(announcement).clipPath,
+            announcementSize: {
+              width: announcement.offsetWidth,
+              height: announcement.offsetHeight,
+            },
+            light,
             viewport: { width: innerWidth, height: innerHeight },
-            overlaps: obstacles.filter((item) =>
-              savedBoxes.some((box) => overlaps(box, item.box)),
-            ),
+            overlaps: obstacles.filter((item) => overlaps(light, item.box)),
           };
         });
-        assert.equal(collision.text, '✓ 已保存');
+        assert.equal(collision.text, '已保存');
+        assert.equal(collision.statusRole, 'status');
+        assert.equal(collision.announcementClip, 'inset(50%)');
+        assert.deepEqual(collision.announcementSize, { width: 1, height: 1 });
         assert.deepEqual(collision.viewport, viewport);
+        const light = collision.light;
         assert(
-          collision.boxes.length > 0,
-          `${role}/${phase}: saved glyphs render`,
+          light.width >= 39 &&
+            light.width <= 57 &&
+            light.height >= 3 &&
+            light.height <= 5,
+          `${role}/${phase}: the small edge light renders`,
         );
-        for (const box of collision.boxes)
-          assert(
-            box.x >= -0.5 &&
-              box.y >= -0.5 &&
-              box.right <= viewport.width + 0.5 &&
-              box.bottom <= viewport.height + 0.5,
-            `${role}/${phase}: acknowledgement glyphs stay in the viewport`,
-          );
+        assert(
+          light.x >= -0.5 &&
+            Math.abs(light.y) <= 0.5 &&
+            light.right <= viewport.width + 0.5 &&
+            light.bottom <= viewport.height + 0.5,
+          `${role}/${phase}: the light fits at the top edge`,
+        );
         assert.deepEqual(
           collision.overlaps,
           [],
-          `${role}/${phase}: saved glyphs overlap actual text or interactive/graphic content`,
+          `${role}/${phase}: the save light overlaps rendered text, graphics or interactive content`,
         );
         if (['auction', 'round-result'].includes(phase))
           await shot(`clarity-saved-${role}-${phase}`);
@@ -539,20 +638,25 @@ export async function registerClarityChecks({
         );
         assert.equal(
           initial.state,
-          initial.headingVisible && initial.controlVisible ? 'active' : 'pulse',
+          initial.fullyVisible ? 'active' : 'pulse',
           `${phase}: guidance reflects actual action-area visibility`,
         );
         if (initial.state === 'pulse') {
           assert.match(initial.animation, /mn-action-guidance/);
           assert.equal(initial.duration, '1.8s');
         }
-        await tap(guidanceEntry());
-        await waitActive();
-        assert.equal(
-          (await guidanceState()).focused,
-          true,
-          `${phase}: explicit navigation focuses the action heading`,
-        );
+        const restore = await revealManilaActionShortcut(page, settle, phase);
+        try {
+          await tap(guidanceEntry());
+          await waitActive();
+          assert.equal(
+            (await guidanceState()).focused,
+            true,
+            `${phase}: explicit navigation focuses the action heading or control`,
+          );
+        } finally {
+          await restore();
+        }
         await noCommands(`${phase}: navigation never submits an action`);
         await page.evaluate(() => window.harbor.repaint());
         await settle();
@@ -587,9 +691,10 @@ export async function registerClarityChecks({
         const branch = await guidanceState();
         assert.equal(
           branch.state,
-          branch.headingVisible && branch.controlVisible ? 'active' : 'pulse',
+          branch.fullyVisible ? 'active' : 'pulse',
           `${phase}: a new branch receives fresh visibility guidance`,
         );
+        assertManilaGuidanceVisibility(branch, `${phase}: new branch`);
         for (const [label, patch, reset] of [
           ['paused', { view: { paused: true } }, { view: { paused: false } }],
           ['locked', { locked: true }, { locked: false }],
@@ -626,7 +731,19 @@ export async function registerClarityChecks({
         });
       }
       await load({ phase: 'auction' });
-      await naturalArrival();
+      const auctionArrival = await naturalArrival();
+      if (auctionArrival.hidesVisibleShortcut && height >= 500) {
+        assert(
+          auctionArrival.fullyVisible && !auctionArrival.entryVisible,
+          'The portrait auction hides its shortcut when its heading and bid control fit',
+        );
+        const restore = await revealManilaActionShortcut(
+          page,
+          settle,
+          'Scroll away from the auction',
+        );
+        await restore();
+      }
       await noCommands('Natural scrolling only acknowledges guidance');
       await load({ phase: 'plunder' });
       assert.equal(await page.locator('.mn-confirm').count(), 0);
@@ -656,22 +773,34 @@ export async function registerClarityChecks({
         'none',
         'Reduced motion has no breathing animation',
       );
-      await tap(guidanceEntry());
-      assert.equal((await guidanceState()).state, 'active');
-      const scroll = await page.evaluate(() =>
-        window.scrollCalls
-          .filter(
-            (call) =>
-              call.method === 'scrollTo' &&
-              String(call.className).includes('mn-player-scroll'),
-          )
-          .at(-1),
+      const restore = await revealManilaActionShortcut(
+        page,
+        settle,
+        'Reduced motion',
       );
-      assert.equal(
-        scroll?.options?.behavior,
-        'instant',
-        'Reduced motion uses immediate scroll navigation',
-      );
+      try {
+        const count = await page.evaluate(() => window.scrollCalls.length);
+        await tap(guidanceEntry());
+        assert.equal((await guidanceState()).state, 'active');
+        const scroll = await page.evaluate(
+          (count) =>
+            window.scrollCalls
+              .slice(count)
+              .find(
+                (call) =>
+                  call.method === 'scrollTo' &&
+                  String(call.className).includes('mn-player-scroll'),
+              ),
+          count,
+        );
+        assert.equal(
+          scroll?.options?.behavior,
+          'instant',
+          'Reduced motion uses immediate scroll navigation',
+        );
+      } finally {
+        await restore();
+      }
       await noCommands('Reduced-motion navigation submits nothing');
       await shot('action-guidance');
     } finally {

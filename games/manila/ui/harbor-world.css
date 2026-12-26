@@ -355,6 +355,14 @@
   .mn-board-actions:has(.mn-worker-source) {
   position: static;
 }
+.mn-screen[data-mn-world][data-mn-layout='L']
+  .mn-board-actions
+  .mn-controls[data-stage='place']
+  .mn-confirm {
+  min-height: 64px;
+  margin-block-start: 3px;
+  padding-block: 6px;
+}
 .mn-screen[data-mn-world].mn-screen--player {
   overflow: clip;
 }

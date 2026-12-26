@@ -27,6 +27,7 @@ import '../ui/viewport-layout.css';
 import '../ui/substation.css';
 import '../ui/dispatch.css';
 import '../ui/power-station.css';
+import '../ui/phone-dispatch.css';
 import { GridEmblem, TransmissionLine } from '../ui/GridScene';
 import { PHASE_LABELS, PLAYER_COLORS } from '../ui/labels';
 import { PlayerControls } from '../ui/player';
@@ -466,8 +467,13 @@ function PowerGridScreen({ session }: { session: RoomSession }) {
         className="pg-toolbar pg-toolbar--grouped"
         data-interaction-dock={role === 'player' || undefined}
       >
-        <ScreenLink className="pg-box-link" href={`/${role}`}>
-          ‹ 盒子
+        <ScreenLink
+          className="pg-box-link"
+          href={`/${role}`}
+          aria-label={role === 'player' ? '返回盒子' : undefined}
+        >
+          <span aria-hidden={role === 'player' ? true : undefined}>‹</span>{' '}
+          <span className="pg-box-label">盒子</span>
         </ScreenLink>
         <strong className="pg-brand" aria-label="电力公司" title="电力公司">
           <GridEmblem />

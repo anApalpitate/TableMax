@@ -56,6 +56,8 @@ import '../ui/viewport-layout.css';
 import '../ui/harbor-finish.css';
 import '../ui/miniature.css';
 import '../ui/harbor-world.css';
+import '../ui/phone-harbor.css';
+import '../ui/market-board.css';
 
 function ManilaScreen({ session }: { session: GameHost }) {
   const { view, role, command, connected, locked, canControl } = session;
@@ -188,6 +190,7 @@ function ManilaScreen({ session }: { session: GameHost }) {
         className="mn-action-link"
         onClick={goToAction}
         disabled={!guidance.highlighted}
+        data-mn-action-visible={guidance.actionVisible || undefined}
         data-mn-guidance={
           guidance.highlighted
             ? guidance.pulsing
@@ -208,7 +211,7 @@ function ManilaScreen({ session }: { session: GameHost }) {
         />
         <span>
           {draft
-            ? '核对'
+            ? '查看选择'
             : game.phase === 'setup'
               ? '装船'
               : game.phase.startsWith('pilot')
@@ -301,7 +304,7 @@ function ManilaScreen({ session }: { session: GameHost }) {
               ) : (
                 '等待保存结果'
               )}
-              {actionJump}
+              {statusInToolbar && actionJump}
             </span>
             {game.phase === 'auction' && (
               <span className="mn-auction-standing">
@@ -321,6 +324,7 @@ function ManilaScreen({ session }: { session: GameHost }) {
             )}
           </div>
         </div>
+        {!statusInToolbar && actionJump}
         {game.boats.length > 0 && (
           <button
             type="button"
@@ -343,6 +347,7 @@ function ManilaScreen({ session }: { session: GameHost }) {
           connected={connected}
           compact={role === 'player'}
         />
+        {!statusInToolbar && <PlayModeBadge mode={view.playMode} />}
         <div className="mn-stage-action">
           {role === 'player' &&
             game.phase === 'financing' &&
@@ -458,7 +463,9 @@ function ManilaScreen({ session }: { session: GameHost }) {
         {statusInToolbar && status}
         <div className="mn-toolbar-tools">
           <ManilaEffects session={session} />
-          <PlayModeBadge mode={view?.playMode} />
+          {(statusInToolbar || !status) && (
+            <PlayModeBadge mode={view?.playMode} />
+          )}
           <button
             className="game-rulebook-entry mn-copper-button mn-toolbar-icon"
             aria-label="规则"
@@ -572,7 +579,7 @@ function ManilaScreen({ session }: { session: GameHost }) {
                     <CopperMark kind="shares" />
                     <i />
                   </span>
-                  <span>查看股票</span>
+                  <span className="mn-secret-label">查看股票</span>
                 </DetailButton>
                 {game.latest && (
                   <DetailButton
@@ -586,7 +593,7 @@ function ManilaScreen({ session }: { session: GameHost }) {
                     }
                   >
                     <CopperMark kind="receipt" />
-                    回执
+                    <span className="mn-receipt-label">回执</span>
                   </DetailButton>
                 )}
               </section>

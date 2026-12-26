@@ -88,6 +88,93 @@
   outline: 3px solid #0d5564;
   outline-offset: 2px;
 }
+
+@media (orientation: portrait) {
+  .uno-screen[data-uno-world][data-uno-layout='P']:has(
+      [data-interaction-dock]
+    ) {
+    height: var(--uno-viewport-height, 100dvh);
+    padding-top: max(4px, var(--uno-safe-top));
+    padding-bottom: max(8px, var(--uno-safe-bottom));
+    gap: 6px;
+  }
+
+  .uno-screen[data-uno-world][data-uno-layout='P']
+    .uno-toolbar[data-interaction-dock] {
+    column-gap: 4px;
+  }
+
+  .uno-screen[data-uno-world][data-uno-layout='P'] .uno-box-link {
+    gap: 3px;
+  }
+
+  .uno-screen[data-uno-world][data-uno-layout='P']
+    .uno-toolbar:has(.test-mode-badge)
+    > .uno-toolbar-tools {
+    grid-area: 3 / 1 / 4 / -1;
+    justify-content: start;
+  }
+
+  .uno-screen[data-uno-world][data-uno-layout='P'] .uno-turn-bar {
+    padding: 1px 6px 1px 9px;
+    gap: 6px;
+  }
+
+  .uno-screen[data-uno-world][data-uno-layout='P'][data-phase='playing']
+    > .uno-seats--compact {
+    order: 7;
+    margin-top: 4px;
+  }
+
+  .uno-screen[data-uno-world][data-uno-layout='P']
+    .uno-seats--compact
+    .uno-seat-info
+    > strong {
+    display: block;
+    overflow: visible;
+  }
+
+  .uno-screen[data-uno-world][data-uno-layout='P'] .uno-workspace--player {
+    order: 3;
+    flex: 0 0 auto;
+    gap: 6px;
+  }
+
+  .uno-screen[data-uno-world][data-uno-layout='P'] > .uno-latest {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 8px;
+    order: 4;
+    margin: 0;
+    padding: 3px 6px 3px 9px;
+    border-width: 0 0 0 2px;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .uno-screen[data-uno-world][data-uno-layout='P'] > .uno-latest > span {
+    flex: 1 1 175px;
+    order: initial;
+    text-wrap: initial;
+  }
+
+  .uno-screen[data-uno-world][data-uno-layout='P'] > .uno-challenge-result {
+    order: 5;
+  }
+}
+
+@media (max-width: 360px) and (orientation: portrait) {
+  .uno-screen[data-uno-world][data-uno-layout='P'] .uno-box-link {
+    justify-content: center;
+    padding-inline: 4px;
+  }
+
+  .uno-screen[data-uno-world][data-uno-layout='P'] .uno-box-label {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .uno-screen[data-uno-world][data-uno-reversing] .uno-race-ring .uno-speed {
     animation: uno-pass-line 0.62s ease-out both;

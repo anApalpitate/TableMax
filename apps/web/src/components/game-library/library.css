@@ -11,9 +11,33 @@
   margin-bottom: 14px;
 }
 
-.game-library__heading > span {
+.game-library__summary {
+  display: flex;
+  align-items: center;
+  margin-inline-start: auto;
+  gap: 12px;
   color: #456154;
   font-size: 16px;
+}
+.game-library .game-library__heading .game-library__seats {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  color: #175548;
+  font-size: 16px;
+  background: transparent;
+  border: 0;
+  border-radius: 12px;
+  min-height: 44px;
+  margin: 0;
+  width: auto;
+  padding: 0 8px;
+  box-shadow: none;
+}
+.game-library
+  .game-library__heading
+  .game-library__seats:is(:hover, :focus-visible) {
+  background: #e3efe0;
 }
 
 .game-library__search-row {
@@ -257,21 +281,11 @@
   }
 }
 .game-library .game-library__conflict {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--box-gap-medium);
-  padding: 16px;
-  margin-bottom: 18px;
-  border: 1px solid #d6b661;
-  border-radius: 16px;
-  color: #6d4d15;
-  background: #fff1c7;
-  font-size: 18px;
-}
-.game-library .game-library__conflict button {
-  width: auto;
-  margin: 0;
+  margin: 0 0 10px;
+  padding-inline-start: 10px;
+  border-inline-start: 3px solid #bb8642;
+  color: #785026;
+  font-size: 16px;
 }
 .game-library__capacity-warning {
   display: inline-block;

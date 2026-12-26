@@ -46,7 +46,7 @@ const source = await readFile(new URL(import.meta.url));
 await writeFile(join(output, 'verifier-source.mjs'), source, { flag: 'wx' });
 await writeFile(
   join(work, 'index.html'),
-  '<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><div id="root"></div><script type="module" src="./entry.tsx"></script></html>',
+  '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><div id="root"></div><script type="module" src="./entry.tsx"></script></html>',
 );
 const path = (file) => JSON.stringify(resolve(file));
 await writeFile(
@@ -287,6 +287,12 @@ try {
           overlay: shown
             ? {
                 text: overlay.textContent,
+                status: overlay.getAttribute('role'),
+                opacity: getComputedStyle(overlay).opacity,
+                announcementWidth: overlay
+                  .querySelector('.save-feedback__announcement')
+                  ?.getBoundingClientRect().width,
+                safeTop: parseFloat(getComputedStyle(overlay).top),
                 rect: rect(overlay),
                 position: getComputedStyle(overlay).position,
                 font: parseFloat(getComputedStyle(overlay).fontSize),
@@ -351,6 +357,24 @@ try {
             assert.equal(after.overlay.position, 'fixed');
             assert.equal(after.overlay.pointerEvents, 'none');
             assert(after.overlay.font >= 16);
+            assert.equal(after.overlay.status, 'status');
+            assert.equal(after.overlay.text, '已保存');
+            assert.equal(after.overlay.opacity, '1');
+            assert.equal(
+              after.overlay.announcementWidth,
+              1,
+              'Only the light should be visible',
+            );
+            assert(
+              Math.abs(after.overlay.rect.y - after.overlay.safeTop) < 1,
+              'Light must touch the safe top edge',
+            );
+            assert(
+              after.overlay.rect.height >= 3 && after.overlay.rect.height <= 5,
+            );
+            assert(
+              after.overlay.rect.width >= 36 && after.overlay.rect.width <= 56,
+            );
             assert.deepEqual(
               after.overlay.collisions,
               [],
@@ -583,7 +607,7 @@ try {
             JSON.stringify(window.fixtureSession.view.gameView),
           );
           const entry = page.getByRole('button', {
-            name: id === 'box' ? '视频设置' : id === 'ra' ? '游戏设置' : '菜单',
+            name: id === 'box' || id === 'ra' ? '设置' : '菜单',
             exact: true,
           });
           await entry.click();
@@ -686,6 +710,35 @@ try {
             result: 'passed',
           });
         });
+      if (ids.includes('box'))
+        await check('top-inset-box', async () => {
+          // Simulate an occupied top edge in CSS without claiming physical-device coverage.
+          const style = await page.addStyleTag({
+            content:
+              '.toolbar-save-feedback { top: 24px !important; } .box-screen > header { padding-top: 32px !important; }',
+          });
+          try {
+            await page.evaluate(() =>
+              window.renderSaveCase({ id: 'box', feedback: 'none' }),
+            );
+            await settle();
+            await page.evaluate(() =>
+              window.renderSaveCase({ id: 'box', feedback: 'saved' }),
+            );
+            await settle();
+            const { overlay } = await measure();
+            assert.equal(overlay.rect.y, 24);
+            assert(overlay.rect.x > width / 2);
+            assert.deepEqual(overlay.collisions, []);
+            report.feedback.push({
+              id: 'box',
+              feedback: 'simulated-inset',
+              result: 'passed',
+            });
+          } finally {
+            await style.evaluate((el) => el.remove());
+          }
+        });
       await page.clock.install();
       for (const id of ids)
         await check(`lifetime-${id}`, async () => {
@@ -705,15 +758,34 @@ try {
             'Restored receipt must not replay',
           );
           await render('none');
+          const region =
+            id === 'pokemon'
+              ? null
+              : await page
+                  .locator('header .toolbar-save-feedback[role=status]')
+                  .first()
+                  .elementHandle();
           await render('saved');
           if (id === 'pokemon') {
             assert.equal(await marker.count(), 0);
             return;
           }
           assert.equal(await marker.count(), 1);
+          assert(
+            await region.evaluate(
+              (node) => node.isConnected && node.textContent === '已保存',
+            ),
+          );
+          const announcement = await marker
+            .locator('.save-feedback__announcement')
+            .elementHandle();
           assert.equal(await marker.getAttribute('data-phase'), 'saved');
           await page.clock.runFor(1000);
           await render('saved');
+          assert(
+            await announcement.evaluate((node) => !node.isConnected),
+            'A new confirmation refreshes the live announcement',
+          );
           await page.clock.runFor(600);
           assert.equal(await marker.getAttribute('data-phase'), 'saved');
           await page.clock.runFor(910);

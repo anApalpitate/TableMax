@@ -408,8 +408,16 @@ try {
             await surface
               .getByRole('button', { name: '规则', exact: true })
               .click();
-          if (scene === 'history')
-            await surface.locator('.toolbar-history').click();
+          if (scene === 'history') {
+            if (await surface.locator('.toolbar-history').isVisible()) {
+              await surface.locator('.toolbar-history').click();
+            } else {
+              await surface.locator('.toolbar-menu').click();
+              await surface
+                .getByRole('button', { name: '操作记录', exact: true })
+                .click();
+            }
+          }
           return;
         }
       };

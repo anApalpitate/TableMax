@@ -419,10 +419,6 @@
   .game-library-panel .game-library__search-row {
     flex: 1 1 490px;
   }
-  .game-library-panel .game-library .game-library__conflict {
-    padding: 5px 12px;
-    margin-bottom: 10px;
-  }
   .game-library-panel .game-library .game-library__heading {
     margin-block: 0 6px;
   }

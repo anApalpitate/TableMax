@@ -437,7 +437,7 @@
   .mn-board-scroll
   > .mn-harbor
   > .mn-board-market
-  .mn-market-panel
+  .mn-market-panel:not([data-mn-market-board])
   .mn-market
   .mn-market-row {
   grid-template-columns: minmax(135px, 1fr) minmax(0, 1.2fr);

@@ -72,6 +72,16 @@ export function GameLibrary({
   const matchTable = canFilterByTable && useTableSize;
   const count = matchTable ? seated : players;
   const visible = filterLibraryGames(games, { query, tag, players: count });
+  const published = visible.filter(
+    (game) => !game.planned && !game.development,
+  );
+  const allOverCapacity =
+    published.length > 0 &&
+    published.every((game) => game.max !== null && seated > game.max);
+  const offerSeats =
+    openSeats &&
+    view?.status !== 'playing' &&
+    catalogGames.some((game) => !game.development && seated > game.max);
   const filtered = Boolean(query || tag !== null || count !== null);
   const firstTags = tags.slice(0, 5);
   if (tag && !firstTags.includes(tag)) firstTags.push(tag);
@@ -94,31 +104,35 @@ export function GameLibrary({
     <section className="game-library" aria-label="游戏库">
       <div className="game-library__heading">
         <h2>今天玩什么？</h2>
-        <span role="status" aria-live="polite">
-          {visible.length} / {games.length} 款
-        </span>
+        <div className="game-library__summary">
+          <span role="status" aria-live="polite">
+            {visible.length} / {games.length} 款
+          </span>
+          {offerSeats && (
+            <button
+              type="button"
+              className="game-library__seats"
+              onClick={openSeats}
+            >
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M5 12V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7M5 16v5m14-5v5M4 12h16a1 1 0 0 1 1 1v3H3v-3a1 1 0 0 1 1-1Z" />
+              </svg>
+              调整座位
+            </button>
+          )}
+        </div>
       </div>
       {!isHost && <p>{feedbackText('library.waitingForHost')}</p>}
-      {view &&
-        games.some(
-          (game) =>
-            !game.development &&
-            game.max !== null &&
-            view.seats.length > game.max,
-        ) && (
-          <div className="game-library__conflict" role="status">
-            <strong>
-              {view.status === 'playing'
-                ? feedbackText('library.seatLimitConflict')
-                : '当前人数超过部分游戏上限，请先调整座位。'}
-            </strong>
-            {openSeats && view.status !== 'playing' && (
-              <button type="button" className="secondary" onClick={openSeats}>
-                调整座位
-              </button>
-            )}
-          </div>
-        )}
       <div
         className="game-library__filters"
         role="search"
@@ -230,6 +244,13 @@ export function GameLibrary({
           )}
         </div>
       </div>
+      {allOverCapacity && (
+        <p className="game-library__conflict" role="status">
+          {view?.status === 'playing' && isHost
+            ? feedbackText('library.seatLimitConflict')
+            : `当前结果中的正式游戏都容纳不了本桌 ${seated} 人。`}
+        </p>
+      )}
       <div className="game-library__list">
         {visible.map((game) => (
           <article

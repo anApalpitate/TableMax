@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { Skiff, Mooring, RepairCradle, RaiderPennant } from './HarborPieces';
 import { berthLabel } from './presentation';
+import { MARKET } from '../rules/catalog';
 import { railPercent } from './harbor-space';
 import { SeaChart } from './SeaChart';
 import { avatarFor, type GameHost } from '@tablemax/web-host';
@@ -934,7 +935,7 @@ export function Market({
   headingAction?: ReactNode;
 }) {
   return (
-    <section className="mn-panel mn-market-panel">
+    <section className="mn-panel mn-market-panel" data-mn-market-board>
       {headingAction ? (
         <header className="mn-market-heading">
           <h2>股价 · ₱/股</h2>
@@ -944,6 +945,15 @@ export function Market({
         <h2>股价 · ₱/股</h2>
       )}
       <div className="mn-market">
+        <div className="mn-market-axis" aria-label="股价刻度" role="group">
+          <span className="mn-market-axis-cargo">货物</span>
+          <div className="mn-market-scale">
+            {MARKET.map((price) => (
+              <span key={price}>{price}</span>
+            ))}
+          </div>
+          <span className="mn-market-axis-stock">库存</span>
+        </div>
         {game.cargos.map((cargo) => (
           <div
             className="mn-market-row"
@@ -960,39 +970,40 @@ export function Market({
                 <CargoArt cargo={cargo.id} />
                 <span className="mn-cargo-name">{cargoNames[cargo.id]}</span>
               </span>
-              <span
-                className="mn-market-stock"
-                title={`库存 ${game.stock[cargo.id]} 股`}
-                aria-label={`库存 ${game.stock[cargo.id]} 股`}
-              >
-                <CopperMark kind="shares" />
-                <span>×{game.stock[cargo.id]}</span>
-              </span>
             </div>
             <div
               className="mn-market-track"
-              aria-label={`当前股价${game.market[cargo.id]}比索`}
+              role="group"
+              aria-label={`${cargoNames[cargo.id]}当前股价 ${game.market[cargo.id]} 比索`}
             >
-              {[0, 5, 10, 15, 20, 30].map((price) => (
-                <span
-                  className={
-                    price === game.market[cargo.id] ? 'mn-current-price' : ''
-                  }
-                  key={price}
-                  aria-current={
-                    price === game.market[cargo.id] ? 'true' : undefined
-                  }
-                  data-mn-reached={price < game.market[cargo.id] || undefined}
-                  title={
-                    price === game.market[cargo.id]
-                      ? `当前每股 ${price} 比索`
-                      : `每股 ${price} 比索`
-                  }
-                >
-                  {price}
-                </span>
-              ))}
+              {MARKET.map((price) =>
+                price === game.market[cargo.id] ? (
+                  <span
+                    className="mn-current-price"
+                    key={price}
+                    aria-current="true"
+                    title={`当前每股 ${price} 比索`}
+                  >
+                    {price}
+                  </span>
+                ) : (
+                  <span
+                    className="mn-market-stop"
+                    key={price}
+                    aria-hidden="true"
+                    data-mn-reached={price < game.market[cargo.id] || undefined}
+                  />
+                ),
+              )}
             </div>
+            <span
+              className="mn-market-stock"
+              title={`库存 ${game.stock[cargo.id]} 股`}
+              aria-label={`库存 ${game.stock[cargo.id]} 股`}
+            >
+              <CopperMark kind="shares" />
+              <span>×{game.stock[cargo.id]}</span>
+            </span>
           </div>
         ))}
       </div>

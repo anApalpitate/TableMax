@@ -1,0 +1,202 @@
+:is(
+    .mn-screen[data-mn-world]
+      .mn-layout
+      > .mn-main
+      .mn-board-scroll
+      > .mn-harbor
+      > .mn-board-market,
+    .mn-overlay
+  )
+  [data-mn-market-board] {
+  container: manila-market / inline-size;
+  border: 1px solid #987249;
+  border-radius: 10px;
+  padding: 4px 6px 6px;
+  background:
+    linear-gradient(104deg, #fffefa66, #fff0c018),
+    repeating-linear-gradient(1deg, #65401812 0 1px, transparent 1px 5px),
+    #f3e4c2;
+  color: #23453d;
+  box-shadow:
+    inset 0 0 0 2px #fff9df,
+    inset 0 -3px 0 #562e2722,
+    0 2px 3px #1d342e4d;
+  & > :is(.mn-market-heading, h2) {
+    margin: 0 0 2px;
+  }
+  & > h2,
+  & .mn-market-heading > h2 {
+    color: #21443d;
+    line-height: 1.12;
+  }
+  & .mn-market {
+    --mn-market-columns: minmax(74px, 1fr) minmax(0, 2.6fr) 39px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    align-content: start;
+    gap: 0;
+    min-height: 0;
+    overflow: visible;
+  }
+  & :is(.mn-market-axis, .mn-market-row) {
+    display: grid;
+    grid-template-columns: var(--mn-market-columns);
+    grid-template-rows: auto;
+    align-items: center;
+    gap: 4px;
+    width: auto;
+    height: auto;
+    min-height: 0;
+    padding: 2px 4px;
+    border: 0;
+  }
+  & .mn-market-axis {
+    min-height: 25px;
+    border: 1px solid #2e5a4b;
+    border-radius: 5px 5px 0 0;
+    color: #fff4d6;
+    background: linear-gradient(105deg, #325c4e, #224a40);
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.12;
+  }
+  & .mn-market-axis-stock {
+    justify-self: end;
+  }
+  & .mn-market-row {
+    min-height: 29px;
+    border-bottom: 1px solid #b59e7259;
+    background: #fff7df8c;
+  }
+  & .mn-market-row:nth-child(odd) {
+    background: #e8d7a963;
+  }
+  & .mn-market-title,
+  & .mn-market-title .mn-cargo {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    width: auto;
+    height: auto;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+  & .mn-market-title .mn-cargo-art {
+    display: inline-block;
+    flex: none;
+    width: 21px;
+    height: 21px;
+  }
+  & .mn-market-title .mn-cargo-name {
+    display: inline;
+    color: #21463e;
+    font-size: 16px;
+    font-weight: 750;
+    line-height: 1.12;
+    white-space: nowrap;
+  }
+  & .mn-market-stock {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 2px;
+    color: #37564d;
+    font-size: 16px;
+    line-height: 1.12;
+    white-space: nowrap;
+  }
+  & .mn-market-stock .mn-copper-mark {
+    width: 14px;
+    height: 14px;
+  }
+  & :is(.mn-market-track, .mn-market-scale) {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-template-rows: auto;
+    justify-items: center;
+    align-items: center;
+    gap: 0;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    overflow: visible;
+    font-size: 16px;
+    line-height: 1.12;
+    font-variant-numeric: tabular-nums;
+  }
+  & :is(.mn-market-track, .mn-market-scale) > :last-child {
+    grid-column: 7;
+  }
+  & .mn-market-track::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset-inline: 7.142857%;
+    top: calc(50% - 1px);
+    height: 2px;
+    border-radius: 2px;
+    background: #987c4e;
+    box-shadow: 0 1px #fffbe6;
+  }
+  & .mn-market-track .mn-market-stop {
+    box-sizing: border-box;
+    width: 6px;
+    height: 6px;
+    min-width: 0;
+    padding: 0;
+    border: 1px solid #806943;
+    border-radius: 50%;
+    background: #f9eac5;
+  }
+  & .mn-market-track .mn-market-stop[data-mn-reached] {
+    background: #a8864e;
+  }
+  & .mn-market-track .mn-current-price {
+    display: grid;
+    place-items: center;
+    min-width: 21px;
+    min-height: 23px;
+    padding: 1px 3px;
+    border: 1px solid #f4dfa0;
+    border-radius: 7px;
+    background: linear-gradient(154deg, var(--cargo-color), #172c29);
+    color: #fffdf1;
+    box-shadow: 0 1px 1px #49341781;
+    font-weight: 800;
+    line-height: 1;
+  }
+  & .mn-market-title .mn-cargo::before {
+    content: none;
+  }
+}
+
+@container manila-market (max-width: 266px) {
+  :is(
+      .mn-screen[data-mn-world]
+        .mn-layout
+        > .mn-main
+        .mn-board-scroll
+        > .mn-harbor
+        > .mn-board-market,
+      .mn-overlay
+    )
+    [data-mn-market-board] {
+    & .mn-market {
+      --mn-market-columns: minmax(49px, 1fr) minmax(0, 3.1fr) 34px;
+    }
+    & .mn-market-title .mn-cargo-art,
+    & .mn-market-stock .mn-copper-mark {
+      display: none;
+    }
+    & .mn-market-track .mn-current-price {
+      padding-inline: 1px;
+    }
+  }
+}

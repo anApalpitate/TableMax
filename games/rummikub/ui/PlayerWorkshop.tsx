@@ -372,7 +372,10 @@ export function PlayerWorkshop({
           <ControlIcon name="reset" />
         </button>
       </div>
-      <div className="rk-selection-bar">
+      <div
+        className="rk-selection-bar"
+        data-has-selection={selected.length > 0}
+      >
         <strong aria-live="polite">
           {selected.length ? `已选 ${selected.length} 张` : ''}
         </strong>

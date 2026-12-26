@@ -4,15 +4,6 @@
   align-content: start;
   min-inline-size: 0;
 }
-.ra-table[data-role='player'] .ra-header .toolbar-save-feedback {
-  color: #275c50;
-  background: #e3ebdf;
-  border-radius: 4px;
-  padding-inline: 6px;
-  line-height: 20px;
-  font-weight: 650;
-}
-
 .ra-decision-panel > h2,
 .ra-disaster-heading h2 {
   font-size: 20px;
@@ -292,5 +283,60 @@
 @media (max-width: 760px) and (max-height: 700px) {
   .ra-table[data-role='player'] .ra-decision-panel[data-kind='auction'] {
     position: relative;
+  }
+}
+
+@media (max-width: 639px) {
+  .ra-table[data-role='player'] .ra-actions.ra-decision-panel {
+    gap: 5px;
+    padding: 6px 8px;
+  }
+  .ra-table[data-role='player']
+    .ra-decision-panel:is([data-kind='auction'], [data-kind='god']) {
+    position: relative;
+    z-index: auto;
+    box-shadow: none;
+  }
+  .ra-table[data-role='player'] .ra-decision-panel[data-kind='disaster'] {
+    padding-bottom: max(6px, env(safe-area-inset-bottom));
+  }
+  .ra-table[data-role='player'] .ra-decision-panel > h2 {
+    font-size: 18px;
+  }
+  .ra-table[data-role='player'] .ra-bid-facts {
+    gap: 0;
+    border: 1px solid #ad9875;
+    border-radius: 7px;
+    background: linear-gradient(140deg, #fff6db, #ecdfc0);
+  }
+  .ra-table[data-role='player'] .ra-bid-facts > div {
+    align-content: center;
+    gap: 1px;
+    padding: 3px 6px;
+    border: none;
+    background: none;
+    box-shadow: none;
+  }
+  .ra-table[data-role='player'] .ra-bid-facts > div + div {
+    border-inline-start: 1px solid #ad987588;
+    border-radius: 0;
+  }
+  .ra-table[data-role='player'] .ra-bid-facts dd {
+    min-block-size: 34px;
+  }
+  .ra-table[data-role='player'] .ra-bid-facts .ra-sun {
+    inline-size: 34px;
+  }
+  .ra-table[data-role='player'] .ra-decision-note {
+    line-height: 1.35;
+  }
+  .ra-table[data-role='player'] .ra-bid-options .ra-bid {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+    padding: 2px;
+    border-radius: 10px;
+  }
+  .ra-table[data-role='player'] .ra-bid-options .ra-bid .ra-sun {
+    inline-size: 39px;
   }
 }

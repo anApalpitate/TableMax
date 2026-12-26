@@ -539,3 +539,113 @@
     display: none;
   }
 }
+
+/* Keep the two face-size sources alongside the turn, and reuse the same
+   height when the drawn card moves to the holding area. */
+.pokemon-screen[data-garden].player[data-layout='P']
+  .game-toolbar
+  .toolbar-friends {
+  margin-inline-start: auto;
+}
+.pokemon-screen[data-garden].player[data-layout='P'] .game-toolbar {
+  justify-content: start;
+  gap: 6px;
+}
+.pokemon-screen[data-garden].player[data-layout='P']
+  .game-table:is([data-phase='draw'], [data-phase='place'])
+  .game-seats {
+  padding-top: 10px;
+}
+.pokemon-screen[data-garden].player[data-layout='P']
+  .game-table
+  .decision-dashboard:is([data-player-zone='draw'], [data-player-zone='held']) {
+  grid-template-columns: minmax(0, 1fr) repeat(2, minmax(80px, max-content));
+  grid-template-rows: auto;
+  min-height: 132px;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 4px 4px 8px;
+  border-block-end: 1px solid #ba94504f;
+  background: linear-gradient(152deg, #ffffef91, transparent);
+  border-radius: 15px 9px 0 0;
+}
+.pokemon-screen[data-garden].player[data-layout='P']
+  .game-table
+  .decision-dashboard:is([data-player-zone='draw'], [data-player-zone='held'])
+  .decision-status {
+  grid-column: 1;
+  grid-row: 1;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto auto;
+  gap: 1px;
+}
+.pokemon-screen[data-garden].player[data-layout='P']
+  .game-table
+  .decision-dashboard:is([data-player-zone='draw'], [data-player-zone='held'])
+  .decision-status
+  h2.current-actor {
+  grid-column: 1;
+  grid-row: 1;
+  flex-wrap: nowrap;
+  line-height: 1.2;
+}
+.pokemon-screen[data-garden].player[data-layout='P']
+  .game-table
+  .decision-dashboard:is([data-player-zone='draw'], [data-player-zone='held'])
+  .current-operation {
+  grid-column: 1;
+  grid-row: 2;
+  justify-self: start;
+}
+.pokemon-screen[data-garden].player[data-layout='P']
+  .game-table
+  .decision-dashboard:is([data-player-zone='draw'], [data-player-zone='held'])
+  .eyebrow {
+  display: block;
+  grid-row: 3;
+}
+.pokemon-screen[data-garden].player[data-layout='P']
+  .game-table
+  .decision-dashboard:is([data-player-zone='draw'], [data-player-zone='held'])
+  .decision-progress {
+  grid-row: 4;
+  margin-block-start: 4px;
+}
+.pokemon-screen[data-garden].player[data-layout='P']
+  .game-table
+  .decision-dashboard:is([data-player-zone='draw'], [data-player-zone='held'])
+  .coin-result {
+  grid-row: 5;
+}
+.pokemon-screen[data-garden].player[data-layout='P'] .game-table .pile-zone {
+  grid-row: 1;
+}
+.pokemon-screen[data-garden].player[data-layout='P'] .game-table .deck-pile {
+  grid-column: 2;
+}
+.pokemon-screen[data-garden].player[data-layout='P'] .game-table .discard-pile {
+  grid-column: 3;
+}
+.pokemon-screen[data-garden].player[data-layout='P']
+  .game-table
+  .decision-dashboard[data-player-zone='held'] {
+  grid-template-columns: minmax(0, 1fr) minmax(80px, max-content);
+  padding-inline-end: 12px;
+}
+.pokemon-screen[data-garden].player[data-layout='P']
+  .game-table
+  .decision-dashboard[data-player-zone='held']
+  .held-pile {
+  grid-column: 2;
+  justify-self: center;
+}
+.pokemon-screen[data-garden].player[data-layout='P']
+  .game-table
+  .pokemon-player {
+  gap: 6px;
+}
+.pokemon-screen[data-garden].player[data-layout='P']
+  .game-table
+  .player-action-bar {
+  margin-top: 2px;
+}
