@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { recordOutputs } from '../../maintenance/task-outputs.mjs';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import {
@@ -31,8 +32,17 @@ function replayCase(root, replay, entries, load = (path) => read(root, path)) {
     'Expected --replay=run-uuid/case-id',
   );
   const base = 'artifacts/maintenance/test-history/runs/' + id + '/';
-  const run = load(base + 'results.json');
-  const input = load(base + 'prepared.json');
+  let run, input;
+  try {
+    run = load(base + 'results.json');
+    input = load(base + 'prepared.json');
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    throw new Error(
+      'Original run unavailable or retired. Re-run the scene or comparison with fresh inputs.',
+      { cause: error },
+    );
+  }
   const test = input.tests.find((t) => t.id === caseId);
   assert(
     test &&
@@ -383,6 +393,7 @@ if (isDirectExecution(import.meta.url)) {
     }
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, JSON.stringify(plan, null, 2) + '\n', { flag: 'wx' });
+    recordOutputs(root, parsed.task, 'plan', [output]);
   }
   console.log(
     JSON.stringify({

@@ -447,6 +447,7 @@ const verificationScopes = {
   'tools/release/verify-shipping-executable.mjs': ['box', 'shared'],
   'tools/build/build-idle.test.mjs': ['tooling'],
   'tools/maintenance/maintenance.test.mjs': ['tooling'],
+  'tools/maintenance/task-close.test.mjs': ['tooling'],
   'tools/maintenance/screenshot-preview.test.mjs': ['tooling'],
   'tools/test/support/screenshots.test.mjs': ['tooling'],
   'tools/test/support/installation-fixture.test.mjs': ['tooling'],

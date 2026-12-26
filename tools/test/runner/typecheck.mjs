@@ -2,6 +2,7 @@ import { realpathSync, existsSync, lstatSync, mkdirSync } from 'node:fs';
 import { resolve, relative, dirname, isAbsolute } from 'node:path';
 import { createHash } from 'node:crypto';
 import ts from 'typescript';
+import { recordOutputs } from '../../maintenance/task-outputs.mjs';
 import {
   assertWorkspaceRoot,
   isDirectExecution,
@@ -74,10 +75,29 @@ if (isDirectExecution(import.meta.url)) {
   assertWorkspaceRoot();
   ts.sys.setBlocking?.();
   const originalArgs = process.argv.slice(2);
+  const compilerArgs = compilerArguments(process.cwd(), originalArgs);
+  const cache = compilerArgs.indexOf('--tsBuildInfoFile');
+  if (
+    cache >= 0 &&
+    originalArgs.some((a) => a.startsWith('--incremental-cache='))
+  ) {
+    const path = relative(process.cwd(), compilerArgs[cache + 1]).replaceAll(
+      '\\',
+      '/',
+    );
+    const match = /^tmp\/([a-z][a-z0-9-]{0,69})\//.exec(path);
+    if (match)
+      process.once('exit', (code) => {
+        if (!code && existsSync(path))
+          recordOutputs(process.cwd(), match[1], 'compiler', [path], {
+            disposable: true,
+          });
+      });
+  }
   // Use the locked compiler's own CLI for flags, diagnostics and exit codes.
   ts.executeCommandLine(
     { ...ts.sys, realpath: compilerRealpath },
     () => {},
-    compilerArguments(process.cwd(), originalArgs),
+    compilerArgs,
   );
 }

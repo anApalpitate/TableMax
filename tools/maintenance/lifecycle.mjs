@@ -9,11 +9,13 @@ import {
 import { resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 
+import { activeTask } from './task-outputs.mjs';
 let scheduled = false;
 // Only a final idle coordinator remains alive while its maintenance child runs.
 export function scheduleMaintenance() {
   if (
     scheduled ||
+    activeTask(process.cwd(), process.env.TABLEMAX_TASK_ID) ||
     process.platform !== 'win32' ||
     process.env.TABLEMAX_MAINTENANCE_CHILD === '1' ||
     process.env.TABLEMAX_AUTO_MAINTENANCE === '0'

@@ -3,7 +3,12 @@ import { createHash, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { join, resolve, relative } from 'node:path';
+import {
+  activeTask,
+  recordScene,
+  recordOutputs,
+} from '../../maintenance/task-outputs.mjs';
 import { build } from 'vite';
 import react from '@vitejs/plugin-react';
 import { readTarget, targetIssues, togetherRange } from './scene-probe.mjs';
@@ -64,6 +69,7 @@ async function inventory(game) {
             'tools/test/games/' + game,
           ]),
       'tools/test/support/source-table.mjs',
+      'tools/maintenance/task-outputs.mjs',
       'tools/test/support/scene-probe.mjs',
       'tools/test/support/scene-bundle.mjs',
       'tools/test/support/scene-audit.mjs',
@@ -215,6 +221,8 @@ export async function verifyTable(
     'Expected a unique task and run ID',
   );
   const area = extra.length ? 'matrix' : 'ui';
+  const tracked = activeTask(process.cwd(), task);
+  const scenes = new Set();
   const work = resolve('tmp', task, area, id);
   const output = resolve('artifacts/maintenance', task, area, id);
   await mkdir(resolve(work, '..'), { recursive: true });
@@ -295,6 +303,17 @@ export async function verifyTable(
     );
     const { webDir } = bundle;
     report.web = bundle.binding;
+    if (tracked && bundle.binding.written)
+      recordOutputs(
+        process.cwd(),
+        task,
+        'bundle',
+        bundle.entries.map(
+          (name) =>
+            tracked.work + '/web-' + bundle.binding.signature + '/' + name,
+        ),
+        { run: id, disposable: true },
+      );
     if (report.audit) report.audit.buildMs = performance.now() - buildStart;
     browser = await launchTestBrowser({
       channel: 'msedge',
@@ -305,7 +324,22 @@ export async function verifyTable(
     });
     report.browser = browser.version();
     const runStart = performance.now();
-    const env = { work, webDir, browser, report, output };
+    const env = {
+      work,
+      webDir,
+      browser,
+      report,
+      output,
+      scenes,
+      memoryOnly: Boolean(
+        tracked &&
+        !joint &&
+        !studio &&
+        !review &&
+        !report.audit &&
+        process.env.TABLEMAX_TEST_SCREENSHOTS !== 'all',
+      ),
+    };
     if (menus) await runMenus(env, menus, run);
     else await run(env);
     if (review) report.review = await review.finish();
@@ -328,6 +362,14 @@ export async function verifyTable(
       join(output, 'report.json'),
       JSON.stringify(report, null, 2) + '\n',
     );
+    if (tracked)
+      recordScene(
+        process.cwd(),
+        report,
+        area,
+        scenes,
+        Boolean(studio || review),
+      );
     console.log(
       JSON.stringify({
         id,
@@ -347,6 +389,9 @@ export async function withTable(
   run,
 ) {
   const { browser, report, output, work, webDir } = env;
+  env.scenes?.add(
+    relative(process.cwd(), join(work, scene)).replaceAll('\\', '/'),
+  );
   // Windows can allocate a Fetch-blocked port (for example, 4045) for port 0.
   const port = await safeHttpPort();
   if (catalog) assert.equal(report.game, 'catalog');
@@ -551,10 +596,12 @@ export async function withTable(
           ? await frame.locator('.room-root').evaluate(measureSceneDocument)
           : undefined;
         const start = performance.now();
-        const png = await captureBrowserScreenshot(page, {
-          path: join(output, name),
-          animations: 'disabled',
-        });
+        const png = env.memoryOnly
+          ? await page.screenshot({ type: 'png', animations: 'disabled' })
+          : await captureBrowserScreenshot(page, {
+              path: join(output, name),
+              animations: 'disabled',
+            });
         if (report.audit) {
           report.audit.screenshotMs += performance.now() - start;
           assert.deepEqual(
@@ -570,6 +617,7 @@ export async function withTable(
         }
         report.captures.push({
           name,
+          ...(env.memoryOnly && { stored: false }),
           ...(observation && {
             scene,
             device,

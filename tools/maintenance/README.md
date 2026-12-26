@@ -97,7 +97,7 @@ Apple Silicon 运行目录仅复审已结束的隔离构建。以 `build/apple-s
 
 ## 执行顺序
 
-以下为未触发深度分支的日常流程；已选择深度分支时只审计并使用前述人工单次入口，不叠加执行此流程。
+以下为共享维护流程，适用于未触发深度分支的全库维护。已登记的开发任务在各轮结束时不启动这个流程，由主任务使用[共享收尾入口](#开发任务的开始与收尾)处理本任务的独占文件。
 
 1. 检查工程进程。仅豁免通过命令、创建时间、实际父子关系和空闲记录核验的收尾协调者及其等待中的 npm／pnpm 父进程，其他构建／验证／产品进程继续阻止清理。核对当前完整EXE、内部payload与同snapshot实际通过证明；历史ZIP按原格式核验。
 2. 预览并修剪过期模块缓存，保护当前开发／交付引用、每单元最近两份成功产物、活动锁／工作目录，以及全部成员的30分钟近期修改。
@@ -109,7 +109,7 @@ Apple Silicon 运行目录仅复审已结束的隔离构建。以 `build/apple-s
 
 ## 截图与产物归属
 
-目前 UNO、阿瓦隆、盒子座位／布局与拉密 UI 验证登记产物，其余旧产物不从目录名猜测用途。通过结果、代表截图、规则／素材原件、正式存档与当前交付继续保留。失败验证不登记可退役目标，保留定位现场。验证登记在 `artifacts/maintenance/v<版本>/artifact-runs/`，仅证明该次验证拥有对应临时生成目录；成员哈希在空闲收尾时冻结，并在删除前复核。
+新任务的盒子和八款游戏共用 `source-table.mjs` 登记场景。以下 `artifact-runs/` 机制仅管理旧的独立验证入口及专项登记，包括 UNO、阿瓦隆、盒子座位／布局和拉密 UI。未接入新任务登记的工具继续保护通过结果、代表图和失败现场，不能按目录名猜测用途。
 
 所有保存验证截图的入口已接入共享策略。UNO／阿瓦隆、盒子布局和拉密 UI 沿用既有 `representative`；现代艺术画廊／打磨、电脑显示／玩家显示、宝可梦布局／重设计及阶段 UI 矩阵也在拍摄前筛选成功代表。完整布局与行为断言照常执行，保留状态、端侧、人数／牌架数量、窄屏／短横屏／4K、缩放和实际 DPI；同组更窄或更短的画面再次捕获，不能被较宽代表覆盖。关键验收和失败保持原尺寸 PNG。盒子联系表改为按需加载原图的 HTML，不再复制成 PNG 或嵌入 base64。
 
@@ -120,7 +120,7 @@ Apple Silicon 运行目录仅复审已结束的隔离构建。以 `build/apple-s
 新增截图须使用公共入口，禁止直接保存 Playwright 截图；[入口覆盖回归](../test/support/screenshots.test.mjs)检查所有验证源码及明确的素材例外。公共层回归同时核验真实隐藏浏览器、原 Buffer／捕获选项契约、WebP90、关键／失败 PNG、路径、不同状态／端侧／人数／DPI／缩放及更窄／短边界。截图接入不扩大自动退役白名单；未登记的旧目录与额外 `process/` 图片仍须人工审计，默认代表模式避免生成它们。
 
 ```powershell
-# 可选：完整矩阵。代表 PNG 永久保留，额外画面以 WebP90 归 process/。
+# 可选：完整矩阵。代表 PNG 留到审阅结束，仍用于验收的原图单独保留。额外画面以 WebP90 归 process/。
 $env:TABLEMAX_TEST_SCREENSHOTS = 'all'
 node tools/test/games/uno/verify-uno.mjs --sample --layout-only --seats=2 --evidence=my-debug-run
 Remove-Item Env:TABLEMAX_TEST_SCREENSHOTS
@@ -191,11 +191,33 @@ node --test tools/maintenance/maintenance.test.mjs
 
 [temporary-retirement.ps1](temporary-retirement.ps1) 为单次tmp清单内部实现；[temporary-retirement.test.ps1](temporary-retirement.test.ps1) 为路径、变化、链接、无备份与防重复执行隔离回归。
 
+## 开发任务的开始与收尾
+
+[任务规则](../../docs/reference/workspace-maintenance.md#开发任务收尾与中断回收)适用于新开发任务。用仓库根目录下的 PowerShell 执行，ID 以小写字母开始，只含小写字母、数字和连字符。开始和结束各一次，跨命令复用同一个 ID。以下示例验证盒子大厅。
+
+```powershell
+$id = 'lobby-' + [guid]::NewGuid().ToString('N')
+./tools/maintenance/task-close.ps1 begin $id
+$env:TABLEMAX_TASK_ID = $id
+node tools/test/runner/scene-plan.mjs --scope=full "--task=$id" --only=lobby --run=first --write
+node tools/test/runner/test-scoped.mjs --scope=full "--plan=tmp/$id/first.json"
+# 完成所有复验、交付准备和依赖核对后才收尾
+./tools/maintenance/task-close.ps1 preview $id
+./tools/maintenance/task-close.ps1 close $id
+Remove-Item Env:TABLEMAX_TASK_ID
+```
+
+- `begin` 独占新目录并检查已有中断记录。启动时只处理允许提前回收的精确成员。`recover` 只做同样的恢复检查，不启动新任务。其他工程仍在运行时保留并报告。
+- `preview` 只读。`close` 自带预览与复核。用 `-Keep $paths` 显式保留精确文件，如仍需重放的场景报告。每次预览和收尾传入相同的保留列表。动态依赖要主动声明。不要把别的任务的输入写进工作目录。
+- [登记接口](task-outputs.mjs)只接受受控生成物。一次性文本工具与输出可写入 `tmp/<id>/scratch/`，生成后由生产者调用 `recordOutputs(process.cwd(), id, 'scratch', paths)`，逐项列出本次创建的仓库相对路径。不可登记用户资料、凭证、交付或仍供其他任务使用的文件。
+- 摘要路径为 `artifacts/maintenance/task-records/<id>/summary.json`。交付清单沿用版本 1，`temporary: {"summary":"artifacts/maintenance/task-records/<id>/summary.json"}` 与旧清单或无文件声明三选一。视觉交付将 `review.html` 及本地依赖放在 `artifacts/maintenance/<id>/delivery/`，其中 `preview.json` 保存与交付清单相同的 preview 对象。静态检查之外还要验证动态资源和页面实际打开效果。
+- 共享构建缓存与全库维护继续走原入口。批量试验先运行 `node --test tools/maintenance/task-close.test.mjs`，隔离夹具检查通过后再用真实任务试点。
+
 ## 单任务临时目录清理（2026-10-23）
 
 任务新产生的临时输入、一次性脚本、构建、profile和临时审阅稿集中到一个 `tmp/<任务唯一ID>/`；生命周期与正式证据边界见[工作区维护](../../docs/reference/workspace-maintenance.md#tmp-临时内容的生命周期2026-10-11)。用户明确要求最终 HTML／建议截图也可删除时，将其纳入同一精确清单；不将方案图标为正式UI或安装验收。
 
-每次产生临时文件的改动任务收尾，须在 `artifacts/maintenance/<任务唯一ID>/` 保存仅针对该任务根的 PowerShell 薄包装和 `.cmd` 一键启动入口，并在最终答复链接；无临时文件则说明不适用。复用 `scripts/Clean-Intermediates.ps1 -TemporaryManifest <同控制目录内清单>`，不增加全库清理功能或任意PID豁免。先停止该任务输出，再冻结普通文件的精确路径、字节、UTC修改时间与SHA；包装层绑定控制脚本及预览清单SHA，默认交互流程先预览，明确显示最终HTML也在范围内，再要求输入准确确认短语，确认后在同一流程调用一次 `-Apply -PreviewSha256 <同一SHA>`。取消不写确认记录或执行journal；显式 `-Preview` 只读且不交互，不生成预览记录。缺失／过期确认、清单变化、未列／新增文件或内容变化均拒绝。控制文件与清理journal继续保留，不自动删交付内容，也不归档待删字节。
+仅旧任务和经单独复审的历史目录继续使用 `.cmd` 包装 `-TemporaryManifest`，先预览，明确确认后按清单及控制文件 SHA 执行一次。取消不消耗执行编号，失效清单不可重放。新任务使用[共享入口](#开发任务的开始与收尾)。
 
 `TemporaryManifest`继续要求当前版本已验收载荷及其实际passed证明；可只读复用已有完整交付证明，无需为方案审阅另建安装器或重跑安装验收。30分钟、活动工程进程、精确路径／链接、嵌套仓库、当前交付保护及共享互斥均沿用原通路；仅删除清单成员与空目录，不递归清空混合根。开始Apply即消耗清单ID，部分失败不自动重试；实际结果仍写入 `artifacts/maintenance/tmp-retirements/<id>.json`。本节描述任务级包装方式，不代表已有通用任务清理命令或新的自动删除白名单。
 
@@ -207,7 +229,7 @@ node --test tools/maintenance/maintenance.test.mjs
 
 复用只读入口：`node tools/maintenance/audit-efficiency-docs.mjs --delivery=artifacts/maintenance/<任务ID>/task-delivery.json`，仅显式追加`--report=<仓库内路径>`时写报告。该模式独立于文档出入链审计，不同时使用`--changes`、`--baseline`、`--migration`或`--baseline-only`；不启动浏览器、产品或清理，不建立新的测试注册表。根入口8KiB和链接仍由原文档审计模式检查。
 
-交付清单version 1由工具实际消费：`taskId`为安全小写ID，`type`为`visual-change`、`change`或`analysis`。无临时文件用`temporary: {"none":"具体原因"}`；工具拒绝同ID临时根已存在的声明，但不能发现另一个未申报目录，因此任务仍须核对所调用工具的实际输出位置。有临时文件必须提供下列结构，路径均相对仓库根：
+交付清单 version 1 支持 `visual-change`、`change` 和 `analysis`。新任务使用[收尾摘要](#开发任务的开始与收尾)，无临时文件可写 `temporary: {"none":"原因"}`。以下旧格式限使用专用包装的任务。
 
 ```json
 {
@@ -241,7 +263,7 @@ node --test tools/maintenance/maintenance.test.mjs
 
 视觉任务必须有HTML、图像类别／角色／视口、改前资料说明及验证局限，且图像由HTML静态引用；示意图用`design-illustration`，真实渲染用`actual-rendering`。非视觉任务不声明`preview`。HTML审计检查静态媒体、脚本、样式引用及CSS的url／import，禁止远程运行依赖，普通外部来源超链接仍可用；不支持base URL或data URI srcset。检查不执行HTML／JS，不能证明动态依赖完全离线、图像真实性、前后说明准确、可访问性或视觉质量，仍须实际打开审阅。
 
-临时目录只接受`tmp/<taskId>/`；清理控制文件在同任务maintenance目录。沿用既有`TemporaryManifest`，要求精确单任务成员、清单SHA及`controlFiles`中CMD／PowerShell哈希，核对实际普通文件字节／SHA与完整库存；新增、缺失、改变、跨任务、链接或嵌套仓库均失败。控制脚本静态检查只确认命名了既有清理入口，不证明脚本执行安全；交付前仍审阅包装脚本，删除时由原工具复核修改时间、交付证明、近期文件、活动进程等门禁。收尾检查通过不授权Apply。
+旧清单限 `tmp/<taskId>/`，控制文件在同任务维护目录。核对控制文件、清单 SHA 与精确成员，执行时仍须验证交付证明、近期修改和活动进程。审计成功不授予删除权限。
 
 工具回归沿用已登记的`audit-efficiency-docs.test.mjs`与tooling范围；本任务设置`TABLEMAX_TASK_TMP=tmp/<任务ID>`，将测试夹具集中于该根。已有夹具的自动释放沿用测试生命周期，其余临时夹具纳入任务冻结清单；不把测试夹具或假图像作为产品验收证据。
 

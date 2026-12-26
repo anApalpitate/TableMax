@@ -7,6 +7,7 @@ import {
 } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { members, taskPaths, snapshot } from './task-outputs.mjs';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -94,7 +95,57 @@ export function auditTaskDelivery(root, delivery) {
     };
   const temporaryRoot = 'tmp/' + id;
   const temporary = delivery.temporary;
-  if (temporary?.none) {
+  if (temporary?.summary) {
+    protect(() => {
+      const task = taskPaths(id);
+      if (
+        Object.keys(temporary).length !== 1 ||
+        temporary.summary !== task.control + '/summary.json'
+      )
+        throw new Error('Expected this task’s close receipt');
+      const receipt = JSON.parse(file(temporary.summary));
+      const consumed = JSON.parse(file(task.control + '/consumed.json'));
+      if (
+        receipt.version !== 1 ||
+        receipt.taskId !== id ||
+        !['remaining', 'closed'].includes(receipt.status) ||
+        !receipt.finished ||
+        !/^[a-f0-9]{64}$/.test(receipt.digest) ||
+        receipt.digest !== consumed.digest ||
+        receipt.capability !== 'history-only' ||
+        !Array.isArray(receipt.unknown) ||
+        !Array.isArray(receipt.retained) ||
+        (receipt.status === 'closed') !== !receipt.unknown.length
+      )
+        throw new Error('Unfinished or invalid task receipt');
+      const expected = new Set(receipt.unknown);
+      for (const f of receipt.retained) {
+        const historical = receipt.runs?.some(
+          (r) =>
+            /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(r.run) &&
+            f.path.startsWith(
+              'artifacts/maintenance/test-history/runs/' + r.run + '/',
+            ),
+        );
+        if (
+          !historical &&
+          !f.path.startsWith(task.output + '/') &&
+          !f.path.startsWith(task.work + '/')
+        )
+          throw new Error('Invalid retained scope');
+        if (snapshot(root, f.path).sha256 !== f.sha256)
+          throw new Error('Retained file changed');
+        if (!historical) expected.add(f.path);
+      }
+      for (const path of [
+        ...members(root, task.work),
+        ...members(root, task.output),
+      ])
+        if (!expected.delete(path))
+          throw new Error('Unreported task output: ' + path);
+      if (expected.size) throw new Error('Missing task output');
+    });
+  } else if (temporary?.none) {
     if (
       typeof temporary.none !== 'string' ||
       !temporary.none.trim() ||
@@ -269,73 +320,15 @@ export function auditTaskDelivery(root, delivery) {
 
   if (delivery.type === 'visual-change') {
     protect(() => {
-      const preview = delivery.preview;
-      if (
-        typeof preview?.html !== 'string' ||
-        !preview.html.startsWith(temporaryRoot + '/') ||
-        !/\.html?$/i.test(preview.html) ||
-        !preview.limitations?.trim() ||
-        !preview.before?.trim() ||
-        !preview.renderings?.length
-      )
-        throw new Error(
-          'Visual task requires HTML, renderings and evidence limits',
-        );
-      const visited = new Set();
-      function resource(from, value) {
-        if (!value || value.startsWith('#') || value.startsWith('data:'))
-          return;
-        if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(value))
-          throw new Error('Remote preview dependency: ' + value);
-        const decoded = decodeURIComponent(value.split(/[?#]/)[0]);
-        if (isAbsolute(decoded)) throw new Error('Absolute preview dependency');
-        const absolute = resolve(root, dirname(from), decoded);
-        if (!inside(root, absolute))
-          throw new Error('Preview dependency escapes');
-        const path = relative(root, absolute).split(sep).join('/');
-        if (visited.has(path)) return;
-        visited.add(path);
-        const bytes = file(path);
-        if (/\.css$/i.test(path)) css(path, bytes.toString());
-      }
-      function css(from, source) {
-        for (const match of source.matchAll(
-          /url\(\s*['"]?([^'"\s)]+)['"]?\s*\)|@import\s+['"]([^'"]+)['"]/gi,
-        ))
-          resource(from, match[1] ?? match[2]);
-      }
-      const html = file(preview.html)
-        .toString()
-        .replace(/<!--[\s\S]*?-->/g, '');
-      if (/<base\b/i.test(html))
-        throw new Error('Preview base URL is unsupported');
-      for (const tag of html.matchAll(
-        /<(img|script|link|iframe|video|audio|source|object)\b[^>]*>/gi,
-      ))
-        for (const attr of tag[0].matchAll(
-          /\b(src|href|poster|data|srcset)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi,
-        )) {
-          const value = attr[2] ?? attr[3] ?? attr[4];
-          if (attr[1].toLowerCase() === 'srcset') {
-            if (value.includes('data:'))
-              throw new Error('Inline srcset is unsupported');
-            for (const candidate of value.split(','))
-              resource(preview.html, candidate.trim().split(/\s+/)[0]);
-          } else resource(preview.html, value);
-        }
-      css(preview.html, html);
-      for (const rendering of preview.renderings) {
-        if (
-          !['actual-rendering', 'design-illustration'].includes(
-            rendering.kind,
-          ) ||
-          !rendering.role?.trim() ||
-          !rendering.viewport?.trim() ||
-          !visited.has(rendering.path)
-        )
-          throw new Error('Rendering must be labelled and referenced by HTML');
-        file(rendering.path);
-      }
+      verifyPreview(
+        root,
+        delivery.preview,
+        file,
+        temporary?.summary
+          ? taskPaths(id).output + '/delivery/'
+          : temporaryRoot + '/',
+        Boolean(temporary?.summary),
+      );
     });
   } else if (delivery.preview)
     fail('Only a visual task declares a visual preview');
@@ -348,4 +341,70 @@ export function auditTaskDelivery(root, delivery) {
     limits:
       'Static references and inventory only; no rendering, provenance or cleanup execution proved.',
   };
+}
+
+export function verifyPreview(root, preview, file, base, sealed) {
+  if (
+    typeof preview?.html !== 'string' ||
+    !preview.html.startsWith(base) ||
+    !/\.html?$/i.test(preview.html) ||
+    !preview.limitations?.trim() ||
+    !preview.before?.trim() ||
+    !preview.renderings?.length
+  )
+    throw new Error(
+      'Visual task requires HTML, renderings and evidence limits',
+    );
+  const visited = new Set();
+  function resource(from, value) {
+    if (!value || value.startsWith('#') || value.startsWith('data:')) return;
+    if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(value))
+      throw new Error('Remote preview dependency: ' + value);
+    const decoded = decodeURIComponent(value.split(/[?#]/)[0]);
+    if (isAbsolute(decoded)) throw new Error('Absolute preview dependency');
+    const absolute = resolve(root, dirname(from), decoded);
+    if (!inside(root, absolute)) throw new Error('Preview dependency escapes');
+    const path = relative(root, absolute).split(sep).join('/');
+    if (sealed && !path.startsWith(base))
+      throw new Error('Preview needs a self-contained delivery directory');
+    if (visited.has(path)) return;
+    visited.add(path);
+    const bytes = file(path);
+    if (/\.css$/i.test(path)) css(path, bytes.toString());
+  }
+  function css(from, source) {
+    for (const match of source.matchAll(
+      /url\(\s*['"]?([^'"\s)]+)['"]?\s*\)|@import\s+['"]([^'"]+)['"]/gi,
+    ))
+      resource(from, match[1] ?? match[2]);
+  }
+  const html = file(preview.html)
+    .toString()
+    .replace(/<!--[\s\S]*?-->/g, '');
+  if (/<base\b/i.test(html)) throw new Error('Preview base URL is unsupported');
+  for (const tag of html.matchAll(
+    /<(img|script|link|iframe|video|audio|source|object)\b[^>]*>/gi,
+  ))
+    for (const attr of tag[0].matchAll(
+      /\b(src|href|poster|data|srcset)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi,
+    )) {
+      const value = attr[2] ?? attr[3] ?? attr[4];
+      if (attr[1].toLowerCase() === 'srcset') {
+        if (value.includes('data:'))
+          throw new Error('Inline srcset is unsupported');
+        for (const candidate of value.split(','))
+          resource(preview.html, candidate.trim().split(/\s+/)[0]);
+      } else resource(preview.html, value);
+    }
+  css(preview.html, html);
+  for (const rendering of preview.renderings) {
+    if (
+      !['actual-rendering', 'design-illustration'].includes(rendering.kind) ||
+      !rendering.role?.trim() ||
+      !rendering.viewport?.trim() ||
+      !visited.has(rendering.path)
+    )
+      throw new Error('Rendering must be labelled and referenced by HTML');
+    file(rendering.path);
+  }
 }

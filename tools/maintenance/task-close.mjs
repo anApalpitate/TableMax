@@ -1,0 +1,505 @@
+import assert from 'node:assert/strict';
+import {
+  existsSync,
+  lstatSync,
+  readFileSync,
+  readdirSync,
+  unlinkSync,
+  rmdirSync,
+  writeFileSync,
+} from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { dirname } from 'node:path';
+import { verifyPreview } from './task-delivery.mjs';
+import {
+  isDirectExecution,
+  assertWorkspaceRoot,
+} from '../shared/workspace-root.mjs';
+import {
+  activeTask,
+  allowed,
+  beginTask,
+  hash,
+  members,
+  safe,
+  snapshot,
+  taskPaths,
+} from './task-outputs.mjs';
+
+function put(root, path, data) {
+  const target = safe(root, path);
+  writeFileSync(target, JSON.stringify(data) + '\n', { flag: 'wx' });
+}
+function read(root, path) {
+  return JSON.parse(readFileSync(safe(root, path)));
+}
+const journalName = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.json$/;
+function journals(root, task) {
+  return readdirSync(safe(root, task.control))
+    .sort()
+    .filter((name) => journalName.test(name))
+    .map((name) => {
+      const path = task.control + '/' + name;
+      const receipt = snapshot(root, path);
+      const entry = read(root, path);
+      assert(
+        entry.version === 1 &&
+          entry.nonce === task.owner.nonce &&
+          entry.files.every((f) => allowed(task, entry.kind, f.path)),
+        'Unexpected task record',
+      );
+      return { ...entry, receipt };
+    });
+}
+function callers(root, task, entries) {
+  // Tracked source/doc links and sealed delivery references are never temporary.
+  const all = new Set();
+  if (existsSync(root + '/.git')) {
+    const git = (args) =>
+      execFileSync('git', ['--no-optional-locks', ...args], {
+        cwd: root,
+        encoding: 'utf8',
+        maxBuffer: 16 * 1024 * 1024,
+        windowsHide: true,
+      });
+    const sources = [
+      task.work,
+      task.output,
+      task.control,
+      ...entries
+        .filter((e) => e.kind === 'verification')
+        .map((e) => 'artifacts/maintenance/test-history/runs/' + e.details.run),
+    ];
+    for (const file of git(['ls-files', '-z', '--', ...sources]).split('\0'))
+      if (file) all.add(file);
+    try {
+      const lines = git([
+        'grep',
+        '-I',
+        '-h',
+        '-i',
+        '-F',
+        '-e',
+        task.id + '/',
+        ...entries
+          .filter((e) => e.kind === 'verification')
+          .flatMap((e) => ['-e', e.details.run + '/']),
+        '--',
+        '*.md',
+        '*.html',
+        '*.mjs',
+        '*.ts',
+        '*.ps1',
+      ]);
+      for (const file of lines.matchAll(
+        /(?:tmp|artifacts\/maintenance)\/[a-z0-9_./-]+/gi,
+      ))
+        all.add(file[0]);
+    } catch (e) {
+      if (e.status !== 1) throw e;
+    }
+  }
+  return all;
+}
+// A completed scene can produce an indexed frame sequence in addition to stills.
+// Only expand the sealed index referenced by that exact passing report.
+function playback(root, task, entry) {
+  const { area, run, status } = entry.details;
+  if (status !== 'passed' || !entry.files.length) return [];
+  const dir = area + '/' + run;
+  const file = entry.files.find(
+    (f) => f.path === task.output + '/' + dir + '/report.json',
+  );
+  assert(
+    file && snapshot(root, file.path).sha256 === file.sha256,
+    'Missing or changed report',
+  );
+  const report = read(root, file.path);
+  assert(
+    report.task === task.id && report.id === run && report.result === 'passed',
+    'Wrong scene identity',
+  );
+  const frames = [];
+  for (const [key, value] of Object.entries(report)) {
+    if (!/^[a-z]*Film$|^film$/.test(key) || !value?.index) continue;
+    const folder = key === 'film' ? 'public' : key.slice(0, -4);
+    const base = task.work + '/' + dir + '/' + folder + '-film/';
+    const index = snapshot(root, base + 'frames.json');
+    assert.equal(index.sha256, value.index);
+    const rows = read(root, index.path);
+    assert.equal(rows.length, value.count);
+    frames.push(index);
+    for (const [i, row] of rows.entries()) {
+      assert.equal(row.name, 'frame-' + i + '.jpg');
+      const image = snapshot(root, base + row.name);
+      assert.equal(image.sha256, row.sha256);
+      frames.push(image);
+    }
+  }
+  return frames;
+}
+function collect(root, task, kept) {
+  const entries = journals(root, task);
+  const files = new Map(),
+    pins = callers(root, task, entries),
+    runs = [];
+  const inventories = [
+    ...members(root, task.work),
+    ...members(root, task.output),
+  ];
+  const delivery = task.output + '/delivery/';
+  if (inventories.some((p) => p.startsWith(delivery) && /\.html?$/i.test(p))) {
+    const preview = read(root, delivery + 'preview.json');
+    verifyPreview(
+      root,
+      preview,
+      (p) => readFileSync(safe(root, p)),
+      delivery,
+      true,
+    );
+  }
+  for (const path of kept) {
+    assert(
+      inventories.includes(path) ||
+        entries.some((e) => e.files.some((f) => f.path === path)),
+      'Unknown retained file: ' + path,
+    );
+    pins.add(path);
+  }
+  const html = inventories.filter(
+    (p) => /\.html?$/i.test(p) && !p.startsWith(task.work + '/web-'),
+  );
+  // An HTML/JS gallery may compute its dependencies at runtime. Only self-contained
+  // delivery directories can coexist with retirement. Audit them before committing.
+  for (const p of html)
+    assert(
+      p.startsWith(task.output + '/delivery/') ||
+        entries.some(
+          (e) =>
+            e.kind === 'internal-preview' &&
+            e.files.some((f) => f.path === p) &&
+            entries.some(
+              (s) =>
+                s.kind === 'scene' &&
+                s.details.run === e.details.run &&
+                s.details.status === 'passed',
+            ),
+        ),
+      'Move review and resources to delivery/ before close: ' + p,
+    );
+  for (const e of entries) {
+    if (e.kind === 'scene') e.files.push(...playback(root, task, e));
+    if (e.kind === 'plan') {
+      for (const f of e.files) {
+        assert.deepEqual(snapshot(root, f.path), f, 'Changed scene plan');
+        const { selection, tests } = read(root, f.path);
+        assert(
+          Array.isArray(tests) &&
+            tests.every(
+              (t) =>
+                t.args?.[0] === task.id &&
+                /^tools\/test\/[\w/-]+\.mjs$/.test(t.script),
+            ),
+          'Unexpected scene plan',
+        );
+        runs.push({
+          plan: f.path,
+          scope: selection.scope,
+          tests: tests.map(({ id, script, args }) => ({ id, script, args })),
+        });
+      }
+    }
+    if (e.kind === 'verification') {
+      const run = e.details.run;
+      assert(
+        e.files.every((f) =>
+          f.path.startsWith(
+            'artifacts/maintenance/test-history/runs/' + run + '/',
+          ),
+        ),
+        'Foreign verification receipt',
+      );
+      if (e.files.length) {
+        const result = read(
+          root,
+          'artifacts/maintenance/test-history/runs/' + run + '/results.json',
+        );
+        assert(
+          result.run.id === run && result.run.state === 'passed',
+          'Not a passing run',
+        );
+      }
+    }
+    if (e.kind === 'verification' && e.files.length) {
+      const run =
+        'artifacts/maintenance/test-history/runs/' + e.details.run + '/';
+      const data = read(root, run + 'results.json');
+      e.details.checks = data.selections?.map((x) => ({
+        id: x.id,
+        status: x.status,
+        decision: x.decision,
+      }));
+      e.details.scope = data.scope;
+    }
+    if (e.kind === 'scene' || e.kind === 'verification') runs.push(e.details);
+    for (const file of e.files) {
+      const key = file.path.toLowerCase();
+      if (files.has(key))
+        assert.deepEqual(files.get(key), file, 'Conflicting output identities');
+      files.set(key, file);
+    }
+  }
+  // A retained baseline is named by one of its exact files.
+  // Its recorded report, film, execution receipts and matching build stay together.
+  const pinnedRuns = entries.filter(
+    (e) =>
+      ['scene', 'verification', 'bundle'].includes(e.kind) &&
+      e.files.some((f) => pins.has(f.path)),
+  );
+  if (pinnedRuns.length) {
+    for (const e of entries)
+      if (
+        e.kind === 'verification' ||
+        e.kind === 'bundle' ||
+        (e.kind === 'scene' &&
+          pinnedRuns.some(
+            (x) => x.kind === 'verification' || x.kind === 'bundle',
+          ))
+      )
+        for (const f of e.files) pins.add(f.path);
+  }
+  const retained = [],
+    unknown = [],
+    selected = [];
+  const protectedNames = new Set([...pins].map((p) => p.toLowerCase()));
+  for (const file of files.values()) {
+    const p = file.path;
+    assert.deepEqual(snapshot(root, p), file, 'Task output changed: ' + p);
+    if (protectedNames.has(p.toLowerCase())) {
+      retained.push(p);
+      continue;
+    }
+    selected.push(file);
+  }
+  for (const path of inventories) {
+    if (files.has(path.toLowerCase())) continue;
+    if (path.startsWith(task.output + '/delivery/') || pins.has(path))
+      retained.push(path);
+    else unknown.push(path);
+  }
+  // Pin an entire baseline if any of its declared files is still referenced.
+  for (const e of entries)
+    if (e.kind === 'scene' && e.files.some((f) => retained.includes(f.path))) {
+      for (const f of e.files) {
+        const i = selected.findIndex((s) => s.path === f.path);
+        if (i >= 0) {
+          selected.splice(i, 1);
+          retained.push(f.path);
+        }
+      }
+    }
+  const protectedFiles = retained.map((p) => snapshot(root, p));
+  return { entries, selected, protectedFiles, runs, unknown };
+}
+function prune(root, task, paths) {
+  const dirs = new Set([task.work, task.output]);
+  for (const p of paths)
+    if (p.startsWith('artifacts/maintenance/test-history/runs/')) {
+      const run = p.split('/').slice(0, 5).join('/');
+      dirs.add(run);
+      dirs.add(dirname(p));
+    }
+  for (const p of paths) {
+    for (
+      let d = dirname(p);
+      d === task.work ||
+      d === task.output ||
+      d.startsWith(task.work + '/') ||
+      d.startsWith(task.output + '/');
+      d = dirname(d)
+    )
+      dirs.add(d);
+  }
+  for (const d of [...dirs].sort((a, b) => b.length - a.length)) {
+    const path = safe(root, d);
+    if (existsSync(path) && !readdirSync(path).length) rmdirSync(path);
+  }
+}
+function remove(root, file) {
+  assert.deepEqual(
+    snapshot(root, file.path),
+    file,
+    'Changed after preview: ' + file.path,
+  );
+  unlinkSync(safe(root, file.path));
+}
+export function closeTask(
+  root,
+  id,
+  { apply = false, keep = [], beforeApply = () => {}, emit = () => {} } = {},
+) {
+  const task = activeTask(root, id);
+  assert(task, 'No open task');
+  assert(
+    !readdirSync(safe(root, task.control)).some((n) => n.endsWith('.pending')),
+    'Recovery interrupted; review required',
+  );
+  const plan = collect(root, task, keep);
+  const { entries, selected, protectedFiles, runs, unknown } = plan;
+  const summary = {
+    version: 1,
+    taskId: id,
+    started: task.owner.started,
+    runs,
+    status: 'preview',
+    capability: 'history-only',
+    count: selected.length,
+    bytes: selected.reduce((n, f) => n + f.bytes, 0),
+    retainedBytes: protectedFiles.reduce((n, f) => n + f.bytes, 0),
+    unknownBytes: unknown.reduce(
+      (n, p) => n + lstatSync(safe(root, p)).size,
+      0,
+    ),
+    retained: protectedFiles,
+    unknown,
+    digest: hash(JSON.stringify(plan)),
+  };
+  emit({
+    status: 'preview',
+    count: summary.count,
+    bytes: summary.bytes,
+    unknown,
+    kept: protectedFiles.length,
+    digest: summary.digest,
+  });
+  if (!apply) return summary;
+  beforeApply();
+  assert.deepEqual(
+    collect(root, task, keep),
+    plan,
+    'Inventory changed after preview',
+  );
+  // Creating this marker makes every subsequent close/recovery refuse this ID,
+  // even if a crash occurs between the first unlink and the compact receipt.
+  put(root, task.control + '/consumed.json', {
+    digest: summary.digest,
+    at: new Date().toISOString(),
+  });
+  for (const file of selected) remove(root, file);
+  for (const file of protectedFiles)
+    assert.deepEqual(snapshot(root, file.path), file);
+  for (const f of selected) assert(!existsSync(safe(root, f.path)));
+  prune(
+    root,
+    task,
+    selected.map((x) => x.path),
+  );
+  for (const entry of entries) remove(root, entry.receipt);
+  summary.status = unknown.length ? 'remaining' : 'closed';
+  summary.finished = new Date().toISOString();
+  put(root, task.control + '/summary.json', summary);
+  return summary;
+}
+
+// Recover only completed registrations marked disposable even if their parent
+// crashes. Never infer abandonment from a quiet period between two commands.
+export function recoverTasks(root, live) {
+  const base = 'artifacts/maintenance/task-records';
+  if (!existsSync(safe(root, base))) return [];
+  const results = [];
+  for (const id of readdirSync(safe(root, base))) {
+    try {
+      const { control } = taskPaths(id);
+      if (existsSync(safe(root, control + '/summary.json'))) continue;
+      const task = activeTask(root, id);
+      if (!task) continue;
+      const entries = journals(root, task);
+      const ended = new Set(
+        entries.filter((e) => e.kind === 'scene').map((e) => e.details.run),
+      );
+      if (readdirSync(safe(root, control)).some((n) => n.endsWith('.pending')))
+        throw new Error('Interrupted retirement requires review');
+      const pins = callers(root, task, entries);
+      for (const entry of entries) {
+        if (
+          !entry.details.disposable ||
+          !['compiler', 'bundle', 'scratch'].includes(entry.kind) ||
+          ended.has(entry.details.run)
+        )
+          continue;
+        if (
+          !Number.isSafeInteger(entry.pid) ||
+          entry.pid <= 0 ||
+          !Number.isFinite(entry.startedMs) ||
+          entry.startedMs <= 0
+        )
+          throw new Error('Missing producer identity');
+        if (live(entry.pid, entry.startedMs) || !entry.files.length) continue;
+        const paths = new Set(entry.files.map((f) => f.path));
+        if (
+          entry.files.some((f) =>
+            [...pins].some((p) => p.toLowerCase() === f.path.toLowerCase()),
+          ) ||
+          entries.some(
+            (e) => e !== entry && e.files.some((f) => paths.has(f.path)),
+          )
+        )
+          continue;
+        const once = entry.receipt.path + '.pending';
+        if (existsSync(safe(root, once)))
+          throw new Error('Interrupted retirement requires review');
+        for (const f of entry.files)
+          assert.deepEqual(snapshot(root, f.path), f);
+        assert.deepEqual(snapshot(root, entry.receipt.path), entry.receipt);
+        const receipt = {
+          id,
+          count: paths.size,
+          bytes: entry.files.reduce((a, x) => a + x.bytes, 0),
+          digest: entry.receipt.sha256,
+        };
+        put(root, once, receipt);
+        for (const f of entry.files) remove(root, f);
+        remove(root, entry.receipt);
+        put(root, entry.receipt.path + '.recovered', receipt);
+        remove(root, snapshot(root, once));
+        prune(root, task, paths);
+        results.push(receipt);
+      }
+    } catch (e) {
+      results.push({ id, blocked: e.message });
+    }
+  }
+  return results;
+}
+
+if (isDirectExecution(import.meta.url)) {
+  assertWorkspaceRoot();
+  const root = process.cwd();
+  const [mode, id, ...keep] = process.argv.slice(2);
+  assert(['begin', 'preview', 'close', 'recover'].includes(mode));
+  assert(process.env.TABLEMAX_TASK_GUARD === 'idle', 'Use task-close.ps1');
+  const print = (v) => console.log(JSON.stringify(v));
+  if (['begin', 'recover'].includes(mode)) {
+    const live = JSON.parse(readFileSync(0, 'utf8').replace(/^\uFEFF/, ''));
+    print({
+      recovery: recoverTasks(root, (pid, started) =>
+        live.some(
+          (p) =>
+            p.pid === pid && (!p.start || Math.abs(p.start - started) < 10000),
+        ),
+      ),
+    });
+    if (mode === 'begin') print(beginTask(root, id));
+  } else {
+    const summary = closeTask(root, id, {
+      keep,
+      apply: mode === 'close',
+      emit: print,
+    });
+    print({
+      id,
+      status: summary.status,
+      summary: taskPaths(id).control + '/summary.json',
+    });
+  }
+}

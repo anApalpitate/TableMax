@@ -6,6 +6,10 @@ if (isDirectExecution(import.meta.url)) assertWorkspaceRoot();
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import {
+  activeTask,
+  recordVerification,
+} from '../../maintenance/task-outputs.mjs';
 import { selectUnitTests, validateBatchScope } from './scopes.mjs';
 
 const args = process.argv.slice(2).filter((arg) => arg !== '--');
@@ -36,6 +40,12 @@ if (
     'Usage: node tools/test/runner/test-scoped.mjs --scope=<scope> [exact.test.ts ... | --plan=<plan.json> | --preset=<rules,ui,resources,tooling> --changes=<owned.json>] [--list] [--force (version 2 only)]',
   );
 
+const managed = (id) => {
+  if (!id || listOnly || !activeTask(process.cwd(), id)) return;
+  process.env.TABLEMAX_TASK_ID = id;
+  process.env.TABLEMAX_AUTO_MAINTENANCE = '0';
+};
+managed(process.env.TABLEMAX_TASK_ID);
 if (planPath || preset) {
   if (preset && (planPath || !changesPath))
     throw new Error('Presets require --changes and cannot include --plan');
@@ -44,6 +54,12 @@ if (planPath || preset) {
   const raw = preset
     ? { version: 2 }
     : JSON.parse(readFileSync(planPath, 'utf8'));
+  if (
+    raw.sceneInputs &&
+    raw.tests?.length &&
+    raw.tests.every((t) => t.args?.[0] === raw.tests[0].args?.[0])
+  )
+    managed(raw.tests[0].args[0]);
   if (raw.version === 2) {
     const { preparePlan } = await import('./plan.mjs');
     const { runPlan } = await import('./run-plan.mjs');
@@ -89,6 +105,7 @@ if (planPath || preset) {
         const report = await runPlan(plan, history, {
           finish: (context) => finishVerificationRound(history.root, context),
         });
+        recordVerification(history.root, report);
         console.log(report.output + '/results.json');
         if (report.run.state !== 'passed') process.exitCode = 1;
       } finally {
@@ -115,6 +132,7 @@ if (planPath || preset) {
             2,
           ) + '\n',
         );
+        recordVerification(history.root, report);
         if (report.run.state !== 'passed') process.exitCode = 1;
       } finally {
         history.close();
@@ -136,6 +154,7 @@ if (planPath || preset) {
     const history = new TestHistory(process.cwd());
     try {
       const report = await runUnitTests(selection.selected, scope, history);
+      recordVerification(history.root, report);
       if (report.run.state !== 'passed') process.exitCode = 1;
     } finally {
       history.close();

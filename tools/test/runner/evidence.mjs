@@ -353,6 +353,30 @@ export function fingerprint(root, item, options = {}) {
   };
 }
 
+// The index describes images, but its own hash does not cover their availability.
+function evidenceRecord(root, path) {
+  const record = fileRecord(root, path);
+  if (/(?:^|\/)screenshot-index\.json$/.test(record.path)) {
+    const index = JSON.parse(readFileSync(localFile(root, record.path)));
+    if (
+      index.schemaVersion !== 1 ||
+      !Array.isArray(index.records) ||
+      !index.records.length
+    )
+      throw new Error('Incomplete screenshot index');
+    for (const member of index.records) {
+      if (!/^(?:process\/)?[\w.-]+\.(?:png|webp)$/.test(member.path))
+        throw new Error('Invalid screenshot member');
+      const image = fileRecord(
+        root,
+        resolve(root, dirname(record.path), member.path),
+      );
+      if (image.bytes !== member.bytes || image.sha256 !== member.sha256)
+        throw new Error('Screenshot changed');
+    }
+  }
+  return record;
+}
 export class EvidenceIndex {
   constructor(root, directory = 'artifacts/maintenance/test-history/evidence') {
     this.root = root;
@@ -377,7 +401,7 @@ export class EvidenceIndex {
         throw new Error('Missing evidence artifacts');
       for (const artifact of proof.artifacts)
         if (
-          JSON.stringify(fileRecord(this.root, artifact.path)) !==
+          JSON.stringify(evidenceRecord(this.root, artifact.path)) !==
           JSON.stringify(artifact)
         )
           throw new Error('Evidence content changed');
@@ -405,7 +429,7 @@ export class EvidenceIndex {
       status: 'passed',
       complete: true,
       finishedAt: new Date().toISOString(),
-      artifacts: artifacts.map((path) => fileRecord(this.root, path)),
+      artifacts: artifacts.map((path) => evidenceRecord(this.root, path)),
       details,
     };
     atomicJson(this.root, `${this.directory}/${binding.key}.json`, proof);
@@ -441,7 +465,7 @@ export class EvidenceIndex {
       );
     for (const artifact of audit.artifacts)
       if (
-        JSON.stringify(fileRecord(this.root, artifact.path)) !==
+        JSON.stringify(evidenceRecord(this.root, artifact.path)) !==
         JSON.stringify(artifact)
       )
         throw new Error('Audited evidence hash mismatch');

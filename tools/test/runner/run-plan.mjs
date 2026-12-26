@@ -294,6 +294,10 @@ export async function runPlan(
     result.failures = history.failures(runId);
     history.finish(runId, state, result.failures);
     if (finish) {
+      atomicJson(history.root, resolve(output, 'results.json'), {
+        ...result,
+        ...history.report(runId),
+      });
       const started = performance.now();
       try {
         result.maintenance = await finish({ runId, output });

@@ -379,6 +379,8 @@ async function inject(client, output) {
 }
 
 await verifyTable('manila', async (env) => {
+  // The offline projection check reopens each exact captured frame.
+  env.memoryOnly = false;
   const out = env.report;
   out.recipe = { scene, seed, diceSeed, sequence, seat: 5, target };
   out.samples = [];

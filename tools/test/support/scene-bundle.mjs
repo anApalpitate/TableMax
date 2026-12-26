@@ -108,6 +108,7 @@ export async function materializeScene(taskRoot, build) {
   });
   return {
     webDir: base,
+    entries,
     verify,
     binding: {
       signature,

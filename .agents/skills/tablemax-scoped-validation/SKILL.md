@@ -5,6 +5,8 @@ description: 按 TableMax 改动定位使用方、选择或执行验证、复核
 
 # TableMax 范围验证
 
+在会写临时文件的任务开始前用[任务入口](../../../tools/maintenance/README.md#开发任务的开始与收尾)取得唯一 ID，所有轮次共用。在最终复验、交付及原件对账后统一收尾，日常通过项只留摘要。需要重放、对照或复用的原件提前列为保留件。索引在而实际图像缺失时不得复用。
+
 按[改动范围](../../../docs/reference/validation.md#按变更范围选择检查)只处理本任务文件。先区分只读选测和实际执行。
 
 - 只读查影响用 `node tools/test/runner/inspect-impact.mjs --scope=<范围> <文件...>`。先看 UNKNOWN、REVIEW 和 OUTSIDE。MANUAL 需核对专项参数，不能直接执行。查完整依赖链加 `--json`。核对动态读者与权限。已知单测可直接用 [selectUnitTests](../../../tools/test/runner/scopes.mjs)。预设的 `--list` 写报告，只读时避开。[用法](../../../tools/test/README.md#只读影响分析)

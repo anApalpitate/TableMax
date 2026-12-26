@@ -16,8 +16,8 @@ const roles = { host: '管理展示', desktop: '电脑玩家', phone: '手机玩
 
 // An immutable replay of measured frames. Only the allowlisted public IDs and
 // rects below cross from a per-seat diagnostic into the contact sheet.
-export async function renderPreview(
-  { browser, work, output, report },
+export async function previewDocument(
+  { work, output, report },
   title,
   anchorNames,
 ) {
@@ -109,14 +109,19 @@ export async function renderPreview(
     new URL('./scene-preview.html', import.meta.url),
     'utf8',
   );
+  return html
+    .replace('<!--title-->', escape(title.name))
+    .replace('<!--views-->', () => content);
+}
+export async function renderPreview(env, title, anchorNames) {
+  const {
+    browser,
+    work,
+    report: { samples },
+  } = env;
   const index = join(work, 'preview.html');
-  await writeFile(
-    index,
-    html
-      .replace('<!--title-->', escape(title.name))
-      .replace('<!--views-->', () => content),
-    { flag: 'wx' },
-  );
+  const document = await previewDocument(env, title, anchorNames);
+  await writeFile(index, document, { flag: 'wx' });
   const page = await browser.newPage({
     viewport: { width: 1540, height: 950 },
   });
@@ -152,7 +157,12 @@ export async function renderPreview(
       true,
     );
     assert.deepEqual(errors, []);
-    return { frames: samples.length, linked: id, offline: true };
+    return {
+      frames: samples.length,
+      linked: id,
+      offline: true,
+      sha256: createHash('sha256').update(document).digest('hex'),
+    };
   } finally {
     await page.close();
   }
