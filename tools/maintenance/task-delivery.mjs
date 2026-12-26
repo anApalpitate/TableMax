@@ -106,6 +106,11 @@ export function auditTaskDelivery(root, delivery) {
       const receipt = JSON.parse(file(temporary.summary));
       const consumed = JSON.parse(file(task.control + '/consumed.json'));
       if (
+        consumed.summaryHash &&
+        sha256(JSON.stringify(receipt)) !== consumed.summaryHash
+      )
+        throw new Error('Task receipt changed');
+      if (
         receipt.version !== 1 ||
         receipt.taskId !== id ||
         !['remaining', 'closed'].includes(receipt.status) ||
@@ -120,7 +125,10 @@ export function auditTaskDelivery(root, delivery) {
         throw new Error('Unfinished or invalid task receipt');
       const expected = new Set(receipt.unknown);
       for (const f of receipt.retained) {
-        const historical = receipt.runs?.some(
+        const historical = [
+          ...(receipt.runs ?? []),
+          ...(receipt.pinnedRuns ?? []).map((run) => ({ run })),
+        ].some(
           (r) =>
             /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(r.run) &&
             f.path.startsWith(

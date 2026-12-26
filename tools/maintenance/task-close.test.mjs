@@ -6,7 +6,6 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
-  readFileSync,
   rmSync,
   writeFileSync,
   symlinkSync,
@@ -14,6 +13,9 @@ import {
 } from 'node:fs';
 import {
   beginTask,
+  checkRoundBudget,
+  retention,
+  activeTask,
   recordOutputs,
   recordRuntime,
   recordScene,
@@ -21,12 +23,15 @@ import {
   snapshot,
 } from './task-outputs.mjs';
 import { closeTask, recoverTasks } from './task-close.mjs';
+import { reviewRetention, compactRuns } from './retention.mjs';
+import { finishCoordinator } from './lifecycle.mjs';
 import { auditTaskDelivery } from './task-delivery.mjs';
 import { EvidenceIndex, keyOf } from '../test/runner/evidence.mjs';
 import { captureReportScreenshot } from '../test/support/report-screenshots.mjs';
 
 function fixture(t) {
   const base = resolve('tmp');
+  mkdirSync(base, { recursive: true });
   const root = mkdtempSync(base + '/task-close-test-');
   t.after(() => {
     assert.equal(dirname(root), base);
@@ -66,6 +71,175 @@ function fixture(t) {
     register,
   };
 }
+
+test('successful receipts expire only after review and leave a non-reusable ID', (t) => {
+  const { root, id, control, register, close, has } = fixture(t);
+  register();
+  const result = close();
+  assert.equal(result.retention.kind, 'success');
+  const file = control + '/summary.json';
+  const now = Date.parse(result.retention.reviewAt) + 1;
+  assert.deepEqual(reviewRetention(root, { now }).expired, [id]);
+  assert(has(file));
+  assert.equal(reviewRetention(root, { apply: true }).applied, false);
+  assert.equal(reviewRetention(root, { now, apply: true }).applied, true);
+  assert(!has(control));
+  assert.throws(() => beginTask(root, id), /fresh/);
+  assert.throws(() => activeTask(root, id), /retired/);
+  assert.deepEqual(
+    recoverTasks(root, () => false),
+    [],
+  );
+});
+
+test('expired residue, declared keeps, failure and open tasks require review', (t) => {
+  const { root, id, path, register, close, has } = fixture(t);
+  register();
+  close({ keep: [path], reason: 'Reader until next check' });
+  beginTask(root, 'failed');
+  recordOutputs(root, 'failed', 'scene', [], { status: 'failed', run: 'a' });
+  closeTask(root, 'failed', { apply: true });
+  beginTask(root, 'waiting');
+  const later = reviewRetention(root, {
+    now: Date.now() + 8 * 86400000,
+    apply: true,
+  });
+  assert.deepEqual(later.expired, []);
+  assert.deepEqual(later.review.map((r) => r.reason).sort(), [
+    'open',
+    'retained',
+    'review',
+  ]);
+  assert(has(path) && has(taskPaths(id).control));
+});
+
+test('stale receipts are not deleted after modification or a new reader', (t) => {
+  const { root, id, control, register, put, close, has } = fixture(t);
+  register();
+  close();
+  const now = Date.now() + 8 * 86400000;
+  assert.throws(
+    () =>
+      reviewRetention(root, {
+        now,
+        apply: true,
+        beforeApply: () => put('tmp/' + id + '/new.txt'),
+      }),
+    /changed/,
+  );
+  assert(has(control + '/consumed.json'));
+  put(control + '/summary.json', '{}');
+  const receipt = reviewRetention(root, { now, apply: true });
+  assert.equal(receipt.expired.length, 0);
+  assert.equal(receipt.review.length, 1);
+});
+
+test('the recent count limit, round budget and summary cap bound repeated passes', (t) => {
+  const { root, register, id, close } = fixture(t);
+  register();
+  assert.throws(() => checkRoundBudget(root, id, 1), /budget/);
+  close();
+  for (let n = 0; n < retention.recent + 1; n++) {
+    const key = 'repeat-' + n;
+    beginTask(root, key);
+    closeTask(root, key, { apply: true });
+  }
+  const now = Date.now() + 3600000;
+  assert.equal(reviewRetention(root, { now, apply: true }).expired.length, 2);
+  assert.equal(reviewRetention(root, { now }).expired.length, 0);
+  const big = compactRuns(
+    Array.from({ length: 2000 }, (_, i) => ({
+      state: 'passed',
+      run: String(i),
+      passed: 2,
+    })),
+  );
+  assert.equal(big.totals.passed, 4000);
+  assert.equal(big.omittedRuns, 2000);
+  assert(Buffer.byteLength(JSON.stringify(big)) < 1024);
+});
+
+test('a completed automatic no-op leaves no log directory, blocked work stays', (t) => {
+  const { root, put, has } = fixture(t);
+  const folder =
+    'artifacts/maintenance/v1.0.9/automatic-maintenance/1000-12345678-1234-1234-1234-123456789012';
+  const marker = folder + '/coordinator.json';
+  put(marker, JSON.stringify({ pid: process.pid }));
+  const owner = snapshot(root, marker);
+  put(folder + '/task.log');
+  const finish = () => finishCoordinator(root, resolve(root, folder), owner);
+  put(folder + '/result.json', JSON.stringify({ result: 'blocked' }));
+  assert.equal(finish(), false);
+  assert(has(folder));
+  put(
+    folder + '/result.json',
+    JSON.stringify({ result: 'completed', errors: [] }),
+  );
+  assert.equal(finish(), true);
+  assert(!has(folder));
+});
+
+test('a tracked reader protects the original receipt and an unlisted run file cannot disappear', (t) => {
+  const { root, id, put, control, register, close, has } = fixture(t);
+  register();
+  close();
+  execFileSync('git', ['init', '--quiet'], { cwd: root, windowsHide: true });
+  put('README.md', '[audit](' + control + '/summary.json)');
+  execFileSync('git', ['add', 'README.md'], { cwd: root, windowsHide: true });
+  const audit = reviewRetention(root, {
+    now: Date.now() + 8 * 86400000,
+    apply: true,
+  });
+  assert.deepEqual(audit.expired, []);
+  assert.equal(audit.review[0].id, id);
+  assert(has(control + '/summary.json'));
+  beginTask(root, 'other');
+  const run = '33333333-3333-3333-3333-333333333333';
+  const base = 'artifacts/maintenance/test-history/runs/' + run + '/';
+  put(
+    base + 'results.json',
+    JSON.stringify({ run: { id: run, state: 'passed' } }),
+  );
+  put(base + 'extra.bin', '1234');
+  recordOutputs(root, 'other', 'verification', [base + 'results.json'], {
+    run,
+    state: 'passed',
+  });
+  const result = closeTask(root, 'other', { apply: true });
+  assert.equal(result.retention.kind, 'review');
+  assert.deepEqual(result.outside, [{ run, count: 1, bytes: 4 }]);
+  assert(has(base + 'extra.bin'));
+});
+
+test('reusable proof belongs only to its active task and disappears on close', (t) => {
+  const { root, id, work, register, close, has, path } = fixture(t);
+  const env = { ...process.env, TABLEMAX_TASK_ID: id };
+  delete env.TABLEMAX_TEST_HISTORY_DIR;
+  const evidence = new URL('../test/runner/evidence.mjs', import.meta.url).href;
+  register();
+  const binding = { test: 'reuse' };
+  execFileSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      `
+    import assert from 'node:assert/strict';
+    import {EvidenceIndex,keyOf} from ${JSON.stringify(evidence)};
+    const value=${JSON.stringify(binding)};
+    const index=new EvidenceIndex(process.cwd());
+    const item={value,key:keyOf(value),reusable:true};
+    index.save(item,[${JSON.stringify(path)}]);
+    assert(index.find(item).proof);
+  `,
+    ],
+    { env, cwd: root, windowsHide: true },
+  );
+  const index = work + '/reuse/' + keyOf(binding) + '.json';
+  assert(has(index));
+  close();
+  assert(!has(index) && !has('artifacts/maintenance/test-history/evidence'));
+});
 test('preview, immediate close, compact audit, single use and no claim on existing tasks', (t) => {
   const { root, id, control, path, register, close, delivery, has } =
     fixture(t);

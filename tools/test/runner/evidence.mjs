@@ -14,6 +14,7 @@ import { release } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import ts from 'typescript';
+import { activeTask, recordOutputs } from '../../maintenance/task-outputs.mjs';
 
 export const digest = (bytes) =>
   createHash('sha256').update(bytes).digest('hex');
@@ -378,13 +379,22 @@ function evidenceRecord(root, path) {
   return record;
 }
 export class EvidenceIndex {
-  constructor(root, directory = 'artifacts/maintenance/test-history/evidence') {
+  constructor(root, directory) {
     this.root = root;
-    this.directory = directory;
+    this.task =
+      !directory &&
+      !process.env.TABLEMAX_TEST_HISTORY_DIR &&
+      activeTask(root, process.env.TABLEMAX_TASK_ID);
+    this.directory = directory ?? 'artifacts/maintenance/test-history/evidence';
   }
   find(binding) {
     if (!binding.reusable) return { reason: binding.value.gaps.join('; ') };
-    const path = `${this.directory}/${binding.key}.json`;
+    const local =
+      this.task && this.task.work + '/reuse/' + binding.key + '.json';
+    const path =
+      local && existsSync(localFile(this.root, local))
+        ? local
+        : `${this.directory}/${binding.key}.json`;
     try {
       const proof = JSON.parse(
         readFileSync(localFile(this.root, path), 'utf8'),
@@ -432,7 +442,18 @@ export class EvidenceIndex {
       artifacts: artifacts.map((path) => evidenceRecord(this.root, path)),
       details,
     };
-    atomicJson(this.root, `${this.directory}/${binding.key}.json`, proof);
+    if (this.task && !details.importedAudit) {
+      // Never overwrite someone else's proof, nor silently rebind an earlier
+      // execution. A stale index is a cache miss until task close.
+      const file = this.task.work + '/reuse/' + binding.key + '.json';
+      const target = localFile(this.root, file);
+      if (!existsSync(target)) {
+        mkdirSync(dirname(target), { recursive: true });
+        writeFileSync(target, JSON.stringify(proof), { flag: 'wx' });
+        recordOutputs(this.root, this.task.id, 'reuse', [file]);
+      }
+    } else
+      atomicJson(this.root, `${this.directory}/${binding.key}.json`, proof);
     return proof;
   }
   importAudited(binding, path) {

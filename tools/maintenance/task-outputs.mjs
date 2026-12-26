@@ -14,6 +14,24 @@ import { dirname, relative, resolve } from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
 
 export const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
+export const retiredIds = 'artifacts/maintenance/task-records/retired-ids.txt';
+export const retention = Object.freeze({
+  days: 7,
+  recent: 32,
+  reviewDays: 2,
+  detailBytes: 16 * 1024,
+  roundBytes: 1_000_000_000,
+});
+export function retiredTask(root, id) {
+  const file = safe(root, retiredIds);
+  if (!existsSync(file)) return false;
+  const data = readFileSync(file, 'utf8');
+  assert(
+    data.split('\n').every((v) => !v || /^[a-f0-9]{64}$/.test(v)),
+    'Invalid task id ledger',
+  );
+  return data.split('\n').includes(hash(id));
+}
 export function taskPaths(id) {
   assert(
     typeof id === 'string' &&
@@ -31,7 +49,7 @@ export function taskPaths(id) {
 export function safe(root, path) {
   assert(
     typeof path === 'string' &&
-      !/[\\:*?"<>|\x00-\x1f]/.test(path) &&
+      !/[\\:*?"<>|]|[^\x20-\uFFFF]/.test(path) &&
       !path
         .split('/')
         .some(
@@ -73,6 +91,7 @@ export function snapshot(root, path) {
 }
 export function beginTask(root, id) {
   const paths = taskPaths(id);
+  assert(!retiredTask(root, id), 'Use a fresh task ID');
   for (const p of [paths.control, paths.work, paths.output])
     assert(!existsSync(safe(root, p)), 'Use a fresh task ID');
   for (const p of [paths.control, paths.work, paths.output]) {
@@ -86,6 +105,9 @@ export function beginTask(root, id) {
     nonce: randomUUID(),
     root: realpathSync(root),
     started: new Date().toISOString(),
+    reviewAt: new Date(
+      Date.now() + retention.reviewDays * 86400000,
+    ).toISOString(),
   };
   writeFileSync(
     safe(root, paths.control + '/owner.json'),
@@ -100,7 +122,10 @@ export function activeTask(root, id) {
   const paths = taskPaths(id);
   const base = paths.control;
   const marker = safe(root, base + '/owner.json');
-  if (!existsSync(marker)) return;
+  if (!existsSync(marker)) {
+    assert(!retiredTask(root, id), 'Task already retired');
+    return;
+  }
   const owner = JSON.parse(readFileSync(marker));
   assert(
     owner.version === 1 &&
@@ -128,6 +153,40 @@ export function members(root, base) {
     return e.isDirectory() ? members(root, path) : [path];
   });
 }
+
+// Do not launch another expensive round while the preceding outputs already
+// exceed the working budget. Always allow close, review and failure diagnosis.
+export function checkRoundBudget(root, id, limit = retention.roundBytes) {
+  const task = activeTask(root, id);
+  assert(task, 'Missing active task');
+  let total = 0;
+  const roots = new Set([task.work, task.output, task.control]);
+  for (const name of readdirSync(safe(root, task.control))) {
+    if (!/^[a-f0-9-]{36}\.json$/.test(name)) continue;
+    const entry = JSON.parse(
+      readFileSync(safe(root, task.control + '/' + name)),
+    );
+    if (entry.kind === 'verification' && entry.nonce === task.owner.nonce)
+      roots.add(historyRun(entry.details.run));
+  }
+  for (const base of roots) {
+    for (const file of members(root, base)) {
+      total += lstatSync(safe(root, file)).size;
+      assert(
+        total <= limit,
+        'Task byte budget exhausted; finish or split the task before another round',
+      );
+    }
+  }
+  return total;
+}
+export function historyRun(run) {
+  assert(
+    /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(run),
+    'Invalid verification run',
+  );
+  return 'artifacts/maintenance/test-history/runs/' + run;
+}
 const area = '(?:ui|matrix)/[a-z0-9][a-z0-9-]{0,69}/';
 const result = new RegExp(
   '^' +
@@ -140,6 +199,7 @@ const service = new RegExp(
     '(?:[a-z-]+/)?(?:cv_debug\\.log|[a-zA-Z0-9_-]+/(?:\\.tablemax-data\\.json|(?:room|foundation)\\.sqlite(?:-wal|-shm)?|logs/service\\.log))$',
 );
 export function allowed(task, kind, path) {
+  if (kind === 'coordinator') return path === task.output + '/coordinator.json';
   if (kind === 'verification')
     return /^artifacts\/maintenance\/test-history\/runs\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\/(?:(?:prepared|selection|scope|results)\.json|(?:\d+\/|\d+-)?(?:stdout|stderr)\.log|\d+\/execution\.json)$/.test(
       path,
@@ -181,6 +241,8 @@ export function allowed(task, kind, path) {
   if (!path.startsWith(task.work + '/')) return false;
   const name = path.slice(task.work.length + 1);
   switch (kind) {
+    case 'reuse':
+      return /^reuse\/[a-f0-9]{64}\.json$/.test(name);
     case 'internal-preview':
       return /^(?:ui|matrix)\/[a-z0-9-]+\/preview\.html$/.test(name);
     case 'service':
@@ -280,6 +342,7 @@ function register(root, id, kind, paths, details, verify) {
     kind,
     pid: process.pid,
     startedMs: Date.now() - process.uptime() * 1000,
+    lifecycle: 'task-close',
     details,
     files,
   };
@@ -372,7 +435,7 @@ export function recordVerification(root, report) {
   const task = activeTask(root, id);
   if (!task || process.env.TABLEMAX_TEST_HISTORY_DIR) return;
   const { id: run, state, failures } = report.run;
-  const base = 'artifacts/maintenance/test-history/runs/' + run;
+  const base = historyRun(run);
   const files =
     state === 'passed'
       ? members(root, base).filter((p) => allowed(task, 'verification', p))
@@ -383,6 +446,8 @@ export function recordVerification(root, report) {
     failures,
     passed: report.cases.filter((x) => x.status === 'passed').length,
     unexecuted: report.unexecuted ?? [],
-    command: process.argv.slice(2),
+    command: process.argv
+      .slice(2)
+      .filter((x) => /^(?:--scope=|--preset=|--force$)/.test(x)),
   });
 }

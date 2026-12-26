@@ -276,7 +276,8 @@ export async function runPlan(
         durationMs,
         evidencePath: recordPath,
       });
-      atomicJson(history.root, resolve(output, 'selection.json'), result);
+      if (status === 'failed')
+        atomicJson(history.root, resolve(output, 'selection.json'), result);
       terminal.line(`${item.id}: ${status} (${Math.round(durationMs)}ms)`);
       if (status === 'failed') terminal.failure(logs);
     }

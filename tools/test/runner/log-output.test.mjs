@@ -6,6 +6,7 @@ import {
   writeFileSync,
   readFileSync,
   rmSync,
+  existsSync,
 } from 'node:fs';
 import { resolve, join, dirname } from 'node:path';
 import { createHash } from 'node:crypto';
@@ -31,6 +32,21 @@ function fixture(t) {
 }
 const hash = (path) =>
   createHash('sha256').update(readFileSync(path)).digest('hex');
+
+test('the default selection query has no file or directory side effects', async (t) => {
+  const { root } = fixture(t);
+  const original = process.env.TABLEMAX_TEST_HISTORY_DIR;
+  try {
+    delete process.env.TABLEMAX_TEST_HISTORY_DIR;
+    const selection = { tests: [{ id: 'example', reason: 'x'.repeat(3000) }] };
+    const result = await selectionListOutput(root, selection);
+    assert.deepEqual(JSON.parse(result.text), selection);
+    assert(!existsSync(join(root, 'artifacts')));
+  } finally {
+    if (original !== undefined)
+      process.env.TABLEMAX_TEST_HISTORY_DIR = original;
+  }
+});
 
 test('preset list keeps small JSON compatible and saves every large selection and exclusion within console budget', async (t) => {
   const f = fixture(t),

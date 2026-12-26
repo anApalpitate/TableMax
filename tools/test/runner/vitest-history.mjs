@@ -148,6 +148,12 @@ export class HistoryReporter {
             ? 'failed'
             : 'passed';
       if (this.ownsRun) this.history.finish(this.runId, state, this.failures);
+      // The scoped runner publishes the single final report after all children
+      // close. Do not leave a sibling UUID.json for each passing Vitest run.
+      if (state === 'passed') {
+        this.vitest.logger.log('测试统计已写入历史库，全部通过。');
+        return;
+      }
       const report = {
         ...this.history.report(this.runId),
         errors,

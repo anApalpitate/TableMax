@@ -12,6 +12,12 @@ import { execFileSync } from 'node:child_process';
 import { dirname } from 'node:path';
 import { verifyPreview } from './task-delivery.mjs';
 import {
+  compactRuns,
+  retentionClass,
+  reviewRetention,
+  unownedReview,
+} from './retention.mjs';
+import {
   isDirectExecution,
   assertWorkspaceRoot,
 } from '../shared/workspace-root.mjs';
@@ -24,6 +30,8 @@ import {
   safe,
   snapshot,
   taskPaths,
+  retiredIds,
+  historyRun,
 } from './task-outputs.mjs';
 
 function put(root, path, data) {
@@ -344,8 +352,22 @@ function collect(root, task, kept) {
         }
       }
     }
+  const outside = [];
+  for (const e of entries) {
+    if (e.kind !== 'verification') continue;
+    const base = historyRun(e.details.run);
+    const extras = members(root, base).filter(
+      (p) => !files.has(p.toLowerCase()),
+    );
+    if (extras.length)
+      outside.push({
+        run: e.details.run,
+        count: extras.length,
+        bytes: extras.reduce((n, p) => n + lstatSync(safe(root, p)).size, 0),
+      });
+  }
   const protectedFiles = retained.map((p) => snapshot(root, p));
-  return { entries, selected, protectedFiles, runs, unknown };
+  return { entries, selected, protectedFiles, runs, unknown, outside };
 }
 function prune(root, task, paths) {
   const dirs = new Set([task.work, task.output]);
@@ -382,7 +404,13 @@ function remove(root, file) {
 export function closeTask(
   root,
   id,
-  { apply = false, keep = [], beforeApply = () => {}, emit = () => {} } = {},
+  {
+    apply = false,
+    keep = [],
+    reason,
+    beforeApply = () => {},
+    emit = () => {},
+  } = {},
 ) {
   const task = activeTask(root, id);
   assert(task, 'No open task');
@@ -391,12 +419,32 @@ export function closeTask(
     'Recovery interrupted; review required',
   );
   const plan = collect(root, task, keep);
-  const { entries, selected, protectedFiles, runs, unknown } = plan;
+  const { entries, selected, protectedFiles, runs, unknown, outside } = plan;
   const summary = {
     version: 1,
     taskId: id,
     started: task.owner.started,
-    runs,
+    ...compactRuns(runs),
+    retention: retentionClass({
+      task,
+      runs,
+      unknown,
+      protectedFiles,
+      keep,
+      reason,
+      now: Date.now(),
+      outside,
+    }),
+    outside,
+    pinnedRuns: [
+      ...new Set(
+        protectedFiles
+          .filter((f) =>
+            f.path.startsWith('artifacts/maintenance/test-history/runs/'),
+          )
+          .map((f) => f.path.split('/')[4]),
+      ),
+    ],
     status: 'preview',
     capability: 'history-only',
     count: selected.length,
@@ -416,6 +464,10 @@ export function closeTask(
     bytes: summary.bytes,
     unknown,
     kept: protectedFiles.length,
+    retainedBytes: summary.retainedBytes,
+    unknownBytes: summary.unknownBytes,
+    outside,
+    retention: summary.retention,
     digest: summary.digest,
   });
   if (!apply) return summary;
@@ -427,9 +479,13 @@ export function closeTask(
   );
   // Creating this marker makes every subsequent close/recovery refuse this ID,
   // even if a crash occurs between the first unlink and the compact receipt.
+  summary.status = unknown.length ? 'remaining' : 'closed';
+  summary.finished = new Date().toISOString();
   put(root, task.control + '/consumed.json', {
     digest: summary.digest,
-    at: new Date().toISOString(),
+    at: summary.finished,
+    summaryHash: hash(JSON.stringify(summary)),
+    ownerHash: hash(JSON.stringify(task.owner)),
   });
   for (const file of selected) remove(root, file);
   for (const file of protectedFiles)
@@ -441,8 +497,6 @@ export function closeTask(
     selected.map((x) => x.path),
   );
   for (const entry of entries) remove(root, entry.receipt);
-  summary.status = unknown.length ? 'remaining' : 'closed';
-  summary.finished = new Date().toISOString();
   put(root, task.control + '/summary.json', summary);
   return summary;
 }
@@ -454,6 +508,7 @@ export function recoverTasks(root, live) {
   if (!existsSync(safe(root, base))) return [];
   const results = [];
   for (const id of readdirSync(safe(root, base))) {
+    if (base + '/' + id === retiredIds) continue;
     try {
       const { control } = taskPaths(id);
       if (existsSync(safe(root, control + '/summary.json'))) continue;
@@ -522,12 +577,15 @@ if (isDirectExecution(import.meta.url)) {
   assertWorkspaceRoot();
   const root = process.cwd();
   const [mode, id, ...keep] = process.argv.slice(2);
-  assert(['begin', 'preview', 'close', 'recover'].includes(mode));
+  assert(['begin', 'preview', 'close', 'recover', 'review'].includes(mode));
   assert(process.env.TABLEMAX_TASK_GUARD === 'idle', 'Use task-close.ps1');
   const print = (v) => console.log(JSON.stringify(v));
-  if (['begin', 'recover'].includes(mode)) {
+  if (mode === 'review')
+    print({ ...reviewRetention(root), unowned: unownedReview(root) });
+  else if (['begin', 'recover'].includes(mode)) {
     const live = JSON.parse(readFileSync(0, 'utf8').replace(/^\uFEFF/, ''));
     print({
+      retention: reviewRetention(root, { apply: true }),
       recovery: recoverTasks(root, (pid, started) =>
         live.some(
           (p) =>
@@ -537,14 +595,26 @@ if (isDirectExecution(import.meta.url)) {
     });
     if (mode === 'begin') print(beginTask(root, id));
   } else {
+    if (mode === 'close' && process.env.TABLEMAX_MAINTENANCE_COORDINATOR)
+      print({ retention: reviewRetention(root, { apply: true }) });
+    const reason = process.env.TABLEMAX_KEEP_REASON?.trim();
+    assert(
+      !keep.length || (reason && reason.length <= 240),
+      'Specify the reader and expiry condition with -KeepReason (up to 240 characters)',
+    );
     const summary = closeTask(root, id, {
       keep,
+      reason,
       apply: mode === 'close',
       emit: print,
     });
     print({
       id,
       status: summary.status,
+      retention: summary.retention,
+      residualBytes:
+        summary.unknownBytes +
+        summary.outside.reduce((sum, item) => sum + item.bytes, 0),
       summary: taskPaths(id).control + '/summary.json',
     });
   }

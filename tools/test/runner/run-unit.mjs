@@ -32,6 +32,7 @@ export async function runUnitTests(
   history,
   {
     executeChild = execute,
+    standalone = false,
     finish = (context) => finishVerificationRound(history.root, context),
   } = {},
 ) {
@@ -86,7 +87,11 @@ export async function runUnitTests(
     JSON.stringify(report, null, 2) + '\n',
   );
   const terminal = createOutputBudget();
-  terminal.line(`Vitest: ${state}; ${resolve(output, 'results.json')}`);
+  terminal.line(
+    standalone && state === 'passed'
+      ? 'Vitest passed'
+      : `Vitest: ${state}; ${resolve(output, 'results.json')}`,
+  );
   if (state !== 'passed' && !result?.spawnError) terminal.failure(logs);
   return report;
 }

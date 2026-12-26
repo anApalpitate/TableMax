@@ -19,6 +19,7 @@ import { assertIdle } from '../build/assemble.mjs';
 import { lock, validateCached } from '../build/module-build.mjs';
 import {
   cacheManifestTime,
+  retainRecentBuild,
   cachePlanHash,
   consumeCachePlan,
 } from './cache-plan.mjs';
@@ -27,6 +28,7 @@ const base = resolve('.cache/build-modules/v1');
 const planArg = process.argv.find((arg) => arg.startsWith('--plan='))?.slice(7);
 const planPath = planArg ? localFile(resolve('.'), planArg) : undefined;
 const applyingPlan = Boolean(planPath && process.argv.includes('--apply'));
+const applying = process.argv.includes('--apply');
 const metrics = {
   candidateDiscoveries: applyingPlan ? 0 : 1,
   candidateValidationMs: 0,
@@ -56,7 +58,25 @@ async function newestWrite(path) {
   }
   return newest;
 }
-await lock('build-cache-maintenance', async () => {
+const cachePresent = await lstat(base).catch((error) => {
+  if (error.code !== 'ENOENT') throw error;
+});
+const onlyNonempty = process.argv.includes('--only-nonempty') && !applying;
+if (!cachePresent && (!planPath || onlyNonempty)) {
+  console.log(
+    JSON.stringify({
+      mode: applying ? 'apply' : 'preview',
+      incomplete: 0,
+      candidates: 0,
+      bytes: 0,
+    }),
+  );
+} else {
+  localFile(resolve('.'), base);
+  await lock('build-cache-maintenance', maintainCache);
+}
+
+async function maintainCache() {
   await checkIdle();
   const inventoryStarted = performance.now();
   for (const entry of await readdir(base))
@@ -80,15 +100,16 @@ await lock('build-cache-maintenance', async () => {
   const latest = await reference('build/snapshots/latest.json');
   retain((await reference(latest.snapshotPath)).units);
   const project = await reference('package.json');
-  try {
-    const pointer = await reference(
-      `artifacts/package-payloads/v${project.version}/current.json`,
-    );
+  const pointer = await reference(
+    `artifacts/package-payloads/v${project.version}/current.json`,
+  ).catch((error) => {
+    if (error.code !== 'ENOENT') throw error;
+  });
+  // The pointer itself may not exist on a new checkout. If present, every
+  // referenced manifest must be readable before evaluating spare lifetimes.
+  if (pointer)
     for (const delivery of pointer.deliveries)
       retain((await reference(delivery.manifestPath)).units);
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
-  }
   try {
     retain(
       (
@@ -114,8 +135,7 @@ await lock('build-cache-maintenance', async () => {
         const mtime = await cacheManifestTime(path, id, retained, incomplete);
         if (mtime !== null) successes.push({ path, key: id, mtime });
       }
-    successes.sort((a, b) => b.mtime - a.mtime);
-    for (const item of successes.slice(0, 2)) retained.add(item.key);
+    retainRecentBuild(successes, retained);
     for (const item of successes)
       if (
         !applyingPlan &&
@@ -144,7 +164,7 @@ await lock('build-cache-maintenance', async () => {
       process.argv.find((arg) => arg.startsWith('--plan-sha256='))?.slice(14),
       { base, retained, references },
     );
-  else if (planPath) {
+  else if (planPath && (!onlyNonempty || candidates.length)) {
     await mkdir(resolve(planPath, '..'), { recursive: true });
     await writeFile(
       planPath,
@@ -164,30 +184,32 @@ await lock('build-cache-maintenance', async () => {
   const report = {
     metrics,
     incomplete,
-    mode: process.argv.includes('--apply') ? 'apply' : 'preview',
+    mode: applying ? 'apply' : 'preview',
     retention:
-      'Current development snapshot, current release units, active locks/work and two latest successful products per unit. 30-minute protection.',
+      'Current development snapshot, current release units, active locks/work and latest successful product per unit under seven days old. 30-minute protection.',
     retained: [...retained],
     candidates: [],
   };
   const output = resolve(
     `artifacts/maintenance/v${project.version}/build-cache-cleanup`,
   );
-  await mkdir(output, { recursive: true });
   const runId = Date.now() + '-' + report.mode;
   const auditPath = join(output, runId + '.jsonl');
-  report.auditPath = auditPath;
-  await appendFile(
-    auditPath,
-    JSON.stringify({
-      event: 'started',
-      mode: report.mode,
-      retention: report.retention,
-    }) + '\n',
-  );
+  if (applying && candidates.length) {
+    await mkdir(output, { recursive: true });
+    await writeFile(
+      auditPath,
+      JSON.stringify({
+        event: 'started',
+        mode: report.mode,
+        retention: report.retention,
+      }) + '\n',
+      { flag: 'wx' },
+    );
+  }
   for (const item of candidates) {
     let result = 'preview';
-    if (process.argv.includes('--apply')) {
+    if (applying) {
       await checkIdle();
       for (const reference of references)
         if (cachePlanHash(await readFile(reference.path)) !== reference.sha256)
@@ -229,18 +251,24 @@ await lock('build-cache-maintenance', async () => {
       );
       result = 'removed';
     }
-    report.candidates.push({ ...item, result });
+    report.candidates.push({ key: item.key, bytes: item.bytes, result });
   }
-  await writeFile(
-    join(output, runId + '.json'),
-    JSON.stringify(report, null, 2) + '\n',
-  );
+  if (applying && candidates.length)
+    await appendFile(
+      auditPath,
+      JSON.stringify({
+        event: 'completed',
+        count: candidates.length,
+        metrics,
+      }) + '\n',
+    );
   console.log(
     JSON.stringify({
       mode: report.mode,
       incomplete: incomplete.length,
+      ...(applying && candidates.length && { auditPath }),
       candidates: report.candidates.length,
       bytes: report.candidates.reduce((sum, item) => sum + item.bytes, 0),
     }),
   );
-});
+}

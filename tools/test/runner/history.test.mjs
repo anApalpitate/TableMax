@@ -5,9 +5,16 @@ import {
 if (isDirectExecution(import.meta.url)) assertWorkspaceRoot();
 
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import { mkdtempSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { basename, resolve } from 'node:path';
+import { test, after } from 'node:test';
+import {
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+  mkdirSync,
+  rmSync,
+  lstatSync,
+} from 'node:fs';
+import { basename, resolve, dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -24,15 +31,17 @@ import { importVitest } from './test-history.mjs';
 import { runBatch } from './test-batch.mjs';
 
 const workspace = process.cwd();
-const evidenceParent = resolve(
-  'artifacts/maintenance/v1.0.4/test-history-verification-20261008',
-);
+const evidenceParent = resolve('tmp');
 mkdirSync(evidenceParent, { recursive: true });
-const evidence = mkdtempSync(resolve(evidenceParent, 'checks-'));
-const roots = [];
+assert(!lstatSync(evidenceParent).isSymbolicLink());
+const evidence = mkdtempSync(resolve(evidenceParent, 'test-history-checks-'));
+after(() => {
+  assert.equal(dirname(evidence), evidenceParent);
+  assert(!lstatSync(evidence).isSymbolicLink());
+  rmSync(evidence, { recursive: true, force: true });
+});
 function fixture() {
   const root = mkdtempSync(resolve(evidence, 'fixture-'));
-  roots.push(root);
   const history = new TestHistory(root, 'history');
   return { root, history };
 }
@@ -552,17 +561,49 @@ test('a real module collection error counts once and prevents the next file from
   after.close();
 });
 
-process.on('exit', () =>
-  writeFileSync(
-    resolve(evidence, 'fixtures.json'),
-    JSON.stringify(
-      {
-        scope:
-          'Isolated test history/cancellation fixtures, no formal saves or production server',
-        roots,
-      },
-      null,
-      2,
-    ) + '\n',
-  ),
-);
+test('old successful runs expire without changing totals, failed attempts or import deduplication', () => {
+  const { history } = fixture();
+  try {
+    const identity = testIdentity('verification', 'sample.mjs', ['check']);
+    const failed = history.start(2);
+    history.record(failed, failed + ':1', identity, 'failed');
+    history.finish(failed, 'failed', 1);
+    const old = history.start(2);
+    history.record(old, old + ':1', identity, 'passed');
+    history.finish(old, 'passed', 0);
+    const imported = history.start(2);
+    history.record(imported, 'external', identity, 'passed');
+    history.finish(imported, 'passed', 0);
+    history.db.exec("UPDATE runs SET finished='2001-01-01T00:00:00.000Z'");
+    const active = history.start(2);
+    assert.equal(history.report(old).run, undefined);
+    assert.equal(history.report(failed).cases.length, 1);
+    assert.throws(
+      () => history.record(old, old + ':1', identity, 'passed'),
+      /finished/,
+    );
+    assert.equal(
+      history.record(active, 'external', identity, 'passed').added,
+      false,
+    );
+    assert.equal(history.get(identity.id).total, 3);
+    for (let i = 0; i < 36; i++) {
+      const id = history.start(2);
+      history.record(id, id + ':1', identity, 'passed');
+      history.finish(id, 'passed', 0);
+    }
+    history.start(2);
+    assert.equal(
+      history.db
+        .prepare(
+          "SELECT count(*) AS n FROM attempts WHERE status='passed' AND event_id!='external'",
+        )
+        .get().n,
+      32,
+    );
+    assert.equal(history.get(identity.id).total, 39);
+    assert.equal(history.report(active).run.state, 'running');
+  } finally {
+    history.close();
+  }
+});

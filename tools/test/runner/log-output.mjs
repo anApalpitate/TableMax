@@ -6,13 +6,13 @@ export const failureBudgetBytes = 8192;
 export async function selectionListOutput(
   root,
   selection,
-  directory = process.env.TABLEMAX_TEST_HISTORY_DIR ??
-    'artifacts/maintenance/test-history',
+  directory = process.env.TABLEMAX_TEST_HISTORY_DIR,
 ) {
+  const full = JSON.stringify(selection, null, 2);
+  if (!directory) return { text: full, truncated: false };
   const { atomicJson, localFile } = await import('./evidence.mjs');
   const path = join(directory, 'preset-list.json');
   atomicJson(root, path, selection);
-  const full = JSON.stringify(selection, null, 2);
   if (Buffer.byteLength(full + '\n') <= summaryBudgetBytes)
     return {
       text: full,

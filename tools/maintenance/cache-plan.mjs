@@ -1,6 +1,18 @@
 import { createHash } from 'node:crypto';
 import { resolve, sep } from 'node:path';
 import { lstat } from 'node:fs/promises';
+import { retention } from './task-outputs.mjs';
+
+// A hot spare is useful only for a recent build. External references, live
+// locks and the per-member 30 minute guard remain independent of this limit.
+export function retainRecentBuild(successes, retained, now = Date.now()) {
+  const latest = successes.reduce(
+    (best, item) => (!best || item.mtime > best.mtime ? item : best),
+    null,
+  );
+  if (latest && now - latest.mtime < retention.days * 86400000)
+    retained.add(latest.key);
+}
 
 // An interrupted cleanup may leave obj/ under a fingerprint. It is neither
 // a successful build nor a deletion candidate. Pin it for the whole plan.

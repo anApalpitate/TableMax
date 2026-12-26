@@ -209,7 +209,7 @@ Windows x64 完整 installer EXE 按[交付容量门禁](release.md#本地交付
 
 组装、发行和每个单元分别互斥；程序占用时拒绝替换。暂存目录完整验证后替换开发目录，失败回滚；完整EXE与清单／内部载荷按事务保护发布，失败保留旧当前交付。缓存中的有效单元可独立重用，不复用 ZIP 压缩条目，也不提供用户侧差分更新。
 
-缓存维护先运行 `node tools/maintenance/clean-build-cache.mjs` 预览，再 `--apply`。仅处理专用构建缓存：保留当前开发快照、当前发行引用、活动锁／任务及每单元最近两份成功产物，另保留最近30分钟。删除前再次核验绝对路径、链接、单元清单哈希和空闲状态；不涉及依赖缓存、素材、存档及验收证据。
+缓存维护先运行 `node tools/maintenance/clean-build-cache.mjs` 预览，普通预览只输出汇总，再 `--apply`。仅处理专用构建缓存：保留当前开发快照、当前发行引用、活动锁／任务及每单元 7 天内最新一份成功产物，另保留最近30分钟。删除前再次核验绝对路径、链接、单元清单哈希和空闲状态；不涉及依赖缓存、素材、存档及验收证据。
 
 预算清单分别记录交付字节、服务堆、电脑／手机渲染堆、应用进程私有内存增量。现有游戏按独立文件实测×1.10、三次场景峰值最大值×1.25向上取整至MiB，仅初始化一次；`tools/analysis/budgets/game-budget-report.mjs --initialize` 拒绝重复初始化，常规报告只警告超限并记录整改，不自动上调。`tools/analysis/memory/measure-game-heap.mjs` 测量真实完整对局服务堆与最高等级Worker，验证脚本可用 TABLEMAX_BUDGET_TRACE／TABLEMAX_BUDGET_GAME 采样隐藏WebView2；采样峰值不称为分配分析器最大值。Worker32MiB老生代与2秒截止仍独立存在。新游戏开始开发前须填写预算与依据。
 

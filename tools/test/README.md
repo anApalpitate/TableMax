@@ -1,6 +1,6 @@
 # 验证工具
 
-日常多轮验证先按[任务入口](../maintenance/README.md#开发任务的开始与收尾)创建一个新 ID，传给场景计划及 `TABLEMAX_TASK_ID`。类型检查可用 `--incremental-cache=tmp/<id>/ts`。盒子与八款游戏的共用场景入口按任务登记，普通成功截图默认只在内存计算，联合、审阅、专项和明确指定 `TABLEMAX_TEST_SCREENSHOTS=all` 的运行先保留原图。工作台与审阅模式也登记成功输出，模式本身不要求长期留图。复验和对账后按[收尾规则](../../docs/reference/workspace-maintenance.md#开发任务收尾与中断回收)回收过程产物并核对残留。明确指定长期对照时才保留对应报告和它必需的执行记录、原图、构建及动态资源。仅留摘要的轮次不能直接用作 `--replay` 或 `--coverage` 的输入。
+Windows 下直接运行 `test-scoped.mjs` 时，未指定任务的独立检查会自动创建单轮任务并在结束时收尾。需要跨轮重放或对照时，先显式建立任务。独立 `TABLEMAX_TEST_HISTORY_DIR` 由调用方负责收尾。日常多轮验证先按[任务入口](../maintenance/README.md#开发任务的开始与收尾)创建一个新 ID，传给场景计划及 `TABLEMAX_TASK_ID`。类型检查可用 `--incremental-cache=tmp/<id>/ts`。盒子与八款游戏的共用场景入口按任务登记，普通成功截图默认只在内存计算，联合、审阅、专项和明确指定 `TABLEMAX_TEST_SCREENSHOTS=all` 的运行先保留原图。工作台与审阅模式也登记成功输出，模式本身不要求长期留图。复验和对账后按[收尾规则](../../docs/reference/workspace-maintenance.md#开发任务收尾与中断回收)回收过程产物并核对残留。明确指定长期对照时才保留对应报告和它必需的执行记录、原图、构建及动态资源。仅留摘要的轮次不能直接用作 `--replay` 或 `--coverage` 的输入。
 
 正常流程昵称夹具使用最多8个中文字或16个半角字符，混合计长；布局边界覆盖8字中文、16字符无空格英文及混合输入，长度判断复用协议实现。超限拒绝与旧存档兼容测试须明确保留理由，历史报告不改写。统一要求见[昵称测试输入](../../docs/reference/validation.md#按变更范围选择检查)。
 
@@ -208,13 +208,13 @@ node tools/test/runner/test-scoped.mjs --scope=game:modern-art --preset=ui --cha
 node tools/test/runner/test-scoped.mjs --scope=tooling --preset=tooling --changes=<owned.json>
 ```
 
-预设带 `--list` 会写选择报告。仅需只读判断时用[影响分析](#只读影响分析)，明确 Vitest 文件也可用 [selectUnitTests](runner/scopes.mjs)。范围必须覆盖所选测试全部依赖，未登记项另审。
+预设带 `--list` 默认只输出 JSON。显式设置 `TABLEMAX_TEST_HISTORY_DIR` 时沿用独立报告。仅需只读判断时用[影响分析](#只读影响分析)，明确 Vitest 文件也可用 [selectUnitTests](runner/scopes.mjs)。范围必须覆盖所选测试全部依赖，未登记项另审。
 
 ### 执行与日志
 
 version 1、version 2 和准确文件 Vitest 入口均关闭子项自动维护，由父轮至多尝试一次。多阶段任务设置 `TABLEMAX_AUTO_MAINTENANCE=0`，最终统一安全收尾；不改变低通过率排序、串行、[统一失败阈值](../../docs/reference/validation.md#历史通过率与失败阈值)或历史统计规则。阶段读缓存只共享本阶段真实读取的字节和环境查询；执行前后另建阶段重新 SHA 核验，不使用 mtime 放行。结果附加规划／执行前／执行后指纹、证据复验、环境查询、读取次数和字节、执行与收尾耗时。
 
-运行入口不继承子进程大输出：stdout／stderr 原文完整保存在本轮日志文件，终端结论预算 2KiB，失败详情预算 8KiB。达到预算显示截断提示及完整日志／结果入口；仅截断显示，不修改原始证据、检查结果、退出码或统计。预设 `--list` 将完整选择及排除理由写入固定 `artifacts/maintenance/test-history/preset-list.json`（或 `TABLEMAX_TEST_HISTORY_DIR` 下同名文件），小于预算仍显示完整 JSON；超限显示执行／复用／排除数量、明确截断提示和证据路径。旧 direct／显式 plan 的 `--list` 返回形式保持兼容。
+运行入口不继承子进程大输出：stdout／stderr 原文完整保存在本轮日志文件，终端结论预算 2KiB，失败详情预算 8KiB。达到预算显示截断提示及完整日志／结果入口；仅截断显示，不修改原始证据、检查结果、退出码或统计。预设 `--list` 默认不写文件。显式指定独立历史目录时，完整结果写入其中的 `preset-list.json`，超限只显示摘要和文件位置。成功轮的原始日志和复用索引按[验证期限](../../docs/reference/workspace-maintenance.md#验证与维护产物的期限)回收。
 
 先按本次修改范围选择检查。统一入口为 `pnpm test -- --scope=<范围>`；用 `--list` 只列清单，用 `--plan=<批次JSON路径>` 执行明确 Node／PowerShell 批次。范围支持 `box`、`shared`、`tooling`、`game:<id>` 或明确组合；不以目录或文件名前缀替代实际范围注册。默认按历史低通过率排序，按[统一失败阈值](../../docs/reference/validation.md#历史通过率与失败阈值)停止；实质修复后按该规则自动接续定向新轮，无变化不重试。共享默认失败预算为10，显式预算或 `TABLEMAX_TEST_MAX_FAILURES`可覆盖；`--prior-failures`及PS的 `-PriorFailures`均为小于该轮实际预算的非负整数，不限定旧0–4。PS父入口读取同一策略并冻结到子执行计划，不能由子进程清零累计失败。
 

@@ -9,6 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { existsSync, mkdirSync, realpathSync } from 'node:fs';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { retention } from '../../maintenance/task-outputs.mjs';
 
 import { failureLimit } from './failure-policy.mjs';
 export { failureLimit } from './failure-policy.mjs';
@@ -128,6 +129,37 @@ export class TestHistory {
   }
   start(limit) {
     const id = randomUUID();
+    // Keep case totals and external import keys indefinitely. Only runner-owned
+    // event IDs start with their UUID; late submissions to finished runs cannot
+    // re-create a retired attempt or increase the totals.
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      const expired = this.db
+        .prepare(
+          `SELECT id FROM
+        (SELECT id,finished,row_number() OVER (ORDER BY finished DESC, rowid DESC) AS position
+         FROM runs WHERE state='passed' AND failures=0 AND finished IS NOT NULL)
+         WHERE finished < ? OR position > ?`,
+        )
+        .all(
+          new Date(Date.now() - retention.days * 86400000).toISOString(),
+          retention.recent,
+        );
+      const remove = this.db.prepare(
+        `DELETE FROM attempts WHERE run_id=? AND status='passed' AND substr(event_id,1,length(run_id)+1)=run_id||':'`,
+      );
+      const finish = this.db.prepare(
+        'DELETE FROM runs WHERE id=? AND NOT EXISTS(SELECT 1 FROM attempts WHERE run_id=?)',
+      );
+      for (const row of expired) {
+        remove.run(row.id);
+        finish.run(row.id, row.id);
+      }
+      this.db.exec('COMMIT');
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
     this.db
       .prepare(
         "INSERT INTO runs(id,started,state,failure_limit) VALUES(?,?,'running',?)",
@@ -157,6 +189,11 @@ export class TestHistory {
     const finished = new Date().toISOString();
     this.db.exec('BEGIN IMMEDIATE');
     try {
+      if (
+        this.db.prepare('SELECT state FROM runs WHERE id=?').get(runId)
+          ?.state !== 'running'
+      )
+        throw new Error('Unknown or finished history run');
       const added = this.db
         .prepare('INSERT OR IGNORE INTO attempts VALUES(?,?,?,?,?,?,?)')
         .run(

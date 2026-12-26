@@ -6,9 +6,15 @@ if (isDirectExecution(import.meta.url)) assertWorkspaceRoot();
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import {
   activeTask,
+  beginTask,
+  recordOutputs,
   recordVerification,
+  safe,
+  checkRoundBudget,
 } from '../../maintenance/task-outputs.mjs';
 import { selectUnitTests, validateBatchScope } from './scopes.mjs';
 
@@ -41,11 +47,92 @@ if (
   );
 
 const managed = (id) => {
-  if (!id || listOnly || !activeTask(process.cwd(), id)) return;
+  if (!id || listOnly || process.env.TABLEMAX_TEST_HISTORY_DIR) return;
+  if (!activeTask(process.cwd(), id))
+    throw new Error(
+      'Open the task with task-close.ps1 begin before running: ' + id,
+    );
+  if (process.env.TABLEMAX_TASK_ID && process.env.TABLEMAX_TASK_ID !== id)
+    throw new Error('Scene plan belongs to another task');
   process.env.TABLEMAX_TASK_ID = id;
   process.env.TABLEMAX_AUTO_MAINTENANCE = '0';
 };
 managed(process.env.TABLEMAX_TASK_ID);
+let standalone = false;
+
+// Standalone scoped checks have one reader. Multi-round callers explicitly open
+// a task. A child sharing its parent's history never closes the parent's files.
+function openHistory(TestHistory) {
+  const root = process.cwd();
+  if (!process.env.TABLEMAX_TEST_HISTORY_DIR) {
+    if (!process.env.TABLEMAX_TASK_ID) {
+      // The guarded close command requires Windows process ownership checks.
+      if (process.platform !== 'win32') return new TestHistory(root);
+      const id = 'verify-' + randomUUID();
+      beginTask(root, id);
+      managed(id);
+      standalone = true;
+      process.once('beforeExit', () => {
+        const task = activeTask(root, id);
+        const file = task.output + '/coordinator.json';
+        const path = safe(root, file);
+        writeFileSync(
+          path,
+          JSON.stringify({
+            schemaVersion: 1,
+            phase: 'idle',
+            pid: process.pid,
+            entrypoint: resolve(process.argv[1]),
+            startedAtMs: Date.now() - process.uptime() * 1000,
+          }),
+          { flag: 'wx' },
+        );
+        recordOutputs(root, id, 'coordinator', [file]);
+        try {
+          const output = execFileSync(
+            'pwsh.exe',
+            [
+              '-NoProfile',
+              '-NonInteractive',
+              '-File',
+              resolve(root, 'tools/maintenance/task-close.ps1'),
+              'close',
+              id,
+            ],
+            {
+              encoding: 'utf8',
+              windowsHide: true,
+              env: { ...process.env, TABLEMAX_MAINTENANCE_COORDINATOR: path },
+            },
+          );
+          const lines = output.trim().split(/\r?\n/);
+          const summary = JSON.parse(lines.at(-1));
+          const sweep = JSON.parse(lines[0]).retention;
+          if (sweep?.review?.length || sweep?.expired?.length)
+            console.log(
+              JSON.stringify({
+                expired: sweep.expired.length,
+                review: sweep.review.length,
+              }),
+            );
+          console.log(JSON.stringify(summary));
+          if (summary.residualBytes > 0)
+            console.error('Retained output needs review: ' + summary.summary);
+        } catch (e) {
+          console.error(
+            'Task cleanup blocked; inspect ' +
+              id +
+              ' before closing: ' +
+              (e.stderr || e.message),
+          );
+          process.exitCode = 1;
+        }
+      });
+    }
+    checkRoundBudget(root, process.env.TABLEMAX_TASK_ID);
+  }
+  return new TestHistory(root);
+}
 if (planPath || preset) {
   if (preset && (planPath || !changesPath))
     throw new Error('Presets require --changes and cannot include --plan');
@@ -100,13 +187,14 @@ if (planPath || preset) {
     } else {
       const { TestHistory } = await import('./history.mjs');
       const { finishVerificationRound } = await import('./round.mjs');
-      const history = new TestHistory(process.cwd());
+      const history = openHistory(TestHistory);
       try {
         const report = await runPlan(plan, history, {
           finish: (context) => finishVerificationRound(history.root, context),
         });
         recordVerification(history.root, report);
-        console.log(report.output + '/results.json');
+        if (!standalone || report.run.state !== 'passed')
+          console.log(report.output + '/results.json');
         if (report.run.state !== 'passed') process.exitCode = 1;
       } finally {
         history.close();
@@ -121,7 +209,7 @@ if (planPath || preset) {
       // Validate the entire selection before constructing history or spawning.
       const { runBatch } = await import('./test-batch.mjs');
       const { TestHistory } = await import('./history.mjs');
-      const history = new TestHistory(process.cwd());
+      const history = openHistory(TestHistory);
       try {
         const report = await runBatch(plan, history);
         writeFileSync(
@@ -151,9 +239,11 @@ if (planPath || preset) {
   else {
     const { TestHistory } = await import('./history.mjs');
     const { runUnitTests } = await import('./run-unit.mjs');
-    const history = new TestHistory(process.cwd());
+    const history = openHistory(TestHistory);
     try {
-      const report = await runUnitTests(selection.selected, scope, history);
+      const report = await runUnitTests(selection.selected, scope, history, {
+        standalone,
+      });
       recordVerification(history.root, report);
       if (report.run.state !== 'passed') process.exitCode = 1;
     } finally {

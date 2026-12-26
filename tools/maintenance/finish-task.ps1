@@ -40,19 +40,23 @@ try {
   Write-Host 'Previewing and pruning expired build cache...'
   $taskClock.Restart()
   $taskCachePlan = Join-Path $taskOutput 'cache-plan.json'
-  & node (Join-Path $taskWorkspace 'tools/maintenance/clean-build-cache.mjs') ('--plan=' + $taskCachePlan)
+  if (Test-Path -LiteralPath $taskCachePlan) { throw 'Expected a fresh cache plan path.' }
+  & node (Join-Path $taskWorkspace 'tools/maintenance/clean-build-cache.mjs') ('--plan=' + $taskCachePlan) --only-nonempty
   if ($LASTEXITCODE) { throw 'Build-cache preview failed; nothing further removed.' }
-  $taskCacheHash = (Get-FileHash -LiteralPath $taskCachePlan -Algorithm SHA256).Hash.ToLowerInvariant()
-  & node (Join-Path $taskWorkspace 'tools/maintenance/clean-build-cache.mjs') --apply ('--plan=' + $taskCachePlan) ('--plan-sha256=' + $taskCacheHash)
-  if ($LASTEXITCODE) { throw 'Build-cache cleanup failed.' }
+  if (Test-Path -LiteralPath $taskCachePlan -PathType Leaf) {
+    $taskCacheHash = (Get-FileHash -LiteralPath $taskCachePlan -Algorithm SHA256).Hash.ToLowerInvariant()
+    & node (Join-Path $taskWorkspace 'tools/maintenance/clean-build-cache.mjs') --apply ('--plan=' + $taskCachePlan) ('--plan-sha256=' + $taskCacheHash)
+    if ($LASTEXITCODE) { throw 'Build-cache cleanup failed.' }
+    $taskReport.cachePlanSha256 = $taskCacheHash
+  }
   $taskReport.stages += 'build-cache'
   $taskReport.timings.buildCacheMs = $taskClock.Elapsed.TotalMilliseconds
   $taskClock.Restart()
   $taskPlan = Join-Path $taskOutput 'retirement-plan.json'
-  & node (Join-Path $PSScriptRoot 'verification-artifacts.mjs') $taskPlan
+  if (Test-Path -LiteralPath $taskPlan) { throw 'Expected a fresh retirement plan path.' }
+  & node (Join-Path $PSScriptRoot 'verification-artifacts.mjs') $taskPlan --only-nonempty
   if ($LASTEXITCODE) { throw 'Registered-artifact plan failed.' }
-  $taskSelection = Get-Content -LiteralPath $taskPlan -Raw -Encoding utf8 | ConvertFrom-Json
-  if ($taskSelection.entries.Count) {
+  if (Test-Path -LiteralPath $taskPlan -PathType Leaf) {
     & (Join-Path $taskWorkspace 'tools/maintenance/cleanup-local.ps1') -Kind Intermediates -RegisteredArtifactsManifest $taskPlan
     & (Join-Path $taskWorkspace 'tools/maintenance/cleanup-local.ps1') -Kind Intermediates -RegisteredArtifactsManifest $taskPlan -Apply
   }

@@ -5,11 +5,55 @@ import {
   closeSync,
   readFileSync,
   writeFileSync,
+  readdirSync,
+  rmdirSync,
+  unlinkSync,
 } from 'node:fs';
-import { resolve } from 'node:path';
+import { resolve, relative, dirname } from 'node:path';
+import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { activeTask } from './task-outputs.mjs';
+import { activeTask, safe, snapshot } from './task-outputs.mjs';
+
+// Only the coordinator that created a fresh directory can retire its own
+// disposable wrappers. Actual deletion records and blocked runs stay intact.
+export function finishCoordinator(root, output, owner) {
+  const dir = relative(root, output).replaceAll('\\', '/');
+  assert(
+    /^artifacts\/maintenance\/v\d+\.\d+\.\d+\/automatic-maintenance\/\d+-[a-f0-9-]{36}$/.test(
+      dir,
+    ),
+  );
+  const json = (name) =>
+    JSON.parse(
+      readFileSync(safe(root, dir + '/' + name), 'utf8').replace(/^\uFEFF/, ''),
+    );
+  assert.deepEqual(snapshot(root, dir + '/coordinator.json'), owner);
+  assert.equal(json('coordinator.json').pid, process.pid);
+  const result = json('result.json');
+  if (
+    result.result !== 'completed' ||
+    result.errors?.length ||
+    result.capacity?.result === 'blocked'
+  )
+    return false;
+  const files = ['coordinator.json', 'task.log', 'result.json'].map((name) =>
+    snapshot(root, dir + '/' + name),
+  );
+  if (result.cachePlanSha256) {
+    const plan = snapshot(root, dir + '/cache-plan.json');
+    assert.equal(plan.sha256, result.cachePlanSha256);
+    files.push(plan);
+  }
+  if (readdirSync(safe(root, dir)).length !== files.length) return false;
+  for (const f of files) assert.deepEqual(snapshot(root, f.path), f);
+  for (const f of files) {
+    assert.deepEqual(snapshot(root, f.path), f);
+    unlinkSync(safe(root, f.path));
+  }
+  rmdirSync(safe(root, dir));
+  return true;
+}
 let scheduled = false;
 // Only a final idle coordinator remains alive while its maintenance child runs.
 export function scheduleMaintenance() {
@@ -34,7 +78,9 @@ export function scheduleMaintenance() {
         `artifacts/maintenance/v${version}/automatic-maintenance`,
         `${Date.now()}-${randomUUID()}`,
       );
-      mkdirSync(output, { recursive: true });
+      safe(root, relative(root, output).replaceAll('\\', '/'));
+      mkdirSync(dirname(output), { recursive: true });
+      mkdirSync(output);
       const coordinator = resolve(output, 'coordinator.json');
       writeFileSync(
         coordinator,
@@ -47,6 +93,10 @@ export function scheduleMaintenance() {
           recordedAtUtc: new Date().toISOString(),
         }),
         { flag: 'wx' },
+      );
+      const owner = snapshot(
+        root,
+        relative(root, coordinator).replaceAll('\\', '/'),
       );
       log = openSync(resolve(output, 'task.log'), 'wx');
       const child = spawn(
@@ -75,13 +125,14 @@ export function scheduleMaintenance() {
           'Automatic maintenance could not start: ' + error.message,
         ),
       );
-      child.on('exit', (code) => {
-        if (code)
-          console.error(
-            'Automatic maintenance reported a failure; see ' + output,
-          );
+      child.on('close', (code) => {
+        try {
+          if (code === 0 && finishCoordinator(root, output, owner)) return;
+        } catch (e) {
+          console.error(e.message);
+        }
+        console.error('Review retained maintenance output: ' + output);
       });
-      console.log('Automatic maintenance report: ' + output);
     } catch (error) {
       console.error('Automatic maintenance preserved files: ' + error.message);
     } finally {

@@ -5,7 +5,24 @@ import {
   cacheManifestTime,
   cachePlanHash,
   consumeCachePlan,
+  retainRecentBuild,
 } from './cache-plan.mjs';
+
+test('only the newest recent build is extra; aging never unpins a named release', () => {
+  const day = 86400000,
+    now = 100 * day,
+    pins = new Set(['release']);
+  const builds = [
+    { key: 'release', mtime: 0 },
+    { key: 'new', mtime: now - day },
+    { key: 'previous', mtime: now - 2 * day },
+  ];
+  retainRecentBuild(builds, pins, now);
+  assert.deepEqual([...pins], ['release', 'new']);
+  const later = new Set(['release']);
+  retainRecentBuild(builds, later, now + 6 * day);
+  assert.deepEqual([...later], ['release']);
+});
 
 test('unreferenced missing manifest is protected without displacing a success', async () => {
   const key = 'unit/' + 'b'.repeat(64),

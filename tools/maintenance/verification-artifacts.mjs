@@ -190,6 +190,7 @@ export async function registerArtifacts({
       record.entries.push(target);
     }
   }
+  if (!record.entries.length) return;
   const directory = resolve(
     root,
     `artifacts/maintenance/v${version}/artifact-runs`,
@@ -236,7 +237,13 @@ export async function retirementPlan(
     skipped = [],
     seen = new Set();
   const maintenance = resolve(root, 'artifacts/maintenance');
-  for (const directory of await readdir(maintenance, { withFileTypes: true })) {
+  const versions = await readdir(maintenance, { withFileTypes: true }).catch(
+    (error) => {
+      if (error.code === 'ENOENT') return [];
+      throw error;
+    },
+  );
+  for (const directory of versions) {
     if (!directory.isDirectory() || !/^v\d+\.\d+\.\d+$/.test(directory.name))
       continue;
     const registry = join(maintenance, directory.name, 'artifact-runs');
@@ -352,7 +359,10 @@ if (
   const output = process.argv[2];
   if (!output) throw new Error('Expected new retirement plan output path');
   const plan = await retirementPlan();
-  await writeFile(output, JSON.stringify(plan, null, 2) + '\n', { flag: 'wx' });
+  if (plan.entries.length || !process.argv.includes('--only-nonempty'))
+    await writeFile(output, JSON.stringify(plan, null, 2) + '\n', {
+      flag: 'wx',
+    });
   console.log(
     JSON.stringify({
       entries: plan.entries.length,

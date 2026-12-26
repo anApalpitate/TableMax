@@ -10,9 +10,10 @@ import {
   unlinkSync,
   existsSync,
 } from 'node:fs';
-import { resolve, join, dirname, sep } from 'node:path';
+import { resolve, join, dirname, sep, relative } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import test from 'node:test';
+import test, { after } from 'node:test';
+import { safe } from './task-outputs.mjs';
 import {
   auditDocumentLinks,
   auditMigration,
@@ -21,11 +22,21 @@ import {
 import { sourceSha256 } from './markdown-source.mjs';
 import { auditTaskDelivery, fixtureTarget } from './task-delivery.mjs';
 
-const taskTemporary = resolve(
-  process.env.TABLEMAX_TASK_TMP ?? `tmp/documentation-audit-${process.pid}`,
+const temporaryParent = resolve(process.env.TABLEMAX_TASK_TMP ?? 'tmp');
+assert.ok(
+  temporaryParent === resolve('tmp') ||
+    temporaryParent.startsWith(resolve('tmp') + sep),
 );
-assert.ok(taskTemporary.startsWith(resolve('tmp') + sep));
-mkdirSync(taskTemporary, { recursive: true });
+const local = (path) =>
+  safe(process.cwd(), relative(process.cwd(), path).replaceAll('\\', '/'));
+mkdirSync(local(temporaryParent), { recursive: true });
+const taskTemporary = mkdtempSync(
+  join(temporaryParent, 'documentation-audit-'),
+);
+after(() => {
+  assert.equal(dirname(taskTemporary), temporaryParent);
+  rmSync(local(taskTemporary), { recursive: true, force: true });
+});
 
 function deliveryFixture() {
   const root = mkdtempSync(join(taskTemporary, 'delivery-'));
