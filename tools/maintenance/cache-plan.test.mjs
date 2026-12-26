@@ -1,7 +1,39 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { resolve } from 'node:path';
-import { cachePlanHash, consumeCachePlan } from './cache-plan.mjs';
+import {
+  cacheManifestTime,
+  cachePlanHash,
+  consumeCachePlan,
+} from './cache-plan.mjs';
+
+test('unreferenced missing manifest is protected without displacing a success', async () => {
+  const key = 'unit/' + 'b'.repeat(64),
+    retained = new Set(),
+    incomplete = [];
+  const check = (inspect) =>
+    cacheManifestTime('private', key, retained, incomplete, inspect);
+  const failure = (code) => async () => {
+    throw Object.assign(new Error(code), { code });
+  };
+  await assert.rejects(check(failure('EACCES')), /EACCES/);
+  await assert.rejects(
+    check(async () => ({ isFile: () => false })),
+    /regular/,
+  );
+  assert.equal(
+    await check(async () => ({
+      isFile: () => true,
+      isSymbolicLink: () => false,
+      mtimeMs: 123,
+    })),
+    123,
+  );
+  assert.equal(await check(failure('ENOENT')), null);
+  assert.deepEqual(incomplete, [key]);
+  assert(retained.has(key));
+  await assert.rejects(check(failure('ENOENT')), /ENOENT/);
+});
 
 test('frozen cache preview rejects altered plans, retention drift, duplicate and escaping candidates', () => {
   const base = resolve('.cache/build-modules/v1'),

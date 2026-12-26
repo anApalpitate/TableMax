@@ -1,5 +1,29 @@
 import { createHash } from 'node:crypto';
 import { resolve, sep } from 'node:path';
+import { lstat } from 'node:fs/promises';
+
+// An interrupted cleanup may leave obj/ under a fingerprint. It is neither
+// a successful build nor a deletion candidate. Pin it for the whole plan.
+export async function cacheManifestTime(
+  path,
+  key,
+  retained,
+  incomplete,
+  inspect = lstat,
+) {
+  let info;
+  try {
+    info = await inspect(resolve(path, 'manifest.json'));
+  } catch (error) {
+    if (error.code !== 'ENOENT' || retained.has(key)) throw error;
+    retained.add(key);
+    incomplete.push(key);
+    return null;
+  }
+  if (!info.isFile() || info.isSymbolicLink())
+    throw new Error('Expected regular cache manifest: ' + key);
+  return info.mtimeMs;
+}
 
 export const cachePlanHash = (bytes) =>
   createHash('sha256').update(bytes).digest('hex');

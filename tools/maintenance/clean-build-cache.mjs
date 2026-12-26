@@ -17,7 +17,11 @@ import {
 import { resolve, join } from 'node:path';
 import { assertIdle } from '../build/assemble.mjs';
 import { lock, validateCached } from '../build/module-build.mjs';
-import { cachePlanHash, consumeCachePlan } from './cache-plan.mjs';
+import {
+  cacheManifestTime,
+  cachePlanHash,
+  consumeCachePlan,
+} from './cache-plan.mjs';
 import { localFile } from '../test/runner/evidence.mjs';
 const base = resolve('.cache/build-modules/v1');
 const planArg = process.argv.find((arg) => arg.startsWith('--plan='))?.slice(7);
@@ -97,6 +101,7 @@ await lock('build-cache-maintenance', async () => {
     if (error.code !== 'ENOENT') throw error;
   }
   let candidates = [];
+  const incomplete = [];
   for (const unit of await readdir(base, { withFileTypes: true })) {
     if (!unit.isDirectory() || unit.name === 'work') continue;
     const successes = [];
@@ -105,12 +110,9 @@ await lock('build-cache-maintenance', async () => {
     }))
       if (key.isDirectory() && /^[a-f0-9]{64}$/.test(key.name)) {
         const path = join(base, unit.name, key.name);
-        const info = await stat(join(path, 'manifest.json'));
-        successes.push({
-          path,
-          key: unit.name + '/' + key.name,
-          mtime: info.mtimeMs,
-        });
+        const id = unit.name + '/' + key.name;
+        const mtime = await cacheManifestTime(path, id, retained, incomplete);
+        if (mtime !== null) successes.push({ path, key: id, mtime });
       }
     successes.sort((a, b) => b.mtime - a.mtime);
     for (const item of successes.slice(0, 2)) retained.add(item.key);
@@ -161,6 +163,7 @@ await lock('build-cache-maintenance', async () => {
   }
   const report = {
     metrics,
+    incomplete,
     mode: process.argv.includes('--apply') ? 'apply' : 'preview',
     retention:
       'Current development snapshot, current release units, active locks/work and two latest successful products per unit. 30-minute protection.',
@@ -235,6 +238,7 @@ await lock('build-cache-maintenance', async () => {
   console.log(
     JSON.stringify({
       mode: report.mode,
+      incomplete: incomplete.length,
       candidates: report.candidates.length,
       bytes: report.candidates.reduce((sum, item) => sum + item.bytes, 0),
     }),
