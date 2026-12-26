@@ -7,7 +7,7 @@ if (isDirectExecution(import.meta.url)) assertWorkspaceRoot();
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
-import { buildScenePlan } from './scene-plan.mjs';
+import { additionalRisks, buildScenePlan } from './scene-plan.mjs';
 import { preparePlan } from './plan.mjs';
 import {
   allowsScope,
@@ -21,6 +21,49 @@ import {
 } from './scopes.mjs';
 
 const root = process.cwd();
+test('use measured branches only for additional risk checks, never as evidence', () => {
+  const result = {
+    missingBranches: [],
+    missingChecks: [],
+    needsRisk: [{ check: 'host:960x540' }],
+    riskOnlyBranches: [
+      { checks: ['desktop:844x390', 'desktop:712x336', 'host:960x540'] },
+    ],
+  };
+  assert.deepEqual(
+    additionalRisks('ra', result).sort(),
+    [
+      'phone:390x660',
+      'host:960x540',
+      'desktop:712x336',
+      'desktop:844x390',
+    ].sort(),
+  );
+  assert.throws(() =>
+    additionalRisks('ra', { ...result, missingChecks: ['host:960x540'] }),
+  );
+  assert.throws(() =>
+    additionalRisks('ra', {
+      ...result,
+      needsRisk: [{ check: 'phone:844x390' }],
+    }),
+  );
+  for (const bad of [
+    { coverage: '../x' },
+    { coverage: 'x', sampling: ['--risk=all'] },
+    { coverage: 'x', only: 'receipts' },
+  ]) {
+    assert.throws(() =>
+      buildScenePlan(root, {
+        scope: 'shared,game:modern-art',
+        task: 'test',
+        run: 'cover',
+        only: 'auction',
+        ...bad,
+      }),
+    );
+  }
+});
 const item = (script, args = []) => ({
   id: 'fixture',
   runtime: 'node',

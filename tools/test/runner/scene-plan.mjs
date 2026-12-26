@@ -5,7 +5,7 @@ import {
   isDirectExecution,
   assertWorkspaceRoot,
 } from '../../shared/workspace-root.mjs';
-import { fileRecord, localFile } from './evidence.mjs';
+import { digest, fileRecord, localFile } from './evidence.mjs';
 import { inspectImpact } from './inspect-impact.mjs';
 import {
   allowsScope,
@@ -13,7 +13,7 @@ import {
   registeredScenes,
   validateBatchScope,
 } from './scopes.mjs';
-import { parseViewportOptions } from '../support/viewport-matrix.mjs';
+import { checkKey, parseViewportOptions } from '../support/viewport-matrix.mjs';
 
 const owner = (path) =>
   /^(?:assets\/|tools\/test\/)?games\/([^/]+)\//.exec(path)?.[1];
@@ -22,7 +22,7 @@ const read = (root, p) => JSON.parse(readFileSync(localFile(root, p), 'utf8'));
 
 // Recreate only an existing parameterized scene invocation. Never copy a shell
 // command, an arbitrary runtime, a result path, or a caller's old credentials.
-function replayCase(root, replay, entries) {
+function replayCase(root, replay, entries, load = (path) => read(root, path)) {
   const [id, caseId, ...extra] = replay.split('/');
   assert(
     !extra.length &&
@@ -31,8 +31,8 @@ function replayCase(root, replay, entries) {
     'Expected --replay=run-uuid/case-id',
   );
   const base = 'artifacts/maintenance/test-history/runs/' + id + '/';
-  const run = read(root, base + 'results.json');
-  const input = read(root, base + 'prepared.json');
+  const run = load(base + 'results.json');
+  const input = load(base + 'prepared.json');
   const test = input.tests.find((t) => t.id === caseId);
   assert(
     test &&
@@ -75,7 +75,79 @@ function replayCase(root, replay, entries) {
     );
     parseViewportOptions(owner(entry.script), sampling);
   }
-  return { entry, args, previous: id + '/' + caseId };
+  return { entry, args, previous: id + '/' + caseId, run, base, task, round };
+}
+
+// Only add known risk samples to core. A structural match is not proof
+// of equivalent reach, so keep both sides and the short phone panel.
+export function additionalRisks(game, comparison) {
+  assert.deepEqual(comparison.missingChecks, []);
+  assert.deepEqual(comparison.missingBranches, []);
+  const menu = parseViewportOptions(game, ['--matrix=risk'])[0].checks;
+  const candidates = new Map(
+    menu.filter((c) => c.kind === 'risk').map((c) => [checkKey(c), c]),
+  );
+  const keys = new Set([
+    ...comparison.needsRisk.map((r) => r.check),
+    ...comparison.riskOnlyBranches.flatMap((r) => r.checks),
+  ]);
+  for (const key of keys)
+    assert(candidates.has(key), 'Unknown comparison risk');
+  return [...candidates]
+    .filter(([key, row]) => keys.has(key) || row.reason === 'short-phone-panel')
+    .map(([key]) => key);
+}
+
+function linkedRisks(root, id, entry, files) {
+  function load(path) {
+    const bytes = readFileSync(localFile(root, path));
+    const sha256 = digest(bytes);
+    if (files.has(path)) assert.equal(files.get(path).sha256, sha256);
+    files.set(path, { path, sha256 });
+    return JSON.parse(bytes);
+  }
+  const { run, args, base, task, round } = replayCase(
+    root,
+    id + '/' + entry.id,
+    [entry],
+    load,
+  );
+  assert(
+    run.version === 2 &&
+      run.run.state === 'passed' &&
+      args.includes('--matrix=compare'),
+    'Missing passing comparison',
+  );
+  const selection = run.selections.find((s) => s.id === entry.id);
+  assert(
+    selection?.decision === 'execute' &&
+      selection.status === 'passed' &&
+      selection.complete,
+    'Expected executed comparison',
+  );
+  const evidence = fileRecord(root, selection.evidencePath).path;
+  assert(
+    evidence.startsWith(base) &&
+      /^\d+\/execution\.json$/.test(evidence.slice(base.length)),
+  );
+  const exec = load(evidence);
+  const path =
+    'artifacts/maintenance/' + task + '/matrix/' + round + '/report.json';
+  const report = load(path);
+  const game = owner(entry.script);
+  assert(
+    exec.complete &&
+      exec.code === 0 &&
+      exec.artifacts.some(
+        (a) => a.path === path && a.sha256 === files.get(path).sha256,
+      ) &&
+      report.game === game &&
+      report.task === task &&
+      report.id === round &&
+      report.result === 'passed',
+    'Changed comparison input',
+  );
+  return additionalRisks(game, report.comparison);
 }
 
 export function buildScenePlan(
@@ -91,10 +163,18 @@ export function buildScenePlan(
     changes,
     joint = false,
     sampling = [],
+    coverage,
   },
 ) {
   assert(slug(task) && slug(run), 'Use a short task and unique run name');
   const allowed = parseScope(scope);
+  const recorded = new Map();
+  const extraChecks = {};
+  if (coverage !== undefined)
+    assert(
+      only && sampling.every((s) => s.startsWith('--probe=')),
+      'Use --coverage with explicit bidding scenes and optional --probe only',
+    );
   const entries = registeredScenes();
   assert.equal(new Set(entries.map((s) => s.id)).size, entries.length);
   assert(
@@ -172,21 +252,29 @@ export function buildScenePlan(
       continue;
     }
     assert(existsSync(localFile(root, script)), 'Missing verifier ' + script);
-    if (sampling.length) {
+    let flags = sampling;
+    if (coverage !== undefined) {
+      assert(
+        script.endsWith('/verify-bidding.mjs'),
+        'Unsupported comparison scene',
+      );
+      const checks = linkedRisks(root, coverage, entry, recorded);
+      extraChecks[id] = checks;
+      flags = [...sampling, '--boundary=' + checks.join(',')];
+    }
+    if (flags.length) {
       assert(
         script.endsWith('/verify-bidding.mjs'),
         'Unsupported scene parameters',
       );
-      parseViewportOptions(owner(script), sampling);
+      parseViewportOptions(owner(script), flags);
     }
     const name = run + '-' + id;
     assert(name.length <= 70, 'Result name too long');
     const args = [
       task,
       name,
-      ...(joint
-        ? ['--joint', ...entry.jointArgs]
-        : (previous?.args ?? sampling)),
+      ...(joint ? ['--joint', ...entry.jointArgs] : (previous?.args ?? flags)),
     ];
     const prefix =
       'artifacts/maintenance/' +
@@ -223,6 +311,7 @@ export function buildScenePlan(
   );
   validateBatchScope({ version: 1, tests: selected }, scope);
   const inputs = new Map((impact?.inputs ?? []).map((x) => [x.path, x]));
+  for (const [path, record] of recorded) inputs.set(path, record);
   for (const path of [
     'tools/test/runner/scopes.mjs',
     'tools/test/runner/scene-plan.mjs',
@@ -244,6 +333,7 @@ export function buildScenePlan(
       joint,
       anchor,
       previous: previous?.previous,
+      ...(coverage && { coverage, extraChecks }),
       outside,
       excluded,
       unknown: impact?.unknown,
@@ -268,9 +358,10 @@ if (isDirectExecution(import.meta.url)) {
     else if (token === '--write' && !parsed.write) parsed.write = true;
     else if (token === '--joint' && !parsed.joint) parsed.joint = true;
     else {
-      const arg = /^--(scope|task|run|anchor|only|replay|changes)=(.+)$/.exec(
-        token,
-      );
+      const arg =
+        /^--(scope|task|run|anchor|only|replay|changes|coverage)=(.+)$/.exec(
+          token,
+        );
       assert(arg && !(arg[1] in parsed), 'Unknown or duplicate argument');
       parsed[arg[1]] = arg[1] === 'changes' ? read(root, arg[2]) : arg[2];
     }
