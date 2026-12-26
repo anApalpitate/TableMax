@@ -7,6 +7,7 @@ import { createConnection } from 'node:net';
 import {
   brotliCompressSync,
   brotliDecompressSync,
+  gzipSync,
   gunzipSync,
 } from 'node:zlib';
 import { GameRegistry } from '@tablemax/platform-core';
@@ -20,6 +21,10 @@ it('serves packed shared runtime at its original URL with an identity response',
   ] as const;
   mkdirSync(join(webDir, 'assets'));
   mkdirSync(join(webDir, 'runtime/v1/assets'), { recursive: true });
+  const engine = 'runtime/v1/godot-4.8-db4f4b1b';
+  const wasm = Buffer.from([0, 97, 115, 109, 1, 0, 0, 0]);
+  mkdirSync(join(webDir, engine));
+  writeFileSync(join(webDir, engine, 'godot.wasm.gz'), gzipSync(wasm));
   for (const [path, , body] of packed)
     writeFileSync(join(webDir, path + '.br'), brotliCompressSync(body));
   const service = await createService(
@@ -27,6 +32,38 @@ it('serves packed shared runtime at its original URL with an identity response',
     new GameRegistry([]),
   );
   try {
+    for (const accept of [
+      'gzip, deflate, br',
+      'identity',
+      'br',
+      'gzip;q=0, *;q=1',
+    ]) {
+      const response = await service.app.inject({
+        url: '/' + engine + '/godot.wasm',
+        headers: { 'accept-encoding': accept },
+      });
+      expect(response.statusCode).toBe(200);
+      expect(response.headers['content-type']).toContain('application/wasm');
+      expect(response.headers.vary).toContain('Accept-Encoding');
+      if (accept === 'gzip, deflate, br') {
+        expect(response.headers['content-encoding']).toBe('gzip');
+        expect(gunzipSync(response.rawPayload)).toEqual(wasm);
+      } else {
+        expect(response.headers['content-encoding']).toBeUndefined();
+        expect(response.rawPayload).toEqual(wasm);
+      }
+    }
+    expect(
+      (await service.app.inject('/' + engine + '/godot.wasm.gz')).statusCode,
+    ).toBe(404);
+    expect(
+      (
+        await service.app.inject({
+          url: '/' + engine + '/godot.wasm',
+          headers: { 'accept-encoding': '*;q=0' },
+        })
+      ).statusCode,
+    ).toBe(406);
     for (const [path, contentType, body] of packed) {
       const url = '/' + path;
       const response = await service.app.inject({
@@ -137,6 +174,9 @@ it('serves role routes, rejects unknown APIs, and keeps data paths private', asy
     const asset = await service.app.inject('/fixture.js');
     expect(asset.statusCode).toBe(200);
     expect(asset.body).toBe('export const fixture = true;');
+    expect(asset.headers['content-security-policy']).not.toContain(
+      'wasm-unsafe-eval',
+    );
     expect(asset.headers['content-security-policy']).toContain(
       "frame-ancestors 'none'",
     );
@@ -159,6 +199,12 @@ it('serves role routes, rejects unknown APIs, and keeps data paths private', asy
       expect(page.statusCode).toBe(200);
       expect(page.body).toContain('local fixture');
       expect(page.body).not.toContain(service.hostToken);
+      expect(page.headers['content-security-policy']).toContain(
+        "script-src 'self' 'wasm-unsafe-eval';",
+      );
+      expect(page.headers['content-security-policy']).not.toContain(
+        "'unsafe-eval'",
+      );
       expect(page.headers['content-security-policy']).toContain(
         `frame-ancestors ${path === '/' || path.startsWith('/?') || path.startsWith('/player') ? "'self'" : "'none'"}`,
       );

@@ -215,6 +215,24 @@ export function allowed(task, kind, path) {
       path.startsWith(task.output + '/') &&
       result.test(path.slice(task.output.length + 1))
     );
+  if (kind === 'signed-check') {
+    if (path.startsWith(task.output + '/'))
+      return /^seated\/[a-z][a-z0-9-]{0,62}\/(?:report\.json|screenshot-index\.json|[a-z][a-z0-9-]*-(?:host|desktop|phone)\.png)$/.test(
+        path.slice(task.output.length + 1),
+      );
+    const base = task.work + '/';
+    if (!path.startsWith(base)) return false;
+    const match = /^save-verification-[a-zA-Z0-9]{6}\/(.+)$/.exec(
+      path.slice(base.length),
+    );
+    if (!match) return false;
+    return [
+      /^(?:seated-progress|verification)\.json$/,
+      /^[a-z][a-z0-9-]*-(?:default|configured|original)\/(?:\.tablemax-data\.json|(?:room|foundation)\.sqlite|logs\/service\.log)$/,
+      /^games\/(?:index|catalog|\.preinstalled\/[a-f0-9]{64})\.json$/,
+      /^games\/([a-z][a-z0-9-]*)\/blobs\/[a-f0-9]{64}\/(?:bots\/\1\.cjs(?:\.br)?|rules\/\1\.cjs|web\/(?:entry\.js|index-[\w-]+\.css|(?:details|module)\.json))$/,
+    ].some((pattern) => pattern.test(match[1]));
+  }
   if (kind === 'run-capture') {
     const base = [task.output, task.work].find((dir) =>
       path.startsWith(dir + '/'),
@@ -260,8 +278,12 @@ export function allowed(task, kind, path) {
     case 'compiler':
       return /^(?:[a-z0-9_-]+\/)*[a-f0-9]{64}\.tsbuildinfo$/.test(name);
     case 'bundle':
-      return /^web-[a-f0-9]{64}\/(?:index\.html|assets\/[a-zA-Z0-9_./-]+\.(?:css|js|png|webp|svg|woff2?|jpg|avif|mp3|ogg|wav|flac|ico))$/.test(
-        name,
+      return (
+        /^web-[a-f0-9]{64}\/(?:index\.html|assets\/[a-zA-Z0-9_./-]+\.(?:css|js|png|webp|svg|woff2?|jpg|avif|mp3|ogg|wav|flac|ico|pck))$/.test(
+          name,
+        ) ||
+        (/^web-[a-f0-9]{64}\//.test(name) &&
+          isSceneEngineMember(name.slice(69)))
       );
     case 'scratch':
       return /^scratch\/[a-zA-Z0-9_./-]+\.(?:json|txt|log|mjs|cjs|js|py|ps1|ts|css|html|jsonl|csv|tsbuildinfo)$/.test(
@@ -270,6 +292,11 @@ export function allowed(task, kind, path) {
     default:
       return false;
   }
+}
+function isSceneEngineMember(name) {
+  return /^runtime\/v1\/godot-4\.8-db4f4b1b\/(?:godot\.(?:wasm\.gz|js|audio\.(?:position\.)?worklet\.js)|(?:LICENSE|COPYRIGHT)\.txt)$/.test(
+    name,
+  );
 }
 function runtimeMember(name) {
   const match = /^(source-runtime|delivery-session)-[a-zA-Z0-9]{6}\/(.+)$/.exec(
@@ -287,6 +314,8 @@ function runtimeMember(name) {
   } else if (file === 'app/.tablemax-release.json') return true;
   if (!file.startsWith('app/')) return false;
   const member = file.slice(4);
+  if (member.startsWith('web/') && isSceneEngineMember(member.slice(4)))
+    return true;
   return [
     /^(?:node\.exe|TableMax\.exe(?:\.config)?|(?:Node|WebView2)-(?:LICENSE|NOTICE)\.txt)$/,
     /^(?:Microsoft\.Web\.WebView2\.(?:Core|WinForms)\.dll|WebView2Loader\.dll)$/,
@@ -321,7 +350,106 @@ export function recordRuntime(root, id, directory, records) {
 
 export function recordOutputs(root, id, kind, paths, details = {}) {
   assert.notEqual(kind, 'runtime', 'Use verified runtime registration');
+  assert.notEqual(
+    kind,
+    'signed-check',
+    'Use verified signed check registration',
+  );
   register(root, id, kind, paths, details);
+}
+
+// Only the isolated signed test producer may claim its own successful fixture.
+// Match each generated data root to the same frozen build, and every review
+// screenshot to both the per-seat receipt and the independent image index.
+export function recordSignedCheck(root, id, directory, runtime, sample) {
+  const task = activeTask(root, id);
+  if (!task) return;
+  assert.match(directory, /^save-verification-[a-zA-Z0-9]{6}$/);
+  assert.match(runtime, /^source-runtime-[a-zA-Z0-9]{6}$/);
+  if (sample) assert.match(sample, /^[a-z][a-z0-9-]{0,62}$/);
+  const source = task.work + '/' + runtime;
+  const base = task.work + '/' + directory;
+  const page = sample && task.output + '/seated/' + sample;
+  const read = (path) => JSON.parse(readFileSync(safe(root, path)));
+  const manifest = read(source + '/source-runtime.json');
+  assert.equal(manifest.kind, 'isolated-source-test');
+  assert.equal(manifest.verification.passed, true);
+  assert.equal(relative(manifest.app, safe(root, source + '/app')), '');
+  const report = read(
+    page ? page + '/report.json' : base + '/verification.json',
+  );
+  assert.equal(report.status, 'passed');
+  assert.deepEqual(report.dataIdentity, {
+    buildVersion: manifest.buildVersion,
+    buildSha256: hash(JSON.stringify(manifest.files)),
+  });
+  const releases = read(source + '/app/preinstalled-games/catalog.json').payload
+    .releases;
+  assert.deepEqual(
+    report.results.map((row) => row.releaseId).sort(),
+    releases.map((row) => row.releaseId).sort(),
+  );
+  const files = members(root, base);
+  const shots = new Map();
+  const keys = new Set();
+  for (const release of releases) {
+    const key = release.gameId + '-' + (release.variantId ?? 'default');
+    const row = report.results.find(
+      (result) => result.releaseId === release.releaseId,
+    );
+    keys.add(key);
+    const identity = read(base + '/' + key + '/.tablemax-data.json');
+    assert.equal(identity.buildSha256, report.dataIdentity.buildSha256);
+    assert.equal(identity.buildVersion, report.dataIdentity.buildVersion);
+    if (page) {
+      assert.equal(row.status, 'passed');
+      assert.equal(row.gameId, release.gameId);
+      assert.deepEqual(row.roles.map((role) => role.role).sort(), [
+        'desktop',
+        'host',
+        'phone',
+      ]);
+      for (const role of row.roles) {
+        assert.equal(role.shot, key + '-' + role.role + '.png');
+        shots.set(page + '/' + role.shot, role.sha256);
+      }
+    } else {
+      assert.equal(row.key, key);
+      assert.equal(row.rollback, true);
+    }
+  }
+  for (const file of files) {
+    const [prefix] = file.slice(base.length + 1).split('/');
+    assert(
+      keys.has(prefix) ||
+        prefix === 'games' ||
+        prefix === (page ? 'seated-progress.json' : 'verification.json'),
+      'Foreign signed check file',
+    );
+  }
+  if (page) {
+    const progress = read(base + '/seated-progress.json');
+    assert.deepEqual(progress.results, report.results);
+    const index = page + '/screenshot-index.json';
+    const { records } = read(index);
+    assert.deepEqual(
+      records.map((row) => page + '/' + row.path).sort(),
+      [...shots.keys()].sort(),
+    );
+    for (const shot of records)
+      assert.equal(shot.sha256, shots.get(page + '/' + shot.path));
+    files.push(page + '/report.json', index, ...shots.keys());
+  }
+  register(
+    root,
+    id,
+    'signed-check',
+    files,
+    { directory, runtime, sample },
+    (file) => {
+      if (shots.has(file.path)) assert.equal(file.sha256, shots.get(file.path));
+    },
+  );
 }
 
 function register(root, id, kind, paths, details, verify) {

@@ -11,11 +11,12 @@ import {
   writeFileSync,
   lstatSync,
 } from 'node:fs';
-import { resolve, join, relative, sep } from 'node:path';
+import { basename, resolve, join, relative, sep } from 'node:path';
 import { createInterface } from 'node:readline';
 import { setTimeout as wait } from 'node:timers/promises';
 import { assertWorkspaceRoot } from '../../shared/workspace-root.mjs';
 import { inventory } from '../../build/module-build.mjs';
+import { recordSignedCheck } from '../../maintenance/task-outputs.mjs';
 import { runtimeCatalog } from '../../release/catalog-history.mjs';
 import { launchTestBrowser } from '../support/browser-test.mjs';
 
@@ -392,6 +393,7 @@ try {
             browser,
             release,
             code,
+            blobs: catalog.blobs,
             output,
             service,
             io,
@@ -492,4 +494,6 @@ try {
     flag: 'wx',
   });
 }
+if (process.env.TABLEMAX_TASK_ID === local[0] && !alternate)
+  recordSignedCheck(process.cwd(), local[0], basename(work), local[1], sample);
 console.log(report.status, report.results.length);

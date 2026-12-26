@@ -8,7 +8,7 @@ const { globSync } = createRequire(require.resolve('vite/package.json'))(
   'tinyglobby',
 );
 export const mediaFile = (file) =>
-  /\.(?:png|jpe?g|webp|svg|gif|ico|flac|wav|ogg|mp3|m4a|woff2?)$/i.test(
+  /\.(?:png|jpe?g|webp|svg|gif|ico|flac|wav|ogg|mp3|m4a|woff2?|pck)$/i.test(
     file.split('?')[0],
   );
 const posix = (value) => value.replaceAll('\\', '/');

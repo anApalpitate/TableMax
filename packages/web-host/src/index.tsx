@@ -20,6 +20,7 @@ export type {
 export type { RoomFeedback, PublicAction } from '@tablemax/protocol';
 export { WEB_HOST_VERSION } from './types';
 export { resourceUrl } from './resource-url';
+export { TableScene, type TableSceneProps } from './scene/TableScene';
 export { OverlayPanel } from './components/OverlayPanel';
 export { PlayModeBadge } from './components/PlayModeBadge';
 export { DecisionCountdown } from './components/DecisionCountdown';

@@ -1,5 +1,13 @@
 # 构建与运行时准备
 
+## 桌面场景
+
+普通构建使用仓库内已核对的各玩法 `table.pck`。初次准备可在根目录运行 [`node tools/build/godot-web.mjs`](godot-web.mjs)，按 SHA-256 核对官方单线程模板、逐项运行文件与许可，写到 `.cache/godot-web/4.8-stable/`。首次联网需 curl 和 tar，Linux 另用 unzip。也可提前放入从[官方 4.8 模板](https://godotengine.org/download/archive/4.8-stable/)提取的 `web_nothreads_release.zip` 及对应原版 `LICENSE.txt` 和 `COPYRIGHT.txt`。构建复用缓存前仍核对内容。升级引擎时同时核对取件区间、引擎字节、前端路径与脚本完整性、临时输出识别和许可。
+
+改动 `games/<id>/scene/` 后，用 `TABLEMAX_GODOT` 指向标准版 `4.8.stable.official.6b1d9928d` 可执行文件，运行 [`node tools/build/pack-table.mjs manila`](pack-table.mjs)，将末尾换为实际游戏 ID。Windows 默认识别上述缓存里的 `Godot_v4.8-stable_win64_console.exe`。修改[共享场景](scene/surface.gd)后重建所有引用它的包。带上源码、`assets/games/<id>/table.pck` 和 `table-pack.json` 同步提交。打包时执行无窗口加载，核对脚本报错。正式构建另验自有目录、输入指纹、字节和校验值。引擎复用与加载边界见[构建与运行](../../docs/reference/build-and-run.md#godot-web-桌面场景)。
+
+## 构建入口
+
 常用入口：`pnpm setup:desktop`、`pnpm build`、`pnpm assemble:win <快照路径>`。准备工具沿用锁定版本与工作区缓存；模块构建写 `.cache/build-modules/v1/` 和 `build/snapshots/`，组装写 `build/desktop/`。`--only`、`--production` 等已有参数以各入口校验为准；只选择实际受影响单元。迁移后的旧冻结快照可能因源路径变化被拒绝，不改写旧指纹。工具回归放在实现旁。
 
 开发目录、作者模板、生产发现及组装统一检查模块顶层和所有玩法的协议与能力声明。协议 7 及混用协议的声明会在装配前被拒绝。独立测试构建和签名输入见[当前构建验证](../test/README.md#当前构建的存档与兼容性验证)。

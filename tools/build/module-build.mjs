@@ -8,6 +8,8 @@ if (isDirectExecution(import.meta.url)) assertWorkspaceRoot();
 import ts from 'typescript';
 import { dependencyViolation } from './dependency-boundaries.mjs';
 import { validateResourcePolicies } from './resource-policy.mjs';
+import { godotWebPlugin } from './godot-web.mjs';
+import { verifyScenePack } from './pack-table.mjs';
 import {
   mediaFile,
   gameResourcesPlugin,
@@ -461,6 +463,12 @@ export async function inputsFor(unit, phase = createReadPhase('inputs')) {
     await visit('tools/build/service-brotli.mjs');
   if (unit.kind === 'metadata')
     await visit('packages/game-sdk/src/metadata.mjs');
+  if (unit.id === 'platform-runtime') await visit('tools/build/godot-web.mjs');
+  if (
+    unit.kind === 'resources' &&
+    unit.inputs.some((file) => file.endsWith('.pck'))
+  )
+    await visit('tools/build/pack-table.mjs');
   for (const file of [
     'pnpm-lock.yaml',
     'package.json',
@@ -603,6 +611,7 @@ async function webBuild(unit, out) {
     configFile: false,
     plugins: [
       react(),
+      ...(unit.id === 'platform-runtime' ? [godotWebPlugin('')] : []),
       ...(unit.module ? [gameResourcesPlugin(root)] : []),
       ...(unit.id === 'platform-box' ? [catalogPlugin] : []),
     ],
@@ -1043,16 +1052,29 @@ export async function gameResourceUnits(
       (path) => resourcePart(path, item.id, workspace) === part,
     );
     if (inputs.length) {
+      const resourceManifests = await validateResourcePolicies(
+        inputs,
+        namespace,
+        root,
+      );
+      const packs = inputs.filter((file) => file.endsWith('.pck'));
+      if (packs.length) {
+        if (
+          packs.length !== 1 ||
+          resolve(root, packs[0]) !== resolve(namespace, 'table.pck')
+        )
+          throw new Error('Expected one verified table.pck for ' + item.id);
+        const validated = await verifyScenePack(workspace, item.id);
+        resourceManifests.push(
+          ...validated.map((file) => posix(relative(root, file))),
+        );
+      }
       parts.push({
         id: `game-${item.id}-resources-${part}`,
         kind: 'resources',
         module: item,
         inputs,
-        resourceManifests: await validateResourcePolicies(
-          inputs,
-          namespace,
-          root,
-        ),
+        resourceManifests,
         resourceRoot: posix(relative(root, namespace)),
         ...(includeUnreferenced
           ? {

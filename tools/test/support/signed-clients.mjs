@@ -12,6 +12,7 @@ export async function checkSignedClients({
   browser,
   release,
   code,
+  blobs,
   marker,
   output,
   io,
@@ -53,6 +54,20 @@ export async function checkSignedClients({
     },
   );
   assert(expected.length > 1);
+  const sceneId = gameId + '/table.pck';
+  const pack = release.resourceMap[sceneId];
+  if (pack) {
+    const resource = blobs.find(
+      (blob) => blob.id === pack.blobId && blob.kind === 'resources',
+    );
+    const file = resource?.files.find((f) => f.path === pack.path);
+    assert(file, 'No scene member for ' + gameId);
+    expected.push({
+      path: '/game-packages/' + releaseId + '/resources/' + sceneId,
+      bytes: file.size,
+      sha256: file.sha256,
+    });
+  }
   const players = [],
     pages = [],
     issues = [];
@@ -133,7 +148,7 @@ export async function checkSignedClients({
         admin = role === 'host';
       const page = await browser.newPage({
         viewport: phone
-          ? { width: 390, height: 844 }
+          ? { width: 844, height: 390 }
           : { width: 1280, height: 720 },
         ...(phone
           ? {
@@ -199,6 +214,21 @@ export async function checkSignedClients({
         return root;
       }
       async function loaded() {
+        if (!admin)
+          await page
+            .locator(
+              '[data-table-surface=landscape] iframe[data-player-frame]:not([inert])',
+            )
+            .waitFor();
+        if (pack) {
+          await frame
+            .locator('[data-table-scene=ready] canvas')
+            .waitFor({ timeout: 40000 });
+          assert.equal(
+            await frame.locator('[data-table-scene] canvas').count(),
+            1,
+          );
+        }
         assert.equal(
           received.size,
           expected.length,
@@ -236,12 +266,20 @@ export async function checkSignedClients({
           overflow: doc.documentElement.scrollWidth - innerWidth,
           images: images.length,
           buttons: node.querySelectorAll('button').length,
+          scene:
+            node.querySelector('[data-table-scene]')?.dataset.tableScene ??
+            'flat',
+          wasmRequests: performance
+            .getEntriesByType('resource')
+            .filter((r) => r.name.endsWith('/godot.wasm')).length,
         };
       });
       assert(
         geometry.visible && geometry.buttons > 0 && geometry.overflow <= 1,
         JSON.stringify({ gameId, role, geometry }),
       );
+      assert.equal(geometry.scene, pack ? 'ready' : 'flat');
+      assert.equal(geometry.wasmRequests, pack ? 1 : 0);
       const shot =
         gameId + '-' + (variantId ?? 'default') + '-' + role + '.png';
       const image = await captureBrowserScreenshot(page, {

@@ -433,11 +433,64 @@ await verifyTable('manila', async (env) => {
       const before = committed();
       const start = host().revision;
       assert.equal(host().gameView.self, null);
-      const admin = await open('host'),
-        desk = await open('desktop', mover),
-        phone = await open('phone', mover);
-      const capture = async (client, label) => {
+      const prepared = async (role, seat) => {
+        const started = performance.now();
+        const client = await open(role, seat);
         await client.frame.locator('.mn-harbor').waitFor();
+        const controls = performance.now() - started;
+        const surface = client.frame.locator(
+          '[data-table-scene]:not([data-table-scene=pending])',
+        );
+        await surface.waitFor({ state: 'attached', timeout: 40000 });
+        assert.equal(
+          await surface.getAttribute('data-table-scene'),
+          'ready',
+          role,
+        );
+        (out.loading ??= []).push({
+          role,
+          controls,
+          painted: performance.now() - started,
+        });
+        return client;
+      };
+      const admin = await prepared('host');
+      const desk = await prepared('desktop', mover);
+      const phone = await prepared('phone', mover);
+      const capture = async (client, label) => {
+        const board = client.frame.locator('.mn-harbor');
+        try {
+          await board.waitFor();
+        } catch (error) {
+          out.unmounted = {
+            device: client.device,
+            label,
+            page: new URL(client.page.url()).pathname,
+            revision: host().revision,
+            roots: await client.frame.locator('body').evaluateAll((nodes) =>
+              nodes.map((el) => ({
+                children: [...el.querySelectorAll('main,.room-root,section')]
+                  .slice(0, 9)
+                  .map((node) => node.className),
+                canvases: el.querySelectorAll('canvas').length,
+                hidden: document.hidden,
+                size: el
+                  .querySelector('.mn-harbor')
+                  ?.getBoundingClientRect()
+                  .toJSON(),
+                display: getComputedStyle(el.querySelector('.mn-harbor') ?? el)
+                  .display,
+                visibility: getComputedStyle(
+                  el.querySelector('.mn-harbor') ?? el,
+                ).visibility,
+                stage: el
+                  .querySelector('[data-table-scene]')
+                  ?.getAttribute('data-table-scene'),
+              })),
+            ),
+          };
+          throw error;
+        }
         assert.equal(
           await client.frame
             .locator('.mn-screen[data-mn-world] .mn-chart')

@@ -1,0 +1,28 @@
+; TableMax renderer. There is no session or rules engine in a scene pack.
+config_version=5
+
+[application]
+config/name="TableMax tabletop"
+config/features=PackedStringArray("4.8", "GL Compatibility")
+run/main_scene="res://table.tscn"
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0.055, 0.266, 0.253, 1)
+run/max_fps=60
+
+[display]
+window/size/viewport_width=960
+window/size/viewport_height=540
+window/stretch/mode="disabled"
+
+[debug]
+file_logging/enable_file_logging=false
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.05, 0.27, 0.24, 1)
+lights_and_shadows/directional_shadow/size=2048
+anti_aliasing/quality/msaa_3d=2
+
+[audio]
+driver/enable_input=false

@@ -4,6 +4,7 @@ import { berthLabel } from './presentation';
 import { MARKET } from '../rules/catalog';
 import { railPercent } from './harbor-space';
 import { SeaChart } from './SeaChart';
+import { HarborScene, CargoExchange } from './HarborScene';
 import { avatarFor, type GameHost } from '@tablemax/web-host';
 import type {
   Action,
@@ -186,6 +187,7 @@ export function HarborBoard({
   locked,
   select,
   compactHeading = false,
+  compactScene = false,
   observe,
   market,
   children,
@@ -197,6 +199,7 @@ export function HarborBoard({
   locked: boolean;
   select(action: Action): void;
   compactHeading?: boolean;
+  compactScene?: boolean;
   observe?: (cargo: CargoId) => void;
   market?: ReactNode;
   children?: ReactNode;
@@ -211,22 +214,26 @@ export function HarborBoard({
     return () => query.removeEventListener('change', sync);
   }, [compactHeading]);
   const setup = actions.some((action) => action.type === 'setup');
+  const exchange =
+    !game.boats.length && (game.phase === 'auction' || game.phase === 'share');
   const pilot = actions.some((action) => action.type === 'pilot');
   const boarding = actions.some((action) => action.type === 'board');
   const plunder = actions.find(
     (action): action is Extract<Action, { type: 'plunder' }> =>
       action.type === 'plunder',
   );
-  const visible = game.boats.length
-    ? game.boats
-    : [0, 1, 2].map((index) => ({
-        cargo: setup ? work.cargos[index]! : null,
-        position: 0,
-        destination: 'sea' as const,
-        destinationIndex: null,
-        plundered: false,
-        crew: [],
-      }));
+  const visible = exchange
+    ? []
+    : game.boats.length
+      ? game.boats
+      : [0, 1, 2].map((index) => ({
+          cargo: setup ? work.cargos[index]! : null,
+          position: 0,
+          destination: 'sea' as const,
+          destinationIndex: null,
+          plundered: false,
+          crew: [],
+        }));
   const space = (entry: SpaceView) => (
     <Space
       key={entry.id}
@@ -341,8 +348,25 @@ export function HarborBoard({
           </div>
         </div>
         {market && <div className="mn-board-market">{market}</div>}
-        <div className="mn-lanes">
-          <SeaChart />
+        <div className="mn-lanes" data-exchange={exchange || undefined}>
+          {!exchange && <SeaChart />}
+          {(!vertical || exchange) && (
+            <HarborScene
+              game={game}
+              actions={actions}
+              draft={draft}
+              compact={compactScene}
+            />
+          )}
+          {exchange && (
+            <CargoExchange
+              game={game}
+              actions={actions}
+              select={select}
+              locked={locked}
+              draft={draft}
+            />
+          )}
           {visible.map((boat, index) => {
             const cargo = boat.cargo;
             const data = game.cargos.find((entry) => entry.id === cargo);
@@ -890,7 +914,7 @@ export function HarborBoard({
               </section>
             );
           })}
-          {!compactHeading && (
+          {!exchange && !compactHeading && (
             <div
               className={`mn-pirate-line${pirateLineActive ? ' is-active' : ''}`}
               role="note"

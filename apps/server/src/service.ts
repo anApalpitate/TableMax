@@ -253,9 +253,14 @@ export async function createService(
     // A management document owns the desktop bridge. Cross-frame use must not
     // inherit its native calls through an embedded same-origin player page.
     const management = /^\/host(?:\/game)?\/?(?:\?|$)/.test(request.url);
+    const player = /^\/(?:player(?:\/game)?\/?)?(?:\?|$)/.test(request.url);
+    // Entering a table uses pushState, so its original box document needs
+    // Wasm permission too. Neither arbitrary JS evaluation nor iframe access
+    // to the management page is required.
+    const wasm = management || player ? " 'wasm-unsafe-eval'" : '';
     reply.header(
       'Content-Security-Policy',
-      `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'none'; frame-ancestors ${/^\/(?:player(?:\/game)?\/?)?(?:\?|$)/.test(request.url) ? "'self'" : "'none'"}${management ? "; frame-src 'none'" : ''}`,
+      `default-src 'self'; script-src 'self'${wasm}; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'none'; frame-ancestors ${player ? "'self'" : "'none'"}${management ? "; frame-src 'none'" : ''}`,
     );
     reply.header('X-Content-Type-Options', 'nosniff');
     reply.header('Referrer-Policy', 'no-referrer');
@@ -304,6 +309,7 @@ export async function createService(
           mp3: 'audio/mpeg',
           ogg: 'audio/ogg',
           json: 'application/json',
+          pck: 'application/octet-stream',
         };
         reply.type(mime[ext ?? ''] ?? 'application/octet-stream');
         reply.header('Cache-Control', 'public, max-age=31536000, immutable');
@@ -816,7 +822,7 @@ export async function createService(
     await app.register(staticFiles, {
       root: config.webDir,
       index: ['index.html'],
-      allowedPath: (path) => !/\.(?:js|css)\.br$/i.test(path),
+      allowedPath: (path) => !/\.(?:(?:js|css)\.br|wasm\.gz)$/i.test(path),
     });
     for (const route of [
       '/public',

@@ -8,6 +8,7 @@ import { pipeline } from 'node:stream';
 import {
   brotliDecompress,
   createGzip,
+  createGunzip,
   createBrotliCompress,
   constants,
   gzip,
@@ -22,7 +23,7 @@ const contentTypes = {
 
 // Only the public scripts and styles use this path. Session data, credentials,
 // private projections, audio and byte-range requests never enter an encoder.
-function encodingFor(value: string | string[] | undefined) {
+function encodingFor(value: string | string[] | undefined, brotli = true) {
   const header = Array.isArray(value) ? value.join(',') : value;
   if (!header) return 'identity';
   const q = new Map<string, number>();
@@ -34,7 +35,7 @@ function encodingFor(value: string | string[] | undefined) {
     if (match) q.set(match[1]!.toLowerCase(), Number(match[2] ?? 1));
   }
   const all = q.get('*');
-  const br = q.get('br') ?? all ?? 0,
+  const br = brotli ? (q.get('br') ?? all ?? 0) : 0,
     gz = q.get('gzip') ?? all ?? 0;
   const identity = q.get('identity') ?? (all === 0 ? 0 : undefined);
   if (identity !== undefined && identity > Math.max(br, gz)) return 'identity';
@@ -66,6 +67,32 @@ export function sendGameCode(reply: FastifyReply, path: string) {
 
 /** Preserve the original URLs, bounded decompression and identity fallback. */
 export function registerPackedWeb(app: FastifyInstance, root: string): void {
+  const runtimes = join(root, 'runtime/v1');
+  if (existsSync(runtimes)) {
+    for (const dir of readdirSync(runtimes, { withFileTypes: true })) {
+      if (!dir.isDirectory() || !/^godot-\d+\.\d+-[0-9a-f]{8}$/.test(dir.name))
+        continue;
+      const path = join(runtimes, dir.name, 'godot.wasm.gz');
+      if (!existsSync(path)) continue;
+      // No ZIP reads or per-player recompression on a simultaneous cold start.
+      app.get('/runtime/v1/' + dir.name + '/godot.wasm', (request, reply) => {
+        reply.header('Vary', 'Accept-Encoding');
+        const encoding = encodingFor(request.headers['accept-encoding'], false);
+        if (!encoding) return reply.code(406).send();
+        reply
+          .type('application/wasm')
+          .header('Cache-Control', 'public, max-age=31536000, immutable');
+        const file = createReadStream(path);
+        if (encoding === 'gzip')
+          return reply.header('Content-Encoding', 'gzip').send(file);
+        const decoder = createGunzip();
+        pipeline(file, decoder, (error) => {
+          if (error && !decoder.destroyed) decoder.destroy(error);
+        });
+        return reply.send(decoder);
+      });
+    }
+  }
   for (const directory of ['assets', 'runtime/v1', 'runtime/v1/assets']) {
     const location = join(root, directory);
     if (!existsSync(location)) continue;

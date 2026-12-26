@@ -1,0 +1,169 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { mountScene } from './runtime';
+
+export interface TableSceneProps {
+  game: string;
+  pack: string;
+  /** Only provide visible material, geometry and public piece locations. */
+  describe: (root: HTMLElement, size: DOMRect) => object | null;
+  compact?: boolean;
+  still?: boolean;
+  /** Sample animated HTML anchors only while their saved motion is active. */
+  tracking?: (root: HTMLElement) => boolean;
+}
+
+/** One bounded, detachable scene. HTML remains the input and accessibility
+ * surface, including while WebGL starts, is interrupted, or isn't available. */
+export function TableScene({
+  game,
+  pack,
+  describe,
+  compact = false,
+  still = false,
+  tracking,
+}: TableSceneProps) {
+  const holder = useRef<HTMLDivElement>(null);
+  const update = useRef<() => void>(() => {});
+  const props = useRef({ describe, compact, still, tracking });
+  const [drawn, setDrawn] = useState<{
+    pack: string;
+    game: string;
+    phase: 'ready' | 'fallback';
+  }>();
+  const phase =
+    drawn?.pack === pack && drawn.game === game ? drawn.phase : 'pending';
+  useLayoutEffect(() => {
+    props.current = { describe, compact, still, tracking };
+    update.current();
+  });
+  useEffect(() => {
+    const node = holder.current;
+    const root = node?.parentElement;
+    if (!root || !node) return;
+    const canvas = document.createElement('canvas');
+    canvas.tabIndex = -1;
+    canvas.style.cssText =
+      'display:block;width:100%;height:100%;pointer-events:none;';
+    node.append(canvas);
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let disposed = false;
+    let queued = 0;
+    let previous = '';
+    let visible = true;
+    let send: ((payload: string) => void) | undefined;
+    let stop: (() => void) | undefined;
+    const fail = () => {
+      if (disposed) return;
+      send = undefined;
+      setDrawn({ pack, game, phase: 'fallback' });
+      canvas.remove();
+    };
+    function refresh() {
+      if (!queued && !disposed) queued = requestAnimationFrame(draw);
+    }
+    function draw() {
+      queued = 0;
+      if (disposed || !node || !root) return;
+      const rect = node.getBoundingClientRect();
+      const options = props.current;
+      const hidden =
+        !visible || document.hidden || rect.width < 1 || rect.height < 1;
+      if (hidden) {
+        if (send && previous !== 'hidden') {
+          send('{"hidden":true}');
+          previous = 'hidden';
+        }
+        return;
+      }
+      const scale = Math.min(
+        window.devicePixelRatio || 1,
+        options.compact ? 1.25 : 1.75,
+        (options.compact ? 1280 : 2880) / Math.max(rect.width, rect.height),
+      );
+      const width = Math.max(1, Math.round(rect.width * scale));
+      const height = Math.max(1, Math.round(rect.height * scale));
+      if (canvas.width !== width) canvas.width = width;
+      if (canvas.height !== height) canvas.height = height;
+      if (!stop) {
+        stop = mountScene(canvas, pack, game, {
+          ready(write) {
+            send = write;
+            canvas.tabIndex = -1;
+            refresh();
+          },
+          painted() {
+            if (!disposed) setDrawn({ pack, game, phase: 'ready' });
+          },
+          failed: fail,
+        });
+      }
+      if (!send) return;
+      try {
+        const scene = options.describe(root, rect);
+        if (scene === null) return;
+        const json = JSON.stringify({
+          width: rect.width,
+          height: rect.height,
+          compact: options.compact,
+          still: options.still || reduced.matches,
+          scene,
+        });
+        if (json !== previous) {
+          send(json);
+          previous = json;
+        }
+        if (options.tracking?.(root)) refresh();
+      } catch {
+        stop();
+        fail();
+      }
+    }
+    const size = new ResizeObserver(refresh);
+    size.observe(node);
+    const visibleArea = new IntersectionObserver(([entry]) => {
+      visible = Boolean(entry?.isIntersecting);
+      refresh();
+    });
+    visibleArea.observe(node);
+    // Zoom, drag, focus and transitions can update anchors without a React commit.
+    root.addEventListener('scroll', refresh, true);
+    root.addEventListener('transitionend', refresh);
+    root.addEventListener('animationend', refresh);
+    window.addEventListener('resize', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    reduced.addEventListener('change', refresh);
+    update.current = refresh;
+    refresh();
+    return () => {
+      disposed = true;
+      cancelAnimationFrame(queued);
+      size.disconnect();
+      visibleArea.disconnect();
+      root.removeEventListener('scroll', refresh, true);
+      root.removeEventListener('transitionend', refresh);
+      root.removeEventListener('animationend', refresh);
+      window.removeEventListener('resize', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+      reduced.removeEventListener('change', refresh);
+      update.current = () => {};
+      send = undefined;
+      stop?.();
+      canvas.remove();
+    };
+  }, [pack, game]);
+  return (
+    <div
+      ref={holder}
+      aria-hidden="true"
+      inert
+      data-table-scene={phase}
+      style={{
+        position: 'absolute',
+        inset: 0,
+        pointerEvents: 'none',
+        visibility: phase === 'ready' ? 'visible' : 'hidden',
+        overflow: 'hidden',
+      }}
+    />
+  );
+}

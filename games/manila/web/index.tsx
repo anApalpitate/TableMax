@@ -109,6 +109,14 @@ function ManilaScreen({ session }: { session: GameHost }) {
     scrollRef,
     [boundary, view?.revision, JSON.stringify(draft), locked].join('|'),
   );
+  // The market and the fleet have different anchors. Do not carry an old
+  // auction button's scroll position into a newly revealed set of boats.
+  const fleet = Boolean(game?.boats.length);
+  const hadFleet = useRef(fleet);
+  useLayoutEffect(() => {
+    if (fleet !== hadFleet.current) showStart();
+    hadFleet.current = fleet;
+  }, [fleet, showStart]);
   const choose = (action: Action) => {
     const current = live.current;
     const latest = current.view;
@@ -626,6 +634,9 @@ function ManilaScreen({ session }: { session: GameHost }) {
                 <div className="mn-main">
                   <HarborBoard
                     compactHeading={role !== 'player'}
+                    compactScene={
+                      net.available.width < 980 || net.available.height < 580
+                    }
                     observe={observe}
                     game={game}
                     names={names}

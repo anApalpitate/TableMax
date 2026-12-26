@@ -18,7 +18,9 @@ import {
   activeTask,
   recordOutputs,
   recordRuntime,
+  recordSignedCheck,
   recordScene,
+  hash,
   taskPaths,
   snapshot,
 } from './task-outputs.mjs';
@@ -97,6 +99,86 @@ function fixture(t) {
     register,
   };
 }
+
+test('only exact signed test plans owned by this task can be retired', (t) => {
+  const { root, id, work, close, has, put } = fixture(t);
+  const plan = (folder, args) => ({
+    version: 2,
+    tests: [
+      {
+        id: 'seats-a',
+        runtime: 'node',
+        nodeArgs: ['--import=tsx'],
+        script: 'tools/test/platform/verify-save-storage-games.mjs',
+        args: [folder + '/source-runtime-AB1234/app', ...args],
+      },
+    ],
+  });
+  const file = work + '/seats-a.json';
+  put(file, plan(work, ['--seated=seats-a']));
+  recordOutputs(root, id, 'plan', [file]);
+  close();
+  assert(!has(file));
+  for (const [folder, args] of [
+    ['tmp/beta', []],
+    [work, ['--seated=wrong']],
+    [work, ['--seated=seats-a', 'more']],
+  ]) {
+    const bad = fixture(t);
+    bad.put(file, plan(folder, args));
+    recordOutputs(bad.root, bad.id, 'plan', [file]);
+    assert.throws(() => bad.close(), /Unexpected scene plan/);
+    assert(bad.has(file));
+  }
+});
+
+test('a successful synthetic save is bound to the isolated app and its build identity', (t) => {
+  const { root, id, work, close, has, put } = fixture(t);
+  const directory = 'save-verification-AS3456',
+    runtime = 'source-runtime-Z7gH12';
+  const app = work + '/' + runtime + '/app';
+  const path = work + '/' + directory;
+  const dataIdentity = { buildSha256: hash('[]'), buildVersion: '1.0.9.4' };
+  const releases = [{ gameId: 'manila', releaseId: 'a'.repeat(64) }];
+  put(work + '/' + runtime + '/source-runtime.json', {
+    kind: 'isolated-source-test',
+    app: resolve(root, app),
+    verification: { passed: true },
+    files: [],
+    buildVersion: dataIdentity.buildVersion,
+  });
+  put(app + '/preinstalled-games/catalog.json', { payload: { releases } });
+  const marker = path + '/manila-default/.tablemax-data.json';
+  const db = path + '/manila-default/room.sqlite';
+  const proof = path + '/verification.json';
+  const report = {
+    dataIdentity,
+    status: 'passed',
+    results: [
+      {
+        releaseId: releases[0].releaseId,
+        rollback: true,
+        key: 'manila-default',
+      },
+    ],
+  };
+  const register = () => recordSignedCheck(root, id, directory, runtime, null);
+  put(db);
+  assert.throws(() => recordOutputs(root, id, 'signed-check', [db]));
+  put(marker, dataIdentity);
+  put(proof, { ...report, status: 'failed' });
+  assert.throws(register);
+  put(proof, report);
+  put(marker, { ...dataIdentity, buildSha256: 'b'.repeat(64) });
+  assert.throws(register);
+  assert(has(db));
+  put(marker, dataIdentity);
+  register();
+  const foreign = path + '/unrelated/room.sqlite';
+  put(foreign);
+  close();
+  assert(!has(db) && has(foreign));
+});
 
 test('successful receipts expire only after review and leave a non-reusable ID', (t) => {
   const { root, id, control, register, close, has } = fixture(t);

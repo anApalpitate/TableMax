@@ -49,10 +49,10 @@
     .mn-layout
     > .mn-main
     .mn-harbor
-    > .mn-lanes {
+    > .mn-lanes:not([data-exchange]) {
     grid-template-rows: repeat(
       3,
-      minmax(clamp(74px, calc((100dvh - 122px) / 3), 110px), auto)
+      minmax(74px, clamp(74px, calc((100dvh - 135px) / 3), 110px))
     );
   }
   .mn-screen.mn-screen--player[data-player-table]
@@ -69,6 +69,81 @@
     .mn-track {
     min-height: 68px;
     height: 68px;
+  }
+  .mn-screen--player[data-player-table]
+    .mn-harbor
+    .mn-crew:has(.mn-manifest-target) {
+    grid-template-columns: minmax(0, 1fr) 56px;
+    grid-template-rows: auto auto;
+    grid-template-areas: 'manifest-head manifest-target' 'manifest-members manifest-target';
+    align-content: center;
+    column-gap: 2px;
+    padding: 3px;
+    min-height: 0;
+  }
+  .mn-screen--player[data-player-table] .mn-crew .mn-manifest-members {
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .mn-screen.mn-screen--player[data-player-table]
+    .mn-current-turn-copy
+    :is(.mn-status-detail, .mn-phase-name, .mn-auction-standing) {
+    flex: 0 1 auto;
+    width: auto;
+    padding: 0;
+    margin: 0;
+    line-height: 1.2;
+  }
+  .mn-screen.mn-screen--player[data-player-table]
+    .mn-layout
+    > .mn-main
+    .mn-harbor
+    > .mn-lanes:not([data-exchange]) {
+    grid-auto-rows: auto;
+    gap: 3px;
+    height: auto;
+  }
+  .mn-screen.mn-screen--player[data-player-table]
+    .mn-layout
+    .mn-harbor
+    .mn-lanes
+    > .mn-lane {
+    min-height: 0;
+    padding-block: 0;
+  }
+  .mn-screen.mn-screen--player[data-player-table]
+    .mn-lanes
+    > .mn-lane
+    .mn-track {
+    align-self: center;
+    height: 68px;
+    min-height: 0;
+    padding: 0;
+  }
+  .mn-screen.mn-screen--player[data-player-table]
+    .mn-lanes
+    > .mn-lane
+    .mn-boat {
+    top: 0;
+    bottom: auto;
+  }
+  .mn-screen.mn-screen--player[data-player-table]
+    .mn-lanes
+    > .mn-lane
+    .mn-track-cells {
+    inset-block: auto 0;
+    height: 25px;
+  }
+  .mn-screen--player[data-player-table] .mn-lanes .mn-lane .mn-space {
+    row-gap: 0;
+  }
+  .mn-screen--player[data-player-table]
+    .mn-lanes
+    .mn-lane
+    .mn-space
+    :is(.mn-space-name, .mn-space-value) {
+    line-height: 21px;
+    min-height: 21px;
   }
 }
 

@@ -11,6 +11,7 @@ import {
 } from '../../maintenance/task-outputs.mjs';
 import { build } from 'vite';
 import react from '@vitejs/plugin-react';
+import { godotWebPlugin } from '../../build/godot-web.mjs';
 import { readTarget, targetIssues, togetherRange } from './scene-probe.mjs';
 import { materializeScene } from './scene-bundle.mjs';
 import { countSceneInputs, measureSceneDocument } from './scene-audit.mjs';
@@ -71,6 +72,7 @@ async function inventory(game) {
             'tools/test/games/' + game,
           ]),
       'tools/test/support/source-table.mjs',
+      'tools/build/godot-web.mjs',
       'tools/maintenance/task-outputs.mjs',
       'tools/test/support/scene-probe.mjs',
       'tools/test/support/scene-bundle.mjs',
@@ -278,6 +280,7 @@ export async function verifyTable(
         cacheDir: join(work, 'vite'),
         plugins: [
           react(),
+          godotWebPlugin(),
           studio && {
             name: 'isolated-scene-editor',
             async generateBundle() {

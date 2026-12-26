@@ -54,6 +54,7 @@ const unitScopes = {
   ],
   'packages/platform-core/src/release-pinning.test.ts': ['shared'],
   'packages/web-host/src/resource-url.test.ts': ['shared', 'tooling'],
+  'packages/web-host/src/scene/runtime.test.ts': ['shared', 'tooling'],
   'packages/web-host/src/viewport/viewport.test.ts': ['shared'],
   'packages/web-host/src/viewport/scene.test.ts': ['shared'],
   'apps/web/src/assets/cover-tone.test.ts': ['box'],
@@ -373,6 +374,10 @@ const verificationScopes = {
   'tools/test/games/manila/verify-table-entry.mjs': {
     scopes: ['game:manila', 'box', 'shared'],
     scene: 'entry orientation fullscreen',
+  },
+  'tools/test/games/manila/verify-web-harbor.mjs': {
+    scopes: ['game:manila', 'shared', 'tooling'],
+    scene: 'harbor3d scene slot webgl',
   },
   'tools/test/games/manila/verify-projection.mjs': {
     scopes: ['game:manila', 'shared', 'tooling'],

@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
 import { leanCatalogPlugin } from '../../tools/build/lean-catalog.mjs';
+import { godotWebPlugin } from '../../tools/build/godot-web.mjs';
 
 import defaultServicePort from '../../packages/protocol/src/default-service-port.json';
 export default defineConfig(({ command }) => {
@@ -18,6 +19,7 @@ export default defineConfig(({ command }) => {
     root: fileURLToPath(new URL('.', import.meta.url)),
     plugins: [
       leanCatalogPlugin(fileURLToPath(new URL('../..', import.meta.url))),
+      godotWebPlugin(),
       react(),
     ],
     resolve: { dedupe: ['react', 'react-dom'] },

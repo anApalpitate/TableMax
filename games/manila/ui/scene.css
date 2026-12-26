@@ -1,0 +1,215 @@
+/* One sea surface, with the original accessible targets above the meshes.
+   The painted fallback stays visible until the first WebGL frame completes. */
+.mn-screen[data-mn-world] .mn-lanes > [data-table-scene] {
+  z-index: -2;
+  border-radius: 18px;
+}
+.mn-screen[data-mn-world] .mn-harbor:has([data-table-scene='ready'])::before {
+  background:
+    repeating-linear-gradient(0deg, #36170820 0 1px, transparent 1px 5px),
+    linear-gradient(113deg, #7b4326, #b87439 50%, #6a351d);
+}
+.mn-harbor .mn-lanes:has(> [data-table-scene='ready']) .mn-model {
+  opacity: 0;
+}
+.mn-screen[data-mn-world]
+  .mn-lanes:has(> [data-table-scene='ready'])
+  .mn-windrose {
+  opacity: 0.08;
+}
+@media (min-width: 1000px) and (min-height: 680px) {
+  .mn-screen[data-mn-world] .mn-harbor .mn-lanes:has(> [data-table-scene]) {
+    padding-top: clamp(68px, 11dvh, 145px);
+  }
+}
+.mn-screen[data-mn-world]
+  .mn-layout
+  > .mn-main
+  .mn-harbor
+  > .mn-lanes[data-exchange] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+  min-height: 264px;
+  padding: clamp(85px, 17dvh, 215px) 3.5% clamp(18px, 5dvh, 60px);
+  background: radial-gradient(ellipse at center, #0d8886, #10474d);
+  border-radius: 18px;
+}
+.mn-screen .mn-exchange {
+  grid-area: 1 / 1 / -1 / -1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: stretch;
+  gap: clamp(6px, 1.1vw, 18px);
+  min-height: 0;
+  width: 100%;
+  position: relative;
+  z-index: 1;
+}
+.mn-screen
+  .mn-harbor:has(.mn-exchange button[data-mn-stand])
+  .mn-share-choices {
+  display: none;
+}
+@media (min-width: 621px) and (max-height: 600px) {
+  .mn-screen.mn-screen--player[data-player-table]
+    .mn-harbor
+    .mn-board-actions
+    .mn-controls:has(.mn-bid-controls) {
+    display: grid;
+    grid-template-columns: minmax(102px, 1fr) minmax(230px, auto) minmax(
+        188px,
+        1.45fr
+      );
+    grid-template-rows: auto;
+    align-items: center;
+    gap: 4px 8px;
+    padding: 4px 6px;
+  }
+  .mn-screen.mn-screen--player
+    .mn-harbor
+    .mn-controls:has(.mn-bid-controls)
+    .mn-controls-heading {
+    display: flex;
+    justify-content: center;
+    text-align: center;
+  }
+  .mn-screen.mn-screen--player
+    .mn-controls:has(.mn-bid-controls)
+    .mn-controls-heading
+    h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .mn-screen.mn-screen--player .mn-controls .mn-bid-range {
+    display: block;
+    line-height: 1.2;
+  }
+  .mn-screen.mn-screen--player .mn-controls .mn-bid-credit {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .mn-screen.mn-screen--player
+    .mn-board-actions
+    .mn-controls
+    .mn-auction-actions {
+    display: flex;
+    flex-wrap: nowrap;
+    grid-area: 1/3;
+  }
+}
+.mn-screen .mn-exchange .mn-stand {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(55px, 1fr) auto;
+  place-items: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 16px;
+  background: transparent;
+  box-shadow: none;
+  gap: 9px;
+  color: #fff2c4;
+  white-space: nowrap;
+}
+.mn-screen .mn-exchange button.mn-stand {
+  outline: 2px solid #f8d179;
+  outline-offset: 3px;
+}
+.mn-screen
+  .mn-exchange
+  button.mn-stand:is(:hover, :focus-visible, [aria-pressed='true']) {
+  outline: 4px solid #ffdd6c;
+  background: #ffe58821;
+}
+.mn-exchange-model {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+.mn-screen .mn-exchange .mn-exchange-model .mn-cargo-art {
+  width: 70%;
+  height: 100%;
+  max-height: 115px;
+  object-fit: contain;
+}
+.mn-lanes:has(> [data-table-scene='ready']) .mn-exchange-model .mn-cargo-art {
+  visibility: hidden;
+}
+.mn-screen .mn-exchange .mn-stand > strong,
+.mn-exchange-prices {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  color: #fff2c4;
+  border-radius: 9px;
+  background: linear-gradient(#164949, #123638);
+  border: 1px solid #f4c06c;
+  box-shadow:
+    0 3px #723e20,
+    0 5px 9px #00242f66;
+}
+.mn-screen .mn-exchange .mn-stand > strong {
+  font-size: clamp(18px, 1.65vw, 26px);
+  padding: 5px 12px;
+  letter-spacing: 0.11em;
+}
+.mn-exchange-prices {
+  flex-flow: column;
+  line-height: 1.35;
+  padding: 6px 9px;
+  font-size: 16px;
+}
+.mn-exchange-prices b {
+  font-size: 18px;
+  color: #ffdb8d;
+}
+@media (max-height: 600px) and (min-width: 621px) {
+  .mn-screen.mn-screen--player[data-player-table]
+    .mn-layout
+    > .mn-main
+    .mn-harbor
+    > .mn-lanes[data-exchange] {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    min-height: 0;
+    height: clamp(169px, calc(100dvh - 191px), 265px);
+    padding: 12px 4% 9px;
+  }
+  .mn-screen .mn-exchange {
+    flex: 1 1 auto;
+  }
+  .mn-screen .mn-exchange .mn-stand {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 4px;
+  }
+  .mn-screen .mn-exchange-model {
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .mn-screen .mn-exchange .mn-stand > strong {
+    padding: 2px 10px;
+  }
+  .mn-screen .mn-exchange-prices {
+    padding: 2px 8px;
+    line-height: 1.12;
+  }
+  .mn-screen.mn-screen--player[data-player-table]
+    .mn-layout
+    > .mn-main
+    .mn-board-scroll
+    > .mn-harbor:is([data-stage='auction'], [data-stage='share']) {
+    grid-template-areas: 'lanes lanes' 'actions actions' 'shore market';
+  }
+}

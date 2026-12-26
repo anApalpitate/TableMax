@@ -41,6 +41,33 @@ function put(root, path, data) {
 function read(root, path) {
   return JSON.parse(readFileSync(safe(root, path)));
 }
+
+// Signed checks use isolated app paths, not the source-scene CLI's task ID.
+// Constrain both launchers and their complete argument shapes to this task.
+function isSignedPlan(task, plan, path) {
+  if (plan.version !== 2 || plan.tests?.length !== 1) return false;
+  const [{ id, script, args, runtime, nodeArgs }] = plan.tests;
+  if (
+    runtime !== 'node' ||
+    !Array.isArray(args) ||
+    !Array.isArray(nodeArgs) ||
+    nodeArgs.length !== 1 ||
+    nodeArgs[0] !== '--import=tsx' ||
+    path !== task.work + '/' + id + '.json'
+  )
+    return false;
+  if (script === 'tools/test/platform/prepare-baseline-runtime.mjs')
+    return args.length === 1 && args[0] === task.work;
+  return (
+    script === 'tools/test/platform/verify-save-storage-games.mjs' &&
+    typeof args[0] === 'string' &&
+    args[0].startsWith(task.work + '/') &&
+    /^source-runtime-[a-zA-Z0-9]{6}\/app$/.test(
+      args[0].slice(task.work.length + 1),
+    ) &&
+    (args.length === 1 || (args.length === 2 && args[1] === '--seated=' + id))
+  );
+}
 const journalName = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.json$/;
 function journals(root, task) {
   return readdirSync(safe(root, task.control))
@@ -239,19 +266,22 @@ function collect(root, task, kept) {
     if (e.kind === 'plan') {
       for (const f of e.files) {
         assert.deepEqual(snapshot(root, f.path), f, 'Changed scene plan');
-        const { selection, tests } = read(root, f.path);
+        const plan = read(root, f.path);
+        const { selection, tests } = plan;
+        const signed = isSignedPlan(task, plan, f.path);
         assert(
           Array.isArray(tests) &&
-            tests.every(
-              (t) =>
-                t.args?.[0] === task.id &&
-                /^tools\/test\/[\w/-]+\.mjs$/.test(t.script),
-            ),
+            (signed ||
+              tests.every(
+                (t) =>
+                  t.args?.[0] === task.id &&
+                  /^tools\/test\/[\w/-]+\.mjs$/.test(t.script),
+              )),
           'Unexpected scene plan',
         );
         runs.push({
           plan: f.path,
-          scope: selection.scope,
+          scope: signed ? 'full' : selection.scope,
           tests: tests.map(({ id, script, args }) => ({ id, script, args })),
         });
       }

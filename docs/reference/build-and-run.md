@@ -95,6 +95,14 @@ Node.js 开发约束为 `>=22.14.0 <23`，`.node-version` 记录本次验证版�
 
 SQLite 使用 `node:sqlite` 的 `DatabaseSync`，只封装打开、准备语句和事务等基础 API。Node 22.14.0 中该绑定标记为实验性，会打印 `ExperimentalWarning`；本工程不隐藏它。绑定收敛在 `apps/server/src/database.ts`，应用不依赖该细节，后续升级需复验。发布的官方 Node 内含 SQLite 3.47.2，无额外 npm 原生绑定；旧 Electron SQLite 存档兼容证据见 [迁移验收](acceptance.md#100原生桌面与小体积交付2026-10-03)。
 
+### Godot Web 桌面场景
+
+采用 Godot 4.8 stable 的 Compatibility、GDScript、WebGL 2 和单线程 Web 模板。编译时按[场景构建](../../tools/build/README.md#桌面场景)取得固定字节与原始许可。Windows、Mac 或其他浏览器玩家只连房间服务，运行时从同源读取，局域网无需访问第三方。完整 Mac 主机另行交付。盒子和二维游戏不请求引擎。浏览器没有 WebGL 2 或启动失败时，保留同一局的横屏棋盘和操作。
+
+平台只带一份版本化的 `/runtime/v1/godot-4.8-db4f4b1b/`，包含同目录下的 `LICENSE.txt` 与 `COPYRIGHT.txt`。Wasm 按 `application/wasm` 返回，预先 gzip 压缩，客户端不接受时按协商解压。允许同文档进桌的受控页面编译 Wasm，保留原有脚本来源、嵌入策略与桌面桥接校验。仅开发工具使用 Godot 编辑器。产品中无本机引擎进程。
+
+每款场景包属于本玩法发行。由[平台挂载组件](../../packages/web-host/src/scene/TableScene.tsx)读取游戏提供的可见几何，管理尺寸、显示、降级、卸载和迟到回调。文字、键盘、焦点、命中与确认由网页承担。场景不接收房间快照、凭证和原始牌面，不发送动作，不控制计时和音频。保持当前实例的授权投影和服务端保存结果为准。新场景按[接入规范](game-development.md)核对权限和降级路径。
+
 ## 初次配置
 
 在项目根目录使用 PowerShell：
