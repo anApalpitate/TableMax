@@ -8,6 +8,7 @@ import {
 } from '../shared/application-update.mjs';
 import { hash } from './installation-toolchain.mjs';
 import { INSTALLATION_PRODUCT_ID } from './installation-package.mjs';
+import { assertInstallerSize } from './package-limits.mjs';
 import {
   installationUpdateDescription,
   verifyInstallationPublication,
@@ -268,25 +269,29 @@ test('test identity, changed final bytes and changed frozen mapping cannot autho
     assert.throws(() => verifyInstallationPublication(input));
   }
 });
-test('the 50 MB cap applies only to the final installer', () => {
+test('the inclusive 100 MB cap applies only to the final installer', () => {
+  for (const bytes of [49_670_436, 50_000_001, 99_999_999, 100_000_000])
+    assert.doesNotThrow(() => assertInstallerSize(bytes));
+  for (const bytes of [0, -1, 0.5, NaN, 100_000_001])
+    assert.throws(() => assertInstallerSize(bytes));
   const input = fixture(false, {
-    installerBytes: 50_000_000,
+    installerBytes: 100_000_000,
     archiveBytes: 120_000_001,
     firstStartupBytes: 120_000_001,
   });
   assert.equal(
     verifyInstallationPublication(input).description.bytes,
-    50_000_000,
+    100_000_000,
   );
 
   input.delivery.executable.bytes++;
   assert.throws(
     () => installationUpdateDescription(input.delivery, '1.0.6'),
-    /at most 50,000,000 bytes/,
+    /at most 100,000,000 bytes/,
   );
   assert.throws(
     () => verifyInstallationPublication(input),
-    /at most 50,000,000 bytes/,
+    /at most 100,000,000 bytes/,
   );
 });
 test('production preflight never trusts a test RSA key by default', () => {

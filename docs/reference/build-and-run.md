@@ -177,7 +177,7 @@ Windows 程序规则按完整可执行文件路径匹配；专用网络和本地
 
 ## 便携包体积与共享运行时
 
-Windows x64 完整 installer EXE 按[交付容量门禁](release.md#本地交付)执行 50 MB 上限，覆盖全部正式游戏和玩法资源。内部载荷 ZIP 和实际提取内容继续测量并核验。`tools/release/package.mjs`收集原生壳、x64 WebView2 DLL、官方Node、许可证、服务、共享网页运行时、轻量目录及所有当前签名模块；内部模板不计入正式游戏。不分发Electron、现代.NET自包含运行时、WebView2 Fixed Version、其他架构库、引用程序集、PDB或SDK文档。
+Windows x64 完整 installer EXE 按[交付容量门禁](release.md#本地交付)执行 100 MB 上限，覆盖全部正式游戏和玩法资源。内部载荷 ZIP 和实际提取内容继续测量并核验。`tools/release/package.mjs`收集原生壳、x64 WebView2 DLL、官方Node、许可证、服务、共享网页运行时、轻量目录及所有当前签名模块；内部模板不计入正式游戏。不分发Electron、现代.NET自包含运行时、WebView2 Fixed Version、其他架构库、引用程序集、PDB或SDK文档。
 
 容量必须按同次完整安装采样分列受管程序、框架、身份／receipt／配置与当前G，当前必需G物化及helper／卸载文件计入硬限。安装器返回前已经健康启动时，报告必须明确不是prestart采样。存档、缓存和事务另列；若只取若干阶段库存，最大值记为maxObserved且isAbsolutePeak为false，不宣称连续峰值。实际字节及工程预警只在[验收](acceptance.md#当前源码与本地交付)记录。
 

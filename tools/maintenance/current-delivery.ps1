@@ -1,4 +1,9 @@
 # Read only hash-bound, verified delivery metadata. No cleanup happens here.
+function Assert-TableMaxInstallerSize([long]$Bytes) {
+  # Keep this standalone proof reader in sync with tools/release/package-limits.mjs.
+  if ($Bytes -le 0 -or $Bytes -gt 100000000) { throw 'Complete installer must be at most 100,000,000 bytes.' }
+}
+
 function Get-VerifiedCurrentDeliveries([string]$Root, [string]$Version) {
   $clock = [Diagnostics.Stopwatch]::StartNew()
   $pointer = Join-Path $Root ('artifacts/package-payloads/v' + $Version + '/current.json')
@@ -54,7 +59,7 @@ function Get-VerifiedCurrentDeliveries([string]$Root, [string]$Version) {
     try { $report = Get-Content -LiteralPath $proofPath -Raw -Encoding utf8 | ConvertFrom-Json } catch { throw ('No passing actual EXE evidence for ' + $delivery.edition + '; exact report missing or damaged.') }
     if ($report.result -ne 'passed' -or $report.executableSha256 -ne $exeHash -or $report.payloadSha256 -ne $payloadHash) { throw ('No passing actual EXE evidence for ' + $delivery.edition + '; exact report mismatches current bytes.') }
     if ($delivery.deliveryType -eq 'installer' -or $delivery.executable.type -eq 'installer') {
-      if ($delivery.executable.bytes -le 0 -or $delivery.executable.bytes -gt 50000000) { throw 'Complete installer must be at most 50,000,000 bytes.' }
+      Assert-TableMaxInstallerSize $delivery.executable.bytes
       $installation = $delivery.executable.installation
       $installationPath = [IO.Path]::GetFullPath($installation.manifestPath)
       if ($delivery.edition -ne 'full' -or $installation.productId -ne '{DB749B9D-7D43-4F50-9FBD-551C9E8EF48D}' -or -not $installationPath.StartsWith($payloadPrefix, [StringComparison]::OrdinalIgnoreCase)) { throw 'Invalid production installer identity or manifest path.' }

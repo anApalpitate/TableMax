@@ -16,6 +16,18 @@ try {
   $null = Json 'package.json' @{name='tablemax';version='1.0.6'}
   New-Item -ItemType Directory -Path (Join-Path $fixture 'tools/maintenance') -Force | Out-Null
   foreach ($support in @('cleanup-local.ps1','cleanup-guard.ps1','current-delivery.ps1','WorkspaceSnapshot.cs')) { Copy-Item -LiteralPath (Join-Path $PSScriptRoot $support) -Destination (Join-Path $fixture 'tools/maintenance') }
+  foreach ($support in @('tools/release/delivery-paths.mjs','tools/release/windows-executable-name.mjs','tools/shared/workspace-root.mjs')) {
+    $target = Join-Path $fixture $support
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
+    Copy-Item -LiteralPath (Join-Path $sourceRoot $support) -Destination $target
+  }
+  . (Join-Path $fixture 'tools/maintenance/current-delivery.ps1')
+  foreach ($bytes in @(50000001,99999999,100000000)) { Assert-TableMaxInstallerSize $bytes }
+  foreach ($bytes in @(0,-1,100000001)) {
+    $rejected = $false
+    try { Assert-TableMaxInstallerSize $bytes } catch { $rejected = $_.Exception.Message -like '*100,000,000 bytes*' }
+    Check $rejected ('Installer byte count rejected: ' + $bytes)
+  }
   $deliveries = @()
   foreach ($edition in @('full','box')) {
     $archivePath = File ('artifacts/package-payloads/v1.0.6/run/' + $edition + '/payload.zip') ('payload-' + $edition)

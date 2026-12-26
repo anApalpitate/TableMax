@@ -6,14 +6,14 @@ if (isDirectExecution(import.meta.url)) assertWorkspaceRoot();
 
 import assert from 'node:assert/strict';
 
-export const MAXIMUM_INSTALLER_BYTES = 50_000_000;
+export const MAXIMUM_INSTALLER_BYTES = 100_000_000;
 
 export function assertInstallerSize(bytes) {
   assert.ok(
     Number.isSafeInteger(bytes) &&
       bytes > 0 &&
       bytes <= MAXIMUM_INSTALLER_BYTES,
-    'Complete installer must be at most 50,000,000 bytes: ' + bytes,
+    `Complete installer must be at most ${MAXIMUM_INSTALLER_BYTES.toLocaleString('en-US')} bytes: ${bytes}`,
   );
 }
 
