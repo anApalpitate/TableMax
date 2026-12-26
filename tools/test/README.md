@@ -1,6 +1,6 @@
 # 验证工具
 
-日常多轮验证先按[任务入口](../maintenance/README.md#开发任务的开始与收尾)创建一个新 ID，传给场景计划及 `TABLEMAX_TASK_ID`。类型检查可用 `--incremental-cache=tmp/<id>/ts`。盒子与八款游戏的共用场景入口按任务登记，普通成功截图默认只在内存计算，联合、审阅、专项和明确指定 `TABLEMAX_TEST_SCREENSHOTS=all` 的运行先保留原图。所有复验和对账完成后再收尾。要把某个场景作为长期对照时，显式保留对应报告并检查它依赖的执行记录、原图、构建和动态资源。仅留摘要的轮次不能直接用作 `--replay` 或 `--coverage` 的输入。
+日常多轮验证先按[任务入口](../maintenance/README.md#开发任务的开始与收尾)创建一个新 ID，传给场景计划及 `TABLEMAX_TASK_ID`。类型检查可用 `--incremental-cache=tmp/<id>/ts`。盒子与八款游戏的共用场景入口按任务登记，普通成功截图默认只在内存计算，联合、审阅、专项和明确指定 `TABLEMAX_TEST_SCREENSHOTS=all` 的运行先保留原图。按检查需要选择模式，不默认启用全量留图。复验和对账后按[收尾规则](../../docs/reference/workspace-maintenance.md#开发任务收尾与中断回收)回收过程产物并核对残留。明确指定长期对照时才保留对应报告和它必需的执行记录、原图、构建及动态资源。仅留摘要的轮次不能直接用作 `--replay` 或 `--coverage` 的输入。
 
 正常流程昵称夹具使用最多8个中文字或16个半角字符，混合计长；布局边界覆盖8字中文、16字符无空格英文及混合输入，长度判断复用协议实现。超限拒绝与旧存档兼容测试须明确保留理由，历史报告不改写。统一要求见[昵称测试输入](../../docs/reference/validation.md#按变更范围选择检查)。
 
@@ -133,7 +133,7 @@ node tools/test/runner/test-scoped.mjs --scope=full --plan=tmp/table-review/cand
 
 - 有 `comparison` 时填联合对照报告名。可用第三个值 `matrix` 指向竞拍报告。两轮必须在报告的具名配对中。船体试验限同一轮、相同视角和保存版本，用 `study: true` 标记，old、new 分别给出画法名。开发工具仅允许引用同一网页构建的已验证管理端工作台截图。
 - 有更早归档时，`earlier` 写原任务 task 与审阅页 id。在已配对的项中用 `historical` 指向原来已交付的同名局面。旧画面缺失的输入不补认。签名满员图单列，第三个值用 `seated`，顶层同名对象中提供 run、identity、report 和 index，后三项为隔离构建、通过报告和截图索引各自的 SHA-256。
-- 实录用独立条目，`replay: true` 和 after 引用到港终态。核对该角色的原始帧索引、时间顺序、数量与每帧 SHA。只有点击时播放，支持暂停、逐帧和返回终态。交付时保留本任务下的时序图、原报告和目录关系。
+- 实录用独立条目，`replay: true` 和 after 引用到港终态。核对该角色的原始帧索引、时间顺序、数量与每帧 SHA。只有点击时播放，支持暂停、逐帧和返回终态。仅在明确交付逐帧回放时保留该条目依赖的时序图、必要报告和目录关系。仅用于核验的帧随任务收尾。
 
 按[首轮记录](../../docs/reports/tabletop-relief-2026-12-24.md)选用版本 2 计划。`runtime` 为 `node`，`nodeArgs` 为 `["--import=tsx"]`，`args` 依次传任务 ID（不含 `tmp/`）和全新轮名。`game:power-grid,shared` 登记[建城与保存](games/power-grid/verify-construction.mjs)及[三人整局](games/power-grid/verify-match.mjs)。`game:manila,shared` 登记[五端航行](games/manila/verify-voyage.mjs)。均使用回环服务和隔离 SQLite，报告在 `artifacts/maintenance/<任务ID>/ui/<轮名>/`。
 
@@ -238,7 +238,7 @@ version 1、version 2 和准确文件 Vitest 入口均关闭子项自动维护�
 
 [开发环境](../../docs/reference/development.md)维护具体运行要求；[工具总索引](../README.md)用于按任务定位。以下各表按用途列出本分类文件，内部辅助不作为独立业务命令。
 
-截图统一通过 [support/screenshots.mjs](support/screenshots.mjs) 或既有共享 writer 保存。默认保留关键／失败 PNG；普通预览显式使用 WebP 品质90，矩阵代表筛选保留完整断言与必要边界，报告须消费返回的实际路径。输出目录的 `screenshot-index.json` 留存请求与代表／编码关系。规则素材捕获保留原格式。公共回归包含隐藏 Edge／WebView2 实测，需当前开发 EXE、系统 Edge 与锁定的 Python／Pillow；原生 profile 随进程关闭后交给既有临时目录维护，继续保护近期文件。策略、依赖与自动维护边界见[截图与产物归属](../maintenance/README.md#截图与产物归属)。
+截图统一通过 [support/screenshots.mjs](support/screenshots.mjs) 或既有共享 writer 保存。检查期间按需保存关键／失败 PNG；普通预览显式使用 WebP 品质90，矩阵代表筛选保留完整断言与必要边界，报告须消费返回的实际路径。输出目录的 `screenshot-index.json` 记录请求与代表／编码关系。规则素材捕获保留原格式。公共回归包含隐藏 Edge／WebView2 实测，需当前开发 EXE、系统 Edge 与锁定的 Python／Pillow；原生 profile 随进程关闭后交给既有临时目录维护，继续保护近期文件。策略、依赖与自动维护边界见[截图与产物归属](../maintenance/README.md#截图与产物归属)。
 
 ## 截图、盒子与桌面工具
 
@@ -674,7 +674,7 @@ node tools/test/runner/scene-plan.mjs --task=layout-example --run=gallery-a --sc
 --output=artifacts/maintenance/<任务唯一ID>/<新专项轮名>
 ```
 
-before或双阶段时另传`--before-bundle=tmp/<任务唯一ID>/fixture-<改前构建轮名>/bundle`；建议分别保留before和after的新轮报告。`--source-report`绑定对应`result: built`构建报告，并复核其中输入SHA；省略时从bundle的`fixture-<构建轮名>`推导同任务证据目录下的构建报告。before单阶段源码SHA绑定任务基线，after 绑定含竞价样式在内的当前运行源码；过期输入拒绝继续，不能把旧bundle配上新源码通过结论。两个入口均会写指定全新报告／截图目录，临时构建、状态及浏览器数据集中在任务下，浏览器`TEMP`／`TMP`为`browser-temp/`；实际浏览器检查使用隐藏静音Edge与`127.0.0.1`夹具服务，关闭子检查自动维护。合法规则投影与受控传输不证明真实Socket通信、服务器保存、物理设备或安装器。
+before或双阶段时另传`--before-bundle=tmp/<任务唯一ID>/fixture-<改前构建轮名>/bundle`；对账完成前分别保留before和after的新轮报告。`--source-report`绑定对应`result: built`构建报告，并复核其中输入SHA；省略时从bundle的`fixture-<构建轮名>`推导同任务证据目录下的构建报告。before单阶段源码SHA绑定任务基线，after 绑定含竞价样式在内的当前运行源码；过期输入拒绝继续，不能把旧bundle配上新源码通过结论。两个入口均会写指定全新报告／截图目录，临时构建、状态及浏览器数据集中在任务下，浏览器`TEMP`／`TMP`为`browser-temp/`；实际浏览器检查使用隐藏静音Edge与`127.0.0.1`夹具服务，关闭子检查自动维护。合法规则投影与受控传输不证明真实Socket通信、服务器保存、物理设备或安装器。
 
 [拍卖几何入口](games/modern-art/verify-modern-art-auction-layout.mjs)采用相同版本 2 计划，范围为 `game:modern-art`，脚本为 `tools/test/games/modern-art/verify-modern-art-auction-layout.mjs`。常规检查使用下列参数。
 

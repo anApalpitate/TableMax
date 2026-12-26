@@ -103,7 +103,7 @@ UNO 的经典 108 牌数据、规则／计分／秘密投影、策略、三端 U
 | 当前完整EXE、待验候选与本地清单、内部payload及逐文件manifest | EXE和本地清单在 `artifacts/releases/`，载荷／current／candidate记录在 `artifacts/package-payloads/`；保护当前交付与待验候选，推广须实际安装证明，旧程序只走[安全清理入口](development.md#清理本地中间物) |
 | 安装身份、更新事务、原数据／模块、损坏隔离及旧便携源         | 属于真实安装I/B/D/G或明确隔离夹具；默认卸载保留数据，不按未知文件或父目录推定删除权，未完成恢复记录持续保护                                                                                              |
 | 应用与游戏签名私钥                                           | 仅受保护本地 `secrets/`，Git／程序／source ZIP／日志均排除；应用公钥在 `apps/desktop/native/ApplicationUpdateKeys.json`，与游戏根分离                                                                    |
-| 当前截图／历史 JSON、失败及返修文字记录、历史包核验          | 对应 `artifacts/phase-*/` 或 `artifacts/maintenance/`；保留实际版本、构建及运行时边界                                                                                                                    |
+| 验证摘要、失败与返修文字记录、正式验收必需原件               | 对应 `artifacts/phase-*/` 或 `artifacts/maintenance/`，保留实际版本、构建及运行时边界。过程图与测试副本按[任务收尾](workspace-maintenance.md#开发任务收尾与中断回收)回收                                 |
 | 逐项累计测试通过率与运行明细                                 | `artifacts/maintenance/test-history/`；跨版本统计与失败证据，不能当作可再生缓存或随历史版本清空                                                                                                          |
 | 规则研究响应、PDF、用户原始截图、转录及哈希                  | 对应游戏研究证据目录；不是运行资源，也不因研究完成丢弃，采用依据见对应 sources.md                                                                                                                        |
 | imagegen 原图、未采用候选、透明度／尺寸／哈希检查、前后对比  | 对应素材证据目录与资源清单；已导入运行资源和原始输入分别维护                                                                                                                                             |
