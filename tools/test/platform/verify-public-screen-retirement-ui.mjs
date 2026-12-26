@@ -1,3 +1,4 @@
+import { captureReportScreenshot } from '../support/report-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
@@ -564,11 +565,15 @@ ${pilot ? '' : frameSmoke ? `const selectedGame=new URLSearchParams(location.sea
             `${item.id}-failure.png`,
           );
           await mkdir(join(output, 'screenshots'), { recursive: true });
-          await page.screenshot({
-            path: diagnostic,
-            fullPage: true,
-            animations: 'disabled',
-          });
+          await captureReportScreenshot(
+            page,
+            {
+              path: diagnostic,
+              fullPage: true,
+              animations: 'disabled',
+            },
+            'process',
+          );
           report.checks.push({
             ...item,
             result: 'failed',
@@ -1074,16 +1079,20 @@ ${pilot ? '' : frameSmoke ? `const selectedGame=new URLSearchParams(location.sea
         await mkdir(join(layoutBaseline ? output : work, 'screenshots'), {
           recursive: true,
         });
-        await page.screenshot({
-          path: screenshot,
-          fullPage: !(
-            layoutBaseline &&
-            item.key === 'manila' &&
-            item.role === 'player' &&
-            item.width < 640
-          ),
-          animations: 'disabled',
-        });
+        await captureReportScreenshot(
+          page,
+          {
+            path: screenshot,
+            fullPage: !(
+              layoutBaseline &&
+              item.key === 'manila' &&
+              item.role === 'player' &&
+              item.width < 640
+            ),
+            animations: 'disabled',
+          },
+          'process',
+        );
         report.screenshots.push({
           ...item,
           path: local(screenshot),
@@ -1155,11 +1164,15 @@ ${pilot ? '' : frameSmoke ? `const selectedGame=new URLSearchParams(location.sea
           await mkdir(join(layoutBaseline ? output : work, 'screenshots'), {
             recursive: true,
           });
-          await page.screenshot({
-            path: diagnosticPath,
-            fullPage: true,
-            animations: 'disabled',
-          });
+          await captureReportScreenshot(
+            page,
+            {
+              path: diagnosticPath,
+              fullPage: true,
+              animations: 'disabled',
+            },
+            'process',
+          );
           diagnostic = {
             path: local(diagnosticPath),
             sha256: hash(await readFile(diagnosticPath)),

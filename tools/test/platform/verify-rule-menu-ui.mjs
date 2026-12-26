@@ -1,3 +1,4 @@
+import { captureReportScreenshot } from '../support/report-screenshots.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -149,7 +150,11 @@ try {
             })),
           }));
           const name = `${key}-${role}-${w}-${kind}.png`;
-          await page.screenshot({ path: path.join(dir, name) });
+          await captureReportScreenshot(
+            page,
+            { path: path.join(dir, name) },
+            'process',
+          );
           records.push({
             key,
             role,
@@ -243,7 +248,11 @@ try {
                       text: e.innerText,
                     }));
                   const detailFile = `${key}-${role}-${w}-chapter-${item.value}.png`;
-                  await page.screenshot({ path: path.join(dir, detailFile) });
+                  await captureReportScreenshot(
+                    page,
+                    { path: path.join(dir, detailFile) },
+                    'process',
+                  );
                   chapterChecks.push({
                     key,
                     role,
@@ -321,11 +330,13 @@ try {
           await page.keyboard.press('Escape');
         } catch (e) {
           failures.push({ key, role, w, kind, error: e.message });
-          await page
-            .screenshot({
+          await captureReportScreenshot(
+            page,
+            {
               path: path.join(dir, `${key}-${role}-${w}-${kind}-failure.png`),
-            })
-            .catch(() => {});
+            },
+            'process',
+          ).catch(() => {});
           await page.keyboard.press('Escape').catch(() => {});
           if (failures.length >= 10) throw e;
         }

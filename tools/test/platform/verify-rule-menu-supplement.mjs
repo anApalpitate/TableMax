@@ -1,3 +1,4 @@
+import { captureReportScreenshot } from '../support/report-screenshots.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -72,7 +73,11 @@ try {
           );
         }
         const file = key.replaceAll(':', '-') + '-' + width + '.png';
-        await page.screenshot({ path: path.join(dir, file) });
+        await captureReportScreenshot(
+          page,
+          { path: path.join(dir, file) },
+          'process',
+        );
         rows.push({ key, width, file, text, passed: true });
       } catch (e) {
         failures.push({ key, width, error: e.message });

@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { resolve, dirname } from 'node:path';
 import {
@@ -14,12 +15,15 @@ import {
 import {
   beginTask,
   recordOutputs,
+  recordRuntime,
+  recordScene,
   taskPaths,
   snapshot,
 } from './task-outputs.mjs';
 import { closeTask, recoverTasks } from './task-close.mjs';
 import { auditTaskDelivery } from './task-delivery.mjs';
 import { EvidenceIndex, keyOf } from '../test/runner/evidence.mjs';
+import { captureReportScreenshot } from '../test/support/report-screenshots.mjs';
 
 function fixture(t) {
   const base = resolve('tmp');
@@ -251,4 +255,210 @@ test('an abandoned producer cannot erase a shared output or a replacement with t
     [],
   );
   assert(has(path));
+});
+
+test('studio and review collect only indexed passing captures after the last reader', (t) => {
+  const { root, id, output, put, close, has } = fixture(t);
+  for (const mode of ['studio', 'review', 'failed']) {
+    const base = output + '/ui/' + mode + '/';
+    const report = {
+      task: id,
+      id: mode,
+      captures: [],
+      result: mode === 'failed' ? 'failed' : 'passed',
+    };
+    if (mode === 'studio') {
+      report.checks = { delta: { test: 1 } };
+      report.editor = { hit: true };
+      put(
+        base + 'appearance.json',
+        JSON.stringify(report.checks.delta, null, 2) + '\n',
+      );
+    } else report.review = { verified: true };
+    put(base + 'studio.png');
+    put(base + 'unlisted.png');
+    const records = [
+      {
+        path: 'studio.png',
+        sha256: snapshot(root, base + 'studio.png').sha256,
+        purpose: 'key',
+      },
+    ];
+    put(base + 'screenshot-index.json', JSON.stringify({ records }));
+    put(base + 'report.json', JSON.stringify(report));
+    recordScene(root, report, 'ui', new Set());
+  }
+  assert.equal(close({ apply: false }).count, 7);
+  close();
+  for (const mode of ['studio', 'review', 'failed']) {
+    const base = output + '/ui/' + mode + '/';
+    assert.equal(has(base + 'studio.png'), mode === 'failed');
+    assert(has(base + 'unlisted.png'));
+    assert(!has(base + 'appearance.json'));
+  }
+});
+test('verified runtime copies require exact paths, hash and size and stay separate from saves', (t) => {
+  const { root, id, work, put, close, has } = fixture(t);
+  const copies = ['source-runtime-Ab34eD', 'delivery-session-azAZ09'];
+  for (const dir of copies) {
+    const base = work + '/' + dir + '/';
+    const paths = [
+      'app/node.exe',
+      'app/web/index.html',
+      'app/preinstalled-games/blobs/' + 'a'.repeat(64) + '.zip',
+    ];
+    const files = paths.map((path) => {
+      put(base + path);
+      return { ...snapshot(root, base + path), path };
+    });
+    const bad = (f) => assert.throws(() => recordRuntime(root, id, dir, [f]));
+    bad({ ...files[0], bytes: 0 });
+    bad({ ...files[0], sha256: '0'.repeat(64) });
+    for (const path of [
+      'app/user.exe',
+      'data/room.sqlite',
+      'app/saves/data.json',
+    ]) {
+      put(base + path);
+      bad({ ...files[0], path });
+    }
+    assert.throws(() =>
+      recordOutputs(root, id, 'runtime', [base + 'app/node.exe']),
+    );
+    assert.throws(() => recordRuntime(root, id, '../other', files));
+    recordRuntime(root, id, dir, files);
+  }
+  const keep = [work + '/' + copies[1] + '/app/node.exe'];
+  assert.equal(close({ apply: false, keep }).count, 3);
+  const summary = close({ keep });
+  assert.equal(summary.retained.length, 3);
+  for (const dir of copies) {
+    assert(has(work + '/' + dir + '/data/room.sqlite'));
+    assert.equal(has(work + '/' + dir + '/app/node.exe'), dir === copies[1]);
+  }
+});
+test('a changed extraction blocks the whole close before consumption', (t) => {
+  const { root, id, work, put, close, has, control } = fixture(t);
+  const dir = 'delivery-session-123456',
+    path = 'app/.tablemax-release.json';
+  const file = work + '/' + dir + '/' + path;
+  put(file);
+  recordRuntime(root, id, dir, [{ ...snapshot(root, file), path }]);
+  assert.throws(() => close({ beforeApply: () => put(file, 'changed') }));
+  assert(has(file) && !has(control + '/consumed.json'));
+});
+
+test('only verified temporary galleries retire and a referenced page blocks retirement', (t) => {
+  const { root, id, output, work, put, close, has } = fixture(t);
+  const page = work + '/draft.html',
+    base = output + '/review/draft/';
+  const config = work + '/draft.gallery.json';
+  put(config);
+  put(page);
+  put(base + 'desktop.png');
+  put(
+    base + 'report.json',
+    JSON.stringify({
+      task: id,
+      id: 'draft',
+      result: 'passed',
+      html: snapshot(root, page).sha256,
+    }),
+  );
+  recordOutputs(
+    root,
+    id,
+    'gallery',
+    [page, base + 'desktop.png', base + 'report.json'],
+    { run: 'draft' },
+  );
+  assert.throws(() => close({ keep: [page] }), /offline gallery/);
+  assert(has(page));
+  assert.equal(close().count, 3);
+  assert(!has(page) && has(config));
+});
+
+test('report captures need a passing parent, never claim failures or delivery outputs', (t) => {
+  const { root, id, put, has, output, close } = fixture(t);
+  const run = '11111111-1111-1111-1111-111111111111';
+  const report =
+    'artifacts/maintenance/test-history/runs/' + run + '/results.json';
+  put(report, JSON.stringify({ run: { id: run, state: 'passed' } }));
+  recordOutputs(root, id, 'verification', [report], { run, state: 'passed' });
+  for (const [name, owner] of [
+    ['first', run],
+    ['aborted', 'missing'],
+  ]) {
+    const path = output + '/' + name + '/screenshots/lobby.png';
+    put(path);
+    recordOutputs(root, id, 'run-capture', [path], { run: owner });
+  }
+  for (const name of [
+    'delivery/chosen.png',
+    'first/failure-host.png',
+    'first/room.sqlite',
+  ]) {
+    put(output + '/' + name);
+    assert.throws(() =>
+      recordOutputs(root, id, 'run-capture', [output + '/' + name], { run }),
+    );
+  }
+  close();
+  assert(!has(output + '/first/screenshots/lobby.png'));
+  assert(has(output + '/aborted/screenshots/lobby.png'));
+});
+test('formal screenshots preserve the exact caller options and return bytes', async () => {
+  const options = { path: 'formal.png', fullPage: true };
+  const bytes = Buffer.from('fixture');
+  const target = {
+    screenshot: async (opts) => {
+      assert.deepEqual(opts, options);
+      return bytes;
+    },
+  };
+  assert.equal(await captureReportScreenshot(target, options, 'formal'), bytes);
+});
+
+test('a scoped producer records new report PNGs without overwriting existing files', (t) => {
+  const { root, id, output, close, put, has } = fixture(t);
+  const run = '22222222-2222-2222-2222-222222222222';
+  const report =
+    'artifacts/maintenance/test-history/runs/' + run + '/results.json';
+  put(report, JSON.stringify({ run: { id: run, state: 'passed' } }));
+  recordOutputs(root, id, 'verification', [report], { run, state: 'passed' });
+  const path = output + '/sample/screenshots/frame.png';
+  const module = new URL(
+    '../test/support/report-screenshots.mjs',
+    import.meta.url,
+  );
+  execFileSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      `
+    import assert from 'node:assert/strict';
+    import {captureReportScreenshot} from ${JSON.stringify(module.href)};
+    const bytes=Buffer.from('frame');
+    const write=()=>captureReportScreenshot({screenshot:async opts=>{
+      assert.deepEqual(opts,{fullPage:true,type:'png'});
+      return bytes;
+    }},{path:${JSON.stringify(path)},fullPage:true},'process');
+    assert.equal(await write(),bytes);
+    await assert.rejects(write,/fresh task capture/);
+  `,
+    ],
+    {
+      cwd: root,
+      env: {
+        ...process.env,
+        TABLEMAX_TASK_ID: id,
+        TABLEMAX_TEST_HISTORY_RUN_ID: run,
+      },
+      windowsHide: true,
+    },
+  );
+  assert(has(path));
+  close();
+  assert(!has(path));
 });

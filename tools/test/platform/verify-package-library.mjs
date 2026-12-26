@@ -1,3 +1,4 @@
+import { captureReportScreenshot } from '../support/report-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -405,10 +406,14 @@ try {
           ].map((el) => el.dataset.resourceState),
         };
       });
-      await page.screenshot({
-        path: join(output, `${role}-${width}x${height}.png`),
-        fullPage: false,
-      });
+      await captureReportScreenshot(
+        page,
+        {
+          path: join(output, `${role}-${width}x${height}.png`),
+          fullPage: false,
+        },
+        'formal',
+      );
       result.role = role;
       result.viewport = { width, height };
       report.layouts.push(result);
@@ -532,9 +537,11 @@ try {
   console.error(error.message);
   process.exitCode = 1;
   if (host)
-    await host
-      .screenshot({ path: join(output, 'failure.png') })
-      .catch(() => {});
+    await captureReportScreenshot(
+      host,
+      { path: join(output, 'failure.png') },
+      'formal',
+    ).catch(() => {});
 } finally {
   await desktop?.close().catch((error) => {
     report.shutdownError = error.message;

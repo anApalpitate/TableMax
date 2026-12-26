@@ -1,3 +1,4 @@
+import { captureReportScreenshot } from '../support/report-screenshots.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
@@ -78,12 +79,16 @@ export async function runStates({ task, evidence }) {
             );
             assert(requests > n);
           }
-          await p.screenshot({
-            path: path.join(
-              dir,
-              `${key}-${role}-${loadFailure ? 'failure' : 'state'}.png`,
-            ),
-          });
+          await captureReportScreenshot(
+            p,
+            {
+              path: path.join(
+                dir,
+                `${key}-${role}-${loadFailure ? 'failure' : 'state'}.png`,
+              ),
+            },
+            'process',
+          );
           assert.equal(await p.locator('dialog[open]').count(), 1);
           await p.keyboard.press('Escape');
           await p
@@ -96,9 +101,13 @@ export async function runStates({ task, evidence }) {
           checks.push({ key, role, paused, loadFailure, requests });
         } catch (e) {
           failures.push({ key, role, paused, loadFailure, error: e.stack });
-          await p.screenshot({
-            path: path.join(dir, `${key}-${role}-assertion-failure.png`),
-          });
+          await captureReportScreenshot(
+            p,
+            {
+              path: path.join(dir, `${key}-${role}-assertion-failure.png`),
+            },
+            'process',
+          );
         } finally {
           await ctx.close();
         }

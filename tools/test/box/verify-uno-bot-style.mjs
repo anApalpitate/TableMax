@@ -1,3 +1,4 @@
+import { captureReportScreenshot } from '../support/report-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, writeFile, readFile } from 'node:fs/promises';
@@ -265,7 +266,7 @@ try {
     '捣蛋王人机',
   );
   const styleScreenshot = join(output, 'uno-bot-style-390.png');
-  await page.screenshot({ path: styleScreenshot });
+  await captureReportScreenshot(page, { path: styleScreenshot }, 'process');
   report.screenshots.push(styleScreenshot);
   await render({
     game: 'pokemon-encounters',
@@ -525,7 +526,7 @@ try {
     options: { capture: true, training: true },
   });
   const learningScreenshot = join(output, 'host-learning-390.png');
-  await page.screenshot({ path: learningScreenshot });
+  await captureReportScreenshot(page, { path: learningScreenshot }, 'process');
   report.screenshots.push(learningScreenshot);
   await render({ role: 'player', owner: true, botLearning });
   assert.equal(await capture.count(), 0);

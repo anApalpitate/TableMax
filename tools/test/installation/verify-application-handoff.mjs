@@ -1,3 +1,4 @@
+import { captureReportScreenshot } from '../support/report-screenshots.mjs';
 import { failureLimit } from '../runner/failure-policy.mjs';
 import {
   prepareHandoffFixture,
@@ -1076,7 +1077,7 @@ export async function verifyApplicationHandoff({
       const text = await dialog.innerText();
       assert(/[\u4e00-\u9fff]/.test(text));
       const screenshot = join(directory, 'cold-update-panel.png');
-      await page.screenshot({ path: screenshot });
+      await captureReportScreenshot(page, { path: screenshot }, 'formal');
       const exit = await stopPersistentHost(ready, directory);
       await browser.close();
       browser = null;

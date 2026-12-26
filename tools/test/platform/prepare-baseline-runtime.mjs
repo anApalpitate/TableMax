@@ -9,7 +9,12 @@ import {
   lstat,
   copyFile,
 } from 'node:fs/promises';
-import { join, resolve, dirname, sep } from 'node:path';
+import { basename, join, resolve, dirname, sep, relative } from 'node:path';
+import {
+  activeTask,
+  recordOutputs,
+  recordRuntime,
+} from '../../maintenance/task-outputs.mjs';
 import { assertWorkspaceRoot } from '../../shared/workspace-root.mjs';
 import { applicationVersion } from '../../shared/application-version.mjs';
 import { createReadPhase } from '../../build/read-phase.mjs';
@@ -74,7 +79,23 @@ await packageGames({
     process.env.TABLEMAX_GAME_SIGNING_KEY ??
     resolve('secrets/game-release-ed25519.pem'),
 });
-const verification = await verifyGamePackages({ out, tag: releaseTag });
+const taskId = task.slice(4);
+const tracked = activeTask(process.cwd(), taskId);
+const verification = await verifyGamePackages({
+  out,
+  tag: releaseTag,
+  onProbe(probe) {
+    if (tracked)
+      recordOutputs(
+        process.cwd(),
+        taskId,
+        'resource-probe',
+        ['entry.ts', 'texture.webp'].map(
+          (name) => task + '/' + basename(probe) + '/' + name,
+        ),
+      );
+  },
+});
 assert(verification.passed);
 const bytes = await readFile(
   join(out, 'TableMax-game-catalog-' + releaseTag + '.json'),
@@ -108,6 +129,15 @@ await writeFile(
   ) + '\n',
   { flag: 'wx' },
 );
+const generated = new Set([
+  'package.json',
+  'web/catalog.json',
+  'preinstalled-games/bootstrap.json',
+  'preinstalled-games/catalog.json',
+  ...catalog.blobs.map(
+    (blob) => 'preinstalled-games/blobs/' + blob.id + '.zip',
+  ),
+]);
 let links = '';
 for (const unit of units) {
   const isGame = unit.id.startsWith('game-');
@@ -131,6 +161,7 @@ for (const unit of units) {
       constants.COPYFILE_EXCL,
     );
     assert.equal(sha(await readFile(path)), f.sha256);
+    generated.add(relative(app, path).replaceAll('\\', '/'));
     if (unit.id === 'platform-runtime' && f.path.endsWith('.css'))
       links += '<link rel="stylesheet" href="/runtime/v1/' + f.path + '">';
   }
@@ -197,6 +228,28 @@ await writeFile(
   JSON.stringify(record, null, 2) + '\n',
   { flag: 'wx' },
 );
+if (tracked) {
+  const files = record.files
+    .filter((f) => generated.has(f.path))
+    .map((f) => ({ ...f, path: 'app/' + f.path }));
+  const signed = new Set([
+    'build-record.json',
+    'verification.json',
+    'TableMax-game-catalog-' + releaseTag + '.json',
+    ...catalog.blobs.map((blob) => blob.assetName),
+  ]);
+  for (const file of await inventory(out)) {
+    if (signed.has(file.path))
+      files.push({ ...file, path: 'signed/' + file.path });
+  }
+  const proof = Buffer.from(JSON.stringify(record, null, 2) + '\n');
+  files.push({
+    path: 'source-runtime.json',
+    bytes: proof.length,
+    sha256: sha(proof),
+  });
+  recordRuntime(process.cwd(), taskId, basename(root), files);
+}
 console.log(
   JSON.stringify({
     app,

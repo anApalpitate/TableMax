@@ -1,3 +1,4 @@
+import { captureReportScreenshot } from '../support/report-screenshots.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -124,7 +125,11 @@ try {
   assert.equal(await stacking.isEnabled(), true);
   const delay = page.getByRole('slider', { name: '抓漏延迟', exact: true });
   assert.equal(await delay.inputValue(), '500');
-  await page.screenshot({ path: path.join(work, 'host-before.png') });
+  await captureReportScreenshot(
+    page,
+    { path: path.join(work, 'host-before.png') },
+    'process',
+  );
   report.checks.push(
     'Host settings load through real production module descriptor and JS; default stacking on and delay 500ms',
   );
@@ -150,7 +155,11 @@ try {
   await page.getByRole('button', { name: '游戏设置', exact: true }).click();
   assert.equal(await stacking.getAttribute('aria-checked'), 'false');
   assert.equal(await delay.inputValue(), '0');
-  await page.screenshot({ path: path.join(work, 'host-saved.png') });
+  await captureReportScreenshot(
+    page,
+    { path: path.join(work, 'host-saved.png') },
+    'process',
+  );
   report.checks.push(
     'Actual room command saves changed UNO setup; reopening reads authoritative values',
   );
@@ -193,7 +202,11 @@ try {
       .count(),
     0,
   );
-  await player.screenshot({ path: path.join(work, 'player-readonly.png') });
+  await captureReportScreenshot(
+    player,
+    { path: path.join(work, 'player-readonly.png') },
+    'process',
+  );
   report.checks.push(
     'Unprivileged phone player loads same real module with current setup read-only and no apply action',
   );

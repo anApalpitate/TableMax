@@ -1,3 +1,4 @@
+import { captureReportScreenshot } from '../support/report-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -138,7 +139,11 @@ const root=createRoot(document.querySelector('#root')!);root.render(<Probe/>);(w
         .height === 380,
   );
   report.checks.push('actual-resize');
-  await page.screenshot({ path: join(output, 'measurement.png') });
+  await captureReportScreenshot(
+    page,
+    { path: join(output, 'measurement.png') },
+    'process',
+  );
   await page.evaluate(() => window.dispose());
   assert.equal(await page.evaluate(() => window.resizeBalance), 0);
   report.checks.push('resize-subscriptions-cleaned');

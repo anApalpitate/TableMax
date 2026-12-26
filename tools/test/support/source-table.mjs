@@ -362,14 +362,7 @@ export async function verifyTable(
       join(output, 'report.json'),
       JSON.stringify(report, null, 2) + '\n',
     );
-    if (tracked)
-      recordScene(
-        process.cwd(),
-        report,
-        area,
-        scenes,
-        Boolean(studio || review),
-      );
+    if (tracked) recordScene(process.cwd(), report, area, scenes);
     console.log(
       JSON.stringify({
         id,

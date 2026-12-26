@@ -1,3 +1,4 @@
+import { captureReportScreenshot } from '../support/report-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile, stat } from 'node:fs/promises';
@@ -114,7 +115,11 @@ try {
   const bounds = await page.locator('.phone-orientation-guard').boundingBox();
   assert(bounds.width >= 843 && bounds.height >= 389);
   report.checks.push('guard-fills-viewport');
-  await page.screenshot({ path: join(output, 'phone-landscape.png') });
+  await captureReportScreenshot(
+    page,
+    { path: join(output, 'phone-landscape.png') },
+    'process',
+  );
   await page.emulateMedia({ reducedMotion: 'reduce' });
   assert.equal(
     await page

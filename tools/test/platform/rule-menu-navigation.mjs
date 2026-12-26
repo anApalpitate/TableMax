@@ -1,3 +1,4 @@
+import { captureReportScreenshot } from '../support/report-screenshots.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
@@ -195,7 +196,11 @@ export async function runNavigation({ task, evidence }) {
         `${role}: dedicated history top, heading focus, return to rebuilt entry and original scroll`,
       );
       assert.deepEqual(await page.evaluate(() => window.fixtureCommands), []);
-      await page.screenshot({ path: `${dir}/${role}-menu-return.png` });
+      await captureReportScreenshot(
+        page,
+        { path: `${dir}/${role}-menu-return.png` },
+        'process',
+      );
       await ctx.close();
     }
     const ctx = await browser.newContext({
@@ -224,7 +229,11 @@ export async function runNavigation({ task, evidence }) {
     checks.push(
       'box: seat action → rename → Escape restores seat entry, no command',
     );
-    await page.screenshot({ path: `${dir}/box-seat-return.png` });
+    await captureReportScreenshot(
+      page,
+      { path: `${dir}/box-seat-return.png` },
+      'process',
+    );
     await ctx.close();
   } catch (error) {
     failures.push(error.stack ?? String(error));

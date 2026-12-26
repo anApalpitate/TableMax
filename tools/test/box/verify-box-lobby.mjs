@@ -1,3 +1,4 @@
+import { captureReportScreenshot } from '../support/report-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, writeFile, readFile } from 'node:fs/promises';
@@ -161,7 +162,11 @@ try {
       report.checks.push(`host actions ${w}x${h} ${status}`);
       if (status === 'playing') {
         const path = join(output, `host-${w}.png`);
-        await page.screenshot({ path, fullPage: true });
+        await captureReportScreenshot(
+          page,
+          { path, fullPage: true },
+          'process',
+        );
         report.screenshots.push(path);
       }
     }
@@ -218,7 +223,7 @@ try {
         paused: false,
       });
       const path = join(output, `return-${status}-${w}.png`);
-      await page.screenshot({ path, fullPage: true });
+      await captureReportScreenshot(page, { path, fullPage: true }, 'process');
       report.screenshots.push(path);
       const profile = await page.evaluate(() => {
         const card = document.querySelector('.player-actions');
@@ -324,7 +329,7 @@ try {
       }
       report.checks.push(`layout ${w}x${h} joining=${joining}`);
       const path = join(output, `${w}-${joining ? 'join' : 'self'}.png`);
-      await page.screenshot({ path, fullPage: true });
+      await captureReportScreenshot(page, { path, fullPage: true }, 'process');
       report.screenshots.push(path);
     }
   }
@@ -382,7 +387,11 @@ try {
   });
   await render({ kind: 'saved', message: '已保存' });
   await page.locator('.box-save-feedback').waitFor({ state: 'visible' });
-  await page.screenshot({ path: join(output, 'saved.png') });
+  await captureReportScreenshot(
+    page,
+    { path: join(output, 'saved.png') },
+    'process',
+  );
   await page.waitForTimeout(1900);
   assert.equal(await page.locator('.box-save-feedback').count(), 0);
   await render({});
@@ -452,10 +461,14 @@ try {
           ),
         );
         if (role === 'player')
-          await page.screenshot({
-            path: join(output, id + '-' + w + '-intro.png'),
-            fullPage: true,
-          });
+          await captureReportScreenshot(
+            page,
+            {
+              path: join(output, id + '-' + w + '-intro.png'),
+              fullPage: true,
+            },
+            'process',
+          );
         await page.keyboard.press('Escape');
         assert.equal(await page.locator('.game-introduction').count(), 0);
         assert.equal(
@@ -515,7 +528,11 @@ try {
           'save avoids header controls ' + w,
         );
     }
-    await page.screenshot({ path: join(output, 'saved-' + w + '.png') });
+    await captureReportScreenshot(
+      page,
+      { path: join(output, 'saved-' + w + '.png') },
+      'process',
+    );
     report.checks.push('safe save anchor ' + w);
   }
   report.sources = {};

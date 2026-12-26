@@ -132,7 +132,7 @@ const area = '(?:ui|matrix)/[a-z0-9][a-z0-9-]{0,69}/';
 const result = new RegExp(
   '^' +
     area +
-    '(?:[a-z-]+/)?(?:report\\.json|inputs\\.json|screenshot-index\\.json|[\\w.-]+\\.png)$',
+    '(?:[a-z-]+/)?(?:report\\.json|appearance\\.json|inputs\\.json|screenshot-index\\.json|[\\w.-]+\\.png|process/[\\w.-]+\\.webp)$',
 );
 const service = new RegExp(
   '^' +
@@ -155,6 +155,29 @@ export function allowed(task, kind, path) {
       path.startsWith(task.output + '/') &&
       result.test(path.slice(task.output.length + 1))
     );
+  if (kind === 'run-capture') {
+    const base = [task.output, task.work].find((dir) =>
+      path.startsWith(dir + '/'),
+    );
+    if (!base) return false;
+    const name = path.slice(base.length + 1);
+    return (
+      /^(?!(?:delivery|research|assets|materials|originals?)\/)(?:shared\/)?[a-z0-9][a-z0-9-]{0,70}\/(?:screenshots\/)?[\w.-]+\.png$/.test(
+        name,
+      ) && !/(?:^|[-_./])(?:failure|failed|error)(?:[-_.]|$)/i.test(name)
+    );
+  }
+  if (kind === 'gallery') {
+    const base = task.output + '/review/';
+    return (
+      (path.startsWith(base) &&
+        /^[a-z][a-z0-9-]{0,69}\/(?:report\.json|(?:desktop|mobile|screen-\d+-\d+)\.png)$/.test(
+          path.slice(base.length),
+        )) ||
+      (path.startsWith(task.work + '/') &&
+        /^[a-z][a-z0-9-]{0,69}\.html$/.test(path.slice(task.work.length + 1)))
+    );
+  }
   if (!path.startsWith(task.work + '/')) return false;
   const name = path.slice(task.work.length + 1);
   switch (kind) {
@@ -162,8 +185,16 @@ export function allowed(task, kind, path) {
       return /^(?:ui|matrix)\/[a-z0-9-]+\/preview\.html$/.test(name);
     case 'service':
       return service.test(name);
+    case 'runtime':
+      return runtimeMember(name);
+    case 'resource-probe':
+      return /^game-resource-byte-proof-[a-zA-Z0-9]{6}\/(entry\.ts|texture\.webp)$/.test(
+        name,
+      );
     case 'plan':
       return /^[a-z][a-z0-9-]{0,55}\.json$/.test(name);
+    case 'gallery-config':
+      return /^[a-z][a-z0-9-]{0,69}\.gallery\.json$/.test(name);
     case 'compiler':
       return /^(?:[a-z0-9_-]+\/)*[a-f0-9]{64}\.tsbuildinfo$/.test(name);
     case 'bundle':
@@ -178,7 +209,60 @@ export function allowed(task, kind, path) {
       return false;
   }
 }
+function runtimeMember(name) {
+  const match = /^(source-runtime|delivery-session)-[a-zA-Z0-9]{6}\/(.+)$/.exec(
+    name,
+  );
+  if (!match) return false;
+  const file = match[2];
+  if (match[1] === 'source-runtime') {
+    if (
+      /^(?:source-runtime\.json|signed\/(?:build-record\.json|verification\.json|TableMax-game-catalog-v\d+\.\d+\.\d+\.json|TableMax-(?:code|resources)-[a-f0-9]{64}\.zip))$/.test(
+        file,
+      )
+    )
+      return true;
+  } else if (file === 'app/.tablemax-release.json') return true;
+  if (!file.startsWith('app/')) return false;
+  const member = file.slice(4);
+  return [
+    /^(?:node\.exe|TableMax\.exe(?:\.config)?|(?:Node|WebView2)-(?:LICENSE|NOTICE)\.txt)$/,
+    /^(?:Microsoft\.Web\.WebView2\.(?:Core|WinForms)\.dll|WebView2Loader\.dll)$/,
+    /^(?:(?:server|bot-worker)\.cjs(?:\.br)?|package\.json)$/,
+    /^preinstalled-games\/(?:(?:catalog|bootstrap)\.json|blobs\/[a-f0-9]{64}\.zip)$/,
+    /^web\/(?:index\.html|catalog\.json|games\/[a-z0-9-]+\/metadata\/cover\.webp)$/,
+    /^web\/(?:assets\/|runtime\/v1\/(?:assets\/)?)[\w.-]+\.(?:js|css|png|webp|svg|avif|jpg|ico|woff2?|mp3|ogg|wav|flac)(?:\.br)?$/,
+  ].some((pattern) => pattern.test(member));
+}
+
+// Producers submit a verified member list, never a recursive claim on a work tree.
+export function recordRuntime(root, id, directory, records) {
+  const task = activeTask(root, id);
+  if (!task) return;
+  assert(/^(source-runtime|delivery-session)-[a-zA-Z0-9]{6}$/.test(directory));
+  const prefix = task.work + '/' + directory + '/';
+  const expected = new Map(records.map((f) => [prefix + f.path, f]));
+  assert(
+    expected.size && expected.size === records.length,
+    'Duplicate runtime member',
+  );
+  register(root, id, 'runtime', [...expected.keys()], { directory }, (file) => {
+    const source = expected.get(file.path);
+    assert.equal(file.bytes, source.bytes);
+    assert.equal(
+      file.sha256,
+      source.sha256,
+      'Runtime member differs from verified input',
+    );
+  });
+}
+
 export function recordOutputs(root, id, kind, paths, details = {}) {
+  assert.notEqual(kind, 'runtime', 'Use verified runtime registration');
+  register(root, id, kind, paths, details);
+}
+
+function register(root, id, kind, paths, details, verify) {
   const task = activeTask(root, id);
   if (!task) return;
   const files = [...new Set(paths)].map((path) => {
@@ -186,7 +270,9 @@ export function recordOutputs(root, id, kind, paths, details = {}) {
       allowed(task, kind, path),
       'Unrecognized ' + kind + ' output: ' + path,
     );
-    return snapshot(root, path);
+    const file = snapshot(root, path);
+    verify?.(file);
+    return file;
   });
   const entry = {
     version: 1,
@@ -203,7 +289,7 @@ export function recordOutputs(root, id, kind, paths, details = {}) {
     { flag: 'wx' },
   );
 }
-export function recordScene(root, report, area, scenes, keep) {
+export function recordScene(root, report, area, scenes) {
   const { task: id, id: run, game, head, result: status } = report;
   const task = activeTask(root, id);
   if (!task) return;
@@ -219,10 +305,9 @@ export function recordScene(root, report, area, scenes, keep) {
     input: report.inputSha256,
     flags: process.argv.slice(4),
     captures: report.captures.length,
-    keep,
   };
   const files = [];
-  if (status === 'passed' && !keep) {
+  if (status === 'passed') {
     const base = task.output + '/' + name;
     if (report.preview?.offline && report.preview.sha256) {
       const page = task.work + '/' + name + '/preview.html';
@@ -234,6 +319,14 @@ export function recordScene(root, report, area, scenes, keep) {
       const data = mode
         ? JSON.parse(readFileSync(safe(root, prefix + 'report.json')))
         : report;
+      if (data.checks?.delta && data.editor) {
+        const appearance = prefix + 'appearance.json';
+        assert.equal(
+          snapshot(root, appearance).sha256,
+          hash(JSON.stringify(data.checks.delta, null, 2) + '\n'),
+        );
+        files.push(appearance);
+      }
       for (const f of ['report.json', 'inputs.json', 'screenshot-index.json']) {
         if (existsSync(safe(root, prefix + f))) files.push(prefix + f);
       }

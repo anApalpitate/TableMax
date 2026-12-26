@@ -1,3 +1,4 @@
+import { captureReportScreenshot } from '../support/report-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { mkdir } from 'node:fs/promises';
@@ -46,7 +47,11 @@ export async function verifyGameFrameSmoke({ page, item, url, output }) {
   await mkdir(join(output, 'screenshots'), { recursive: true });
   const capture = async (suffix) => {
     const path = join(output, 'screenshots', item.id + '-' + suffix + '.png');
-    await page.screenshot({ path, fullPage: true, animations: 'disabled' });
+    await captureReportScreenshot(
+      page,
+      { path, fullPage: true, animations: 'disabled' },
+      'process',
+    );
     screenshots.push(path);
   };
   await capture('portrait');

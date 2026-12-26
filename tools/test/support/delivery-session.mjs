@@ -5,6 +5,11 @@ import { mkdir, mkdtemp, readFile, readdir, stat } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { digest, localFile } from '../runner/evidence.mjs';
 import { launchDesktop } from './desktop-test.mjs';
+import {
+  activeTask,
+  recordRuntime,
+  safe,
+} from '../../maintenance/task-outputs.mjs';
 
 export async function withDeliverySession({
   root = resolve('.'),
@@ -61,10 +66,13 @@ export async function withDeliverySession({
     checksMs: 0,
   };
   await mkdir(join(root, 'tmp'), { recursive: true });
+  // Only claim a fresh extraction. Existing sessions can have external readers.
+  const task = !workDirectory && activeTask(root, process.env.TABLEMAX_TASK_ID);
+  const parent = task ? safe(root, task.work) : join(root, 'tmp');
   const work = workDirectory
     ? localFile(root, workDirectory)
-    : await mkdtemp(join(root, 'tmp/delivery-session-'));
-  assert.equal(dirname(work), join(root, 'tmp'));
+    : await mkdtemp(join(parent, 'delivery-session-'));
+  assert.equal(dirname(work), parent);
   assert.match(basename(work), /^delivery-session-[A-Za-z0-9]{6}$/);
   if (workDirectory) {
     assert.ok(
@@ -209,5 +217,14 @@ export async function withDeliverySession({
       report.binding.executableSha256,
       'Shipping EXE changed during verification',
     );
+  }
+  if (task) {
+    const files = manifest.files.map((f) => ({ ...f, path: 'app/' + f.path }));
+    files.push({
+      path: 'app/.tablemax-release.json',
+      bytes: manifestBytes.length,
+      sha256: report.binding.manifestSha256,
+    });
+    recordRuntime(root, task.id, basename(work), files);
   }
 }

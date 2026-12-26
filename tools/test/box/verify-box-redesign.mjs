@@ -1,3 +1,4 @@
+import { captureReportScreenshot } from '../support/report-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, writeFile, readFile } from 'node:fs/promises';
@@ -134,7 +135,7 @@ try {
   };
   const snap = async (name) => {
     const path = join(output, name + '.png');
-    await page.screenshot({ path, fullPage: true });
+    await captureReportScreenshot(page, { path, fullPage: true }, 'process');
     report.screenshots.push(path);
   };
   const slots = async () =>
@@ -366,9 +367,11 @@ try {
       const panel = await page.locator('.player-actions').boundingBox();
       assert(panel.height <= 168, 'profile ticket has no tall spacer');
       await snap('profile-' + w);
-      await page
-        .locator('.player-actions')
-        .screenshot({ path: join(output, 'ticket-' + w + '.png') });
+      await captureReportScreenshot(
+        page.locator('.player-actions'),
+        { path: join(output, 'ticket-' + w + '.png') },
+        'process',
+      );
       const seatsBefore = await slots();
       await page
         .getByRole('button', { name: '我准备好了', exact: true })

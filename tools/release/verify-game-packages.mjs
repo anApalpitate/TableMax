@@ -18,6 +18,7 @@ import { isDirectExecution } from '../shared/workspace-root.mjs';
 export async function verifyGamePackages({
   out,
   tag,
+  onProbe,
   publicKey = PROJECT_GAME_PUBLIC_KEY,
 } = {}) {
   tag ??= 'v' + JSON.parse(await readFile('package.json', 'utf8')).version;
@@ -138,6 +139,7 @@ export async function verifyGamePackages({
     resourceBefore,
     'Media bytes failed to change resource fingerprint',
   );
+  onProbe?.(probe);
   const result = {
     passed: true,
     releases: catalog.releases.length,

@@ -1,4 +1,5 @@
 /** Actual positive/active fixture chains; the entry point retains final cleanup and report ownership. */
+import { captureReportScreenshot } from '../../support/report-screenshots.mjs';
 import { join, resolve } from 'node:path';
 import { writeFile, mkdir, stat, readdir, readFile } from 'node:fs/promises';
 import {
@@ -309,7 +310,7 @@ export async function runApplicationHandoffScenario(context) {
           directory,
           'warm-update-panel-' + attempt + '.png',
         );
-        await page.screenshot({ path: screenshot });
+        await captureReportScreenshot(page, { path: screenshot }, 'formal');
         assert.deepEqual(await updateEffects(), updaterEntry.effectsBefore);
         updaterEntry.warm.push({
           updater: {

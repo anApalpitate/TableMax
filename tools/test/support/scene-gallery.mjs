@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { assertWorkspaceRoot } from '../../shared/workspace-root.mjs';
 import { digest, localFile } from '../runner/evidence.mjs';
 import { launchTestBrowser } from './browser-test.mjs';
+import { activeTask, recordOutputs } from '../../maintenance/task-outputs.mjs';
 
 assertWorkspaceRoot();
 const [task, id, ...extra] = process.argv.slice(2);
@@ -16,7 +17,10 @@ const output = localFile(
   process.cwd(),
   'artifacts/maintenance/' + task + '/review/' + id,
 );
-await mkdir(output, { recursive: true });
+const tracked = activeTask(process.cwd(), task);
+await mkdir(join(output, '..'), { recursive: true });
+await mkdir(output, { recursive: !tracked });
+const shots = [];
 const config = await readFile(localFile(work, id + '.gallery.json'), 'utf8');
 const { groups, limitations, comparison, earlier, seated } = JSON.parse(config);
 const html = localFile(work, id + '.html');
@@ -478,9 +482,9 @@ try {
       await page.locator('[data-mode=after]').click();
       await now(1);
       if ((i === 0 && j === 0) || item.proof) {
-        await page.screenshot({
-          path: join(output, 'screen-' + i + '-' + j + '.png'),
-        });
+        const name = 'screen-' + i + '-' + j + '.png';
+        await page.screenshot({ path: join(output, name) });
+        shots.push(name);
       }
       if (item.before) {
         await page.locator('[data-mode=both]').click();
@@ -577,6 +581,7 @@ try {
   await page.screenshot({ path: join(output, 'desktop.png') });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: join(output, 'mobile.png') });
+  shots.push('desktop.png', 'mobile.png');
 
   const device = page.getByLabel('筛选视角');
   for (const role of ['host', 'phone', 'desktop']) {
@@ -620,4 +625,18 @@ try {
     JSON.stringify(report, null, 2) + '\n',
     { flag: 'wx' },
   );
+  if (tracked && report.result === 'passed') {
+    const base = tracked.output + '/review/' + id + '/';
+    recordOutputs(
+      root,
+      task,
+      'gallery',
+      [
+        tracked.work + '/' + id + '.html',
+        base + 'report.json',
+        ...shots.map((name) => base + name),
+      ],
+      { run: id },
+    );
+  }
 }

@@ -1,3 +1,4 @@
+import { captureReportScreenshot } from '../support/report-screenshots.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile, stat } from 'node:fs/promises';
@@ -189,7 +190,11 @@ try {
       assert.deepEqual(errors, []);
       report.checks.push(storage + '-badge-styles-no-render-errors');
       if (storage === 'normal')
-        await page.screenshot({ path: join(output, 'shared-controls.png') });
+        await captureReportScreenshot(
+          page,
+          { path: join(output, 'shared-controls.png') },
+          'process',
+        );
       await context.close();
     }
     for (const input of report.inputs)
@@ -392,10 +397,14 @@ async function verifyHistoricalBytes() {
       ),
       'Historical resources decode',
     );
-    await page.screenshot({
-      path: join(output, item.id + '-' + item.role + '.png'),
-      fullPage: true,
-    });
+    await captureReportScreenshot(
+      page,
+      {
+        path: join(output, item.id + '-' + item.role + '.png'),
+        fullPage: true,
+      },
+      'process',
+    );
     report.checks.push(
       item.id + '-' + item.role + '-historical-byte-import-and-authorized-view',
     );

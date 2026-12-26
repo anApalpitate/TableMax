@@ -169,11 +169,37 @@ function collect(root, task, kept) {
   const html = inventories.filter(
     (p) => /\.html?$/i.test(p) && !p.startsWith(task.work + '/web-'),
   );
+  const drafts = new Set();
+  for (const e of entries.filter((x) => x.kind === 'gallery')) {
+    const run = e.details.run;
+    const page = task.work + '/' + run + '.html';
+    const dir = task.output + '/review/' + run + '/';
+    const proof = dir + 'report.json';
+    const report = read(root, proof);
+    assert(
+      report.result === 'passed' &&
+        report.task === task.id &&
+        report.id === run &&
+        e.files.some((f) => f.path === page && f.sha256 === report.html) &&
+        e.files.some((f) => f.path === proof) &&
+        e.files.every((f) => f.path === page || f.path.startsWith(dir)),
+      'Invalid gallery draft',
+    );
+    assert(
+      ![...pins].some((p) => p.toLowerCase() === page.toLowerCase()),
+      'Publish the offline gallery with its dependencies before close',
+    );
+    drafts.add(page);
+  }
   // An HTML/JS gallery may compute its dependencies at runtime. Only self-contained
   // delivery directories can coexist with retirement. Audit them before committing.
   for (const p of html)
     assert(
       p.startsWith(task.output + '/delivery/') ||
+        drafts.has(p) ||
+        entries.some(
+          (e) => e.kind === 'runtime' && e.files.some((f) => f.path === p),
+        ) ||
         entries.some(
           (e) =>
             e.kind === 'internal-preview' &&
@@ -189,6 +215,19 @@ function collect(root, task, kept) {
     );
   for (const e of entries) {
     if (e.kind === 'scene') e.files.push(...playback(root, task, e));
+    // Capturing succeeded before the rest of the check finished. A missing,
+    // interrupted or failing parent run never grants permission to retire it.
+    if (
+      e.kind === 'run-capture' &&
+      !entries.some(
+        (v) =>
+          v.kind === 'verification' &&
+          v.details.run === e.details.run &&
+          v.details.state === 'passed' &&
+          v.files.length,
+      )
+    )
+      for (const f of e.files) pins.add(f.path);
     if (e.kind === 'plan') {
       for (const f of e.files) {
         assert.deepEqual(snapshot(root, f.path), f, 'Changed scene plan');
@@ -259,6 +298,10 @@ function collect(root, task, kept) {
   if (pinnedRuns.length) {
     for (const e of entries)
       if (
+        (e.kind === 'run-capture' &&
+          pinnedRuns.some(
+            (v) => v.kind === 'verification' && v.details.run === e.details.run,
+          )) ||
         e.kind === 'verification' ||
         e.kind === 'bundle' ||
         (e.kind === 'scene' &&
@@ -289,7 +332,10 @@ function collect(root, task, kept) {
   }
   // Pin an entire baseline if any of its declared files is still referenced.
   for (const e of entries)
-    if (e.kind === 'scene' && e.files.some((f) => retained.includes(f.path))) {
+    if (
+      ['scene', 'runtime', 'resource-probe'].includes(e.kind) &&
+      e.files.some((f) => retained.includes(f.path))
+    ) {
       for (const f of e.files) {
         const i = selected.findIndex((s) => s.path === f.path);
         if (i >= 0) {
