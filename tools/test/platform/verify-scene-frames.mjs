@@ -244,11 +244,12 @@ await verifyTable('catalog', async (env) => {
               if (result) (env.report.reach ??= {})[scene] = result;
             }
             assert.equal(m.screens, 1, row.name);
-            if (
-              scene === 'rummikub' &&
-              row.device === 'desktop' &&
-              m.rack.length === 14
-            ) {
+            if (scene === 'rummikub' && row.device === 'desktop') {
+              assert.equal(
+                m.rack.length,
+                14,
+                'Initial rack must expose every dealt tile',
+              );
               assert.equal(new Set(m.rack.map((r) => r.top)).size, 2, row.name);
               assert(
                 m.rack.every(

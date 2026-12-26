@@ -12,6 +12,7 @@ import {
 import { assertViewport } from '../../support/viewport-matrix.mjs';
 
 const layout = {
+  actionCount: { temple: 3, raise: 2 },
   subject: '.ra-lot .ra-tile',
   actor: '.ra-status strong',
   price: '.ra-central-disk',
@@ -110,13 +111,7 @@ await verifyBidding('ra', async (env) => {
         checkProjection();
         for (const c of clients) checkMetrics(await c.capture(label, measure));
       };
-      const next = async (client, button, method = 'click') => {
-        const revision = host().revision;
-        await button[method]();
-        await client.frame
-          .locator('.room-root[data-room-revision="' + (revision + 1) + '"]')
-          .waitFor();
-      };
+      const next = (client, button) => client.commit(button);
       await act(draw, { type: 'draw' });
       assert.equal(table().lot[0]?.id, 'nile-3');
       await capture('draw');
@@ -125,7 +120,6 @@ await verifyBidding('ra', async (env) => {
         phone.frame
           .locator('.ra-turn-controls')
           .getByRole('button', { name: '拍卖' }),
-        'tap',
       );
       await capture('offered');
       await next(
@@ -145,6 +139,18 @@ await verifyBidding('ra', async (env) => {
       const bids = phone.frame.locator('.ra-bid-options');
       assert.equal(await bids.getByRole('button', { name: '跳过' }).count(), 0);
       await phone.frame.getByText('你必须出价').waitFor();
+      const returned = phone.frame.locator('.ra-bid-facts .ra-disk-fact');
+      await returned.getByText('本时代停用', { exact: true }).waitFor();
+      for (const disk of [
+        returned.locator('.ra-sun'),
+        phone.frame.locator('.ra-central-disk .ra-sun'),
+      ]) {
+        assert.equal(
+          await disk.getAttribute('data-value'),
+          String(table().center),
+          'Return preview must match the authoritative center',
+        );
+      }
       await capture('forced');
       const initial = await phone.measureScreen(measure);
       env.report.viewports = [];
@@ -164,6 +170,7 @@ await verifyBidding('ra', async (env) => {
               'Bid controls cover lot',
             );
             await bids.locator('button').first().tap({ trial: true });
+            await bids.locator('.ra-bid:enabled').last().tap({ trial: true });
             if (height < 800) await phone.capture('short-' + height, measure);
             await phone.frame
               .locator('.ra-table')
@@ -209,7 +216,7 @@ await verifyBidding('ra', async (env) => {
       } finally {
         writer.close();
       }
-      await next(phone, bid, 'tap');
+      await next(phone, bid);
       await phone.frame.locator('.ra-won-receipt').waitFor();
       const winner = view(caller).self.seatId;
       assert.equal(table().lastAuction.winner, winner);

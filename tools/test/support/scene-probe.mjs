@@ -224,3 +224,99 @@ export function outerPoint(sample, id) {
   const { x, y, sx, sy } = sample.origin;
   return { x: x + point.x * sx, y: y + point.y * sy };
 }
+
+// Read the actual button before Playwright can scroll it. Never serialize labels,
+// selectors, room identifiers, inputs or card contents. Both documents must hit.
+export function readTarget(el) {
+  const doc = el.ownerDocument,
+    w = doc.defaultView;
+  const r = el.getBoundingClientRect();
+  const x = r.left + r.width / 2,
+    y = r.top + r.height / 2;
+  const rect = { x: r.x, y: r.y, width: r.width, height: r.height };
+  const clip = { left: 0, top: 0, right: w.innerWidth, bottom: w.innerHeight };
+  const scroll = [];
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const s = w.getComputedStyle(p);
+    if (s.display === 'contents') continue;
+    if (p.scrollWidth > p.clientWidth || p.scrollHeight > p.clientHeight)
+      scroll.push([p.scrollLeft, p.scrollTop]);
+    if (p === doc.scrollingElement) continue;
+    const b = p.getBoundingClientRect();
+    if (s.overflowX !== 'visible') {
+      clip.left = Math.max(clip.left, b.left);
+      clip.right = Math.min(clip.right, b.right);
+    }
+    if (s.overflowY !== 'visible') {
+      clip.top = Math.max(clip.top, b.top);
+      clip.bottom = Math.min(clip.bottom, b.bottom);
+    }
+  }
+  const frame = w.frameElement;
+  const outer = w.parent,
+    view = outer.visualViewport;
+  const box = frame?.getBoundingClientRect();
+  const sx = box ? box.width / w.innerWidth : 1,
+    sy = box ? box.height / w.innerHeight : 1;
+  const ox = box?.left ?? 0,
+    oy = box?.top ?? 0;
+  const left = view?.offsetLeft ?? 0,
+    top = view?.offsetTop ?? 0;
+  clip.left = Math.max(clip.left, (left - ox) / sx);
+  clip.top = Math.max(clip.top, (top - oy) / sy);
+  clip.right = Math.min(
+    clip.right,
+    (left + (view?.width ?? outer.innerWidth) - ox) / sx,
+  );
+  clip.bottom = Math.min(
+    clip.bottom,
+    (top + (view?.height ?? outer.innerHeight) - oy) / sy,
+  );
+  const style = w.getComputedStyle(el);
+  return {
+    rect,
+    clip,
+    scroll,
+    windowScroll: [w.scrollX, w.scrollY],
+    font: parseFloat(style.fontSize),
+    visible: el.checkVisibility({
+      checkOpacity: true,
+      checkVisibilityCSS: true,
+    }),
+    hit: el.contains(doc.elementFromPoint(x, y)),
+    frameHit:
+      !frame ||
+      outer.document.elementFromPoint(ox + x * sx, oy + y * sy) === frame,
+    focused: el.contains(doc.activeElement),
+    outer: [outer.innerWidth, outer.innerHeight],
+    net: [w.innerWidth, w.innerHeight],
+  };
+}
+
+export function targetIssues(
+  { rect: r, clip: c, visible, hit, frameHit },
+  min = 44,
+) {
+  const issues = [];
+  if (!visible) issues.push('hidden');
+  if (!(Math.min(r.width, r.height) >= min - 0.1)) issues.push('small-target');
+  if (!(
+    r.x >= c.left - 1 &&
+    r.y >= c.top - 1 &&
+    r.x + r.width <= c.right + 1 &&
+    r.y + r.height <= c.bottom + 1
+  ))
+    issues.push('clipped');
+  if (!frameHit) issues.push('outer-occlusion');
+  if (!hit) issues.push('wrong-receiver');
+  return issues;
+}
+
+// An empty interval means ordinary scrolling alone cannot make these objects
+// visible together. Do not apply to sticky elements or different scroll layers.
+export function togetherRange(rects, top, bottom, maxScroll) {
+  if (!rects.length || !(bottom > top) || !(maxScroll >= 0)) return null;
+  const first = Math.max(0, ...rects.map((b) => b.y + b.height - bottom));
+  const last = Math.min(maxScroll, ...rects.map((b) => b.y - top));
+  return first <= last ? { first, last } : null;
+}

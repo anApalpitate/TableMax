@@ -686,12 +686,10 @@ await verifyTable('manila', async (env) => {
       assert.equal(submissions(), count);
       out.restoredHit = await travelToPoint(phone);
       assert.match(await chosen(phone), /人参船2号位/);
-      await phone.frame
-        .getByRole('button', { name: '确认派遣', exact: true })
-        .tap();
-      await admin.frame
-        .locator('.room-root[data-room-revision="' + (start + 1) + '"]')
-        .waitFor();
+      await phone.commit(
+        phone.frame.getByRole('button', { name: '确认派遣', exact: true }),
+        { observer: admin, revision: start },
+      );
       assert.equal(submissions(), count + 1);
       await retryLast(mover, expected);
       assert.equal(host().revision, start + 1);

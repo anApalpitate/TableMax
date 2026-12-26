@@ -299,10 +299,7 @@ await verifyBidding('modern-art', async (env) => {
         assert.equal(host().revision, info.initialRevision);
         const before = host().revision;
         const started = performance.now();
-        await submit.tap();
-        await phone.frame
-          .locator('.room-root[data-room-revision="' + (before + 1) + '"]')
-          .waitFor();
+        await phone.commit(submit, { revision: before });
         info.automationTouchToObservedRevisionMs = performance.now() - started;
         assert.equal(host().revision, before + 1);
         await desk.sync();
@@ -370,16 +367,12 @@ await verifyBidding('modern-art', async (env) => {
           else {
             const revision = host().revision;
             await desk.sync();
-            await desk.frame
-              .locator(
-                sealed ? '.ma-bid [type=submit]' : '[data-ma-action=pass]',
-              )
-              .click();
-            await desk.frame
-              .locator(
-                '.room-root[data-room-revision="' + (revision + 1) + '"]',
-              )
-              .waitFor();
+            await desk.commit(
+              desk.frame.locator(
+                sealed ? layout.action : '[data-ma-action=pass]',
+              ),
+              { revision },
+            );
             // Use the exact envelope from the real player's click for the lost-ACK retry.
             await retryLast(token, action);
             assert.equal(host().revision, revision + 1);
@@ -578,10 +571,7 @@ await verifyBidding('modern-art', async (env) => {
       assert.equal(await field.getAttribute('aria-invalid'), 'true');
       await field.fill('100');
       const revision = host().revision;
-      await field.press('Enter');
-      await phone.frame
-        .locator('.room-root[data-room-revision="' + (revision + 1) + '"]')
-        .waitFor();
+      await phone.commit(field, { key: 'Enter', revision });
       assert.equal(
         host().gameView.auction.highBidder,
         view(bidder).self.seatId,

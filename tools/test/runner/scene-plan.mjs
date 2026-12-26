@@ -56,12 +56,18 @@ function replayCase(root, replay, entries) {
     'Invalid prior task or run',
   );
   const sampling = args[0] === '--joint' ? args.slice(1) : args;
-  if (args[0] === '--joint')
+  if (args[0] === '--joint') {
+    // Historical joint runs did not seek a document boundary. Preserve those
+    // exact inputs; their coverage never includes the newly measured rows.
+    const previousMenu =
+      entry.jointArgs.at(-1)?.startsWith('--probe=') &&
+      sampling.length === entry.jointArgs.length - 1;
     assert.deepEqual(
       sampling,
-      entry.jointArgs,
+      previousMenu ? entry.jointArgs.slice(0, -1) : entry.jointArgs,
       'Joint sample settings changed',
     );
+  }
   if (sampling.length) {
     assert(
       entry.script.endsWith('/verify-bidding.mjs'),
@@ -84,6 +90,7 @@ export function buildScenePlan(
     replay,
     changes,
     joint = false,
+    sampling = [],
   },
 ) {
   assert(slug(task) && slug(run), 'Use a short task and unique run name');
@@ -100,6 +107,11 @@ export function buildScenePlan(
   );
   if (joint)
     assert(!paths.length && !changes, 'A joint check cannot be narrowed');
+  if (sampling.length)
+    assert(
+      only && !joint && !replay,
+      'Sampling requires explicit bidding scenes',
+    );
   const previous = replay ? replayCase(root, replay, entries) : undefined;
   const list = only?.split(',');
   if (list)
@@ -160,12 +172,21 @@ export function buildScenePlan(
       continue;
     }
     assert(existsSync(localFile(root, script)), 'Missing verifier ' + script);
+    if (sampling.length) {
+      assert(
+        script.endsWith('/verify-bidding.mjs'),
+        'Unsupported scene parameters',
+      );
+      parseViewportOptions(owner(script), sampling);
+    }
     const name = run + '-' + id;
     assert(name.length <= 70, 'Result name too long');
     const args = [
       task,
       name,
-      ...(joint ? ['--joint', ...entry.jointArgs] : (previous?.args ?? [])),
+      ...(joint
+        ? ['--joint', ...entry.jointArgs]
+        : (previous?.args ?? sampling)),
     ];
     const prefix =
       'artifacts/maintenance/' +
@@ -206,6 +227,7 @@ export function buildScenePlan(
     'tools/test/runner/scopes.mjs',
     'tools/test/runner/scene-plan.mjs',
     'tools/test/support/source-table.mjs',
+    'tools/test/support/viewport-matrix.mjs',
     ...selected.map((s) => s.script),
   ])
     if (!inputs.has(path)) inputs.set(path, fileRecord(root, path));
@@ -241,6 +263,8 @@ if (isDirectExecution(import.meta.url)) {
   const parsed = { paths: [] };
   for (const token of process.argv.slice(2)) {
     if (!token.startsWith('-')) parsed.paths.push(token);
+    else if (/^--(matrix|risk|boundary|order|probe)=/.test(token))
+      (parsed.sampling ??= []).push(token);
     else if (token === '--write' && !parsed.write) parsed.write = true;
     else if (token === '--joint' && !parsed.joint) parsed.joint = true;
     else {

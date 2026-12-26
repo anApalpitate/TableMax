@@ -10,6 +10,7 @@ import {
   layoutBranch,
   parseViewportOptions,
   selectLayoutCases,
+  seekBoundary,
   selectViewportMatrix,
   summarizeViewports,
 } from './viewport-matrix.mjs';
@@ -242,4 +243,55 @@ test('rotation and stale bid checks independently protect drafts and commands', 
   assertDraft(draft);
   for (const change of [{ after: '38' }, { min: 13 }, { disabled: false }])
     assert.throws(() => assertDraft({ ...draft, ...change }));
+});
+
+test('same outer sample retains both checks, while document probes require actual crossing', async () => {
+  const [menu] = parseViewportOptions('modern-art', [
+    '--probe=width:960x650',
+    '--boundary=desktop:1280x720',
+  ]);
+  assert.deepEqual(
+    menu.checks.find((x) => checkKey(x) === 'desktop:1280x720').reasons,
+    ['desktop-play', 'explicit-boundary'],
+  );
+  const trace = [];
+  const rows = await seekBoundary(
+    menu.probe,
+    async ({ width, height }) => ({
+      width: width - 72,
+      height: height - 16,
+      display: 'wide',
+    }),
+    trace,
+  );
+  assert.deepEqual(rows.map(checkKey), [
+    'desktop:1031x666',
+    'desktop:1032x666',
+    'desktop:1033x666',
+  ]);
+  assert.deepEqual(
+    rows.map((x) => x.desired.width),
+    [959, 960, 961],
+  );
+  await assert.rejects(
+    seekBoundary(
+      menu.probe,
+      async () => ({ width: 888, height: 650, display: 'wide' }),
+      [],
+    ),
+    /Uncovered/,
+  );
+  await assert.rejects(
+    seekBoundary(menu.probe, async (x) => ({ ...x, display: 'portrait' }), []),
+    /Uncovered/,
+  );
+  const vertical = await seekBoundary(
+    { axis: 'height', width: 1000, height: 580 },
+    async (x) => ({ ...x, display: 'wide' }),
+    [],
+  );
+  assert.deepEqual(
+    vertical.map((x) => x.height),
+    [579, 580, 581],
+  );
 });

@@ -154,7 +154,6 @@ export async function checkSignedClients({
           else {
             localStorage.setItem('tablemax-player', token);
             localStorage.setItem('tablemax-workspace-display-mode-v2', 'wide');
-            localStorage.setItem('tablemax-player-display-mode', 'wide');
           }
         },
         { origin, admin, token: account.token },

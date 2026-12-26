@@ -212,10 +212,7 @@ await verifyTable('rummikub', async (env) => {
       } finally {
         db.close();
       }
-      await submit.tap();
-      await admin.frame
-        .locator('.room-root[data-room-revision="' + (rev + 1) + '"]')
-        .waitFor();
+      await phone.commit(submit, { revision: rev, observer: admin });
       await sync();
       assert.equal(host().revision, rev + 1);
       assert.equal(committed().table.length, 1);

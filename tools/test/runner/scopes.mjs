@@ -406,6 +406,7 @@ const verificationScopes = {
       '--matrix=risk',
       '--risk=all',
       '--boundary=desktop:959x650,desktop:960x650,host:1219x720,host:1220x720',
+      '--probe=width:960x650',
     ],
   },
   'tools/test/games/modern-art/verify-auction-sequence.mjs': [
@@ -419,6 +420,7 @@ const verificationScopes = {
       '--matrix=risk',
       '--risk=390x660,2560x1440,2560x1600,3440x1440,3840x2160',
       '--boundary=desktop:1071x740,desktop:1072x740,desktop:1073x740',
+      '--probe=height:1000x580',
     ],
   },
   'tools/test/games/modern-art/verify-modern-art-workspace.mjs': [

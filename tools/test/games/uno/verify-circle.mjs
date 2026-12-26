@@ -90,16 +90,9 @@ await verifyTable('uno', async (env) => {
       const clients = [admin, desk, phone];
       await admin.page.emulateMedia({ reducedMotion: 'no-preference' });
       const sync = () => Promise.all(clients.map((c) => c.sync()));
-      const tap = async (c, b) => {
-        if (c.device === 'phone') await b.tap();
-        else await b.click();
-      };
       const save = async (c, b) => {
         const rev = host().revision;
-        await tap(c, b);
-        await admin.frame
-          .locator('.room-root[data-room-revision="' + (rev + 1) + '"]')
-          .waitFor();
+        await c.commit(b, { observer: admin });
         await sync();
         assert.equal(host().revision, rev + 1);
       };

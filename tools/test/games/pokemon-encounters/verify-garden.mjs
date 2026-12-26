@@ -76,11 +76,7 @@ await verifyTable('pokemon-encounters', async (env) => {
       const confirm = (c) => c.frame.locator('.confirm-action');
       const save = async (c, b) => {
         const rev = host().revision;
-        if (c === phone) await b.tap();
-        else await b.click();
-        await c.frame
-          .locator('.room-root[data-room-revision="' + (rev + 1) + '"]')
-          .waitFor();
+        await c.commit(b);
         await sync();
         assert.equal(host().revision, rev + 1);
       };

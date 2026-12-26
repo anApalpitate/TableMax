@@ -6,6 +6,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { build } from 'vite';
 import react from '@vitejs/plugin-react';
+import { readTarget, targetIssues, togetherRange } from './scene-probe.mjs';
 import { materializeScene } from './scene-bundle.mjs';
 import { countSceneInputs, measureSceneDocument } from './scene-audit.mjs';
 import { assertWorkspaceRoot } from '../../shared/workspace-root.mjs';
@@ -22,6 +23,7 @@ import {
   layoutBranch,
   parseViewportOptions,
   summarizeViewports,
+  seekBoundary,
 } from './viewport-matrix.mjs';
 
 export const digest = (bytes) =>
@@ -104,7 +106,7 @@ async function runMenus(env, menus, run) {
   const comparison = menus.length > 1;
   env.report.menuOrder = menus.map(({ mode }) => mode);
   const batches = {};
-  for (const { mode, checks } of menus) {
+  for (const { mode, checks, probe } of menus) {
     const work = comparison ? join(env.work, mode) : env.work;
     const output = comparison ? join(env.output, mode) : env.output;
     const report = comparison
@@ -119,11 +121,26 @@ async function runMenus(env, menus, run) {
       await mkdir(work);
       await mkdir(output);
     }
-    const matrix = (report.matrix = { mode, checks, rows: [] });
+    const matrix = (report.matrix = {
+      mode,
+      checks,
+      rows: [],
+      ...(probe && { probe, search: [] }),
+    });
     const start = performance.now();
     try {
       await run({ ...env, work, output, report, matrix });
       assert.deepEqual(report.errors, []);
+      if (probe)
+        assert(
+          matrix.search.length &&
+            matrix.search.every(
+              ({ scene }) =>
+                matrix.rows.filter((r) => r.scene === scene && r.desired)
+                  .length === 3,
+            ),
+          'Missing actual boundary coverage',
+        );
       matrix.summary = summarizeViewports(matrix.rows);
       assert.ok(
         matrix.rows.every(
@@ -350,7 +367,7 @@ export async function withTable(
   const { room, hostToken } = service;
   let submissions = 0;
   const lastActions = new Map();
-  if (env.matrix || review) {
+  {
     const command = room.command.bind(room);
     room.command = (...args) => {
       submissions++;
@@ -466,8 +483,7 @@ export async function withTable(
           if (admin) sessionStorage.setItem('tablemax-host', token);
           else {
             localStorage.setItem('tablemax-player', token);
-            // Cover both the older display preference and the three-layout contract.
-            localStorage.setItem('tablemax-player-display-mode', 'wide');
+            // Exercise the canonical preference alone; migration has its own cases.
             localStorage.setItem('tablemax-workspace-display-mode-v2', 'wide');
           }
         },
@@ -622,7 +638,50 @@ export async function withTable(
                   role.seatId === expectedSeat;
           },
         });
-      return { page, frame, sync, capture, measureScreen, device };
+      // A successful, single-step action in this instance. Failed writes, lobby
+      // transitions, retries and rollbacks have different semantics and stay explicit.
+      const checkpoint = () => ({ ...locationOf(host()), submissions });
+      const commit = async (
+        button,
+        { observer, key, revision = host().revision } = {},
+      ) => {
+        const before = checkpoint();
+        const target = await button.evaluate(readTarget);
+        const evidence = {
+          scene,
+          device,
+          seat,
+          before,
+          target,
+          initialIssues: targetIssues(target),
+          input: key ? 'keyboard' : phone ? 'touch' : 'mouse',
+        };
+        (report.actions ??= []).push(evidence);
+        assert.equal(before.revision, revision, 'Stale action fixture');
+        if (key) await button.press(key);
+        else if (phone) await button.tap();
+        else await button.click();
+        const next = revision + 1;
+        await (observer?.frame ?? frame)
+          .locator('.room-root[data-room-revision="' + next + '"]')
+          .waitFor();
+        assert.deepEqual(
+          checkpoint(),
+          { ...before, revision: next, submissions: before.submissions + 1 },
+          'Expected exactly one saved action in the same branch',
+        );
+        evidence.saved = checkpoint();
+      };
+      return {
+        page,
+        frame,
+        sync,
+        capture,
+        measureScreen,
+        device,
+        commit,
+        checkpoint,
+      };
     };
     await run({
       service,
@@ -680,7 +739,22 @@ function renderedLayout(
     [...root.querySelectorAll(selector)].find((el) => box(el));
   const item = first(subject),
     lot = box(item);
-  const control = box(first(action));
+  const button = first(action);
+  const control = box(button);
+  const group = [item, first(price), button];
+  const scroller = document.scrollingElement;
+  const ordinary = group.every((el) => {
+    if (!el) return false;
+    for (let p = el; p && p !== scroller; p = p.parentElement) {
+      const s = getComputedStyle(p);
+      if (
+        ['fixed', 'sticky'].includes(s.position) ||
+        (s.overflowY !== 'visible' && p.scrollHeight > p.clientHeight + 1)
+      )
+        return false;
+    }
+    return true;
+  });
   const structure = regions.map((selector) => {
     const el = first(selector);
     if (!el) return null;
@@ -722,6 +796,9 @@ function renderedLayout(
   return {
     display: document.documentElement.dataset.playerDisplay ?? 'management',
     structure,
+    initialScroll: [scrollX, scrollY],
+    maxScroll: scroller.scrollHeight - scroller.clientHeight,
+    ordinary,
     net: { width: innerWidth, height: innerHeight },
     lot,
     clip: { x, y, width: right - x, height: bottom - y },
@@ -744,7 +821,10 @@ function renderedLayout(
 }
 
 async function checkPhonePanel(client, action) {
-  await client.frame.locator(action).first().tap({ trial: true });
+  const target = client.frame.locator(action).first();
+  await target.tap({ trial: true });
+  const reached = await target.evaluate(readTarget);
+  assert.deepEqual(targetIssues(reached), [], JSON.stringify(reached));
   await client.frame.getByRole('button', { name: '规则', exact: true }).tap();
   const dialog = client.frame.locator('dialog.overlay-panel[open]');
   await dialog.waitFor();
@@ -760,7 +840,7 @@ async function checkPhonePanel(client, action) {
   await client.frame
     .locator('.room-root')
     .evaluate((el) => el.ownerDocument.defaultView.scrollTo(0, 0));
-  return { ...panel, actionReachable: true, closed: true };
+  return { ...panel, reached, actionReachable: true, closed: true };
 }
 
 export async function checkViewports(
@@ -778,10 +858,58 @@ export async function checkViewports(
     const order = visits
       .filter((item) => item.device === device)
       .sort((a, b) => Number(a.kind === 'full') - Number(b.kind === 'full'));
+    if (
+      device === 'desktop' &&
+      matrix.probe &&
+      order.some((i) => i.kind === 'risk' || i.kind === 'composition')
+    ) {
+      const first = client.checkpoint();
+      const original = client.page.viewportSize();
+      const trace = [];
+      matrix.search.push({ scene, trace });
+      try {
+        const extra = await seekBoundary(
+          matrix.probe,
+          async (outer) => {
+            await client.page.setViewportSize(outer);
+            return client.measureScreen(() => ({
+              width: innerWidth,
+              height: innerHeight,
+              display: document.documentElement.dataset.playerDisplay,
+            }));
+          },
+          trace,
+        );
+        for (const item of extra) {
+          const same = order.find(
+            (x) => x.width === item.width && x.height === item.height,
+          );
+          if (same)
+            order[order.indexOf(same)] = {
+              ...same,
+              desired: item.desired,
+              side: item.side,
+              reasons: [
+                ...new Set([same.reason, ...(same.reasons ?? []), item.reason]),
+              ],
+            };
+          else order.splice(order.length - 1, 0, item);
+        }
+      } finally {
+        await client.page.setViewportSize(original);
+        await client.sync();
+        assert.deepEqual(
+          client.checkpoint(),
+          first,
+          'Searching dimensions changed the decision',
+        );
+      }
+    }
     for (const item of order) {
       const start = performance.now();
       const { width, height, kind } = item;
       await client.page.setViewportSize({ width, height });
+      const baseline = client.checkpoint();
       const metrics = await client.measureScreen(measure);
       const details = await client.frame
         .locator('.room-root')
@@ -793,6 +921,51 @@ export async function checkViewports(
         branch: layoutBranch({ ...details, device }),
       };
       matrix.rows.push(row);
+      row.checkpoint = baseline;
+      if (item.desired) {
+        assert.deepEqual(
+          details.net,
+          item.desired,
+          'Probe missed the requested document dimensions',
+        );
+        assert.equal(details.display, 'wide');
+        const { axis } = matrix.probe;
+        row.matches = await client.frame
+          .locator('html')
+          .evaluate(
+            (el, q) => el.ownerDocument.defaultView.matchMedia(q).matches,
+            '(min-' + axis + ': ' + matrix.probe[axis] + 'px)',
+          );
+        assert.equal(row.matches, item.side >= 0);
+      }
+      if (details.ordinary) {
+        const boxes = [details.lot, details.price, details.control].map(
+          (r) => ({ ...r, y: r.y + details.initialScroll[1] }),
+        );
+        row.commonScroll = togetherRange(
+          boxes,
+          0,
+          details.net.height,
+          details.maxScroll,
+        );
+      }
+      if (device === 'phone') {
+        const action = client.frame.locator(layout.action);
+        const count = await action.count();
+        assert.equal(
+          count,
+          layout.actionCount?.[scene] ?? 1,
+          'Wrong number of legal actions',
+        );
+        row.initial = await action.first().evaluate(readTarget);
+        row.initialIssues = targetIssues(row.initial);
+        assert(
+          row.initial.visible && !row.initialIssues.includes('small-target'),
+          'Required phone action hidden or too small',
+        );
+        if (kind === 'full')
+          assert.deepEqual(row.initialIssues, [], JSON.stringify(row.initial));
+      }
       assert.deepEqual(client.page.viewportSize(), { width, height });
       assert.ok(details.lot, 'Missing rendered subject');
       assertViewport({
@@ -813,6 +986,11 @@ export async function checkViewports(
       if (device === 'phone' && (kind === 'narrow' || kind === 'risk')) {
         row.panelCheck = await checkPhonePanel(client, layout.action);
       }
+      assert.deepEqual(
+        client.checkpoint(),
+        baseline,
+        'Measurement changed the decision',
+      );
       row.elapsedMs = performance.now() - start;
     }
     const expected =

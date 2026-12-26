@@ -93,7 +93,12 @@ function buildViewportMatrix(
     if (device === 'phone' && width > height)
       assert.equal(kind, 'rotation', 'No landscape phone gameplay');
     const row = { device, width, height, kind, reason };
-    if (!checks.some((c) => checkKey(c) === checkKey(row))) checks.push(row);
+    const existing = checks.find((c) => checkKey(c) === checkKey(row));
+    if (!existing) checks.push(row);
+    else if (existing.reason !== reason)
+      existing.reasons = [
+        ...new Set([existing.reason, ...(existing.reasons ?? []), reason]),
+      ];
   }
   for (const [device, sizes] of Object.entries(
     mode === 'legacy' ? legacy : daily,
@@ -124,7 +129,7 @@ function buildViewportMatrix(
 export function parseViewportOptions(game, args) {
   const values = new Map();
   for (const arg of args) {
-    const match = /^--(matrix|risk|boundary|order)=(.+)$/.exec(arg);
+    const match = /^--(matrix|risk|boundary|order|probe)=(.+)$/.exec(arg);
     assert.ok(
       match && !values.has(match[1]),
       'Unknown or duplicate viewport option: ' + arg,
@@ -134,7 +139,7 @@ export function parseViewportOptions(game, args) {
   const mode = values.get('matrix') ?? 'core';
   if (mode === 'compare') {
     assert.ok(
-      !values.has('risk') && !values.has('boundary'),
+      !values.has('risk') && !values.has('boundary') && !values.has('probe'),
       'Compare always replays the same three menus',
     );
     const order = values.get('order') ?? 'legacy-first';
@@ -149,14 +154,27 @@ export function parseViewportOptions(game, args) {
     return modes.map((mode) => selectViewportMatrix({ game, mode }));
   }
   assert.ok(!values.has('order'), 'Order only applies to compare');
-  return [
-    selectViewportMatrix({
-      game,
-      mode,
-      risks: values.get('risk')?.split(','),
-      boundary: values.get('boundary')?.split(','),
-    }),
-  ];
+  const menu = selectViewportMatrix({
+    game,
+    mode,
+    risks: values.get('risk')?.split(','),
+    boundary: values.get('boundary')?.split(','),
+  });
+  if (values.has('probe')) {
+    assert(mode !== 'legacy', 'Historical checks are fixed');
+    const match = /^(width|height):([1-9]\d{2,3})x([1-9]\d{2,3})$/.exec(
+      values.get('probe'),
+    );
+    assert(match, 'Expected width:960x650 or height:1000x580');
+    const [, axis, w, h] = match;
+    assert(
+      +w >= 640 && +w <= 2880 && +h >= 320 && +h <= 1800,
+      'Unsupported game viewport',
+    );
+    menu.probe = { axis, width: +w, height: +h };
+    menu.mode = 'risk';
+  }
+  return [menu];
 }
 
 // The shared projection fixture has no outer PlayerFrame. It measures net
@@ -396,4 +414,55 @@ export function assertStable(before, after, tolerance = 1) {
       Math.abs(before[key] - after[key]) <= tolerance,
       'Lot moved: ' + key,
     );
+}
+
+// Seek in the embedded document, not the browser window. Correct both axes
+// from actual measurements; stop on caps, discontinuities or repeated sizes.
+export async function seekBoundary(probe, measure, trace) {
+  const { axis, width, height } = probe;
+  const found = [];
+  for (const side of [-1, 0, 1]) {
+    const desired = { width, height };
+    desired[axis] += side;
+    let outer = { ...desired };
+    const visited = new Set();
+    for (let n = 0; n < 6; n++) {
+      const key = size(outer);
+      if (
+        visited.has(key) ||
+        outer.width < 320 ||
+        outer.width > 3840 ||
+        outer.height < 300 ||
+        outer.height > 2160
+      )
+        break;
+      visited.add(key);
+      const net = await measure(outer);
+      trace.push({ side, desired, outer, net });
+      if (
+        net.width === desired.width &&
+        net.height === desired.height &&
+        net.display === 'wide'
+      ) {
+        found.push({
+          device: 'desktop',
+          ...outer,
+          kind: 'risk',
+          reason: 'document-' + axis,
+          desired,
+          side,
+        });
+        break;
+      }
+      outer = {
+        width: outer.width + desired.width - net.width,
+        height: outer.height + desired.height - net.height,
+      };
+    }
+    assert(
+      found.at(-1)?.side === side,
+      'Uncovered game boundary ' + size(desired),
+    );
+  }
+  return found;
 }

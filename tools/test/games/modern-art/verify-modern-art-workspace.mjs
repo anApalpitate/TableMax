@@ -105,6 +105,7 @@ const knownChecks = new Set([
   'compact-landscape',
   'compact-landscape-rules-overlay',
   'contract-resize-draft-and-legacy',
+  'shared-display-migration',
   'focused-input-space-freeze-and-blur-recovery',
   'sealed-submitted-and-paired-auction-authority',
 ]);
@@ -378,8 +379,8 @@ else window.renderModernArt({scene,role});
       report.externalRequests.push(r.url());
   });
   await page.addInitScript(() => {
-    localStorage.setItem('tablemax-player-display-mode', 'wide');
-    localStorage.setItem('tablemax-workspace-display-mode-v2', 'wide');
+    if (!sessionStorage.getItem('fixture-prefs'))
+      localStorage.setItem('tablemax-workspace-display-mode-v2', 'wide');
   });
   const load = async (scene, role, width, height) => {
     await page.setViewportSize({ width, height });
@@ -697,6 +698,62 @@ else window.renderModernArt({scene,role});
       await dialog.waitFor({ state: 'hidden' });
     });
     if (phase === 'after') {
+      await checks('shared-display-migration', async () => {
+        await load('auction-open', 'player', 1280, 720);
+        const old = 'tablemax-player-display-mode',
+          current = 'tablemax-workspace-display-mode-v2';
+        try {
+          for (const [v2, legacy, expected] of [
+            ['portrait', 'wide', 'portrait'],
+            ['wide', 'portrait', 'wide'],
+            [null, 'wide', 'wide'],
+            ['auto', 'wide', 'wide'],
+            ['wide', null, 'wide'],
+            [null, null, 'portrait'],
+          ]) {
+            await page.evaluate(
+              ({ old, current, v2, legacy }) => {
+                sessionStorage.setItem('fixture-prefs', '1');
+                for (const [key, value] of [
+                  [old, legacy],
+                  [current, v2],
+                ]) {
+                  if (value === null) localStorage.removeItem(key);
+                  else localStorage.setItem(key, value);
+                }
+              },
+              { old, current, v2, legacy },
+            );
+            await page.reload();
+            await page
+              .frameLocator('iframe[data-player-frame]')
+              .locator('html[data-player-layout=' + expected + '] .ma-screen')
+              .waitFor();
+            assert.deepEqual(
+              await page.evaluate(
+                (keys) => keys.map((k) => localStorage.getItem(k)),
+                [current, old],
+              ),
+              [v2, legacy],
+            );
+          }
+          await page.locator('button.player-frame__display').click();
+          await page.reload();
+          await page
+            .frameLocator('iframe[data-player-frame]')
+            .locator('html[data-player-layout=wide] .ma-screen')
+            .waitFor();
+          assert.deepEqual(
+            await page.evaluate(
+              (keys) => keys.map((k) => localStorage.getItem(k)),
+              [current, old],
+            ),
+            ['wide', null],
+          );
+        } finally {
+          await page.evaluate(() => sessionStorage.removeItem('fixture-prefs'));
+        }
+      });
       await checks('contract-resize-draft-and-legacy', async () => {
         const f = await load('auction-open', 'player', 1280, 720);
         assert.equal(
@@ -764,22 +821,24 @@ else window.renderModernArt({scene,role});
             .getAttribute('data-workspace-layout'),
           'wide',
         );
-        await f
-          .locator('[data-player-layout-contract]')
-          .evaluate((e) => e.removeAttribute('data-player-layout-contract'));
-        await page.waitForTimeout(80);
-        assert.equal(
-          await page
-            .locator('main.player-frame')
-            .getAttribute('data-workspace-layout'),
-          null,
+        await page.setViewportSize({ width: 760, height: 500 });
+        const root = f.locator('.ma-screen');
+        await root.evaluate((e) => {
+          e.removeAttribute('data-player-layout-contract');
+          e.removeAttribute('data-player-min-wide');
+        });
+        await page.locator('main[data-workspace-layout=portrait]').waitFor();
+        assert.equal(await page.locator('.player-frame__display').count(), 0);
+        await root.evaluate((e) =>
+          e.setAttribute('data-player-min-wide', '0x0'),
         );
+        await page.setViewportSize({ width: 1280, height: 720 });
+        await page.locator('main[data-workspace-layout=wide]').waitFor();
         assert.equal(await page.locator('.player-frame__display').count(), 1);
         await f
           .locator('.ma-screen')
-          .evaluate((e) =>
-            e.setAttribute('data-player-layout-contract', 'three-v1'),
-          );
+          .evaluate((e) => e.setAttribute('data-player-min-wide', '640x320'));
+        await page.setViewportSize({ width: 760, height: 500 });
         await page
           .locator(
             'main.player-frame[data-workspace-layout="wide"] .player-frame__display[aria-pressed="true"]',

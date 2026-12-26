@@ -531,10 +531,7 @@ await verifyTable('power-grid', async (env) => {
       } finally {
         disk.close();
       }
-      await primary.tap();
-      await phone.frame
-        .locator('.room-root[data-room-revision="' + (start + 1) + '"]')
-        .waitFor();
+      await phone.commit(primary, { revision: start });
       await sync();
       await retryLast(owner, { type: 'build', cityId: 'koln' });
       assert.equal(attempts(), 3);
@@ -682,10 +679,9 @@ await verifyTable('power-grid', async (env) => {
       assert.equal(attempts(), seen);
       assert.deepEqual(await checkBill(desk, 'koln', 'bill'), [4]);
       const revision = host().revision;
-      await desk.frame.locator('.pg-build-preview .pg-primary').click();
-      await desk.frame
-        .locator('.room-root[data-room-revision="' + (revision + 1) + '"]')
-        .waitFor();
+      await desk.commit(desk.frame.locator('.pg-build-preview .pg-primary'), {
+        revision,
+      });
       await sync();
       assert.deepEqual(committed().players[seat], after.players[seat]);
       assert.deepEqual(await observed(desk), ['build']);

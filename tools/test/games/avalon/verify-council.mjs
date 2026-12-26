@@ -121,13 +121,7 @@ await verifyTable('avalon', async (env) => {
           );
         }
       };
-      const press = async (c, button) => {
-        const rev = host().revision;
-        await button.tap();
-        await c.frame
-          .locator('.room-root[data-room-revision="' + (rev + 1) + '"]')
-          .waitFor();
-      };
+      const press = (c, button) => c.commit(button);
       await safe();
       const hr = await admin.frame.locator('.av-council').boundingBox();
       assert.ok(hr && hr.width > 500);

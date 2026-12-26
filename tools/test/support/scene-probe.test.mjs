@@ -3,7 +3,12 @@ import { mkdtemp, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { materializeScene } from './scene-bundle.mjs';
 import assert from 'node:assert/strict';
-import { diagnoseScene, outerPoint } from './scene-probe.mjs';
+import {
+  diagnoseScene,
+  outerPoint,
+  togetherRange,
+  targetIssues,
+} from './scene-probe.mjs';
 
 test('only identical fresh web builds share their output, mutations invalidate it', async () => {
   const parent = resolve(process.env.TABLEMAX_TASK_TMP ?? 'tmp');
@@ -92,5 +97,33 @@ test('frame offset and unequal presentation scales apply once in CSS coordinates
       'token',
     ),
     { x: 49, y: 105 },
+  );
+});
+
+test('distinguish a reachable scroll interval from clipped and stolen hits', () => {
+  const a = { y: 300, height: 100 },
+    b = { y: 680, height: 44 };
+  assert.deepEqual(togetherRange([a, b], 0, 660, 500), {
+    first: 64,
+    last: 300,
+  });
+  assert.equal(togetherRange([a, b], 0, 660, 63), null);
+  assert.equal(togetherRange([{ y: 76, height: 40 }, b], 0, 568, 600), null);
+  assert.equal(togetherRange([a, b], 0, 420, 500), null);
+  const t = {
+    visible: true,
+    hit: true,
+    frameHit: true,
+    rect: { x: 0, y: 6, width: 44, height: 44 },
+    clip: { left: 0, top: 6, right: 44, bottom: 50 },
+  };
+  assert.deepEqual(targetIssues(t), []);
+  assert.deepEqual(targetIssues({ ...t, hit: false, frameHit: false }), [
+    'outer-occlusion',
+    'wrong-receiver',
+  ]);
+  assert.deepEqual(
+    targetIssues({ ...t, rect: { ...t.rect, y: 0, width: 40 } }),
+    ['small-target', 'clipped'],
   );
 });

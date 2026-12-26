@@ -631,6 +631,32 @@ test('interaction verifier limits box and single-game checks without accepting m
   );
 });
 
+test('bind generated bidding probes and reject mixing unsupported scopes and inputs', () => {
+  const options = {
+    scope: 'shared,game:modern-art',
+    task: 'gallery',
+    run: 'width',
+    only: 'auction',
+    sampling: ['--probe=width:960x650'],
+  };
+  const plan = buildScenePlan(root, options);
+  assert.deepEqual(plan.tests[0].args, [
+    'gallery',
+    'width-auction',
+    '--probe=width:960x650',
+  ]);
+  assert.match(plan.tests[0].evidence[0], /\/matrix\/width-auction\//);
+  assert(
+    plan.sceneInputs.files.some((f) => f.path.endsWith('viewport-matrix.mjs')),
+  );
+  for (const change of [
+    { only: 'receipts' },
+    { sampling: ['--probe=height:1x2'] },
+    { sampling: ['--matrix=compare', ...options.sampling] },
+    { only: undefined, joint: true },
+  ])
+    assert.throws(() => buildScenePlan(root, { ...options, ...change }));
+});
 test('real scoped entry lists selections without running product tests and rejects missing scope', () => {
   const isolatedEnv = { ...process.env };
   delete isolatedEnv.TABLEMAX_TEST_SCOPE;

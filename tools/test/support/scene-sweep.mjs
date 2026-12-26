@@ -56,6 +56,7 @@ export async function sweepScene(
   const first = await revision.getAttribute('data-room-revision');
   for (const c of clients) {
     const initial = c.page.viewportSize();
+    const checkpoint = c.checkpoint();
     try {
       const steps = sceneViewports({ boundary, risks }).filter(
         (t) =>
@@ -72,6 +73,7 @@ export async function sweepScene(
         const capture = env.report.captures.at(-1);
         const observation = {
           ...row,
+          checkpoint,
           label,
           info,
           name: capture.name,
@@ -85,6 +87,11 @@ export async function sweepScene(
         );
         assert.ok(info.overflow <= 1, JSON.stringify(observation));
         await check(visual, observation, c);
+        assert.deepEqual(
+          c.checkpoint(),
+          checkpoint,
+          'Viewport inspection changed the decision',
+        );
       }
     } finally {
       await c.page.setViewportSize(initial);
