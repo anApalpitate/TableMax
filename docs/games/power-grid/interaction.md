@@ -65,9 +65,9 @@
 
 ### 本轮源码证据与边界
 
-[rollout-r7](../../../artifacts/maintenance/all-games-rollout-20261029/power-grid/rollout-r7/results.json)中的30个H／P／L阶段布局和四组玩家操作通过：四页hidden／inert、城市草稿跨尺寸及切页、地图相机、具体建设、非法报价修正、完整36个燃料价阶和授权混燃发电。报告末尾因工具点击公司摘要外壳而非真实按钮失败，不能将整份报告标作通过；[rollout-r8](../../../artifacts/maintenance/all-games-rollout-20261029/power-grid/rollout-r8/results.json)改点真实按钮，独立完成P／L余料安置或丢弃、1280×720及4K六家公司摘要和各自详情四组检查。r7／r8产品输入相同，复用已通过布局不重复累计。
+rollout-r7（附件已清）中的30个H／P／L阶段布局和四组玩家操作通过：四页hidden／inert、城市草稿跨尺寸及切页、地图相机、具体建设、非法报价修正、完整36个燃料价阶和授权混燃发电。报告末尾因工具点击公司摘要外壳而非真实按钮失败，不能将整份报告标作通过；rollout-r8（附件已清）改点真实按钮，独立完成P／L余料安置或丢弃、1280×720及4K六家公司摘要和各自详情四组检查。r7／r8产品输入相同，复用已通过布局不重复累计。
 
-[two-r1](../../../artifacts/maintenance/all-games-rollout-20261029/power-grid/two-r1/results.json)使用`--seats=2`合法准备，验证临时第五厂的四个原厂与一个新增厂在详情中完整可达，另复验两人的余料及公司详情。该报告部分截图沿用通用`six-companies`文件名，真实座位数以报告夹具和两人断言为准，不误计为六人证据。
+two-r1（附件已清）使用`--seats=2`合法准备，验证临时第五厂的四个原厂与一个新增厂在详情中完整可达，另复验两人的余料及公司详情。该报告部分截图沿用通用`six-companies`文件名，真实座位数以报告夹具和两人断言为准，不误计为六人证据。
 
 入口仍为`verify-power-grid-ui.mjs`，`--rollout`使用当前管理／玩家角色和H1280×720、P390×844、L1280×720矩阵；`--rollout-details-only`只跑公司详情和余料专项，`--task=tmp/<任务ID>`将构建与浏览器临时文件集中。报告绑定Vite实际加载的本地源码、规则准备器依赖、内联准备代码及合法夹具SHA。混燃补充夹具从合法资源阶段复制状态，逐次通过`rules.apply`买煤油并推进至发电，期间逐步`validateState`，不拼接库存或非法动作。
 

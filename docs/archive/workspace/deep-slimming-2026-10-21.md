@@ -22,8 +22,8 @@
 
 ## 证据
 
-- [来源与预算](../../../artifacts/maintenance/deep-slim-20261021/plan-review.json)、[精确清单（原件已退役）](history-cleanup-20261024.md)、[最终预览（原件已退役）](history-cleanup-20261024.md)。
-- [唯一退役记录](../../../artifacts/maintenance/reviewed-retirements/deep-slim-20261021-reviewed-once.json)、[保护复验](../../../artifacts/maintenance/deep-slim-20261021/preservation-after.json)、[容量结果](../../../artifacts/maintenance/deep-slim-20261021/capacity-result.json)。
+- 来源与预算（附件已清）、[精确清单（原件已退役）](history-cleanup-20261024.md)、[最终预览（原件已退役）](history-cleanup-20261024.md)。
+- 唯一退役记录（附件已清）、保护复验（附件已清）、容量结果（附件已清）。
 - [原生前采样（原件已退役）](history-cleanup-20261024.md)、[原生后采样（原件已退役）](history-cleanup-20261024.md)。
 
 现行边界见[工作区维护](../../reference/workspace-maintenance.md)，未达目标的剩余工作见[接续](installer-and-deep-slimming-20261217.md)。
@@ -32,7 +32,7 @@
 
 加入牌桌和管理员／房主改名移除常驻长度说明与计数。保留16单位上限、辈分反转和服务端校验；提交不合规名称才使用现有可关闭错误浮层，不发送请求、不丢草稿，修改输入后解除错误状态。偏好合并至[信息、行动与状态](../../reference/art-preferences.md#信息行动与状态)，行为归[昵称管理](../../reference/phase-02-platform-spec.md#昵称管理与辈分反转2026-10-20)。
 
-通过现有box范围入口执行通知组件检查，[最终源码模拟结果](../../../artifacts/maintenance/v1.0.8/box-notifications/run-1792561889264/results.json)13组通过、浏览器错误0；取名覆盖320px竖屏、844px横屏及1280px电脑视口，改名覆盖房主和管理员。原有通知上限、键盘、减少动态及4K布局继续检查。隐藏、静音、仅回环，不代表实体手机或安装器证据。
+通过现有box范围入口执行通知组件检查，最终源码模拟结果（附件已清）13组通过、浏览器错误0；取名覆盖320px竖屏、844px横屏及1280px电脑视口，改名覆盖房主和管理员。原有通知上限、键盘、减少动态及4K布局继续检查。隐藏、静音、仅回环，不代表实体手机或安装器证据。
 
 保留三次失败：新增临时夹具的工作区包解析失败，改为明确原源码入口；沙箱Edge在断言前因管道启动退出，改用普通主机环境；旧连接帮助测试仍期待弹窗，按现行实现改为断言浮窗内联成功反馈可见且无重复弹窗，浏览器打开失败仍验证通知浮层。每次纠正后仅复验同一box范围，未放宽断言或清零旧失败。测试输出增加独立run目录，防止覆盖历史结果。完整日志及纠正理由归本轮maintenance目录；本轮没有追加清理测试新产物。
 

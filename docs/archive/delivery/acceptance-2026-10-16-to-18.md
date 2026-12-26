@@ -1,14 +1,16 @@
 # 历史验收与候选记录（2026-10-16至18）
 
+> 2026-12-26 已清理历史验证附件和临时文件。原有结论仅对应当时的输入，需要复验时请重新运行。
+
 归档原因：当前验收页只保留最近记录、已验收current及公开发行的实际证明。本文按迁移时原文保存较早候选与过程，不将待验收改为通过，不表示原字节仍存在或已经退役。当前身份与未测边界见[当前验收](../../reference/acceptance.md#当前源码与本地交付)。
 
 ## 马尼拉完整港湾安装候选（2026-10-17，待验收）
 
 完整安装器1.0.7.26（原EXE路径现缺失，仅供身份追溯：`../../artifacts/releases/v1.0.7/1.0.7.26/TableMax-1.0.7.26-installer-win-x64.exe`；不可作为现存安装器使用）及[清单（原件现状）](historical-evidence-audit-2026-10-23.md#h01tablemax-10726-installer-win-x64-manifestjson)（历史原路径 `../../artifacts/releases/v1.0.7/1.0.7.26/TableMax-1.0.7.26-installer-win-x64-manifest.json`）包含源码a93e674的完整岸线、行情横带、内嵌行动位、持续挂载与手机滚动稳定化；预装七款游戏／八玩法，公开版本1.0.7。EXE 38101365字节，SHA 973a5849d250ccfb8e9f006006f8e8b2809cab6136e4b05e6b9217c93ac17d75；内部ZIP 46351685字节、实际提取 99277194字节／120成员，三项均严格小于120,000,000字节。
 
-[改动汇总](../games/manila-harbor-rebuild-2026-10-17.md)、[源码验证](../../../artifacts/maintenance/manila-harbor-rebuild-20261017/verified-source.json)与[最终独立图审](../../../artifacts/maintenance/manila-harbor-rebuild-20261017/visual-review.json)记录实测、失败和替换复验。主机／公共屏234组唯一组合、手机四宽定向检查及受影响静态检查通过；规则、存档、秘密投影和通信协议保持原边界。模拟测试不当作真实设备证明。
+[改动汇总](../games/manila-harbor-rebuild-2026-10-17.md)、源码验证与最终独立图审记录实测、失败和替换复验。主机／公共屏234组唯一组合、手机四宽定向检查及受影响静态检查通过；规则、存档、秘密投影和通信协议保持原边界。模拟测试不当作真实设备证明。
 
-[验收清单](../../../artifacts/maintenance/manila-harbor-rebuild-20261017/acceptance-plan.md)绑定新候选冻结输入、原路径Medium安全状态、双PE准备与复验，均0失败。正式系统安装、标准账户启动及真实设备验收仍待执行，current保留1.0.7.22，未推广或发布。
+验收清单绑定新候选冻结输入、原路径Medium安全状态、双PE准备与复验，均0失败。正式系统安装、标准账户启动及真实设备验收仍待执行，current保留1.0.7.22，未推广或发布。
 
 ## 马尼拉手机调位与主机布局安装候选（2026-10-17，待验收）
 
@@ -16,9 +18,9 @@
 
 [完整安装器1.0.7.25（原件现状）](historical-evidence-audit-2026-10-23.md#h02tablemax-10725-installer-win-x64-manifestjson)（历史原路径 `../../artifacts/releases/v1.0.7/1.0.7.25/TableMax-1.0.7.25-installer-win-x64-manifest.json`）及[清单（原件现状）](historical-evidence-audit-2026-10-23.md#h03tablemax-10725-installer-win-x64-manifestjson)（历史原路径 `../../artifacts/releases/v1.0.7/1.0.7.25/TableMax-1.0.7.25-installer-win-x64-manifest.json`）包含源码7e0c983的盒子入座状态合组、手机箭头调位、操作／结算对齐、64px出价框与主机视口布局，预装七款游戏／八玩法，公开版本仍1.0.7。EXE 38101577字节，SHA 183ffe626af8776bf938872b3dc1f73b12a9807df70ec8e4349dcd3b721a7999；内部ZIP 46348241字节、实际提取 99273756字节／120成员，均严格小于120,000,000字节。
 
-[改动汇总](../games/manila-touch-layout-2026-10-17.md)及[源码验证](../../../artifacts/maintenance/manila-touch-layout-20261017/verified-source.json)记录36组盒子、20项手机交互、12项标签、4项房主下一航次、216组主机／公共布局、终局18项替换复验和38组保存回归；最终手机、结算、终局[独立图审](../../../artifacts/maintenance/manila-touch-layout-20261017/visual-review.json)通过。规则、秘密投影与既有动作管道不变；模拟设备不冒充真实手机、LAN或原生DPI。
+[改动汇总](../games/manila-touch-layout-2026-10-17.md)及源码验证记录36组盒子、20项手机交互、12项标签、4项房主下一航次、216组主机／公共布局、终局18项替换复验和38组保存回归；最终手机、结算、终局独立图审通过。规则、秘密投影与既有动作管道不变；模拟设备不冒充真实手机、LAN或原生DPI。
 
-[验收清单](../../../artifacts/maintenance/manila-touch-layout-20261017/acceptance-plan.md)绑定新25的冻结输入、原路径Medium安全规范化、双PE准备与复验，均0失败。本轮正式系统安装／保存／卸载重装及实际设备验证尚未执行，current保留已验收1.0.7.22，未推广或发布。
+验收清单绑定新25的冻结输入、原路径Medium安全规范化、双PE准备与复验，均0失败。本轮正式系统安装／保存／卸载重装及实际设备验证尚未执行，current保留已验收1.0.7.22，未推广或发布。
 
 ## 马尼拉竞拍与保存反馈安装候选（2026-10-17，待验收）
 
@@ -26,9 +28,9 @@
 
 [完整安装器1.0.7.24（原件现状）](historical-evidence-audit-2026-10-23.md#h04tablemax-10724-installer-win-x64-manifestjson)（历史原路径 `../../artifacts/releases/v1.0.7/1.0.7.24/TableMax-1.0.7.24-installer-win-x64-manifest.json`）及[清单（原件现状）](historical-evidence-audit-2026-10-23.md#h05tablemax-10724-installer-win-x64-manifestjson)（历史原路径 `../../artifacts/releases/v1.0.7/1.0.7.24/TableMax-1.0.7.24-installer-win-x64-manifest.json`）预装七款游戏／八个玩法，包含源码5b0374c的竞拍三行布局、三按钮同高居中和普通保存回执图层修复；公开版本仍为1.0.7。EXE38,101,198字节，SHA 5eadf29dbd92cd6f4eee1d998ce46b7bacbc96716a7bd05d9cd1f8572689af10；内部ZIP46,345,583字节、实际提取99,270,824字节／120成员，三项均严格小于120,000,000字节。
 
-[源码验证](../../../artifacts/maintenance/save-overlay-auction-20261017/verified-source.json)记录171组唯一布局、七组竞拍操作与21项反馈／浮窗检查，以及独立最终截图审查；旧失败与修复轮次保留。模拟视口／DPR不代表真实手机、LAN、原生DPI或安装后验证。[冻结输入](../../../artifacts/maintenance/save-overlay-auction-20261017/frozen-inputs.json)与[输入检查](../../../artifacts/maintenance/save-overlay-auction-20261017/delivery-input-check.json)核对42单元、812个唯一输入及本任务产品源码；原路径EXE的Low→Medium[规范化回执](../../../artifacts/maintenance/save-overlay-auction-20261017/original-executable-security-normalization.json)保全字节／SHA、所有者、DACL和其他流。
+源码验证记录171组唯一布局、七组竞拍操作与21项反馈／浮窗检查，以及独立最终截图审查；旧失败与修复轮次保留。模拟视口／DPR不代表真实手机、LAN、原生DPI或安装后验证。冻结输入与输入检查核对42单元、812个唯一输入及本任务产品源码；原路径EXE的Low→Medium规范化回执保全字节／SHA、所有者、DACL和其他流。
 
-[验收清单](../../../artifacts/maintenance/save-overlay-auction-20261017/acceptance-plan.md)提供绑定新24载荷的双PE准备材料、复验及正式执行命令；本轮仅准备验收，正式系统安装／保存／卸载重装与实际设备检查未执行，current仍为已验收1.0.7.22，未推广或发布。23原EXE已按原SHA退役，原manifest、载荷与证据保留。
+验收清单提供绑定新24载荷的双PE准备材料、复验及正式执行命令；本轮仅准备验收，正式系统安装／保存／卸载重装与实际设备检查未执行，current仍为已验收1.0.7.22，未推广或发布。23原EXE已按原SHA退役，原manifest、载荷与证据保留。
 
 ## 偏好改造完整安装候选（2026-10-17，待验收）
 
@@ -46,7 +48,7 @@
 
 简介保留宝可梦原版及现代艺术原内容和图解；重做电力公司、UNO、拉密、阿瓦隆、马尼拉的短内容与18张主题SVG。可选图解字段随对应游戏资源冻结，旧发行按原release读取；真实404回退原图标。详情投影与秘密权限未改。
 
-[座位验证（原件已退役）](../workspace/history-deep-review-20261024.md)通过22组／10布局／32截图，覆盖320×568、390×844、430×932、844×390、1280×720及主机／房主／普通玩家／公共权限，核验等级、排序、改名、游戏中保护、焦点、字体、触控与祖先裁切。[简介验证](../../../artifacts/maintenance/seat-intro-audit-20261017/introduction-round02/summary.json)通过八玩法×三端×九视口共216布局，并完成40图独立视觉审查；[资源边界](../../../artifacts/maintenance/seat-intro-audit-20261017/introduction-resource-cases/summary.json)验证开发预览、固定发行和真实404三项。类型、局部ESLint／Prettier、SDK四项、图解收集四项及平台／受影响元数据和资源的增量构建通过，明细见[本轮清单](../../../artifacts/maintenance/seat-intro-audit-20261017/delivery-index.json)。
+[座位验证（原件已退役）](../workspace/history-deep-review-20261024.md)通过22组／10布局／32截图，覆盖320×568、390×844、430×932、844×390、1280×720及主机／房主／普通玩家／公共权限，核验等级、排序、改名、游戏中保护、焦点、字体、触控与祖先裁切。简介验证通过八玩法×三端×九视口共216布局，并完成40图独立视觉审查；资源边界验证开发预览、固定发行和真实404三项。类型、局部ESLint／Prettier、SDK四项、图解收集四项及平台／受影响元数据和资源的增量构建通过，明细见本轮清单。
 
 上述为实际源码组件与模拟视口；座位动作只核对发出的既有命令，不替代真实服务保存、实体手机、真实LAN、Windows DPI或安装验收。原环境失败、320px标题孤字及长名挤压的发现与修复记录保留，最终证据按各自实际影响范围复验。
 
@@ -54,9 +56,9 @@
 
 当时本地交付为[完整安装器1.0.7.18（原件现状）](historical-evidence-audit-2026-10-23.md#h08tablemax-10718-installer-win-x64-manifestjson)（历史原路径 `../../artifacts/releases/v1.0.7/1.0.7.18/TableMax-1.0.7.18-installer-win-x64-manifest.json`）及[清单（原件现状）](historical-evidence-audit-2026-10-23.md#h09tablemax-10718-installer-win-x64-manifestjson)（历史原路径 `../../artifacts/releases/v1.0.7/1.0.7.18/TableMax-1.0.7.18-installer-win-x64-manifest.json`），预装全部七款游戏／八个玩法。EXE37,904,603字节，SHA `5446f87b5cdd8c469a194858a19442559e937621b94a354663a2e8d07153c5ee`；内部ZIP46,148,138字节、实际提取99,048,483字节，98成员运行前后逐SHA核验，均严格小于120,000,000字节。公开版本仍为1.0.7，未发布、部署或生成发布source ZIP。
 
-三个设置页完成防溢出及顶栏圆角入口；马尼拉完成独立手机竖港、图形草稿／确认、按需详情、四货物及岗位图像、七类流程图解、原创短音效及保存后演出。候选17通过26布局、三／四／五人自然整局与各一条完整真实UI航次、设置80项；候选18仅修图解CSS后定向复验手机6布局／图框边界。规则、服务、策略、Worker、资源和盒子按[字节等价](../../../artifacts/manila/validation/runtime-equivalence-17-18.json)复用，不增加执行统计；具体检查与设备边界见[游戏验证](../../games/manila/validation-scenarios.md#当前结果)。
+三个设置页完成防溢出及顶栏圆角入口；马尼拉完成独立手机竖港、图形草稿／确认、按需详情、四货物及岗位图像、七类流程图解、原创短音效及保存后演出。候选17通过26布局、三／四／五人自然整局与各一条完整真实UI航次、设置80项；候选18仅修图解CSS后定向复验手机6布局／图框边界。规则、服务、策略、Worker、资源和盒子按字节等价复用，不增加执行统计；具体检查与设备边界见[游戏验证](../../games/manila/validation-scenarios.md#当前结果)。
 
-[原EXE安全修正](../../../artifacts/manila/deepening-18-security-normalization.json)只将可信原路径installer继承Low纠正为Medium，核字节、SHA、owner、DACL与全部数据流不变。[同次原路径标准账户启动（原件已退役）](../workspace/history-cleanup-20261024.md)与[中文向导（原件已退役）](../workspace/history-cleanup-20261024.md)通过，不以同SHA副本替代原文件。
+原EXE安全修正只将可信原路径installer继承Low纠正为Medium，核字节、SHA、owner、DACL与全部数据流不变。[同次原路径标准账户启动（原件已退役）](../workspace/history-cleanup-20261024.md)与[中文向导（原件已退役）](../workspace/history-cleanup-20261024.md)通过，不以同SHA副本替代原文件。
 
 同一新标准账户／真实Medium profile完成[默认D（原件已退役）](../workspace/history-cleanup-20261024.md)、[长I／外置D（原件已退役）](../workspace/history-cleanup-20261024.md)和[旧框架失败恢复（原件已退役）](../workspace/history-cleanup-20261024.md)，各8步通过、0失败；随后完成正式ID首装、同包复装、快捷方式、真实保存后默认卸载、同根重装读回、再次卸载及资源删留。实际已安装Native的[更新设置页（原件已退役）](../workspace/history-cleanup-20261024.md)16项正常／长文字布局通过，核支持状态、版本、窗口及身份恢复；不代表真实线上检查、错误或下载进度已发生。
 
@@ -90,7 +92,7 @@
 
 ### 首轮开发候选1.0.7.7
 
-[完整安装候选1.0.7.7（原件现状）](historical-evidence-audit-2026-10-23.md#h11tablemax-1077-installer-win-x64-manifestjson)（历史原路径 `../../artifacts/releases/v1.0.7/1.0.7.7/TableMax-1.0.7.7-installer-win-x64-manifest.json`）包含七款游戏、八个玩法，新增2005经典《马尼拉》3–5人、三档本地策略和写实动态沙盘。EXE为36,616,229字节，SHA `f986705422062dcfae0cda86ebaff1842eab31aee8e84f5a12bca4c0010931ec`；内部ZIP44,861,285字节、实际提取97,752,337字节，运行前后98成员逐SHA一致。[封包记录](../../../artifacts/manila/validation/package-candidate07.json)绑定候选及安装清单。
+[完整安装候选1.0.7.7（原件现状）](historical-evidence-audit-2026-10-23.md#h11tablemax-1077-installer-win-x64-manifestjson)（历史原路径 `../../artifacts/releases/v1.0.7/1.0.7.7/TableMax-1.0.7.7-installer-win-x64-manifest.json`）包含七款游戏、八个玩法，新增2005经典《马尼拉》3–5人、三档本地策略和写实动态沙盘。EXE为36,616,229字节，SHA `f986705422062dcfae0cda86ebaff1842eab31aee8e84f5a12bca4c0010931ec`；内部ZIP44,861,285字节、实际提取97,752,337字节，运行前后98成员逐SHA一致。封包记录绑定候选及安装清单。
 
 本游戏37项规则／策略、2项真实Socket／SQLite、4项实际Worker检查通过；最终三端20项布局与保存动态、手机6项定向布局／真实操作、5人自然整局均有对应证据。主机／公共实际CSS视口达3840×2160，缩放读回平台125%／150%独立偏好并断言对应视口。后续候选的权威执行字节相同，复用范围、失败返修及实际版次见[马尼拉验证](../../games/manila/validation-scenarios.md)。
 

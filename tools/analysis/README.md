@@ -23,16 +23,16 @@
 
 ## 预算、玩法与运行测量工具
 
-| 工具                                                                                                                                           | 入口／用途                                                                                                   |
-| ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| [budgets/game-budget-report.mjs](budgets/game-budget-report.mjs)                                                                               | `node tools/analysis/budgets/game-budget-report.mjs`                                                         |
-| [memory/measure-game-heap.mjs](memory/measure-game-heap.mjs)                                                                                   | `node tools/analysis/memory/measure-game-heap.mjs`                                                           |
-| [runtime/measure-runtime.mjs](runtime/measure-runtime.mjs)                                                                                     | `node --import tsx tools/analysis/runtime/measure-runtime.mjs --samples=24`                                  |
-| [runtime/measure-workers.mjs](runtime/measure-workers.mjs)                                                                                     | `node tools/analysis/runtime/measure-workers.mjs`；独立重测Worker段                                          |
-| [runtime/summary.test.mjs](runtime/summary.test.mjs)                                                                                           | 有界样本／百分位回归：`node --test tools/analysis/runtime/summary.test.mjs`                                  |
-| [runtime/summary.mjs](runtime/summary.mjs)                                                                                                     | 内部有界数值样本及P50／P95汇总                                                                               |
-| [storage/space-analysis.mjs](storage/space-analysis.mjs)                                                                                       | `node tools/analysis/storage/space-analysis.mjs`                                                             |
-| [storage/space-analysis.test.mjs](storage/space-analysis.test.mjs)                                                                             | 工具隔离回归：`node --test tools/analysis/storage/space-analysis.test.mjs`                                   |
+| 工具                                                               | 入口／用途                                                                  |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| [budgets/game-budget-report.mjs](budgets/game-budget-report.mjs)   | `node tools/analysis/budgets/game-budget-report.mjs`                        |
+| [memory/measure-game-heap.mjs](memory/measure-game-heap.mjs)       | `node tools/analysis/memory/measure-game-heap.mjs`                          |
+| [runtime/measure-runtime.mjs](runtime/measure-runtime.mjs)         | `node --import tsx tools/analysis/runtime/measure-runtime.mjs --samples=24` |
+| [runtime/measure-workers.mjs](runtime/measure-workers.mjs)         | `node tools/analysis/runtime/measure-workers.mjs`；独立重测Worker段         |
+| [runtime/summary.test.mjs](runtime/summary.test.mjs)               | 有界样本／百分位回归：`node --test tools/analysis/runtime/summary.test.mjs` |
+| [runtime/summary.mjs](runtime/summary.mjs)                         | 内部有界数值样本及P50／P95汇总                                              |
+| [storage/space-analysis.mjs](storage/space-analysis.mjs)           | `node tools/analysis/storage/space-analysis.mjs`                            |
+| [storage/space-analysis.test.mjs](storage/space-analysis.test.mjs) | 工具隔离回归：`node --test tools/analysis/storage/space-analysis.test.mjs`  |
 
 ## 人机离线评估
 
@@ -73,7 +73,7 @@ UNO 可传 `--uno-calibration=<JSON 路径>` 启用离线 B 组，`--uno-samples
 
 在完整分支对照里，按位掩码顺序将每种策略实际打到终局的回报保存为 JSON 数组，再运行 `python -B tools/analysis/bots/tree_credit.py returns.json`。最低位对应第一次可介入机会。输出的 Shapley 值把全部启用相对全部放弃的收益分配给各次机会。附加 `--slot 1 --prefix 1 --continuation-probability 0.5` 可比较已启用第一次机会时，第二次选择的配对收益。输入 `[0,0,0,1]` 时，两次机会各分得 0.5，附加参数得到的条件收益为 1。调用者需先核对真实共同前缀与提前终局的等价叶。[通用归因工具](bots/tree_credit.py) · [训练方法与使用边界](../../docs/reference/bot-training.md#在同一局面比较完整候选)
 
-按小局轮庄、由一个赢家取得非负整数分、先到目标分即结束的玩法，可以用 `python -B tools/analysis/bots/round_race.py input.json --target 500 --paths 512 --seed 19` 估计小局结算后的整场胜率。输入的 `by_dealer[d]` 是庄家为相对座位 d 时采集的 `[赢家相对座位, 得分]` 列表。每个 `states` 项含按相对座位排列的 `scores` 和从 0 起算的 `next_dealer`，输出按原顺序给出座位 0 的胜率。同一庄家的所有候选比分共享同一批未来得分序列，零分小局照常轮庄。用与评估开局隔离的训练样本建立分布。UNO 已用 1,169 个实际小局结算状态核对命令行和原研究实现。[离线估值工具](bots/round_race.py) · [逐状态复算](../../artifacts/maintenance/bot-rise-uno-number-20261202/round-race-source-contract.json)
+按小局轮庄、由一个赢家取得非负整数分、先到目标分即结束的玩法，可以用 `python -B tools/analysis/bots/round_race.py input.json --target 500 --paths 512 --seed 19` 估计小局结算后的整场胜率。输入的 `by_dealer[d]` 是庄家为相对座位 d 时采集的 `[赢家相对座位, 得分]` 列表。每个 `states` 项含按相对座位排列的 `scores` 和从 0 起算的 `next_dealer`，输出按原顺序给出座位 0 的胜率。同一庄家的所有候选比分共享同一批未来得分序列，零分小局照常轮庄。用与评估开局隔离的训练样本建立分布。UNO 已用 1,169 个实际小局结算状态核对命令行和原研究实现。[离线估值工具](bots/round_race.py) · 逐状态复算（附件已清）
 
 ```powershell
 python -B tools/analysis/bots/train-rl.py uno tmp/<任务ID> --campaign 0 --workers 5
@@ -92,7 +92,7 @@ python -B tools/analysis/bots/train-rl.py avalon tmp/<任务ID> --campaign 0 --w
 
 增量训练可加 `--counterfactuals`，指定每场现行策略对局最多抽查 1 至 8 个决策点。每点从决策前存档仅替换一个候选动作，保留原策略继续打到终局。第一轮更新用该动作的配对终局结果拟合分差，后续更新继续使用 PPO。开发选择同时比较第一轮分支拟合权重和最后一轮 PPO 权重，独立归因及正式门槛沿原协议。训练目录中的 `fork-seed-*.json` 含授权特征、终局差与回放摘要，不含还原对局快照。
 
-阿瓦隆、现代艺术和电力公司可加 `--decision-context` 使用游戏现行策略的局面估计，分别增强队伍风险、估价与现金储备、燃料与供电等信号。该标记进入冻结计划，编解码维度随之变化。训练入口接受活动编号 `0` 至 `36`，各玩法仍受原有的低编号适用范围约束。活动 `33` 至 `36` 中扩入新范围的种子每分区最多 10,000 个。旧分区保留原编号、索引上限和种子序列。[种子区间核验](../../artifacts/maintenance/bot-rise-grid-powering-terminal-20261201/seed-allocation-and-cli-audit.json)
+阿瓦隆、现代艺术和电力公司可加 `--decision-context` 使用游戏现行策略的局面估计，分别增强队伍风险、估价与现金储备、燃料与供电等信号。该标记进入冻结计划，编解码维度随之变化。训练入口接受活动编号 `0` 至 `36`，各玩法仍受原有的低编号适用范围约束。活动 `33` 至 `36` 中扩入新范围的种子每分区最多 10,000 个。旧分区保留原编号、索引上限和种子序列。种子区间核验（附件已清）
 
 电力公司可加 `--grid-terminal-progress`。第 3 阶段电厂市场耗尽后，若本席能支付完整终局建城路线，且按现有燃料可供电量严格高于所有对手的上界，离线策略逐次提交该路线中的合法动作。基线、零修正组、学习候选及其他座位共同使用该规则，旗标写入新批次的冻结计划。[真实停滞开局及常规对照复验](../../docs/tasks/bot-rise.md#电力公司采购改选与资金核算)
 

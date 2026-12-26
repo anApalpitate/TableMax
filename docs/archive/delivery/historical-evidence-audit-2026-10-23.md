@@ -1,5 +1,7 @@
 # 历史证据地址逐项核查（2026-10-23）
 
+> 2026-12-26 已清理历史验证附件和临时文件。原有结论仅对应当时的输入，需要复验时请重新运行。
+
 性质：本轮对原有24处失效引用的只读可用性核查，涉及17个不同原路径。当前状态归[当前验收](../../reference/acceptance.md)，证明与复用要求归[验证](../../reference/validation.md)。本记录不重建原件、不安装、不发布、不修改退役清单、原报告或历史通过结论。
 
 24项逐条保留原文位置、原地址、可用性、现存相关材料及SHA。只有H14／H21的原EXE删除已由逐文件清单及完成journal确认；H15存在同字节附件备份；其余原件缺失仍是证据缺口，不能推定均已获准退役。历史文字不等于可复用原证明，相关报告或同SHA副本也不能替代原EXE原路径启动。缺失限制只作用于依赖该文件的证明项；未依赖缺失件且完整绑定的其它独立证据仍按原范围评估。
@@ -21,42 +23,42 @@
 - 原文：`docs/archive/acceptance-2026-10-16-to-18.md` → 马尼拉完整港湾安装候选（2026-10-17，待验收）；源SHA `16b7c5351b78152049479264b36dafe6a270d6c00e43b6ba94bcdfaf4a51be89`。
 - 原地址：`../../artifacts/releases/v1.0.7/1.0.7.26/TableMax-1.0.7.26-installer-win-x64-manifest.json`，解析为`artifacts/releases/v1.0.7/1.0.7.26/TableMax-1.0.7.26-installer-win-x64-manifest.json`。
 - 状态：**历史原件缺失，原因未确认**。本工作树原件缺失；未查得该文件逐项删除或迁移证明。相关报告只提供原身份／当时结果，不替代缺失清单或原路径复验。
-- 现存材料：[verified-source.json](../../../artifacts/maintenance/manila-harbor-rebuild-20261017/verified-source.json)，72441字节，SHA `891510ee4e0a6f55dd38711ef477f150d5ea3c2c83ebdff988219f0be7412a03`。仅按其原版本／方法／范围阅读。
-- 现存材料：[visual-review.json](../../../artifacts/maintenance/manila-harbor-rebuild-20261017/visual-review.json)，2996字节，SHA `73428d45e5ca55f0cbb81452145f9136e1075a532ce66fb3d008d319e6614d12`。仅按其原版本／方法／范围阅读。
+- 现存材料：verified-source.json，72441字节，SHA `891510ee4e0a6f55dd38711ef477f150d5ea3c2c83ebdff988219f0be7412a03`。仅按其原版本／方法／范围阅读。
+- 现存材料：visual-review.json，2996字节，SHA `73428d45e5ca55f0cbb81452145f9136e1075a532ce66fb3d008d319e6614d12`。仅按其原版本／方法／范围阅读。
 
 ## H02：TableMax-1.0.7.25-installer-win-x64-manifest.json
 
 - 原文：`docs/archive/acceptance-2026-10-16-to-18.md` → 马尼拉手机调位与主机布局安装候选（2026-10-17，待验收）；源SHA `16b7c5351b78152049479264b36dafe6a270d6c00e43b6ba94bcdfaf4a51be89`。
 - 原地址：`../../artifacts/releases/v1.0.7/1.0.7.25/TableMax-1.0.7.25-installer-win-x64-manifest.json`，解析为`artifacts/releases/v1.0.7/1.0.7.25/TableMax-1.0.7.25-installer-win-x64-manifest.json`。
 - 状态：**历史原件缺失，原因未确认**。本工作树原件缺失；未查得该文件逐项删除或迁移证明。相关报告只提供原身份／当时结果，不替代缺失清单或原路径复验。
-- 现存材料：[verified-source.json](../../../artifacts/maintenance/manila-touch-layout-20261017/verified-source.json)，5358字节，SHA `903d73506dccf3fd689613be296aa457a1fcd50f33366f7def8f22c66300df8e`。仅按其原版本／方法／范围阅读。
-- 现存材料：[visual-review.json](../../../artifacts/maintenance/manila-touch-layout-20261017/visual-review.json)，1445字节，SHA `9819da9ad2b8cdee19a799a72d2c288c30b5e013cf562bde2bccd1641f33f924`。仅按其原版本／方法／范围阅读。
+- 现存材料：verified-source.json，5358字节，SHA `903d73506dccf3fd689613be296aa457a1fcd50f33366f7def8f22c66300df8e`。仅按其原版本／方法／范围阅读。
+- 现存材料：visual-review.json，1445字节，SHA `9819da9ad2b8cdee19a799a72d2c288c30b5e013cf562bde2bccd1641f33f924`。仅按其原版本／方法／范围阅读。
 
 ## H03：TableMax-1.0.7.25-installer-win-x64-manifest.json
 
 - 原文：`docs/archive/acceptance-2026-10-16-to-18.md` → 马尼拉手机调位与主机布局安装候选（2026-10-17，待验收）；源SHA `16b7c5351b78152049479264b36dafe6a270d6c00e43b6ba94bcdfaf4a51be89`。
 - 原地址：`../../artifacts/releases/v1.0.7/1.0.7.25/TableMax-1.0.7.25-installer-win-x64-manifest.json`，解析为`artifacts/releases/v1.0.7/1.0.7.25/TableMax-1.0.7.25-installer-win-x64-manifest.json`。
 - 状态：**历史原件缺失，原因未确认**。本工作树原件缺失；未查得该文件逐项删除或迁移证明。相关报告只提供原身份／当时结果，不替代缺失清单或原路径复验。
-- 现存材料：[verified-source.json](../../../artifacts/maintenance/manila-touch-layout-20261017/verified-source.json)，5358字节，SHA `903d73506dccf3fd689613be296aa457a1fcd50f33366f7def8f22c66300df8e`。仅按其原版本／方法／范围阅读。
-- 现存材料：[visual-review.json](../../../artifacts/maintenance/manila-touch-layout-20261017/visual-review.json)，1445字节，SHA `9819da9ad2b8cdee19a799a72d2c288c30b5e013cf562bde2bccd1641f33f924`。仅按其原版本／方法／范围阅读。
+- 现存材料：verified-source.json，5358字节，SHA `903d73506dccf3fd689613be296aa457a1fcd50f33366f7def8f22c66300df8e`。仅按其原版本／方法／范围阅读。
+- 现存材料：visual-review.json，1445字节，SHA `9819da9ad2b8cdee19a799a72d2c288c30b5e013cf562bde2bccd1641f33f924`。仅按其原版本／方法／范围阅读。
 
 ## H04：TableMax-1.0.7.24-installer-win-x64-manifest.json
 
 - 原文：`docs/archive/acceptance-2026-10-16-to-18.md` → 马尼拉竞拍与保存反馈安装候选（2026-10-17，待验收）；源SHA `16b7c5351b78152049479264b36dafe6a270d6c00e43b6ba94bcdfaf4a51be89`。
 - 原地址：`../../artifacts/releases/v1.0.7/1.0.7.24/TableMax-1.0.7.24-installer-win-x64-manifest.json`，解析为`artifacts/releases/v1.0.7/1.0.7.24/TableMax-1.0.7.24-installer-win-x64-manifest.json`。
 - 状态：**历史原件缺失，原因未确认**。本工作树原件缺失；未查得该文件逐项删除或迁移证明。相关报告只提供原身份／当时结果，不替代缺失清单或原路径复验。
-- 现存材料：[verified-source.json](../../../artifacts/maintenance/save-overlay-auction-20261017/verified-source.json)，5038字节，SHA `e64290aabeb3e0b0057265b6aa4650e6b869c919dc2f5d70048c49d7e4b76d98`。仅按其原版本／方法／范围阅读。
-- 现存材料：[frozen-inputs.json](../../../artifacts/maintenance/save-overlay-auction-20261017/frozen-inputs.json)，1226字节，SHA `12611b6635cce20daf6143fdd096682b101b6fbbee998c4b0f4405ef198291e0`。仅按其原版本／方法／范围阅读。
-- 现存材料：[delivery-input-check.json](../../../artifacts/maintenance/save-overlay-auction-20261017/delivery-input-check.json)，3489字节，SHA `5bd5df554e8e281b52b50123d336e382e7b6a715ea6868b9d94c83a64447f7f1`。仅按其原版本／方法／范围阅读。
+- 现存材料：verified-source.json，5038字节，SHA `e64290aabeb3e0b0057265b6aa4650e6b869c919dc2f5d70048c49d7e4b76d98`。仅按其原版本／方法／范围阅读。
+- 现存材料：frozen-inputs.json，1226字节，SHA `12611b6635cce20daf6143fdd096682b101b6fbbee998c4b0f4405ef198291e0`。仅按其原版本／方法／范围阅读。
+- 现存材料：delivery-input-check.json，3489字节，SHA `5bd5df554e8e281b52b50123d336e382e7b6a715ea6868b9d94c83a64447f7f1`。仅按其原版本／方法／范围阅读。
 
 ## H05：TableMax-1.0.7.24-installer-win-x64-manifest.json
 
 - 原文：`docs/archive/acceptance-2026-10-16-to-18.md` → 马尼拉竞拍与保存反馈安装候选（2026-10-17，待验收）；源SHA `16b7c5351b78152049479264b36dafe6a270d6c00e43b6ba94bcdfaf4a51be89`。
 - 原地址：`../../artifacts/releases/v1.0.7/1.0.7.24/TableMax-1.0.7.24-installer-win-x64-manifest.json`，解析为`artifacts/releases/v1.0.7/1.0.7.24/TableMax-1.0.7.24-installer-win-x64-manifest.json`。
 - 状态：**历史原件缺失，原因未确认**。本工作树原件缺失；未查得该文件逐项删除或迁移证明。相关报告只提供原身份／当时结果，不替代缺失清单或原路径复验。
-- 现存材料：[verified-source.json](../../../artifacts/maintenance/save-overlay-auction-20261017/verified-source.json)，5038字节，SHA `e64290aabeb3e0b0057265b6aa4650e6b869c919dc2f5d70048c49d7e4b76d98`。仅按其原版本／方法／范围阅读。
-- 现存材料：[frozen-inputs.json](../../../artifacts/maintenance/save-overlay-auction-20261017/frozen-inputs.json)，1226字节，SHA `12611b6635cce20daf6143fdd096682b101b6fbbee998c4b0f4405ef198291e0`。仅按其原版本／方法／范围阅读。
-- 现存材料：[delivery-input-check.json](../../../artifacts/maintenance/save-overlay-auction-20261017/delivery-input-check.json)，3489字节，SHA `5bd5df554e8e281b52b50123d336e382e7b6a715ea6868b9d94c83a64447f7f1`。仅按其原版本／方法／范围阅读。
+- 现存材料：verified-source.json，5038字节，SHA `e64290aabeb3e0b0057265b6aa4650e6b869c919dc2f5d70048c49d7e4b76d98`。仅按其原版本／方法／范围阅读。
+- 现存材料：frozen-inputs.json，1226字节，SHA `12611b6635cce20daf6143fdd096682b101b6fbbee998c4b0f4405ef198291e0`。仅按其原版本／方法／范围阅读。
+- 现存材料：delivery-input-check.json，3489字节，SHA `5bd5df554e8e281b52b50123d336e382e7b6a715ea6868b9d94c83a64447f7f1`。仅按其原版本／方法／范围阅读。
 
 ## H06：TableMax-1.0.7.23-installer-win-x64-manifest.json
 
@@ -81,8 +83,8 @@
 - 原文：`docs/archive/acceptance-2026-10-16-to-18.md` → 设置与马尼拉体验深化（2026-10-16）；源SHA `16b7c5351b78152049479264b36dafe6a270d6c00e43b6ba94bcdfaf4a51be89`。
 - 原地址：`../../artifacts/releases/v1.0.7/1.0.7.18/TableMax-1.0.7.18-installer-win-x64-manifest.json`，解析为`artifacts/releases/v1.0.7/1.0.7.18/TableMax-1.0.7.18-installer-win-x64-manifest.json`。
 - 状态：**历史原件缺失，原因未确认**。本工作树原件缺失；未查得该文件逐项删除或迁移证明。相关报告只提供原身份／当时结果，不替代缺失清单或原路径复验。
-- 现存材料：[runtime-equivalence-17-18.json](../../../artifacts/manila/validation/runtime-equivalence-17-18.json)，4078字节，SHA `13f71ce51a335a5da0770fd9582d37bdd5aac9bf5c9dd6defda8da98acc77354`。仅按其原版本／方法／范围阅读。
-- 现存材料：[deepening-18-security-normalization.json](../../../artifacts/manila/deepening-18-security-normalization.json)，3519字节，SHA `edf405ccd416222d08be2382e764bdcb1d186e065412951da21c637e9060cb17`。仅按其原版本／方法／范围阅读。
+- 现存材料：runtime-equivalence-17-18.json，4078字节，SHA `13f71ce51a335a5da0770fd9582d37bdd5aac9bf5c9dd6defda8da98acc77354`。仅按其原版本／方法／范围阅读。
+- 现存材料：deepening-18-security-normalization.json，3519字节，SHA `edf405ccd416222d08be2382e764bdcb1d186e065412951da21c637e9060cb17`。仅按其原版本／方法／范围阅读。
 - 现存材料：[report.json（原件已退役）](../workspace/history-cleanup-20261024.md)，38172字节，SHA `fb8e122b2fdbc650a8b9e9cbe71e5ea25103ac1ce3ea6188ddd0bd8f7143a09e`。仅按其原版本／方法／范围阅读。
 
 ## H09：TableMax-1.0.7.18-installer-win-x64-manifest.json
@@ -90,8 +92,8 @@
 - 原文：`docs/archive/acceptance-2026-10-16-to-18.md` → 设置与马尼拉体验深化（2026-10-16）；源SHA `16b7c5351b78152049479264b36dafe6a270d6c00e43b6ba94bcdfaf4a51be89`。
 - 原地址：`../../artifacts/releases/v1.0.7/1.0.7.18/TableMax-1.0.7.18-installer-win-x64-manifest.json`，解析为`artifacts/releases/v1.0.7/1.0.7.18/TableMax-1.0.7.18-installer-win-x64-manifest.json`。
 - 状态：**历史原件缺失，原因未确认**。本工作树原件缺失；未查得该文件逐项删除或迁移证明。相关报告只提供原身份／当时结果，不替代缺失清单或原路径复验。
-- 现存材料：[runtime-equivalence-17-18.json](../../../artifacts/manila/validation/runtime-equivalence-17-18.json)，4078字节，SHA `13f71ce51a335a5da0770fd9582d37bdd5aac9bf5c9dd6defda8da98acc77354`。仅按其原版本／方法／范围阅读。
-- 现存材料：[deepening-18-security-normalization.json](../../../artifacts/manila/deepening-18-security-normalization.json)，3519字节，SHA `edf405ccd416222d08be2382e764bdcb1d186e065412951da21c637e9060cb17`。仅按其原版本／方法／范围阅读。
+- 现存材料：runtime-equivalence-17-18.json，4078字节，SHA `13f71ce51a335a5da0770fd9582d37bdd5aac9bf5c9dd6defda8da98acc77354`。仅按其原版本／方法／范围阅读。
+- 现存材料：deepening-18-security-normalization.json，3519字节，SHA `edf405ccd416222d08be2382e764bdcb1d186e065412951da21c637e9060cb17`。仅按其原版本／方法／范围阅读。
 - 现存材料：[report.json（原件已退役）](../workspace/history-cleanup-20261024.md)，38172字节，SHA `fb8e122b2fdbc650a8b9e9cbe71e5ea25103ac1ce3ea6188ddd0bd8f7143a09e`。仅按其原版本／方法／范围阅读。
 
 ## H10：TableMax-1.0.7.9-installer-win-x64-manifest.json
@@ -108,7 +110,7 @@
 - 原文：`docs/archive/acceptance-2026-10-16-to-18.md` → 首轮开发候选1.0.7.7；源SHA `16b7c5351b78152049479264b36dafe6a270d6c00e43b6ba94bcdfaf4a51be89`。
 - 原地址：`../../artifacts/releases/v1.0.7/1.0.7.7/TableMax-1.0.7.7-installer-win-x64-manifest.json`，解析为`artifacts/releases/v1.0.7/1.0.7.7/TableMax-1.0.7.7-installer-win-x64-manifest.json`。
 - 状态：**历史原件缺失，原因未确认**。本工作树原件缺失；未查得该文件逐项删除或迁移证明。相关报告只提供原身份／当时结果，不替代缺失清单或原路径复验。
-- 现存材料：[package-candidate07.json](../../../artifacts/manila/validation/package-candidate07.json)，6789字节，SHA `98729d47c07c5232917717ac2942de467af6f5708a2643f5a8897d7069bc80f3`。仅按其原版本／方法／范围阅读。
+- 现存材料：package-candidate07.json，6789字节，SHA `98729d47c07c5232917717ac2942de467af6f5708a2643f5a8897d7069bc80f3`。仅按其原版本／方法／范围阅读。
 
 ## H12：TableMax-1.0.7.22-installer-win-x64.exe
 
@@ -136,7 +138,7 @@
 - 原EXE身份SHA：`15230898d50fbafc52761a7735561d42352d0f24fe564485bed5ee71cce6d32c`。
 - 现存材料：[TableMax-1.0.7.34-installer-win-x64-manifest.json](../../../artifacts/releases/v1.0.7/1.0.7.34/TableMax-1.0.7.34-installer-win-x64-manifest.json)，56823字节，SHA `9901af19166858211cff94d8608484e6152da7836b9ff2b1916db2b97d36b5cd`。仅按其原版本／方法／范围阅读。
 - 现存材料：[reviewed-files-r5.json（原件已退役）](../workspace/history-cleanup-20261024.md)，44641820字节，SHA `73df0d4adcbf409b0a4bfa236e021244198dc0548ca7705b98e88c7f64355ead`。仅按其原版本／方法／范围阅读。
-- 现存材料：[deep-slim-20261021-reviewed-once.json](../../../artifacts/maintenance/reviewed-retirements/deep-slim-20261021-reviewed-once.json)，158141字节，SHA `0b7fd35f91592c6190e3871b0a2cfbd5d42e2e81464130429ec4591a39549a57`。仅按其原版本／方法／范围阅读。
+- 现存材料：deep-slim-20261021-reviewed-once.json，158141字节，SHA `0b7fd35f91592c6190e3871b0a2cfbd5d42e2e81464130429ec4591a39549a57`。仅按其原版本／方法／范围阅读。
 
 ## H15：TableMax-1.0.8.6-installer-win-x64.exe
 
@@ -144,7 +146,7 @@
 - 原地址：`../../artifacts/releases/v1.0.8/1.0.8.6/TableMax-1.0.8.6-installer-win-x64.exe`，解析为`artifacts/releases/v1.0.8/1.0.8.6/TableMax-1.0.8.6-installer-win-x64.exe`。
 - 状态：**原路径缺失，既有同字节备份**。原路径缺失；既有发行附件备份与原文EXE的SHA一致。只恢复字节身份的可追溯入口，不证明原路径启动或补回缺失的正式报告。
 - 原EXE身份SHA：`a520c73f0f94291c18960e0b4de19716aa994531670fe5eac8a4dd505e806fc2`。
-- 当时保留的本地安装器备份为 38,116,181 字节，SHA-256 为 `a520c73f0f94291c18960e0b4de19716aa994531670fe5eac8a4dd505e806fc2`。该备份于 2026-11-17 按用户授权退役，原路径和哈希可在[逐文件清单](../../../artifacts/maintenance/workspace-slim-20261117/reviewed-files.json)及[执行记录](../../../artifacts/maintenance/reviewed-retirements/workspace-slim-20261117-once.json)追溯。
+- 当时保留的本地安装器备份为 38,116,181 字节，SHA-256 为 `a520c73f0f94291c18960e0b4de19716aa994531670fe5eac8a4dd505e806fc2`。该备份于 2026-11-17 按用户授权退役，原路径和哈希可在逐文件清单及执行记录追溯。
 - 现存材料：[backup-verification.json](../../../artifacts/maintenance/v1.0.8/replacement-20261021/original-release/backup-verification.json)，472字节，SHA `18d1c08df7a3634a434afcf2a830f0b7b865897f0d42c0d6cf8c0c55494c87be`。仅按其原版本／方法／范围阅读。
 
 ## H16：report.json
@@ -190,7 +192,7 @@
 - 原EXE身份SHA：`15230898d50fbafc52761a7735561d42352d0f24fe564485bed5ee71cce6d32c`。
 - 现存材料：[TableMax-1.0.7.34-installer-win-x64-manifest.json](../../../artifacts/releases/v1.0.7/1.0.7.34/TableMax-1.0.7.34-installer-win-x64-manifest.json)，56823字节，SHA `9901af19166858211cff94d8608484e6152da7836b9ff2b1916db2b97d36b5cd`。仅按其原版本／方法／范围阅读。
 - 现存材料：[reviewed-files-r5.json（原件已退役）](../workspace/history-cleanup-20261024.md)，44641820字节，SHA `73df0d4adcbf409b0a4bfa236e021244198dc0548ca7705b98e88c7f64355ead`。仅按其原版本／方法／范围阅读。
-- 现存材料：[deep-slim-20261021-reviewed-once.json](../../../artifacts/maintenance/reviewed-retirements/deep-slim-20261021-reviewed-once.json)，158141字节，SHA `0b7fd35f91592c6190e3871b0a2cfbd5d42e2e81464130429ec4591a39549a57`。仅按其原版本／方法／范围阅读。
+- 现存材料：deep-slim-20261021-reviewed-once.json，158141字节，SHA `0b7fd35f91592c6190e3871b0a2cfbd5d42e2e81464130429ec4591a39549a57`。仅按其原版本／方法／范围阅读。
 
 ## H22：TableMax-1.0.7.22-installer-win-x64.exe
 

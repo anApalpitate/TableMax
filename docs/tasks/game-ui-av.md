@@ -1,8 +1,10 @@
 # 八个玩法的 UI 与视听体验提升
 
+> 2026-12-26 已清理历史验证附件和临时文件。原有结论仅对应当时的输入，需要复验时请重新运行。
+
 **2026-12-24 完成[八款游戏源码与三端检查](../reports/tabletop-av-2026-12-24.md)。** 下列勾选仅表示源码与本机检查完成。[真人与实机体验](README.md#真人与实机体验)统一跟进，不阻塞开发。原评分和批次保留为改前记录。
 
-[任务索引](README.md) · [开发路线图](roadmap.md) · [上一轮验收](../reports/ui-quality-delivery-2026-12-20.md) · [画面来源](../../artifacts/maintenance/astra-20261220/renderings.json)
+[任务索引](README.md) · [开发路线图](roadmap.md) · [上一轮验收](../reports/ui-quality-delivery-2026-12-20.md) · 画面来源
 
 ## 评审基线
 
@@ -36,19 +38,19 @@
 
 - [x] **马尼拉（仅小样）**。[微缩港湾](../games/manila/visual-design.md#微缩港湾试点)已核对五端航行、断写和回退。
 
-- [x] **阿瓦隆**。保留酒红、羊皮纸与玩家原头像，用纹章边框把头像融入圆桌。十人手机局减少卡片堆叠感。分别观察发言、提名、蜡封投票与揭晓，投票声和动画不得透露个人选择或任务牌来源。 [电脑](../../artifacts/maintenance/astra-20261220/integrated/screenshots/avalon-host-1280.png) · [手机](../../artifacts/maintenance/astra-20261220/integrated/screenshots/avalon-player-390.png)
+- [x] **阿瓦隆**。保留酒红、羊皮纸与玩家原头像，用纹章边框把头像融入圆桌。十人手机局减少卡片堆叠感。分别观察发言、提名、蜡封投票与揭晓，投票声和动画不得透露个人选择或任务牌来源。 电脑 · 手机
 
 ## 第二批 · 让操作有实体感
 
-- [x] **拉密**。保留数字、辅助形状和木牌架。改善空桌留白与密集牌组的列表感。对比拖动、拆组、吸附和提交，区分本人草稿与公开落牌声，连续操作时听清最终落点。 [61 张密集桌面](../../artifacts/maintenance/astra-20261220/density-final/screenshots/rummikub-dense-host-1280.png) · [手机](../../artifacts/maintenance/astra-20261220/integrated/screenshots/rummikub-player-390.png)
-- [x] **宝可梦原版**。延续草地、木桌与角色叫声，放大正面立绘，减少六格场地外围的重复容器。用翻牌、交换和技能目标检查玩家能否跟上卡片去向，私看不向管理端播报。 [电脑](../../artifacts/maintenance/astra-20261220/integrated/screenshots/pokemon-encounters-host-1280.png) · [手机](../../artifacts/maintenance/astra-20261220/integrated/screenshots/pokemon-encounters-player-390.png)
-- [x] **UNO**。保留蓝色桌面和方向环，缩减大名牌对牌堆的挤占。分别验证反转、选色、连续罚牌与抓漏。方向轨迹跟随结果，长手牌仍能定位和操作，声音不暴露手牌。 [电脑](../../artifacts/maintenance/astra-20261220/integrated/screenshots/uno-host-1280.png) · [手机](../../artifacts/maintenance/astra-20261220/integrated/screenshots/uno-player-390.png)
+- [x] **拉密**。保留数字、辅助形状和木牌架。改善空桌留白与密集牌组的列表感。对比拖动、拆组、吸附和提交，区分本人草稿与公开落牌声，连续操作时听清最终落点。 61 张密集桌面 · 手机
+- [x] **宝可梦原版**。延续草地、木桌与角色叫声，放大正面立绘，减少六格场地外围的重复容器。用翻牌、交换和技能目标检查玩家能否跟上卡片去向，私看不向管理端播报。 电脑 · 手机
+- [x] **UNO**。保留蓝色桌面和方向环，缩减大名牌对牌堆的挤占。分别验证反转、选色、连续罚牌与抓漏。方向轨迹跟随结果，长手牌仍能定位和操作，声音不暴露手牌。 电脑 · 手机
 
 ## 第三批 · 强化关键时刻
 
-- [x] **现代艺术**。保留奶油色、深绿和艺术家分色。降低行情表的视觉权重，用画框和展灯突出拍品。按举牌、抢价、落槌、成交回看核对音画顺序，暗标揭晓前不泄价。 [电脑](../../artifacts/maintenance/astra-20261220/integrated/screenshots/modern-art-host-1280.png) · [手机](../../artifacts/maintenance/astra-20261220/integrated/screenshots/modern-art-player-390.png)
-- [x] **太阳神**。保留原色石板、铜边和尼罗河远景。改善暗部和下方留白，检查密集拍品、换盘路径和时代结算。石板保持原尺寸和逐像素无损，阴影不得遮住角标。 [电脑](../../artifacts/maintenance/astra-20261220/matrix/auctions-ra-matrix-live-fit-01/temple-host-offered.png) · [手机](../../artifacts/maintenance/astra-20261220/matrix/auctions-ra-matrix-live-fit-01/temple-phone-offered.png)
-- [x] **马尼拉（完整改造）**。已核验登船、承保、进港和进坞、掠夺后两种去向、现金收支与下一航次。真人识别和试听待验。 [电脑](../../artifacts/maintenance/astra-20261220/integrated/screenshots/manila-host-1280.png) · [手机](../../artifacts/maintenance/astra-20261220/integrated/screenshots/manila-player-390.png)
+- [x] **现代艺术**。保留奶油色、深绿和艺术家分色。降低行情表的视觉权重，用画框和展灯突出拍品。按举牌、抢价、落槌、成交回看核对音画顺序，暗标揭晓前不泄价。 电脑 · 手机
+- [x] **太阳神**。保留原色石板、铜边和尼罗河远景。改善暗部和下方留白，检查密集拍品、换盘路径和时代结算。石板保持原尺寸和逐像素无损，阴影不得遮住角标。 电脑 · 手机
+- [x] **马尼拉（完整改造）**。已核验登船、承保、进港和进坞、掠夺后两种去向、现金收支与下一航次。真人识别和试听待验。 电脑 · 手机
 
 ## 开工与验收
 

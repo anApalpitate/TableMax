@@ -86,7 +86,7 @@ Windows 完整安装 EXE 的现行上限是 **50,000,000 字节**。[公开版�
 
 #### Windows 安装契约适配（待实施）
 
-精简 Tauri Release 用现行安装入口的四种参数形式测试，普通无参数启动、`--foundation-check`、`--check-updates` 和持久在线交接测试形式均在启动前以状态 2 退出。用原型参数配合同一签名载荷则正常联机、排空，测试健康管道收到 0 次连接。Windows 换壳还需接上安装和更新契约。这组隔离参数探针的范围为宿主入口与管道连接。[启动参数与管道证据](../../artifacts/maintenance/architecture-optimization-20261129/integration/windows-installed-host-contract-probe.json)
+精简 Tauri Release 用现行安装入口的四种参数形式测试，普通无参数启动、`--foundation-check`、`--check-updates` 和持久在线交接测试形式均在启动前以状态 2 退出。用原型参数配合同一签名载荷则正常联机、排空，测试健康管道收到 0 次连接。Windows 换壳还需接上安装和更新契约。这组隔离参数探针的范围为宿主入口与管道连接。启动参数与管道证据（附件已清）
 
 1. **先接正式启动**。沿用已安装启动器解析的安装身份与程序根，宿主核对自身运行路径、载荷成员及存储配置，协调同安装实例、同数据目录的运行互斥。隔离夹具应能直接打开正式入口并沿用既有数据目录，路径、身份或载荷失配时明确拒绝。[现有安装启动器](../../apps/desktop/installation/InstalledLauncher.cs)
 2. **再接健康确认**。Windows 宿主消费同用户私有管道的健康参数，启动子服务前从其继承环境移除令牌。管理窗口初始化且服务映射核验一致后，向现有 helper 回报四位构建号、安装实例、数据目录、载荷与映射哈希及两个进程身份，由 helper 复核并确认。优先验证正确输入和错版本、错发行映射、错进程三类拒绝用例。[健康确认协议](../../apps/desktop/native/InstallationSession.cs) · [helper 验证](../../apps/desktop/installation-runtime/UpdateHelper.cs)

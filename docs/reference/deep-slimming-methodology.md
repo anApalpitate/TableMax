@@ -1,5 +1,7 @@
 # 深度瘦身方法论
 
+> 2026-12-26 已清理历史验证附件和临时文件。原有结论仅对应当时的输入，需要复验时请重新运行。
+
 本页从实际历史对话及逐文件退役证据提炼方法，说明如何在保护项目内容的前提下大幅减少逻辑体积。容量触发、执行权限和停止条件的唯一规则在[工作区维护](workspace-maintenance.md#容量触发与深度瘦身2026-10-15)；工具参数在[维护工具](../../tools/maintenance/README.md#人工深度瘦身)，实际轮次在[瘦身记录](project-slimming.md)。本页不把历史命令当作新的执行请求，也不把文档编写当作本轮清理。
 
 深度分支使用十进制GB：完整逻辑体积 `B > 15,000,000,000` 字节时必须优先启动审计，完成目标为 `B < 6,000,000,000` 字节。未触发时沿用日常超过10GiB清至8GiB或安全候选耗尽的规则；二者不能相加执行或混用统计口径。
@@ -64,7 +66,7 @@
 
 对话定位：`01a12b47-8dbd-7800-8f86-08d41add5f01`（10.11阿瓦隆）、`01a1331f-75a5-7723-998d-b7d5e165fe02`（10.13 提效）、`01a12b1a-2eca-7942-ba5a-3b74958c4034`（10.11 测试优化）。只读查证不恢复聊天、不回放命令，也不向原聊天发任务。
 
-2026-10-24复审依据为[退役归档](../archive/workspace/history-deep-review-20261024.md)、[实际执行](../../artifacts/maintenance/history-deep-review-20261024/fast-execution.json)、[最终容量](../../artifacts/maintenance/history-deep-review-20261024/capacity-after.json)及[新增占用审查](../../artifacts/maintenance/history-deep-review-20261024/post-cleanup-growth-review.json)。这些数字只证明当次采样和执行，不是当前容量，也不新增清理授权。
+2026-10-24复审依据为[退役归档](../archive/workspace/history-deep-review-20261024.md)、实际执行、最终容量及新增占用审查。这些数字只证明当次采样和执行，不是当前容量，也不新增清理授权。
 
 ## 大幅缩小体积的主要来源
 
@@ -179,7 +181,7 @@ Node的`lstat().isSymbolicLink()`可能漏报带`Global\<盘符>:\`目标的Wind
 
 ### 桌面试点的计算示例
 
-2026-12-23 的 [A1](../../artifacts/maintenance/win-capacity-20261223/desktop/final-a1.json)、[B1](../../artifacts/maintenance/win-capacity-20261223/desktop/final-b1.json)、[A2](../../artifacts/maintenance/win-capacity-20261223/desktop/final-a2.json)、[B2](../../artifacts/maintenance/win-capacity-20261223/desktop/final-b2.json) 各运行 8 对，使用同一份[共享成员清单](../../artifacts/maintenance/win-capacity-20261223/desktop/windows.json)。按脚本的复制位置，每系列装配一次，100 个文件加上 package.json 共 111,971,381 字节。若能安全复用同一份只读装配，四轮理论可少复制三份，共 **335,914,143 字节**。不按 32 对重复统计，也不计入已经释放的空间。先核对实际写入方、路径依赖、并发与锁，再决定是否采用。
+2026-12-23 的 A1、B1、A2、B2 各运行 8 对，使用同一份共享成员清单。按脚本的复制位置，每系列装配一次，100 个文件加上 package.json 共 111,971,381 字节。若能安全复用同一份只读装配，四轮理论可少复制三份，共 **335,914,143 字节**。不按 32 对重复统计，也不计入已经释放的空间。先核对实际写入方、路径依赖、并发与锁，再决定是否采用。
 
 ### 如何证明真的少生成了文件
 

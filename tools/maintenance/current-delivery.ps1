@@ -29,6 +29,14 @@ function Get-VerifiedCurrentDeliveries([string]$Root, [string]$Version) {
     $localVersion = if ($index.buildVersion) { $index.buildVersion } else { $Version }
     if ($index.buildVersion -and $index.buildVersion -notmatch ('^' + [regex]::Escape($Version) + '\.\d+$')) { throw 'Invalid local build version.' }
     $taskPathNode = Join-Path $PSScriptRoot '../../.cache/node/22.14.0/runtime/node.exe'
+    if (-not (Test-Path -LiteralPath $taskPathNode)) {
+      # Read-only maintenance after a cache reset must not download a runtime.
+      # Accept only the same Windows x64 Node 22.14.0 bytes as the frozen runtime.
+      $taskPathNode = (Get-Command node.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+      if ((Get-FileHash -LiteralPath $taskPathNode -Algorithm SHA256).Hash -ne '33b1bc1a8aca11fd5a4f2699e51019c63c0af30cf437701d07af69be7706771b') {
+        throw 'Pinned Node 22.14.0 runtime unavailable. Run pnpm setup:desktop before delivery verification.'
+      }
+    }
     $taskPathModule = Join-Path $PSScriptRoot '../release/delivery-paths.mjs'
     $taskPathResult = & $taskPathNode $taskPathModule "--root=$Root" "--version=$Version" "--build-version=$localVersion" "--edition=$($delivery.edition)" "--path=$($delivery.executable.path)"
     if ($LASTEXITCODE -ne 0) { throw 'Unexpected EXE delivery path.' }

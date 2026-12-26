@@ -10,13 +10,13 @@
 
 ## 主线接续与预算
 
-首轮清理标识为 `slim-sol-20261220`，[单次台账](../../../artifacts/maintenance/reviewed-retirements/slim-sol-20261220-exact-once.json)已通过，[执行后复测](../../../artifacts/maintenance/slim-sol-20261220/inventory/post-apply.json)为 18,864,454,442 字节，达到严格低于 20 GB 的目标。
+首轮清理标识为 `slim-sol-20261220`，单次台账（附件已清）已通过，执行后复测（附件已清）为 18,864,454,442 字节，达到严格低于 20 GB 的目标。
 
 - [x] 主线按冻结清单预览、单次执行并复测，以单次台账确认实际状态。
 - [x] 主线收尾时对照单次台账和实测容量，登记本专项已覆盖、待复审、仍在使用的路径及字节。新发现的候选先扣除与原清单的重叠。已冻结批次不增项，本轮不追加第二次 Apply。后续按实际授权和独立清单执行。
 - [x] 将本轮真实净减量、取消兼容后可复审的理论上限、已核实可退役字节分别登记到[项目瘦身记录](../../reference/project-slimming.md)。目标已达到时仍列出剩余大项与保护理由。
 
-盘点基于 1.0.9.3 的[冻结清单](../../../artifacts/package-payloads/v1.0.9/69b20215d6e1-T7Hnrd/full/release-manifest.json)和[主线预执行报告](../../../artifacts/maintenance/slim-sol-20261220/inventory/pre-apply.json)。`artifacts/package-payloads` 合计 2,067,666,252 字节。扣除组装目录 `69b20215d6e1-T7Hnrd` 和与其签名目录及 17 个归档逐项同 SHA 的 `internal-games-cehYOQ` 后，尚有 1,755,896,492 字节待复审，仍含指针、历史原件、复封和验收输入。`artifacts/game-packages` 约 217 MB，另盘签名归档的实际引用。两项均须逐件归因，不能直接相加作为净收益。
+盘点基于 1.0.9.3 的[冻结清单](../../../artifacts/package-payloads/v1.0.9/69b20215d6e1-T7Hnrd/full/release-manifest.json)和主线预执行报告（附件已清）。`artifacts/package-payloads` 合计 2,067,666,252 字节。扣除组装目录 `69b20215d6e1-T7Hnrd` 和与其签名目录及 17 个归档逐项同 SHA 的 `internal-games-cehYOQ` 后，尚有 1,755,896,492 字节待复审，仍含指针、历史原件、复封和验收输入。`artifacts/game-packages` 约 217 MB，另盘签名归档的实际引用。两项均须逐件归因，不能直接相加作为净收益。
 
 当前安装器为 49,670,436 字节，距 45 MB 目标还需减少 4,670,436 字节。签名目录含 18 条发行记录，当前 9 个玩法使用全部 17 个随包归档，共 25,351,524 字节。移除历史目录项可减少部分元数据，这 17 个归档没有仅供旧局的副本。安装包收益按相同构建条件下的 EXE 实测，另记内部 ZIP、实际提取和首次启动占用。
 

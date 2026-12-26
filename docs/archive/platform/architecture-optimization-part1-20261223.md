@@ -2,13 +2,13 @@
 
 2026-12-23 按阶段归档。共享装配、Apple Silicon 架构和长局定向检查已完成。卷内的版本、计划和授权仅对应当时输入。未验事项见[继续执行【2】](../../tasks/architecture-optimization.md)。
 
-- 已复核 1.0.9.2 的九个签名玩法和 Apple Silicon 装配的 100 个成员。Windows 原型的回环桥接、本地开局、旧发行恢复、长局保存、慢轮询和服务更新屏障已有定向证据。后续按输入变化定向补测。[验收复核及证据哈希](../../../artifacts/maintenance/architecture-optimization-20261129/architecture-rollout-review.json)
+- 已复核 1.0.9.2 的九个签名玩法和 Apple Silicon 装配的 100 个成员。Windows 原型的回环桥接、本地开局、旧发行恢复、长局保存、慢轮询和服务更新屏障已有定向证据。后续按输入变化定向补测。验收复核及证据哈希（附件已清）
 
 桌面主线按 1 → 2 → 3 → 6 → 7 推进。阶段 1 已核验现行安装器并采集 Windows 隐藏 WebView2 启动、长历史保存与回环发送基线。阶段 4、5 已实现并通过定向验证，完整对局和实机验证仍按阶段 6 执行。
 
 ## Apple Silicon 架构与装配
 
-**范围与结果**：WKWebView 平台适配沿用共享桌面接口、顶层与来源校验、服务私有管道和退出方案。Apple Silicon 载荷清单为 100 个文件，九个签名玩法的发行映射与 Windows 对照一致。`aarch64-apple-darwin` 交叉类型检查通过，证据覆盖源码与装配。[载荷清单](../../../artifacts/maintenance/architecture-optimization-20261129/apple-silicon/runtime-manifest-1.0.9.2.json) · [交叉类型检查](../../../artifacts/maintenance/architecture-optimization-20261129/tauri/bridge-auto-apple-typecheck.log)
+**范围与结果**：WKWebView 平台适配沿用共享桌面接口、顶层与来源校验、服务私有管道和退出方案。Apple Silicon 载荷清单为 100 个文件，九个签名玩法的发行映射与 Windows 对照一致。`aarch64-apple-darwin` 交叉类型检查通过，证据覆盖源码与装配。载荷清单（附件已清） · 交叉类型检查（附件已清）
 
 ## 原型与验证记录
 
