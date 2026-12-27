@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { AvatarId, RoomView } from '@tablemax/protocol';
-import { avatarChoices } from '../assets/avatars';
+import { avatarChoices, avatarFor } from '../assets/avatars';
 import { feedbackText } from '../content/feedback';
 import './box-overlays.css';
 import './avatar-picker.css';
@@ -20,6 +20,7 @@ export function AvatarPicker({
   message: string;
   onSelect(id: AvatarId): void;
 }) {
+  const [pose, turn] = useState<{ id: string; angle: number }>();
   const [hideTaken, setHideTaken] = useState(false);
   const hasTaken = seats.some((seat) => seat.id !== selfId && seat.avatarId);
   return (
@@ -57,6 +58,23 @@ export function AvatarPicker({
               key={avatar.id}
               data-avatar-id={avatar.id}
               data-occupied={occupied}
+              onPointerMove={(event) => {
+                if (
+                  event.pointerType !== 'mouse' ||
+                  matchMedia('(prefers-reduced-motion: reduce)').matches
+                )
+                  return;
+                const r = event.currentTarget.getBoundingClientRect();
+                const angle = Math.round(
+                  Math.max(
+                    -3,
+                    Math.min(3, ((event.clientX - r.left) / r.width - 0.5) * 6),
+                  ),
+                );
+                if (pose?.id !== avatar.id || pose.angle !== angle)
+                  turn({ id: avatar.id, angle });
+              }}
+              onPointerLeave={() => turn(undefined)}
               aria-pressed={selected}
               aria-label={
                 occupied
@@ -75,7 +93,11 @@ export function AvatarPicker({
             >
               <span className="avatar-option__portrait">
                 <img
-                  src={avatar.src || undefined}
+                  src={
+                    pose?.id === avatar.id
+                      ? avatarFor(avatar.id, pose.angle)
+                      : avatar.src || undefined
+                  }
                   alt=""
                   width="112"
                   height="112"

@@ -175,7 +175,7 @@ export function sunlight(canvas: HTMLCanvasElement) {
       );
       canvas.width = Math.round(layout.w * scale);
       canvas.height = Math.round(layout.h * scale);
-      const { mesh, w, h, tilt, lift } = terrain(layout, draw);
+      const { mesh, foreground, w, h, tilt, lift } = terrain(layout, draw);
       gl.bufferData(
         gl.ARRAY_BUFFER,
         mesh.data.subarray(0, mesh.size),
@@ -199,7 +199,14 @@ export function sunlight(canvas: HTMLCanvasElement) {
           shadow ? 1 : 0,
         );
         if (!shadow) gl.uniform1i(gl.getUniformLocation(program, 'shadow'), 0);
-        gl.drawArrays(gl.TRIANGLES, 0, mesh.size / 5);
+        if (shadow) gl.drawArrays(gl.TRIANGLES, 0, mesh.size / 5);
+        else {
+          // Keep distant hills and trees behind the raised playing surfaces.
+          // They still cast shadows, but cannot clip a rim or a nameplate.
+          gl.drawArrays(gl.TRIANGLES, 0, foreground);
+          gl.clear(gl.DEPTH_BUFFER_BIT);
+          gl.drawArrays(gl.TRIANGLES, foreground, mesh.size / 5 - foreground);
+        }
       }
     },
     dispose() {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { verifyTable, withTable } from '../support/source-table.mjs';
-import { phoneBox, phoneTable } from '../support/viewport-matrix.mjs';
+import { phoneTable } from '../support/viewport-matrix.mjs';
 import {
   checkTablePaint,
   displayResources,
@@ -233,16 +233,10 @@ await verifyTable('catalog', async (env) => {
         );
         await leaveTable(user);
         await Promise.all(stopped);
-        await page.setViewportSize(phoneBox);
+        assert.deepEqual(page.viewportSize(), phoneTable);
         await box.waitFor();
         await scene.waitFor({ state: 'detached' });
-        await page.waitForFunction(
-          () =>
-            !(
-              'TableMaxSurface' in
-              document.querySelector('iframe[data-player-frame]').contentWindow
-            ),
-        );
+        await page.waitForFunction(() => !('TableMaxSurface' in window));
         const snap = await state();
         assert(snap.live);
         assert.equal(snap.table, 0);

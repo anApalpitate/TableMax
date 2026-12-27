@@ -1,0 +1,107 @@
+body .toolbar-hint {
+  position: fixed;
+  inset: auto;
+  z-index: 2147483646;
+  margin: 0;
+  box-sizing: border-box;
+  max-width: min(22em, calc(100vw - 16px));
+  padding: 8px 15px;
+  font:
+    650 16px/1.35 'Microsoft YaHei UI',
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.025em;
+  pointer-events: none;
+  user-select: none;
+  color: #fff6d9;
+  background: linear-gradient(158deg, #205651, #123a3f);
+  border: 1.5px solid #f2ce85;
+  border-radius: 12px;
+  overflow: visible;
+  box-shadow:
+    inset 0 0 0 2px #13393c,
+    0 5px 17px #0f2d3452;
+}
+body .toolbar-hint:after {
+  content: '';
+  position: absolute;
+  left: var(--pin);
+  width: 9px;
+  height: 9px;
+  background: #205651;
+  border: solid #f2ce85;
+  border-width: 1.5px 0 0 1.5px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  top: 0;
+}
+body .toolbar-hint[data-side='above']:after {
+  top: 100%;
+  background: #123a3f;
+  transform: translate(-50%, -50%) rotate(225deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  body .toolbar-hint {
+    animation: hint-rise 0.12s ease-out;
+  }
+  @keyframes hint-rise {
+    from {
+      opacity: 0;
+      translate: 0 3px;
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+}
+body button .tm-emblem,
+body .table-menu .table-menu-tools button svg.tm-emblem,
+body .table-playfield [aria-label='游戏菜单'] svg.tm-emblem {
+  width: clamp(30px, 1.95vw, 42px);
+  height: auto;
+  max-height: 100%;
+  flex: none;
+  filter: drop-shadow(0 1px 0 #ffffff6b);
+}
+body .spatial-table .tm-home {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  width: clamp(44px, 2.8vw, 64px);
+  height: clamp(44px, 2.8vw, 64px);
+  padding: 0;
+  border-radius: 13px;
+  text-decoration: none;
+  background: linear-gradient(#fff9dc, #f3d897);
+  border: 1px solid #ab783f;
+  box-shadow:
+    0 2px 0 #8a522e,
+    inset 0 1px #fff,
+    0 3px 7px #3c231932;
+}
+body .spatial-table .tm-home svg {
+  width: 68%;
+  height: 68%;
+  display: block;
+}
+body .spatial-table .tm-home:hover {
+  background: #fff3ae;
+}
+body .spatial-table .tm-home:active {
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 4px #6c411e4f;
+}
+body .spatial-table .tm-home:focus-visible {
+  outline: 3px solid #f9b62a;
+  outline-offset: 2px;
+}
+@media (forced-colors: active) {
+  body .toolbar-hint {
+    border: 2px solid CanvasText;
+  }
+  body .toolbar-hint:after {
+    display: none;
+  }
+}

@@ -179,7 +179,8 @@ export const decisionKey = (v: TableProps['view']) =>
 export function pilgrimage({
   view,
   finished,
-}: Pick<TableProps, 'view' | 'finished'>) {
+  avatarFor,
+}: Pick<TableProps, 'view' | 'finished' | 'avatarFor'>) {
   const game = view.gameView as RaView;
   const viewer = view.self.role === 'player' ? view.self.seatId : null;
   const host = viewer === null;
@@ -304,6 +305,10 @@ export function pilgrimage({
     num,
     who,
     name,
+    portrait: (id: string) => {
+      const s = view.seats.find((seat) => seat.id === id);
+      return s && avatarFor?.(s.avatarId);
+    },
     seat,
     tint,
     get,

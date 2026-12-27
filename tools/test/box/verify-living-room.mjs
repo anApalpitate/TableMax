@@ -42,6 +42,20 @@ await verifyTable('catalog', async (env) => {
         desktop = await open('desktop', tokens[0]),
         phone = await open('phone', tokens[1]);
       const clients = [admin, desktop, phone];
+      const beforeGuard = submissions();
+      await phone.page.setViewportSize({ width: 390, height: 844 });
+      const guard = phone.page.locator('[data-turn-to=landscape][open]');
+      await guard.getByRole('button', { name: '横屏并全屏' }).waitFor();
+      await phone.page.keyboard.press('Escape');
+      assert(await guard.isVisible());
+      assert.equal(
+        await phone.page.locator('[data-player-root][inert]').count(),
+        1,
+      );
+      await phone.capture('orientation', measure);
+      await phone.page.setViewportSize({ width: 844, height: 390 });
+      await guard.waitFor({ state: 'detached' });
+      assert.equal(beforeGuard, submissions());
       for (const c of clients) {
         await c.frame.locator('.box-screen').waitFor();
         const m = await c.capture('initial', measure);
@@ -367,13 +381,20 @@ await verifyTable('catalog', async (env) => {
         assert(await settings.evaluate((el) => document.activeElement === el));
       }
       for (const [width, height] of [
-        [320, 568],
-        [390, 660],
-        [390, 844],
+        [568, 320],
+        [660, 390],
+        [844, 390],
       ]) {
         await phone.page.setViewportSize({ width, height });
         const m = await phone.capture('ready-' + width + 'x' + height, measure);
         assert.ok(m.overflow <= 1);
+        assert(
+          m.seats.every(
+            ([, [x, y, w, h]]) =>
+              x >= 0 && y >= 0 && x + w <= width + 1 && y + h <= height + 1,
+          ),
+          JSON.stringify({ width, height, seats: m.seats }),
+        );
         const bounds = await phone.frame
           .locator('.box-screen > header')
           .evaluate((h) => {
@@ -469,10 +490,7 @@ await verifyTable('catalog', async (env) => {
       const instance = host().instanceId;
       await retry.press('Enter');
       for (const c of clients) {
-        if (c === phone) {
-          await phone.page.locator('[data-turn-to=landscape][open]').waitFor();
-          await phone.page.setViewportSize({ width: 844, height: 390 });
-        }
+        if (c === phone) assert.equal(await guard.count(), 0);
         const table = c.frame.locator('main[data-table-active] .ma-salon');
         await checkTablePaint(c.frame, 'modern-art', c.device);
         await table.waitFor();
@@ -491,17 +509,12 @@ await verifyTable('catalog', async (env) => {
       assert.equal(current.revision, beforeStart + 1);
       await admin.capture('playing', measure);
       const back = async (keyboard) => {
-        const menu = admin.frame.getByRole('button', {
-          name: '游戏菜单',
+        const link = admin.frame.getByRole('link', {
+          name: '返回大厅',
           exact: true,
         });
-        const link = admin.frame.locator(
-          'dialog.table-menu[open] a[href="/host"]',
-        );
-        for (const target of [menu, link]) {
-          if (keyboard) await target.press('Enter');
-          else await target.click();
-        }
+        if (keyboard) await link.press('Enter');
+        else await link.click();
       };
       await back(false);
       await admin.frame.locator('.box-enter-game').click();
@@ -514,8 +527,8 @@ await verifyTable('catalog', async (env) => {
       assert.equal(host().status, 'playing');
       await end.click();
       await admin.frame.locator('.dialog-actions .danger').click();
-      await phone.page.locator('[data-turn-to=portrait][open]').waitFor();
-      await phone.page.setViewportSize({ width: 390, height: 844 });
+      assert.equal(await guard.count(), 0);
+      assert.deepEqual(phone.page.viewportSize(), { width: 844, height: 390 });
       for (const c of clients) {
         await c.frame.locator('.box-screen').waitFor();
         await c.frame.locator('.box-enter-game').waitFor({ state: 'detached' });

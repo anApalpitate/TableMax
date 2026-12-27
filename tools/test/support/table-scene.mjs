@@ -109,6 +109,8 @@ export async function checkTablePaint(frame, id, role, light = false) {
     const rect = subject.getBoundingClientRect();
     const bounds = root.getBoundingClientRect();
     const menu = root.querySelector('header [aria-label="游戏菜单"]');
+    const home = root.querySelector('header a[aria-label="返回大厅"]');
+    const b = home?.getBoundingClientRect();
     const button = menu.getBoundingClientRect();
     const hit = doc.elementFromPoint(
       button.left + button.width / 2,
@@ -132,6 +134,13 @@ export async function checkTablePaint(frame, id, role, light = false) {
       layers: element.querySelectorAll(spec.root).length,
       drawings: element.querySelectorAll('canvas').length,
       godot: doc.querySelectorAll('[data-table-scene]').length,
+      home:
+        !!b &&
+        b.width >= 43.9 &&
+        b.height >= 43.9 &&
+        home.contains(
+          doc.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2),
+        ),
       menu: {
         hit: menu.contains(hit),
         width: button.width,
@@ -157,7 +166,9 @@ export async function checkTablePaint(frame, id, role, light = false) {
   assert(view.width > 0 && view.height > 0 && view.subject.every((n) => n > 0));
   if (table.renderer !== 'dom') assert(view.pixels?.every((n) => n > 0));
   assert(
-    view.menu.hit && Math.min(view.menu.width, view.menu.height) >= 43.9,
+    view.home &&
+      view.menu.hit &&
+      Math.min(view.menu.width, view.menu.height) >= 43.9,
     JSON.stringify({ id, role, view }),
   );
   if (host)
@@ -171,10 +182,7 @@ export async function leaveTable(client) {
     device === 'phone' ? target.tap() : target.click();
   const main = frame.locator('main.spatial-table[data-table-active]');
   if (await main.count()) {
-    await press(
-      main.getByRole('button', { name: '游戏菜单', exact: true }).first(),
-    );
-    await press(frame.locator('dialog.table-menu[open] a[href="/player"]'));
+    await press(main.getByRole('link', { name: '返回大厅', exact: true }));
   } else await press(frame.locator('a[href="/player"]').first());
   await frame.locator('.box-screen').waitFor();
   await frame

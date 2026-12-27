@@ -13,7 +13,7 @@ import './sun.css';
 
 type Projection = 'waiting' | 'painted' | 'flat';
 export default function Sun(props: TableProps & { pilot?: boolean }) {
-  const { view, act, locked, reducedMotion, finished, menu } = props;
+  const { view, act, locked, reducedMotion, finished, menu, avatarFor } = props;
   const root = useRef<HTMLDivElement>(null);
   const [size, resize] = useState<[number, number]>([0, 0]);
   const [saved, pick] = useState<{ key: string; draft: Draft }>();
@@ -26,7 +26,10 @@ export default function Sun(props: TableProps & { pilot?: boolean }) {
   const submitting = useRef(false);
   const [posting, busy] = useState(false);
   const pushBoat = useBoatNudge();
-  const table = useMemo(() => pilgrimage({ view, finished }), [view, finished]);
+  const table = useMemo(
+    () => pilgrimage({ view, finished, ...(avatarFor ? { avatarFor } : {}) }),
+    [view, finished, avatarFor],
+  );
   const key = decisionKey(view);
   const draft = saved?.key === key ? saved.draft : null;
   const { id, event, moving, activity } = useReceipt(table, props);

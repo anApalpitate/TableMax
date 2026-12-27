@@ -219,13 +219,16 @@ await verifyTable(
         result.lastRevision = host().revision;
         result.finished = true;
         // The first joined human controls replay. Their phone returns to the
-        // portrait lobby, keeping the same seats but clearing prior readiness.
+        // landscape lobby, keeping the same seats but clearing prior readiness.
         assert(view(tokens[0]).capabilities.control);
         const again = player.frame.getByRole('button', {
           name: /^(再来一局|再开一局|回准备页|原班再玩|回到准备页)$/,
         });
         await again.tap();
-        await player.page.setViewportSize({ width: 390, height: 844 });
+        assert.deepEqual(player.page.viewportSize(), {
+          width: 844,
+          height: 390,
+        });
         await admin.frame.locator('.box-screen').waitFor();
         await player.frame.locator('.box-screen').waitFor();
         assert.equal(host().status, 'lobby');

@@ -1,3 +1,4 @@
+import { BoxSymbol } from './BoxSymbol';
 import { useEffect, useRef, useState } from 'react';
 import type {
   ApplicationUpdateSnapshot,
@@ -78,16 +79,7 @@ export function ApplicationUpdate({ playing }: { playing: boolean }) {
         aria-label="程序更新"
         onClick={() => setOpen(true)}
       >
-        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
-          <path
-            d="M19 7a8 8 0 1 0 1 7M19 3v5h-5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
+        <BoxSymbol name="update" />
         <span>程序更新</span>
       </button>
       {open && (
@@ -96,7 +88,8 @@ export function ApplicationUpdate({ playing }: { playing: boolean }) {
           close={() => setOpen(false)}
           className="settings-panel settings-panel--preferences application-update"
         >
-          <div className="application-update__versions">
+          <div className="application-update__versions" data-state={phase}>
+            <BoxSymbol name="update" />
             <p>
               当前版本 <strong>{snapshot?.currentVersion ?? '正在读取'}</strong>
             </p>
@@ -106,7 +99,11 @@ export function ApplicationUpdate({ playing }: { playing: boolean }) {
               </p>
             )}
           </div>
-          <p role="status" aria-live="polite">
+          <p
+            className="application-update__state"
+            role="status"
+            aria-live="polite"
+          >
             {status}
           </p>
           {(error || snapshot?.error) && (

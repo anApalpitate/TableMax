@@ -19,9 +19,10 @@ function device() {
 }
 
 describe('player table orientation', () => {
-  it('keeps the phone box portrait and uses the whole landscape table', () => {
-    expect(tableDisplay('phone', false, true)).toBe('portrait');
-    expect(tableDisplay('phone', false, false)).toBeNull();
+  it('uses landscape for admission, lobby and play', () => {
+    expect(tableDisplay('phone', false, true)).toBeNull();
+    expect(tableDisplay('phone', false, false)).toBe('landscape');
+    expect(tableDisplay('tablet', false, false)).toBe('landscape');
     expect(tableDisplay('phone', true, false)).toBe('landscape');
     expect(tableDisplay('phone', true, true)).toBeNull();
     expect(tableDisplay('tablet', false, true)).toBeNull();
@@ -55,6 +56,23 @@ describe('player table orientation', () => {
     expect(request).not.toHaveBeenCalled();
     expect(orientation.unlock).toHaveBeenCalledTimes(2);
   });
+  it('only asks once when a fullscreen event arrives before the grant and orientation lock is denied', async () => {
+    const { display, request, orientation, doc } = device();
+    request.mockImplementationOnce(async () => {
+      doc.fullscreenElement = doc.documentElement;
+      display.changed();
+    });
+    orientation.lock.mockRejectedValueOnce(new Error('unsupported'));
+    display.setTable(true);
+    expect(await display.request()).toBe(true);
+    display.changed();
+    expect(orientation.lock).toHaveBeenCalledTimes(1);
+    doc.fullscreenElement = null;
+    display.changed();
+    expect(await display.request()).toBe(true);
+    expect(orientation.lock).toHaveBeenCalledTimes(2);
+    display.dispose();
+  });
   it('keeps manual rotation possible when fullscreen or landscape lock fails', async () => {
     const { display, request, orientation, doc } = device();
     request.mockRejectedValueOnce(new Error('denied'));
@@ -68,7 +86,7 @@ describe('player table orientation', () => {
     doc.fullscreenEnabled = false;
     expect(await display.request()).toBe(false);
   });
-  it('releases a late grant after the player has already returned to the box', async () => {
+  it('releases a late grant after the player session has been closed', async () => {
     const { display, request, orientation, doc } = device();
     let grant!: () => void;
     request.mockImplementationOnce(

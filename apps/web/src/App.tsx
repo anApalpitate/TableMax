@@ -1,4 +1,5 @@
 import { useGameClient } from './game-clients/registry';
+import { installToolbarHints } from './components/toolbar-hints';
 import { useEffect } from 'react';
 import { navigate, useScreenRoute } from './navigation';
 import { useRoomSession } from './session/useRoomSession';
@@ -46,6 +47,7 @@ function RoomApp({ role, inGame }: { role: ScreenRole; inGame: boolean }) {
 }
 
 export function App() {
+  useEffect(installToolbarHints, []);
   const route = useScreenRoute();
   if (!route)
     return (
@@ -57,9 +59,10 @@ export function App() {
         </a>
       </main>
     );
-  // Only the inner document owns a player session. Keeping this iframe mounted
-  // at every display size preserves the game component's local drafts.
-  if (route.role === 'player' && window.self === window.top)
-    return <PlayerFrame initialUrl={window.location.href} />;
-  return <RoomApp key={route.role} {...route} />;
+  const room = <RoomApp key={route.role} {...route} />;
+  return route.role === 'player' ? (
+    <PlayerFrame inGame={route.inGame}>{room}</PlayerFrame>
+  ) : (
+    room
+  );
 }

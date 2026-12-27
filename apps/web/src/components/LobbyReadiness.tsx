@@ -43,10 +43,8 @@ export function LobbyReadiness({
             strokeLinecap="round"
           />
         </svg>
-        <span>入座</span>
         <strong>
-          {seats.length}
-          <span> / {minimum}</span>
+          {enough ? '人数已够' : '还差 ' + (minimum - seats.length) + ' 人'}
         </strong>
       </span>
       <span

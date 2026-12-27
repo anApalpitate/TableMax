@@ -132,13 +132,19 @@
   background: #167366;
 }
 .pk-tool-mark {
-  width: 20px;
-  height: 20px;
-  fill: none;
-  stroke: currentColor;
+  width: max(26px, calc(24 * var(--pk-size)));
+  height: max(26px, calc(24 * var(--pk-size)));
+  fill: #fce4a7;
+  stroke: #1c3e43;
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 1.8;
+}
+.pk-tool-mark circle {
+  fill: #ec7853;
+}
+.pk-tool-mark rect {
+  stroke: #e2b751;
 }
 .pk-round,
 .pk-title,
@@ -220,9 +226,13 @@
     0 1px 2px #56332866;
   font-size: var(--pk-type);
 }
+.pk-badge:has(img) {
+  margin-inline-start: max(17px, calc(19 * var(--pk-size)));
+}
 .pk-badge img + b {
-  inset: auto auto -2px -7px;
-  width: max(20px, calc(20 * var(--pk-size)));
+  inset: 50% calc(100% - 2px) auto auto;
+  transform: translateY(-50%);
+  width: max(19px, calc(20 * var(--pk-size)));
   aspect-ratio: 1;
   font-size: var(--pk-small);
 }
@@ -444,19 +454,49 @@
   box-shadow: 0 1px #fff4ce;
 }
 .pk-points {
-  font-size: clamp(18px, 23cqmin, calc(22 * var(--pk-size) + 5px));
   line-height: 1;
-  min-width: 1.43em;
-  height: 1.43em;
-  left: 1px;
-  top: 1px;
-  border-radius: 5px 5px 9px 5px;
-  background: #fffbe9;
-  color: #152f3c;
-  font-family: var(--tm-digits, inherit);
+  font-family: var(--tm-digits, var(--tm-ui));
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(18px, 22cqmin, calc(23 * var(--pk-size) + 4px));
+  height: 1.37em;
+  min-width: 1.37em;
+  padding: 0 0.15em;
+  top: 2.5%;
+  left: 3%;
+  background: linear-gradient(150deg, #fff8ce, #ffdc87);
+  border: max(1px, 0.07em) solid #8b5330;
+  border-radius: 50% 50% 50% 23%;
+  color: #513018;
   box-shadow:
-    0 1px 2px #3e211957,
-    inset 0 0 0 1.5px #fff7df;
+    inset 0 0 0 0.08em #fff7d4,
+    0 0.07em 0 #714327,
+    0 0.11em 0.12em #51351d52;
+  text-shadow: 0 0.05em 0 #ffffffce;
+}
+.pk-points[data-negative='true'] {
+  background: linear-gradient(#dcffe9, #8bdcba);
+  color: #164b37;
+  border-color: #23674d;
+}
+.pk-front:has(.pk-cardname) .pk-points {
+  top: 2%;
+  left: 4%;
+}
+.pk-front:has(.pk-cardname) .pk-cardname {
+  padding-inline: 0.32em;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pk-front:has(.pk-cardname)::before {
+  background:
+    radial-gradient(ellipse at center, #fffbd6ac, transparent 72%),
+    repeating-conic-gradient(#fff7cc44 0 7deg, transparent 7deg 18deg);
+}
+.pk-front .pk-ability-mark {
+  box-shadow: 0 2px #955e32;
+  border: 1px solid #9c6f37;
 }
 .pk-ability-mark {
   position: absolute;
@@ -608,28 +648,53 @@
 .pk-standee[data-held='true'] {
   cursor: grab;
 }
+
+/* The original group is in the right two thirds of the wide illustration. */
 .pk-meadow img[data-portrait='special-team-rocket'] {
-  border-radius: 18%;
   object-fit: cover;
-  aspect-ratio: 1.15;
+  object-position: 72% 50%;
+  border-radius: 10%;
+  aspect-ratio: 5/7;
 }
-.pk-tile img[data-portrait='special-team-rocket'] {
-  inset: 6% 5% auto auto;
-  height: 86%;
-  width: 76%;
+
+.pk-tile:has(img[data-portrait='special-team-rocket']) {
+  --portrait-head: max(17%, 26px);
+  --portrait-foot: 4%;
+  background: linear-gradient(135deg, #2e8188, #43abb7 50%, #3799a5);
+  border-color: #f6d58e;
+}
+.pk-tile:has(img[data-portrait='special-team-rocket'])::before {
+  background: none;
+  border-color: #92e0e4;
 }
 .pk-tile:has(.pk-cardname) img[data-portrait='special-team-rocket'] {
-  height: 71%;
+  --portrait-foot: max(10%, 23px);
+}
+.pk-meadow .pk-tile.pk-front img[data-portrait='special-team-rocket'] {
+  inset: var(--portrait-head) auto auto 50%;
+  transform: translateX(-50%);
+  width: auto;
+  max-width: 95%;
+  height: calc(100% - var(--portrait-head) - var(--portrait-foot));
+  aspect-ratio: 0.64;
+  object-position: 72% 50%;
+  filter: none;
+}
+.pk-mini-slot .pk-tile img[data-portrait='special-team-rocket'] {
+  --portrait-head: 3%;
 }
 .pk-standee img[data-portrait='special-team-rocket'] {
-  width: 68%;
-  height: 77%;
-  border: 4px solid #fff1ae;
-  margin-right: 32%;
+  width: auto;
+  max-width: 78%;
+  height: 93%;
+  border: 3px solid #fff2b2;
+  margin-right: 21%;
+  aspect-ratio: 0.65;
 }
 .pk-burst img[data-portrait='special-team-rocket'] {
   width: auto;
   height: 70%;
+  aspect-ratio: 0.65;
   border: 5px solid #ffdb74;
 }
 .pk-hero-name,
@@ -727,7 +792,7 @@
 }
 .pk-source .pk-deck {
   position: absolute;
-  inset: 0 5% 21%;
+  inset: 0 3% 20%;
   border-radius: 12%;
   background: #f4cf84;
   box-shadow:
@@ -904,7 +969,7 @@
     padding: 0 5px;
   }
   .pk-you,
-  .pk-heading .pk-end button:not(:last-child) {
+  .pk-heading .pk-end button[aria-label='记录'] {
     display: none;
   }
   .pk-friends {
@@ -950,7 +1015,7 @@
     display: none;
   }
   .pk-title {
-    max-width: 70cqw;
+    max-width: 39cqw;
   }
   .pk-owner > span:last-child {
     max-width: 3.4em;

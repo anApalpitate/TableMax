@@ -136,8 +136,7 @@ await verifyTable('catalog', async (env) => {
         }
         await button(h.frame, '开始游戏').click();
         await waitUntil(() => host().status === 'playing', 'start');
-        await p.page.locator('[data-turn-to="landscape"][open]').waitFor();
-        await p.page.setViewportSize(wide);
+        assert.deepEqual(p.page.viewportSize(), wide);
         await Promise.all([waitBoard(h), waitBoard(p)]);
         assert.equal(host().gameView.self ?? null, null);
         const mine = view(tokens[active]);
@@ -177,6 +176,10 @@ await verifyTable('catalog', async (env) => {
           await client.capture('opening', () => [innerWidth, innerHeight]);
           await openMenu(client);
           const dialog = frame.locator('dialog.table-menu[open]');
+          assert.equal(
+            await dialog.getByRole('link', { name: '返回大厅' }).count(),
+            0,
+          );
           assert.equal(
             await button(dialog, '牌桌管理').count(),
             client === h ? 1 : 0,
@@ -233,9 +236,7 @@ await verifyTable('catalog', async (env) => {
         }
         await p.page.setViewportSize(portrait);
         await p.page.locator('[data-turn-to="landscape"][open]').waitFor();
-        assert(
-          await p.page.locator('iframe[data-player-frame][inert]').count(),
-        );
+        assert(await p.page.locator('[data-player-root][inert]').count());
         await p.page.keyboard.press('Enter');
         assert.equal(host().revision, start);
         await p.page.setViewportSize(wide);
@@ -425,10 +426,13 @@ await verifyTable('catalog', async (env) => {
         await Promise.all([h.sync(), p.sync()]);
         committed();
         const before = host().revision;
-        await openMenu(p);
-        await p.frame.getByRole('link', { name: /返回盒子/ }).click();
-        await p.page.locator('[data-turn-to="portrait"][open]').waitFor();
-        await p.page.setViewportSize(portrait);
+        const beforeExit = p.page.viewportSize();
+        assert(beforeExit.width > beforeExit.height);
+        await p.frame
+          .getByRole('link', { name: '返回大厅', exact: true })
+          .tap();
+        assert.deepEqual(p.page.viewportSize(), beforeExit);
+        assert.equal(await p.page.locator('[data-turn-to]').count(), 0);
         await p.frame.locator('.box-screen').waitFor();
         await p.frame.getByRole('link', { name: '进入牌桌' }).click();
         await p.page.setViewportSize(wide);

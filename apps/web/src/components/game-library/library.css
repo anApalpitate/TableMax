@@ -523,29 +523,6 @@
     border-color: #789886;
     box-shadow: 0 7px 22px #3857481a;
   }
-  [data-player-display='mobile'] .game-library .game-library__list {
-    grid-template-columns: 1fr;
-  }
-  [data-player-display='mobile'] .game-library .game-library__item {
-    display: grid;
-    grid-template-columns: 72px minmax(0, 1fr);
-    gap: var(--box-gap-medium);
-    padding: 16px;
-  }
-  [data-player-display='mobile'] .game-library .game-library__cover {
-    width: 72px;
-    height: 96px;
-    aspect-ratio: auto;
-    border-radius: 12px;
-  }
-  [data-player-display='mobile'] .game-library .game-library__details {
-    padding: 0;
-  }
-  [data-player-display='mobile'] .game-library .game-library__item > button,
-  [data-player-display='mobile'] .game-library .game-library__planned-status {
-    width: 100%;
-    margin: 0;
-  }
 }
 @media (hover: hover) and (min-width: 721px) {
   .game-library .game-library__item:hover {

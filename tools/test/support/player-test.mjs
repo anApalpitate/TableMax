@@ -4,7 +4,7 @@ import {
 } from '../../shared/workspace-root.mjs';
 if (isDirectExecution(import.meta.url)) assertWorkspaceRoot();
 
-// Player screens run in one stable same-origin phone viewport. Assertions must
+// Legacy fixture versions keep a same-origin phone viewport. Assertions must
 // inspect that document, while viewport changes and screenshots use its parent.
 export function playerUi(page) {
   return page.frameLocator('iframe[data-player-frame]');

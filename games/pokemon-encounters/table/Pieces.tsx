@@ -38,7 +38,12 @@ export function Tile({
       {face ? (
         <>
           <Portrait id={face.categoryId} />
-          <b className="pk-points">{points(copy ?? face.value)}</b>
+          <b
+            className="pk-points"
+            data-negative={(copy ?? face.value ?? 0) < 0}
+          >
+            {points(copy ?? face.value)}
+          </b>
           {mark && large && (
             <span
               className="pk-ability-mark"

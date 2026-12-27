@@ -57,8 +57,8 @@ async function verifyFonts(frame) {
   assert.deepEqual(faces, [['loaded'], ['loaded'], ['loaded']]);
 }
 async function audio(frame, s, host) {
-  const toggle = s.getByRole('switch', { name: '环境音', exact: true });
-  const range = s.getByRole('slider', { name: '环境音量', exact: true });
+  const toggle = s.getByRole('switch', { name: '背景音乐', exact: true });
+  const range = s.getByRole('slider', { name: '音乐音量', exact: true });
   const snapshot = async () =>
     toggle.evaluate((el) => {
       const track = el.querySelector('.settings-switch');
@@ -99,15 +99,15 @@ async function audio(frame, s, host) {
     assert.equal(await range.inputValue(), '25');
     await frame.locator('body').evaluate(async () => {
       const start = performance.now();
-      while (window.roomSources.length < 2 && performance.now() - start < 2000)
+      while (window.roomSources.length < 1 && performance.now() - start < 2000)
         await new Promise((r) => requestAnimationFrame(r));
       const nodes = window.roomSources;
       if (
-        nodes.length !== 2 ||
-        nodes[0].context !== nodes[1].context ||
+        nodes.length !== 1 ||
+        !(nodes[0].buffer.duration >= 25 && nodes[0].buffer.duration <= 36) ||
         nodes[0].context.state !== 'running'
       )
-        throw Error('Missing active ambience');
+        throw Error('Missing looped soundtrack');
     });
   }
   await toggle.click();
@@ -118,7 +118,7 @@ async function audio(frame, s, host) {
       const start = performance.now();
       while (ctx.state !== 'closed' && performance.now() - start < 2000)
         await new Promise((r) => requestAnimationFrame(r));
-      if (ctx.state !== 'closed') throw Error('Ambience did not stop');
+      if (ctx.state !== 'closed') throw Error('Music did not stop');
     });
   }
 }
@@ -156,7 +156,7 @@ await verifyTable('catalog', async (env) => {
           const next = await settings(frame);
           assert.equal(
             await next
-              .getByRole('slider', { name: '环境音量', exact: true })
+              .getByRole('slider', { name: '音乐音量', exact: true })
               .inputValue(),
             '25',
           );
@@ -194,6 +194,27 @@ await verifyTable('catalog', async (env) => {
           const rect = await log.boundingBox();
           assert(rect.width > 0 && rect.height > 0);
           await c.capture('record', imageMetrics);
+          if (id === 'pokemon-encounters') {
+            await button(log, '图鉴').click();
+            const cards = log.locator('.pk-dex article');
+            assert.equal(await cards.count(), 16);
+            assert.equal(await button(log, '牌堆').count(), 0);
+            await c.capture('dex', imageMetrics);
+            await button(log, '能力牌').tap();
+            assert.equal(await cards.count(), 6);
+            const trio = cards.locator(
+              'img[data-portrait="special-team-rocket"]',
+            );
+            await trio.evaluate((img) => img.decode());
+            assert.deepEqual(
+              await trio.evaluate((img) => [
+                img.clientHeight > img.clientWidth,
+                getComputedStyle(img).objectPosition,
+              ]),
+              [true, '72% 50%'],
+            );
+            await c.capture('abilities', imageMetrics);
+          }
         }
         assert.deepEqual([host().revision, submissions()], before);
         env.report.checks.push(id);

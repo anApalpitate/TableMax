@@ -1,3 +1,4 @@
+import { BoxSymbol } from './BoxSymbol';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { RoomSession } from '../session/useRoomSession';
 import { BoxOverlayPanel } from './BoxOverlayPanel';
@@ -150,7 +151,7 @@ export function InviteFriends({ session }: { session: RoomSession }) {
       )}
       <button
         type="button"
-        className="secondary"
+        className="secondary connection-help-entry"
         onClick={() => {
           const next = splitExternalEntry(externalJoinUrl ?? '');
           setPrefix(next.prefix);
@@ -159,6 +160,7 @@ export function InviteFriends({ session }: { session: RoomSession }) {
           changeHelp(true);
         }}
       >
+        <BoxSymbol name="signal" />
         连接帮助
       </button>
       {help && (
@@ -169,6 +171,7 @@ export function InviteFriends({ session }: { session: RoomSession }) {
         >
           <div className="connection-help">
             <div className="connection-help__methods">
+              <BoxSymbol name="signal" />
               <SettingHelp
                 label="连接方式"
                 hint={

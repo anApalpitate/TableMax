@@ -36,11 +36,13 @@ export function Portrait({
   p: Seat;
   children?: ReactNode;
 }) {
+  const face = t.portrait(p.seat);
   return (
     <span
       className="sun-person"
       style={{ backgroundColor: ink(t.tint(p.seat)) }}
     >
+      {face && <img src={face} alt="" />}
       {children ?? t.num(p.seat)}
     </span>
   );

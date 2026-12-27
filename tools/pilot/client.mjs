@@ -14,6 +14,7 @@ const inputs = [
   'apps/web/src/components/EnvironmentSetting.tsx',
   'apps/web/src/session/roomTone.ts',
   'apps/web/src/assets/avatars.ts',
+  'apps/web/src/assets/figures.ts',
   'apps/web/src/session/randomId.ts',
   'apps/web/src/session/tableAction.ts',
   'apps/web/src/session/reliableRoomSync.ts',

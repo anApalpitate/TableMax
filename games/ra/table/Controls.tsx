@@ -4,7 +4,7 @@ import {
   type PointerEvent,
   useRef,
 } from 'react';
-import { MenuIcon } from '@tablemax/web-host';
+import { LobbyButton, MenuIcon } from '@tablemax/web-host';
 import {
   allPass,
   disasterText,
@@ -201,6 +201,7 @@ export function Header({ ctx }: { ctx: Props }) {
   const priority = t.sequence(draft?.kind === 'bid' ? draft.value : undefined);
   return (
     <header className="sun-crown" style={{ height: l.bar }}>
+      <LobbyButton />
       <button
         aria-label={ctx.pilot ? '菜单' : '游戏菜单'}
         title="设置与规则"

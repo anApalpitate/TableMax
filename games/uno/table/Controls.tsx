@@ -4,7 +4,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from 'react';
-import { MenuIcon, type TableProps } from '@tablemax/web-host';
+import { LobbyButton, MenuIcon, type TableProps } from '@tablemax/web-host';
 import { COLORS, type Action, type Card } from '../types';
 import { COLOR_LABELS } from '../data/catalog';
 import { markerPositions, type Driver, type Drag } from './circuit';
@@ -52,8 +52,10 @@ export function Paper({ card }: { card: Card | null }) {
 }
 export function DriverFlag({ t, id }: { t: Position; id: string }) {
   const n = t.g.seatOrder.indexOf(id);
+  const face = t.portrait(id);
   return (
     <span className="u8-driver" style={idStyle(n)}>
+      {face && <img src={face} alt="" />}
       {n + 1}
     </span>
   );
@@ -68,6 +70,7 @@ export function Hood({ ctx }: { ctx: Controls }) {
     holder = g.turnSeat ?? g.results.at(-1)?.winner;
   return (
     <header className="u8-hood" style={{ height: f.bar }}>
+      <LobbyButton />
       <button
         type="button"
         aria-label="游戏菜单"

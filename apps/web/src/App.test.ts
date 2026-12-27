@@ -40,7 +40,7 @@ vi.mock('./interactions/InteractionLayer', () => ({
   InteractionLayer: () => createElement('div', null, 'interaction-tree'),
 }));
 vi.mock('./components/PlayerFrame', () => ({
-  PlayerFrame: () => createElement('div', null, 'stable-player-frame'),
+  PlayerFrame: ({ children }: { children: unknown }) => children,
 }));
 import { App } from './App';
 
@@ -90,7 +90,7 @@ describe('management mount authorization', () => {
   });
   it('keeps an unseated player at admission and loads only after server grants a seat', () => {
     const top = {};
-    vi.stubGlobal('window', { self: {}, top });
+    vi.stubGlobal('window', { self: top, top });
     fixture.route = { role: 'player', inGame: true };
     fixture.view = view('public');
     expect(renderToStaticMarkup(createElement(App))).toContain(

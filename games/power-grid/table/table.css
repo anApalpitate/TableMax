@@ -249,10 +249,14 @@
   place-items: center;
   font-family: Arial, sans-serif;
 }
+.kw-face:has(img) {
+  margin-right: 1em;
+}
 .kw-face img + b {
   position: absolute;
-  right: -6px;
-  bottom: -3px;
+  left: calc(100% - 2px);
+  bottom: 50%;
+  transform: translateY(50%);
   background: var(--wire);
   width: 1.3em;
   height: 1.3em;

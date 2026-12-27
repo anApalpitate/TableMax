@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { MenuIcon, type TableProps } from '@tablemax/web-host';
+import { LobbyButton, MenuIcon, type TableProps } from '@tablemax/web-host';
 import type { Action, CardFace } from '../ui/view';
 import type { PaintingSort } from '../ui/sorting';
 import { AuctionMark } from '../ui/painting-display';
@@ -86,6 +86,7 @@ function Header() {
   const stopped = finished || view.paused || !!view.botError;
   return (
     <header className="ma-nav">
+      <LobbyButton />
       <button type="button" aria-label="游戏菜单" onClick={menu}>
         <MenuIcon />
       </button>
@@ -492,9 +493,12 @@ export default function ModernArt(props: TableProps) {
   const projection = view.gameView as Game | null;
   if (!projection)
     return (
-      <button type="button" onClick={props.menu} aria-label="游戏菜单">
-        等待画廊载入
-      </button>
+      <>
+        <LobbyButton />
+        <button type="button" onClick={props.menu} aria-label="游戏菜单">
+          等待画廊载入
+        </button>
+      </>
     );
   const game = isOwn(view, projection)
     ? projection

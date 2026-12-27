@@ -29,6 +29,7 @@ const sources = [
   'apps/web/src/components/PhoneOrientationGuard.tsx',
   'apps/web/src/components/player-frame.ts',
   'apps/web/src/components/player-frame.css',
+  'apps/web/src/components/table-display.ts',
   'tools/test/platform/verify-phone-orientation.mjs',
 ];
 const hash = (b) => createHash('sha256').update(b).digest('hex');
@@ -39,12 +40,12 @@ const report = {
     sources.map(async (path) => ({ path, sha256: hash(await readFile(path)) })),
   ),
   boundary:
-    'Actual PlayerFrame with controlled same-origin iframe content. No game rules, service persistence or physical phone acceptance.',
+    'Actual single-document PlayerFrame with controlled lobby content and a modal dialog. No game rules, service persistence or physical phone acceptance.',
 };
 const entry = join(task, 'orientation-entry.tsx');
 await writeFile(
   entry,
-  `import React,{useState} from 'react';import{createRoot}from'react-dom/client';import{PlayerFrame}from${JSON.stringify(resolve('apps/web/src/components/PlayerFrame.tsx').replaceAll('\\', '/'))};function Child(){const[count,setCount]=useState(0);return <main><input id="draft" aria-label="选择草稿"/><button id="action" onClick={()=>setCount(count+1)}>动作 {count}</button><button id="details" onClick={()=>document.querySelector('dialog').showModal()}>详情</button><dialog><input aria-label="详情输入"/><button onClick={()=>document.querySelector('dialog').close()}>关闭</button></dialog></main>}createRoot(document.getElementById('root')!).render(window.top===window.self?<PlayerFrame initialUrl={location.href}/>:<Child/>);`,
+  `import React,{useState} from 'react';import{createRoot}from'react-dom/client';import{PlayerFrame}from${JSON.stringify(resolve('apps/web/src/components/PlayerFrame.tsx').replaceAll('\\', '/'))};function Child(){const[count,setCount]=useState(0);return <main><input id="draft" aria-label="选择草稿"/><button id="action" onClick={()=>setCount(count+1)}>动作 {count}</button><button id="details" onClick={()=>document.querySelector('dialog').showModal()}>详情</button><dialog><input aria-label="详情输入"/><button onClick={()=>document.querySelector('dialog').close()}>关闭</button></dialog></main>}createRoot(document.getElementById('root')!).render(<PlayerFrame inGame={false}><Child/></PlayerFrame>);`,
 );
 await build({
   entryPoints: [entry],
@@ -87,56 +88,62 @@ try {
   });
   const page = await context.newPage();
   await page.goto('http://127.0.0.1:' + server.address().port + '/player');
-  const frame = page.frameLocator('iframe');
+  const frame = page;
+  const guard = page.locator('.phone-orientation-guard[open]');
+  await guard.waitFor();
+  assert.equal(await page.locator('iframe').count(), 0);
+  await guard.getByRole('button', { name: '横屏并全屏' }).waitFor();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await guard.waitFor({ state: 'detached' });
   await frame.locator('#draft').fill('保留选择');
-  const identity = await page.locator('iframe').evaluate((e) => {
+  const identity = await page.locator('[data-player-root]').evaluate((e) => {
     e.dataset.identity = 'stable';
     return e.dataset.identity;
   });
   assert.equal(await page.locator('.phone-orientation-guard').count(), 0);
-  report.checks.push('portrait-no-guard');
+  report.checks.push('guard-on-entry-landscape-to-play');
   await frame.locator('#details').click();
-  await page.setViewportSize({ width: 844, height: 390 });
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.locator('.phone-orientation-guard[open]').waitFor();
   assert.equal(
-    await page.locator('iframe').getAttribute('data-identity'),
+    await page.locator('[data-player-root]').getAttribute('data-identity'),
     identity,
   );
-  assert(await page.locator('iframe').evaluate((e) => e.inert));
-  report.checks.push('landscape-covers-iframe-dialog');
+  assert(await page.locator('[data-player-root]').evaluate((e) => e.inert));
+  report.checks.push('portrait-covers-existing-dialog');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Tab');
   assert(
     await page
       .locator('.phone-orientation-guard')
-      .evaluate((e) => e.open && document.activeElement === e),
+      .evaluate((e) => e.open && e.contains(document.activeElement)),
   );
   report.checks.push('escape-tab-cannot-bypass');
   const bounds = await page.locator('.phone-orientation-guard').boundingBox();
-  assert(bounds.width >= 843 && bounds.height >= 389);
+  assert(bounds.width >= 389 && bounds.height >= 843);
   report.checks.push('guard-fills-viewport');
   await captureReportScreenshot(
     page,
-    { path: join(output, 'phone-landscape.png') },
+    { path: join(output, 'phone-portrait.png') },
     'process',
   );
   await page.emulateMedia({ reducedMotion: 'reduce' });
   assert.equal(
     await page
-      .locator('.phone-orientation-guard__phone')
+      .locator('.turn-phone')
       .evaluate((e) => getComputedStyle(e).animationName),
     'none',
   );
   report.checks.push('reduced-motion');
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.locator('.phone-orientation-guard').waitFor({ state: 'detached' });
+  await page.setViewportSize({ width: 844, height: 390 });
+  await guard.waitFor({ state: 'detached' });
   assert.equal(await frame.locator('#draft').inputValue(), '保留选择');
   assert.equal(
-    await page.locator('iframe').getAttribute('data-identity'),
+    await page.locator('[data-player-root]').getAttribute('data-identity'),
     'stable',
   );
-  assert(!(await page.locator('iframe').evaluate((e) => e.inert)));
-  report.checks.push('portrait-restores-same-iframe-draft');
+  assert(!(await page.locator('[data-player-root]').evaluate((e) => e.inert)));
+  report.checks.push('landscape-restores-same-document-draft');
   assert(
     await frame
       .locator('dialog input')
@@ -149,11 +156,11 @@ try {
   report.checks.push('action-reachable-after-return');
   await page.evaluate(() =>
     Object.defineProperty(screen.orientation, 'type', {
-      value: 'portrait-primary',
+      value: 'landscape-primary',
       configurable: true,
     }),
   );
-  await page.setViewportSize({ width: 390, height: 280 });
+  await page.setViewportSize({ width: 844, height: 220 });
   assert.equal(await page.locator('.phone-orientation-guard').count(), 0);
   assert.equal(await frame.locator('#draft').inputValue(), '保留选择');
   report.checks.push('keyboard-height-does-not-trigger-rotation');
@@ -162,7 +169,8 @@ try {
     viewport: { width: 844, height: 390 },
   });
   await desktop.goto('http://127.0.0.1:' + server.address().port + '/player');
-  await desktop.frameLocator('iframe').locator('#action').waitFor();
+  await desktop.locator('#action').waitFor();
+  assert.equal(await desktop.locator('iframe').count(), 0);
   assert.equal(await desktop.locator('.phone-orientation-guard').count(), 0);
   report.checks.push('desktop-landscape-not-blocked');
   for (const input of report.inputs)

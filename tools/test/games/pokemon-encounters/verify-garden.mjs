@@ -77,6 +77,16 @@ function layout(root) {
       Math.round(rect(img).width),
       Math.round(rect(img).height),
     ]),
+    cropped: all('.pk-tile>img.pk-animal').filter((img) => {
+      const art = rect(img),
+        card = rect(img.parentElement);
+      return (
+        art.left < card.left - 0.5 ||
+        art.top < card.top - 0.5 ||
+        art.right > card.right + 0.5 ||
+        art.bottom > card.bottom + 0.5
+      );
+    }).length,
     portraitCards: cards.filter((card) => {
       const b = rect(card);
       return b.width > 0 && b.width < b.height;
@@ -177,6 +187,7 @@ await verifyTable('pokemon-encounters', async (env) => {
         assert.ok(m.overflow <= 1);
         assert.equal(m.count, c === admin ? 36 : 6);
         assert.equal(m.portraitCards, m.count);
+        assert.equal(m.cropped, 0, label + ' art outside card');
         if (c !== admin) assert(m.minTarget >= 44);
         const seats =
           c === admin ? table().seatOrder : [c === desk ? nextSeat : firstSeat];

@@ -1,4 +1,4 @@
-import { MenuIcon, type TableProps } from '@tablemax/web-host';
+import { LobbyButton, MenuIcon, type TableProps } from '@tablemax/web-host';
 import {
   useLayoutEffect,
   useMemo,
@@ -348,6 +348,7 @@ function Turn({ game, host, root, scope, saved, box }: TurnProps) {
         }}
       >
         <header className="rm-rail">
+          <LobbyButton />
           <button
             className="rm-flat"
             aria-label="游戏菜单"

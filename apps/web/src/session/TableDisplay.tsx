@@ -17,6 +17,8 @@ import {
   type GameClient,
 } from '@tablemax/web-host';
 import type { RoomView } from '@tablemax/protocol';
+import { TableHomeContext } from '@tablemax/web-host/platform';
+import { ScreenLink } from '../components/ScreenLink';
 import { avatarFor } from '../assets/avatars';
 import { PlayModeControl } from '../components/PlayModeControl';
 import { SessionFeedback } from '../components/SessionFeedback';
@@ -126,6 +128,29 @@ export function TableDisplay({ view, client, table, session }: DisplayProps) {
   }, [menu, obscured]);
 
   const openMenu = () => showMenu(true);
+  const home = (
+    <ScreenLink
+      href={'/' + session.role}
+      aria-label="返回大厅"
+      className="tm-home"
+    >
+      <svg
+        viewBox="0 0 28 28"
+        width="29"
+        height="29"
+        aria-hidden="true"
+        stroke="#563323"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="1.65"
+      >
+        <path fill="#fff0c1" d="M5 12v12h18V12L14 4Z" />
+        <path fill="#db6141" d="M1.5 12 14 2l12.5 10-2.5 3L14 7 4 15z" />
+        <path fill="#3caaa0" d="M11 24v-6a3 3 0 016 0v6" />
+        <path d="M3 24h22" />
+      </svg>
+    </ScreenLink>
+  );
   return (
     <main
       className="spatial-table"
@@ -136,65 +161,68 @@ export function TableDisplay({ view, client, table, session }: DisplayProps) {
       data-table-game={view.game?.id}
       data-play-mode={view.playMode}
     >
-      <Activity mode={obscured ? 'hidden' : 'visible'}>
-        <TableBoundary
-          scene={Scene}
-          retry={() => setScene(() => lazy(table.scene))}
-          menu={openMenu}
-        >
-          <Suspense
-            fallback={
-              <div className="table-notice" role="status">
-                正在布置桌面…
-              </div>
-            }
+      <TableHomeContext.Provider value={paused ? null : home}>
+        <Activity mode={obscured ? 'hidden' : 'visible'}>
+          <TableBoundary
+            home={home}
+            scene={Scene}
+            retry={() => setScene(() => lazy(table.scene))}
+            menu={openMenu}
           >
-            <div
-              className="table-playfield"
-              data-quality={standard ? 'standard' : 'light'}
-              inert={paused || menu}
-              onFocusCapture={(event) => {
-                lastFocus.current = event.target;
-              }}
+            <Suspense
+              fallback={
+                <div className="table-notice" role="status">
+                  {home} 正在布置桌面…
+                </div>
+              }
             >
-              <Scene
-                key={view.branch}
-                view={projection}
-                locked={locked}
-                act={(action) =>
-                  blocked.current
-                    ? Promise.resolve(false)
-                    : session.tableAction(action)
-                }
-                muted={silent || !output || !sound || volume === 0}
-                reducedMotion={silent || reduced}
-                light={!standard}
-                resourceUrl={
-                  ref
-                    ? (id) =>
-                        '/game-packages/' +
-                        ref +
-                        '/resources/' +
-                        id.split('/').map(encodeURIComponent).join('/')
-                    : undefined
-                }
-                resync={session.resync + rotations}
-                finished={finished}
-                avatarFor={avatarFor}
-                menu={openMenu}
-                {...(finished && session.canControl
-                  ? {
-                      replay: () => {
-                        if (!blocked.current)
-                          session.command({ type: 'replay' });
-                      },
-                    }
-                  : {})}
-              />
-            </div>
-          </Suspense>
-        </TableBoundary>
-      </Activity>
+              <div
+                className="table-playfield"
+                data-quality={standard ? 'standard' : 'light'}
+                inert={paused || menu}
+                onFocusCapture={(event) => {
+                  lastFocus.current = event.target;
+                }}
+              >
+                <Scene
+                  key={view.branch}
+                  view={projection}
+                  locked={locked}
+                  act={(action) =>
+                    blocked.current
+                      ? Promise.resolve(false)
+                      : session.tableAction(action)
+                  }
+                  muted={silent || !output || !sound || volume === 0}
+                  reducedMotion={silent || reduced}
+                  light={!standard}
+                  resourceUrl={
+                    ref
+                      ? (id) =>
+                          '/game-packages/' +
+                          ref +
+                          '/resources/' +
+                          id.split('/').map(encodeURIComponent).join('/')
+                      : undefined
+                  }
+                  resync={session.resync + rotations}
+                  finished={finished}
+                  avatarFor={avatarFor}
+                  menu={openMenu}
+                  {...(finished && session.canControl
+                    ? {
+                        replay: () => {
+                          if (!blocked.current)
+                            session.command({ type: 'replay' });
+                        },
+                      }
+                    : {})}
+                />
+              </div>
+            </Suspense>
+          </TableBoundary>
+        </Activity>
+      </TableHomeContext.Provider>
       {!table.hideSaveReceipt && (
         <SessionFeedback session={session} mode="toolbar-save" />
       )}
@@ -205,6 +233,7 @@ export function TableDisplay({ view, client, table, session }: DisplayProps) {
       )}
       {paused && !menu && (
         <div className="table-notice">
+          {home}
           <strong role="status">
             {view.botError || (view.restored ? '已恢复上次存档' : '游戏已暂停')}
           </strong>
@@ -238,7 +267,13 @@ export function TableDisplay({ view, client, table, session }: DisplayProps) {
 }
 
 class TableBoundary extends Component<
-  { children: ReactNode; scene: unknown; menu(): void; retry(): void },
+  {
+    children: ReactNode;
+    home: ReactNode;
+    scene: unknown;
+    menu(): void;
+    retry(): void;
+  },
   { failed: boolean; scene: unknown }
 > {
   state = { failed: false, scene: this.props.scene };
@@ -256,6 +291,7 @@ class TableBoundary extends Component<
   render() {
     return this.state.failed ? (
       <div className="table-notice">
+        {this.props.home}
         <strong role="alert">立体桌面暂时不可用</strong>
         <button type="button" onClick={this.props.retry}>
           重新加载

@@ -1,3 +1,4 @@
+import { BoxSymbol } from './BoxSymbol';
 import { useState } from 'react';
 import type { Command } from '@tablemax/protocol';
 import type { RoomSession } from '../session/useRoomSession';
@@ -32,15 +33,7 @@ export function RoomManagementControl({
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
-        <svg
-          width="22"
-          height="22"
-          viewBox="0 -960 960 960"
-          fill="currentColor"
-          aria-hidden="true"
-        >
-          <path d="M146-580h667l-45-160H193l-47 160Zm334-80Zm212 140H269l-14 100h450l-13-100ZM160-160l49-360h-89q-20 0-31.5-16T82-571l57-200q4-13 14-21t24-8h606q14 0 24 8t14 21l57 200q5 19-6.5 35T840-520h-88l48 360h-60l-27-200H247l-27 200h-60Z" />
-        </svg>
+        <BoxSymbol name="table" />
       </button>
       {open && (
         <BoxOverlayPanel
@@ -85,6 +78,9 @@ export function RoomManagement({
       {view.status === 'playing' && (
         <>
           <button
+            className={
+              view.paused || view.botError ? 'room-resume' : 'room-pause'
+            }
             disabled={locked}
             onClick={() =>
               command({
@@ -92,6 +88,9 @@ export function RoomManagement({
               })
             }
           >
+            <BoxSymbol
+              name={view.paused || view.botError ? 'start' : 'pause'}
+            />
             {view.paused || view.botError ? '恢复游戏' : '暂停游戏'}
           </button>
           {isHost && (
@@ -100,6 +99,7 @@ export function RoomManagement({
               disabled={locked}
               onClick={() => setConfirmation('end')}
             >
+              <BoxSymbol name="stop" />
               结束游戏
             </button>
           )}
@@ -126,10 +126,11 @@ export function RoomManagement({
         ))}
       {isHost && view.status === 'lobby' && (
         <button
-          className="secondary"
+          className="secondary room-admission"
           disabled={locked || !view.game}
           onClick={() => command({ type: 'join-open', open: !view.joinOpen })}
         >
+          <BoxSymbol name="door" />
           {view.joinOpen ? '关闭加入' : '开放加入'}
         </button>
       )}
@@ -144,6 +145,7 @@ export function RoomManagement({
           disabled={locked}
           onClick={() => setConfirmation('clear')}
         >
+          <BoxSymbol name="broom" />
           清空牌桌
         </button>
       )}
@@ -159,7 +161,10 @@ export function RoomManagement({
       )}
       {display === 'full' ? (
         <div className="room-management-action-group">
-          <h3>对局操作</h3>
+          <h3>
+            <BoxSymbol name="table" />
+            对局操作
+          </h3>
           <div className="room-management-action-buttons">{actions}</div>
         </div>
       ) : (
@@ -167,7 +172,12 @@ export function RoomManagement({
       )}
       {showDetails && isHost && (
         <div className="room-management-section">
-          {display === 'full' && <h3>玩家与设备</h3>}
+          {display === 'full' && (
+            <h3>
+              <BoxSymbol name="players" />
+              玩家与设备
+            </h3>
+          )}
           <OwnerControl session={session} />
           <DeviceTransferRequests session={session} />
         </div>
@@ -193,6 +203,13 @@ export function RoomManagement({
             setConfirmation(null);
           }}
         >
+          {confirmation === 'end' && (
+            <p>
+              {returnToLobby
+                ? '结束本局后，所有玩家将返回大厅，座位会保留。'
+                : '本局将立即结束，所有玩家都将停止行动。'}
+            </p>
+          )}
           {confirmation === 'clear' && (
             <p>{feedbackText('management.confirmClear')}</p>
           )}

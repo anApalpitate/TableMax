@@ -1,5 +1,5 @@
 import type { PointerEventHandler } from 'react';
-import { MenuIcon } from '@tablemax/web-host';
+import { LobbyButton, MenuIcon } from '@tablemax/web-host';
 import { coinArt } from '../../../assets/games/pokemon-encounters/catalog';
 import {
   type Field,
@@ -12,7 +12,7 @@ import {
   points,
   species,
 } from './field';
-import { base, style, type Layout, type Board } from './layout';
+import { mid, base, style, type Layout, type Board } from './layout';
 import { Badge, Laurel, Portrait, Stars, Tile } from './Pieces';
 
 export type Page = 'boards' | 'events' | 'cards' | 'piles';
@@ -45,6 +45,7 @@ function Header({ c }: { c: CampProps }) {
   return (
     <header className="pk-heading" style={{ height: l.top }}>
       <div className="pk-start">
+        <LobbyButton />
         <button
           type="button"
           aria-label="游戏菜单"
@@ -82,7 +83,7 @@ function Header({ c }: { c: CampProps }) {
         )}
       </div>
       <div className="pk-end">
-        {!l.tiny && (
+        {l.w >= 552 && (
           <button
             type="button"
             aria-label="图鉴"
@@ -609,7 +610,13 @@ function Controls({ c }: { c: CampProps }) {
   return (
     <footer
       className="pk-controls"
-      style={{ height: l.foot, left: (l.w - width) / 2, width }}
+      style={{
+        height: l.foot,
+        left: t.publicTable
+          ? Math.max(0, Math.min(l.w - width, mid(l.stage) - width / 2))
+          : (l.w - width) / 2,
+        width,
+      }}
     >
       <div className="pk-ribbon">{group}</div>
     </footer>

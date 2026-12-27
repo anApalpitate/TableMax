@@ -728,3 +728,23 @@
     display: none;
   }
 }
+
+.u8-driver:has(img) {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  height: 1.68em;
+  gap: 0.16em;
+  aspect-ratio: auto;
+  border-radius: 1em;
+  padding: 0 0.34em 0 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.u8-driver img {
+  width: 1.42em;
+  height: 1.42em;
+  flex: none;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #fff3ce;
+}

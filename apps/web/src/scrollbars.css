@@ -56,6 +56,6 @@
 :where(.dialog-surface) {
   overscroll-behavior: contain;
 }
-:root:has(.player-frame) {
+:root[data-player-device] {
   scrollbar-gutter: auto;
 }

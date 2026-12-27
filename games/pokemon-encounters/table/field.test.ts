@@ -104,6 +104,8 @@ describe('Meadow table', () => {
       const l = landscape(w, h, 6, false, false);
       const slots = l.boards[0]!.slots;
       expect(slots).toHaveLength(6);
+      expect(slots[0]!.w / slots[0]!.h).toBeCloseTo(5 / 7);
+      expect(slots[1]!.x - slots[0]!.x).toBeLessThan(slots[0]!.w * 1.15);
       slots.forEach(({ x, y, w: width, h: height }, i) => {
         expect(width).toBeGreaterThanOrEqual(44);
         expect(height).toBeGreaterThanOrEqual(44);

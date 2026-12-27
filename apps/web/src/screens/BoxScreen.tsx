@@ -56,6 +56,10 @@ import './box-refinements.css';
 import './box-lobby.css';
 import './box-tabletop.css';
 import './scene-world.css';
+import './lobby-landscape.css';
+import './box-controls.css';
+import { BoxSymbol } from '../components/BoxSymbol';
+import { RulebookIcon } from '@tablemax/web-host';
 
 type BoxPanel =
   'intro' | 'seats' | 'library' | 'bot-info' | 'avatars' | 'transfer' | null;
@@ -270,16 +274,7 @@ function BoxScreenContent({ session }: { session: RoomSession }) {
             title="玩法说明"
             onClick={() => setPanel('intro')}
           >
-            <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
-              <path
-                d="M12 5.5C9.2 3.7 6 3.4 3 4.4v14.2c3-1 6.2-.7 9 1.1 2.8-1.8 6-2.1 9-1.1V4.4c-3-1-6.2-.7-9 1.1Zm0 0v14.2M6 8h3m-3 3.5h3M15 8h3m-3 3.5h3"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+            <RulebookIcon />
           </button>
         )}
         {Boolean(view?.gameView) && view && view.self.role === role && (
@@ -288,6 +283,7 @@ function BoxScreenContent({ session }: { session: RoomSession }) {
             href={`/${role}/game`}
             data-enter-table={role === 'player' ? '' : undefined}
           >
+            <BoxSymbol name="start" />
             进入牌桌
           </ScreenLink>
         )}
@@ -338,19 +334,7 @@ function BoxScreenContent({ session }: { session: RoomSession }) {
                   disabled={locked || !view?.seats.length}
                   onClick={() => setPanel('seats')}
                 >
-                  <svg
-                    viewBox="0 0 24 24"
-                    width="22"
-                    height="22"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M7 10V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v5M5 10h14v6H5zM7 16v5m10-5v5" />
-                  </svg>
+                  <BoxSymbol name="seat" />
                   <span>座位</span>
                 </button>
               )}
@@ -608,6 +592,7 @@ function BoxScreenContent({ session }: { session: RoomSession }) {
                           });
                         }}
                       >
+                        <BoxSymbol name="bot" />
                         添加人机
                       </button>
                     </div>
@@ -632,6 +617,7 @@ function BoxScreenContent({ session }: { session: RoomSession }) {
                       data-enter-table={role === 'player' ? '' : undefined}
                       onClick={() => command({ type: 'start' })}
                     >
+                      <BoxSymbol name="start" />
                       {hasUnsupportedLevel ? '人机等级不适用' : '开始游戏'}
                     </button>
                   </div>
@@ -695,12 +681,20 @@ function BoxScreenContent({ session }: { session: RoomSession }) {
         </OverlayPanel>
       )}
       {panel === 'intro' && game && (
-        <OverlayPanel title="游戏介绍" close={() => setPanel(null)}>
+        <OverlayPanel
+          className="overview-panel"
+          title="游戏介绍"
+          close={() => setPanel(null)}
+        >
           <GameIntroduction game={game} />
         </OverlayPanel>
       )}
       {panel === 'avatars' && role === 'player' && (
-        <OverlayPanel title="选择头像" close={() => setPanel(null)}>
+        <OverlayPanel
+          className="avatar-panel"
+          title="选择头像"
+          close={() => setPanel(null)}
+        >
           {session.awaitingConfirmation && (
             <button
               className="secondary"

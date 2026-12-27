@@ -1,4 +1,4 @@
-import { MenuIcon } from '@tablemax/web-host';
+import { LobbyButton, MenuIcon } from '@tablemax/web-host';
 import {
   actualCost,
   cargo,
@@ -113,6 +113,7 @@ export function Mast({
       >
         <MenuIcon />
       </button>
+      <LobbyButton />
     </header>
   );
 }

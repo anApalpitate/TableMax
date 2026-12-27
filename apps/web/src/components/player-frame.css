@@ -1,3 +1,16 @@
+.player-viewport {
+  min-height: 100dvh;
+}
+html[data-table-obscured],
+html[data-table-obscured] body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+html[data-table-obscured]
+  :is(.interaction-layer, dialog:not(.phone-orientation-guard)) {
+  visibility: hidden;
+  pointer-events: none;
+}
 .phone-orientation-guard {
   position: fixed;
   inset: 0;
@@ -6,250 +19,172 @@
   max-width: none;
   max-height: none;
   margin: 0;
-  padding: max(24px, env(safe-area-inset-top))
-    max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom))
-    max(24px, env(safe-area-inset-left));
+  padding: max(14px, env(safe-area-inset-top)) 16px
+    max(14px, env(safe-area-inset-bottom));
+  overflow: auto;
   border: 0;
-  color: #fff;
-  background: #080c12b8;
-  backdrop-filter: blur(8px);
-  touch-action: none;
+  color: #fff5d9;
+  touch-action: pan-y;
   overscroll-behavior: none;
+  background: radial-gradient(
+    ellipse at 52% 40%,
+    #297b67 0%,
+    #154e44 60%,
+    #0c3a34 100%
+  );
+  font-family: var(--tm-ui, system-ui);
 }
 .phone-orientation-guard[open] {
   display: grid;
-  place-items: center;
+  place-items: safe center;
 }
 .phone-orientation-guard::backdrop {
-  background: transparent;
+  background: #123c36;
 }
-.phone-orientation-guard__content {
+.turn-card {
+  position: relative;
+  width: min(100%, 350px);
+  padding: 26px 18px 32px;
   text-align: center;
+  border-radius: 28px;
+  border: 1px solid #e2c688;
+  background: linear-gradient(155deg, #fffcee, #f5e6bd);
+  color: #173f37;
+  box-shadow:
+    inset 0 0 0 6px #fff9eb,
+    inset 0 0 0 7px #d8be83,
+    0 7px #a37942,
+    0 25px 50px #031d1a6b;
 }
-.phone-orientation-guard h2 {
-  margin: 16px 0 8px;
-  font-size: 22px;
+.turn-brand {
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
 }
-.phone-orientation-guard p {
-  margin: 0;
-  font-size: 18px;
+.turn-brand span {
+  color: #ca7638;
 }
-.phone-orientation-guard__phone {
-  display: inline-block;
-  width: 42px;
-  height: 70px;
-  border: 3px solid currentColor;
-  border-radius: 9px;
-  animation: phone-return-to-portrait 2.8s ease-in-out infinite;
+.turn-demo {
+  margin: 16px auto 0;
+  position: relative;
+  width: 164px;
+  height: 150px;
 }
-.phone-orientation-guard__arrow {
-  display: inline-block;
-  margin-left: 18px;
-  font-size: 42px;
-}
-.phone-orientation-guard[data-turn-to='landscape']
-  .phone-orientation-guard__phone {
-  animation-direction: reverse;
+.turn-phone,
+.turn-shadow {
+  position: absolute;
+  top: 23px;
+  left: 52px;
+  width: 60px;
+  height: 108px;
+  border-radius: 13px;
   transform: rotate(90deg);
 }
-.phone-orientation-guard[data-turn-to='landscape']
-  .phone-orientation-guard__content {
-  width: min(100%, 26rem);
-  line-height: 1.5;
+.turn-shadow {
+  box-shadow: 0 16px 22px #92562044;
+  background: #bf90443d;
+  animation: turn-shadow 3s ease-in-out infinite;
 }
-.phone-orientation-guard button {
-  margin-top: 24px;
-  border: 1px solid #ffebbf;
-  border-radius: 14px;
-  color: #143e37;
-  background: linear-gradient(#ffedba, #eac068);
-  min-height: 48px;
-  padding: 10px 28px;
+.turn-phone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  flex-direction: column;
+  background: #298573;
+  border: 5px solid #183f3c;
+  box-shadow: 0 2px 0 1px #9a6734;
+  animation: turn-device 3s ease-in-out infinite;
+}
+.turn-phone i {
+  width: 28px;
+  height: 19px;
+  border: 2px solid #fff2c1;
+  border-radius: 4px;
+  background: #ca603f;
+  transform: rotate(8deg);
+}
+.turn-phone i:nth-child(2) {
+  background: #f2bf53;
+  transform: rotate(-5deg);
+}
+.turn-phone i:nth-child(3) {
+  background: #589ca8;
+  transform: rotate(6deg);
+}
+.turn-demo svg,
+.turn-card button svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.turn-demo svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  color: #ba642d;
+  stroke-width: 4;
+}
+.turn-card h2 {
+  font-size: 28px;
+  margin: 0;
+}
+.turn-card p {
   font-size: 18px;
+  margin: 8px auto 20px;
+  max-width: 15em;
+  line-height: 1.55;
+}
+.turn-card button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 24px;
+  border: 1px solid #1e5b48;
+  border-radius: 15px;
+  color: #fff9dc;
+  background: linear-gradient(#237b64, #125444);
+  box-shadow: 0 4px #113d30;
+  font-size: 19px;
   font-weight: 700;
-  touch-action: manipulation;
 }
-.phone-orientation-guard button:focus-visible {
-  outline: 3px solid white;
-  outline-offset: 4px;
+.turn-card button svg {
+  width: 24px;
+  height: 24px;
+  stroke-width: 2;
 }
-@keyframes phone-return-to-portrait {
+@keyframes turn-device {
   0%,
-  15% {
-    transform: rotate(90deg);
-  }
-  65%,
+  12%,
   100% {
     transform: rotate(0);
   }
-}
-@media (prefers-reduced-motion: reduce) {
-  .phone-orientation-guard__phone {
-    animation: none;
+  50%,
+  82% {
+    transform: rotate(90deg);
   }
 }
-
-.player-frame {
-  position: relative;
-  isolation: isolate;
-  display: grid;
-  place-items: center;
-  min-height: 100dvh;
-  padding: 16px;
-  overflow: hidden;
-  background:
-    radial-gradient(ellipse at 50% 40%, #fffdf0 0, #fffdf000 65%),
-    repeating-linear-gradient(3deg, #fff9ed22 0 3px, #e8d9b800 3px 24px),
-    linear-gradient(120deg, #ead9b5, #f5edd9 50%, #ddceac);
+@keyframes turn-shadow {
+  0%,
+  12%,
+  100% {
+    transform: translateY(5px) rotate(0);
+  }
+  50%,
+  82% {
+    transform: translateY(14px) rotate(90deg);
+    box-shadow: 12px 0 20px #7e4f2970;
+  }
 }
-.player-frame__viewport {
-  position: relative;
-  z-index: 1;
-  display: block;
-  width: clamp(390px, calc((100dvh - 32px) * 9 / 20), 480px);
-  max-width: 100%;
-  height: min(1066.667px, calc(100dvh - 32px));
-  border: 0;
-  border-radius: 22px;
-  background: #f4f3ed;
-  box-shadow:
-    0 0 0 1px #8c76575c,
-    0 8px 0 #a88c6352,
-    0 24px 70px #5b4a3538;
-}
-.player-frame__scene {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-.player-frame__cards {
-  position: absolute;
-  width: 160px;
-  height: 224px;
-  border: 10px solid #fffaf0;
-  border-radius: 18px;
-  background:
-    radial-gradient(circle at 50% 50%, #fff4d391 0 25px, #fff4d300 26px),
-    repeating-linear-gradient(45deg, #4c8671 0 10px, #609783 10px 20px);
-  box-shadow:
-    12px 9px 0 -1px #fffaf0,
-    12px 9px 0 0 #bca781,
-    18px 22px 28px #65563724;
-  opacity: 0.65;
-}
-.player-frame__cards--left {
-  top: 28%;
-  right: calc(50% + 270px);
-  transform: rotate(-18deg);
-}
-.player-frame__cards--right {
-  bottom: 22%;
-  left: calc(50% + 270px);
-  transform: rotate(16deg);
-  background:
-    radial-gradient(circle at 50% 50%, #fff4d391 0 25px, #fff4d300 26px),
-    repeating-linear-gradient(45deg, #c79468 0 10px, #d4a87e 10px 20px);
-}
-.player-frame__chip {
-  position: absolute;
-  width: 62px;
-  height: 62px;
-  border: 8px dashed #fff5d6;
-  border-radius: 50%;
-  background: #c5a256;
-  box-shadow:
-    inset 0 0 0 3px #93723e,
-    0 5px 0 #aa8547,
-    0 12px 18px #6556372b;
-  opacity: 0.65;
-}
-.player-frame__chip--left {
-  bottom: 20%;
-  right: calc(50% + 300px);
-  transform: rotate(12deg);
-}
-.player-frame__chip--right {
-  top: 23%;
-  left: calc(50% + 315px);
-  transform: rotate(-15deg);
-}
-.player-frame__display {
-  position: absolute;
-  z-index: 2;
-  top: 8px;
-  right: 8px;
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  min-height: 48px;
-  padding: 0;
-  border: 1px solid #123f35;
-  border-radius: 14px;
-  color: #fffaf0;
-  background: #245a49;
-  box-shadow: 0 4px 12px #5b4a3526;
-}
-.player-frame__display:hover {
-  background: #173f33;
-}
-.player-frame__display[aria-pressed='true'] {
-  color: #473715;
-  background: #e9c36a;
-  border-color: #8d6925;
-}
-.player-frame__display[aria-pressed='true']:hover {
-  background: #f2d383;
-}
-.player-frame__display:focus-visible {
-  outline: 3px solid #8a5625;
-  outline-offset: 4px;
-}
-.player-frame[data-player-display='mobile'] {
-  display: block;
-  padding: 0;
-}
-.player-frame[data-player-display='mobile'] .player-frame__viewport {
-  width: 100%;
-  max-width: none;
-  height: 100dvh;
-  border-radius: 0;
-  box-shadow: none;
-}
-.player-frame[data-player-display='mobile'] .player-frame__scene {
-  display: none;
-}
-
-.player-frame[data-player-display='wide'] {
-  padding: 8px 64px 8px 8px;
-}
-.player-frame[data-player-display='wide'] .player-frame__viewport {
-  width: min(calc(100vw - 72px), clamp(1600px, 160dvh, 2880px));
-  height: min(
-    calc(100dvh - 16px),
-    clamp(1066.667px, calc((100vw - 72px) * 0.68), 1800px)
-  );
-  border-radius: 18px;
-}
-
-/* The game owns the whole usable rectangle. The box alone keeps its rail. */
-.player-frame[data-table-surface='landscape'] {
-  display: grid;
-  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-  box-sizing: border-box;
-  width: 100%;
-  height: 100dvh;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right)
-    env(safe-area-inset-bottom) env(safe-area-inset-left);
-  background: #163b32;
-}
-.player-frame[data-table-surface] .player-frame__scene {
-  display: none;
-}
-.player-frame[data-table-surface] .player-frame__viewport {
-  width: min(100%, clamp(1600px, 160dvh, 2880px));
-  height: min(100%, clamp(1066.667px, 68vw, 1800px));
-  border-radius: 0;
-  box-shadow: none;
+@media (prefers-reduced-motion: reduce) {
+  .turn-demo span {
+    animation: none;
+  }
+  .turn-shadow {
+    transform: translateY(10px) rotate(90deg);
+  }
 }

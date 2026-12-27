@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { MenuIcon, type TableProps } from '@tablemax/web-host';
+import { LobbyButton, MenuIcon, type TableProps } from '@tablemax/web-host';
 import type { Action } from '../types';
 import { council, account, headline, standing, type Council } from './council';
 import { Court } from './Court';
@@ -52,6 +52,7 @@ function Top({ p, t, show }: Pick<Play, 'p' | 't' | 'show'>) {
   const seat = me && t.seat(me);
   return (
     <header className="avl-top">
+      <LobbyButton />
       <button onClick={p.menu} aria-label="游戏菜单" title="游戏菜单">
         <MenuIcon />
       </button>

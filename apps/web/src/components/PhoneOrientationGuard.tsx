@@ -1,56 +1,60 @@
-import { useEffect, useRef } from 'react';
-
-/** A non-dismissible top-level modal also blocks dialogs inside the player iframe. */
+import { useLayoutEffect, useRef } from 'react';
 export function PhoneOrientationGuard({
-  direction,
   goFullscreen,
   declined,
 }: {
-  direction: 'portrait' | 'landscape';
   goFullscreen?: (() => void) | undefined;
   declined?: boolean;
 }) {
-  const table = direction === 'landscape';
   const modal = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const element = modal.current!;
-    element.showModal();
-    element.focus({ preventScroll: true });
-    return () => element.close();
+  useLayoutEffect(() => {
+    const el = modal.current!;
+    el.showModal();
+    el.focus({ preventScroll: true });
+    return () => el.close();
   }, []);
   return (
     <dialog
       ref={modal}
       className="phone-orientation-guard"
-      data-turn-to={direction}
+      data-turn-to="landscape"
       tabIndex={-1}
-      aria-labelledby="phone-orientation-title"
-      aria-describedby="phone-orientation-description"
-      onCancel={(event) => event.preventDefault()}
-      onKeyDown={(event) => {
-        if ((event.key === 'Tab' && !goFullscreen) || event.key === 'Escape')
-          event.preventDefault();
-        event.stopPropagation();
+      aria-labelledby="turn-title"
+      aria-describedby="turn-help"
+      onCancel={(e) => e.preventDefault()}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' || (!goFullscreen && e.key === 'Tab'))
+          e.preventDefault();
+        e.stopPropagation();
       }}
     >
-      <div className="phone-orientation-guard__content">
-        <span className="phone-orientation-guard__phone" aria-hidden="true" />
-        <span className="phone-orientation-guard__arrow" aria-hidden="true">
-          {table ? '↷' : '↶'}
-        </span>
-        <h2 id="phone-orientation-title">
-          {table ? '请横放设备，进入牌桌' : '请将手机竖屏，继续玩耍'}
-        </h2>
-        <p id="phone-orientation-description">
-          {table
-            ? declined
-              ? '全屏未开启，手动横放也可继续'
-              : '若画面没有转动，请关闭系统方向锁'
-            : '转回竖屏后自动继续'}
+      <div className="turn-card">
+        <div className="turn-brand">
+          <span aria-hidden="true">◆</span> TableMax
+        </div>
+        <div className="turn-demo" aria-hidden="true">
+          <span className="turn-shadow" />
+          <span className="turn-phone">
+            <i />
+            <i />
+            <i />
+          </span>
+          <svg viewBox="0 0 164 144">
+            <path d="M27 55Q34 10 92 10M78 2L94 10L80 21" />
+          </svg>
+        </div>
+        <h2 id="turn-title">横屏入座</h2>
+        <p id="turn-help" role="status">
+          {declined
+            ? '若画面没有转动，请关闭方向锁，手动横放设备。'
+            : '大厅和对局都使用横屏。横放设备即可继续。'}
         </p>
         {goFullscreen && (
           <button type="button" onClick={goFullscreen}>
-            全屏游玩
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M9 3H3V9 M15 3H21V9 M3 15V21H9 M15 21H21V15" />
+            </svg>
+            横屏并全屏
           </button>
         )}
       </div>

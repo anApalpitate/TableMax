@@ -1,3 +1,4 @@
+import { BoxSymbol } from './BoxSymbol';
 import { useEffect, useId, useState } from 'react';
 import type {
   DisplayPreferences,
@@ -52,7 +53,7 @@ export function ShootingFloatingWindowSetting({ role }: { role: ScreenRole }) {
           className={`settings-switch${visible ? ' settings-switch--on' : ''}`}
           aria-hidden="true"
         />
-        {!available ? '仅玩家端' : buttonHidden ? '已隐藏' : '已显示'}
+        {!available ? '仅玩家端' : <BoxSymbol name="aim" />}
       </button>
     </div>
   );
@@ -84,7 +85,7 @@ export function InteractionEffectsSetting({ role }: { role: ScreenRole }) {
           className={`settings-switch${!blocked ? ' settings-switch--on' : ''}`}
           aria-hidden="true"
         />
-        {blocked ? '已关闭' : '已开启'}
+        <BoxSymbol name="spark" />
       </button>
     </div>
   );

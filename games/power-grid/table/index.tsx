@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import {
+  LobbyButton,
   MenuIcon,
   useDecisionClock,
   type TableProps,
@@ -114,6 +115,7 @@ function Head() {
         <button aria-label="游戏菜单" title="游戏菜单" onClick={props.menu}>
           <MenuIcon />
         </button>
+        <LobbyButton />
       </nav>
     </header>
   );

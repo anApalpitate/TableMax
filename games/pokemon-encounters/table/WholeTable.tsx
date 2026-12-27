@@ -1,4 +1,4 @@
-import { MenuIcon } from '@tablemax/web-host';
+import { LobbyButton, MenuIcon } from '@tablemax/web-host';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { PokemonView } from './field';
 import { describe, slots } from './field';
@@ -72,6 +72,7 @@ export function WholeTable({
       }}
     >
       <header className="pk-whole-head">
+        <LobbyButton />
         <button
           type="button"
           className="pk-quick"

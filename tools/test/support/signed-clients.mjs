@@ -182,7 +182,6 @@ export async function checkSignedClients({
           if (admin) sessionStorage.setItem('tablemax-host', token);
           else {
             localStorage.setItem('tablemax-player', token);
-            localStorage.setItem('tablemax-workspace-display-mode-v2', 'wide');
           }
         },
         { origin, admin, token: account.token },
@@ -207,9 +206,7 @@ export async function checkSignedClients({
         if (expected.some((f) => f.path === path) && response.ok())
           received.set(path, response);
       });
-      const frame = admin
-        ? page
-        : page.frameLocator('iframe[data-player-frame]');
+      const frame = page;
       async function sync(current) {
         assert.equal(current.instanceId, fresh.instanceId);
         assert.equal(current.branch, fresh.branch);
@@ -232,7 +229,7 @@ export async function checkSignedClients({
         if (!admin)
           await page
             .locator(
-              '[data-table-surface=landscape] iframe[data-player-frame]:not([inert])',
+              '[data-player-root][data-table-surface=landscape]:not([inert])',
             )
             .waitFor();
         if (gameTable) {
@@ -259,7 +256,7 @@ export async function checkSignedClients({
           await click(panel.getByRole('button', { name: '设置', exact: true }));
           const options = panel.locator('.unified-settings-panel');
           const environment = options.getByRole('switch', {
-            name: '环境音',
+            name: '背景音乐',
             exact: true,
           });
           assert.equal(
@@ -337,6 +334,13 @@ export async function checkSignedClients({
       }
       const started = performance.now();
       await page.goto(origin + (admin ? '/host/game' : '/player/game'));
+      if (!admin) {
+        await page.locator('[data-player-root]').waitFor();
+        assert.equal(
+          await page.locator('iframe[data-player-frame]').count(),
+          0,
+        );
+      }
       const root = await sync(fresh);
       const mountedMs = performance.now() - started;
       await loaded();
@@ -411,10 +415,8 @@ export async function checkSignedClients({
     if (gameTable) {
       const hostPage = clients[0].page;
       await hostPage
-        .getByRole('button', { name: '游戏菜单', exact: true })
-        .first()
+        .getByRole('link', { name: '返回大厅', exact: true })
         .click();
-      await hostPage.locator('dialog.table-menu[open] a[href="/host"]').click();
       await hostPage.locator('.box-screen').waitFor();
       await hostPage
         .getByRole('button', { name: '玩法说明', exact: true })

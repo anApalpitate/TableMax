@@ -352,6 +352,7 @@ export function terrain(layout: Layout, draw: boolean) {
     oak(at(142), depth(h + 51), 31);
   }
   sprigs();
+  const foreground = mesh.size / 5;
   for (const board of layout.boards) trays(board.frame);
   const stage = layout.stage;
   if (!draw || layout.publicTable)
@@ -364,5 +365,5 @@ export function terrain(layout: Layout, draw: boolean) {
   if ((draw || layout.publicTable) && !layout.score)
     for (const p of layout.sources)
       stand(mid(p), base(p) - p.h * 0.07, p.w * 0.541, false);
-  return { mesh, tilt, lift, w, h };
+  return { mesh, foreground, tilt, lift, w, h };
 }

@@ -1,5 +1,6 @@
 .rm-table .rm-medal {
   position: relative;
+  margin-right: calc(1.1 * var(--body));
   display: inline-grid;
   place-items: center;
   height: clamp(34px, 6.7cqh, 90px);
@@ -21,8 +22,9 @@
 }
 .rm-table .rm-medal b {
   position: absolute;
-  bottom: -4%;
-  right: -16%;
+  top: 50%;
+  left: calc(100% - 3px);
+  transform: translateY(-50%);
   display: grid;
   place-items: center;
   width: 1.26em;
@@ -376,10 +378,6 @@
   }
   .rm-table .rm-ledger .rm-medal {
     height: 28px;
-  }
-  .rm-table .rm-ledger .rm-medal b {
-    right: -23%;
-    bottom: -15%;
   }
   .rm-table .rm-ledger th div {
     gap: 0.6em;

@@ -12,7 +12,6 @@ import type { RoomSession } from '../session/useRoomSession';
 import { BoxOverlayPanel } from './BoxOverlayPanel';
 import { Settings } from './CountdownSettings';
 import { RoomManagement, RoomManagementControl } from './RoomManagement';
-import { ScreenLink } from './ScreenLink';
 import { SessionFeedback } from './SessionFeedback';
 
 type Table = NonNullable<GameClient['table']>;
@@ -43,9 +42,6 @@ export function TableMenu({
     >
       <div className="table-menu-content">
         <div className="table-menu-tools">
-          <ScreenLink className="button secondary" href={`/${session.role}`}>
-            ‹ 返回盒子
-          </ScreenLink>
           <button
             type="button"
             className="secondary"

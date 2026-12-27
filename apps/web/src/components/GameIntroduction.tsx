@@ -1,3 +1,4 @@
+import { BoxSymbol } from './BoxSymbol';
 import type { RoomView } from '@tablemax/protocol';
 import { useState } from 'react';
 import { gameCover } from '../assets/game-covers';
@@ -206,7 +207,7 @@ export function GameIntroduction({
   const content = gameIntroduction(details, game.variantId);
   const [title, ...subtitle] = game.name.split('：');
   return (
-    <section className="game-introduction game-overview">
+    <section className="game-introduction game-overview" data-game={game.id}>
       <div className="game-overview__heading">
         <img className="game-overview__cover" src={gameCover(game.id)} alt="" />
         <div>
@@ -222,6 +223,7 @@ export function GameIntroduction({
             )}
           </h3>
           <span className="game-overview__players">
+            <BoxSymbol name="players" />
             {game.min}–{game.max} 位玩家
           </span>
         </div>
@@ -261,7 +263,7 @@ export function GameIntroduction({
             ))}
           </div>
           <p className="game-overview__goal">
-            <span aria-hidden="true">★</span>
+            <BoxSymbol name="cup" />
             <strong>{content.goal}</strong>
           </p>
         </>

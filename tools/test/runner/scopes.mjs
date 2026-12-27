@@ -57,6 +57,7 @@ const unitScopes = {
   'packages/web-host/src/scene/runtime.test.ts': ['shared', 'tooling'],
   'packages/web-host/src/viewport/viewport.test.ts': ['shared'],
   'packages/web-host/src/viewport/scene.test.ts': ['shared'],
+  'apps/web/src/assets/figures.test.ts': ['box', 'shared'],
   'apps/web/src/assets/cover-tone.test.ts': ['box'],
   'apps/web/src/components/game-library/filter.test.ts': ['box'],
   'apps/web/src/content/feedback.test.ts': ['box', 'shared'],
@@ -512,6 +513,11 @@ const verificationScopes = {
     'shared',
     'game:ra',
     'game:uno',
+    'game:pokemon-encounters',
+  ],
+  'tools/test/box/verify-landscape.mjs': [
+    'box',
+    'shared',
     'game:pokemon-encounters',
   ],
   'tools/test/box/verify-living-room.mjs': {

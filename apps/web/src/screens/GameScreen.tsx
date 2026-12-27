@@ -29,7 +29,7 @@ export function GameScreen({
       aria-busy={!error && Boolean(session.view?.game)}
     >
       <ScreenLink className="button secondary" href={`/${session.role}`}>
-        ‹ 盒子
+        ‹ 返回大厅
       </ScreenLink>
       {cover && !light.failed && (
         <img

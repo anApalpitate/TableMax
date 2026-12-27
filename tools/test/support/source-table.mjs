@@ -86,6 +86,7 @@ async function inventory(game) {
       ...(review?.inputs ?? []),
       'tools/test/support/scene-sweep.mjs',
       'tools/test/box/verify-living-room.mjs',
+      'tools/test/box/verify-landscape.mjs',
       'tools/test/platform/verify-scene-frames.mjs',
       'tools/test/platform/verify-table-switch.mjs',
       'tools/test/platform/verify-full-table.mjs',
@@ -525,7 +526,7 @@ export async function withTable(
     const open = async (
       device,
       token = hostToken,
-      { surface = defaultSurface } = {},
+      { surface = defaultSurface, entryPortrait = false } = {},
     ) => {
       assert.ok(
         surface === undefined || surface === 'spatial' || surface === 'flat',
@@ -543,7 +544,7 @@ export async function withTable(
       const opened = performance.now();
       const page = await browser.newPage({
         viewport: phone
-          ? lobby
+          ? entryPortrait
             ? phoneBox
             : phoneTable
           : { width: 1280, height: 720 },
@@ -584,10 +585,8 @@ export async function withTable(
             };
           }
           if (admin) sessionStorage.setItem('tablemax-host', token);
-          else {
+          else if (token) {
             localStorage.setItem('tablemax-player', token);
-            // Exercise the canonical preference alone; migration has its own cases.
-            localStorage.setItem('tablemax-workspace-display-mode-v2', 'wide');
           }
         },
         { admin, token, origin, isWebKit, surface },
@@ -595,9 +594,14 @@ export async function withTable(
       await page.goto(
         origin + (admin ? '/host' : '/player') + (lobby ? '' : '/game'),
       );
-      const frame = admin
-        ? page
-        : page.frameLocator('iframe[data-player-frame]');
+      const frame = page;
+      if (!admin) {
+        await page.locator('[data-player-root]').waitFor();
+        assert.equal(
+          await page.locator('iframe[data-player-frame]').count(),
+          0,
+        );
+      }
       const sync = async () => {
         const { instanceId, branch, revision } = host();
         assert.match(instanceId, /^[a-zA-Z0-9_-]+$/);
@@ -1168,7 +1172,7 @@ export async function checkPhoneRotation(
   );
   const sameDocument = await frame.locator('html').elementHandle();
   await page
-    .locator('[data-table-surface="landscape"] iframe:not([inert])')
+    .locator('[data-player-root][data-table-surface="landscape"]:not([inert])')
     .waitFor();
   const start = performance.now();
   const before = await readDraft();
@@ -1178,7 +1182,9 @@ export async function checkPhoneRotation(
     const events = ['pointerdown', 'keydown', 'click'];
     const doc = el.ownerDocument;
     let count = 0;
-    const record = () => count++;
+    const record = (event) => {
+      if (el.contains(event.target)) count++;
+    };
     for (const e of events) doc.addEventListener(e, record, true);
     el.endGuardObservation = () => {
       for (const e of events) doc.removeEventListener(e, record, true);
@@ -1191,8 +1197,7 @@ export async function checkPhoneRotation(
     '.phone-orientation-guard[data-turn-to="landscape"][open]',
   );
   await guard.waitFor();
-  const inert =
-    (await page.locator('iframe[data-player-frame][inert]').count()) === 1;
+  const inert = (await page.locator('[data-player-root][inert]').count()) === 1;
   const guardOpen = await guard.isVisible();
   await page.touchscreen.tap(width / 2, height / 2);
   await page.keyboard.press('Enter');
@@ -1211,8 +1216,7 @@ export async function checkPhoneRotation(
   );
   await sameDocument.dispose();
   const restored =
-    (await page.locator('iframe[data-player-frame]:not([inert])').count()) ===
-    1;
+    (await page.locator('[data-player-root]:not([inert])').count()) === 1;
   const result = {
     guardOpen,
     inert,

@@ -1,14 +1,12 @@
 export type PlayerDevice = 'phone' | 'tablet' | 'desktop';
 
-/** Which way must the player turn? The box keeps its own orientation policy. */
+/** A handheld uses landscape throughout the session, including admission. */
 export function tableDisplay(
   device: PlayerDevice,
-  table: boolean,
+  _table: boolean,
   landscape: boolean,
 ) {
-  if (device === 'desktop') return null;
-  if (table) return landscape ? null : 'landscape';
-  return device === 'phone' && landscape ? 'portrait' : null;
+  return device !== 'desktop' && !landscape ? 'landscape' : null;
 }
 
 type FullscreenPage = {
@@ -32,11 +30,14 @@ export function tableFullscreen(
   let active = false;
   let owned = false;
   let locking = false;
+  // fullscreenchange and requestFullscreen() can resolve in either order.
+  let attempted = false;
   let generation = 0;
   let pending: Promise<boolean> | undefined;
   let expiry: ReturnType<typeof setTimeout> | undefined;
 
   function unlock() {
+    attempted = false;
     if (!locking) return;
     locking = false;
     try {
@@ -59,7 +60,8 @@ export function tableFullscreen(
       unlock();
       return;
     }
-    if (!active || locking || !orientation?.lock) return;
+    if (!active || attempted || !orientation?.lock) return;
+    attempted = true;
     locking = true;
     const ticket = generation;
     // The gesture was consumed by fullscreen. Lock only once that grant is real.

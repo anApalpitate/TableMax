@@ -75,6 +75,10 @@ export function decisions(p: TableProps) {
     find,
     nextRound,
     name,
+    portrait: (id: string) => {
+      const s = view.seats.find((seat) => seat.id === id);
+      return s && p.avatarFor?.(s.avatarId);
+    },
     latest,
     raw,
     who,

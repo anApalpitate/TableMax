@@ -30,16 +30,21 @@ function fieldBoard(
   const nameH =
     player && !score
       ? 0
-      : Math.max(player ? 30 : 26, Math.min(wide * 0.12, high * 0.16));
-  const bottom = high - nameH;
-  const w = Math.min(wide, bottom * (player ? 1.91 : 2.16));
-  const h = Math.min(bottom, w * (player ? 0.75 : 0.69));
+      : Math.max(player ? 30 : 28, Math.min(wide * 0.14, high * 0.155));
+  // Measure the lacquer tray from the six 5:7 cards, including their shadows.
+  // The hit rectangles follow the real card positions as the viewport changes.
+  const limit = Math.min(high - nameH, wide / 1.075);
+  const inner = Math.max(6, limit * 0.05);
+  const gap = Math.max(5, limit * 0.026);
+  const ch = Math.min(
+    (high - nameH - 2 * inner - gap) / 2,
+    ((wide - 2 * inner - 2 * gap) * 7) / 15,
+  );
+  const cw = (ch * 5) / 7;
+  const w = cw * 3 + inner * 2 + 2 * gap;
+  const h = ch * 2 + 2 * inner + gap;
   const frame = box(cx, cy - nameH * 0.48, w, h);
-  const caption = box(cx, base(frame) + nameH * 0.43, w * 0.97, nameH);
-  const inner = Math.min(w * 0.049, h * 0.079);
-  const gap = Math.max(4, Math.min(w * 0.021, h * 0.053));
-  const cw = (w - inner * 2 - gap * 2) / 3,
-    ch = (h - inner * 2 - gap) / 2;
+  const caption = box(cx, base(frame) + nameH * 0.45, player ? w : wide, nameH);
   const slots = Array.from({ length: 6 }, (_, i) => ({
     x: frame.x + inner + (i % 3) * (cw + gap),
     y: frame.y + inner + Math.floor(i / 3) * (ch + gap),
@@ -60,63 +65,78 @@ export function landscape(
   const foot = Math.max(57, Math.round(75 * unit));
   const tiny = h < 470 || w < 740;
   const playable = h - top - foot;
-  const centerY = top + playable * 0.52;
+  const centerY = top + playable * 0.49;
   const boards: ReturnType<typeof fieldBoard>[] = [];
   let stage: Rect;
   let piles: Rect;
   let mode: Mode;
   if (publicTable) {
-    // In clockwise order seen from the front, the two banks run in opposite directions.
+    const head = top + Math.max(6, h * 0.016);
+    const bottom = h - Math.max(9, h * 0.02);
+    // With five or six seats, two rows leave enough height for readable
+    // cards. Continue clockwise from the lower left around the outside.
+    const crowded = count >= 5 && w >= 960 && w / h > 1.38;
+    const bay = crowded ? w * 0.266 : Math.min(w * 0.37, (h - top) * 0.75);
+    const center = crowded ? w - bay / 2 : w / 2;
+    const margin = w * 0.015;
+    const column = (w - bay - margin * 2) / (crowded ? 3 : 2);
     const left = Math.ceil(count / 2);
-    const bank = Math.min(w * 0.319, (h - top) * 0.7);
-    const margin = Math.min(w * 0.039, h * 0.063);
-    const head = top + Math.min(h * 0.061, playable * 0.105);
-    const bottom = h - Math.max(10, h * 0.028);
     for (let i = 0; i < count; i++) {
       const west = i < left;
-      const levels = west ? left : count - left;
-      const steps = (bottom - head) / levels;
-      const cy = head + steps * ((west ? left - i - 1 : i - left) + 0.5);
-      const edge = margin + bank / 2;
+      const levels = crowded ? 2 : west ? left : count - left;
+      const step = (bottom - head) / levels;
+      const row = crowded
+        ? i === 0 || i >= 4
+          ? 1
+          : 0
+        : west
+          ? left - i - 1
+          : i - left;
+      const x = crowded ? (i === 0 ? 0 : i < 4 ? i - 1 : 6 - i) : west ? 0 : 1;
+      const cx = margin + (x + 0.5) * column + (!crowded && !west ? bay : 0);
       boards.push(
-        fieldBoard(west ? edge : w - edge, cy, bank, steps * 0.9, false, score),
+        fieldBoard(
+          cx,
+          head + (row + 0.5) * step,
+          column * 0.96,
+          step * 0.968,
+          false,
+          score,
+        ),
       );
     }
-    const width = w - 2 * (bank + margin) - w * 0.013;
+    const width = bay * 0.925;
     stage = box(
-      w / 2,
+      center,
       top + playable * (score ? 0.5 : 0.27),
       width,
       playable * (score ? 0.94 : 0.525),
     );
-    piles = box(w / 2, top + playable * 0.762, width * 0.97, playable * 0.35);
+    piles = box(center, top + playable * 0.762, width * 0.97, playable * 0.35);
     mode = score ? 'podium' : 'valley';
   } else {
-    const space = Math.min(w * 0.946, playable * 3.07);
-    const width = Math.min(space * 0.572, playable * 1.64);
-    const left = (w - space) / 2;
-    const cx = w - left - width / 2;
+    const height = playable * 0.963;
+    const width = Math.min(w * 0.54, height * 1.105);
+    const focus = Math.min(w - width - w * 0.074, playable * 1.35);
+    const gap = Math.min(w * 0.07, playable * 0.15);
+    const left = (w - width - focus - gap) / 2;
+    const center = left + focus / 2;
     boards.push(
       fieldBoard(
-        cx,
+        left + focus + gap + width / 2,
         centerY,
         width,
-        playable * (tiny ? 0.91 : 0.875),
+        height,
         true,
         score,
       ),
     );
-    stage = box(
-      left + (space - width) * 0.466,
-      centerY - (tiny ? 0 : playable * 0.015),
-      (space - width) * 0.902,
-      playable * 0.94,
-    );
-    piles = box(mid(stage), centerY, stage.w, playable * 0.78);
+    stage = box(center, centerY, focus, playable * 0.94);
+    piles = box(center, centerY, focus, playable * 0.88);
     mode = score ? 'podium' : 'camp';
   }
-  const sourceWidth = Math.min(piles.w * 0.46, piles.h * 0.81);
-  const sourceHeight = Math.min(piles.h * 0.89, sourceWidth * 1.21);
+  const sourceHeight = Math.min(piles.h * 0.94, piles.w * 0.76);
+  const sourceWidth = sourceHeight * 0.601;
   const sources = [-1, 1].map((dir) =>
     box(
       mid(piles) + dir * sourceWidth * 0.55,

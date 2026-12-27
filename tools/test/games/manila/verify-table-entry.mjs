@@ -33,13 +33,12 @@ await verifyTable('manila', async (env) => {
       const docs = await Promise.all(
         clients.map((c) => c.frame.locator('html').elementHandle()),
       );
-      const inert = (c) => c.page.locator('iframe[data-player-frame][inert]');
+      const inert = (c) => c.page.locator('[data-player-root][inert]');
       const guard = (c, d) =>
         c.page.locator(
           '.phone-orientation-guard[open][data-turn-to=' + d + ']',
         );
-      const visible = (c) =>
-        c.page.locator('iframe[data-player-frame]:not([inert])');
+      const visible = (c) => c.page.locator('[data-player-root]:not([inert])');
       const playable = (c) =>
         c.frame.locator(
           'html[data-horizontal-table][data-player-layout=wide]:not([data-table-obscured]) .mh-table[data-role=player]',
@@ -70,12 +69,12 @@ await verifyTable('manila', async (env) => {
       await first.capture('light', measure);
       await first.page.keyboard.press('Escape');
       await preferences.waitFor({ state: 'detached' });
-      await first.page.setViewportSize(phoneTable);
-      await guard(first, 'portrait').waitFor();
+      await first.page.setViewportSize(phoneBox);
+      await guard(first, 'landscape').waitFor();
       await inert(first).waitFor();
       await first.page.keyboard.press('Escape');
-      await guard(first, 'portrait').waitFor();
-      await first.page.setViewportSize(phoneBox);
+      await guard(first, 'landscape').waitFor();
+      await first.page.setViewportSize(phoneTable);
       await visible(first).waitFor();
       assert.equal(submissions(), before);
       await guest.page.evaluate(() => {
@@ -91,6 +90,10 @@ await verifyTable('manila', async (env) => {
           throw new DOMException('fixture', 'NotAllowedError');
         };
       });
+      for (const c of [first, guest]) {
+        await c.page.setViewportSize(phoneBox);
+        await guard(c, 'landscape').waitFor();
+      }
       await send(hostToken, { type: 'start' });
       if (host().paused) await send(hostToken, { type: 'resume' });
       await Promise.all([...clients, admin].map((c) => c.sync()));
@@ -108,8 +111,8 @@ await verifyTable('manila', async (env) => {
         );
       }
       assert.equal(await guest.page.evaluate(() => window.requestCount), 0);
-      await guest.page.getByRole('button', { name: '全屏游玩' }).tap();
-      await guest.page.getByText(/手动横放也可继续/).waitFor();
+      await guest.page.getByRole('button', { name: '横屏并全屏' }).tap();
+      await guest.page.getByText(/手动横放设备/).waitFor();
       assert.deepEqual(
         await guest.page.evaluate(() => [window.requestCount, window.navHint]),
         [1, 'hide'],
@@ -154,13 +157,13 @@ await verifyTable('manila', async (env) => {
         );
       }
       assert.equal(submissions(), started);
-      await guest.frame.getByRole('button', { name: '游戏菜单' }).tap();
-      await guest.frame.getByRole('link', { name: '返回盒子' }).tap();
-      await guard(guest, 'portrait').waitFor();
-      await guest.page.setViewportSize(phoneBox);
+      await guest.frame
+        .getByRole('link', { name: '返回大厅', exact: true })
+        .tap();
+      assert.deepEqual(guest.page.viewportSize(), phoneTable);
       await visible(guest).waitFor();
       await guest.frame.getByRole('link', { name: '进入牌桌' }).tap();
-      await guard(guest, 'landscape').waitFor();
+      assert.equal(await guard(guest, 'landscape').count(), 0);
       assert.equal(await guest.page.evaluate(() => window.requestCount), 2);
       await guest.page.setViewportSize(phoneTable);
       await visible(guest).waitFor();
@@ -168,8 +171,8 @@ await verifyTable('manila', async (env) => {
       assert.equal(submissions(), started);
       await send(hostToken, { type: 'end', returnToLobby: true });
       for (const c of [first, guest]) {
-        await guard(c, 'portrait').waitFor();
-        await c.page.setViewportSize(phoneBox);
+        assert.deepEqual(c.page.viewportSize(), phoneTable);
+        assert.equal(await guard(c, 'landscape').count(), 0);
         await visible(c).waitFor();
         await c.frame.locator('.box-screen').waitFor();
       }

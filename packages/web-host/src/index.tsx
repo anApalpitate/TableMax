@@ -1,3 +1,4 @@
+import { TableHomeContext } from './components/table-home-context';
 import { RuleReadingContext } from './components/rule-reading-context';
 /* eslint-disable react-refresh/only-export-components -- Shared ESM host API. */
 import {
@@ -80,6 +81,9 @@ function useSlots() {
   const value = useContext(Context);
   if (!value) throw new Error('Game host presentation is not mounted');
   return value;
+}
+export function LobbyButton() {
+  return useContext(TableHomeContext);
 }
 export function RoomManagement({
   lifecycleLabel,

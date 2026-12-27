@@ -152,6 +152,8 @@ await verifyTable(
           await desk.sync();
           await light.sync();
           const from = new Map(clients.map((c) => [c, requests.get(c).length]));
+          await phone.page.setViewportSize(phoneBox);
+          await phone.page.locator('[data-turn-to=landscape][open]').waitFor();
           const t0 = performance.now();
           await send(hostToken, { type: 'start' });
           const revision = host().revision;
@@ -166,14 +168,12 @@ await verifyTable(
           for (const c of [desk, phone, light]) {
             const index = clients.indexOf(c);
             if (c === phone) {
-              await phone.page
-                .locator('iframe[data-player-frame][inert]')
-                .waitFor();
+              await phone.page.locator('[data-player-root][inert]').waitFor();
               assert.equal(submissions(), count);
               assert.equal(host().revision, revision);
               await phone.page.setViewportSize(phoneTable);
               await phone.page
-                .locator('iframe[data-player-frame]:not([inert])')
+                .locator('[data-player-root]:not([inert])')
                 .waitFor({ timeout: 40000 });
             }
             await c.frame.locator(selector).first().waitFor({ timeout: 40000 });
@@ -184,6 +184,18 @@ await verifyTable(
             };
             const flat = c === light;
             (flat ? lightTables : results).push(record);
+            if (id === 'manila' && !flat) {
+              // A page-thread WebKit renderer may block the main thread while
+              // starting Godot. Wait for its first actual frame before querying
+              // the controls a second time. Keep the paint deadline and checks.
+              steps.set(c, 'first-frame');
+              await c.frame
+                .locator(
+                  selector +
+                    ' .mh-view[data-render=stage] [data-frame=ready][data-drawn=yes] canvas[data-renderer]',
+                )
+                .waitFor({ timeout: 65000 });
+            }
             record.surface = await checkTablePaint(c.frame, id, c.device, flat);
             record.ready = performance.now() - t0;
             steps.set(c, 'capture');
@@ -249,16 +261,14 @@ await verifyTable(
             await phone.page
               .locator('.phone-orientation-guard[data-turn-to=landscape][open]')
               .waitFor();
-            await phone.page
-              .locator('iframe[data-player-frame][inert]')
-              .waitFor();
+            await phone.page.locator('[data-player-root][inert]').waitFor();
             await Promise.all(stopped);
             assert.equal(displays(phone).length, 0);
             assert.equal(host().revision, revision);
             assert.equal(submissions(), count);
             await phone.page.setViewportSize(phoneTable);
             await phone.page
-              .locator('iframe[data-player-frame]:not([inert])')
+              .locator('[data-player-root]:not([inert])')
               .waitFor();
             report.rotationReturn = await checkTablePaint(
               phone.frame,
@@ -283,7 +293,7 @@ await verifyTable(
               false,
             );
           }
-          await phone.page.setViewportSize(phoneBox);
+          assert.deepEqual(phone.page.viewportSize(), phoneTable);
           assert.equal(host().revision, revision);
           assert.equal(submissions(), count);
           await send(hostToken, { type: 'end' });

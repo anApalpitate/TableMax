@@ -96,7 +96,7 @@
   width: 1.24em;
   height: 1.24em;
 }
-.avl-top button:first-child svg {
+.avl-top button[aria-label='游戏菜单'] svg {
   width: 1.44em;
   height: 1.44em;
 }

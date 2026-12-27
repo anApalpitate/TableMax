@@ -211,7 +211,7 @@ await verifyTable('catalog', async (env) => {
         await close(c);
       }
       await send(hostToken, { type: 'end', returnToLobby: true });
-      await p.page.setViewportSize({ width: 390, height: 844 });
+      assert.deepEqual(p.page.viewportSize(), { width: 844, height: 390 });
       await sync();
       for (const c of clients) await c.frame.locator('.box-screen').waitFor();
       await pick('uno');
@@ -232,6 +232,25 @@ await verifyTable('catalog', async (env) => {
         await use(c, opener);
         const page = c.frame.getByRole('dialog', { name: title, exact: true });
         await page.waitFor();
+        if (c.device === 'phone') {
+          const free = await page.evaluate((el) => {
+            const orb = el.ownerDocument
+              .querySelector('.interaction-orb[data-default-position]')
+              ?.getBoundingClientRect();
+            const close = el
+              .querySelector('.panel-heading button')
+              ?.getBoundingClientRect();
+            return (
+              !orb ||
+              (!!close &&
+                (orb.left >= close.right ||
+                  orb.bottom <= close.top ||
+                  orb.top >= close.bottom ||
+                  orb.right <= close.left))
+            );
+          });
+          assert(free, title + ' close target conflicts with interaction orb');
+        }
         await verify(page);
         await use(c, ctl(page, '关闭面板'));
         await page.waitFor({ state: 'detached' });
@@ -244,12 +263,49 @@ await verifyTable('catalog', async (env) => {
       await visit(a, '人机等级说明', '人机等级说明', (page) =>
         page.locator('.bot-information__level').first().waitFor(),
       );
-      await visit(a, '连接帮助', '连接帮助', (page) =>
-        page.locator('.connection-help__address select').waitFor(),
+      await visit(a, '连接帮助', '连接帮助', async (page) => {
+        await page.locator('.connection-help__address select').waitFor();
+        await a.capture('help', () => [innerWidth, innerHeight]);
+      });
+      const manage = ctl(a.frame, '牌桌管理');
+      await manage.hover();
+      const tip = a.frame.locator('#tm-toolbar-hint');
+      await tip.waitFor();
+      assert.equal(await tip.textContent(), '牌桌管理');
+      assert(
+        await tip.evaluate((t) => {
+          const r = t.getBoundingClientRect();
+          return (
+            r.right <= innerWidth &&
+            r.left >= 0 &&
+            r.bottom <= innerHeight &&
+            r.top >= 0 &&
+            getComputedStyle(t).pointerEvents === 'none'
+          );
+        }),
       );
-      await visit(p, '更换头像', '选择头像', async (page) =>
-        assert((await page.getByRole('button').count()) > 2),
-      );
+      await a.capture('hint', () => [innerWidth, innerHeight]);
+      await visit(a, '牌桌管理', '牌桌管理', async (page) => {
+        assert.equal(await tip.count(), 0);
+        await page.locator('.room-management-action-buttons').waitFor();
+        await a.capture('manage', () => [innerWidth, innerHeight]);
+      });
+      await visit(p, '更换头像', '选择头像', async (page) => {
+        const presets = page.locator('.avatar-choice[data-avatar-id] img');
+        assert.equal(await presets.count(), 26);
+        assert.equal(
+          await presets.evaluateAll(
+            (imgs) => new Set(imgs.map((i) => i.src)).size,
+          ),
+          26,
+        );
+        assert(
+          await presets.evaluateAll((imgs) =>
+            imgs.every((i) => i.src.startsWith('data:image/')),
+          ),
+        );
+        await p.capture('characters', () => [innerWidth, innerHeight]);
+      });
       const catalog = host().catalog.filter((g) => !g.planned);
       assert.equal(catalog.length, 8);
       const guides = [];
