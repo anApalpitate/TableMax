@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import type { PilotGame } from './contract';
-import { startStage } from './stageDriver';
+import { stableSurface, startStage } from './stageDriver';
 import './stage.css';
 
 type Signal = Record<string, unknown>;
@@ -57,7 +57,8 @@ function bindStage(root: HTMLDivElement, get: () => StageProps) {
       height,
       pw,
       ph,
-      light,
+      light: stableSurface || light,
+      stableSurface,
       still: props.reducedMotion,
       model: props.model,
     });
@@ -70,8 +71,8 @@ function bindStage(root: HTMLDivElement, get: () => StageProps) {
     seq++;
     write(
       '{"kind":"draw","seq":' + seq + ',"reset":' + reset + ',' + body.slice(1),
-      pw,
-      ph,
+      stableSurface ? undefined : pw,
+      stableSurface ? undefined : ph,
     );
   }
   function gesture(event: PointerEvent) {
@@ -117,6 +118,7 @@ function bindStage(root: HTMLDivElement, get: () => StageProps) {
     } else update();
   }
   root.dataset.frame = 'loading';
+  root.dataset.drawn = 'no';
   get().onStatus?.('loading');
   const dispose = startStage(root, get().game, {
     ready(send) {
@@ -130,6 +132,8 @@ function bindStage(root: HTMLDivElement, get: () => StageProps) {
         root.dataset.frame = 'ready';
         if (!ready) {
           ready = true;
+          root.dataset.drawn = 'yes';
+          performance.mark('pilot-stage-visible');
           get().onStatus?.('ready');
         }
         get().onFrame?.(JSON.parse(data.payload));

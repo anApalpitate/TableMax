@@ -11,6 +11,7 @@ var revision := -1
 var shown := -1
 var still := false
 var dragging := false
+var prepared: Node3D
 
 func _ready() -> void:
 	table = Table.new()
@@ -31,6 +32,18 @@ func _receive(args: Array) -> void:
 		return
 	var data = JSON.parse_string(args[0])
 	if not data is Dictionary:
+		return
+	if data.kind == "warm":
+		if revision >= 0:
+			return
+		get_viewport().msaa_3d = Viewport.MSAA_DISABLED if data.stableSurface else Viewport.MSAA_2X
+		if table.has_method("warmup"):
+			prepared = table.call("warmup")
+		await RenderingServer.frame_post_draw
+		clear_preview()
+		if revision < 0 and channel:
+			RenderingServer.render_loop_enabled = false
+			channel.shown(instance, 0, "{}")
 		return
 	if data.kind == "sleep":
 		RenderingServer.render_loop_enabled = false
@@ -53,14 +66,29 @@ func _receive(args: Array) -> void:
 	if seq <= revision:
 		return
 	revision = seq
+	clear_preview()
 	RenderingServer.render_loop_enabled = true
 	if dragging and data.reset:
 		dragging = false
 		if table.has_method("gesture"):
 			table.call("gesture", "cancel", Vector2.ZERO)
 	var pixels := Vector2i(data.pw, data.ph)
-	if get_window().size != pixels:
-		get_window().size = pixels
+	if data.stableSurface:
+		get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
+		get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE
+		get_window().content_scale_size = pixels
+	# Canvas policy 0 lets the display server detect external DPR / size
+	# changes. Setting Window.size here would consume the change before
+	# the GL framebuffer has actually been resized.
+	for attempt in 10:
+		if Vector2i(get_viewport().get_visible_rect().size) == pixels:
+			break
+		await get_tree().process_frame
+		if revision != seq or not channel:
+			return
+	if Vector2i(get_viewport().get_visible_rect().size) != pixels:
+		channel.shown(instance, -1, "{}")
+		return
 	var size := Vector2(data.width, data.height)
 	Engine.max_fps = 60
 	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if data.light else Viewport.MSAA_2X
@@ -72,6 +100,12 @@ func _receive(args: Array) -> void:
 	shown = seq
 	var anchors: Dictionary = table.call("markers") if table.has_method("markers") else {}
 	channel.shown(instance, shown, JSON.stringify(anchors))
+
+func clear_preview() -> void:
+	if is_instance_valid(prepared):
+		prepared.visible = false
+		prepared.queue_free()
+		prepared = null
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:

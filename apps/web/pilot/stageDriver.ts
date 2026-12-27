@@ -27,6 +27,12 @@ type DisplayWindow = Window & {
   };
 };
 
+// WebKit may composite a transparent layer after reallocating a live GL
+// canvas, even when its framebuffer is complete. Keep that surface stable;
+// Godot still draws and picks using the true, current virtual viewport.
+export const stableSurface =
+  /AppleWebKit/i.test(navigator.userAgent) &&
+  !/(?:Chrome|Chromium|Edg|OPR)\//.test(navigator.userAgent);
 let serial = 0;
 let engineScript: Promise<GameEngine> | undefined;
 function loadEngine(host: DisplayWindow) {
@@ -43,19 +49,26 @@ function loadEngine(host: DisplayWindow) {
 }
 
 /** A new canvas per mount. Keep WASM compilation and GL driver work off the room UI when possible. */
-export function startStage(
-  parent: HTMLElement,
-  game: PilotGame,
-  callback: Driver,
-) {
+function mountEngine(parent: HTMLElement, game: PilotGame, callback: Driver) {
   const host = window as DisplayWindow;
   const pack = '/pilot/' + game + '/table.pck';
   const id = 'pilot-world-' + ++serial;
   const canvas = document.createElement('canvas');
   canvas.id = id;
   canvas.ariaHidden = 'true';
-  canvas.width = Math.max(1, parent.clientWidth);
-  canvas.height = Math.max(1, parent.clientHeight);
+  const long = Math.max(innerWidth, innerHeight);
+  const short = Math.min(innerWidth, innerHeight);
+  const dpr = Math.min(
+    window.devicePixelRatio || 1,
+    2,
+    Math.sqrt(2_600_000 / (long * short)),
+  );
+  canvas.width = stableSurface
+    ? Math.round(long * dpr)
+    : parent.clientWidth || 480;
+  canvas.height = stableSurface
+    ? Math.round(short * dpr)
+    : parent.clientHeight || 240;
   parent.append(canvas);
   let stopped = false;
   let worker: Worker | undefined;
@@ -82,13 +95,27 @@ export function startStage(
   }
   function deliver(data: FrameSignal) {
     if (stopped || id !== data.id) return;
+    if (data.type === 'frame' && data.seq < 0) return fail();
     if (data.type === 'frame') clearTimeout(timer);
+    if (data.type === 'frame' && data.seq === 0)
+      performance.mark('pilot-stage-prepared');
     callback.signal(data);
   }
   async function foreground() {
     const Engine = await loadEngine(host);
     if (stopped) return;
     canvas.dataset.renderer = 'page';
+    // The engine's own offscreen target already retains the content. Asking
+    // WebKit for a second retained default attachment caused a self-blit.
+    if (
+      stableSurface &&
+      !canvas.getContext('webgl2', {
+        alpha: false,
+        antialias: false,
+        preserveDrawingBuffer: false,
+      })
+    )
+      return fail();
     bridge = {
       ready(key, write) {
         if (key !== id || stopped) return;
@@ -154,9 +181,10 @@ export function startStage(
         try {
           canvas.dataset.renderer = 'worker';
           const surface = canvas.transferControlToOffscreen();
-          display.postMessage({ id, type: 'mount', pack, canvas: surface }, [
-            surface,
-          ]);
+          display.postMessage(
+            { id, type: 'mount', pack, canvas: surface, stableSurface },
+            [surface],
+          );
         } catch {
           fail();
         }
@@ -179,4 +207,83 @@ export function startStage(
     fail();
   }
   return stop;
+}
+
+interface Reserved {
+  game: PilotGame;
+  dock: HTMLDivElement;
+  stop: () => void;
+  write?: Writer;
+  attached?: Driver;
+  discard: () => void;
+}
+let reserved: Reserved | undefined;
+
+/** Compile on the selected table's own device while names and seats are being chosen.
+ * The chooser, other games and a browser with no offscreen support do no speculative GL work. */
+export type Preparation = 'loading' | 'prepared' | 'later';
+export function reserveStage(
+  game: PilotGame,
+  notify: (state: Preparation) => void,
+) {
+  if (
+    game !== 'manila' ||
+    !window.Worker ||
+    !window.OffscreenCanvas ||
+    !HTMLCanvasElement.prototype.transferControlToOffscreen
+  )
+    return;
+  reserved?.discard();
+  const dock = document.createElement('div');
+  dock.hidden = true;
+  dock.inert = true;
+  document.body.append(dock);
+  const item: Reserved = {
+    game,
+    dock,
+    stop: () => {},
+    discard() {
+      if (reserved === item) reserved = undefined;
+      item.stop();
+      item.dock.remove();
+    },
+  };
+  reserved = item;
+  notify('loading');
+  performance.mark('pilot-stage-start');
+  item.stop = mountEngine(dock, game, {
+    ready(write) {
+      item.write = write;
+      if (item.attached) item.attached.ready(write);
+      else write(JSON.stringify({ kind: 'warm', stableSurface }));
+    },
+    signal(data) {
+      if (data.seq === 0) notify('prepared');
+      else item.attached?.signal(data);
+    },
+    failed() {
+      notify('later');
+      item.attached?.failed();
+      item.discard();
+    },
+  });
+  return () => {
+    if (!item.attached) item.discard();
+  };
+}
+
+export function startStage(
+  parent: HTMLElement,
+  game: PilotGame,
+  callback: Driver,
+) {
+  const item = reserved;
+  if (!item || item.game !== game || !item.dock.firstElementChild)
+    return mountEngine(parent, game, callback);
+  reserved = undefined;
+  item.attached = callback;
+  parent.append(item.dock.firstElementChild);
+  item.dock.remove();
+  if (item.write) callback.ready(item.write);
+  return item.discard;
 }

@@ -157,7 +157,9 @@ export async function launchPilot({
   playerPort = 47637,
   loadGame,
   onQuit,
+  localOnly = true,
 }) {
+  const available = () => (localOnly ? [local] : addresses());
   let current = null,
     players = null,
     busy = false,
@@ -173,7 +175,7 @@ export async function launchPilot({
         return {
           ok: true,
           admin: true,
-          addresses: addresses(),
+          addresses: available(),
           table: current
             ? {
                 key: current.key,
@@ -200,7 +202,7 @@ export async function launchPilot({
         if (
           !Object.hasOwn(allowed, game) ||
           !allowed[game].includes(mode) ||
-          !addresses().includes(address)
+          !available().includes(address)
         )
           return failed(reply, 'invalid-selection');
         if (busy || current || shuttingDown) return failed(reply, 'busy');

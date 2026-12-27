@@ -16,6 +16,6 @@
   outline: none;
   pointer-events: none;
 }
-.tm-pilot-stage[data-frame='loading'] > canvas {
+.tm-pilot-stage[data-drawn='no'] > canvas {
   opacity: 0;
 }

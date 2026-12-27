@@ -7,3 +7,12 @@ self.TablePilotFrame = {
     self.postMessage({ id, type: 'pick', seq, payload });
   },
 };
+
+self.addEventListener('message', ({ data }) => {
+  if (data.type === 'mount' && data.stableSurface)
+    data.canvas.getContext('webgl2', {
+      alpha: false,
+      antialias: false,
+      preserveDrawingBuffer: false,
+    });
+});

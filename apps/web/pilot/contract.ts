@@ -9,6 +9,7 @@ export interface PilotProps {
   reducedMotion: boolean;
   finished: boolean;
   menu: () => void;
+  replay?: () => void;
 }
 
 export type PilotGame = 'manila' | 'ra';
