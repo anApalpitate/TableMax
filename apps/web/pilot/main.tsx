@@ -1,3 +1,10 @@
+import {
+  useScenePreference,
+  useSoundVolume,
+  type GameClient,
+} from '@tablemax/web-host';
+import { useRoomTone } from '../src/session/roomTone';
+import catalog from './catalog.json';
 import { tableProjection } from '../src/session/tableAction';
 import './strictSchemas';
 import { avatarFor } from '../src/assets/avatars';
@@ -39,12 +46,12 @@ type Entry = { default: ComponentType<PilotProps> };
 const studies = import.meta.glob<Entry>('./*/index.tsx');
 const tables = import.meta.glob<Entry>('../../../games/*/table/index.tsx');
 const scenes = Object.fromEntries([
-  ...Object.entries(studies).map(([path, load]) => [
-    path.split('/')[1],
-    lazy(load),
-  ]),
   ...Object.entries(tables).map(([path, load]) => [
     path.split('/').at(-3),
+    lazy(load),
+  ]),
+  ...Object.entries(studies).map(([path, load]) => [
+    path.split('/')[1],
     lazy(load),
   ]),
 ]);
@@ -136,8 +143,26 @@ function Sitting({ table, back }: { table: Table; back: (p: Place) => void }) {
   const playing = Boolean(
     view && view.status !== 'lobby' && view.self.role !== 'public',
   );
+  const [standard] = useScenePreference();
+  const [volume] = useSoundVolume();
   const masked = playing && !desktop && portrait;
   const guard = masked || (!connected && playing && phase === 'reconnecting');
+  const quiet =
+    muted ||
+    !volume ||
+    !connected ||
+    masked ||
+    !!view?.paused ||
+    !!view?.botError ||
+    view?.playMode === 'test';
+  useRoomTone(
+    catalog[table.game].ambience as NonNullable<
+      GameClient['table']
+    >['ambience'],
+    desktop,
+    !!view && view.status === 'playing' && !quiet,
+    view?.instanceId,
+  );
   const body = useRef<HTMLDivElement>(null);
   const safeArea = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -162,12 +187,12 @@ function Sitting({ table, back }: { table: Table; back: (p: Place) => void }) {
   const reservation = useRef<(() => void) | undefined>(undefined);
   const lobby = view?.status === 'lobby';
   useEffect(() => {
-    if (lobby && !closed) {
+    if (standard && lobby && !closed) {
       reservation.current?.();
       reservation.current = reserveStage(table.game, setPreparation);
     }
-    if (closed) reservation.current?.();
-  }, [table.game, lobby, closed]);
+    if (closed || !standard) reservation.current?.();
+  }, [table.game, lobby, closed, standard]);
   useEffect(() => () => reservation.current?.(), []);
 
   useEffect(() => {
@@ -317,7 +342,12 @@ function Sitting({ table, back }: { table: Table; back: (p: Place) => void }) {
         data-player={!desktop}
         data-curtain={masked}
       >
-        <div className="pilot-playfield" data-scale={scale}>
+        <div
+          className="pilot-playfield"
+          data-scale={scale}
+          data-quality={standard ? 'standard' : 'light'}
+          data-theme={catalog[table.game].theme}
+        >
           <SceneBoundary>
             <Suspense
               fallback={
@@ -338,7 +368,8 @@ function Sitting({ table, back }: { table: Table; back: (p: Place) => void }) {
                   avatarFor,
                   resync,
                   locked: locked || guard || menu || view.paused,
-                  muted,
+                  muted: quiet,
+                  light: !standard,
                   reducedMotion: still,
                   finished: view.status === 'ended',
                   menu: showMenu,

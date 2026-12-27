@@ -178,7 +178,7 @@ function Log() {
       <h2>调度记录</h2>
       {grid.history.length ? (
         [...grid.history].reverse().map((entry) => (
-          <div key={entry.id}>
+          <div data-kind={entry.verb} key={entry.id}>
             {entry.actor ? <Person seat={seat(entry.actor)} /> : <b>电网</b>}
             <span>{eventText(entry)}</span>
           </div>

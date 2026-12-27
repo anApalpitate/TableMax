@@ -546,3 +546,28 @@
     display: none;
   }
 }
+
+.kw-book .kw-log {
+  background:
+    repeating-linear-gradient(#fff8e500 0 29px, #7c966323 29px 30px), #fff8e5;
+}
+.kw-log h2 {
+  border-bottom: 3px double #927336;
+  padding-bottom: 8px;
+}
+.kw-book .kw-log > div {
+  border-inline-start: 5px solid #729087;
+  padding-inline: 10px;
+  margin: 4px auto;
+  background: #fffaf1bc;
+}
+.kw-book .kw-log > div:is([data-kind='build'], [data-kind='run']) {
+  border-inline-start-color: #00776b;
+}
+.kw-book .kw-log > div:is([data-kind='bid'], [data-kind='purchase-plant']) {
+  border-inline-start-color: #bf6e22;
+}
+.kw-book .kw-tariff b,
+.kw-table .kw-purse {
+  font-family: var(--tm-digits);
+}

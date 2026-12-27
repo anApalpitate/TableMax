@@ -21,7 +21,7 @@ export function BeginnerGuidanceSetting({ gameId }: { gameId: string }) {
         aria-labelledby={labelId}
         onClick={() => setEnabled(!enabled)}
       >
-        <span className="guidance-toggle__mark" aria-hidden="true" />
+        <span className="settings-switch" aria-hidden="true" />
         {enabled ? '开启' : '关闭'}
       </button>
     </section>

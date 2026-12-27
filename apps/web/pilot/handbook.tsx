@@ -1,3 +1,5 @@
+import { FieldGuide } from '../src/components/FieldGuide';
+import catalog from './catalog.json';
 import { useEffect, useState } from 'react';
 import type { PilotGame } from './contract';
 import boat from '../../../assets/games/manila/boat-portrait-v2.webp?url';
@@ -111,15 +113,7 @@ export function Handbook({ game }: { game: PilotGame }) {
   if (!pages.length) return <p role="alert">未能打开本地说明，请重新进入。</p>;
   return (
     <div className="pilot-guide">
-      {pages.map(([icon, heading, copy]) => (
-        <section key={heading}>
-          <img src={icon} alt="" />
-          <div>
-            <h3>{heading}</h3>
-            <p>{copy}</p>
-          </div>
-        </section>
-      ))}
+      <FieldGuide theme={catalog[game].theme} pages={pages} />
     </div>
   );
 }

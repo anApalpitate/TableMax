@@ -126,7 +126,7 @@ export type Council = ReturnType<typeof council>;
 export function teamCount(last: ProposalResult) {
   const votes = Object.values(last.votes);
   const yes = votes.filter((v) => v === 'approve').length;
-  return yes + ' 赞成 · ' + (votes.length - yes) + ' 反对';
+  return yes + ' 赞成 ' + (votes.length - yes) + ' 反对';
 }
 export const victory = {
   'three-failures': '三次任务失败',
@@ -144,28 +144,28 @@ export function account(t: Council) {
         ? number(g.assassin!) +
           ' 席刺杀 ' +
           number(g.assassinationTarget) +
-          ' 席 · '
+          ' 席 '
         : '') + victory[g.winReason]
     );
   if (g.phase === 'discussion')
     return '队长 ' + number(g.leader) + ' 席最后发言';
-  if (g.phase === 'quest' && last) return teamCount(last) + ' · 通过';
-  if (g.phase === 'vote') return '全员密投 · 至少 ' + t.passing + ' 票赞成';
+  if (g.phase === 'quest' && last) return teamCount(last) + ' 通过';
+  if (g.phase === 'vote') return '全员密投 至少 ' + t.passing + ' 票赞成';
   if (g.phase === 'team' && last && !last.approved)
-    return '上队被否决 · ' + teamCount(last);
+    return '上队被否决 ' + teamCount(last);
   if (result)
     return (
       '任务 ' +
       result.questNumber +
       (result.succeeded ? ' 成功' : ' 失败') +
-      ' · ' +
+      ' ' +
       result.failCount +
       ' 张失败牌'
     );
   return (
     '亚瑟 ' +
     (g.seatOrder.length - g.evilCount) +
-    ' 人 · 莫德雷德 ' +
+    ' 人 莫德雷德 ' +
     g.evilCount +
     ' 人'
   );
@@ -174,30 +174,30 @@ export function headline(t: Council) {
   const { g, number, size } = t;
   switch (g.phase) {
     case 'reveal':
-      return '确认身份　' + g.submittedSeats.length + '/' + g.seatOrder.length;
+      return '确认身份 ' + g.submittedSeats.length + '/' + g.seatOrder.length;
     case 'team':
       return (
         (t.me === g.leader ? '你是队长' : number(g.leader) + ' 席任队长') +
-        ' · 选 ' +
+        ' 选 ' +
         size +
         ' 人'
       );
     case 'discussion':
       return (
         (t.me === t.actor ? '轮到你' : number(t.actor!) + ' 席') +
-        '发言　' +
+        '发言 ' +
         (g.discussion!.completed.length + 1) +
         '/' +
         g.seatOrder.length
       );
     case 'vote':
-      return '队伍表决　' + g.submittedSeats.length + '/' + g.seatOrder.length;
+      return '队伍表决 ' + g.submittedSeats.length + '/' + g.seatOrder.length;
     case 'quest':
-      return '密交任务牌　' + g.submittedSeats.length + '/' + size;
+      return '密交任务牌 ' + g.submittedSeats.length + '/' + size;
     case 'assassinate':
       return (
         (g.assassin === t.me ? '你是刺客' : number(g.assassin!) + ' 席刺客') +
-        ' · 指认梅林'
+        ' 指认梅林'
       );
     case 'ended':
       return g.winner === 'good' ? '亚瑟阵营获胜' : '莫德雷德阵营获胜';

@@ -1,6 +1,11 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import {
+  useLayoutEffect,
+  useRef,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import { account, insurers, priceChange, route } from './accounts';
-import { Peso, Post, Seat, useChart, type WindowTab } from './signs';
+import { BookMark, Peso, Post, Seat, useChart, type WindowTab } from './signs';
 import {
   cargo,
   destination,
@@ -201,7 +206,9 @@ export function Ledger() {
         </Post>
       ))}
       <Post id="ledger" className="mh-ledger">
-        {p.me ? (
+        {p.ended ? (
+          <FinalWealth compact />
+        ) : p.me ? (
           <>
             <Sources record={record} id={p.me} />
             <PaidRoutes id={p.me} />
@@ -214,11 +221,62 @@ export function Ledger() {
   );
 }
 
+function FinalWealth({ compact = false }: { compact?: boolean }) {
+  const { p } = useChart();
+  const { g } = p;
+  if (!p.ended || !g.scores) return null;
+  const scores = g.scores;
+  const order = [...g.seatOrder].sort((a, b) => scores[b]! - scores[a]!);
+  return (
+    <section className="mh-final" aria-label="终局财富">
+      {!compact && <p>现金 + 股份市值 − 每张未赎回抵押股份 15 比索</p>}
+      <div className="mh-final-ranks">
+        {order.map((id) => {
+          const player = g.players[id]!;
+          const winner = g.winners.includes(id);
+          return (
+            <article key={id} data-winner={winner}>
+              <div className="mh-rank">
+                <Seat id={id} full />
+                {winner && (
+                  <span className="mh-rank-mark">
+                    <BookMark kind="wealth" />
+                    胜出
+                  </span>
+                )}
+                <Peso amount={scores[id]!} />
+              </div>
+              {!compact && (
+                <div className="mh-holdings">
+                  <span>现金 {player.cash}</span>
+                  {player.revealedShares.map((share, i) => (
+                    <span
+                      key={i}
+                      style={
+                        { '--cargo': palette[share.cargo] } as CSSProperties
+                      }
+                    >
+                      {names[share.cargo]} {g.market[share.cargo]}
+                      {share.mortgaged && '（押 −15）'}
+                    </span>
+                  ))}
+                  {!player.revealedShares.length && <span>无股份</span>}
+                </div>
+              )}
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 function Table() {
   const { p } = useChart();
   const { g } = p;
   return (
     <>
+      {g.latest && <p className="mh-log-stamp">{g.latest}</p>}
       <div className="mh-list">
         {g.seatOrder.map((id) => {
           const player = g.players[id]!;
@@ -427,9 +485,11 @@ function Receipts({ id }: { id: string }) {
           ))}
         </>
       )}
-      <div className="mh-line">
-        <b>{p.label(g.harborMaster)} 下一航次先叫价</b>
-      </div>
+      {!p.ended && (
+        <div className="mh-line">
+          <b>{p.label(g.harborMaster)} 下一航次先叫价</b>
+        </div>
+      )}
     </>
   );
 }
@@ -517,15 +577,19 @@ export function Logbook({
     fleet: '船队与岗位',
     shares: '我的股份',
     receipts: '收支明细',
+    wealth: '终局财富',
   };
+  const order: WindowTab[] = ['table', 'fleet', 'shares', 'receipts', 'wealth'];
   return (
     <Popover close={close}>
       <div className="mh-paper">
         <div className="mh-tabs">
-          {(['table', 'fleet', 'shares', 'receipts'] as const)
+          {order
             .filter(
               (k) =>
-                (k !== 'shares' || p.me) && (k !== 'receipts' || p.records),
+                (k !== 'shares' || p.me) &&
+                (k !== 'receipts' || p.records) &&
+                (k !== 'wealth' || p.ended),
             )
             .map((k) => (
               <button
@@ -534,6 +598,7 @@ export function Logbook({
                 aria-pressed={tab === k}
                 onClick={() => open(k)}
               >
+                <BookMark kind={k} />
                 {tabs[k]}
               </button>
             ))}
@@ -560,6 +625,8 @@ export function Logbook({
               </div>
               <Tickets />
             </>
+          ) : tab === 'wealth' ? (
+            <FinalWealth />
           ) : (
             <Receipts id={id} />
           )}

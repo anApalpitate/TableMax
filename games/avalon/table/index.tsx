@@ -77,6 +77,16 @@ function Top({ p, t, show }: Pick<Play, 'p' | 't' | 'show'>) {
       </div>
       {me && !p.finished && (
         <button onClick={() => show('identity')} aria-label="查看身份">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.7"
+          >
+            <path d="M3 5q9 3 18 0v9q-5 8-9 2-4 6-9-2Z" />
+            <path d="m6 10 4 2m4 0 4-2" />
+          </svg>
           身份
         </button>
       )}
@@ -108,22 +118,22 @@ function Route({ t, f, show }: Play) {
         const here = g.questNumber === i + 1 && !result && !g.winner;
         const stamp = result
           ? (result.succeeded ? '成功' : '失败') +
-            (f.width < 820 ? '' : ' · ' + result.failCount + ' 张失败牌')
+            (f.width < 820 ? '' : ' ' + result.failCount + ' 张失败牌')
           : size + ' 人' + (double ? ' 双败' : '');
         const title =
           '任务 ' +
           (i + 1) +
           ' ' +
           destinations[i] +
-          ' · ' +
+          ' ' +
           size +
-          ' 人 · 需要 ' +
+          ' 人 需要 ' +
           g.questFailThresholds[i] +
           ' 张失败牌' +
           (result
-            ? ' · ' +
+            ? ' ' +
               (result.succeeded ? '成功' : '失败') +
-              ' · ' +
+              ' ' +
               result.failCount +
               ' 张失败牌'
             : '');
@@ -196,7 +206,9 @@ function Knight({ id, play }: { id: string; play: Play }) {
           {vote === 'approve' ? '赞成' : '反对'}
         </span>
       )}
-      <span className="avl-helm" aria-hidden />
+      <span className="avl-helm" aria-hidden>
+        <b>{n}</b>
+      </span>
       <span className="avl-plaque" style={{ height: f.plate }}>
         <span className="avl-name">
           <b>{n}</b>
@@ -424,7 +436,7 @@ function Dock(play: Play) {
         : g.phase === 'reveal'
           ? '亚瑟 ' +
             (g.seatOrder.length - g.evilCount) +
-            ' · 邪恶 ' +
+            ' 邪恶 ' +
             g.evilCount
           : g.phase === 'ended'
             ? g.winner === 'good'
@@ -437,7 +449,7 @@ function Dock(play: Play) {
         <b>
           {play.p.finished
             ? '最终裁决'
-            : '任务 ' + g.questNumber + ' · ' + t.size + ' 人'}
+            : '任务 ' + g.questNumber + ' ' + t.size + ' 人'}
         </b>
         <span>{aim}</span>
       </div>
@@ -479,7 +491,7 @@ function Banner({ t, f }: Play) {
     >
       {f.host && (
         <span>
-          任务 {g.questNumber} · 第 {g.proposalNumber} 队
+          任务 {g.questNumber} 第 {g.proposalNumber} 队
         </span>
       )}
       <b>{headline(t)}</b>
@@ -600,10 +612,10 @@ export default function RoundTable(p: TableProps) {
       data-phase={g.phase}
     >
       <Top {...play} />
-      <div className="avl-hall" ref={box}>
+      <div className="avl-hall" data-light={p.light} ref={box}>
         {size[0] > 0 && (
           <>
-            <Court scene={scene} />
+            <Court scene={scene} light={p.light} />
             <Route {...play} />
             <Banner {...play} />
             {g.seatOrder.map((id) => (

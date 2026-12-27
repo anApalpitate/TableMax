@@ -263,13 +263,25 @@ export function useSavedResult(
     if (!muted && (!game.self || mine)) {
       const sound = (media.current ??= new Audio());
       sound.src = sounds[cue];
+      // Vary successive impacts slightly, never according to a hidden face.
+      sound.playbackRate = 1 + ((event.serial % 5) - 2) * 0.023;
       setPlaybackVolume(sound, cue === 'draw' ? 0.3 : 0.43);
       untrack.current ??= trackPlaybackVolume(sound);
       void sound.play().catch(() => undefined);
     }
-    if (!reducedMotion)
+    if (!reducedMotion && !props.light)
       animations.current = flight(current, game, drawn, previous);
-  }, [game, instance, branch, resync, revision, muted, reducedMotion, root]);
+  }, [
+    game,
+    instance,
+    branch,
+    resync,
+    revision,
+    muted,
+    reducedMotion,
+    root,
+    props.light,
+  ]);
   useLayoutEffect(() => {
     const stop = () => {
       media.current?.pause();

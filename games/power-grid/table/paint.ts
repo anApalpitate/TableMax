@@ -19,7 +19,7 @@ const between = (a: Point, b: Point, t = 0.5) => ({
   y: a.y + (b.y - a.y) * t,
 });
 const font = (n = 16) =>
-  'bold ' + n + 'px "Microsoft YaHei UI", "PingFang SC", sans-serif';
+  'bold ' + n + 'px TMText,"Microsoft YaHei UI", "PingFang SC", sans-serif';
 function plate(
   c: Brush,
   x: number,
@@ -208,7 +208,7 @@ function terrainLayer(c: Brush, o: PaintOptions) {
       c.restore();
     }
   }
-  if (classic?.naturalWidth) {
+  if (classic?.naturalWidth && !o.light) {
     c.translate(1200, 0);
     c.rotate(Math.PI / 2);
     // A few transparent strips blend to the outer terrain on all four sides.
@@ -228,6 +228,7 @@ function terrainLayer(c: Brush, o: PaintOptions) {
   c.restore();
 }
 export interface PaintOptions {
+  light?: boolean | undefined;
   size: Size;
   camera: Camera;
   map: Network;
@@ -260,7 +261,7 @@ export function paint(c: Brush, o: PaintOptions) {
   const screen = (p: Point) => toScreen(p, camera, size);
   const density = Math.min(
     window.devicePixelRatio || 1,
-    2,
+    o.light ? 1 : 2,
     Math.sqrt(12e6 / (width * height)),
   );
   const resolution = {

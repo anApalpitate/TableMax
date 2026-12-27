@@ -667,6 +667,8 @@ function UnoScreen({ session }: { session: GameHost }) {
 
 export const client: GameClient = {
   table: {
+    theme: 'speed',
+    ambience: 'circuit',
     scene: () => import('../table/index'),
     guide: () => import('../table/guide'),
   },

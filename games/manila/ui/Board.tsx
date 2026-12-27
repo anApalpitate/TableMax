@@ -4,7 +4,7 @@ import { berthLabel } from './presentation';
 import { MARKET } from '../rules/catalog';
 import { railPercent } from './harbor-space';
 import { SeaChart } from './SeaChart';
-import { HarborScene, CargoExchange } from './HarborScene';
+import { CargoExchange } from './HarborScene';
 import { avatarFor, type GameHost } from '@tablemax/web-host';
 import type {
   Action,
@@ -187,7 +187,6 @@ export function HarborBoard({
   locked,
   select,
   compactHeading = false,
-  compactScene = false,
   observe,
   market,
   children,
@@ -199,7 +198,6 @@ export function HarborBoard({
   locked: boolean;
   select(action: Action): void;
   compactHeading?: boolean;
-  compactScene?: boolean;
   observe?: (cargo: CargoId) => void;
   market?: ReactNode;
   children?: ReactNode;
@@ -350,14 +348,6 @@ export function HarborBoard({
         {market && <div className="mn-board-market">{market}</div>}
         <div className="mn-lanes" data-exchange={exchange || undefined}>
           {!exchange && <SeaChart />}
-          {(!vertical || exchange) && (
-            <HarborScene
-              game={game}
-              actions={actions}
-              draft={draft}
-              compact={compactScene}
-            />
-          )}
           {exchange && (
             <CargoExchange
               game={game}

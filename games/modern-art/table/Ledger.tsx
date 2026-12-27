@@ -117,7 +117,7 @@ function RecordBook() {
         .slice()
         .reverse()
         .map((entry) => (
-          <li key={entry.id}>
+          <li key={entry.id} data-sale={entry.verb === 'sale'}>
             {entry.verb === 'sale' ? (
               <Sale entry={entry} />
             ) : (
@@ -300,7 +300,8 @@ export function CabinetSheet({
 }
 
 export function Settle() {
-  const { view, game, open, finished, locked, replay, send } = useMuseum();
+  const { view, game, open, finished, locked, replay, send, light } =
+    useMuseum();
   const result = game.roundResult!;
   const next = view.lifecycleActions.find(
     (a) => (a as { type: string }).type === 'next-round',
@@ -315,7 +316,7 @@ export function Settle() {
   return (
     <div className="ma-settle">
       <div className="ma-hall ma-closing" data-private="yes">
-        <Room exhibit={'round' + result.round} />
+        <Room light={light} exhibit={'round' + result.round} />
         <div className="ma-portals" data-pair={game.latest!.cards.length > 1}>
           {game.latest!.cards.map((card) => (
             <button

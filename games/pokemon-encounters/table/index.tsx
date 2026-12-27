@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -6,27 +7,34 @@ import {
   type CSSProperties,
   type PointerEvent,
 } from 'react';
-import type { TableProps } from '@tablemax/web-host';
-import { field, type Choice, type Action } from './field';
+import { useGuidancePreference, type TableProps } from '@tablemax/web-host';
+import { field, identity, type Choice, type Action } from './field';
 import { Camp, Spotlight, type Page, type CampProps } from './Camp';
 import { Journal } from './Journal';
 import { Tile } from './Pieces';
 import { landscape, type Layout } from './layout';
 import { sunlight } from './sunlight';
 import { useReceipt } from './receipt';
+import { useAutoViewPreference } from './view-preference';
+import { WholeTable } from './WholeTable';
 import './meadow.css';
 
 function Garden({ layout, draw }: { layout: Layout; draw: boolean }) {
   const node = useRef<HTMLCanvasElement>(null);
   const scene = useRef<ReturnType<typeof sunlight>>(undefined);
   const [version, refresh] = useState(0);
+  const lostContext = useRef(false);
   useLayoutEffect(() => {
     const canvas = node.current!;
     const lost = (e: Event) => {
       e.preventDefault();
+      lostContext.current = true;
       canvas.parentElement?.setAttribute('data-garden', 'paper');
     };
-    const restore = () => refresh((i) => i + 1);
+    const restore = () => {
+      lostContext.current = false;
+      refresh((i) => i + 1);
+    };
     canvas.addEventListener('webglcontextlost', lost);
     canvas.addEventListener('webglcontextrestored', restore);
     try {
@@ -42,6 +50,7 @@ function Garden({ layout, draw }: { layout: Layout; draw: boolean }) {
   }, [version]);
   useLayoutEffect(() => {
     const canvas = node.current!;
+    if (lostContext.current) return;
     try {
       scene.current?.paint(layout, draw);
       canvas.parentElement?.setAttribute(
@@ -55,6 +64,8 @@ function Garden({ layout, draw }: { layout: Layout; draw: boolean }) {
   return <canvas className="pk-world" aria-hidden="true" ref={node} />;
 }
 
+type Decision = { timeline: string; own: boolean };
+
 interface Carry {
   x: number;
   y: number;
@@ -63,6 +74,8 @@ interface Carry {
 }
 export default function Meadow(props: TableProps) {
   const { view, act, finished, menu, avatarFor, locked } = props;
+  const [auto] = useAutoViewPreference();
+  const [guidance] = useGuidancePreference('pokemon-encounters');
   const root = useRef<HTMLDivElement>(null);
   const [[w, h], resize] = useState<[number, number]>([0, 0]);
   const t = useMemo(() => field(view), [view]);
@@ -76,6 +89,8 @@ export default function Meadow(props: TableProps) {
   const [failed, fail] = useState<string>();
   const [posting, post] = useState(false);
   const [page, book] = useState<Page>();
+  const [whole, showWhole] = useState(false);
+  const [accepted, accept] = useState<{ timeline: string; revision: number }>();
   const [carry, lift] = useState<Carry>();
   const dragging = useRef<
     | {
@@ -93,14 +108,45 @@ export default function Meadow(props: TableProps) {
   const d = draft?.stamp === stamp && t.playing ? draft.choice : {};
   const moving = useReceipt(t, props);
   const blocked = locked || posting || view.paused;
+  const timeline = [identity(view), props.resync].join('/');
+  const own = t.playing && !finished;
+  const ready = own && !blocked;
+  const lastDecision = useRef<Decision>({ timeline, own });
+  const returnOpener = useRef<HTMLElement | null>(null);
+
+  const leaveWhole = useCallback((focusDecision: boolean) => {
+    showWhole(false);
+    requestAnimationFrame(() => {
+      const node =
+        (focusDecision &&
+          root.current?.querySelector<HTMLElement>(
+            '.pk-slot[data-move="true"]:not(:disabled), .pk-source[data-legal="true"]:not(:disabled), .pk-primary:not(:disabled)',
+          )) ||
+        (returnOpener.current?.isConnected && returnOpener.current) ||
+        root.current?.querySelector<HTMLElement>('.pk-all-fields');
+      if (node?.isConnected) node.focus({ preventScroll: true });
+    });
+  }, []);
+  function enterWhole() {
+    returnOpener.current = document.activeElement as HTMLElement;
+    showWhole(true);
+  }
   function close() {
     book(undefined);
     const node = opener.current;
     requestAnimationFrame(() => {
       if (node?.isConnected) node.focus({ preventScroll: true });
+      else
+        root.current
+          ?.querySelector<HTMLElement>('.pk-all-fields')
+          ?.focus({ preventScroll: true });
     });
   }
   function show(p: Page) {
+    if (p === 'boards' && t.me && !page && !t.result) {
+      enterWhole();
+      return;
+    }
     if (!page) opener.current = document.activeElement as HTMLElement;
     book(p);
   }
@@ -130,8 +176,39 @@ export default function Meadow(props: TableProps) {
     fail(undefined);
   }, [stamp]);
   useLayoutEffect(() => {
+    const previous = lastDecision.current;
+    if (previous.timeline !== timeline) {
+      lastDecision.current = { timeline, own };
+      accept(undefined);
+      return;
+    }
+    if (blocked) return;
+    lastDecision.current = { timeline, own };
+    if (!auto || !t.me || finished) {
+      if (accepted) accept(undefined);
+      return;
+    }
+    if (accepted && view.revision > accepted.revision) {
+      accept(undefined);
+      if (accepted.timeline === timeline && !own) showWhole(true);
+    }
+    if (whole && ready && !previous.own) leaveWhole(true);
+  }, [
+    accepted,
+    auto,
+    blocked,
+    finished,
+    leaveWhole,
+    own,
+    ready,
+    t.me,
+    timeline,
+    view.revision,
+    whole,
+  ]);
+  useLayoutEffect(() => {
     drop();
-  }, [blocked, w, h, props.resync, page]);
+  }, [blocked, w, h, props.resync, page, whole]);
   function select(choice: Choice) {
     if (!blocked && !finished && t.playing) {
       pick({ stamp, choice });
@@ -150,9 +227,11 @@ export default function Meadow(props: TableProps) {
     post(true);
     fail(undefined);
     try {
-      if (await act(action))
+      if (await act(action)) {
         pick((prev) => (prev?.stamp === stamp ? undefined : prev));
-      else fail(stamp);
+        if (auto && action !== t.lifecycle)
+          accept({ timeline, revision: view.revision });
+      } else fail(stamp);
     } catch {
       fail(stamp);
     } finally {
@@ -217,6 +296,7 @@ export default function Meadow(props: TableProps) {
     failed: failed === stamp,
     posting,
     finished,
+    guidance,
     moving,
     bumped: carry?.over,
     avatar: (id) => avatarFor?.(t.member(id)?.avatarId ?? ''),
@@ -233,12 +313,19 @@ export default function Meadow(props: TableProps) {
       ref={root}
       data-role={publicTable ? 'host' : 'player'}
       data-mode={l.mode}
+      data-garden={props.light ? 'paper' : undefined}
+      data-quality={props.light ? 'light' : 'standard'}
       data-still={props.reducedMotion}
       data-phase={t.phase}
       data-revision={view.revision}
       style={variables}
       onKeyDown={(e) => {
-        if (e.key === 'Escape' && !page && (d.first !== undefined || carry)) {
+        if (
+          e.key === 'Escape' &&
+          !page &&
+          !whole &&
+          (d.first !== undefined || carry)
+        ) {
           e.preventDefault();
           e.stopPropagation();
           drop();
@@ -261,11 +348,46 @@ export default function Meadow(props: TableProps) {
     >
       {!!w && (
         <>
-          <Garden layout={l} draw={draw} />
-          <div className="pk-ground" inert={!!page}>
-            <Camp c={c} />
-          </div>
-          {carry && (
+          {!props.light && <Garden layout={l} draw={draw} />}
+          {whole && t.me ? (
+            <WholeTable
+              seats={t.order.map((id) => ({
+                id,
+                number: t.number(id),
+                name: t.name(id),
+                mine: id === t.me,
+                wins: t.game.winsBySeat[id]!,
+                avatar: c.avatar(id),
+                active: t.active(id),
+                status: t.dealt
+                  ? t.active(id)
+                    ? '待翻牌'
+                    : '已翻牌'
+                  : t.winners.includes(id)
+                    ? '胜出'
+                    : t.active(id)
+                      ? '行动中'
+                      : '等待',
+                cards: t.game.boards[id]!,
+                total: t.result?.scores[id]?.total,
+              }))}
+              round={t.game.roundNumber}
+              title={t.title}
+              ready={ready}
+              reducedMotion={props.reducedMotion}
+              onBack={() => leaveWhole(ready)}
+              onPiles={() => {
+                opener.current = returnOpener.current;
+                showWhole(false);
+                book('piles');
+              }}
+            />
+          ) : (
+            <div className="pk-ground" inert={!!page}>
+              <Camp c={c} />
+            </div>
+          )}
+          {carry && !whole && (
             <div
               className="pk-carry"
               style={{ left: carry.x, top: carry.y }}
@@ -280,8 +402,8 @@ export default function Meadow(props: TableProps) {
               />
             </div>
           )}
-          {moving && <Spotlight key={moving.id} entry={moving} />}
-          {page && <Journal page={page} c={c} close={close} />}
+          {moving && !whole && <Spotlight key={moving.id} entry={moving} />}
+          {page && !whole && <Journal page={page} c={c} close={close} />}
         </>
       )}
     </div>

@@ -135,7 +135,7 @@ export function VideoSettingsFields() {
         <SettingHelp
           id={sceneLabel}
           label="立体桌面"
-          hint="支持立体场景的游戏会优先使用 3D。加载慢或设备发热时，可切换到轻量棋盘。仅影响本设备。"
+          hint="关闭后简化光影与动画，保留当前布局、预选和操作。仅影响本设备。"
         />
         <button
           type="button"
@@ -149,7 +149,7 @@ export function VideoSettingsFields() {
             aria-hidden="true"
             className={`settings-switch${spatial ? ' settings-switch--on' : ''}`}
           />
-          {spatial ? '优先 3D' : '轻量棋盘'}
+          {spatial ? '标准' : '轻量'}
         </button>
       </div>
 

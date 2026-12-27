@@ -8,7 +8,9 @@
         "text": "原版整局",
         "description": "巧换卡牌，先赢三局。"
       }
-    ]
+    ],
+    "theme": "meadow",
+    "ambience": "grove"
   },
   "rummikub": {
     "name": "拉密",
@@ -19,7 +21,9 @@
         "text": "完整对局",
         "description": "拆顺重组，清空牌架。"
       }
-    ]
+    ],
+    "theme": "walnut",
+    "ambience": "felt"
   },
   "power-grid": {
     "name": "电力公司",
@@ -30,7 +34,9 @@
         "text": "经典德国",
         "description": "连起城市，点亮电网。"
       }
-    ]
+    ],
+    "theme": "atlas",
+    "ambience": "grid"
   },
   "modern-art": {
     "name": "现代艺术",
@@ -41,7 +47,9 @@
         "text": "四轮拍卖",
         "description": "主持拍卖，收集佳作。"
       }
-    ]
+    ],
+    "theme": "salon",
+    "ambience": "gallery"
   },
   "avalon": {
     "name": "阿瓦隆",
@@ -52,7 +60,9 @@
         "text": "经典配置",
         "description": "组队远征，暗票定胜负。"
       }
-    ]
+    ],
+    "theme": "parchment",
+    "ambience": "hearth"
   },
   "uno": {
     "name": "UNO",
@@ -63,7 +73,9 @@
         "text": "完整对局",
         "description": "变色抢报，先得 500 分。"
       }
-    ]
+    ],
+    "theme": "speed",
+    "ambience": "circuit"
   },
   "manila": {
     "name": "马尼拉",
@@ -80,7 +92,9 @@
         "description": "三人固定局面。第一席决定登船或留守。",
         "seats": 3
       }
-    ]
+    ],
+    "theme": "harbor",
+    "ambience": "harbor"
   },
   "ra": {
     "name": "太阳神",
@@ -103,6 +117,8 @@
         "description": "四人固定局面。首席可追 8 号盘，成交即止。",
         "seats": 4
       }
-    ]
+    ],
+    "theme": "papyrus",
+    "ambience": "desert"
   }
 }

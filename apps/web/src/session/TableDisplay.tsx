@@ -20,6 +20,7 @@ import type { RoomView } from '@tablemax/protocol';
 import { avatarFor } from '../assets/avatars';
 import { PlayModeControl } from '../components/PlayModeControl';
 import { SessionFeedback } from '../components/SessionFeedback';
+import { useRoomTone } from './roomTone';
 import { TableMenu } from '../components/TableMenu';
 import { useAudioOutput } from './useAudioOutput';
 import { tableProjection } from './tableAction';
@@ -33,60 +34,6 @@ type DisplayProps = {
   view: RoomView;
   table: Table;
 };
-
-// Loading a hidden Activity still imports and renders its children. Only keep
-// screens the user has actually visited, with effects stopped while hidden.
-function Visited({
-  visible,
-  children,
-}: {
-  visible: boolean;
-  children: ReactNode;
-}) {
-  const [visited, setVisited] = useState(visible);
-  if (!visited && visible) setVisited(true);
-  return visited || visible ? (
-    <Activity mode={visible ? 'visible' : 'hidden'}>{children}</Activity>
-  ) : null;
-}
-
-export function TableDisplay({
-  children,
-  ...props
-}: DisplayProps & { children: ReactNode }) {
-  const [preferred] = useScenePreference();
-  const [mode, setMode] = useState({ spatial: preferred, generation: 0 });
-  // Changing preferences inside a native settings dialog must leave that
-  // dialog and its focus owner mounted until the user dismisses it.
-  useLayoutEffect(() => {
-    if (mode.spatial === preferred) return;
-    const update = () => {
-      if (!document.querySelector('dialog[open]'))
-        setMode({ spatial: preferred, generation: mode.generation + 1 });
-    };
-    const observer = new MutationObserver(update);
-    observer.observe(document.body, {
-      attributes: true,
-      attributeFilter: ['open'],
-      subtree: true,
-      childList: true,
-    });
-    update();
-    return () => observer.disconnect();
-  }, [preferred, mode]);
-  return (
-    <>
-      <Visited visible={mode.spatial}>
-        <SpatialTable
-          {...props}
-          visible={mode.spatial}
-          generation={mode.generation}
-        />
-      </Visited>
-      <Visited visible={!mode.spatial}>{children}</Visited>
-    </>
-  );
-}
 
 function useDisplayState() {
   const [display, setDisplay] = useState(() => ({
@@ -117,14 +64,8 @@ function useDisplayState() {
   return display;
 }
 
-function SpatialTable({
-  view,
-  client,
-  table,
-  session,
-  generation,
-  visible,
-}: DisplayProps & { generation: number; visible: boolean }) {
+export function TableDisplay({ view, client, table, session }: DisplayProps) {
+  const [standard] = useScenePreference();
   const [Scene, setScene] = useState(() => lazy(table.scene));
   const projection = useMemo(() => tableProjection(view), [view]);
   const [menu, showMenu] = useState(false);
@@ -137,6 +78,13 @@ function SpatialTable({
   const finished = view.status === 'ended';
   const silent =
     view.playMode === 'test' || !session.connected || paused || obscured;
+  useRoomTone(
+    table.ambience,
+    session.isHost,
+    !silent && !!output && sound && !finished,
+    view.instanceId,
+  );
+  const ref = view.game?.releaseRef;
   const blocked = useRef(true);
   const lastFocus = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
@@ -181,7 +129,9 @@ function SpatialTable({
   return (
     <main
       className="spatial-table"
-      data-table-active={visible || undefined}
+      data-table-active
+      data-quality={standard ? 'standard' : 'light'}
+      data-theme={table.theme}
       data-player-table={session.role === 'player' ? 'landscape' : undefined}
       data-table-game={view.game?.id}
       data-play-mode={view.playMode}
@@ -201,6 +151,7 @@ function SpatialTable({
           >
             <div
               className="table-playfield"
+              data-quality={standard ? 'standard' : 'light'}
               inert={paused || menu}
               onFocusCapture={(event) => {
                 lastFocus.current = event.target;
@@ -217,7 +168,17 @@ function SpatialTable({
                 }
                 muted={silent || !output || !sound || volume === 0}
                 reducedMotion={silent || reduced}
-                resync={session.resync + generation + rotations}
+                light={!standard}
+                resourceUrl={
+                  ref
+                    ? (id) =>
+                        '/game-packages/' +
+                        ref +
+                        '/resources/' +
+                        id.split('/').map(encodeURIComponent).join('/')
+                    : undefined
+                }
+                resync={session.resync + rotations}
                 finished={finished}
                 avatarFor={avatarFor}
                 menu={openMenu}

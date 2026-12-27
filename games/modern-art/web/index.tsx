@@ -515,6 +515,8 @@ function ModernArtScreen({ session }: { session: RoomSession }) {
 
 export const client: GameClient = {
   table: {
+    theme: 'salon',
+    ambience: 'gallery',
     lifecycleLabel: '开始下一轮',
     scene: () => import('../table/index'),
     guide: () => import('../table/guide'),

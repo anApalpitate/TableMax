@@ -811,3 +811,55 @@
     width: min(36cqh, 36cqw);
   }
 }
+
+.ma-salon .ma-nav button,
+.ma-nav .ma-value {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.ma-nav .ma-value {
+  font: 700 max(18px, 1.1em) var(--tm-digits);
+  padding-inline: 8px;
+  color: #ffe8ab;
+}
+.ma-nav .ma-wordmark,
+.ma-salon .ma-ledger h2 {
+  font-family: var(--tm-display);
+  letter-spacing: 0.05em;
+}
+.ma-nav button:not(:first-child) svg {
+  width: 1.27em;
+  height: 1.27em;
+}
+.ma-nav button:focus-visible,
+.ma-nav button:hover {
+  background: #325f5d;
+  border-radius: 8px;
+}
+.ma-sales-book li[data-sale='true'] {
+  background: #fff7df;
+  border-left: 5px solid #b6773e;
+  box-shadow: 0 3px 8px #583d1a18;
+  margin: 8px 0;
+  padding: 8px;
+}
+.ma-sales-book .ma-sale {
+  color: #532e24;
+}
+.ma-sales-book .ma-samples button {
+  box-shadow: 0 2px 6px #472d1a66;
+  transform: rotate(2deg);
+}
+@container salon (width<700px) {
+  .ma-nav button:is([aria-label='记录'], [aria-label='行情']) svg {
+    display: none;
+  }
+  .ma-nav .ma-value {
+    padding-inline: 0;
+  }
+  .ma-salon .ma-nav button {
+    gap: 2px;
+  }
+}

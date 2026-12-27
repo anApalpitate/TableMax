@@ -1,0 +1,38 @@
+[
+  {
+    "path": "Numerals.woff2",
+    "source": "https://github.com/google/fonts/tree/main/ofl/atkinsonhyperlegible",
+    "upstreamVersion": "Version 1.006; ttfautohint (v1.8.3)",
+    "upstreamSha256": "5a3b0c8cc8ca545155150b4512a1fa248298df121c50d6557e651e61fbdab92f",
+    "license": "SIL OFL 1.1, full notice embedded (name ID 13)",
+    "licenseSha256": "f32d22b3908fcad2c86a74000614ec22e6a7f66ea7e867e616026a27aebdc143",
+    "weight": 700,
+    "glyphs": 21,
+    "bytes": 6352,
+    "sha256": "443d41b9ff78abda7ab7d5101235d5c8d55dd0c2189a935577e7b2a9c718a418"
+  },
+  {
+    "path": "Interface.woff2",
+    "source": "https://github.com/google/fonts/tree/main/ofl/notosanssc",
+    "upstreamVersion": "Version 2.004-H2;hotconv 1.0.118;makeotfexe 2.5.65603",
+    "upstreamSha256": "a3041811a78c361b1de50f953c805e0244951c21c5bd412f7232ef0d899af0da",
+    "license": "SIL OFL 1.1, full notice embedded (name ID 13)",
+    "licenseSha256": "1c05c68c34f9708415aada51f17e1b0092d2cea709bf4a94cd38114f9e73d7d9",
+    "weight": [500, 850],
+    "glyphs": 1299,
+    "bytes": 323060,
+    "sha256": "41b7227507c3f6508c86ab8a0e0a101cf7cd8adb7765418ec956f1446e89ff6a"
+  },
+  {
+    "path": "Display.woff2",
+    "source": "https://github.com/google/fonts/tree/main/ofl/notoserifsc",
+    "upstreamVersion": "Version 2.003-H1;hotconv 1.1.1;makeotfexe 2.6.0",
+    "upstreamSha256": "050080d9255a86808f2945bffac582b31ef32bc36411ce29563b4961670c66f9",
+    "license": "SIL OFL 1.1, full notice embedded (name ID 13)",
+    "licenseSha256": "5e0da210fb04058a8c0087985d2d456b931c2579811a49655721d3cf0c36b6d6",
+    "weight": 750,
+    "glyphs": 1299,
+    "bytes": 236972,
+    "sha256": "6c9c1def5d3cc09ceb9ef595143efd1bc57d539980bb9e038caba8134858e826"
+  }
+]

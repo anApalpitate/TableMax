@@ -76,11 +76,11 @@ function Identity({ t, submit, close }: Props) {
           special.includes('oberon') && <p>你和奥伯伦互不认识。</p>}
         {self.role === 'assassin' && <p>任务成功三次后，找出梅林就能获胜。</p>}
         {self.vote && (
-          <p>你的表决已密封 · {self.vote === 'approve' ? '赞成' : '反对'}</p>
+          <p>你的表决已密封 {self.vote === 'approve' ? '赞成' : '反对'}</p>
         )}
         {self.questCard && (
           <p>
-            你的任务牌已密封 · {self.questCard === 'success' ? '成功' : '失败'}
+            你的任务牌已密封 {self.questCard === 'success' ? '成功' : '失败'}
           </p>
         )}
         <button
@@ -99,7 +99,7 @@ function Mission({ t, submit }: Props) {
   return (
     <div className="avl-mission">
       <h2>
-        第 {t.g.questNumber} 次任务 · {t.needed} 张失败牌才失败
+        第 {t.g.questNumber} 次任务 {t.needed} 张失败牌才失败
       </h2>
       <p>
         {canFail ? '你可以掩护或破坏这次远征。' : '你只能交成功牌。'}
@@ -127,7 +127,7 @@ function History({ t }: { t: Council }) {
           ? account(t)
           : '第 ' +
             g.questNumber +
-            ' 次任务 · 已连续否决 ' +
+            ' 次任务 已连续否决 ' +
             g.rejectedTeams +
             ' 队'}
       </h2>
@@ -137,12 +137,12 @@ function History({ t }: { t: Council }) {
           return (
             <li key={i} data-current={g.questNumber === i + 1}>
               <b>
-                任务 {i + 1} · {n} 人
+                任务 {i + 1} {n} 人
               </b>
               <span>
                 {q
                   ? (q.succeeded ? '成功' : '失败') +
-                    ' · ' +
+                    ' ' +
                     q.failCount +
                     ' 张失败牌'
                   : '需 ' + g.questFailThresholds[i] + ' 张失败牌'}
@@ -189,8 +189,8 @@ function History({ t }: { t: Council }) {
                     : '真人离线'}
                 {role && (
                   <p>
-                    {ROLE_NAMES[role]} · {alignment(role)}
-                    {g.winners.includes(id) ? ' · 获胜' : ''}
+                    {ROLE_NAMES[role]} {alignment(role)}
+                    {g.winners.includes(id) ? ' 获胜' : ''}
                   </p>
                 )}
               </div>
@@ -233,19 +233,27 @@ function History({ t }: { t: Council }) {
             .map(who)
             .join('、') || '无';
         return (
-          <section key={q.proposalNumber}>
+          <section
+            className="avl-decree"
+            data-approved={q.approved}
+            key={q.proposalNumber}
+          >
             <b>
-              任务 {q.questNumber} · 第 {q.proposalNumber} 队{' '}
-              {q.approved ? '通过' : '否决'} · {teamCount(q)}
+              <span>任务 {q.questNumber}</span> 第 {q.proposalNumber} 队{' '}
+              <em>{q.approved ? '通过' : '否决'}</em> {teamCount(q)}
             </b>
             <p>
               队长 {who(q.leader)} 提名 {q.team.map(who).join('、')}
             </p>
-            <p>赞成 {seats(true)}</p>
-            <p>反对 {seats(false)}</p>
+            <p className="avl-yea">
+              <b>赞成</b> {seats(true)}
+            </p>
+            <p className="avl-nay">
+              <b>反对</b> {seats(false)}
+            </p>
             {quest && (
               <b>
-                任务{quest.succeeded ? '成功' : '失败'} · {quest.failCount}{' '}
+                任务{quest.succeeded ? '成功' : '失败'} {quest.failCount}{' '}
                 张失败牌
               </b>
             )}
@@ -301,7 +309,7 @@ export function Ledger(props: Props) {
     >
       <div>
         <header>
-          <b>{secret ? t.who(t.me!) + ' · 仅自己可见' : title}</b>
+          <b>{secret ? t.who(t.me!) + ' 仅自己可见' : title}</b>
           <button onClick={close} aria-label="关闭">
             关闭
           </button>

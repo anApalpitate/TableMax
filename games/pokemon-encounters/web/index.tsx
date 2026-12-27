@@ -29,6 +29,7 @@ import { pokemonRulebook } from '../ui/RulesGuide';
 import { Settings } from '@tablemax/web-host';
 import { BeginnerGuidanceSetting } from '@tablemax/web-host';
 import { useGuidancePreference } from '@tablemax/web-host';
+import Preferences from '../table/preferences';
 import { usePokemonViewport } from '../ui/usePokemonViewport';
 
 function PokemonScreen({ session }: { session: RoomSession }) {
@@ -407,6 +408,9 @@ export const client: GameClient = {
   table: {
     scene: () => import('../table/index'),
     guide: () => import('../table/guide'),
+    Preferences,
+    theme: 'meadow',
+    ambience: 'grove',
     hideSaveReceipt: true,
   },
   Screen: PokemonScreen,

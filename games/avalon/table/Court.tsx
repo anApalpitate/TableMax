@@ -3,12 +3,22 @@ import { Miniature } from '@tablemax/web-host';
 import { devices } from './knights';
 import { draw, type Scene } from './stage';
 
-export function Court({ scene }: { scene: Scene }) {
+export function Court({
+  scene,
+  light,
+}: {
+  scene: Scene;
+  light?: boolean | undefined;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [painted, paint] = useState(false);
   const kiln = useRef<Miniature.Kiln | null>(null);
   const render = useRef<() => void>(() => {});
   useLayoutEffect(() => {
+    if (light) {
+      paint(false);
+      return;
+    }
     const surface = canvas.current!;
     function stop() {
       kiln.current?.close();
@@ -36,7 +46,7 @@ export function Court({ scene }: { scene: Scene }) {
       surface.removeEventListener('webglcontextrestored', load);
       stop();
     };
-  }, []);
+  }, [light]);
   useLayoutEffect(() => {
     let frame = 0;
     const update = () => {
@@ -62,6 +72,13 @@ export function Court({ scene }: { scene: Scene }) {
       cancelAnimationFrame(frame);
       document.removeEventListener('visibilitychange', update);
     };
-  }, [scene]);
-  return <canvas ref={canvas} aria-hidden="true" data-painted={painted} />;
+  }, [scene, light]);
+  return (
+    <canvas
+      key={String(light)}
+      ref={canvas}
+      aria-hidden="true"
+      data-painted={painted}
+    />
+  );
 }

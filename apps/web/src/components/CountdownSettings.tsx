@@ -45,6 +45,7 @@ export function Settings({
   const { view, role } = session;
   const playing = view?.status === 'playing';
   const hasTimer = view?.game?.decisionTimer === true;
+  const Local = gameClient?.table?.Preferences;
   const hasGameSetup = view?.game?.setup !== undefined;
   return (
     <>
@@ -85,7 +86,7 @@ export function Settings({
             hidden={tab !== 'basic'}
             inert={tab !== 'basic'}
           >
-            <SoundSetting showSpeaker />
+            <SoundSetting showSpeaker host={session.isHost} />
             <InteractionEffectsSetting role={role} />
             <ShootingFloatingWindowSetting role={role} />
           </section>
@@ -96,6 +97,9 @@ export function Settings({
             hidden={tab !== 'game'}
             inert={tab !== 'game'}
           >
+            {(hasGameSetup || hasTimer) && (
+              <div className="tm-subhead">本桌规则</div>
+            )}
             <SettingLockHelp.Provider
               value={playing ? inGameSettingsHint : undefined}
             >
@@ -107,11 +111,17 @@ export function Settings({
               )}
               {hasTimer && <CountdownPreference session={session} />}
             </SettingLockHelp.Provider>
+            {(children ||
+              localGamePreferences ||
+              Local ||
+              view?.botLearning) && <div className="tm-subhead">仅本机</div>}
             {children}
             {localGamePreferences}
+            {Local && !localGamePreferences && <Local role={role} />}
             <BotLearningSettings session={session} />
             {!hasGameSetup &&
               !hasTimer &&
+              !Local &&
               !children &&
               !localGamePreferences &&
               !view?.botLearning && <p>当前玩法没有可配置的游戏选项。</p>}

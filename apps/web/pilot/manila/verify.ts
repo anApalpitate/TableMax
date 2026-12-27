@@ -9,7 +9,12 @@ import {
   validateState,
   type State,
 } from '../../../../games/manila/rules/state';
-import { account, insurers, route, remittances } from './accounts';
+import {
+  account,
+  insurers,
+  route,
+  remittances,
+} from '../../../../games/manila/table/accounts';
 import {
   actualCost,
   adjust,
@@ -23,7 +28,7 @@ import {
   stageModel,
   type Action,
   type ManilaView,
-} from './voyage';
+} from '../../../../games/manila/table/voyage';
 
 function expedition(n: number, throws: number[]) {
   let i = 0;
@@ -46,7 +51,15 @@ function expedition(n: number, throws: number[]) {
   const pass = (count: number) => {
     for (let j = 0; j < count; j++) move({ type: 'pass' });
   };
-  function read(id: string | null = turnSeat(state)) {
+  function read(
+    id: string | null = turnSeat(state),
+    options: {
+      formal?: boolean;
+      control?: boolean;
+      branch?: number;
+      restored?: boolean;
+    } = {},
+  ) {
     const self = id
       ? { role: 'player' as const, seatId: id }
       : { role: 'host' as const, seatId: null };
@@ -59,20 +72,34 @@ function expedition(n: number, throws: number[]) {
       gameView,
       seats: seats.map((id, i) => ({ id, name: String(i + 1) })),
       instanceId: 'study',
-      branch: 1,
+      branch: options.branch ?? 1,
+      restored: options.restored ?? false,
       revision: state.serial,
       decisionId: rules.decisions(state)[0]?.id,
       actions: id ? rules.legalActions(state, id) : [],
-      lifecycleActions: rules.lifecycleActions?.(state) ?? [],
+      capabilities: { control: options.control ?? id === null },
+      lifecycleActions:
+        (options.control ?? id === null)
+          ? (rules.lifecycleActions?.(state) ?? [])
+          : [],
     } as RoomView;
-    return passage(view, state.phase === 'round-result');
+    return passage(
+      view,
+      options.formal ? rules.ended(state) : state.phase === 'round-result',
+    );
   }
   function pledge() {
     const action = read().actions.find((x) => x.type === 'mortgage');
     assert.ok(action);
     move(action);
   }
-  return { move, station, pass, read, pledge };
+  function advance() {
+    state = validateState(
+      rules.applyLifecycle!(state, { type: 'next-voyage' }, context).state,
+      seats,
+    );
+  }
+  return { move, station, pass, read, pledge, advance };
 }
 
 const load: Extract<Action, { type: 'setup' }> = {
@@ -301,11 +328,81 @@ function shortfall() {
   );
 }
 
+function fullGame() {
+  const t = expedition(3, Array(45).fill(6));
+  const formal = { formal: true };
+  let privateIds: string[] = [];
+  for (let voyage = 1; voyage <= 5; voyage++) {
+    const start = t.read('A', formal);
+    assert.equal(start.g.voyage, voyage);
+    assert.equal(start.g.phase, 'auction');
+    assert.equal(start.g.result, null);
+    assert.equal(start.next, undefined);
+    if (voyage === 1) privateIds = start.self!.shares.map((share) => share.id);
+    assert.deepEqual(
+      start.self!.shares.map((share) => share.id),
+      privateIds,
+    );
+    const hostStart = t.read(null, formal);
+    assert.equal(hostStart.self, null);
+    assert.deepEqual(hostStart.g.players.A!.revealedShares, []);
+    assert.deepEqual(t.read('B', formal).g.players.A!.revealedShares, []);
+    const packet = JSON.stringify(
+      stageModel(start, initialDraft(start.g), false),
+    );
+    for (const id of privateIds) assert.ok(!packet.includes(id));
+
+    t.pass(3);
+    t.move({ type: 'skip-share' });
+    t.move(load);
+    for (let i = 0; i < 12 && t.read().g.phase === 'place'; i++) t.pass(1);
+    const owner = t.read(null, formal);
+    assert.ok(owner.records);
+    assert.equal(owner.records.voyage, voyage);
+    assert.ok(account(owner.records, 'A'));
+
+    if (voyage === 5) {
+      assert.equal(owner.g.phase, 'ended');
+      assert.ok(owner.ended);
+      assert.ok(owner.g.winners.length);
+      assert.ok(owner.g.scores);
+      assert.deepEqual(
+        owner.g.players.A!.revealedShares.map((share) => share.id),
+        privateIds,
+      );
+      assert.equal(owner.g.market.silk, 30);
+      assert.equal(owner.next, undefined);
+      assert.equal(t.read('A', formal).next, undefined);
+      continue;
+    }
+    assert.equal(owner.g.phase, 'round-result');
+    assert.equal(owner.ended, false);
+    const director = t.read(owner.g.harborMaster, formal);
+    assert.equal(director.view.capabilities.control, false);
+    assert.deepEqual(director.next, { type: 'next-voyage' });
+    assert.deepEqual(owner.next, director.next);
+    assert.equal(t.read('B', formal).next, undefined);
+    assert.equal(t.read(null, { ...formal, control: false }).next, undefined);
+    const restored = t.read(owner.g.harborMaster, {
+      ...formal,
+      branch: 2,
+      restored: true,
+    });
+    assert.notEqual(restored.scope, director.scope);
+    assert.notEqual(restored.version, director.version);
+    assert.deepEqual(restored.records, director.records);
+    assert.deepEqual(restored.next, director.next);
+    if (voyage % 2) t.move(director.next!);
+    else t.advance();
+  }
+}
+
 for (const players of [3, 4, 5]) checkSetups(players);
 crossing(true);
 crossing(false);
 pirates();
 shortfall();
+fullGame();
 console.log(
-  'Manila trial checked all opening arrangements, pilot choices, boarding, three raids, 39/42, insurance, and blind passage.',
+  'Manila checked opening arrangements, pilot choices, boarding, three raids, insurance, blind passage, five voyages, handover permissions and final disclosure.',
 );

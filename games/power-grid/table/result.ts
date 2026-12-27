@@ -54,7 +54,20 @@ export function useResult(props: TableProps, grid: PowerGridView) {
       audio.current?.pause();
       const next = new Audio(src);
       untrack.current?.();
-      setPlaybackVolume(next, 0.48);
+      const rates: Record<string, number> = {
+        transfer: 1.14,
+        'swap-resources': 0.85,
+        salvage: 0.74,
+        regions: 0.89,
+      };
+      next.preservesPitch = false;
+      next.playbackRate = rates[event.verb] ?? 1;
+      setPlaybackVolume(
+        next,
+        ['transfer', 'swap-resources', 'buy-resource'].includes(event.verb)
+          ? 0.34
+          : 0.48,
+      );
       untrack.current = trackPlaybackVolume(next);
       audio.current = next;
       void next.play().catch(() => {});

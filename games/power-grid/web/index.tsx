@@ -901,6 +901,8 @@ function PowerGridScreen({ session }: { session: RoomSession }) {
 
 export const client: GameClient = {
   table: {
+    theme: 'atlas',
+    ambience: 'grid',
     scene: () => import('../table/index'),
     guide: () => import('../table/guide'),
   },

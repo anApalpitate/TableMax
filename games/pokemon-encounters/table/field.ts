@@ -37,7 +37,7 @@ const labels: Record<PokemonView['phase'], string> = {
   place: '选位换入',
   'mew-other': '梦幻换牌',
   'mew-self': '换回自己',
-  'rocket-meowth': '喵喵面 · 换入',
+  'rocket-meowth': '喵喵面须换入',
   'rocket-pikachu': '全员换同格',
   'zapdos-self': '闪电鸟接力',
   'zapdos-receive': '接力换入',
@@ -153,9 +153,9 @@ export function field(view: View) {
     const brief = old ? old.name : '暗牌';
     if (swap)
       return d.second === undefined
-        ? slots[i] + ' 已选 · 再选一张'
+        ? '已选' + slots[i] + '，再选一张'
         : '正反面保持不变';
-    if (looking) return '仅你可见 · 暗牌不翻开';
+    if (looking) return '仅你可见，暗牌仍朝下';
     if (dealt) return '翻开后全桌可见';
     if (targets.length) return brief + ' 将交给你';
     if (phase === 'rocket-pikachu') return '同一格全部弃底，再补明牌';

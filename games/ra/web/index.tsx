@@ -40,6 +40,8 @@ import { TempleScene } from './TempleScene';
 import { AuctionRecap, AuctionRecordPanel } from './auction-recap';
 import { DecisionControls, type Exchange } from './decision-controls';
 import { raRulebook } from './rules-guide';
+import RaPreferences from '../table/preferences';
+import { finalRanks } from '../table/domain';
 import './ra.css';
 import './table-details.css';
 import './player-wide.css';
@@ -819,32 +821,15 @@ function RaTrack({
   );
 }
 
-function finalRanks(game: RaView) {
-  const ranked = game.players
-    .flatMap((player) =>
-      player.private
-        ? [
-            {
-              seat: player.seat,
-              total: player.private.score,
-              scores: player.private.scores,
-              highest: Math.max(...player.disks, ...player.private.spentDisks),
-            },
-          ]
-        : [],
-    )
-    .sort((a, b) => b.total - a.total || b.highest - a.highest);
-  return ranked.map((result, index) => ({
-    ...result,
-    rank: index + 1,
-    tied:
-      ranked[index - 1]?.total === result.total ||
-      ranked[index + 1]?.total === result.total,
-  }));
-}
-
 export const client: GameClient = {
   Screen: RaScreen,
+  table: {
+    scene: () => import('../table/index'),
+    guide: () => import('../table/guide'),
+    Preferences: RaPreferences,
+    theme: 'papyrus',
+    ambience: 'desert',
+  },
   SetupSettings: RaSetupSettings,
   savedChanges: () => [],
   motionDuration: 0,

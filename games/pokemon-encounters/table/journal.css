@@ -105,10 +105,10 @@
 .pk-overview > span {
   position: relative;
   display: block;
-  aspect-ratio: 1/1.1;
+  aspect-ratio: 5/8.6;
 }
 .pk-overview .pk-tile {
-  bottom: 1.6em;
+  width: min(100%, calc((100cqh - 1.6em) * 0.7142857));
 }
 .pk-overview > span > span:last-child {
   position: absolute;
@@ -154,26 +154,269 @@
   margin: 0;
 }
 .pk-events li {
-  display: flex;
-  align-items: baseline;
-  gap: 1em;
-  padding: 0.6em 0.25em;
-  border-bottom: 1px solid #dbba77;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 54px;
+  align-items: center;
+  gap: 0.8em;
+  margin-block: 6px;
+  min-height: 60px;
+  padding: 6px 12px;
+  border: 1px solid #d4bf88;
+  border-radius: 14px;
+  background: #fffaf0;
   overflow-wrap: anywhere;
 }
-.pk-events b {
-  flex: none;
-  display: inline-grid;
-  place-items: center;
-  background: var(--pk-board);
-  color: #fff7d3;
-  min-width: 2.2em;
-  border-radius: 12px;
-  padding: 0.12em;
+.pk-events li[data-result='true'] {
+  background: #ffecb1;
+  border-color: #d2a044;
 }
-.pk-events strong {
+.pk-log-mark {
+  display: grid;
+  place-items: center;
+}
+.pk-log-entry strong,
+.pk-log-entry > span {
   display: block;
-  color: #993d1d;
+}
+.pk-log-entry > span {
+  color: #76541f;
+}
+.pk-events li > .pk-animal {
+  width: 54px;
+  height: 46px;
+  object-fit: contain;
+}
+.pk-whole {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  z-index: 5;
+  padding: 4px max(8px, 1.4cqw) 10px;
+  background: linear-gradient(#eaf1dbe6 0%, #fff5dfef 28%, #fff2d6ee 100%);
+  color: #183d35;
+  overscroll-behavior: contain;
+}
+.pk-whole-head,
+.pk-whole-head > div,
+.pk-whole-seat-head,
+.pk-whole-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.pk-whole-head {
+  min-height: 46px;
+  margin: 0 0 8px;
+  padding-right: 50px;
+  white-space: nowrap;
+}
+.pk-whole-head > div {
+  gap: 10px;
+  flex: 1 1 auto;
+}
+.pk-whole-head > div strong {
+  font-size: max(20px, 2.9cqw);
+}
+.pk-whole-head > div span,
+.pk-whole-phase {
+  color: #325e4d;
+  font-size: var(--pk-small);
+}
+.pk-whole-phase {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pk-meadow .pk-whole-head button,
+.pk-meadow .pk-whole-detail-head button {
+  color: #163b31;
+  padding: 0 10px;
+  border: 1px solid #8ab390;
+  background: #fcfff1;
+  border-radius: 12px;
+}
+.pk-meadow .pk-whole-return {
+  gap: 6px;
+  background: #174d3f;
+  color: #fffbea;
+  font-size: 18px;
+}
+.pk-whole-return > span {
+  font-size: 24px;
+}
+.pk-meadow .pk-whole-return[data-ready='true'] {
+  color: #352a0d;
+  background: #ffe093;
+  border-color: #bd790c;
+}
+.pk-whole-return[data-pulse='true'] {
+  animation: pk-whole-ready 900ms ease-out 3;
+}
+@keyframes pk-whole-ready {
+  50% {
+    box-shadow: 0 0 0 5px #b9622780;
+  }
+}
+.pk-whole-body {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  min-height: 0;
+}
+.pk-whole-seats {
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: start;
+  gap: 8px;
+}
+.pk-whole-seats[data-detail='true'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.pk-meadow .pk-whole-seat {
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+  justify-content: stretch;
+  text-align: left;
+  padding: 6px 7px 7px;
+  border-radius: 12px;
+  border: 1px solid #abc59e;
+  background: #fcfaf0;
+  box-shadow: 0 2px 4px #53634224;
+}
+.pk-meadow .pk-whole-seat[data-acting='true'] {
+  border-color: #ae842b;
+  background: #fff1bd;
+}
+.pk-meadow .pk-whole-seat[aria-pressed='true'] {
+  border-color: #20826a;
+  background: #e1efdc;
+}
+.pk-whole-seat-head {
+  gap: 5px;
+}
+.pk-whole-seat-head strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: max(16px, min(20px, 2cqw));
+}
+.pk-whole-avatar {
+  position: relative;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: #255b50;
+  color: #fff8ed;
+}
+.pk-whole-avatar img,
+.pk-whole-avatar b {
+  grid-area: 1 / 1;
+}
+.pk-whole-avatar img {
+  width: 100%;
+  border-radius: 50%;
+}
+.pk-whole-avatar img + b {
+  align-self: end;
+  justify-self: end;
+  background: #255b50;
+  border-radius: 10px;
+  padding-inline: 3px;
+  font-size: 16px;
+  line-height: 1;
+}
+.pk-whole-seat-head .pk-stars {
+  margin-left: auto;
+  font-size: 16px;
+}
+.pk-whole-status {
+  font-size: 16px;
+  color: #2c574b;
+}
+.pk-whole-mini,
+.pk-whole-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  justify-items: center;
+}
+.pk-mini-slot,
+.pk-detail-slot {
+  display: block;
+  position: relative;
+  container-type: size;
+}
+.pk-mini-slot {
+  width: 100%;
+  height: clamp(26px, 8.3cqh, 60px);
+  --pk-drop: 1px;
+  --pk-radius: 4px;
+}
+.pk-mini-slot .pk-points {
+  display: none;
+}
+.pk-mini-slot .pk-tile {
+  box-shadow: 0 1px 1px #24374e77;
+}
+.pk-whole-detail {
+  min-width: 0;
+  flex: 0 1 47%;
+  border-radius: 15px;
+  background: #f7fbef;
+  border: 1px solid #9db995;
+  padding: 4px 8px 9px;
+  box-shadow: 0 2px 4px #53634224;
+}
+.pk-whole-detail-head h2 {
+  font-size: max(18px, 2.4cqw);
+  margin: 0 auto 0 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pk-detail-slot {
+  width: 100%;
+  height: clamp(74px, 28cqh, 232px);
+  --pk-radius: 8px;
+}
+.pk-detail-slot .pk-cardname {
+  max-width: 100%;
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@container meadow (height < 365px) {
+  .pk-whole-head {
+    margin-bottom: 5px;
+  }
+  .pk-whole-seats {
+    gap: 5px;
+  }
+  .pk-whole-seats[data-detail='true'] .pk-whole-mini {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .pk-detail-slot {
+    height: 25cqh;
+  }
+}
+@container meadow (width < 700px) {
+  .pk-whole-seats[data-detail='true'] .pk-stars {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pk-whole-return[data-pulse='true'] {
+    animation: none;
+  }
 }
 @container meadow (width < 700px) {
   .pk-notebook {

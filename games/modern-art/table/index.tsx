@@ -19,6 +19,66 @@ import { Effects } from './Effects';
 import './salon.css';
 import './devices.css';
 
+function CabinetIcon({
+  name,
+}: {
+  name: 'hand' | 'coin' | 'collection' | 'market' | 'record';
+}) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 28 28"
+      width="26"
+      height="26"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {name === 'hand' ? (
+        <>
+          <rect
+            x="3"
+            y="6"
+            width="13"
+            height="18"
+            rx="2"
+            fill="#bc4837"
+            transform="rotate(-12 10 14)"
+          />
+          <rect
+            x="11"
+            y="4"
+            width="13"
+            height="19"
+            rx="2"
+            fill="#347b97"
+            transform="rotate(9 18 14)"
+          />
+          <path d="m17 10 3 4-3 4-2-4Z" fill="#ffe2a8" />
+        </>
+      ) : name === 'coin' ? (
+        <>
+          <circle cx="14" cy="14" r="11" fill="#d89c42" stroke="#ffe5a7" />
+          <path d="m14 7 5 7-5 7-5-7Z" fill="#fff3b1" stroke="#81501a" />
+        </>
+      ) : name === 'collection' ? (
+        <path
+          fill="#e9ac47"
+          d="M14 2l4 8 9 1-6.5 6.4L22 26l-8-4.3L6 26l1.5-8.6L1 11l9-1Z"
+        />
+      ) : name === 'market' ? (
+        <path d="M3 4v20h22M7 18l6-7 4 4 8-10m-6 0h6v6" />
+      ) : (
+        <>
+          <rect x="5" y="3" width="19" height="22" rx="3" />
+          <path d="M9 4v20m4-15h7m-7 5h7m-7 5h4" />
+        </>
+      )}
+    </svg>
+  );
+}
 function Header() {
   const { game, menu, open, saving, finished, view } = useMuseum();
   const lot = game.auction;
@@ -49,7 +109,7 @@ function Header() {
         ) : game.turnSeat ? (
           <>
             <Seat id={game.turnSeat} />
-            {self?.seatId === game.turnSeat ? '请选画' : '选画中'}
+            {self?.seatId === game.turnSeat ? '轮到你' : '选画中'}
           </>
         ) : (
           '本轮结算'
@@ -58,25 +118,55 @@ function Header() {
       <span className="ma-bank">
         {self ? (
           <>
-            <Seat id={self.seatId} />
-            现金 {self.cash}
+            <span
+              className="ma-value"
+              title="现金"
+              aria-label={'现金 ' + self.cash}
+            >
+              <CabinetIcon name="coin" />
+              {self.cash}
+            </span>
           </>
         ) : (
           <>牌库 {game.deckCount}</>
         )}
       </span>
-      <button type="button" onClick={() => open('market')}>
+      <button
+        type="button"
+        aria-label="行情"
+        title="行情"
+        onClick={() => open('market')}
+      >
+        <CabinetIcon name="market" />
         行情
       </button>
       {self && (
-        <button type="button" onClick={() => open('hand')}>
-          手牌
+        <button
+          type="button"
+          aria-label="手牌"
+          title="手牌"
+          onClick={() => open('hand')}
+        >
+          <CabinetIcon name="hand" />
+          {self.hand.length}
         </button>
       )}
-      <button type="button" onClick={() => open('collections')}>
-        馆藏
+      <button
+        type="button"
+        aria-label="馆藏"
+        title="馆藏"
+        onClick={() => open('collections')}
+      >
+        <CabinetIcon name="collection" />
+        {self ? game.players[self.seatId]!.collection.length : '馆藏'}
       </button>
-      <button type="button" onClick={() => open('record')}>
+      <button
+        type="button"
+        aria-label="记录"
+        title="记录"
+        onClick={() => open('record')}
+      >
+        <CabinetIcon name="record" />
         记录
       </button>
     </header>
@@ -84,7 +174,7 @@ function Header() {
 }
 
 function Centre({ selected }: { selected: CardFace | undefined }) {
-  const { game, open, view, finished, replay, locked } = useMuseum();
+  const { game, open, view, finished, replay, locked, light } = useMuseum();
   const lot = game.auction;
   const sale = game.latest?.verb === 'sale' ? game.latest : null;
   const privateSeat = !!game.self;
@@ -100,6 +190,7 @@ function Centre({ selected }: { selected: CardFace | undefined }) {
       data-kind={lot?.kind}
     >
       <Room
+        light={light}
         exhibit={[
           show.map((card) => card.id).join(','),
           paired,

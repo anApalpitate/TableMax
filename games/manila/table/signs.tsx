@@ -4,7 +4,12 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react';
-import type { Draft, Passage, StageModel } from './voyage';
+import {
+  seatColors,
+  type Draft,
+  type Passage,
+  type StageModel,
+} from './voyage';
 export type Spot = [number, number, number, number];
 export type Anchors = {
   tags: Record<string, Spot>;
@@ -12,7 +17,7 @@ export type Anchors = {
   compact: boolean;
   tiny: boolean;
 };
-export type WindowTab = 'table' | 'shares' | 'fleet' | 'receipts';
+export type WindowTab = 'table' | 'shares' | 'fleet' | 'receipts' | 'wealth';
 export type Controls = {
   p: Passage;
   d: Draft;
@@ -94,23 +99,33 @@ export function Seal({
 export function Seat({ id, full = false }: { id: string; full?: boolean }) {
   const { p } = useChart();
   const i = p.index(id);
+  const avatar = p.avatar(id);
   return (
     <span className="mh-seat">
-      <b
-        style={{
-          backgroundColor: [
-            '#b83334',
-            '#007868',
-            '#285ba4',
-            '#844398',
-            '#ac5109',
-          ][i],
-        }}
-      >
-        {i + 1}
+      <b style={{ backgroundColor: seatColors[i] }}>
+        {avatar ? <img src={avatar} alt="" /> : i + 1}
       </b>
       {full && <span>{p.label(id)}</span>}
     </span>
+  );
+}
+export function BookMark({
+  kind,
+}: {
+  kind: 'table' | 'shares' | 'fleet' | 'receipts' | 'wealth';
+}) {
+  const shapes = {
+    table: 'M4 6h16v12H4zM4 14l4-3 4 2 5-5 3 2',
+    shares: 'M4 4h16v13H4zM7 8h10M7 11h5M12 17v3l3-2 3 2v-3',
+    fleet: 'M3 15h18l-4 5H7zM12 3v12M10 5 5 13h5m4-8 5 8h-5',
+    receipts:
+      'M12 6c-3-3-7-3-10-2v15c4-1 7-1 10 2 3-3 6-3 10-2V4c-3-1-7-1-10 2Zm0 0v15M5 8l4 1m6 0 4-1M5 12l4 1m6 0 4-1',
+    wealth: 'm3 8 4 4 5-7 5 7 4-4-2 10H5zM6 21h12',
+  };
+  return (
+    <svg aria-hidden="true" className="mh-book-mark" viewBox="0 0 24 24">
+      <path d={shapes[kind]} />
+    </svg>
   );
 }
 export function Peso({ amount }: { amount: number }) {

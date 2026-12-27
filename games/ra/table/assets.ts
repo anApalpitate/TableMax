@@ -1,11 +1,11 @@
-import { tileNames } from '../../../../games/ra/rules/data';
+import { tileNames } from '../rules/data';
 
 const pictures = import.meta.glob<string>(
-  '../../../../assets/games/ra/tiles/*.webp',
+  '../../../assets/games/ra/tiles/*.webp',
   { eager: true, query: '?url', import: 'default' },
 );
 const sounds = import.meta.glob<string>(
-  '../../../../assets/games/ra/audio/{draw,bid,open,won,clear,hold,god,disaster,epoch,arrival}.flac',
+  '../../../assets/games/ra/audio/{draw,bid,open,won,clear,hold,god,disaster,epoch,arrival,final}.flac',
   { eager: true, query: '?url', import: 'default' },
 );
 export type Sound =
@@ -18,11 +18,12 @@ export type Sound =
   | 'god'
   | 'disaster'
   | 'epoch'
+  | 'final'
   | 'arrival';
 export const art = (face: string) =>
-  pictures['../../../../assets/games/ra/tiles/' + face + '.webp']!;
+  pictures['../../../assets/games/ra/tiles/' + face + '.webp']!;
 export const audio = (key: Sound) =>
-  sounds['../../../../assets/games/ra/audio/' + key + '.flac']!;
+  sounds['../../../assets/games/ra/audio/' + key + '.flac']!;
 
 export const faces = Object.keys(tileNames);
 export const faceIndex = (f: string) => faces.indexOf(f);

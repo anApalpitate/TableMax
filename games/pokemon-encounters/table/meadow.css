@@ -4,7 +4,13 @@
   isolation: isolate;
   overflow: hidden;
   container: meadow / size;
-  font-family: 'Microsoft YaHei UI', 'PingFang SC', system-ui, sans-serif;
+  font-family: var(
+    --tm-base,
+    'Microsoft YaHei UI',
+    'PingFang SC',
+    system-ui,
+    sans-serif
+  );
   font-weight: 750;
   color: #fff9e5;
   line-height: 1.22;
@@ -124,6 +130,15 @@
 .pk-heading button:hover {
   color: #fff4a4;
   background: #167366;
+}
+.pk-tool-mark {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
 }
 .pk-round,
 .pk-title,
@@ -283,6 +298,11 @@
     0 10px #844728,
     2px 14px 7px #1438315e;
 }
+.pk-meadow[data-garden='paper'] {
+  background: #eed5a6
+    url('../../../assets/games/pokemon-encounters/tabletop/garden-table-v1.webp')
+    center / cover;
+}
 .pk-meadow[data-garden='paper'] .pk-world {
   visibility: hidden;
 }
@@ -301,11 +321,14 @@
 }
 .pk-tile {
   position: absolute;
-  inset: 0 0 var(--pk-drop, 3px) 0;
+  inset: 0 0 auto;
+  margin-inline: auto;
+  width: min(100%, calc((100cqh - var(--pk-drop, 3px)) * 0.7142857));
+  aspect-ratio: 5 / 7;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: var(--pk-radius, 12%);
+  border-radius: var(--pk-radius, 9%);
   isolation: isolate;
   border: max(1.5px, 1.65cqmin) solid #ffdb8c;
   box-shadow:
@@ -316,8 +339,10 @@
   pointer-events: none;
 }
 .pk-back {
-  background: linear-gradient(152deg, #258796, #1a586b 65%, #173e52);
-  border-color: #ffe1a1;
+  background:
+    radial-gradient(ellipse at 22% 10%, #c2f6fe55, transparent 52%),
+    linear-gradient(150deg, #317e9e, #214e78 59%, #15375e);
+  border-color: #fff5d2;
 }
 .pk-back::before,
 .pk-back::after,
@@ -330,60 +355,75 @@
   z-index: -1;
 }
 .pk-back::before {
+  border: 1px solid #b9ebf290;
   background:
-    repeating-linear-gradient(
-      45deg,
-      transparent 0 6cqmin,
-      #8ae3c926 6.4cqmin 7.4cqmin
+    repeating-radial-gradient(
+      circle,
+      transparent 0 10%,
+      #bbdcef38 11% 12%,
+      transparent 13% 15%
     ),
-    repeating-linear-gradient(
-      -45deg,
-      transparent 0 6cqmin,
-      #83e5d326 6.4cqmin 7.4cqmin
+    repeating-conic-gradient(
+      from -9deg,
+      #ffffff0b 0 9deg,
+      transparent 9deg 18deg
     );
 }
 .pk-back::after {
   border: 0;
-  background:
-    radial-gradient(circle at 11% 16%, #ffdf96 0 2cqmin, transparent 2.5cqmin),
-    radial-gradient(circle at 89% 84%, #ffdf96 0 2cqmin, transparent 2.5cqmin),
-    radial-gradient(circle at 11% 84%, #ffdf96 0 2cqmin, transparent 2.5cqmin),
-    radial-gradient(circle at 89% 16%, #ffdf96 0 2cqmin, transparent 2.5cqmin);
+  box-shadow: inset 0 0 6px #102d4c9c;
 }
 .pk-emblem {
-  height: 77%;
-  width: 77%;
-  filter: drop-shadow(1px 2px 1px #002d34ad);
+  position: relative;
+  width: 72%;
+  max-height: 72%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: max(1px, 2cqmin) solid #203348;
+  box-shadow:
+    0 2px 3px #0c254bbe,
+    inset 0 -2px #1d334a27;
+  background:
+    radial-gradient(ellipse 23% 13% at 27% 18%, #fffc, transparent),
+    linear-gradient(#ea5652 0 45%, #223348 45% 55%, #fffbe8 55%);
+}
+.pk-emblem::after {
+  content: '';
+  position: absolute;
+  inset: 34%;
+  border-radius: 50%;
+  border: inherit;
+  box-shadow: inset 0 -1px #a7afb3;
+  background: #fffdf4;
 }
 .pk-front {
   background:
-    radial-gradient(ellipse at 45% 35%, #fff5d5 0 34%, transparent 100%),
-    var(--pk-frame);
-  border-color: #fff1b5;
+    radial-gradient(ellipse at 48% 53%, #fffdf2 4% 28%, transparent 71%),
+    linear-gradient(
+      158deg,
+      #fffdf2,
+      color-mix(in srgb, var(--pk-frame) 56%, #fff5d3)
+    );
+  border-color: color-mix(in srgb, var(--pk-frame) 70%, #fff4d7);
 }
 .pk-front::before {
   border-color: var(--pk-frame);
-  border-width: 2.2cqmin;
-  opacity: 0.87;
-  background: repeating-conic-gradient(
-    from 18deg at 56% 53%,
-    #fff9e256 0deg 10deg,
-    transparent 10.5deg 21deg
-  );
+  border-width: 1px;
+  background: radial-gradient(ellipse, #fff9e250, transparent 72%);
 }
 .pk-tile .pk-animal {
   object-fit: contain;
   position: absolute;
-  left: 13%;
-  width: 85%;
-  height: 99%;
-  top: 0;
+  left: 6%;
+  width: 88%;
+  height: 78%;
+  top: 16%;
   filter: drop-shadow(1px 2px 1px #271f2042);
 }
 .pk-front:has(.pk-cardname) .pk-animal {
-  height: 84%;
-  left: 9%;
-  width: 89%;
+  height: 67%;
+  left: 5%;
+  width: 90%;
 }
 .pk-cardname,
 .pk-points,
@@ -408,11 +448,30 @@
   line-height: 1;
   min-width: 1.43em;
   height: 1.43em;
-  left: -0.1em;
-  top: -0.1em;
+  left: 1px;
+  top: 1px;
+  border-radius: 5px 5px 9px 5px;
+  background: #fffbe9;
+  color: #152f3c;
+  font-family: var(--tm-digits, inherit);
   box-shadow:
     0 1px 2px #3e211957,
     inset 0 0 0 1.5px #fff7df;
+}
+.pk-ability-mark {
+  position: absolute;
+  top: 2%;
+  right: 2%;
+  width: 23%;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  background-color: #fff8df;
+  border-radius: 50%;
+}
+.pk-ability-mark img {
+  width: 85%;
+  height: 85%;
 }
 .pk-field .pk-slot[data-pick='true'],
 .pk-slot[data-over='true'],
@@ -701,7 +760,7 @@
   position: absolute;
   z-index: 6;
   width: max(70px, calc(96 * var(--pk-size)));
-  aspect-ratio: 1.08;
+  aspect-ratio: 5 / 7;
   transform: translate(-40%, -105%) rotate(-7deg);
   pointer-events: none;
   opacity: 0.96;

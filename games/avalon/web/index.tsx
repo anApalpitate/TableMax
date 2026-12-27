@@ -633,6 +633,8 @@ function AvalonScreen({ session }: { session: GameHost }) {
 
 export const client: GameClient = {
   table: {
+    theme: 'parchment',
+    ambience: 'hearth',
     lifecycleLabel: '跳过当前发言',
     scene: () => import('../table/index'),
     guide: () => import('../table/guide'),

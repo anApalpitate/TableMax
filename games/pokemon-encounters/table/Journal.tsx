@@ -107,7 +107,7 @@ function PileList({ t }: { t: Field }) {
   return (
     <>
       <h3>
-        牌库 {g.deckCount} 张 · 弃牌 {g.discardCount} 张
+        <span>牌库 {g.deckCount} 张</span> <span>弃牌 {g.discardCount} 张</span>
       </h3>
       {g.held && <p>当前暂持 {describe(g.held)}</p>}
       {list.length === 0 ? (
@@ -126,6 +126,40 @@ function PileList({ t }: { t: Field }) {
     </>
   );
 }
+function ExpeditionLog({ c }: { c: CampProps }) {
+  const { t } = c;
+  const entries = t.game.events.slice().reverse();
+  if (!entries.length) return <p>还没有人翻牌。</p>;
+  return (
+    <ol className="pk-events" aria-label="探险记录">
+      {entries.map((entry) => {
+        const action = entry.action;
+        const creature = action?.cardCategory;
+        return (
+          <li key={entry.id} data-result={entry.kind === 'round-result'}>
+            <span className="pk-log-mark" aria-hidden="true">
+              {action?.actor ? (
+                <Badge
+                  t={t}
+                  id={action.actor}
+                  picture={c.avatar(action.actor)}
+                />
+              ) : (
+                <span className="pk-emblem" />
+              )}
+            </span>
+            <div className="pk-log-entry">
+              <strong>{t.recount(entry)}</strong>
+              {entry.kind === 'round-result' && <span>小局结算</span>}
+            </div>
+            {creature && <Portrait id={creature} />}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 export function Journal({
   page,
   close,
@@ -145,9 +179,11 @@ export function Journal({
     active.current?.focus({ preventScroll: true });
     const body = root.querySelector('.pk-pages');
     if (body) body.scrollTop = 0;
-    if (page === 'cards')
-      root
-        .querySelector('[data-current="true"]')
+  }, [page]);
+  useLayoutEffect(() => {
+    if (page === 'cards' && focus)
+      panel.current
+        ?.querySelector('[data-current="true"]')
         ?.scrollIntoView({ block: 'nearest' });
   }, [page, focus]);
   function keys(e: KeyboardEvent) {
@@ -208,24 +244,7 @@ export function Journal({
           ) : page === 'piles' ? (
             <PileList t={t} />
           ) : page === 'events' ? (
-            t.game.events.length ? (
-              <ol className="pk-events">
-                {t.game.events
-                  .slice()
-                  .reverse()
-                  .map((e) => (
-                    <li key={e.id}>
-                      <b>{e.id}</b>
-                      <span>
-                        {t.recount(e)}
-                        {e.kind === 'round-result' && <strong>{e.text}</strong>}
-                      </span>
-                    </li>
-                  ))}
-              </ol>
-            ) : (
-              <p>还没有人翻牌。</p>
-            )
+            <ExpeditionLog c={c} />
           ) : (
             <div className="pk-dex">
               {animals.map((a) => (

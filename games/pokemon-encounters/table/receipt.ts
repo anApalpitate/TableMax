@@ -31,6 +31,11 @@ function sfx(t: Field, e: Entry) {
   if (a?.ability === 'special-team-rocket') return 'rocket-return-v1';
   if (a?.verb === 'swap') return 'snorlax-v1';
   if (a?.verb === 'peek') return 'charizard-v1';
+  if (a?.verb === 'close-peek' || a?.verb === 'decline')
+    return 'effect-complete-v1';
+  if (a?.verb === 'mew-target') return 'mew-v1';
+  if (a?.verb === 'zapdos-pass') return 'zapdos-v1';
+  if (a?.verb === 'initial-flip') return 'draw-v1';
   return 'replace-v1';
 }
 type Moment = { id: string; entry: Entry; sound: string };

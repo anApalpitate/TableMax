@@ -34,7 +34,7 @@ export async function buildPilot({ webDir, only, study = false }) {
         enforce: 'pre',
         transform(source, path) {
           if (
-            !/\/pilot\/(?:main|handbook|Options)\.tsx$/.test(
+            !/\/pilot\/(?:main|handbook|Options|PilotPreferences)\.tsx$/.test(
               path.replaceAll('\\', '/'),
             )
           )

@@ -75,7 +75,12 @@ export default function TileTable(host: TableProps) {
     ':' +
     turnScope(view.instanceId, view.branch, game);
   return (
-    <div ref={root} className="rm-table" data-reduced={host.reducedMotion}>
+    <div
+      ref={root}
+      className="rm-table"
+      data-reduced={host.reducedMotion}
+      data-light={host.light}
+    >
       <Turn key={scope} {...{ game, host, root, saved, scope, box }} />
       <span className="rm-flying-back" aria-hidden="true">
         <Deck />
@@ -377,7 +382,7 @@ function Turn({ game, host, root, scope, saved, box }: TurnProps) {
           )}
           <span className="rm-pool">
             <Deck />
-            <span>牌池 </span>
+            <span className="rm-pool-label">牌池 </span>
             {game.poolCount}
           </span>
           {self && playing && (

@@ -1,3 +1,21 @@
+// Surface notifications are local to the mounted canvas and carry no room credentials.
+self.TablePilotFrame = {
+  shown(id, seq, payload) {
+    self.postMessage({ id, type: 'frame', seq, payload });
+  },
+  picked(id, seq, payload) {
+    self.postMessage({ id, type: 'pick', seq, payload });
+  },
+};
+
+self.addEventListener('message', ({ data }) => {
+  if (data.type === 'mount' && data.stableSurface)
+    data.canvas.getContext('webgl2', {
+      alpha: false,
+      antialias: false,
+      preserveDrawingBuffer: false,
+    });
+});
 // Classic worker for the pinned, unmodified Godot Web template. It only owns
 // an OffscreenCanvas. There is no DOM, input, storage or desktop host here.
 // The UI never passes a view, identity or connection to this worker.

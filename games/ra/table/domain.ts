@@ -1,11 +1,6 @@
-import type { PilotProps } from '../contract';
-import type { Action, RaView } from '../../../../games/ra/rules';
-import {
-  tile,
-  tileNames,
-  type Tile,
-  type Kind,
-} from '../../../../games/ra/rules/data';
+import type { TableProps } from '@tablemax/web-host';
+import type { Action, RaView } from '../rules';
+import { tile, tileNames, type Tile, type Kind } from '../rules/data';
 
 export type { Action, RaView, Tile };
 export type Seat = RaView['players'][number];
@@ -16,6 +11,37 @@ export type Loss = Extract<Action, { type: 'discard' }>;
 export type Sale = NonNullable<RaView['lastAuction']>;
 export type Score = NonNullable<Seat['private']>['scores'][number];
 export type Cue = RaView['scenes'][number];
+
+const eraNames = ['第一时代', '第二时代', '第三时代'] as const;
+const eraNumerals = ['Ⅰ', 'Ⅱ', 'Ⅲ'] as const;
+export function eraLabel(epoch: number, compact = false) {
+  return (compact ? eraNumerals : eraNames)[epoch - 1] ?? String(epoch);
+}
+
+export function finalRanks(game: RaView) {
+  if (game.phase !== 'ended') return [];
+  const ranked = game.players
+    .flatMap((p) =>
+      p.private
+        ? [
+            {
+              seat: p.seat,
+              total: p.private.score,
+              scores: p.private.scores,
+              highest: Math.max(...p.disks, ...p.private.spentDisks),
+            },
+          ]
+        : [],
+    )
+    .sort((a, b) => b.total - a.total || b.highest - a.highest);
+  return ranked.map((result, index) => ({
+    ...result,
+    rank: index + 1,
+    tied:
+      ranked[index - 1]?.total === result.total ||
+      ranked[index + 1]?.total === result.total,
+  }));
+}
 
 export const glyph = (t: Tile) => tileNames[t.face] ?? t.face;
 export const face = (id: string) => tile(id);
@@ -140,7 +166,7 @@ export const plus = (n: number) =>
   n > 0 ? '+' + n : n < 0 ? '−' + Math.abs(n) : '0';
 export const paid = (last: Sale) =>
   last.bids.filter((b) => b.disk !== null).at(-1)?.disk ?? null;
-export const decisionKey = (v: PilotProps['view']) =>
+export const decisionKey = (v: TableProps['view']) =>
   [
     v.instanceId,
     v.branch,
@@ -153,7 +179,7 @@ export const decisionKey = (v: PilotProps['view']) =>
 export function pilgrimage({
   view,
   finished,
-}: Pick<PilotProps, 'view' | 'finished'>) {
+}: Pick<TableProps, 'view' | 'finished'>) {
   const game = view.gameView as RaView;
   const viewer = view.self.role === 'player' ? view.self.seatId : null;
   const host = viewer === null;
@@ -189,16 +215,26 @@ export function pilgrimage({
         game.publicScores?.find((s) => s.seat === p.seat)?.total)
       : undefined;
   const latest = (p: Seat) =>
-    (!host && p === me ? p.private?.scores.at(-1) : undefined) ??
-    game.publicScores?.find((s) => s.seat === p.seat)?.latest;
+    (game.phase === 'ended' || p === me
+      ? p.private?.scores.at(-1)
+      : undefined) ?? game.publicScores?.find((s) => s.seat === p.seat)?.latest;
+  const history = (p: Seat): Score[] => {
+    if (game.phase === 'ended' || p === me) return p.private?.scores ?? [];
+    const newest = latest(p);
+    return newest ? [newest] : [];
+  };
   const settlement = game.scenes.find(
     (c): c is Extract<Cue, { kind: 'settlement' }> => c.kind === 'settlement',
   );
   const settled = (p: Seat) =>
-    settlement?.holdings.find((h) => h.seat === p.seat)?.ids.map(tile);
+    game.phase === 'ended'
+      ? p.held
+      : settlement?.holdings.find((h) => h.seat === p.seat)?.ids.map(tile);
   const spent = (p: Seat) =>
     Array.from({ length: p.spent }, (_, i) =>
-      !host && p === me ? (p.private?.spentDisks[i] ?? null) : null,
+      game.phase === 'ended' || p === me
+        ? (p.private?.spentDisks[i] ?? null)
+        : null,
     );
   const disks = (p: Seat) => [...p.disks, ...spent(p)];
   const announced = (p: Seat) => auction?.bids.find((b) => b.seat === p.seat);
@@ -213,6 +249,7 @@ export function pilgrimage({
   // A proposed bid can bypass several exhausted or outbid seats. Nothing from
   // the bag or the unprojected disaster queue is needed to name the next bidder.
   function sequence(draft?: number) {
+    if (game.phase === 'ended') return '整局结算';
     if (finished)
       return game.epoch === 1
         ? '下一手 ' + seat(game.actor)
@@ -272,6 +309,7 @@ export function pilgrimage({
     get,
     score,
     latest,
+    history,
     settlement,
     settled,
     spent,

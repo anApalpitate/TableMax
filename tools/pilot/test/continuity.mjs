@@ -136,10 +136,11 @@ try {
   assert.deepEqual(await phone.evaluate(() => window.pilotSounds), ['played']);
   assert.ok(dropped && statusQueries >= 1 && deliveries === 1);
   await button(phone, '菜单').tap();
-  await button(phone, /音效/).tap();
-  await button(phone, /减少动态/).tap();
+  await phone.getByRole('switch', { name: '音效' }).tap();
+  await button(phone, '视频').tap();
+  await phone.getByRole('switch', { name: '减少动态' }).tap();
   await button(phone, '玩法').tap();
-  await phone.getByText('神明换取石板').waitFor();
+  await phone.getByRole('heading', { name: /神明换取石板/ }).waitFor();
   await button(phone, '本桌').tap();
   await button(phone, '回到准备页').tap();
   await button(phone, '准备').tap();

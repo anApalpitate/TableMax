@@ -1,3 +1,4 @@
+import { EnvironmentSetting } from './EnvironmentSetting';
 import { useId } from 'react';
 import {
   SettingHelp,
@@ -9,8 +10,10 @@ import './display-settings.css';
 
 export function SoundSetting({
   showSpeaker = false,
+  host = false,
 }: {
   showSpeaker?: boolean;
+  host?: boolean;
 }) {
   const [enabled, setEnabled] = useSoundPreference();
   const [volume, setVolume] = useSoundVolume();
@@ -32,15 +35,8 @@ export function SoundSetting({
           aria-labelledby={labelId}
           onClick={() => setEnabled(!enabled)}
         >
-          {showSpeaker ? (
-            <SoundIcon enabled={enabled} />
-          ) : (
-            <span
-              className={`settings-switch${enabled ? ' settings-switch--on' : ''}`}
-              aria-hidden="true"
-            />
-          )}
-          {enabled ? '已开启' : '已关闭'}
+          {showSpeaker && <SoundIcon enabled={enabled} />}
+          <span className="settings-switch" aria-hidden="true" />
         </button>
       </div>
       <div className="display-settings-choice settings-volume-row">
@@ -62,6 +58,7 @@ export function SoundSetting({
         />
         <output htmlFor={volumeId}>{Math.round(volume * 100)}%</output>
       </div>
+      <EnvironmentSetting host={host} />
     </>
   );
 }

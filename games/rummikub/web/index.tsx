@@ -488,6 +488,8 @@ function RummikubScreen({ session }: { session: GameHost }) {
 
 export const client: GameClient = {
   table: {
+    theme: 'walnut',
+    ambience: 'felt',
     scene: () => import('../table/index'),
     guide: () => import('../table/guide'),
   },

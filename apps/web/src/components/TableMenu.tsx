@@ -1,3 +1,4 @@
+import { FieldGuide } from './FieldGuide';
 import { useEffect, useState } from 'react';
 import {
   DecisionCountdown,
@@ -51,9 +52,9 @@ export function TableMenu({
             onClick={() => read(true)}
             aria-haspopup="dialog"
             title="规则"
+            aria-label="规则"
           >
             <RulebookIcon />
-            规则
           </button>
           <Settings session={session} gameClient={client} />
           <button
@@ -118,17 +119,7 @@ function TableGuide({ table, close }: { table: Table; close(): void }) {
           重新加载规则
         </button>
       ) : guide ? (
-        <article>
-          {guide.map(([src, heading, text], index) => (
-            <section key={index}>
-              <img src={src} alt="" />
-              <div>
-                <h3>{heading}</h3>
-                <p>{text}</p>
-              </div>
-            </section>
-          ))}
-        </article>
+        <FieldGuide pages={guide} theme={table.theme ?? ''} />
       ) : (
         <p role="status">正在加载规则…</p>
       )}

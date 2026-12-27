@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RoomView } from '@tablemax/protocol';
-import { desktop, type Table } from './access';
+import { type Table } from './access';
 import { Invite, modeName } from './welcome';
 import { enterScreen, leaveScreen } from './screen';
+import { PilotPreferences } from './PilotPreferences';
 import { Handbook } from './handbook';
 
 interface Props {
@@ -119,32 +120,18 @@ export function Menu({
         {page === 'join' && <Invite table={table} />}
         {page === 'table' && !confirm && (
           <>
-            <div className="pilot-settings">
-              <button onClick={audio} aria-pressed={!muted}>
-                音效 <strong>{muted ? '关' : '开'}</strong>
-              </button>
-              <button onClick={motion} aria-pressed={still}>
-                减少动态 <strong>{still ? '开' : '关'}</strong>
-              </button>
-              <button onClick={() => void fullscreen()}>
-                {full ? '退出全屏' : '全屏显示'}
-              </button>
-              {desktop && (
-                <label>
-                  显示比例{' '}
-                  <select
-                    value={scale}
-                    onChange={(e) => zoom(Number(e.target.value))}
-                  >
-                    {[1, 1.1, 1.25, 1.5].map((n) => (
-                      <option key={n} value={n}>
-                        {Math.round(n * 100)}%
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-            </div>
+            <PilotPreferences
+              role={view.self.role}
+              game={table.game}
+              sound={!muted}
+              audio={audio}
+              still={still}
+              motion={motion}
+              full={full}
+              fullscreen={() => void fullscreen()}
+              scale={scale}
+              zoom={zoom}
+            />
             <p>
               {view.seats
                 .map(

@@ -3,8 +3,26 @@ import { fetchArt, art } from './assets';
 import { Kiln } from './atelier/kiln';
 import { port, type Stage } from './atelier/riverbank';
 import { face, paid } from './domain';
+import boat from '../../../assets/games/ra/table/sun-boat.webp?url';
+import bag from '../../../assets/games/ra/table/tile-bag.webp?url';
 
 export function Atelier({
+  stage,
+  onState,
+  light,
+}: {
+  stage: Stage;
+  onState: (state: 'waiting' | 'painted' | 'flat') => void;
+  light: boolean;
+}) {
+  return light ? (
+    <Plan stage={stage} />
+  ) : (
+    <Standard stage={stage} onState={onState} />
+  );
+}
+
+function Standard({
   stage,
   onState,
 }: {
@@ -17,16 +35,22 @@ export function Atelier({
   useLayoutEffect(() => {
     const target = canvas.current;
     if (!target) return;
+    onState('waiting');
     let disposed = false;
     let engine: Kiln | undefined;
     function flat() {
       if (disposed) return;
+      engine?.close();
+      engine = undefined;
       keep(undefined);
       fallback(true);
       onState('flat');
     }
     function lost(e: Event) {
       e.preventDefault();
+      // The context has already gone away. Forget its objects and wait for
+      // the browser to restore it or for the player to change quality.
+      engine = undefined;
       flat();
     }
     async function start() {
@@ -87,7 +111,7 @@ export function Atelier({
   return (
     <>
       <canvas ref={canvas} className="sun-canvas" aria-hidden="true" />
-      {failed && <Plan stage={stage} />}
+      {(failed || !oven) && <Plan stage={stage} />}
     </>
   );
 }
@@ -99,7 +123,12 @@ function Plan({ stage }: { stage: Stage }) {
     const number = Number(key);
     const style = { left: p.x, top: p.y, width: p.w };
     return Number.isNaN(number) ? (
-      <img key={p.x + '-' + p.y} style={style} src={art(key)} alt="" />
+      <img
+        key={p.x + '-' + p.y}
+        style={style}
+        src={key === 'bag' ? bag : art(key)}
+        alt=""
+      />
     ) : (
       <span key={p.x + '-' + p.y} style={style}>
         {number > 0 ? number : '◆'}
@@ -109,7 +138,8 @@ function Plan({ stage }: { stage: Stage }) {
   const sale = l.mode === 'sale' ? t.last : null;
   const epoch = l.mode === 'handover';
   const tiles = sale?.tiles ?? [];
-  const selected = t.get(stage.selectedSeat) ?? t.me ?? t.actor;
+  const selected =
+    t.get(stage.selectedSeat) ?? t.me ?? t.get(t.game.winner) ?? t.actor;
   const restored = epoch && selected ? t.disks(selected) : [];
   return (
     <div className="sun-flat" aria-hidden="true">
@@ -149,6 +179,18 @@ function Plan({ stage }: { stage: Stage }) {
         })
       ) : (
         <>
+          {l.mode !== 'loss' && (
+            <img
+              className="sun-flat-boat"
+              style={{
+                left: l.w * 0.5,
+                top: l.vesselY + l.scale * 0.74,
+                width: Math.min(l.w * 0.88, 8 * l.scale),
+              }}
+              src={boat}
+              alt=""
+            />
+          )}
           {l.mode === 'loss'
             ? l.losses.map((a) => placard(a.spot, a.item.face))
             : l.tiles.map((a, i) =>
@@ -178,6 +220,7 @@ function Plan({ stage }: { stage: Stage }) {
         )}
       {l.mode === 'gift' && placard(l.shrine, 'god')}
       {l.mode === 'turn' && placard(l.call, 'ra')}
+      {l.mode === 'turn' && placard(l.bag, 'bag')}
       {l.mode === 'turn' && l.hasGod && placard(l.god, 'god')}
     </div>
   );

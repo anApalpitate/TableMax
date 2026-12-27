@@ -1240,3 +1240,66 @@ html:has(.pilot-board) {
     overflow: auto;
   }
 }
+
+.pilot-modal .pilot-prefs {
+  padding: 6px 14px;
+  background: #fffcf4;
+  border-radius: 16px;
+  border: 1px solid #ccdacd;
+  color: #19483d;
+}
+.pilot-modal .pilot-prefs-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  background: #e3ece3;
+  border-radius: 12px;
+  margin: 4px 0;
+}
+.pilot-modal .pilot-prefs-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 4px;
+  color: #19483d;
+  background: none;
+  font-size: 18px;
+  border: 0;
+  box-shadow: none;
+}
+.pilot-modal .pilot-prefs-tabs button[aria-pressed='true'] {
+  background: #176550;
+  color: #fff;
+}
+.pilot-prefs > div:not(:first-child) {
+  border-bottom: 1px solid #d7e3d9;
+}
+.pilot-prefs .tm-volume input {
+  min-height: 44px;
+  background: none;
+  box-shadow: none;
+  border: 0;
+  padding: 0;
+}
+.pilot-prefs .tm-volume label {
+  font-weight: 600;
+}
+.pilot-prefs :is(.beginner-guidance-setting, .display-settings-choice) {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 10px;
+}
+.pilot-modal .pilot-prefs .setting-help__label {
+  color: #183e37;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+.pilot-modal .pilot-guide .tm-index button {
+  color: var(--print);
+  padding: 6px 10px;
+  background: var(--paper);
+}

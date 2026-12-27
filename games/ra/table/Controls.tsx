@@ -4,10 +4,12 @@ import {
   type PointerEvent,
   useRef,
 } from 'react';
+import { MenuIcon } from '@tablemax/web-host';
 import {
   allPass,
   disasterText,
   eligibleLoss,
+  eraLabel,
   families,
   glyph,
   ink,
@@ -39,6 +41,7 @@ export interface Props {
   hold: (p: Grasp | undefined) => void;
   hover: (id: string | undefined) => void;
   receipt: Receipt | undefined;
+  pilot: boolean;
 }
 export const where = (
   x: number,
@@ -176,11 +179,13 @@ function Who({ t, prefix = '' }: { t: Table; prefix?: string }) {
 export function Header({ ctx }: { ctx: Props }) {
   const { l, t, menu, draft, open } = ctx;
   const g = t.game;
-  const note =
-    l.mode === 'sale'
+  const final = g.phase === 'ended';
+  const note = final
+    ? '整局结算'
+    : l.mode === 'sale'
       ? '首拍成交'
       : l.mode === 'handover'
-        ? '第一时代结算'
+        ? eraLabel(t.settlement?.epoch ?? g.epoch - 1) + '结算'
         : g.phase === 'disaster'
           ? '处理' + glyph(g.pending!.tile)
           : g.phase === 'godChain'
@@ -196,14 +201,12 @@ export function Header({ ctx }: { ctx: Props }) {
   const priority = t.sequence(draft?.kind === 'bid' ? draft.value : undefined);
   return (
     <header className="sun-crown" style={{ height: l.bar }}>
-      <button aria-label="菜单" title="菜单" onClick={menu}>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path
-            d="M9 2h6l.5 2.7 2.1 1.2 2.7-.8 2.6 4.6-2.2 2.2v1.3l2.2 2.1-2.7 4.3-2.6-.8-2.2 1.3-.5 2.4H9L8.5 20l-2.2-1.2-2.5.7-2.7-4.4 2.2-2v-1.6L1.1 9.6l2.7-4.5 2.6.9 2.1-1.2Z M16.1 12a4.1 4.1 0 1 0-8.2 0 4.1 4.1 0 0 0 8.2 0"
-            fill="currentColor"
-            fillRule="evenodd"
-          />
-        </svg>
+      <button
+        aria-label={ctx.pilot ? '菜单' : '游戏菜单'}
+        title="设置与规则"
+        onClick={menu}
+      >
+        <MenuIcon />
       </button>
       {t.finished ? (
         <span className="sun-end">{note}</span>
@@ -224,15 +227,7 @@ export function Header({ ctx }: { ctx: Props }) {
             '，查看本机记录'
           }
         >
-          <span>
-            {l.compact
-              ? g.epoch === 1
-                ? 'Ⅰ'
-                : 'Ⅱ'
-              : g.epoch === 1
-                ? '第一时代'
-                : '第二时代'}
-          </span>
+          <span>{eraLabel(g.epoch, l.compact)}</span>
           {l.wide && (
             <span className="sun-track" aria-hidden="true">
               {Array.from({ length: g.limit }, (_, i) => (
@@ -247,7 +242,13 @@ export function Header({ ctx }: { ctx: Props }) {
       )}
       <div className="sun-now" aria-live="polite">
         <strong>
-          {t.finished ? (
+          {final ? (
+            <>
+              <Portrait t={t} p={t.get(g.winner) ?? self} />
+              <span title={t.who(g.winner)}>{t.who(g.winner)}</span>
+              <b>获胜</b>
+            </>
+          ) : t.finished ? (
             <>
               <b>
                 {l.mode === 'sale'
@@ -265,7 +266,9 @@ export function Header({ ctx }: { ctx: Props }) {
             </>
           )}
         </strong>
-        <span>{t.finished ? '试玩结束' : priority}</span>
+        <span>
+          {t.finished ? (final ? '查看名次与分项' : '试玩结束') : priority}
+        </span>
       </div>
       <button
         className="sun-overview"

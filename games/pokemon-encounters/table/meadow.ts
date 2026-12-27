@@ -1,4 +1,4 @@
-import { Mesh, Material as M, tau, type Point } from './geometry';
+import { Mesh, Material as M, tau } from './geometry';
 import { base, mid, type Layout, type Rect } from './layout';
 
 export function terrain(layout: Layout, draw: boolean) {
@@ -195,35 +195,28 @@ export function terrain(layout: Layout, draw: boolean) {
         M.wood,
       );
   }
-  function mill(x: number, y: number, s: number) {
+  function trailStation(x: number, y: number, s: number) {
     if (collides(x, y, 40)) return;
-    mesh.drum(x, y, 0, s * 25, s * 76, cream, 0, 0.71, 12);
-    mesh.drum(x, y, 0, s * 27, s * 12, cedar, M.wood, 0.95, 12);
-    mesh.drum(x, y, s * 71, s * 24, s * 7, 0x89372a, M.wood, 1, 12);
-    mesh.drum(x, y, s * 78, s * 25, s * 26, 0xe55339, 0, 0.25, 12);
-    mesh.round(x, y, s * 105, s * 6, s * 6, s * 6, gold, M.brass);
-    mesh.block(x, y + s * 23, 0, s * 14, s * 4, s * 25, bark, M.wood);
-    mesh.block(x, y + s * 20, s * 36, s * 11, s * 3, s * 13, dark);
-    const blade = (angle: number, r: number, offset = 0): Point => [
-      x + s * (Math.cos(angle) * r - Math.sin(angle) * offset),
-      y + s * 27,
-      s * (68 + Math.sin(angle) * r + Math.cos(angle) * offset),
-    ];
-    for (let k = 0; k < 4; k++) {
-      const a = (tau * k) / 4 + 0.53;
-      mesh.bar(blade(a, 0), blade(a, 52), s * 1.9, bark, M.wood);
-      for (let i = 0; i < 7; i++) {
-        const d = 18 + i * 4.6;
-        mesh.quad(
-          blade(a, d),
-          blade(a, d + 4.2),
-          blade(a, d + 4.2, 11),
-          blade(a, d, 11),
-          i === 5 ? 0xe94c36 : 0xfff7df,
-        );
-      }
+    mesh.drum(x, y, 0, s * 37, s * 8, cedar, M.wood, 1, 14);
+    mesh.drum(x, y, s * 8, s * 30, s * 48, cream, 0, 1, 14);
+    mesh.drum(x, y, s * 55, s * 35, s * 10, 0x8b3e35, M.wood, 1, 16);
+    mesh.drum(x, y, s * 65, s * 35, s * 18, 0xe45a4b, 0, 0.65, 16);
+    mesh.round(x, y, s * 84, s * 17, s * 17, s * 7, 0xf87762, 0);
+    for (const side of [-1, 1]) {
+      mesh.block(
+        x + s * side * 19,
+        y + s * 22,
+        s * 23,
+        s * 11,
+        s * 5,
+        s * 16,
+        0x4c8786,
+      );
     }
-    mesh.round(x, y + s * 29, s * 68, s * 6, s * 6, s * 6, 0xe14830, M.brass);
+    mesh.block(x, y + s * 28, s * 8, s * 13, s * 5, s * 28, dark);
+    mesh.block(x, y + s * 33, 0, s * 19, s * 15, s * 5, sand);
+    mesh.round(x, y + s * 36, s * 55, s * 8, s * 3, s * 8, dark);
+    mesh.round(x, y + s * 38, s * 55, s * 6, s * 3, s * 6, 0xfff6da);
   }
   function sprigs() {
     for (let i = 0; i < 470; i++) {
@@ -344,8 +337,8 @@ export function terrain(layout: Layout, draw: boolean) {
       pine(x, ground + 19 + dice() * 32, 10 + dice() * 18);
   }
   fence(w * 0.375, ground + 65, Math.floor((w * 0.25) / 21));
-  mill(w * (layout.publicTable ? 0.4 : 0.33), ground + 64, 1.07);
-  mill(w * 0.925, ground + 53, 0.79);
+  trailStation(w * (layout.publicTable ? 0.4 : 0.33), ground + 64, 1.07);
+  trailStation(w * 0.925, ground + 53, 0.79);
   for (const edge of [-1, 1]) {
     const at = (d: number) => w * (edge === 1 ? 1 : 0) - edge * d;
     for (let i = 0; i < 13; i++) {

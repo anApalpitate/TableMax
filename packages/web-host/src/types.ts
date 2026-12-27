@@ -5,7 +5,18 @@ import type { JsonValue } from '@tablemax/game-sdk';
 export const WEB_HOST_VERSION = 1;
 /** Transport-independent surface shared by the trial room and game-owned tables.
  * The host passes exactly one identity's projection. Local drafts stay in the table. */
+export type Ambience =
+  | 'grove'
+  | 'felt'
+  | 'grid'
+  | 'gallery'
+  | 'hearth'
+  | 'circuit'
+  | 'harbor'
+  | 'desert';
 export interface TableProps {
+  light?: boolean;
+  resourceUrl?: ((id: string) => string) | undefined;
   view: RoomView;
   act(action: unknown): Promise<boolean>;
   locked: boolean;
@@ -78,6 +89,9 @@ export interface GameClient {
     guide(): Promise<{
       default: readonly (readonly [string, string, string])[];
     }>;
+    Preferences?: ComponentType<{ role: GameHost['role'] }>;
+    theme?: string;
+    ambience?: Ambience;
     hideSaveReceipt?: boolean;
     lifecycleLabel?: string;
   };

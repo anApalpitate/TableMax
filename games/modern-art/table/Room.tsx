@@ -102,7 +102,13 @@ function scene(canvas: HTMLCanvasElement) {
 }
 
 /** The room is event driven. There is no rendering loop between decisions. */
-export function Room({ exhibit }: { exhibit: string }) {
+export function Room({
+  exhibit,
+  light,
+}: {
+  exhibit: string;
+  light?: boolean | undefined;
+}) {
   const stage = useRef<HTMLCanvasElement>(null);
   const engine = useRef<M.Kiln | null>(null);
   useLayoutEffect(() => {
@@ -110,6 +116,10 @@ export function Room({ exhibit }: { exhibit: string }) {
     function fallback() {
       canvas.dataset.mode = 'painted';
       engine.current = null;
+    }
+    if (light) {
+      fallback();
+      return;
     }
     function lost(e: Event) {
       e.preventDefault();
@@ -133,7 +143,7 @@ export function Room({ exhibit }: { exhibit: string }) {
       engine.current?.close();
       engine.current = null;
     };
-  }, []);
+  }, [light]);
   useLayoutEffect(() => {
     const canvas = stage.current!;
     const observer = new ResizeObserver(() => {
@@ -153,6 +163,13 @@ export function Room({ exhibit }: { exhibit: string }) {
     ))
       observer.observe(frame);
     return () => observer.disconnect();
-  }, [exhibit]);
-  return <canvas aria-hidden="true" className="ma-room" ref={stage} />;
+  }, [exhibit, light]);
+  return (
+    <canvas
+      key={String(light)}
+      aria-hidden="true"
+      className="ma-room"
+      ref={stage}
+    />
+  );
 }

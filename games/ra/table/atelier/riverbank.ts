@@ -39,6 +39,7 @@ export type Stage = {
   hold?: Grasp | undefined;
   hover?: string | undefined;
   selectedSeat?: string | undefined;
+  nudge: boolean;
   still: boolean;
 };
 
@@ -213,7 +214,12 @@ export function port(stage: Stage, now: number) {
     return scene;
   }
   if (mode === 'handover') {
-    const selected = t.get(stage.selectedSeat) ?? t.me ?? t.actor!;
+    const selected =
+      t.get(stage.selectedSeat) ??
+      t.me ??
+      t.get(t.game.winner) ??
+      t.actor ??
+      t.game.players[0]!;
     const { x, y, w: d } = l.handover;
     scene.put(
       shrine(t.tint(selected.seat)),
@@ -245,7 +251,10 @@ export function port(stage: Stage, now: number) {
     });
     return scene;
   }
-  barque(scene, l.vessel);
+  // The prow pitches gently while the deck's hit areas stay stationary.
+  const pitch =
+    stage.nudge && moving ? sin(PI * limit(elapsed / 450)) * 0.06 : 0;
+  barque(scene, pitch ? mount(l.vessel, pose([0, 0, 0], 1, pitch)) : l.vessel);
   if (mode === 'loss') {
     for (const { item, spot } of l.losses) {
       const picked =

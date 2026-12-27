@@ -634,9 +634,6 @@ function ManilaScreen({ session }: { session: GameHost }) {
                 <div className="mn-main">
                   <HarborBoard
                     compactHeading={role !== 'player'}
-                    compactScene={
-                      net.available.width < 980 || net.available.height < 580
-                    }
                     observe={observe}
                     game={game}
                     names={names}
@@ -799,6 +796,13 @@ function ManilaScreen({ session }: { session: GameHost }) {
 }
 
 export const client: GameClient = {
+  table: {
+    scene: () => import('../table/official'),
+    guide: () => import('../table/guide'),
+    lifecycleLabel: '开始下一航次',
+    theme: 'harbor',
+    ambience: 'harbor',
+  },
   turnPrompt(view, seat) {
     const g = view as ManilaView;
     return (

@@ -57,8 +57,18 @@ const midpoint = (a: Point, b: Point) => ({
   y: (a.y + b.y) / 2,
 });
 export function Atlas({ study = false }: { study?: boolean }) {
-  const { grid, choices, owner, actor, me, seat, open, result, pending } =
-    useGrid();
+  const {
+    grid,
+    choices,
+    owner,
+    actor,
+    me,
+    seat,
+    open,
+    result,
+    pending,
+    props,
+  } = useGrid();
   const choosing = grid.phase === 'regions' && !study;
   const building = grid.phase === 'building' && !study && owner;
   const [area, setArea] = useState<string[]>([]);
@@ -162,6 +172,7 @@ export function Atlas({ study = false }: { study?: boolean }) {
     const c = canvas.current!.getContext('2d');
     if (!c || size.width <= 1) return;
     labels.current = paint(c, {
+      light: props.light,
       map,
       terrain,
       camera,

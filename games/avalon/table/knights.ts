@@ -1,17 +1,17 @@
 import { Miniature as M } from '@tablemax/web-host';
 const { metal, wood, stone, inlay, glow, pose, mesh, cache, sin, cos } = M;
 type Clay = M.Clay;
-export const gilt = metal(0xffbc49),
-  light = metal(0xffe398),
-  bronze = metal(0x9f481b),
-  silver = metal(0xd8ebfa),
-  steel = metal(0x8493aa),
+export const gilt = metal(0xb77b37),
+  light = metal(0xe3bc77),
+  bronze = metal(0x643218),
+  silver = metal(0xc6c4ad),
+  steel = metal(0x737976),
   ink = 0x161e36,
   cream = stone(0xfff4c9),
   mahogany = wood(0x803919);
 export const enamel = [
-  0x1f74ba, 0xd73c42, 0x19886b, 0x994ac2, 0xe98021, 0x477bcc, 0xcb3c70,
-  0x326856, 0x5c4ca5, 0x00879b,
+  0x123945, 0x801d2e, 0x14463a, 0x412d45, 0x7a4917, 0x203956, 0x7a3230,
+  0x26492f, 0x46354b, 0x29443f,
 ];
 
 // Painted devices are seat colours, independent of hidden allegiances.
@@ -129,130 +129,54 @@ export const knight = cache((i: number) =>
     b.ring(0.046, 0.48, 0.046, 0.052, gilt, 28);
     b.drum(0.073, 0.441, 0.043, inlay(c), 28, 0.409);
     b.ring(0.11, 0.405, 0.018, 0.019, light, 28);
+    // Heraldic bearings belong to the seat, never the secret role.
     b.spin(
       [
-        [0.15, 0.384],
-        [0.4, 0.365],
-        [0.72, 0.24],
-        [0.78, 0.22],
+        [0.12, 0.36],
+        [0.2, 0.31],
+        [0.22, 0.18],
+        [0.25, 0.16],
+        [0.44, 0.12],
+        [1.04, 0.072],
       ],
-      c,
-      12,
+      [bronze, gilt, mahogany, bronze, mahogany],
+      32,
     );
-    b.spin(
-      [
-        [0.16, 0.39],
-        [0.2, 0.387],
-      ],
-      gilt,
-      12,
-    );
-    for (const sign of [-1, 1]) {
-      const x = 0.145 * sign;
-      b.egg([x, 0.191, 0.188], [0.144, 0.094, 0.178], steel, 5);
-      b.rod([x, 0.236, 0.11], [x, 0.373, 0.08], 0.117, steel, 8, 0.093);
-      b.rod([x, 0.32, 0.08], [x, 0.377, 0.08], 0.119, gilt, 10);
-      b.rod([x * 2, 0.605, 0.03], [x * 2.62, 0.46, 0.18], 0.107, steel);
-      b.egg([x * 2.6, 0.46, 0.18], [0.116, 0.1, 0.099], bronze, 5);
-      b.local(pose([x * 2, 0.589, 0], 1, 0.14, 0, -0.36 * sign), () => {
-        b.drum(0, 0.168, 0.068, gilt, 12, 0.174);
-        b.egg([0, 0.059, 0], [0.168, 0.146, 0.17], silver, 5);
-      });
+    for (const side of [-1, 1]) {
+      b.local(pose([side * 0.16, 0.095, -0.11], 0.91, 0, 0, -side * 0.31), () =>
+        weapon(b, (i + Number(side > 0)) % 3, c),
+      );
+      b.rod(
+        [side * 0.22, 0.15, 0.06],
+        [side * 0.37, 0.69, 0.11],
+        0.025,
+        bronze,
+        12,
+      );
+      b.egg([side * 0.37, 0.69, 0.11], [0.052, 0.07, 0.05], light, 8);
     }
-    b.spin(
-      [
-        [0.336, 0.27],
-        [0.492, 0.272],
-        [0.689, 0.314],
-        [0.77, 0.19],
-      ],
-      silver,
-      16,
-    );
-    b.ring(0.366, 0.283, 0.022, 0.064, bronze, 16);
-    b.ring(0.674, 0.318, 0.05, 0.038, gilt, 16);
-    b.egg([0, 0.491, 0.252], [0.076, 0.098, 0.05], inlay(c), 5);
-    // Closed sallet with a separate brow, cheek plates, visor and etched breathing slits.
-    b.local(pose([0, 0.741, 0], 1, -0.19, 0), () => {
-      b.spin(
-        [
-          [0, 0.205],
-          [0.067, 0.307],
-          [0.176, 0.354],
-          [0.328, 0.354],
-          [0.417, 0.34],
-          [0.52, 0.28],
-          [0.584, 0.171],
-          [0.608, 0],
-        ],
-        [steel, silver, ink, steel, silver, silver, steel],
-        24,
-      );
-      b.ring(0.004, 0.289, 0.033, 0.048, gilt, 24);
-      b.ring(0.315, 0.372, 0.043, 0.042, light, 24);
-      b.ring(0.166, 0.363, 0.032, 0.022, gilt, 24);
-      b.rod([0, 0.046, 0.31], [0, 0.35, 0.367], 0.022, gilt, 6, 0.045);
-      b.rod([0, 0.354, 0.354], [0, 0.564, 0.19], 0.047, gilt, 6, 0.026);
-      b.rod([0, 0.562, 0.187], [0, 0.608, 0], 0.028, gilt, 6);
-      for (const s of [-1, 1]) {
-        b.egg(
-          [s * 0.126, 0.248, 0.333],
-          [0.043, 0.053, 0.032],
-          glow(0xffce6a),
-          5,
+    b.local(pose([0, 0.8, 0.18], 1.39, 1.15, 0), () => shield(b, i, c));
+    for (const side of [-1, 1]) {
+      for (let j = 0; j < 6; j++) {
+        const y = 0.39 + j * 0.099;
+        const x = side * (0.37 + 0.1 * Math.sin(j * 0.55));
+        b.rod(
+          [x, y, 0.12],
+          [x + side * 0.066, y + 0.1, 0.1],
+          0.019,
+          gilt,
+          6,
+          0.003,
         );
-        b.egg([s * 0.344, 0.288, 0], [0.055, 0.084, 0.095], gilt, 6);
-        b.egg([s * 0.395, 0.288, 0], [0.021, 0.049, 0.047], inlay(c), 5);
-        for (let j = 0; j < 3; j++) {
-          const a = (0.23 + j * 0.166) * s;
-          b.rod(
-            [0.332 * sin(a), 0.112, 0.332 * cos(a)],
-            [0.363 * sin(a), 0.156, 0.363 * cos(a)],
-            0.011,
-            ink,
-            5,
-          );
-        }
+        b.rod(
+          [x, y, 0.12],
+          [x - side * 0.031, y + 0.115, 0.12],
+          0.022,
+          light,
+          7,
+          0.002,
+        );
       }
-    });
-    b.local(pose([-0.213, 0.48, 0.266], 1, 1.17, -0.22, -0.1), () =>
-      shield(b, i, c),
-    );
-    b.local(pose([0.312, 0.03, 0.252], 1, 0, 0, -0.148), () => weapon(b, i, c));
-  }),
-);
-export const plume = cache((i: number) =>
-  mesh((b) => {
-    const c = enamel[i]!;
-    b.drum(1.29, 0.089, 0.092, gilt, 12, 0.115);
-    const sign = i % 2 === 0 ? -1 : 1;
-    for (let k = 0; k < 3; k++) {
-      b.local(
-        pose(
-          [0, 1.36, -0.115 + k * 0.043],
-          1,
-          -0.24 - k * 0.15,
-          0,
-          sign * (0.65 - 0.255 * k),
-        ),
-        () => {
-          b.rod([0, 0, 0], [0, 0.195, 0], 0.038, c, 8, 0.087);
-          b.egg(
-            [0, 0.204, -0.025],
-            [0.076, 0.139, 0.081],
-            k === 1 ? light : c,
-            6,
-          );
-          b.rod(
-            [0, 0.3, -0.03],
-            [0, 0.356, -0.14],
-            0.055,
-            k === 1 ? light : c,
-            7,
-            0.016,
-          );
-        },
-      );
     }
   }),
 );

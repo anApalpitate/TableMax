@@ -1,3 +1,4 @@
+import { MenuIcon } from '@tablemax/web-host';
 import {
   actualCost,
   cargo,
@@ -12,7 +13,7 @@ import {
   signed,
   type Action,
 } from './voyage';
-import { Peso, Seat, useChart } from './signs';
+import { BookMark, Peso, Seat, useChart } from './signs';
 import { BondCheck } from './tally';
 import { nextGrade } from './accounts';
 
@@ -21,7 +22,7 @@ export function Mast({
   art,
 }: {
   menu: () => void;
-  art: 'loading' | 'ready' | 'fallback';
+  art: 'loading' | 'ready' | 'fallback' | 'plain';
 }) {
   const { p, open } = useChart();
   const { g } = p;
@@ -54,7 +55,7 @@ export function Mast({
       {g.boats.length > 0 && (
         <span className="mh-journal">航行 {g.movement} / 3</span>
       )}
-      {art !== 'ready' && (
+      {(art === 'loading' || art === 'fallback') && (
         <span className="mh-art-state" role="status">
           {art === 'loading' ? (
             <>
@@ -70,6 +71,7 @@ export function Mast({
       {p.self && (
         <button
           className="mh-wallet"
+          data-wallet-seat={p.me}
           aria-label={
             '我的股份 ' +
             p.self.shares.length +
@@ -89,12 +91,18 @@ export function Mast({
         aria-label="航次账册"
         className="mh-top-button"
         onClick={() =>
-          open(p.records ? 'receipts' : g.boats.length ? 'fleet' : 'table')
+          open(
+            p.ended
+              ? 'wealth'
+              : p.records
+                ? 'receipts'
+                : g.boats.length
+                  ? 'fleet'
+                  : 'table',
+          )
         }
       >
-        <svg viewBox="0 0 28 28" aria-hidden="true">
-          <path d="M14 7C11 4 7 4 3 4v18c5 0 8 0 11 2 3-2 6-2 11-2V4c-4 0-8 0-11 3Zm0 0v17M6.5 10l4 .7m7 0 4-.7m-15 5 4 .7m7 0 4-.7" />
-        </svg>
+        <BookMark kind="receipts" />
         <span>账册</span>
       </button>
       <button
@@ -103,9 +111,7 @@ export function Mast({
         className="mh-top-button"
         onClick={menu}
       >
-        <svg aria-hidden="true" viewBox="0 0 28 28">
-          <path d="M4 6h20M4 14h20M4 22h20" />
-        </svg>
+        <MenuIcon />
       </button>
     </header>
   );
@@ -480,10 +486,8 @@ export function Rail({
 }) {
   const { p, open, pending } = useChart();
   const { g } = p;
-  const next = p.view.lifecycleActions.find(
-    (a): a is Extract<Action, { type: 'next-voyage' }> =>
-      !!a && typeof a === 'object' && 'type' in a && a.type === 'next-voyage',
-  );
+  const next = p.next;
+  const winners = g.winners.map(p.label).join('、');
   return (
     <footer className="mh-rail">
       {(saving || error) && (
@@ -498,15 +502,16 @@ export function Rail({
         {p.result || p.heading ? (
           <>
             <span className="mh-proposal mh-handover">
-              {!p.heading && <span>下航次 </span>}
-              {p.label(g.harborMaster)} 先叫价
+              {p.ended
+                ? winners + (g.winners.length > 1 ? ' 并列获胜' : ' 获胜')
+                : '下航次 ' + p.label(g.harborMaster) + ' 先叫价'}
             </span>
             <button
               type="button"
               data-act="ledger"
-              onClick={() => open('receipts')}
+              onClick={() => open(p.ended ? 'wealth' : 'receipts')}
             >
-              核对收支
+              {p.ended ? '终局账目' : '核对收支'}
             </button>
             {p.result && next && (
               <button
@@ -516,7 +521,7 @@ export function Rail({
                 disabled={pending}
                 onClick={() => send(next)}
               >
-                看下航次
+                {g.pilot ? '看下航次' : '开始下一航次'}
               </button>
             )}
             {replay ? (
@@ -526,12 +531,10 @@ export function Rail({
                 disabled={pending}
                 onClick={replay}
               >
-                回准备页
+                {g.pilot ? '回准备页' : '再开一局'}
               </button>
             ) : (
-              !p.view.capabilities?.control && (
-                <span className="mh-cap">等房主再开</span>
-              )
+              p.ended && <span className="mh-cap">等房主再开</span>
             )}
           </>
         ) : p.acting ? (

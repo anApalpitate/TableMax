@@ -313,6 +313,8 @@ export async function createService(
           mp3: 'audio/mpeg',
           ogg: 'audio/ogg',
           json: 'application/json',
+          woff2: 'font/woff2',
+          woff: 'font/woff',
           pck: 'application/octet-stream',
         };
         reply.type(mime[ext ?? ''] ?? 'application/octet-stream');

@@ -874,3 +874,175 @@
     display: none;
   }
 }
+
+/* Great hall. The skyline is public and constant across the two render paths. */
+.avl {
+  --ink: #311c12;
+  --gold: #f8db99;
+  --blue: #163b35;
+  --wine: #772b33;
+  background: #382519;
+  font-family: var(--tm-ui);
+}
+.avl .avl-top,
+.avl .avl-base,
+.avl .avl-book header {
+  background:
+    linear-gradient(#173e38ee, #0d2a29fa),
+    url('../../../assets/games/avalon/council.webp') center 76% / cover;
+  border-color: #bd975e;
+}
+.avl-hall {
+  background:
+    linear-gradient(0deg, #341a0d38, #2815065e),
+    url('../../../assets/games/avalon/council.webp') center 81% / cover;
+}
+.avl-route {
+  background:
+    linear-gradient(to top, #25170ba8, transparent 62%),
+    url('../../../assets/games/avalon/council.webp') center 18% / cover;
+  border-bottom: 2px solid #d3aa69;
+}
+.avl-route:before {
+  content: '';
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: 1.17em;
+  border-bottom: 2px dashed #ffdd9c;
+  filter: drop-shadow(0 1px 2px #39180b);
+}
+.avl-station {
+  position: relative;
+}
+.avl-station span {
+  font-family: var(--tm-display);
+  box-shadow: 0 2px 5px #160c0a98;
+  border-radius: 4px 14px;
+  background: linear-gradient(#234736, #0c3029);
+  border: 1px solid #e4c587;
+}
+.avl-station[aria-current='step'] span {
+  background: linear-gradient(#fff3ca, #ddb16a);
+  color: #4b2819;
+}
+.avl .avl-banner {
+  background: linear-gradient(90deg, #44111e, #832e37, #44111e);
+  font-family: var(--tm-display);
+  letter-spacing: 0.03em;
+}
+.avl-hall canvas {
+  filter: saturate(0.76) sepia(0.17) contrast(1.08);
+}
+.avl .avl-seat .avl-plaque {
+  border: 1px solid #e0b46b;
+  border-radius: 4px 12px 4px 12px;
+  box-shadow:
+    inset 0 0 0 2px #623b2150,
+    0 2px 5px #180e0ad4;
+}
+.avl-seat:not(
+    [data-state='draft'],
+    [data-state='winner'],
+    [data-state='party'],
+    [data-state='target'],
+    [data-state='sealed'],
+    [data-state='acting']
+  )
+  .avl-plaque {
+  background: linear-gradient(#fff5d9, #deb678);
+  color: #392317;
+}
+.avl-seat:not(
+    [data-state='draft'],
+    [data-state='winner'],
+    [data-state='party'],
+    [data-state='target'],
+    [data-state='sealed'],
+    [data-state='acting']
+  )
+  :is(.avl-control, .avl-rank) {
+  color: #58331e;
+}
+.avl .avl-helm {
+  display: none;
+}
+.avl .avl-hall canvas[data-painted='false'] ~ .avl-seat .avl-helm {
+  display: grid;
+  place-items: center;
+  color: #ffdea9;
+  background: linear-gradient(120deg, #614023, #134038 52%, #261813);
+  font: 700 clamp(18px, 4cqh, 34px) var(--tm-display);
+}
+.avl .avl-hall canvas[data-painted='false'] ~ .avl-seat .avl-helm:before {
+  display: none;
+}
+.avl-hall canvas[data-painted='false'] ~ .avl-dock {
+  background:
+    linear-gradient(#3f1a12aa, #331406b8),
+    url('../../../assets/games/avalon/council.webp') 90% center/cover;
+  box-shadow: inset 0 0 0 2px #b68e5a;
+}
+.avl .avl-task b,
+.avl-book header strong,
+.avl-secret h2,
+.avl-record h3 {
+  font-family: var(--tm-display);
+}
+.avl .avl-commit {
+  border-radius: 5px 13px;
+  background: linear-gradient(#fff4d3, #ebc374);
+  box-shadow:
+    inset 0 0 0 2px #b78a4a,
+    0 2px 4px #190900a8;
+}
+.avl-book .avl-paper {
+  background: radial-gradient(ellipse at center, #fff9e8, #f2dfb8);
+  box-shadow: inset 0 0 25px #7a4b1a22;
+}
+.avl-decree {
+  background: #fffaf0b5;
+  box-shadow: 0 2px 4px #4e250b1c;
+  margin: 10px 0;
+  padding: 10px 14px;
+  border-left: 4px solid #8d3540;
+}
+.avl-decree[data-approved='true'] {
+  border-color: #216454;
+}
+.avl-decree > b:first-child {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 18px;
+  margin-bottom: 6px;
+}
+.avl-decree em {
+  margin-left: auto;
+  background: #832a34;
+  color: white;
+  font-style: normal;
+  padding: 2px 9px;
+  border-radius: 4px;
+}
+.avl-decree[data-approved='true'] em {
+  background: #175448;
+}
+.avl-yea b {
+  color: #14634c;
+}
+.avl-nay b {
+  color: #973039;
+}
+@media (max-width: 660px) {
+  .avl-top button svg {
+    flex: none;
+  }
+  .avl-top [aria-label='查看身份'] svg {
+    display: none;
+  }
+  .avl-top .avl-mine span {
+    display: none;
+  }
+}

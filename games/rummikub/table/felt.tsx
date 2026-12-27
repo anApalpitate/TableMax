@@ -2,7 +2,7 @@ import { useRef, type ButtonHTMLAttributes, type CSSProperties } from 'react';
 import type { RummikubView } from '../types';
 import type { DraftContext, DraftGroup } from '../ui/draft';
 import type { RackOrder } from '../ui/rack-order';
-import { Deck, Jester, Piece, tileName } from './pieces';
+import { Deck, Piece, tileName } from './pieces';
 import { balancedWidth, rackSize, tableSize, useSize } from './layout';
 import { editable, landing, type Sketch } from './studio';
 
@@ -57,7 +57,53 @@ export function Felt({
         {!sets.length ? (
           <div className="rm-opening">
             <div className="rm-crest">
-              <Jester />
+              <svg
+                viewBox="0 0 260 84"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                aria-hidden="true"
+              >
+                <path d="M8 41h58m128 0h58M23 48h47m120 0h47M65 40q-19-20-27-13c-7 8 7 11 7 4m150 9q19-20 27-13c7 8-7 11-7 4M75 57q-18 2-25 12m135-12q18 2 25 12" />
+                {[-1, 0, 1].map((n) => (
+                  <g
+                    key={n}
+                    transform={
+                      'translate(' +
+                      (130 + n * 37) +
+                      ' ' +
+                      (n ? 44 : 35) +
+                      ') rotate(' +
+                      n * 14 +
+                      ')'
+                    }
+                  >
+                    <rect
+                      x="-17"
+                      y="-27"
+                      width="34"
+                      height="54"
+                      rx="5"
+                      fill="#115246"
+                    />
+                    <rect
+                      x="-14"
+                      y="-24"
+                      width="28"
+                      height="48"
+                      rx="4"
+                      strokeWidth="1"
+                    />
+                    {n < 0 ? (
+                      <circle r="8" />
+                    ) : n > 0 ? (
+                      <path d="M0-10L9 7H-9Z" />
+                    ) : (
+                      <path d="M0-12L9 0 0 12-9 0Z" />
+                    )}
+                  </g>
+                ))}
+              </svg>
             </div>
             {acting ? (
               <div className="rm-hint">

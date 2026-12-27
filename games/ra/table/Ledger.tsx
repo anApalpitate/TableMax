@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { holdingsBreakdown, scoreDelta } from '../rules/scoring';
 import {
   face,
   glyph,
@@ -10,12 +11,14 @@ import {
   type Table,
   type Sale,
   reason,
+  eraLabel,
   paid,
   ink,
   plus,
 } from './domain';
 import { art } from './assets';
 import type { RecordLine } from './chronicle';
+import { ScoreTablet } from './ScoreTablet';
 
 export type Page =
   | { page: 'goods'; item: Tile }
@@ -89,6 +92,20 @@ export function Coins({ t, p }: { t: Table; p: Seat }) {
 export function Account({ t, p }: { t: Table; p: Seat }) {
   const score = t.score(p),
     latest = t.latest(p);
+  const [epoch, select] = useState<number>();
+  const saved = t.history(p);
+  const detail = saved.find((s) => s.epoch === epoch) ?? latest;
+  const estimate =
+    p === t.me && p.private && !t.game.pending && !t.finished
+      ? scoreDelta(
+          p.private.score,
+          holdingsBreakdown(
+            p.held.map((item) => item.id),
+            t.game.players.map((s) => s.held.map((item) => item.id)),
+            t.game.epoch,
+          ),
+        )
+      : undefined;
   return (
     <section className="sun-account">
       <h3>
@@ -100,10 +117,39 @@ export function Account({ t, p }: { t: Table; p: Seat }) {
       </h3>
       <Coins t={t} p={p} />
       <Gallery items={p.held} />
-      {latest && (
-        <p>
-          第 {latest.epoch} 时代 {plus(latest.delta)} 分
+      {estimate !== undefined && (
+        <p className="sun-estimate">
+          按当前石板估算 <b>{plus(estimate)} 分</b>
+          {t.game.epoch === 3 && <span> 太阳盘另计</span>}
         </p>
+      )}
+      {detail && (
+        <details className="sun-scorebook">
+          <summary>
+            <span>{eraLabel(detail.epoch)}结算</span>
+            <b>{plus(detail.delta)} 分</b>
+          </summary>
+          {saved.length > 1 && (
+            <nav aria-label="历次结算">
+              {saved.map((s) => (
+                <button
+                  type="button"
+                  key={s.epoch}
+                  aria-pressed={s.epoch === detail.epoch}
+                  onClick={() => select(s.epoch)}
+                >
+                  {eraLabel(s.epoch)}
+                </button>
+              ))}
+            </nav>
+          )}
+          <ScoreTablet
+            t={t}
+            score={detail}
+            seat={p}
+            before={detail === latest ? t.settled(p) : undefined}
+          />
+        </details>
       )}
     </section>
   );
@@ -140,12 +186,16 @@ function History({ t, sale }: { t: Table; sale: Sale }) {
       {sale.winner ? (
         <>
           <h3>{t.who(sale.winner)} 拍得</h3>
-          <div className="sun-wallet">
-            <span>交出</span>
-            <b>{paid(sale)}</b>
-            <span>换回</span>
-            <b>{sale.received}</b>
-            <span>本时代停用</span>
+          <div className="sun-exchange" aria-label="成交换盘明细">
+            <div>
+              <b>{paid(sale)}</b>
+              <span>交为中央盘</span>
+            </div>
+            <span aria-hidden="true">⇄</span>
+            <div>
+              <b>{sale.received}</b>
+              <span>换回停用</span>
+            </div>
           </div>
           <Gallery items={sale.tiles?.map(face) ?? []} none="仅交换太阳盘" />
         </>
@@ -185,7 +235,7 @@ export function Ledger({
     seats: '各席藏品',
     history: '上场拍卖',
     auction: '本场竞价',
-    recent: '本机记录',
+    recent: '尼罗河纪事',
     goods: page.page === 'goods' ? glyph(page.item) : '',
   }[page.page];
   useLayoutEffect(() => {
@@ -213,9 +263,9 @@ export function Ledger({
         if (event.key === 'Tab') {
           const all = Array.from(
             event.currentTarget.querySelectorAll<HTMLElement>(
-              'button:not([disabled])',
+              'button:not([disabled]), summary, [tabindex="0"]',
             ),
-          );
+          ).filter((element) => element.getClientRects().length > 0);
           const first = all[0],
             last = all.at(-1);
           if (event.shiftKey && document.activeElement === first) {
@@ -289,13 +339,16 @@ export function Ledger({
                   </button>
                 ))}
               </nav>
-              <Account t={t} p={panel} />
+              <Account key={panel.seat} t={t} p={panel} />
             </>
           )}
           {page.page === 'history' && t.last && <History t={t} sale={t.last} />}
           {page.page === 'recent' && (
             <>
               {!activity.length && <p>本机还没有记录到新动作。</p>}
+              {activity.length > 0 && (
+                <p className="sun-record-note">此处仅记录本机已收到的动作。</p>
+              )}
               {activity.map((event, index) => (
                 <div className="sun-entry" key={index}>
                   <div>

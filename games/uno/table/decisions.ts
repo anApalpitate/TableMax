@@ -163,7 +163,9 @@ export function useCue(p: TableProps, g: UnoView) {
     const path = sounds['../../../assets/games/uno/audio/' + tone + '.flac'];
     if (!path) return;
     const voice = new Audio(path);
-    setPlaybackVolume(voice, 0.64);
+    const routine = tone === 'place-v2' || tone === 'draw-v2';
+    if (routine) voice.playbackRate = 1 + ((view.revision % 5) - 2) * 0.02;
+    setPlaybackVolume(voice, routine ? 0.4 : 0.64);
     const untrack = trackPlaybackVolume(voice);
     void voice.play().catch(() => {});
     const mute = () => {

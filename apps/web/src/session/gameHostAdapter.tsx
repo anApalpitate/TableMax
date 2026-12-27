@@ -66,8 +66,6 @@ export function PlatformGame({
       view={view}
       client={client}
       table={client.table}
-    >
-      {original}
-    </TableDisplay>
+    />
   );
 }

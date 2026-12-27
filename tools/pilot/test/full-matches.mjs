@@ -2,13 +2,19 @@ import assert from 'node:assert/strict';
 import { RandomSource } from '../../../packages/platform-core/src/random.ts';
 import { isDirectExecution } from '../../shared/workspace-root.mjs';
 import { pilotGame } from '../scenarios/index.mjs';
-import { additions } from '../library.mjs';
+import { titles } from '../library.mjs';
 
 // A rule and projection walk, separate from the real-room and browser runs.
 // Seat choices are based only on a player's own view. Never use the saved
 // deck or other people's roles to advise the local strategy.
+async function complete(id) {
+  assert(titles.includes(id));
+  if (id === 'manila') return import('../../../games/manila/index.ts');
+  if (id === 'ra') return import('../../../games/ra/index.ts');
+  return pilotGame(id);
+}
 export async function walkMatch(game, count, seed, visit) {
-  const { rules, bot } = pilotGame(game);
+  const { rules, bot } = await complete(game);
   const seats = Array.from({ length: count }, (_, i) => 'seat-' + (i + 1));
   const context = {
     seats,
@@ -102,9 +108,9 @@ export async function walkMatch(game, count, seed, visit) {
 }
 if (isDirectExecution(import.meta.url)) {
   const games = process.argv.slice(2);
-  for (const id of games.length ? games : additions) {
-    assert.ok(additions.includes(id));
-    const { min, max } = pilotGame(id).rules.manifest.players;
+  for (const id of games.length ? games : titles) {
+    assert.ok(titles.includes(id));
+    const { min, max } = (await complete(id)).rules.manifest.players;
     const runs = [];
     for (let count = min; count <= max; count++)
       runs.push(await walkMatch(id, count, 141 + count));

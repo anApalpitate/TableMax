@@ -9,10 +9,9 @@ import {
   crown,
   party,
   raised,
-  plume,
   scroll,
 } from './knights';
-import { island, crossing, relic } from './relics';
+import { relic } from './relics';
 const { mesh, pose, wood, glow, metal, inlay, cos, sin, tau, limit } = M;
 export function geometry(w: number, h: number, host: boolean, count: number) {
   const panel = host
@@ -81,9 +80,6 @@ export function geometry(w: number, h: number, host: boolean, count: number) {
 }
 export type Frame = ReturnType<typeof geometry>;
 
-const water = mesh((b) =>
-  b.quad([-2, 0, -2], [2, 0, -2], [2, 0, 2], [-2, 0, 2], M.water),
-);
 const table = mesh((b) => {
   b.spin(
     [
@@ -96,7 +92,7 @@ const table = mesh((b) => {
       [0.013, 0.96],
       [0.013, 0],
     ],
-    [mahogany, bronze, gilt, mahogany, wood(0xc46229), gilt, 0x214677],
+    [mahogany, bronze, gilt, mahogany, wood(0xc46229), gilt, wood(0x563820)],
     96,
   );
   for (const r of [0.961, 0.935, 0.902, 0.562, 0.537, 0.45, 0.262, 0.227])
@@ -119,13 +115,13 @@ const table = mesh((b) => {
         point(0.268, a - 0.064),
         point(0.268, a + 0.064),
         point(i % 4 ? 0.44 : 0.807, a),
-        0x4374a4,
+        wood(0x644126),
       );
       b.tri(
         point(0.57, a - 0.032),
         point(0.57, a + 0.032),
         point(0.733, a),
-        0x264f83,
+        wood(0x452c1b),
       );
       b.rod(point(0.94, a), point(0.958, a), 0.004, light);
     }
@@ -143,13 +139,13 @@ const table = mesh((b) => {
 });
 const timber = mesh((b) => b.slab(0, -0.16, 0, 3, 0.05, 4, wood(0xb66c37), 0));
 const tapestry = mesh((b) => {
-  b.slab(0, -0.079, 0, 1, 0.085, 1.032, 0x6c1f45, 0, 0.012, 0xab3a56);
+  b.slab(0, -0.079, 0, 1, 0.085, 1.032, 0x451a18, 0, 0.012, 0x842e26);
   b.array(22, (_, a) => {
     b.tri(
       [0, 0.008, 0],
       [0.435 * cos(a), 0.008, 0.435 * sin(a)],
       [0.435 * cos(a + 0.088), 0.008, 0.435 * sin(a + 0.088)],
-      0x812448,
+      0x66212a,
     );
   });
   for (const s of [-1, 1]) {
@@ -228,26 +224,10 @@ export function draw(m: Scene, now: number) {
   const { f, g, actor, hover, picked, cue } = m;
   const { w, h, host, route, width, slots, foot } = f;
   const lens = new M.Lens(w, h, 0.615),
-    d = new M.Diorama(lens, -h * 0.075, !!route);
+    d = new M.Diorama(lens, -h * 0.075, false);
   const elapsed = cue ? limit((now - cue.at) / 710) : 1;
   const bounce = sin(elapsed * Math.PI);
-  if (route) {
-    d.put(water, pose([0, d.surface, 0], Math.max(w, h) * 1.55), 0, false);
-    f.stations.forEach(({ x, y, size }, i) => {
-      const seat = lens.seat(x, y, d.surface, size, 0, -0.093);
-      d.put(
-        island(i),
-        seat,
-        !g.quests[i] && g.questNumber === i + 1 ? 0.31 : 0,
-      );
-      if (i === 4) return;
-      const p = lens.on(x + width * 0.1, y, d.surface);
-      d.put(
-        crossing,
-        pose(p, [(width * 0.2 - size * 1.6) * lens.ratio(p), size, size]),
-      );
-    });
-  } else d.put(timber, pose([0, 0, 0], Math.max(w, h)));
+  d.put(timber, pose([0, 0, 0], Math.max(w, h)));
   const back = lens.on(width / 2, route - 2, 0),
     front = lens.on(width / 2, h - foot + h * 0.061, 0);
   const r = width * 0.652;
@@ -329,7 +309,7 @@ export function draw(m: Scene, now: number) {
           ),
         );
       } else d.put(crown, stand);
-    } else d.put(plume(i), stand, lit);
+    }
     if (inParty) d.piece(stand, party, pose([0, 0, 0], 1 + 0.138 * bounce));
     if (sent) d.put(scroll, stand);
     if ((winner || active) && bounce > 0.001) {

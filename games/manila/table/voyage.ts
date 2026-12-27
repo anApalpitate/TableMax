@@ -1,4 +1,4 @@
-import type { RoomView } from '@tablemax/protocol';
+import type { TableProps } from '@tablemax/web-host';
 import type {
   Action,
   BoatView,
@@ -6,9 +6,10 @@ import type {
   ManilaView,
   SpaceView,
   VoyageResult,
-} from '../../../../games/manila/rules/view';
+} from '../rules/view';
 
 export type { Action, BoatView, CargoId, ManilaView, SpaceView, VoyageResult };
+type RoomView = TableProps['view'];
 export type PilotView = ManilaView & {
   pilot?: {
     mode: 'play' | 'choice';
@@ -194,7 +195,11 @@ export function pilotLabel(g: ManilaView, moves: Pilot['moves']) {
     .join('，');
 }
 export type Passage = ReturnType<typeof passage>;
-export function passage(view: RoomView, finished: boolean) {
+export function passage(
+  view: RoomView,
+  finished: boolean,
+  avatarFor?: (id: string) => string,
+) {
   const g = view.gameView as PilotView;
   const host = view.self.role !== 'player';
   const claimant = host
@@ -204,9 +209,7 @@ export function passage(view: RoomView, finished: boolean) {
       : null;
   const me = claimant?.seatId ?? null;
   const acting = !host && !!me && me === g.turnSeat && !finished;
-  const actions = acting
-    ? (view.actions as Action[]).filter((a) => a.type !== 'next-voyage')
-    : [];
+  const actions = acting ? (view.actions as Action[]) : [];
   const crew = g.seatOrder.map((id) => view.seats.find((s) => s.id === id)!);
   const label = (id: string | null | undefined) =>
     id
@@ -225,6 +228,12 @@ export function passage(view: RoomView, finished: boolean) {
   const records = g.result ?? g.pilot?.lastVoyage ?? null;
   const heading = finished && g.phase === 'auction';
   const result = g.phase === 'round-result' || g.phase === 'ended';
+  const next =
+    g.phase === 'round-result'
+      ? ((view.capabilities.control && view.self.role !== 'public'
+          ? view.lifecycleActions.find(isNextVoyage)
+          : undefined) ?? actions.find(isNextVoyage))
+      : undefined;
   const captain = occupier(g, 'pirate-0');
   const raid = actions.find(
     (a): a is Extract<Action, { type: 'plunder' }> => a.type === 'plunder',
@@ -239,7 +248,7 @@ export function passage(view: RoomView, finished: boolean) {
     'pilot-large': '大领航',
     plunder: '海盗分赃',
     financing: g.payment ? reasons[g.payment.reason] : '待付',
-    'round-result': '首航完成',
+    'round-result': '航次结算',
     ended: '最终结算',
   };
   const session = [
@@ -254,12 +263,7 @@ export function passage(view: RoomView, finished: boolean) {
     g.phase,
     g.turnSeat,
   ].join('/');
-  const version = [
-    view.instanceId,
-    view.branch,
-    view.revision,
-    view.decisionId,
-  ].join(':');
+  const version = [session, view.revision, view.decisionId].join(':');
   const page =
     g.phase === 'auction' && !heading
       ? 'auction'
@@ -294,6 +298,12 @@ export function passage(view: RoomView, finished: boolean) {
     bids,
     spaces,
     records,
+    next,
+    ended: g.phase === 'ended',
+    avatar: (id: string) => {
+      const seat = crew.find((candidate) => candidate?.id === id);
+      return seat?.avatarId ? avatarFor?.(seat.avatarId) : undefined;
+    },
     heading,
     result,
     captain,
@@ -305,6 +315,16 @@ export function passage(view: RoomView, finished: boolean) {
     page,
     view,
   };
+}
+function isNextVoyage(
+  action: unknown,
+): action is Extract<Action, { type: 'next-voyage' }> {
+  return (
+    !!action &&
+    typeof action === 'object' &&
+    'type' in action &&
+    action.type === 'next-voyage'
+  );
 }
 export function legal(p: Passage, key: string): Action | undefined {
   return p.actions.find((a) => {

@@ -4,7 +4,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from 'react';
-import type { TableProps } from '@tablemax/web-host';
+import { MenuIcon, type TableProps } from '@tablemax/web-host';
 import { COLORS, type Action, type Card } from '../types';
 import { COLOR_LABELS } from '../data/catalog';
 import { markerPositions, type Driver, type Drag } from './circuit';
@@ -74,18 +74,7 @@ export function Hood({ ctx }: { ctx: Controls }) {
         title="游戏菜单"
         onClick={p.menu}
       >
-        <svg
-          width="27"
-          height="27"
-          viewBox="0 0 28 28"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="3"
-          strokeLinecap="round"
-          aria-hidden="true"
-        >
-          <path d="M4 6H24M4 14H24M4 22H24" />
-        </svg>
+        <MenuIcon />
       </button>
       <button
         onClick={() => open('seats')}
@@ -112,7 +101,23 @@ export function Hood({ ctx }: { ctx: Controls }) {
         className="u8-words"
         aria-label="本局记录"
       >
-        记录
+        <svg
+          width="25"
+          height="25"
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          strokeWidth="2"
+          fill="none"
+        >
+          <path d="M5 22V3m0 1 7-2 7 2v11l-7-2-7 2" />
+          <path
+            fill="currentColor"
+            stroke="none"
+            d="M6 5h4v4H6zm4 4h4v4h-4zm4-4h4v4h-4Z"
+          />
+        </svg>
+        <span>记录</span>
       </button>
     </header>
   );

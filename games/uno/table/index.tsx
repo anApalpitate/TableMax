@@ -234,7 +234,7 @@ export default function Circuit(p: TableProps) {
     <section
       ref={root}
       className="u8-table"
-      data-art={art}
+      data-art={p.light ? 'paper' : art}
       data-stage={panel}
       data-role={me ? 'player' : 'host'}
       data-quiet={p.reducedMotion}
@@ -248,7 +248,7 @@ export default function Circuit(p: TableProps) {
     >
       {width > 0 && height > 0 && (
         <>
-          <Lacquer model={ctx.d} status={status} />
+          {!p.light && <Lacquer model={ctx.d} status={status} />}
           <Hood ctx={ctx} />
           {panel === 'track' ? (
             <PublicTrack ctx={ctx} />
@@ -460,7 +460,7 @@ function Notes({
           </>
         ) : (
           <>
-            <h2>上一步</h2>
+            <h2 className="u8-log-title">最新赛况</h2>
             <p>{t.raw || '还没有出牌'}</p>
             <p>
               牌库 {g.drawCount} 张，弃牌堆 {g.discardCount} 张。
@@ -472,10 +472,12 @@ function Notes({
             </p>
             <h2>已完成的牌局</h2>
             {[...g.results].reverse().map((r) => (
-              <p key={r.roundNumber}>
-                第 {r.roundNumber} 局 {t.name(r.winner)} 获得 {r.points}{' '}
-                分，累计 {r.scores[r.winner]} 分
-              </p>
+              <div className="u8-lap" key={r.roundNumber}>
+                <span>第 {r.roundNumber} 局</span>
+                <strong>{t.name(r.winner)}</strong>
+                <b>+{r.points}</b>
+                <span>累计 {r.scores[r.winner]} 分</span>
+              </div>
             ))}
             {!g.results.length && <p>尚无结算。</p>}
           </>

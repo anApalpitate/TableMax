@@ -113,28 +113,6 @@
   white-space: nowrap;
   overflow-wrap: normal;
 }
-.settings-switch {
-  display: inline-flex;
-  flex: 0 0 44px;
-  align-items: center;
-  width: 44px;
-  height: 26px;
-  padding: 3px;
-  border-radius: 20px;
-  background: #a9bcb0;
-}
-.settings-switch::after {
-  content: '';
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: white;
-  box-shadow: 0 2px 4px #0002;
-}
-.settings-switch--on {
-  justify-content: flex-end;
-  background: #28735d;
-}
 .settings-panel--preferences {
   overscroll-behavior: contain;
 }
@@ -357,4 +335,62 @@
 html:has(.settings-panel--preferences[open]),
 body:has(.settings-panel--preferences[open]) {
   overflow: hidden;
+}
+
+.unified-settings-panel .settings-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: #e2eee6;
+  padding: 4px;
+  border-radius: 14px;
+  box-shadow: 0 1px 0 #c4d8c6;
+}
+.unified-settings-panel .settings-tabs button[aria-pressed='true'] {
+  background: #19604d;
+  color: white;
+  box-shadow: 0 2px 6px #15443425;
+}
+.unified-settings-panel .settings-section .tm-subhead {
+  font-size: 16px;
+  margin: 4px 0;
+}
+.unified-settings-panel
+  .settings-section
+  > :is(
+    .sound-setting,
+    .interaction-button-setting,
+    .interaction-effects-setting
+  ) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.unified-settings-panel .settings-section button[role='switch'] {
+  border: 0;
+  background: transparent;
+  min-height: 44px;
+  box-shadow: none;
+  color: #225742;
+}
+.unified-settings-panel .settings-section [role='switch'] .settings-switch {
+  flex-shrink: 0;
+}
+.unified-settings-panel .settings-section button[role='switch']:disabled {
+  opacity: 0.7;
+}
+.unified-settings-panel .settings-section .settings-volume-row output {
+  font: 700 18px var(--tm-digits);
+}
+.unified-settings-panel .settings-section .tm-volume label {
+  font-weight: 600;
+  margin: 0;
+}
+@media (max-height: 440px) {
+  .unified-settings-panel .settings-tabs {
+    padding: 2px;
+  }
+  .unified-settings-panel .settings-section .settings-volume-row,
+  .unified-settings-panel .settings-section .tm-volume {
+    min-height: 44px;
+    padding: 0;
+  }
 }

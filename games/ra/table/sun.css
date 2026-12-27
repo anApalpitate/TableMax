@@ -67,10 +67,16 @@
   height: 100%;
 }
 .sun-loader {
-  display: grid;
-  place-items: center;
-  font-size: 20px;
-  background: radial-gradient(ellipse at 51% 50%, #14747c, #052337);
+  inset: auto 8px 8px auto;
+  width: max-content;
+  height: auto;
+  border-radius: 8px;
+  border: 1px solid #d6a751;
+  color: #fff1bd;
+  background: #093745;
+  font-size: 16px;
+  padding: 6px 10px;
+  pointer-events: none;
 }
 .sun-bank .sun-crown {
   display: flex;
@@ -628,16 +634,6 @@
   font-size: clamp(18px, 3cqw, 54px);
   font-weight: 900;
 }
-.sun-bank[data-art='flat'] .sun-crown > button:first-child {
-  display: flex;
-  align-items: center;
-  gap: 0.22em;
-}
-.sun-bank[data-art='flat'] .sun-crown > button:first-child::after {
-  content: '简图';
-  white-space: nowrap;
-  font-size: 16px;
-}
 @container (max-width:690px) {
   .sun-bank .sun-crown {
     padding: 0 4px;
@@ -824,6 +820,52 @@
 }
 .sun-bank .sun-parties button b {
   color: #054d45;
+}
+.sun-bank .sun-scorebook,
+.sun-bank .sun-record-note {
+  border-block: 1px solid #9a562a4c;
+}
+.sun-bank .sun-scorebook summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding-block: 10px;
+}
+.sun-bank .sun-scorebook summary b {
+  margin-inline-start: 12px;
+  color: #054d45;
+}
+.sun-bank .sun-exchange {
+  display: flex;
+  gap: clamp(8px, 2cqw, 20px);
+  align-items: center;
+  padding-block: 8px;
+}
+.sun-bank .sun-exchange > div {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+}
+.sun-bank .sun-exchange b {
+  display: grid;
+  place-items: center;
+  font-family: Georgia, Cambria, serif;
+  min-width: 52px;
+  min-height: 52px;
+  font-size: 30px;
+  background: #f8c66c;
+  border: 4px double #905735;
+  border-radius: 50%;
+}
+.sun-bank .sun-exchange > div:last-child b {
+  background: #d7c29b;
+  border-color: #7d6946;
+}
+.sun-bank .sun-exchange > span {
+  font-size: 30px;
+  color: #12626a;
+}
+.sun-flat .sun-flat-boat {
+  opacity: 0.62;
 }
 @container (max-width:690px) {
   .sun-bank .sun-transactions {

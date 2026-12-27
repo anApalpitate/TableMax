@@ -46,7 +46,7 @@ export function UnoSetupSettings({
             })
           }
         >
-          {drawPenaltyStacking ? '已开启' : '已关闭'}
+          <span className="settings-switch" aria-hidden="true" />
         </button>
       </div>
       <div className="uno-setup-delay">

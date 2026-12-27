@@ -15,10 +15,14 @@ const shared = ['project.godot', 'surface.gd', 'table.tscn'];
 /** Packs contain public art code, never the rules, network, tests or a save. */
 async function sceneInputs(root, game) {
   if (!/^[a-z][a-z0-9-]*$/.test(game)) throw Error('Invalid scene namespace');
-  const workspace = join(root, 'games', game, 'scene');
+  const harbor = game === 'manila';
+  const workspace = harbor
+    ? join(root, 'apps/web/pilot/manila/world')
+    : join(root, 'games', game, 'scene');
   const spec = Object.fromEntries(
     shared.map((file) => [file, resolve(root, shell, file)]),
   );
+  if (harbor) spec['surface.gd'] = resolve(root, 'tools/pilot/surface.gd');
   spec['.godot/global_script_class_cache.cfg'] = resolve(
     root,
     shell,

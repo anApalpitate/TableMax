@@ -1,4 +1,5 @@
 import type { PointerEventHandler } from 'react';
+import { MenuIcon } from '@tablemax/web-host';
 import { coinArt } from '../../../assets/games/pokemon-encounters/catalog';
 import {
   type Field,
@@ -23,6 +24,7 @@ export interface CampProps {
   failed: boolean;
   posting: boolean;
   finished: boolean;
+  guidance: boolean;
   moving: Entry | undefined;
   bumped: number | undefined;
   show(page: Page): void;
@@ -49,15 +51,7 @@ function Header({ c }: { c: CampProps }) {
           className="pk-menu"
           onClick={menu}
         >
-          <svg width="25" height="25" viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              d="M3 5h18M3 12h18M3 19h18"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="3"
-              strokeLinecap="round"
-            />
-          </svg>
+          <MenuIcon />
         </button>
         <span className="pk-round">第 {game.roundNumber} 局</span>
         {me && !l.tiny && (
@@ -89,19 +83,46 @@ function Header({ c }: { c: CampProps }) {
       </div>
       <div className="pk-end">
         {!l.tiny && (
-          <button type="button" onClick={() => show('cards')}>
-            图鉴
+          <button
+            type="button"
+            aria-label="图鉴"
+            title="图鉴"
+            onClick={() => show('cards')}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              className="pk-tool-mark"
+            >
+              <rect x="5" y="2" width="14" height="20" rx="3" />
+              <circle cx="12" cy="11" r="4" />
+              <path d="M8 11h8m-4 6h2" />
+            </svg>
           </button>
         )}
         {!l.tiny && (
-          <button type="button" onClick={() => show('events')}>
-            记录
+          <button
+            type="button"
+            aria-label="记录"
+            title="记录"
+            onClick={() => show('events')}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              className="pk-tool-mark"
+            >
+              <rect x="6" y="3" width="14" height="18" rx="2" />
+              <path d="M4 7h4m-4 5h4m-4 5h4m3-9h6m-6 4h6m-6 4h4" />
+            </svg>
           </button>
         )}
         <button
           type="button"
           onClick={() => show('boards')}
           aria-label="全桌场地"
+          className="pk-all-fields"
+          title="全桌场地"
         >
           {publicTable ? '场地' : '全桌'}
         </button>
@@ -199,7 +220,7 @@ function Grid({ c, b, seat }: { c: CampProps; b: Board; seat: string }) {
           <>
             <Tile
               face={face}
-              large={rect.h >= 135 && rect.w >= 123}
+              large={rect.h >= 128 && rect.w >= 98}
               copy={copy?.value}
             />
             {chosen && (
@@ -453,15 +474,14 @@ function hint(c: CampProps) {
     { phase, actor, game } = t;
   if (c.finished && !t.result) return '对局已结束';
   if (t.dealt)
-    return (
-      (t.playing ? '选一张公开' : '等待其他人翻牌') +
-      ' · ' +
-      t.short(t.turnSeat) +
-      '先手'
-    );
+    return t.playing
+      ? c.guidance && !c.l.tiny
+        ? '选自己的任意一格。首翻不会发动能力'
+        : '选一张翻开'
+      : '等待其他人翻牌';
   if (t.passing && actor)
     return t.lastPass
-      ? '最后一棒 · 换出牌弃底'
+      ? '最后一棒，换出牌放弃牌底'
       : '换出牌传给 ' + t.short(t.next(actor));
   if (!t.playing) {
     const recent = game.events.at(-1);
@@ -471,15 +491,15 @@ function hint(c: CampProps) {
     case 'mew-other':
       return '选朋友的一张牌';
     case 'mew-self':
-      return '必须换入 · 不触发能力';
+      return '必须换入，不发动能力';
     case 'charizard-choice':
       return '选一张自己的暗牌';
     case 'charizard-view':
       return describe(t.peek?.card);
     case 'snorlax-choice':
-      return '任选两格 · 朝向不变';
+      return '选两格，保持牌面朝向';
     case 'rocket-pikachu':
-      return '皮卡丘面 · 所有人同一格换新牌';
+      return '选一格，全桌同位换新牌';
     case 'rocket-meowth':
       return '必须换入火箭队';
     case 'place': {
@@ -491,7 +511,7 @@ function hint(c: CampProps) {
           : '换入可' + skill;
       return t.find('discard-held')
         ? '换入一格或弃掉'
-        : '弃牌顶取牌 · 必须换入';
+        : '从弃牌顶取牌，必须换入';
     }
     case 'draw':
       return game.deckCount

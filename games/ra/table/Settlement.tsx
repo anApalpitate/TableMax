@@ -3,105 +3,17 @@ import { type Props, where } from './Controls';
 import {
   type Tile,
   type Table,
-  type Score,
   type Seat,
   face,
+  eraLabel,
+  finalRanks,
   plus,
   title,
   paid,
   ink,
 } from './domain';
 import { Gallery, Portrait } from './Ledger';
-import { art } from './assets';
-
-type Part = 'pharaoh' | 'god' | 'gold' | 'river' | 'civilization';
-const parts: Part[] = ['pharaoh', 'god', 'gold', 'river', 'civilization'];
-const names: Record<Part, string> = {
-  pharaoh: '法老',
-  god: '神明',
-  gold: '黄金',
-  river: '河流',
-  civilization: '文明',
-};
-const glyphs: Record<Part, string> = {
-  pharaoh: 'pharaoh',
-  god: 'god',
-  gold: 'gold',
-  river: 'flood',
-  civilization: 'writing',
-};
-
-function evidence(items: Tile[], t: Table) {
-  const count = (kind: Tile['kind']) =>
-    items.filter((a) => a.kind === kind).length;
-  const gods = count('god'),
-    gold = count('gold'),
-    flood = count('flood'),
-    nile = count('nile'),
-    pharaoh = count('pharaoh');
-  const civ = new Set(
-    items.filter((a) => a.kind === 'civilization').map((a) => a.face),
-  ).size;
-  const ranks =
-    t.settlement?.holdings.map(
-      (h) => h.ids.filter((id) => face(id).kind === 'pharaoh').length,
-    ) ?? [];
-  const best = Math.max(...ranks),
-    worst = Math.min(...ranks);
-  const rank =
-    best === worst
-      ? '全席相同'
-      : pharaoh === best
-        ? '最多'
-        : pharaoh === worst
-          ? '最少'
-          : '居中';
-  return {
-    pharaoh: pharaoh + ' 枚，' + rank,
-    god: gods + ' 枚未用',
-    gold: gold + ' 枚',
-    river: flood
-      ? '洪水 ' + flood + '，尼罗河 ' + nile
-      : '无洪水，尼罗河 ' + nile,
-    civilization: civ + ' 种',
-  };
-}
-
-function Total({
-  t,
-  score,
-  before,
-}: {
-  t: Table;
-  score: Score;
-  before: Tile[] | undefined;
-}) {
-  const basis = before ? evidence(before, t) : undefined;
-  const capped =
-    Object.values(score.parts).reduce((a, b) => a + b, 0) !== score.delta;
-  return (
-    <>
-      <div className="sun-lines">
-        {parts.map((k) => (
-          <div key={k}>
-            <img src={art(glyphs[k])} alt="" />
-            <strong>{names[k]}</strong>
-            <span>{basis?.[k] ?? '—'}</span>
-            <b
-              className={
-                score.parts[k] > 0 ? 'gain' : score.parts[k] < 0 ? 'cost' : ''
-              }
-            >
-              {plus(score.parts[k])}
-            </b>
-          </div>
-        ))}
-      </div>
-      {capped && <p>累计分最低为 0，本次实际变化 {plus(score.delta)} 分。</p>}
-      <p>纪念物和太阳盘在第三时代计分。</p>
-    </>
-  );
-}
+import { ScoreTablet } from './ScoreTablet';
 
 function Shift({
   t,
@@ -114,6 +26,14 @@ function Shift({
 }) {
   const retained = p.held;
   const out = before?.filter((a) => !retained.some((b) => b.id === a.id));
+  if (t.game.phase === 'ended')
+    return (
+      <>
+        <h3>终局藏品</h3>
+        <Gallery items={retained} />
+        <p>同分时比较本席最高的单枚太阳盘。正反面都计，中央盘除外。</p>
+      </>
+    );
   return (
     <>
       <h3>保留 {retained.length} 枚</h3>
@@ -124,10 +44,12 @@ function Shift({
           <Gallery items={out} none="没有弃置石板" />
         </>
       )}
-      <p>
-        新首席为 {t.who(t.game.actor)}，持有全场玩家中面值最高的{' '}
-        {Math.max(...t.actor!.disks)} 号盘。
-      </p>
+      {t.actor && (
+        <p>
+          新首席为 {t.who(t.game.actor)}，持有全场玩家中面值最高的{' '}
+          {Math.max(...t.actor.disks)} 号盘。
+        </p>
+      )}
     </>
   );
 }
@@ -180,10 +102,14 @@ function Sequence({ t }: { t: Table }) {
           );
         return null;
       })}
-      <p>
-        未拍出的石板清空，中央盘 {t.game.center}{' '}
-        留在原位。各席太阳盘恢复可用，拉进度归零。
-      </p>
+      {t.game.phase === 'ended' ? (
+        <p>第三时代结束。总分最高者获胜，同分时比较最高的单枚太阳盘。</p>
+      ) : (
+        <p>
+          未拍出的石板清空，中央盘 {t.game.center}{' '}
+          留在原位。各席太阳盘恢复可用，拉进度归零。
+        </p>
+      )}
     </>
   );
 }
@@ -198,10 +124,14 @@ export function Handover({
   change: (seat: string) => void;
 }) {
   const { l, t } = ctx;
-  const score = t.latest(seat),
-    before = t.settled(seat);
+  const final = t.game.phase === 'ended';
+  const [era, viewEra] = useState<number>();
+  const latest = t.latest(seat);
+  const score = t.history(seat).find((s) => s.epoch === era) ?? latest;
+  const before = score === latest ? t.settled(seat) : undefined;
+  const ranks = finalRanks(t.game);
   const [tab, flip] = useState<'score' | 'shift' | 'last' | 'seats'>(
-    score ? 'score' : 'shift',
+    final ? 'seats' : score ? 'score' : 'shift',
   );
   const shown = tab === 'score' && !score ? 'shift' : tab;
   const scroll = useRef<HTMLDivElement>(null);
@@ -233,7 +163,9 @@ export function Handover({
             <b>
               {score.total - score.delta} → {score.total} 分
             </b>
-            <span>本时代 {plus(score.delta)}</span>
+            <span>
+              {eraLabel(score.epoch)} {plus(score.delta)}
+            </span>
           </>
         ) : (
           <>
@@ -244,7 +176,11 @@ export function Handover({
       </div>
       <section
         className="sun-tally"
-        aria-label="第一时代结算"
+        aria-label={
+          final
+            ? '整局结算'
+            : eraLabel(t.settlement?.epoch ?? t.game.epoch - 1) + '结算'
+        }
         style={{
           left: l.w * tableLeft,
           top: l.gallery ? l.h * 0.405 : l.bar + 11,
@@ -260,34 +196,70 @@ export function Handover({
               aria-pressed={key === shown}
             >
               {
-                { score: '分项', shift: '去留', last: '收尾', seats: '各席' }[
-                  key
-                ]
+                {
+                  score: '分项',
+                  shift: final ? '藏品' : '去留',
+                  last: '收尾',
+                  seats: final ? '名次' : '各席',
+                }[key]
               }
             </button>
           ))}
         </nav>
         <div ref={scroll} className="sun-pages" tabIndex={0}>
           {shown === 'score' && score && (
-            <Total t={t} score={score} before={before} />
+            <>
+              {final && (
+                <nav aria-label="时代计分">
+                  {t.history(seat).map((s) => (
+                    <button
+                      type="button"
+                      key={s.epoch}
+                      aria-pressed={s.epoch === score.epoch}
+                      onClick={() => viewEra(s.epoch)}
+                    >
+                      {eraLabel(s.epoch)}
+                    </button>
+                  ))}
+                </nav>
+              )}
+              <ScoreTablet t={t} seat={seat} score={score} before={before} />
+            </>
           )}
           {shown === 'shift' && <Shift t={t} p={seat} before={before} />}
           {shown === 'last' && <Sequence t={t} />}
           {shown === 'seats' && (
             <div className="sun-parties">
-              {t.game.players.map((p) => (
+              {(final
+                ? ranks.map((rank) => t.get(rank.seat)!)
+                : t.game.players
+              ).map((p) => (
                 <button
                   key={p.seat}
                   onClick={() => {
                     change(p.seat);
+                    viewEra(undefined);
                     flip(t.latest(p) ? 'score' : 'shift');
                   }}
                 >
                   <Portrait t={t} p={p} />
                   <strong>{t.who(p.seat)}</strong>
                   <span>
-                    {p === t.actor ? '新首席' : '保留 ' + p.held.length + ' 枚'}
+                    {final
+                      ? p.seat === t.game.winner
+                        ? '获胜'
+                        : '第 ' +
+                          ranks.find((r) => r.seat === p.seat)?.rank +
+                          ' 名'
+                      : p === t.actor
+                        ? '新首席'
+                        : '保留 ' + p.held.length + ' 枚'}
                   </span>
+                  {final && ranks.find((r) => r.seat === p.seat)?.tied && (
+                    <span>
+                      最高盘 {ranks.find((r) => r.seat === p.seat)?.highest}
+                    </span>
+                  )}
                   {t.score(p) !== undefined && <b>{t.score(p)} 分</b>}
                 </button>
               ))}

@@ -1,76 +1,12 @@
 import type { CSSProperties } from 'react';
 import { cardArt } from '../../../assets/games/pokemon-encounters/catalog';
 import { points, type Face, type Field } from './field';
+import { AbilityIcon } from '../ui/AbilityIcon';
+import { abilityMark } from '../ui/ability-mark';
 
 export function Totem() {
-  return (
-    <svg className="pk-emblem" viewBox="0 0 100 100" aria-hidden="true">
-      <circle
-        cx="50"
-        cy="50"
-        r="45"
-        fill="#15586a"
-        stroke="#123e54"
-        strokeWidth="4"
-      />
-      <circle
-        cx="50"
-        cy="48"
-        r="45"
-        fill="#ffc362"
-        stroke="#ffecac"
-        strokeWidth="2.8"
-      />
-      <circle
-        cx="50"
-        cy="49"
-        r="39"
-        fill="#17647b"
-        stroke="#a36b3d"
-        strokeWidth="1.8"
-      />
-      <circle
-        cx="50"
-        cy="48"
-        r="35"
-        fill="#228788"
-        stroke="#ffdc83"
-        strokeWidth="1.8"
-      />
-      <path
-        d="M50 14Q56 39 86 48Q56 54 50 83Q43 54 14 48Q43 39 50 14"
-        fill="#ffe0a0"
-      />
-      <path
-        d="M30 28L50 38L70 28L60 48L70 68L50 58L30 68L40 48Z"
-        fill="#f6ae4d"
-      />
-      <circle
-        cx="50"
-        cy="48"
-        r="17"
-        fill="#934d29"
-        stroke="#fff2b3"
-        strokeWidth="3"
-      />
-      <circle
-        cx="50"
-        cy="47"
-        r="12"
-        fill="#ef6349"
-        stroke="#b63d34"
-        strokeWidth="2"
-      />
-      <ellipse
-        cx="46"
-        cy="42"
-        rx="5"
-        ry="3"
-        transform="rotate(-32 46 42)"
-        fill="#ffe2ab"
-      />
-    </svg>
-  );
+  // The same decorated back is rendered for every concealed card.
+  return <span className="pk-emblem" aria-hidden="true" />;
 }
 export function Portrait({ id }: { id: string }) {
   return (
@@ -93,6 +29,7 @@ export function Tile({
   copy?: number | undefined;
 }) {
   const art = face ? cardArt(face.categoryId) : null;
+  const mark = abilityMark(face);
   return (
     <span
       className={'pk-tile ' + (face ? 'pk-front' : 'pk-back')}
@@ -102,6 +39,15 @@ export function Tile({
         <>
           <Portrait id={face.categoryId} />
           <b className="pk-points">{points(copy ?? face.value)}</b>
+          {mark && large && (
+            <span
+              className="pk-ability-mark"
+              aria-label={mark.label}
+              title={mark.label}
+            >
+              <AbilityIcon kind={mark.kind} />
+            </span>
+          )}
           {large && <span className="pk-cardname">{face.name}</span>}
         </>
       ) : (
