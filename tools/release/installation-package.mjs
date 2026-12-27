@@ -19,7 +19,7 @@ import {
 } from '../shared/workspace-root.mjs';
 import { versionIdentity } from '../shared/application-version.mjs';
 import { assertNoDeliveryLinks } from './delivery-paths.mjs';
-import { readWindowsExecutableSecurity } from '../shared/windows-executable-security.mjs';
+import { normalizeBuiltExecutableSecurity } from '../shared/windows-executable-security.mjs';
 import {
   assertInstallerSize,
   MAXIMUM_PACKAGE_BYTES,
@@ -580,9 +580,13 @@ export async function createInstallationExecutable({
   await mkdir(dirname(outputPath), { recursive: true });
   if (exclusiveOutput) await moveNewInstaller(sealed, outputPath);
   else await rename(sealed, resolve(outputPath));
-  const executableSecurity = await readWindowsExecutableSecurity(
+  // A Low label inherited from staging prevents Inno from creating its
+  // temporary directory. Check the final path before freezing the receipt.
+  assert.equal(hash(await readFile(outputPath)), inno.sha256);
+  const { after: executableSecurity } = await normalizeBuiltExecutableSecurity(
     resolve(outputPath),
   );
+  assert.equal(executableSecurity.sha256, inno.sha256);
   const frozenManifestPath = join(
     dirname(manifestPath),
     fixture
