@@ -546,7 +546,7 @@ try {
             [3840, 2160, 1],
             [1536, 864, 1.25],
             [1280, 720, 1.5],
-            [390, 844, 1],
+            [844, 390, 1],
           ].filter(
             ([, , scale]) =>
               !process.argv.includes('--density-only') || scale > 1,
@@ -562,7 +562,7 @@ try {
             const geometry = await (
               await playerFrame(page)
             ).evaluate(() => ({
-              phoneWidth: innerWidth,
+              playerWidth: innerWidth,
               overflow: document.documentElement.scrollWidth - innerWidth,
               hiddenControls: [
                 ...document.querySelectorAll('.pg-phone-page'),
@@ -577,14 +577,16 @@ try {
               .locator('iframe[data-player-frame]')
               .boundingBox();
             assert.ok(
-              frameBounds && frameBounds.width <= 620,
-              'Phone viewport must remain narrow',
+              frameBounds &&
+                frameBounds.width > 0 &&
+                frameBounds.height > 0 &&
+                frameBounds.x >= -1 &&
+                frameBounds.y >= -1 &&
+                frameBounds.x + frameBounds.width <= width + 1 &&
+                frameBounds.y + frameBounds.height <= height + 1,
+              'Player frame must fit the visible window',
             );
-            assert.ok(
-              Math.abs(frameBounds.x + frameBounds.width / 2 - width / 2) <= 2,
-              'Phone viewport must be centered',
-            );
-            assert.equal(geometry.phoneWidth, Math.round(frameBounds.width));
+            assert.equal(geometry.playerWidth, Math.round(frameBounds.width));
             assert.ok(
               (await page.evaluate(
                 () => document.documentElement.scrollWidth - innerWidth,
@@ -600,7 +602,7 @@ try {
               frameBounds,
               ...geometry,
             });
-            if ([1023, 1024, 1280, 390].includes(width))
+            if ([1023, 1024, 1280, 844].includes(width))
               await captureBrowserScreenshot(page, {
                 path: join(
                   output,

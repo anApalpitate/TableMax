@@ -7,7 +7,7 @@ import {
 } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { members, taskPaths, snapshot } from './task-outputs.mjs';
+import { members, safe, taskPaths, snapshot } from './task-outputs.mjs';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -50,11 +50,63 @@ const inside = (root, path) => {
   return !isAbsolute(local) && local !== '..' && !local.startsWith('..' + sep);
 };
 
+// A second, explicitly authorized cleanup may retire the original unclaimed
+// test outputs after handoff. Never rewrite the first receipt or infer a
+// retirement from an empty directory. Only a later sealed record can attest
+// to the entire set. Retained assets are always checked independently.
+function laterRetirement(root, file, task, receipt, consumed) {
+  const pointer = task.control + '/retired-by.txt';
+  if (!lstatSync(safe(root, pointer), { throwIfNoEntry: false })) return;
+  const id = file(pointer).toString().trim();
+  const later = taskPaths(id);
+  const summary = JSON.parse(file(later.control + '/summary.json'));
+  const seal = JSON.parse(file(later.control + '/consumed.json'));
+  const path = later.output + '/cleanup-receipt.json';
+  const proof = file(path);
+  if (
+    id === task.id ||
+    summary.version !== 1 ||
+    summary.taskId !== id ||
+    summary.status !== 'closed' ||
+    summary.capability !== 'history-only' ||
+    seal.digest !== summary.digest ||
+    seal.summaryHash !== sha256(JSON.stringify(summary)) ||
+    !summary.retained.some((f) => f.path === path && f.sha256 === sha256(proof))
+  )
+    throw new Error('Missing or changed cleanup receipt');
+  const record = JSON.parse(proof);
+  const matches = record.released?.filter((r) => r.taskId === task.id);
+  const released = matches?.[0];
+  if (
+    record.version !== 1 ||
+    record.taskId !== id ||
+    record.status !== 'removed' ||
+    matches?.length !== 1 ||
+    !/^[a-f0-9]{64}$/.test(record.manifestSha256) ||
+    !(Date.parse(record.finished) > Date.parse(receipt.finished)) ||
+    !(Date.parse(record.finished) >= Date.parse(summary.started)) ||
+    !(Date.parse(record.finished) <= Date.parse(summary.finished)) ||
+    !consumed.summaryHash ||
+    released?.summaryHash !== consumed.summaryHash ||
+    !receipt.unknown.length ||
+    released.count !== receipt.unknown.length ||
+    released.bytes !== receipt.unknownBytes ||
+    released.pathsHash !== sha256(JSON.stringify(receipt.unknown)) ||
+    !receipt.unknown.every(
+      (p) =>
+        p.startsWith(task.work + '/') || p.startsWith(task.output + '/ui/'),
+    )
+  )
+    throw new Error('Cleanup does not match the original residual files');
+  return { taskId: id, count: released.count, bytes: released.bytes };
+}
+
 // Read-only structural checks. This does not execute HTML, cleanup, or product code.
 export function auditTaskDelivery(root, delivery) {
   root = resolve(root);
   const failures = [];
   const checked = new Set();
+  let retirement;
   const fail = (reason) => failures.push({ reason });
   function file(path) {
     if (
@@ -123,7 +175,8 @@ export function auditTaskDelivery(root, delivery) {
         (receipt.status === 'closed') !== !receipt.unknown.length
       )
         throw new Error('Unfinished or invalid task receipt');
-      const expected = new Set(receipt.unknown);
+      retirement = laterRetirement(root, file, task, receipt, consumed);
+      const expected = new Set(retirement ? [] : receipt.unknown);
       for (const f of receipt.retained) {
         const historical = [
           ...(receipt.runs ?? []),
@@ -344,6 +397,7 @@ export function auditTaskDelivery(root, delivery) {
     taskId: id,
     type: delivery.type,
     checkedFiles: checked.size,
+    ...(retirement && { retirement }),
     failed: failures.length > 0,
     failures,
     limits:

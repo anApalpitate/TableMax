@@ -487,6 +487,74 @@ test('visual handoff must be complete and independent before cleanup', (t) => {
     false,
   );
 });
+test('a later sealed cleanup accounts only for the exact former unknown set', async (t) => {
+  const { root, id, path, output, control, put, close, delivery } = fixture(t);
+  const retained = output + '/report.json';
+  put(retained);
+  const original = close({ keep: [retained], reason: 'test report' });
+  assert.deepEqual(original.unknown, [path]);
+  unlinkSync(resolve(root, path));
+  assert(auditTaskDelivery(root, delivery).failed);
+  await new Promise((done) => setTimeout(done, 5));
+  for (const variant of [
+    'wrong-set',
+    'wrong-count',
+    'wrong-owner',
+    'wrong-summary',
+    'unsealed',
+    'exact',
+  ]) {
+    beginTask(root, variant);
+    const file = taskPaths(variant).output + '/cleanup-receipt.json';
+    const record = {
+      version: 1,
+      taskId: variant,
+      finished: new Date().toISOString(),
+      manifestSha256: hash('manifest'),
+      status: 'removed',
+      released: [
+        {
+          taskId: variant === 'wrong-owner' ? 'another' : id,
+          summaryHash: hash(
+            variant === 'wrong-summary' ? 'other' : JSON.stringify(original),
+          ),
+          pathsHash: hash(
+            variant === 'wrong-set'
+              ? 'other'
+              : JSON.stringify(original.unknown),
+          ),
+          count: variant === 'wrong-count' ? 2 : 1,
+          bytes: original.unknownBytes,
+        },
+      ],
+    };
+    put(file, record);
+    put(control + '/retired-by.txt', variant);
+    if (variant !== 'unsealed')
+      closeTask(root, variant, { apply: true, keep: [file], reason: 'audit' });
+    const result = auditTaskDelivery(root, delivery);
+    assert.equal(result.failed, variant !== 'exact', variant);
+    if (!result.failed) {
+      assert.equal(result.retirement.count, 1);
+      put(path);
+      assert(
+        auditTaskDelivery(root, delivery).failed,
+        'a reappearing file is unreported',
+      );
+      unlinkSync(resolve(root, path));
+      put(file, { ...record, finished: '2039-01-01T00:00:00Z' });
+      assert(auditTaskDelivery(root, delivery).failed, 'receipt changed');
+      put(file, record);
+      assert(!auditTaskDelivery(root, delivery).failed);
+      unlinkSync(resolve(root, retained));
+      assert(
+        auditTaskDelivery(root, delivery).failed,
+        'a missing retained file still fails',
+      );
+    }
+  }
+});
+
 test('matching index without matching pixels cannot substantiate reuse', (t) => {
   const { root, put } = fixture(t);
   const binding = { value: { test: 'example' }, reusable: true };

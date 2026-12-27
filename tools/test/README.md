@@ -323,7 +323,7 @@ version 1、version 2 和准确文件 Vitest 入口均关闭子项自动维护�
 | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | [platform/verify-card-layout.mjs](platform/verify-card-layout.mjs)                           | `pnpm verify:cards`                                                        |
 | [platform/verify-connection-entry.mjs](platform/verify-connection-entry.mjs)                 | `node tools/test/platform/verify-connection-entry.mjs`                     |
-| [platform/verify-debug-20261007.mjs](platform/verify-debug-20261007.mjs)                     | `node tools/test/platform/verify-debug-20261007.mjs`                       |
+| [早期问题复查](platform/verify-debug-20261007.mjs)                                           | 仅在原程序及夹具范围内追溯。紧凑电脑窗口不代表手机或新对局验收。           |
 | [platform/verify-debug-recovery.mjs](platform/verify-debug-recovery.mjs)                     | `node tools/test/platform/verify-debug-recovery.mjs`                       |
 | [platform/verify-debug-remote.mjs](platform/verify-debug-remote.mjs)                         | `node tools/test/platform/verify-debug-remote.mjs`                         |
 | [platform/verify-experience.mjs](platform/verify-experience.mjs)                             | `pnpm verify:experience`                                                   |
