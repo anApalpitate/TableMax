@@ -70,7 +70,7 @@ test('component risk selections supplement the core and exact subsets never expa
 
 test('ambiguous and unavailable selections are rejected before rendering', () => {
   for (const args of [
-    ['--risk=390x660'],
+    ['--risk=660x390'],
     ['--risk=712x336'],
     ['--risk=960x540,960x540'],
     ['--risk='],
@@ -83,6 +83,6 @@ test('ambiguous and unavailable selections are rejected before rendering', () =>
   assert.throws(() =>
     componentViewports({ ...desktop, args: ['--matrix=risk'], targeted: true }),
   );
-  for (const arg of ['', '960x540,960x540', '960x540x1', '390x660'])
+  for (const arg of ['', '960x540,960x540', '960x540x1', '660x390'])
     assert.throws(() => targetedSizes(arg, host.legacy));
 });

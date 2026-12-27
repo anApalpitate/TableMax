@@ -370,7 +370,6 @@ const verificationScopes = {
     scopes: ['game:pokemon-encounters', 'shared'],
     scene: 'garden slots trail peek',
   },
-  'tools/test/games/manila/verify-manila.mjs': ['game:manila'],
   'tools/test/games/manila/verify-table-entry.mjs': {
     scopes: ['game:manila', 'box', 'shared'],
     scene: 'entry orientation fullscreen',
@@ -387,14 +386,7 @@ const verificationScopes = {
     scopes: ['game:manila', 'shared'],
     scene: 'voyage harbor dock',
   },
-  'tools/test/games/manila/verify-skiff.mjs': {
-    scopes: ['game:manila', 'shared', 'tooling'],
-    scene: 'skiff harbor mesh',
-  },
   'tools/test/games/power-grid/verify-match.mjs': ['game:power-grid', 'shared'],
-  'tools/test/games/manila/verify-manila-design.mjs': ['game:manila'],
-  'tools/test/games/manila/verify-manila-touch.mjs': ['game:manila'],
-  'tools/test/games/manila/verify-manila-harbor.mjs': ['game:manila'],
   'tools/test/games/avalon/verify-configured-delivery.mjs': [
     'game:avalon',
     'box',
@@ -428,7 +420,7 @@ const verificationScopes = {
     scene: 'bids disk tiles price',
     jointArgs: [
       '--matrix=risk',
-      '--risk=390x660,2560x1440,2560x1600,3440x1440,3840x2160',
+      '--risk=660x390,2560x1440,2560x1600,3440x1440,3840x2160',
       '--boundary=desktop:1071x740,desktop:1072x740,desktop:1073x740',
       '--probe=height:1000x580',
     ],

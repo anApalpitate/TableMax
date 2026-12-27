@@ -145,10 +145,6 @@ test('source auction, restart and package baselines only run in their declared s
     ['tools/test/games/ra/verify-bidding.mjs', ['game:ra', 'shared']],
     ['tools/test/games/manila/verify-voyage.mjs', ['game:manila', 'shared']],
     [
-      'tools/test/games/manila/verify-skiff.mjs',
-      ['game:manila', 'shared', 'tooling'],
-    ],
-    [
       'tools/test/games/manila/verify-projection.mjs',
       ['game:manila', 'shared', 'tooling'],
     ],
@@ -269,14 +265,15 @@ test('Pokemon layout mode is isolated without registering the legacy full polish
   );
 });
 
-test('Manila checks are isolated from every other game and shared product scope', () => {
+test('Manila rules are isolated and the accounts scene also needs the shared host', () => {
   for (const file of [
     'games/manila/rules/rules.test.ts',
     'apps/server/src/manila.test.ts',
   ])
     assert.deepEqual(unitTestScopes(file), ['game:manila']);
-  const selected = plan(item('tools/test/games/manila/verify-manila.mjs'));
-  assert.doesNotThrow(() => validateBatchScope(selected, 'game:manila'));
+  const selected = plan(item('tools/test/games/manila/verify-accounts.mjs'));
+  assert.doesNotThrow(() => validateBatchScope(selected, 'shared,game:manila'));
+  assert.throws(() => validateBatchScope(selected, 'game:manila'), /outside/);
   assert.throws(() => validateBatchScope(selected, 'game:uno'), /outside/);
 });
 

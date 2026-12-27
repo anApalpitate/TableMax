@@ -61,7 +61,6 @@ export async function sweepScene(
       const steps = sceneViewports({
         boundary,
         risks,
-        landscapeTable: true,
       }).filter(
         (t) =>
           t.device === c.device &&

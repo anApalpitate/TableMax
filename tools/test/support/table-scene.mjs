@@ -43,8 +43,6 @@ export async function paintedTable(report, open, role, token, selector) {
       height: Math.round(bounds.height),
       pixels: [canvas.width, canvas.height],
       dpr: window.devicePixelRatio,
-      ariaHidden: node.getAttribute('aria-hidden'),
-      hitArea: getComputedStyle(node).pointerEvents,
       resources: performance
         .getEntriesByType('resource')
         .filter((x) => /\.(wasm|pck)$/.test(x.name))
@@ -55,8 +53,13 @@ export async function paintedTable(report, open, role, token, selector) {
         })),
     };
   });
-  assert.equal(measured.ariaHidden, 'true');
-  assert.equal(measured.hitArea, 'none');
+  // Input can come from scene picking, equivalent controls or both.
+  // Mounting alone says nothing about selecting an object or submitting.
+  assert(measured.width > 0 && measured.height > 0, 'Empty scene viewport');
+  assert(
+    measured.pixels.every((n) => n > 0),
+    'Empty drawing buffer',
+  );
   measured.resources.push(...(await displayResources(client.page)));
   assert(measured.resources.some((r) => r.type === 'wasm' && r.decoded > 0));
   assert(measured.resources.some((r) => r.type === 'pck' && r.decoded > 0));

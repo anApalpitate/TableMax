@@ -2,6 +2,10 @@
 
 ## 桌面场景
 
+允许先在独立的 Godot 工程试用场景树、导入模型、贴图、动画、材质或字体。现行打包脚本的游戏输入只识别 `.gd` 和 `.gdshader`。这是此版构建能力，不能据此排除美术方向。独立试作不放进会被该脚本扫描的正式场景目录。临时输出归当前任务，正式素材按[工作区与来源](../../docs/reference/project-structure.md#外部美术素材工作区)处理。
+
+引入 `.tscn`、GLB 等正式资产时，随所选方案接入对应导入与导出流程，核验依赖闭包、来源授权、文件类型、引用路径、二进制指纹、离线加载、容量及降级。不能只往文本扩展名列表追加二进制后缀，也不能把房间数据或凭证打进包。此项待新样件选定后实施。
+
 普通构建使用仓库内已核对的各玩法 `table.pck`。初次准备可在根目录运行 [`node tools/build/godot-web.mjs`](godot-web.mjs)，按 SHA-256 核对官方单线程模板、逐项运行文件与许可，写到 `.cache/godot-web/4.8-stable/`。首次联网需 curl 和 tar，Linux 另用 unzip。也可提前放入从[官方 4.8 模板](https://godotengine.org/download/archive/4.8-stable/)提取的 `web_nothreads_release.zip` 及对应原版 `LICENSE.txt` 和 `COPYRIGHT.txt`。构建复用缓存前仍核对内容。升级引擎时同时核对取件区间、引擎字节、前端路径与脚本完整性、临时输出识别和许可。
 
 改动 `games/<id>/scene/` 后，用 `TABLEMAX_GODOT` 指向标准版 `4.8.stable.official.6b1d9928d` 可执行文件，运行 [`node tools/build/pack-table.mjs manila`](pack-table.mjs)，将末尾换为实际游戏 ID。Windows 默认识别上述缓存里的 `Godot_v4.8-stable_win64_console.exe`。修改[共享场景](scene/surface.gd)后重建所有引用它的包。带上源码、`assets/games/<id>/table.pck` 和 `table-pack.json` 同步提交。打包时执行无窗口加载，核对脚本报错。正式构建另验自有目录、输入指纹、字节和校验值。引擎复用与加载边界见[构建与运行](../../docs/reference/build-and-run.md#godot-web-桌面场景)。

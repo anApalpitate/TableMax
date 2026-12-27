@@ -1,8 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-  sceneAxis as axis,
-  sceneFrame as tableFrame,
-} from '@tablemax/web-host';
+import { sceneAxis as axis } from '@tablemax/web-host';
 import {
   railPercent,
   readRail,
@@ -11,19 +8,6 @@ import {
 } from './harbor-space';
 
 describe('harbor coordinates', () => {
-  it('expands in the limiting direction and leaves space at extreme aspect ratios', () => {
-    expect(tableFrame(1280, 720, 1920, 1080, 1.8)).toEqual({
-      width: 1920,
-      height: 1080,
-      scale: 1,
-    });
-    expect(tableFrame(3440, 1440, 1920, 1080, 1.8).width).toBe(2560);
-    expect(tableFrame(3840, 2160, 1920, 1080, 1.8)).toEqual({
-      width: 3456,
-      height: 1944,
-      scale: 1.8,
-    });
-  });
   it('uses the same position for pointers, labels and the first animation frame in both views', () => {
     for (const vertical of [true, false]) {
       for (const width of [72, 173.5, 620, 621, 1130, 1870.75]) {

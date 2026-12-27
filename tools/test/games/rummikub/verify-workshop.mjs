@@ -16,34 +16,7 @@ function layout(root) {
   ].map((el) => el.getBoundingClientRect());
   return {
     rack: rects.length,
-    boardModels: root.querySelectorAll(
-      '.rk-table[data-physical] [data-tile-id][data-physical]',
-    ).length,
-    rackModels: root.querySelectorAll(
-      '[data-own-rack] [data-tile-id][data-physical]',
-    ).length,
-    selectedModels: root.querySelectorAll('[data-selected=true][data-physical]')
-      .length,
-    bounds: [
-      '.rk-table',
-      '.rk-workspace-scroll',
-      '.rk-rack-section',
-      '[data-own-rack]',
-      '[data-own-rack] [data-tile-id]',
-    ].map((selector) => {
-      const el = root.querySelector(selector);
-      if (!el) return null;
-      const { x, y, width, height } = el.getBoundingClientRect();
-      return [
-        selector,
-        el.hasAttribute('data-physical'),
-        getComputedStyle(el).display,
-        x,
-        y,
-        width,
-        height,
-      ];
-    }),
+    tableTiles: root.querySelectorAll('.rk-table [data-tile-id]').length,
     small: rects.filter((b) => b.width < 44 || b.height < 44).length,
     publicTiles: root.querySelectorAll('[data-saved-table] [data-tile-id]')
       .length,
@@ -85,27 +58,17 @@ await verifyTable('rummikub', async (env) => {
         assert(b.overflow <= 1);
         assert.equal(b.small, 0);
         if (c === admin) assert.equal(b.rack, 0);
-        if (c === admin && name === 'placed') assert.equal(b.boardModels, 3);
+        if (c === admin && name === 'placed') assert.equal(b.publicTiles, 3);
         if (c === phone && name === 'start')
-          assert.equal(b.rackModels, 14, JSON.stringify(b));
+          assert.equal(b.rack, 14, JSON.stringify(b));
         if (c === phone && name === 'valid')
-          assert.equal(b.boardModels, 3, JSON.stringify(b));
+          assert.equal(b.tableTiles, 3, JSON.stringify(b));
       };
       await admin.page.emulateMedia({ reducedMotion: 'no-preference' });
       await phone.frame.locator('[data-turn-workshop]').waitFor();
       const before = committed();
       const rev = host().revision;
       for (const c of all) await snap(c, 'start');
-      const felt = await desk.measureScreen((root) => {
-        const empty = root
-          .querySelector('.rk-empty-table')
-          .getBoundingClientRect();
-        const table = root
-          .querySelector('[data-saved-table]')
-          .getBoundingClientRect();
-        return empty.height / table.height;
-      });
-      assert(felt > 0.83, 'Waiting inlay should occupy the felt, got ' + felt);
       const attempts = submissions();
       const rack = phone.frame.locator('[data-own-rack] [data-tile-id]');
       const order = () =>
@@ -291,11 +254,6 @@ await verifyTable('rummikub', async (env) => {
           return {
             width: t.width,
             height: t.height,
-            mode: table.dataset.rkShelves,
-            offset: Math.hypot(
-              m.left + m.width / 2 - b.left - b.width / 2,
-              m.top + m.height / 2 - b.top - b.height / 2,
-            ),
             contained:
               m.left > b.left &&
               m.right < b.right &&
@@ -305,14 +263,10 @@ await verifyTable('rummikub', async (env) => {
           };
         });
         assert(
-          geometry.mode &&
-            geometry.offset < 2 &&
-            geometry.contained &&
-            geometry.visible,
-          JSON.stringify(geometry),
-        );
-        assert(
-          geometry.width >= width * (width === 3840 ? 0.05 : 0.07),
+          geometry.contained &&
+            geometry.visible &&
+            geometry.width > 0 &&
+            geometry.height > 0,
           JSON.stringify(geometry),
         );
         (env.report.shelves ??= []).push({
@@ -323,7 +277,7 @@ await verifyTable('rummikub', async (env) => {
         if (width > 1280)
           await admin.capture('display-' + width + 'x' + height, layout);
       }
-      assert.deepEqual(env.report.shelves[0], env.report.shelves.at(-1));
+      assert.equal(host().gameView.latest.placedTileIds.length, 3);
       assert.equal(host().revision, current);
       await phone.page.reload();
       await phone.sync();

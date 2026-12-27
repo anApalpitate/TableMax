@@ -40,11 +40,11 @@ node tools/test/platform/verify-save-storage-games.mjs <上一步最后一行JSO
 
 ### 当前源码界面与离线审阅
 
-[阿瓦隆十席议事](games/avalon/verify-council.mjs)使用 version 2 计划，范围 `game:avalon,shared`，Node 参数 `--import=tsx`，脚本参数依次为任务 ID 与全新轮次 ID。以种子 5 在本机回环服务开局，验证三种布局、十席头像、组队草稿、提名密投、匿名任务、历史回看和回退。前七席继续使用既有预设，超出末项后从预设列表开头顺取。报告、输入清单和截图索引在 `artifacts/maintenance/<任务 ID>/ui/<轮次 ID>/`，临时构建与隔离数据在 `tmp/<任务 ID>/ui/<轮次 ID>/`。
+[阿瓦隆十席议事](games/avalon/verify-council.mjs)使用 version 2 计划，范围 `game:avalon,shared`，Node 参数 `--import=tsx`，脚本参数依次为任务 ID 与全新轮次 ID。以种子 5 在本机回环服务开局，验证两种角色在管理、电脑玩家和手机玩家上的表现、十席头像、组队草稿、提名密投、匿名任务、历史回看和回退。前七席继续使用既有预设，超出末项后从预设列表开头顺取。报告、输入清单和截图索引在 `artifacts/maintenance/<任务 ID>/ui/<轮次 ID>/`，临时构建与隔离数据在 `tmp/<任务 ID>/ui/<轮次 ID>/`。
 
-[跨玩法界面验证](platform/verify-public-screen-retirement-ui.mjs)支持 `--phase=layout-baseline`。此脚本覆盖七款，太阳神另用[真实竞拍](games/ra/verify-bidding.mjs)。默认分别采集管理端 1280×720、手机玩家 390×844 和电脑玩家 1280×720。用 `--only=uno-host-1920,manila-player-320,power-grid-player-390x660` 只选指定组。可按实际需求指定 `-host-960`、`-host-2560x1440`、`-host-2560x1600`、`-host-3440`、`-host-3840`、`-desktop-712x336` 或 `-desktop-844x390`。直接组件按净区渲染，横向手机在独立的外框检查中验证。加 `--risk-density` 选择拉密至少 60 张桌面牌与电力公司 30 城的合法推进夹具。拉密会逐张核对完整授权投影，保留最后一手跨过 60 张的牌。加 `--prepare-only` 仅准备密集夹具，不产生渲染通过项。
+[跨玩法界面验证](platform/verify-public-screen-retirement-ui.mjs)支持 `--phase=layout-baseline`。此脚本覆盖七款，太阳神另用[真实竞拍](games/ra/verify-bidding.mjs)。默认分别采集管理端 1280×720、手机玩家 844×390 和电脑玩家 1280×720。用 `--only=uno-host-1920,manila-phone-568x320,power-grid-phone-660x390` 只选指定组。可按实际需求指定 `-host-960`、`-host-2560x1440`、`-host-2560x1600`、`-host-3440`、`-host-3840`、`-desktop-712x336` 或 `-desktop-844x390`。直接组件按净区渲染，手机转屏在独立的外框检查中验证。加 `--risk-density` 选择拉密至少 60 张桌面牌与电力公司 30 城的合法推进夹具。拉密会逐张核对完整授权投影，保留最后一手跨过 60 张的牌。加 `--prepare-only` 仅准备密集夹具，不产生渲染通过项。
 
-手机采用[精简竖屏验收](../../docs/reference/visual-design.md#精简竖屏验收2026-11-18)。主尺寸保持390×844；新增短屏、320px边界只在下方设置入口运行固定的共享外壳代表，不给各游戏追加完整矩阵。旧专项视口清单保留为定向诊断参数，不能据此恢复全量尺寸组合。
+盒子和对局按[不同方向](../../docs/reference/visual-design.md#手机盒子与横屏对局)采样。游戏主操作使用横放手机，竖放只验遮罩和恢复。原有净区、主机迁移对照不再要求新旧 DOM、文字行距、组件数量和坐标完全一致，保留真实投影、越权、动作和可用性检查。
 
 同入口的`--player-frame-smoke`仅与普通`--phase=layout-baseline`组合，脚本中的七款使用实际PlayerFrame和游戏iframe执行 844×390→390×844→844×390 牌桌方向检查，绑定同iframe／document／根DOM、键盘不可绕过及无规则动作；原版宝可梦额外合法摸牌后选位，拉密额外建立私有草稿并核对保留。其余玩法草稿须各自专项证据，不能从该冒烟推定全覆盖。夹具独立存为`legal-frame-fixtures.json`。密集管理4K可显式选择`rummikub-dense-host-3840`，表示3840×2160 CSS、DPR 1浏览器模拟，不代表物理电视。
 
@@ -126,19 +126,19 @@ node tools/test/runner/test-scoped.mjs --scope=full --plan=tmp/table-review/cand
 
 ### 三端物件定位
 
-通过版本 2 计划运行[马尼拉派遣定位](games/manila/verify-projection.mjs)，范围为 `game:manila,shared,tooling`。测试项用 `runtime: "node"`、`nodeArgs: ["--import=tsx"]`、`args: ["任务ID","新轮名"]` 和动态输入 `inputs: {"complete":false}`，任务与轮名使用小写英文、数字和短横线。沿用下方的回环服务与隔离 SQLite。浏览器按真实印刷位置点击，检查命中对象、派遣草稿、横屏门禁、重复回执和落盘。对照页在 `tmp/<任务ID>/ui/<新轮名>/preview.html`，读取同轮证据中的实际画面。只允许明确列出的公共锚点，逐图验证输入与哈希。角色私有截图限隔离审阅。
+通过版本 2 计划运行[马尼拉派遣定位](games/manila/verify-projection.mjs)，范围为 `game:manila,shared,tooling`。测试项用 `runtime: "node"`、`nodeArgs: ["--import=tsx"]`、`args: ["任务ID","新轮名"]` 和动态输入 `inputs: {"complete":false}`，任务与轮名使用小写英文、数字和短横线。沿用下方的回环服务与隔离 SQLite。浏览器按真实印刷位置点击，检查命中对象、派遣草稿、对局竖屏阻断与恢复、重复回执和落盘。对照页在 `tmp/<任务ID>/ui/<新轮名>/preview.html`，读取同轮证据中的实际画面。只允许明确列出的公共锚点，逐图验证输入与哈希。角色私有截图限隔离审阅。
 
 [通用诊断](support/scene-probe.mjs)接收当前授权页面内的对象选择器、热区和容器。先区分缺失、重复、不可见与越界，再判断指针到达的实际元素。外框位置由浏览器的独立测量换算。新增场景可使用[预览生成器](support/scene-preview.mjs)，传入指定锚点的展示名和画面索引。不要传入会话对象、令牌或完整 DOM。
 
 [源码牌桌](support/source-table.mjs)每轮重新构建，按[实际构建内容](support/scene-bundle.mjs)在同一任务内共用完全相同的网页目录。每次重新校验文件集及字节，前后不一致即失败。编译产物签名见报告 `web`。服务、浏览器、存档和检查结果各自独立。同一场景反复采样自动增加序号，防止覆盖早先的截图。检查器和共用目录的反例在[工具测试](support/scene-probe.test.mjs)，用 tooling 计划和 Node 的 `--test` 运行。
 
-[房间全流程](box/verify-living-room.mjs)与[场景尺寸](platform/verify-scene-frames.mjs)使用相同的版本 2 计划、Node 参数和新轮名，前者范围为盒子、共享及全部游戏，后者为共享、工具及全部游戏。前者用真实源码目录，从初始玩法筛选并切换到现代艺术，阻断首次游戏脚本再重试。后者可用环境变量 `TABLEMAX_SCENE_SET` 选择脚本已列出的场景，以逗号分隔。报告保留外框和实际游戏主界面、各端净区及绘制层。不要用 `.room-root` 的尺寸判断游戏是否出现，该连接容器使用 `display: contents`。
+[房间全流程](box/verify-living-room.mjs)与[场景尺寸](platform/verify-scene-frames.mjs)使用相同的版本 2 计划、Node 参数和新轮名，前者范围为盒子、共享及全部游戏，后者为共享、工具及全部游戏。前者用真实源码目录，从初始玩法筛选并切换到现代艺术，阻断首次游戏脚本再重试。后者可用环境变量 `TABLEMAX_SCENE_SET` 选择脚本已列出的场景，以逗号分隔。报告保留外框和实际游戏主体、边缘对象可达性与触控测量。不要用 `.room-root` 的尺寸判断游戏是否出现，该连接容器使用 `display: contents`。
 
 [UNO](games/uno/verify-circle.mjs)、[拉密](games/rummikub/verify-workshop.mjs)和[阿瓦隆](games/avalon/verify-council.mjs)使用对应游戏及共享范围。横屏操作后转竖屏再恢复，由 `checkDraftRotation` 在内存比较授权草稿，报告只记录遮罩、交互阻断、恢复和提交次数。桌面与窄屏的拖放、并发密投、刺杀确认另跟随真实流程。
 
 ### 航行与建城
 
-[船体对照](games/manila/verify-skiff.mjs)与三端定位采用相同参数和检查范围。使用当前五人航程分别打开两份授权管理画面，在同一保存动作比较原船和真实网格，并在玩家草稿中验证无设备及上下文丢失的回落。只在验证进程使用研究模型。三维专项为独立浏览器保留后退缓存，按可见性、冻结和恢复事件核对返回后的原页面。用 WebGL2 变换反馈读取船首、船心与系泊点，另记静桌重画、快速行动和抽样 JS 堆。正式场景已默认启用。三端定位另加 `TABLEMAX_SCENE_SWEEP=1` 时复用[尺寸选择](support/viewport-matrix.mjs)并加入本游戏边界。
+原船体网格比较属于早期研究，已退出当前验证清单。现行游戏的几何锚点只是特定实现的采样方式。跨款比较按[重构测试取舍](../../docs/reference/validation.md#重构时如何取舍测试)执行。
 
 [离线场景对照](support/scene-gallery.mjs)以 tooling 版本 2 计划运行，两个参数依次为任务 ID 和新页面名。读取 `tmp/<任务ID>/<页面名>.gallery.json` 中的 `limitations` 与 `groups`。每组有 title、heading、summary 和 items。每项提供 title、note、role（host／desktop／phone）、after 及可选 before，画面以 [轮名, PNG 文件名] 引用同一任务中已通过的源码牌桌报告。比对角色、版本、游戏、视口与逐图 SHA 后生成同名 HTML。自动打开并核验离线切换、按键、放大、移动端和依赖加载。页面不能替代实际交互检查。
 
@@ -148,15 +148,9 @@ node tools/test/runner/test-scoped.mjs --scope=full --plan=tmp/table-review/cand
 
 按[首轮记录](../../docs/reports/tabletop-relief-2026-12-24.md)选用版本 2 计划。`runtime` 为 `node`，`nodeArgs` 为 `["--import=tsx"]`，`args` 依次传任务 ID（不含 `tmp/`）和全新轮名。`game:power-grid,shared` 登记[建城与保存](games/power-grid/verify-construction.mjs)及[三人整局](games/power-grid/verify-match.mjs)。`game:manila,shared` 登记[五端航行](games/manila/verify-voyage.mjs)。均使用回环服务和隔离 SQLite，报告在 `artifacts/maintenance/<任务ID>/ui/<轮名>/`。
 
-[港湾](games/manila/verify-manila-harbor.mjs)与[触控](games/manila/verify-manila-touch.mjs)计划使用 `game:manila`。传 `--task=tmp/<任务ID>` 和 `--evidence=<新轮名>` 时，夹具写入任务临时目录，证据写入 `artifacts/maintenance/<任务ID>/manila/<轮名>/`。触控可显式选择 `--widths=320,390,620,621,749,750`，`--only=setup,pilot-small,pilot-large,labels` 检查调位、范围底色和数字间距。
-
 ## 马尼拉信息精简与行动引导
 
-该港湾入口也接受`--task=tmp/<安全任务名>`，将临时构建集中于任务下`manila/<evidence>`，正式证据归`artifacts/maintenance/<任务名>/manila/<evidence>`；省略时仍保留旧默认路径。参数迁移不等于旧全矩阵已执行。
-
-`games/manila/verify-manila-harbor.mjs --evidence=<新安全名称> --only=clarity-layout,action-guidance,stocks-finance --viewports=320x568,844x390`复用当前React与合法规则投影，检查岸上岗位实际字形／完整棋子居中、单份保存提示的字形碰撞与布局不变、全部玩家行动入口的呼吸／定位／减少动态、纯图形股票及独立抵押／赎回和强制付款。当前`clarity-layout`可用`--roles=player`或`--roles=host`限定两类角色，并用相同视口参数覆盖720p至4K；本轮仅完成该旧入口角色迁移和静态检查，实际前后主体证明使用上方统一源码矩阵。另外两组验证玩家行为及公开端秘密隔离。检查实现为[clarity-checks.mjs](games/manila/clarity-checks.mjs)，由原港湾脚本调用，不另建运行入口。
-
-以上通过现有`game:manila`显式批次计划执行，默认隐藏、静音、仅监听127.0.0.1。证据仍进入`artifacts/maintenance/manila-harbor-rebuild-20261017/mobile/<名称>`并绑定源码与参数；模拟视口和控制的运输状态不代表实体手机、Safari、系统DPI、真实服务或安装器验收。
+旧的港湾构图、固定断点和退役公共屏测试已撤下。检查行动者和本机选择的可辨性，用[派遣与定位](games/manila/verify-projection.mjs)及[收支与保存](games/manila/verify-accounts.mjs)选取实际交互。独立复核[待解决的登船与结算](../../docs/tasks/game-3d-adaptation.md#边实现边补的回归场景)，现有选择器与通过范围不覆盖全部重构目标。
 
 ## 开发盒子打开网址回归
 
@@ -231,17 +225,19 @@ version 1、version 2 和准确文件 Vitest 入口均关闭子项自动维护�
 
 ## 马尼拉各阶段验证入口
 
-《马尼拉》定向单测使用 `node tools/test/runner/test-scoped.mjs --scope=game:manila`；增量构建使用 `node tools/build/build.mjs --only=game:manila`。实际页面与载荷验证入口为 `node tools/test/games/manila/verify-manila.mjs --executable=<实际TableMax.exe> --zip=<对应内部payload.zip> --seats=5 --only=all --evidence=<新安全名称>`：人数接受3/4/5；`only=layout|phone|match|all`分别选择旧三端布局与保存动态、手机定向复验、自然完整对局或完整范围。该端侧矩阵待随工具迁移，旧完整包仍按原输入验证。布局包含真实竞价/回退、具体岗位草稿/确认及图文规则；手机复验固定移动UA和触摸，要求横屏实际内容宽至少800px，并核验浮球不遮挡必要信息或操作。每轮保存验证源码及SHA，载荷逐成员SHA在运行前后复核。默认静音隐藏、127.0.0.1隔离数据，支持320px短手机/横屏及720p至4K；内部ZIP仅核验输入，不作为用户交付。脚本需经 `game:manila` 批次计划运行以保留统一排序与失败账本。实现及实际验证结果见[马尼拉验证](../../docs/games/manila/validation-scenarios.md)。
+使用 `node tools/test/runner/test-scoped.mjs --scope=game:manila` 检查本游戏单测。网页场景按[计划入口](#从锚点或改动生成场景计划)选下列 ID，加上涉及的范围。推荐先看[源码示例](../../docs/reference/source-visual-verification.md#执行方式)。
 
-马尼拉触控源码验证使用 `node tools/test/games/manila/verify-manila-touch.mjs --evidence=<新安全名称> --only=setup,pilot-small,pilot-large,auction,waiting,labels,round-result`，可用 `--widths=320,390,430,844` 定向。真实React与合法投影检查44px箭头、起点和9、领航预算、草稿确认、操作列表居中、64px出价及手机房主下一航次。证据保留在 `artifacts/maintenance/manila-touch-layout-20261017/touch/<名称>`，默认静音隐藏、127.0.0.1；模拟触控不替代真实设备或完整安装系统链。
+| 选择                                             | 最小范围                   | 实际检查                                     |
+| ------------------------------------------------ | -------------------------- | -------------------------------------------- |
+| [entry](games/manila/verify-table-entry.mjs)     | game:manila,box,shared     | 盒子、进入、方向阻断与恢复                   |
+| [harbor3d](games/manila/verify-web-harbor.mjs)   | game:manila,shared,tooling | 当前运行时的渲染、预选、降级、恢复和重复请求 |
+| [projection](games/manila/verify-projection.mjs) | game:manila,shared,tooling | 现有航道物件定位、草稿、旋转与提交           |
+| [voyage](games/manila/verify-voyage.mjs)         | game:manila,shared         | 掷骰、登船与航行结果                         |
+| [accounts](games/manila/verify-accounts.mjs)     | game:manila,shared         | 权限、融资、写入失败、收支与回退             |
 
-马尼拉完整港湾定向验证使用 `node tools/test/games/manila/verify-manila-harbor.mjs --evidence=<新安全名称> --widths=320,390,430,844`，`--only=structure,setup,pilot-small,pilot-large,stability,boundary,payment,permissions,guards,rotation,viewport,tie,tail` 可选择组。真实React与合法投影检查唯一主滚动区、持续挂载、最低64px且按内容自然增高的控制槽、非零滚动选择／取消／保存、按需付款与抵押原位状态、旧决策提交拦截和权限；模拟触控与假运输不替代真实手机、服务端保存或完整安装验收。证据进入 `artifacts/maintenance/manila-harbor-rebuild-20261017/mobile/<名称>`。
+旧版仅校验画法、固定面板和强制竖屏的脚本不再派发。新场景按操作语义补测，不能把运行时加载成功当作设计验收。
 
-马尼拉整图返修增加 `node tools/test/games/manila/verify-manila-harbor.mjs --suite=composition --evidence=<新安全名称> --only=share,entries --widths=320,390,430,844`。`share`测“不购买股份／股份操作”外框同高、文字中心与入口尺寸；`entries`覆盖各行动阶段热区。原稳定性／权限组仍可按`--only`定向运行，证据进入 `artifacts/maintenance/manila-board-composition-20261017/mobile/<名称>`；假运输和模拟触控不代表真实服务、设备或安装验收。
-
-2026-10-20新增`--only=text-flow`，覆盖14个合法阶段的普通／现行上限昵称（8字中文、16字符半角及混合）、实际可出的最大竞价、操作展开、草稿、付款与恢复反馈。支持`--viewports=320x568,390x844,844x390`指定宽高组合，不能与`--widths`混用；`--widths`允许320至3840。对可见字形检查卡片归属、裁切祖先、文字／图标／控件碰撞及横向溢出，对主滚动区离屏字形不虚报固定顶栏碰撞；保存显示隐藏须保持其他组件矩形不变。金额来自合法自然局面，不将人为巨大整数称作实测上限。该脚本仍通过`game:manila`批次计划执行。
-
-马尼拉体验深化验证增加触摸无效／取消／合法落点、旋转保留草稿、货物与起点／领航拖放、点击与键盘及长按详情、确认区避让、手机显式声音开启与旧事件不补播、真实音频解码、终局演出和完整UI航次。`box/verify-box-layout.mjs --settings-only --zip=<实际payload.zip> --sha256=<SHA> --evidence=<新名>`执行三设置页正常／文字压力布局；共用几何方法为[settings-layout-measurement.mjs](box/settings-layout-measurement.mjs)。[installed-update-layout.mjs](installation/installed-update-layout.mjs)仅由正式安装验收在同次真实Native中调用，核支持状态、16项布局及身份／静音／窗口恢复，截图与报告进入安装证明；不触发在线检查、下载或更新。文字压力仅为明确标注的文本布局夹具，不代表真实错误或进度状态已发生。
+`box/verify-box-layout.mjs --settings-only --zip=<实际payload.zip> --sha256=<SHA> --evidence=<新名>`执行三设置页正常／文字压力布局；共用几何方法为[settings-layout-measurement.mjs](box/settings-layout-measurement.mjs)。[installed-update-layout.mjs](installation/installed-update-layout.mjs)仅由正式安装验收在同次真实Native中调用，核支持状态、16项布局及身份／静音／窗口恢复，截图与报告进入安装证明；不触发在线检查、下载或更新。文字压力仅为明确标注的文本布局夹具，不代表真实错误或进度状态已发生。
 
 ## 测试隔离与截图策略
 
@@ -621,7 +617,7 @@ node tools/test/runner/scene-plan.mjs --scope=shared,game:modern-art,game:ra --t
 两款竞拍的[场景计划生成器](runner/scene-plan.mjs)支持在显式 `--only=auction`、`--only=bids` 或两者同时指定时传入下表参数。参数进入计划、报告目录与重放校验。不带 `--write` 仅预览。以下示例测量嵌入游戏文档宽度 960 的两侧及等值点，高度保持 650。外框由实际反馈求得。
 
 ```powershell
-node tools/test/runner/scene-plan.mjs --task=layout-example --run=gallery-a --scope=shared,game:modern-art --only=auction --risk=390x660 --probe=width:960x650
+node tools/test/runner/scene-plan.mjs --task=layout-example --run=gallery-a --scope=shared,game:modern-art --only=auction --risk=660x390 --probe=width:960x650
 ```
 
 `--probe=height:1000x580` 用相同方式检查高度。配合 core 或 risk 使用，不能与 legacy、compare 混用。只对包含电脑构图或风险样本的局面执行，每侧最多六次定位，宽屏不可达时报告缺口并失败。候选外窗与已有尺寸相同时保留各项原因，共用一次观察。检查内窗实际尺寸、显示方向及媒体条件，不能由它推断嵌套容器也跨界。联合检查包含两款的内窗探测，旧轮重放按原参数验证，不能补认新证据。
@@ -631,10 +627,10 @@ node tools/test/runner/scene-plan.mjs --task=layout-example --run=gallery-a --sc
 | 使用情形     | 追加参数                                                                   | 实际范围                                                                                                             |
 | ------------ | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | 日常         | 省略或 `--matrix=core`                                                     | 电脑管理与电脑玩家 1280×720，手机牌桌 844×390。1920×1080 对照构图，568×320 检查短横屏，390×844 检查阻断和恢复。      |
-| 定向风险     | `--risk=390x660,712x336,844x390`                                           | 保留原样本名。手机对局把 390×660 转为 660×390，另两项为紧凑电脑玩家。                                                |
+| 定向风险     | `--risk=660x390,712x336,844x390`                                           | 第一项是短横屏手机，后两项是紧凑电脑玩家。                                                                           |
 | 断点两侧     | `--boundary=desktop:711x336,desktop:712x336,desktop:713x336,phone:740x360` | 只补指定外框。设备为 `host`、`desktop` 或 `phone`。盒子和早期独立组件夹具保留原布局。                                |
 | 全部既有风险 | `--matrix=risk` 或 `--risk=all`                                            | 在核心组上补齐 7 种风险尺寸及独立的桌面 844×390。可单选 960×540、2560×1440、2560×1600、3440×1440 或 3840×2160 等规格 |
-| 复现旧选单   | `--matrix=legacy`                                                          | 各游戏只回放旧入口实际到过的角色与尺寸，保留当前权限、回执与恢复断言                                                 |
+| 复现旧选单   | `--matrix=legacy`                                                          | 保留旧选单的角色覆盖，游戏按现行横向尺寸执行。历史竖屏编号不作为本轮输入。                                           |
 | 同一构建对照 | `--matrix=compare`                                                         | 一次构建串行运行历史、核心、风险三组。另开新轮次追加 `--order=core-first` 可互换前两组顺序。与定向参数互斥           |
 
 无参数的原始入口仍写入 `ui/<轮次ID>/`。带上述参数时写入 `matrix/<轮次ID>/`，两者分别位于 `tmp/<任务ID>/` 和 `artifacts/maintenance/<任务ID>/`。对照报告记录轮次顺序、三组独立耗时、组合数、分支、核心组缺口和风险组新增分支。先核根报告是否通过及输入是否稳定，不能单看子组。计时只反映本机执行开销。

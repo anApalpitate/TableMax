@@ -13,9 +13,10 @@
 ## 开始开发
 
 - **编写或审阅 Goal**。查[设计与官方用法复核](reference/goal-prompts.md)、[可复制模板](reference/goal-prompts.md#可复制模板)和[电力公司示例](reference/goal-prompts.md#电力公司建城示例)。
+- **新游戏、3D 化和大改**。先按[自由探索](reference/scene-design.md)比较美术方向和操作样件，再查[双端实测与开发接续](tasks/game-3d-adaptation.md)及[项目设计技能](../.agents/skills/frontend-design/SKILL.md)。
 - **改盒子或游戏 UI**：先查[用户美术偏好](reference/art-preferences.md#agent-使用入口)和[通用视觉](reference/visual-design.md)，再查[盒子视觉](reference/box-visual-design.md)或[游戏索引](games/README.md)。复用边界见[界面复用](reference/ui-composition.md)与[跨项目界面经验](reference/game-ui-lessons.md)。
 - **改设置**：查[统一设置](reference/box-visual-design.md#统一设置)；改可编辑阶段、权限或落盘时，再查[平台契约](reference/phase-02-platform-spec.md#游戏所属的开局设置与行动宽限2026-10-20)。
-- **改手机布局**：查[三类工作区](reference/visual-design.md#三类布局与宽高比适配)和[盒子竖屏与牌桌横屏](reference/visual-design.md#手机盒子与横屏对局)。游戏特例直达[马尼拉航道与宽屏](games/manila/visual-design.md#三类工作区与净区2026-10-29)、[阿瓦隆座位与断点](games/avalon/interaction.md#三类布局落地2026-10-29)或对应[游戏](games/README.md)。源码与真机证据见[布局接续](tasks/mobile-room-sync.md#仍需独立接续)。
+- **改手机布局**：查[三类工作区](reference/visual-design.md#三类布局与宽高比适配)和[盒子竖屏与牌桌横屏](reference/visual-design.md#手机盒子与横屏对局)。游戏场景按[两端各自的任务](reference/scene-design.md#同一局面两种任务)设计。源码与真机证据见[布局接续](tasks/mobile-room-sync.md#仍需独立接续)。
 - **改游戏规则或人机**：从[游戏索引](games/README.md)查采用版次、来源、秘密及验证。共享人机边界见[人机规格](reference/bot-players.md)，训练方法与强度判定见[本地人机训练](reference/bot-training.md)，本期结论见[阶段收束](tasks/bot-rise.md#任务接续速查)，新模块见[扩展指南](reference/game-development.md)。
 - **改入座、权限或同步**：查[身份、房主与信息权限](reference/phase-02-platform-spec.md#身份房主与信息权限)和[连接与连续游玩](reference/phase-02-platform-spec.md#连接与连续游玩)。
 - **改换机、回退或旧档恢复**：查[换机审批、撤销与重启领回](reference/phase-02-platform-spec.md#浏览器入座换机与外部连接2026-10-07)、[决策点回退与分支状态](reference/phase-02-platform-spec.md#提交回退与恢复语义)。旧档分别查[旧绑定字段兼容](reference/phase-02-platform-spec.md#160游戏选择手机房主与独立提交)和[发行匹配与旧模块缺失](games/README.md#模块交付与旧局恢复)。

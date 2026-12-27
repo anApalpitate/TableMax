@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 
-// Only the sizes the two original bidding verifiers actually visited. The
-// 712-wide regression came from a different fixture, not the old bidding run.
+// Legacy means the original coverage by role, expressed in current play
+// orientation. Only the separate rotation probe visits a portrait game.
 const original = {
   'modern-art': {
-    phone: ['320x568', '390x660', '390x844'],
+    phone: ['568x320', '660x390', '844x390'],
     host: [
       '1920x1080',
       '2560x1440',
@@ -16,7 +16,7 @@ const original = {
     desktop: ['1920x1080', '3840x2160', '1280x720'],
   },
   ra: {
-    phone: ['320x568', '390x660', '390x844'],
+    phone: ['568x320', '660x390', '844x390'],
     host: [
       '960x540',
       '1920x1080',
@@ -30,12 +30,12 @@ const original = {
   },
 };
 const daily = {
-  phone: ['320x568', '390x844'],
+  phone: ['568x320', '844x390'],
   host: ['1920x1080', '1280x720'],
   desktop: ['1920x1080', '1280x720'],
 };
 const extras = {
-  '390x660': ['short-phone-panel', 'phone'],
+  '660x390': ['short-phone-panel', 'phone'],
   '712x336': ['compact-player-clip', 'desktop'],
   '844x390': ['compact-player-clip', 'desktop'],
   '960x540': ['compact-table', 'host'],
@@ -45,8 +45,8 @@ const extras = {
   '3840x2160': ['4k', 'host', 'desktop'],
 };
 const kinds = {
-  '320x568': ['narrow', 'narrow-touch'],
-  '390x844': ['full', 'phone-play'],
+  '568x320': ['narrow', 'narrow-touch'],
+  '844x390': ['full', 'phone-play'],
   '1280x720': ['full', 'desktop-play'],
   '1920x1080': ['composition', 'layout-reference'],
 };
@@ -57,10 +57,7 @@ export const phoneBox = Object.freeze({ width: 390, height: 844 });
 
 export function selectViewportMatrix({ game, ...options }) {
   assert.ok(Object.hasOwn(original, game), 'Unknown bidding game');
-  return buildViewportMatrix(original[game], {
-    landscapeTable: true,
-    ...options,
-  });
+  return buildViewportMatrix(original[game], options);
 }
 
 // Game-owned fixtures can use the same current sizes without inheriting the
@@ -71,7 +68,7 @@ export function sceneViewports(options = {}) {
 
 function buildViewportMatrix(
   legacy,
-  { mode = 'core', risks = [], boundary = [], landscapeTable = false },
+  { mode = 'core', risks = [], boundary = [] },
 ) {
   assert.ok(['legacy', 'core', 'risk'].includes(mode), 'Unknown matrix');
   assert.ok(mode !== 'legacy' || legacy, 'No previous menu for this fixture');
@@ -90,26 +87,13 @@ function buildViewportMatrix(
   function add(device, dimensions, kind, reason) {
     assert.ok(Object.hasOwn(daily, device), 'Unknown role');
     assert.match(dimensions, /^[1-9]\d*x[1-9]\d*$/);
-    let [width, height] = dimensions.split('x').map(Number);
+    const [width, height] = dimensions.split('x').map(Number);
     assert.ok(
       Number.isSafeInteger(width) && Number.isSafeInteger(height),
       'Invalid viewport',
     );
-    if (device === 'phone') {
-      // Retain historical menu IDs but bind evidence to the viewport in use.
-      if (landscapeTable) {
-        if (kind === 'rotation') {
-          ({ width, height } = phoneBox);
-          reason = 'portrait-guard-and-restore';
-        } else if (width < height) [width, height] = [height, width];
-      } else if (width > height) {
-        assert.equal(
-          kind,
-          'rotation',
-          'This fixture has no landscape player frame',
-        );
-      }
-    }
+    if (device === 'phone' && kind !== 'rotation')
+      assert(width > height, 'Use a landscape phone size for gameplay');
     const row = { device, width, height, kind, reason };
     const existing = checks.find((c) => checkKey(c) === checkKey(row));
     if (!existing) checks.push(row);
@@ -124,7 +108,7 @@ function buildViewportMatrix(
     for (const key of sizes)
       add(device, key, ...(kinds[key] ?? ['risk', extras[key][0]]));
   }
-  add('phone', '844x390', 'rotation', 'guard-and-restore');
+  add('phone', size(phoneBox), 'rotation', 'portrait-guard-and-restore');
   if (risks.includes('all')) assert.equal(risks.length, 1, 'Use all or a list');
   const selected =
     risks.includes('all') ||
@@ -210,16 +194,11 @@ export function selectLayoutCases(keys, only = []) {
       if (item.kind === 'rotation') continue;
       const { device, width, height, kind, reason } = item;
       const role = device === 'host' ? 'host' : 'player';
-      // Keep historical IDs. Spell out compact desktop sizes to avoid
-      // confusing them with a rotated phone or a different frame size.
+      // Equal outer sizes do not make a phone a desktop client.
       const suffix =
-        device === 'desktop' && width < 1280
-          ? 'desktop-' + size(item)
-          : role +
-            '-' +
-            (width === 2560 || (width === 390 && height !== 844)
-              ? size(item)
-              : width);
+        device === 'phone' || (device === 'desktop' && width < 1280)
+          ? device + '-' + size(item)
+          : role + '-' + (width === 2560 ? size(item) : width);
       const id = key + '-' + suffix;
       if (kind === 'full' || only.includes(id))
         cases.push({
@@ -244,7 +223,7 @@ export function selectLayoutCases(keys, only = []) {
     only.every((id) => cases.some((item) => item.id === id)),
     'Unknown layout role or size',
   );
-  // Preserve the established host, portrait, desktop order per scene.
+  // Preserve the established host, phone, desktop order per scene.
   return cases.sort(
     (a, b) =>
       keys.indexOf(a.key) - keys.indexOf(b.key) ||

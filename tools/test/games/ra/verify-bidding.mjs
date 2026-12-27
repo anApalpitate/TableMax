@@ -110,9 +110,7 @@ await verifyBidding('ra', async (env) => {
       for (const c of clients) {
         await c.frame.locator('.ra-table').waitFor();
         assert.equal(
-          await c.frame
-            .locator('.ra-board[data-physical-board] .ra-lot > li')
-            .count(),
+          await c.frame.locator('.ra-lot > li').count(),
           8,
           c.device,
         );

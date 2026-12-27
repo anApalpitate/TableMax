@@ -15,29 +15,15 @@ import {
   summarizeViewports,
 } from './viewport-matrix.mjs';
 
-test('the playable phone and rotation probe swap only for migrated tables', () => {
-  const { checks } = selectViewportMatrix({
-    game: 'ra',
-    mode: 'risk',
-    landscapeTable: false,
-  });
-  const applied = selectViewportMatrix({
-    game: 'ra',
-    mode: 'risk',
-    landscapeTable: true,
-  }).checks;
-  const phone = (list, kind) =>
-    list.find((x) => x.device === 'phone' && x.kind === kind);
-  assert.equal(checkKey(phone(checks, 'full')), 'phone:390x844');
-  assert.equal(checkKey(phone(checks, 'rotation')), 'phone:844x390');
-  assert.equal(checkKey(phone(applied, 'full')), 'phone:844x390');
-  assert.equal(checkKey(phone(applied, 'rotation')), 'phone:390x844');
-  assert.equal(checkKey(phone(applied, 'narrow')), 'phone:568x320');
+test('only rotation has a portrait game viewport', () => {
+  const { checks } = selectViewportMatrix({ game: 'ra', mode: 'risk' });
+  const phones = checks.filter((row) => row.device === 'phone');
   assert.deepEqual(
-    applied.filter((c) => c.device !== 'phone'),
-    checks.filter((c) => c.device !== 'phone'),
+    phones.filter((row) => row.height > row.width).map(checkKey),
+    ['phone:390x844'],
   );
-  assert.equal(new Set(applied.map(checkKey)).size, checks.length);
+  assert.equal(phones.find((row) => row.kind === 'rotation').height, 844);
+  assert.equal(new Set(checks.map(checkKey)).size, checks.length);
 });
 
 const keys = (menu) => menu.checks.map(checkKey);
@@ -48,24 +34,24 @@ test('shared layout defaults to primary surfaces and adds only requested net fix
     defaults.map((item) => item.id),
     games.flatMap((key) => [
       key + '-host-1280',
-      key + '-player-390',
+      key + '-phone-844x390',
       key + '-player-1280',
     ]),
   );
   const extra = [
-    'a-player-320',
+    'a-phone-568x320',
     'a-host-1920',
     'b-dense-host-3840',
     'a-desktop-844x390',
-    'b-dense-player-390x660',
+    'b-dense-phone-660x390',
   ];
   const chosen = selectLayoutCases(games, extra).filter(
     (item) => item.selection !== 'full',
   );
   assert.deepEqual(chosen.map((x) => x.id).sort(), [...extra].sort());
   assert.equal(chosen.find((x) => x.width === 844).device, 'desktop');
-  assert.equal(chosen.find((x) => x.width === 320).height, 568);
-  assert.equal(chosen.find((x) => x.width === 390).height, 660);
+  assert.equal(chosen.find((x) => x.width === 568).height, 320);
+  assert.equal(chosen.find((x) => x.width === 660).height, 390);
   assert.equal(chosen.find((x) => x.width === 1920).selection, 'composition');
   for (const height of [1440, 1600]) {
     const id = 'a-host-2560x' + height;
@@ -80,10 +66,10 @@ test('shared layout defaults to primary surfaces and adds only requested net fix
   assert.throws(() => selectLayoutCases(games, ['a-host-2560']));
   for (const request of [
     ['a-player-844'],
-    ['a-phone-844x390'],
+    ['a-phone-390x844'],
     ['a-host-390'],
     ['missing-host-1280'],
-    ['a-player-320', 'a-player-320'],
+    ['a-phone-568x320', 'a-phone-568x320'],
   ])
     assert.throws(() => selectLayoutCases(games, request));
 });
@@ -136,7 +122,7 @@ for (const game of ['modern-art', 'ra']) {
 test('targeted risk and breakpoint sides stay independent of the full replay', () => {
   const game = 'modern-art';
   const [choice] = parseViewportOptions(game, [
-    '--risk=390x660,712x336',
+    '--risk=660x390,712x336',
     '--boundary=desktop:844x390,desktop:712x336,host:959x540,host:960x540,phone:740x360',
   ]);
   assert.deepEqual(
@@ -154,9 +140,10 @@ test('targeted risk and breakpoint sides stay independent of the full replay', (
     ['--order=core-first'],
     ['--matrix=compare', '--order=unknown'],
     ['--risk=712x336,712x336'],
-    ['--boundary=phone:390x700,phone:390x700'],
+    ['--boundary=phone:390x700'],
+    ['--boundary=phone:700x390,phone:700x390'],
     ['--risk=typo'],
-    ['--risk=all,390x660'],
+    ['--risk=all,660x390'],
     ['--matrix=unknown'],
     ['--boundary=phone:844x0'],
     ['--matrix=legacy', '--risk=all'],

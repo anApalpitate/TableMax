@@ -97,13 +97,15 @@ SQLite 使用 `node:sqlite` 的 `DatabaseSync`，只封装打开、准备语句�
 
 ### Godot Web 桌面场景
 
+**当前桌面试点。** 下述分工仅说明现有版本。探索新样件可采用独立工程和场景输入，正式集成见[物件到动作](game-development.md#从物件到动作)。
+
 支持离屏 WebGL 2 的环境优先在[专用 Worker](../../tools/build/scene-worker.js)内运行单线程模板。页面通过 [OffscreenCanvas](https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/transferControlToOffscreen) 转交绘制，原有 DOM 处理输入。Worker 只为固定模板提供无交互的画布接口，禁用声音与持久目录。单次只有一个活动实例。卸载后释放引擎和画布，空闲脚本宿主最多保留 45 秒。新桌不复用上一桌的实例或回调。缺少离屏支持时走同页模板。两条路径出错均保留网页棋盘。实际浏览器支持与运行速度仍按设备实测。
 
 采用 Godot 4.8 stable 的 Compatibility、GDScript、WebGL 2 和单线程 Web 模板。编译时按[场景构建](../../tools/build/README.md#桌面场景)取得固定字节与原始许可。Windows、Mac 或其他浏览器玩家只连房间服务，运行时从同源读取，局域网无需访问第三方。完整 Mac 主机另行交付。盒子和二维游戏不请求引擎。浏览器没有 WebGL 2 或启动失败时，保留同一局的横屏棋盘和操作。
 
 平台只带一份版本化的 `/runtime/v1/godot-4.8-db4f4b1b/`，包含同目录下的 `LICENSE.txt` 与 `COPYRIGHT.txt`。Wasm 按 `application/wasm` 返回，预先 gzip 压缩，客户端不接受时按协商解压。允许同文档进桌的受控页面编译 Wasm，保留原有脚本来源、嵌入策略与桌面桥接校验。仅开发工具使用 Godot 编辑器。产品中无本机引擎进程。
 
-每款场景包属于本玩法发行。由[平台挂载组件](../../packages/web-host/src/scene/TableScene.tsx)读取游戏提供的可见几何，管理尺寸、显示、降级、卸载和迟到回调。文字、键盘、焦点、命中与确认由网页承担。场景不接收房间快照、凭证和原始牌面，不发送动作，不控制计时和音频。保持当前实例的授权投影和服务端保存结果为准。新场景按[接入规范](game-development.md)核对权限和降级路径。
+当前[平台挂载组件](../../packages/web-host/src/scene/TableScene.tsx)读取游戏提供的可见几何，管理尺寸、显示、降级、卸载和迟到回调。此版由网页处理文字、键盘、焦点、命中与确认。现有 Worker 还没有拾取事件回传接口。未来可以先由场景安排物件、处理输入，再回传选择意图。正式接入仍要求授权投影、无凭证、按当前决策校验、统一提交和可靠降级。画面与动作按修订核对，旧帧不可触发新选择。
 
 ## 初次配置
 

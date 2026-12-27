@@ -17,18 +17,18 @@ function layout(root) {
   const faces = all('.pokemon-board .pokemon-card.face > img');
   return {
     count: slots.length,
-    cardModels: all('.game-seats .card-slot .card-surface[data-physical]')
-      .length,
-    stands: all(
-      '.game-seats [data-physical].game-seat,.game-seats [data-physical].pokemon-board',
-    ).length,
     backs: backs.length,
     exposed: backs.filter(
       (b) =>
         b.dataset.category ||
         b.querySelector('img,svg,.card-name,.card-value,.ability-mark'),
     ).length,
-    minWidth: Math.min(...slots.map((b) => b.getBoundingClientRect().width)),
+    minTarget: Math.min(
+      ...slots.map((el) => {
+        const { width, height } = el.getBoundingClientRect();
+        return Math.min(width, height);
+      }),
+    ),
     art: faces.map((img) => {
       const r = img.getBoundingClientRect();
       return [Math.round(r.width), Math.round(r.height)];
@@ -78,15 +78,7 @@ await verifyTable('pokemon-encounters', async (env) => {
         assert.equal(m.privatePeek, 0);
         assert.ok(m.overflow <= 1);
         assert.equal(m.count, c === admin ? 36 : 6);
-        if (label === 'draw') {
-          assert.equal(m.cardModels, m.count, c.device + JSON.stringify(m));
-          assert.equal(
-            m.stands,
-            c === admin ? 6 : 1,
-            c.device + JSON.stringify(m),
-          );
-        }
-        if (c !== admin) assert(m.minWidth >= 44);
+        if (c !== admin) assert(m.minTarget >= 44);
       };
       const slot = (c, n) => c.frame.locator('button.card-slot').nth(n);
       const confirm = (c) => c.frame.locator('.confirm-action');
