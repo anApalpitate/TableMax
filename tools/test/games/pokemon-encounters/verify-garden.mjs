@@ -289,6 +289,27 @@ await verifyTable('pokemon-encounters', async (env) => {
         name: watchedName + '的公开场地',
       });
       assert.equal(await other.locator('.pk-back').count(), 6);
+      const recordButton = browse.getByRole('button', {
+        name: '记录',
+        exact: true,
+      });
+      await phone.page.setViewportSize({ width: 568, height: 320 });
+      for (const btn of await browse.locator('header button').all()) {
+        const rect = await btn.boundingBox();
+        assert(rect.width >= 44 && rect.height >= 44);
+        await btn.tap({ trial: true });
+      }
+      await recordButton.tap();
+      const journal = phone.frame.getByRole('dialog', { name: '野外手册' });
+      await journal
+        .getByRole('button', { name: '记录', exact: true, pressed: true })
+        .waitFor();
+      await journal.getByRole('button', { name: '关闭手册' }).tap();
+      await other.waitFor();
+      await phone.page.setViewportSize({ width: 844, height: 390 });
+      await browse.getByRole('button', { name: '游戏菜单' }).tap();
+      await phone.frame.getByRole('button', { name: '关闭面板' }).tap();
+      await other.waitFor();
       await slot(desk, 1).click();
       await save(desk, confirm(desk));
       assert.equal(submissions(), earlier + 1);
@@ -437,6 +458,11 @@ await verifyTable('pokemon-encounters', async (env) => {
         await click(
           journal.getByRole('button', { name: '关闭手册', exact: true }),
         );
+        if (c !== admin) {
+          await whole(c).waitFor();
+          await click(whole(c).locator('.pk-whole-return'));
+          await whole(c).waitFor({ state: 'detached' });
+        }
       }
       assert.equal(submissions(), beforeJournal);
       await slot(phone, 4).tap();

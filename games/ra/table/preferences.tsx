@@ -1,14 +1,16 @@
+import { SettingHelp } from '@tablemax/web-host';
 import { useId, useSyncExternalStore } from 'react';
 
 const key = 'tablemax:ra:auction-push-boat';
 const changed = key + ':changed';
-let temporaryValue = false;
+let temporaryValue: boolean | undefined;
 
 function read() {
+  if (temporaryValue !== undefined) return temporaryValue;
   try {
     return localStorage.getItem(key) === '1';
   } catch {
-    return temporaryValue;
+    return false;
   }
 }
 
@@ -25,10 +27,11 @@ function subscribe(update: () => void) {
 }
 
 function save(value: boolean) {
-  temporaryValue = value;
   try {
     localStorage.setItem(key, value ? '1' : '0');
+    temporaryValue = undefined;
   } catch {
+    temporaryValue = value;
     // Keep local preferences usable in storage-restricted views.
   }
   window.dispatchEvent(new Event(changed));
@@ -48,9 +51,11 @@ export default function RaPreferences({
   if (role !== 'player') return null;
   return (
     <div className="display-settings-choice ra-push-setting">
-      <span id={id} title="主动喊拉后，太阳船短暂前探。仅适用于当前设备。">
-        玩家拍卖推船
-      </span>
+      <SettingHelp
+        id={id}
+        label="玩家拍卖推船"
+        hint="主动喊拉后，让太阳船短暂前探。只影响本机动画，不改变拍卖结果。"
+      />
       <button
         type="button"
         className="secondary"
@@ -66,6 +71,9 @@ export default function RaPreferences({
           aria-hidden="true"
         />
       </button>
+      <p className="tm-explanation">
+        主动喊拉时，太阳船会向前轻推一下。仅影响本机动画。
+      </p>
     </div>
   );
 }

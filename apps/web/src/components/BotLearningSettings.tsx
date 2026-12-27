@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { SettingHelp } from '@tablemax/web-host';
+import { PreferencesIcon, SettingHelp } from '@tablemax/web-host';
 import type { RoomSession } from '../session/useRoomSession';
 
 export function BotLearningSettings({ session }: { session: RoomSession }) {
@@ -21,11 +21,15 @@ export function BotLearningSettings({ session }: { session: RoomSession }) {
     : '';
   return (
     <>
-      <div className="display-settings-choice">
+      <div className="tm-subhead">
+        <PreferencesIcon kind="basic" />
+        UNO 人机学习
+      </div>
+      <div className="display-settings-choice tm-samples">
         <SettingHelp
           id={captureId}
           label="人机样本采集"
-          hint="UNO 决策样本只保存在本机。关闭后停止新增采集，正常存档继续。"
+          hint="UNO 决策样本只保存在本机。关闭后停止新增采集，不影响正常存档。"
         />
         <select
           aria-labelledby={captureId}
@@ -61,7 +65,7 @@ export function BotLearningSettings({ session }: { session: RoomSession }) {
       {learning.captureState === 'unavailable' && (
         <p role="status">本机采集文件暂不可用</p>
       )}
-      <div className="display-settings-choice">
+      <div className="display-settings-choice tm-training">
         <SettingHelp
           id={trainingId}
           label="空闲训练"

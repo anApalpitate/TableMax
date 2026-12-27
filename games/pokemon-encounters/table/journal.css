@@ -235,6 +235,34 @@
   background: #fcfff1;
   border-radius: 12px;
 }
+.pk-meadow .pk-whole-head .pk-quick {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  width: 44px;
+  padding: 0;
+}
+.pk-quick svg {
+  width: 24px;
+  height: 24px;
+}
+.pk-whole-head > button {
+  flex-shrink: 0;
+}
+@container meadow (width < 700px) {
+  .pk-whole-head {
+    gap: 5px;
+  }
+  .pk-whole-head > div {
+    flex-shrink: 0;
+  }
+  .pk-whole-head > div span {
+    display: none;
+  }
+  .pk-whole-phase {
+    min-width: 0;
+  }
+}
 .pk-meadow .pk-whole-return {
   gap: 6px;
   background: #174d3f;

@@ -256,6 +256,52 @@ export async function checkSignedClients({
               .first(),
           );
           const panel = frame.locator('dialog.table-menu[open]');
+          await click(panel.getByRole('button', { name: '设置', exact: true }));
+          const options = panel.locator('.unified-settings-panel');
+          const environment = options.getByRole('switch', {
+            name: '环境音',
+            exact: true,
+          });
+          assert.equal(
+            await environment.getAttribute('aria-checked'),
+            String(admin),
+          );
+          await click(
+            options.getByRole('button', { name: '游戏', exact: true }),
+          );
+          const local = {
+            'pokemon-encounters': '自动切换视角',
+            ra: '玩家拍卖推船',
+          }[gameId];
+          if (local) {
+            const control = options.getByRole('switch', {
+              name: local,
+              exact: true,
+            });
+            if (admin) assert.equal(await control.count(), 0);
+            else {
+              assert.equal(await control.getAttribute('aria-checked'), 'false');
+              assert(await control.isEnabled());
+            }
+          }
+          const rule = { ra: '公开计分', uno: '补牌传递' }[gameId];
+          if (rule)
+            assert(
+              await options
+                .getByRole('switch', { name: rule, exact: true })
+                .isDisabled(),
+            );
+          await click(
+            options.getByRole('button', { name: '视频', exact: true }),
+          );
+          if (phone)
+            assert.equal(
+              await options.locator('.display-settings-fields').count(),
+              0,
+            );
+          await click(
+            options.getByRole('button', { name: '返回', exact: true }),
+          );
           await click(panel.getByRole('button', { name: '规则', exact: true }));
           const illustrations = panel.locator('.table-guide img');
           await illustrations.first().waitFor();
@@ -362,6 +408,46 @@ export async function checkSignedClients({
     await mobile.page.reload();
     await mobile.sync(resumed);
     await mobile.loaded();
+    if (gameTable) {
+      const hostPage = clients[0].page;
+      await hostPage
+        .getByRole('button', { name: '游戏菜单', exact: true })
+        .first()
+        .click();
+      await hostPage.locator('dialog.table-menu[open] a[href="/host"]').click();
+      await hostPage.locator('.box-screen').waitFor();
+      await hostPage
+        .getByRole('button', { name: '玩法说明', exact: true })
+        .click();
+      const intro = hostPage.getByRole('dialog', {
+        name: '游戏介绍',
+        exact: true,
+      });
+      await intro.locator('.game-overview__goal').waitFor();
+      const illustrations = intro.locator('img.game-overview__illustration');
+      if (gameId === 'ra') assert.equal(await illustrations.count(), 3);
+      const urls = await illustrations.evaluateAll(async (images) =>
+        Promise.all(
+          images.map(async (img) => {
+            await img.decode();
+            return new URL(img.src).pathname;
+          }),
+        ),
+      );
+      for (const url of urls)
+        assert(
+          url.startsWith(
+            '/game-packages/' + releaseId + '/resources/' + gameId + '/',
+          ),
+          gameId + ' cross-release illustration',
+        );
+      result.overview = {
+        steps: await intro.locator('article').count(),
+        signedImages: urls.length,
+      };
+      assert(result.overview.steps > 0);
+      await intro.getByRole('button', { name: '关闭面板' }).click();
+    }
     const end = await view();
     assert.equal(end.revision, resumed.revision);
     assert.equal(end.instanceId, fresh.instanceId);

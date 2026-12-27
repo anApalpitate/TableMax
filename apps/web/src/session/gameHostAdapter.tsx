@@ -61,7 +61,7 @@ export function PlatformGame({
     return original;
   return (
     <TableDisplay
-      key={`${ref ?? 'source'}:${view.self.role}:${view.self.seatId}`}
+      key={`${view.game?.id}:${view.game?.variantId}:${ref ?? 'source'}:${view.instanceId}:${view.self.role}:${view.self.seatId}`}
       session={session}
       view={view}
       client={client}

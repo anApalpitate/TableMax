@@ -115,6 +115,7 @@ export default function Meadow(props: TableProps) {
   const returnOpener = useRef<HTMLElement | null>(null);
 
   const leaveWhole = useCallback((focusDecision: boolean) => {
+    book(undefined);
     showWhole(false);
     requestAnimationFrame(() => {
       const node =
@@ -376,10 +377,11 @@ export default function Meadow(props: TableProps) {
               ready={ready}
               reducedMotion={props.reducedMotion}
               onBack={() => leaveWhole(ready)}
-              onPiles={() => {
-                opener.current = returnOpener.current;
-                showWhole(false);
-                book('piles');
+              menu={menu}
+              reading={!!page}
+              onRead={(tab, node) => {
+                opener.current = node;
+                book(tab);
               }}
             />
           ) : (
@@ -403,7 +405,7 @@ export default function Meadow(props: TableProps) {
             </div>
           )}
           {moving && !whole && <Spotlight key={moving.id} entry={moving} />}
-          {page && !whole && <Journal page={page} c={c} close={close} />}
+          {page && <Journal page={page} c={c} close={close} />}
         </>
       )}
     </div>

@@ -163,3 +163,23 @@
 .table-menu .menu-subpage-content > .box-overlay-panel__content {
   overflow: auto;
 }
+
+/* The modal owns the interaction layer. Keep the unplaced orb in its
+   normal corner instead of covering a settings switch or guide text. */
+dialog.table-menu[open]
+  > .interaction-layer
+  > .interaction-orb[data-default-position][data-dragging='false'][data-open='false'] {
+  top: calc(env(safe-area-inset-top, 0px) + 26px) !important;
+  left: calc(100% - env(safe-area-inset-right, 0px) - 28px) !important;
+}
+@media (max-width: 900px) {
+  dialog.table-menu[open]:has(.interaction-orb[data-default-position])
+    .panel-heading {
+    padding-inline-end: calc(50px + env(safe-area-inset-right, 0px));
+  }
+  dialog.table-menu[open]:has(.interaction-orb[data-default-position])
+    .unified-settings-panel
+    > .panel-heading {
+    padding-inline-start: calc(50px + env(safe-area-inset-right, 0px));
+  }
+}

@@ -28,6 +28,31 @@
     "web": "games/ra/web/index.tsx"
   },
   "cover": "assets/games/ra/cover-v1.webp",
+  "introduction": {
+    "tagline": "用太阳盘竞拍石板，经营三个时代。",
+    "lead": "拿下一整行石板，还是留住高面值的太阳盘？每次成交，都会改变下次能用的筹码。",
+    "steps": [
+      {
+        "icon": "cards",
+        "title": "添一块石板，或喊拉开拍",
+        "text": "轮到你时，可以抽一块石板、主动喊拉开拍，或花神明取走一块非神明拍品。拍卖行满八格就不能再抽。",
+        "illustration": "assets/games/ra/introduction-1-v1.svg"
+      },
+      {
+        "icon": "swap",
+        "title": "赢下整行，交换太阳盘",
+        "text": "每人只有一次出价机会。最高价得主拿走整行石板，把出价盘放到中央。换回的中央盘到下个时代才能使用。",
+        "illustration": "assets/games/ra/introduction-2-v1.svg"
+      },
+      {
+        "icon": "coins",
+        "title": "处理灾难，积累分数",
+        "text": "遇到灾难先按顺序弃掉相应石板。每个时代结束时计分，法老、尼罗河和纪念物留下，第三时代再加计纪念物和太阳盘。",
+        "illustration": "assets/games/ra/introduction-3-v1.svg"
+      }
+    ],
+    "goal": "三个时代后总分最高者获胜。同分时，比较各自面值最高的太阳盘。"
+  },
   "botIntroduction": {
     "default": {
       "lead": "在合法选项中尝试不同做法。",

@@ -150,7 +150,7 @@
   background: #faf8ee;
   border-color: #c7d0bd;
 }
-.dialog-surface.unified-settings-panel > .panel-heading {
+.dialog-surface.box-overlay-panel.unified-settings-panel > .panel-heading {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) 44px;
   align-items: center;
@@ -162,12 +162,22 @@
   border-radius: 0;
   background: transparent;
 }
-.dialog-surface.unified-settings-panel > .panel-heading h2 {
+.dialog-surface.box-overlay-panel.unified-settings-panel > .panel-heading h2 {
+  grid-row: 1;
+  width: max-content;
+  max-width: 100%;
+  justify-self: center;
   grid-column: 2;
   text-align: center;
   font-size: clamp(22px, 4vw, 26px);
   font-weight: 800;
   color: #203f34;
+}
+.dialog-surface.box-overlay-panel.unified-settings-panel
+  > .panel-heading
+  > button:last-child {
+  grid-area: 1/3;
+  justify-self: end;
 }
 .dialog-surface.unified-settings-panel > .panel-heading > button {
   border-color: #d5dfd0;
@@ -328,6 +338,7 @@
     padding-inline: 0;
   }
   .settings-section .interaction-button-setting .setting-help__label {
+    min-width: 0;
     font-size: 16px;
     white-space: nowrap;
   }
@@ -352,9 +363,88 @@ body:has(.settings-panel--preferences[open]) {
   box-shadow: 0 2px 6px #15443425;
 }
 .unified-settings-panel .settings-section .tm-subhead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-size: 16px;
-  margin: 4px 0;
+  margin: 6px 0 0;
+  min-height: 36px;
+  border-top: 0;
+  border-radius: 0 8px 8px 0;
 }
+.tm-subhead > svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.unified-settings-panel .settings-section .tm-subhead + * {
+  border-top: 0;
+}
+.tm-locked {
+  margin-left: auto;
+  font-weight: 500;
+  color: #745232;
+  letter-spacing: normal;
+}
+.unified-settings-panel .settings-section .tm-samples {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(160px, 52%);
+  align-items: center;
+  gap: 10px;
+}
+.unified-settings-panel .settings-section .tm-samples select {
+  font-size: 16px;
+  min-width: 0;
+  padding: 6px 8px;
+  width: 100%;
+  max-width: 100%;
+}
+@media (max-width: 440px) {
+  .unified-settings-panel .settings-section .tm-samples {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+.unified-settings-panel
+  .settings-section
+  .display-settings-choice:has(> button[role='switch']),
+.unified-settings-panel .settings-section .beginner-guidance-setting {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.unified-settings-panel .settings-section .tm-control {
+  padding: 5px 0;
+  min-height: 54px;
+}
+.unified-settings-panel
+  .settings-section
+  :is(.settings-volume-row, .tm-volume) {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) 3.3em;
+  align-items: center;
+  gap: 10px;
+}
+.unified-settings-panel
+  .settings-section
+  :is(.settings-volume-row, .tm-volume)
+  output {
+  font-size: 18px;
+  text-align: right;
+}
+.unified-settings-panel .settings-section .tm-control .setting-help__label {
+  font-weight: 600;
+}
+.unified-settings-panel .settings-section button[role='switch'] {
+  justify-self: end;
+  margin: 0;
+  padding-inline: 0;
+}
+.unified-settings-panel .settings-section .tm-control button[role='switch'] {
+  width: auto;
+}
+
 .unified-settings-panel
   .settings-section
   > :is(
@@ -392,5 +482,90 @@ body:has(.settings-panel--preferences[open]) {
   .unified-settings-panel .settings-section .tm-volume {
     min-height: 44px;
     padding: 0;
+  }
+}
+
+.settings-rules,
+.settings-personal {
+  display: contents;
+}
+.unified-settings-panel
+  .settings-section
+  :is(.settings-rules, .settings-personal)
+  > :not(.tm-subhead)
+  + * {
+  border-top: 1px solid #e6ebdf;
+}
+.unified-settings-panel
+  .settings-section
+  > :is(.settings-rules, .settings-personal) {
+  border: 0;
+}
+
+/* Pair related controls on short landscape screens without changing tab order. */
+@media (max-height: 480px) and (min-width: 550px) {
+  .dialog-surface.overlay-panel.table-menu:has(.unified-settings-panel) {
+    width: min(780px, 96vw);
+    max-height: 96dvh;
+    --box-panel-inset: 10px;
+  }
+  .table-menu .unified-settings-panel > .panel-heading {
+    padding-block: 0 4px;
+    margin-bottom: 2px;
+  }
+  .table-menu .unified-settings-panel > .box-overlay-panel__content {
+    gap: 4px;
+  }
+  .table-menu .unified-settings-panel .settings-section {
+    min-height: 0;
+  }
+  .table-menu
+    .unified-settings-panel
+    :is(.settings-basic, .settings-game[data-split]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 20px;
+    background:
+      linear-gradient(#d4e4db, #d4e4db) center / 1px calc(100% - 20px) no-repeat,
+      #fffef8;
+  }
+  .table-menu
+    .settings-game[data-split]
+    > :is(.settings-rules, .settings-personal) {
+    display: grid;
+    align-content: start;
+    min-width: 0;
+  }
+  .table-menu .settings-basic .settings-volume-row {
+    grid-area: 2 / 1;
+  }
+  .table-menu .settings-basic .tm-control {
+    grid-area: 1 / 2;
+    border-top: none;
+  }
+  .table-menu .settings-basic .tm-volume {
+    grid-area: 2 / 2;
+  }
+  .table-menu
+    .unified-settings-panel
+    .settings-section
+    :is(
+      .display-settings-choice,
+      .tm-control,
+      .tm-volume,
+      .countdown-settings,
+      .game-setup-settings,
+      .beginner-guidance-setting
+    ) {
+    min-height: 44px;
+    padding-block: 0;
+  }
+  .table-menu .unified-settings-panel .settings-section .tm-subhead {
+    margin-block: 3px;
+    min-height: 32px;
+    padding-block: 2px;
+  }
+  .table-menu .unified-settings-panel .settings-section .tm-explanation {
+    margin: 0 0 4px;
+    padding: 4px 8px;
   }
 }

@@ -232,6 +232,7 @@ export function GameIntroduction({
           重试
         </button>
       )}
+      {details && !content && <p role="status">此版本未提供玩法说明。</p>}
       {content && (
         <>
           <p className="game-overview__lead">{content.lead}</p>

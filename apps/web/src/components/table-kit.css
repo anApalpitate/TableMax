@@ -292,3 +292,14 @@
     max-height: 104px;
   }
 }
+
+:is(.unified-settings-panel .settings-section, .pilot-prefs) .tm-explanation {
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  font-size: 16px;
+  color: #39574f;
+  background: #f0f5ed;
+  line-height: 1.5;
+  border-radius: 8px;
+  grid-column: 1 / -1;
+}

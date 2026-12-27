@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { checkTablePaint } from '../support/table-scene.mjs';
 import * as game from '../../../games/modern-art/index.ts';
 import { verifyTable, withTable } from '../support/source-table.mjs';
 
@@ -51,6 +52,18 @@ await verifyTable('catalog', async (env) => {
           new Set(m.seats.map((row) => row[0])).size,
           m.seats.length,
         );
+      }
+      for (const c of [admin, phone]) {
+        const panel = c.frame.locator('.unified-settings-panel');
+        await c.frame
+          .getByRole('button', { name: '设置', exact: true })
+          .click();
+        await panel.getByRole('button', { name: '游戏', exact: true }).click();
+        if (c === phone)
+          await panel.getByRole('switch', { name: '自动切换视角' }).waitFor();
+        await c.capture('game-options', measure);
+        await c.page.keyboard.press('Escape');
+        await panel.waitFor({ state: 'detached' });
       }
       // Measure the same slots as the last empty seat is filled and vacated.
       const slots = await Promise.all(
@@ -456,7 +469,12 @@ await verifyTable('catalog', async (env) => {
       const instance = host().instanceId;
       await retry.press('Enter');
       for (const c of clients) {
-        const table = c.frame.locator('main.ma-screen');
+        if (c === phone) {
+          await phone.page.locator('[data-turn-to=landscape][open]').waitFor();
+          await phone.page.setViewportSize({ width: 844, height: 390 });
+        }
+        const table = c.frame.locator('main[data-table-active] .ma-salon');
+        await checkTablePaint(c.frame, 'modern-art', c.device);
         await table.waitFor();
         assert(
           await table.evaluate(
@@ -472,9 +490,22 @@ await verifyTable('catalog', async (env) => {
       assert.equal(current.gameView.seatOrder.length, 5);
       assert.equal(current.revision, beforeStart + 1);
       await admin.capture('playing', measure);
-      await admin.frame.locator('.ma-back-link').click();
+      const back = async (keyboard) => {
+        const menu = admin.frame.getByRole('button', {
+          name: '游戏菜单',
+          exact: true,
+        });
+        const link = admin.frame.locator(
+          'dialog.table-menu[open] a[href="/host"]',
+        );
+        for (const target of [menu, link]) {
+          if (keyboard) await target.press('Enter');
+          else await target.click();
+        }
+      };
+      await back(false);
       await admin.frame.locator('.box-enter-game').click();
-      await admin.frame.locator('.ma-back-link').press('Enter');
+      await back(true);
       assert.equal(host().revision, current.revision);
       const end = admin.frame.locator('.box-table-actions .end-game');
       await end.click();
@@ -483,6 +514,8 @@ await verifyTable('catalog', async (env) => {
       assert.equal(host().status, 'playing');
       await end.click();
       await admin.frame.locator('.dialog-actions .danger').click();
+      await phone.page.locator('[data-turn-to=portrait][open]').waitFor();
+      await phone.page.setViewportSize({ width: 390, height: 844 });
       for (const c of clients) {
         await c.frame.locator('.box-screen').waitFor();
         await c.frame.locator('.box-enter-game').waitFor({ state: 'detached' });

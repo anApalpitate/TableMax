@@ -337,6 +337,16 @@
     > .panel-heading {
     padding-inline-end: 58px;
   }
+  /* Match the reserved orb inset on both sides of a centered title. */
+  :root:has(.box-screen[data-box-world])
+    dialog.unified-settings-panel[open]:has(
+      .interaction-orb[data-default-position]
+    )
+    > .panel-heading {
+    padding-inline-start: 58px;
+    grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1fr);
+    gap: 4px;
+  }
 }
 
 /* A single focus stop. Clicking the pictured lid or the existing action

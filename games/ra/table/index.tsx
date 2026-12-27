@@ -199,7 +199,7 @@ export default function Sun(props: TableProps & { pilot?: boolean }) {
           太阳船靠岸中
         </div>
       )}
-      {(posting || locked) && !view.paused && !finished && (
+      {posting && !view.paused && !finished && (
         <div role="status" className="sun-post">
           等待保存
         </div>

@@ -2,13 +2,14 @@ import { useSyncExternalStore } from 'react';
 
 const key = 'tablemax-pokemon-auto-view-v1';
 const event = key + '-change';
-let local = false;
+let local: boolean | undefined;
 
 function read() {
+  if (local !== undefined) return local;
   try {
     return window.localStorage.getItem(key) === '1';
   } catch {
-    return local;
+    return false;
   }
 }
 
@@ -25,10 +26,11 @@ function subscribe(update: () => void) {
 }
 
 function change(enabled: boolean) {
-  local = enabled;
   try {
     window.localStorage.setItem(key, enabled ? '1' : '0');
+    local = undefined;
   } catch {
+    local = enabled;
     // Keep the preference available for this document when storage is blocked.
   }
   window.dispatchEvent(new Event(event));

@@ -507,6 +507,13 @@ const verificationScopes = {
   'tools/test/support/scene-gallery.mjs': ['tooling'],
   'tools/test/support/scene-comparison.mjs': ['tooling'],
   'tools/test/support/scene-comparison.test.mjs': ['tooling'],
+  'tools/test/box/verify-table-preferences.mjs': [
+    'box',
+    'shared',
+    'game:ra',
+    'game:uno',
+    'game:pokemon-encounters',
+  ],
   'tools/test/box/verify-living-room.mjs': {
     scopes: ['box', 'shared', ...gameScopes],
     scene: 'lobby cover seats',

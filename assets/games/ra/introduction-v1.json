@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "source": "TableMax 原创矢量图解，依据 docs/games/ra/spec.md，供盒子玩法说明使用。",
+  "files": [
+    {
+      "name": "introduction-1-v1.svg",
+      "bytes": 2054,
+      "sha256": "7ec7576dabedbe8bb5b5a4e1dea9d601444b3de6099812325b95ea7a17e286b8"
+    },
+    {
+      "name": "introduction-2-v1.svg",
+      "bytes": 1312,
+      "sha256": "d41a73ad8194b78563e9b11b4b72514a730095f8e12d9bbbddbcbb0df9940464"
+    },
+    {
+      "name": "introduction-3-v1.svg",
+      "bytes": 1384,
+      "sha256": "d40840c937ce1b4da8feab5b4fe9fb4d074e7481983a8200fd8b107761b7524e"
+    }
+  ]
+}

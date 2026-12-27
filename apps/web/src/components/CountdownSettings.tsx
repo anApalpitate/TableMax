@@ -9,6 +9,7 @@ import {
   ShootingFloatingWindowSetting,
   VideoSettingsFields,
 } from './DisplaySettings';
+import { useGameClient } from '../game-clients/registry';
 import { GameSetupSettings } from './GameSetupSettings';
 import { BotLearningSettings } from './BotLearningSettings';
 import {
@@ -45,7 +46,26 @@ export function Settings({
   const { view, role } = session;
   const playing = view?.status === 'playing';
   const hasTimer = view?.game?.decisionTimer === true;
-  const Local = gameClient?.table?.Preferences;
+  // A box can switch titles without leaving this screen. Resolve only the
+  // selected module, on demand, and retain its draft while visiting other tabs.
+  const [visited, setVisited] = useState(false);
+  const game = view?.game;
+  const requested = !!tab && visited && !gameClient;
+  const {
+    client: selected,
+    error,
+    retry,
+  } = useGameClient(
+    requested ? game?.id : undefined,
+    game?.variantId,
+    game?.releaseRef,
+  );
+  const client = gameClient ?? selected;
+  const Local = role === 'player' ? client?.table?.Preferences : undefined;
+  const local =
+    localGamePreferences ?? (Local ? <Local role={role} /> : children);
+  const learning = session.isHost && role === 'host' && !!view?.botLearning;
+  const loading = requested && !!game && !selected;
   const hasGameSetup = view?.game?.setup !== undefined;
   return (
     <>
@@ -65,7 +85,10 @@ export function Settings({
           title="设置"
           className="settings-panel settings-panel--preferences unified-settings-panel"
           iconBack
-          close={() => setTab(null)}
+          close={() => {
+            setTab(null);
+            setVisited(false);
+          }}
         >
           <nav className="settings-tabs" aria-label="设置分类">
             {tabs.map(([value, label]) => (
@@ -73,7 +96,14 @@ export function Settings({
                 key={value}
                 type="button"
                 aria-pressed={value === tab}
-                onClick={() => setTab(value)}
+                onClick={(event) => {
+                  if (value === 'game') setVisited(true);
+                  setTab(value);
+                  const content = event.currentTarget.closest(
+                    '.box-overlay-panel__content',
+                  );
+                  if (content) content.scrollTop = 0;
+                }}
               >
                 <PreferencesIcon kind={value} />
                 <span>{label}</span>
@@ -81,7 +111,7 @@ export function Settings({
             ))}
           </nav>
           <section
-            className="settings-section"
+            className="settings-section settings-basic"
             aria-label="基本设置"
             hidden={tab !== 'basic'}
             inert={tab !== 'basic'}
@@ -91,40 +121,59 @@ export function Settings({
             <ShootingFloatingWindowSetting role={role} />
           </section>
           <section
-            className="settings-section"
+            className="settings-section settings-game"
+            data-split={
+              (!!local && (hasGameSetup || hasTimer) && !learning) || undefined
+            }
             aria-label="游戏设置"
             data-locked={playing || undefined}
             hidden={tab !== 'game'}
             inert={tab !== 'game'}
           >
-            {(hasGameSetup || hasTimer) && (
-              <div className="tm-subhead">本桌规则</div>
-            )}
-            <SettingLockHelp.Provider
-              value={playing ? inGameSettingsHint : undefined}
-            >
-              {hasGameSetup && (!gameClient || gameClient.SetupSettings) && (
-                <GameSetupSettings
-                  session={session}
-                  settings={gameClient?.SetupSettings}
-                />
+            <div className="settings-rules">
+              {(hasGameSetup || hasTimer) && (
+                <div className="tm-subhead">
+                  <PreferencesIcon kind="game" />
+                  本桌规则
+                  {playing && <span className="tm-locked">对局中已锁定</span>}
+                </div>
               )}
-              {hasTimer && <CountdownPreference session={session} />}
-            </SettingLockHelp.Provider>
-            {(children ||
-              localGamePreferences ||
-              Local ||
-              view?.botLearning) && <div className="tm-subhead">仅本机</div>}
-            {children}
-            {localGamePreferences}
-            {Local && !localGamePreferences && <Local role={role} />}
-            <BotLearningSettings session={session} />
-            {!hasGameSetup &&
-              !hasTimer &&
-              !Local &&
-              !children &&
-              !localGamePreferences &&
-              !view?.botLearning && <p>当前玩法没有可配置的游戏选项。</p>}
+              <SettingLockHelp.Provider
+                value={playing ? inGameSettingsHint : undefined}
+              >
+                {hasGameSetup && client?.SetupSettings && (
+                  <GameSetupSettings
+                    session={session}
+                    settings={client.SetupSettings}
+                  />
+                )}
+                {hasTimer && <CountdownPreference session={session} />}
+              </SettingLockHelp.Provider>
+            </div>
+            {loading &&
+              (error ? (
+                <p role="alert">
+                  {error}{' '}
+                  <button type="button" onClick={retry}>
+                    重试
+                  </button>
+                </p>
+              ) : (
+                <p role="status">正在载入游戏设置…</p>
+              ))}
+            <div className="settings-personal">
+              {local && (
+                <div className="tm-subhead">
+                  <PreferencesIcon kind="basic" />
+                  仅本机
+                </div>
+              )}
+              {local}
+            </div>
+            {learning && <BotLearningSettings session={session} />}
+            {!loading && !hasGameSetup && !hasTimer && !local && !learning && (
+              <p>当前玩法没有可配置的游戏选项。</p>
+            )}
           </section>
           <section
             className="settings-section"

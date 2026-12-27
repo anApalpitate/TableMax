@@ -1,3 +1,4 @@
+import { MenuIcon } from '@tablemax/web-host';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { PokemonView } from './field';
 import { describe, slots } from './field';
@@ -24,7 +25,9 @@ export function WholeTable({
   ready,
   reducedMotion,
   onBack,
-  onPiles,
+  menu,
+  reading,
+  onRead,
 }: {
   seats: Seat[];
   round: number;
@@ -32,7 +35,9 @@ export function WholeTable({
   ready: boolean;
   reducedMotion: boolean;
   onBack: () => void;
-  onPiles: () => void;
+  menu: () => void;
+  reading: boolean;
+  onRead: (tab: 'piles' | 'events', opener: HTMLButtonElement) => void;
 }) {
   const [selected, select] = useState<string>();
   const back = useRef<HTMLButtonElement>(null);
@@ -56,21 +61,48 @@ export function WholeTable({
     <section
       className="pk-whole"
       aria-label="实时全桌"
+      inert={reading}
       data-pk-view="whole"
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return;
         event.preventDefault();
         event.stopPropagation();
-        onBack();
+        if (active) showSeat(undefined);
+        else onBack();
       }}
     >
       <header className="pk-whole-head">
+        <button
+          type="button"
+          className="pk-quick"
+          aria-label="游戏菜单"
+          title="游戏菜单"
+          onClick={menu}
+        >
+          <MenuIcon />
+        </button>
         <div>
           <strong>全桌</strong>
           <span>第 {round} 局</span>
         </div>
         <span className="pk-whole-phase">{title}</span>
-        <button type="button" className="pk-whole-piles" onClick={onPiles}>
+        <button
+          type="button"
+          className="pk-quick"
+          aria-label="记录"
+          title="记录"
+          onClick={(e) => onRead('events', e.currentTarget)}
+        >
+          <svg viewBox="0 0 24 24" className="pk-tool-mark" aria-hidden="true">
+            <rect x="6" y="3" width="14" height="18" rx="2" />
+            <path d="M4 7h4m-4 5h4m-4 5h4m3-9h6m-6 4h6m-6 4h4" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          className="pk-whole-piles"
+          onClick={(e) => onRead('piles', e.currentTarget)}
+        >
           牌堆
         </button>
         <button
