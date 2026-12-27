@@ -198,6 +198,17 @@ const service = new RegExp(
     area +
     '(?:[a-z-]+/)?(?:cv_debug\\.log|[a-zA-Z0-9_-]+/(?:\\.tablemax-data\\.json|(?:room|foundation)\\.sqlite(?:-wal|-shm)?|logs/service\\.log))$',
 );
+const installerInputs = [
+  'cleanup-plan.mjs',
+  'inno-recipe/TableMax.iss',
+  'inno-recipe/build-config.iss',
+  'inno-recipe/compiler.log',
+  'inno-recipe/uninstall-helper.iss',
+  'inno-recipe/languages/ChineseSimplified.isl',
+  ...['TableMax', 'Updater', 'UpdateHelper'].map(
+    (n) => 'candidate/' + n + '.exe.AssemblyInfo.cs',
+  ),
+];
 export function allowed(task, kind, path) {
   if (kind === 'coordinator') return path === task.output + '/coordinator.json';
   if (kind === 'verification')
@@ -210,6 +221,41 @@ export function allowed(task, kind, path) {
     )
   )
     return false;
+  if (kind === 'wizard-check') {
+    // Only copies named by a passing isolated harness, never an installed
+    // product, the export itself or a whole temporary user profile.
+    if (path.startsWith(task.output + '/')) {
+      return /^wizard-[a-z0-9-]+\/(?:report\.json|screenshot-index\.json|compile\.log|run\.log|\d\d-[a-z0-9-]+\.png)$/.test(
+        path.slice(task.output.length + 1),
+      );
+    }
+    if (!path.startsWith(task.work + '/')) return false;
+    const member = path.slice(task.work.length + 1);
+    if (
+      /^installer-wizard-[A-Za-z0-9]{6}\/(?:InstallerWizardHarness\.exe|installer\.log|plan\.json|result\.json|captures\/\d\d-[a-z0-9-]+\.png|安装包 目录\/(?:TableMax-installation-fixture\.exe|朋友资料\.txt)|(?:原配置 目录|安装包 目录\/TableMax)\/(?:仅向导输入\.txt|TableMax\.config\.json))$/.test(
+        member,
+      )
+    )
+      return true;
+    if (
+      /^wizard-fixture-[A-Za-z0-9]{6}\/(?:TableMax-installation-fixture\.exe|(?:release-manifest|installation-fixture-manifest|fixture-delivery)\.json)$/.test(
+        member,
+      )
+    )
+      return true;
+    const match = /^installation-package-[A-Za-z0-9]{6}\/(.+)$/.exec(member);
+    if (!match) return false;
+    const item = match[1];
+    return (
+      installerInputs.includes(item) ||
+      /^candidate\/(?:installation-manifest\.json|TableMax\.exe|Updater\.exe|UpdateHelper\.exe|data\/app\/uninstaller\.ico)$/.test(
+        item,
+      ) ||
+      (item.startsWith('candidate/data/app/') &&
+        (item === 'candidate/data/app/.tablemax-release.json' ||
+          staticProgram(item.slice('candidate/data/app/'.length))))
+    );
+  }
   if (kind === 'scene')
     return (
       path.startsWith(task.output + '/') &&
@@ -337,7 +383,9 @@ function runtimeMember(name) {
       return true;
   } else if (file === 'app/.tablemax-release.json') return true;
   if (!file.startsWith('app/')) return false;
-  const member = file.slice(4);
+  return staticProgram(file.slice(4));
+}
+function staticProgram(member) {
   if (member.startsWith('web/') && isSceneEngineMember(member.slice(4)))
     return true;
   return [
@@ -478,12 +526,162 @@ export function recordOutputs(root, id, kind, paths, details = {}) {
   );
   assert.notEqual(kind, 'pilot-entry', 'Use verified pilot entry registration');
   assert.notEqual(kind, 'runtime', 'Use verified runtime registration');
+  assert.notEqual(kind, 'wizard-check', 'Use verified wizard registration');
   assert.notEqual(
     kind,
     'signed-check',
     'Use verified signed check registration',
   );
   register(root, id, kind, paths, details);
+}
+
+// A wizard-only fixture is disposable after every reader has finished.
+// Work member hashes come from the harness, not from a directory walk.
+export function recordWizardChecks(root, id, runs) {
+  const task = activeTask(root, id);
+  assert(task && runs.length);
+  const files = new Map();
+  const local = (absolute) => relative(root, absolute).split('\\').join('/');
+  function member(path, record) {
+    assert(
+      allowed(task, 'wizard-check', path),
+      'Unexpected wizard member: ' + path,
+    );
+    const f = snapshot(root, path);
+    if (record) {
+      assert.equal(f.bytes, record.bytes);
+      assert.equal(f.sha256, record.sha256);
+    }
+    files.set(path, f);
+    return safe(root, path);
+  }
+  const read = (path, expected) =>
+    JSON.parse(readFileSync(member(path, expected)));
+  const testId = '{ABFDE9A8-48D2-48D5-BC51-2A2D03F0D4F5}';
+  let fixture;
+  for (const run of runs) {
+    assert.match(run, /^wizard-[a-z0-9-]+$/);
+    const base = task.output + '/' + run + '/';
+    const report = read(base + 'report.json');
+    const w = report.windowVerification;
+    const probe = report.result === 'api-probe-passed-not-installer-proof';
+    assert(
+      report.originalExecutable === false &&
+        report.executionProfile === null &&
+        report.failures === 0,
+    );
+    assert(
+      w.passed &&
+        w.remainingOwnProcesses === 0 &&
+        w.closedPrivateDesktop &&
+        w.restoredOriginalDesktop,
+    );
+    assert.equal(report.execution.code, 0);
+    assert.equal(report.execution.timedOut, false);
+    assert.deepEqual(w.registrationBefore, []);
+    assert.deepEqual(w.registrationAfter, []);
+    assert.equal(w.mode, probe ? 'api-probe' : 'installer-wizard');
+    if (!probe) {
+      assert.equal(report.result, 'actual-wizard-cancel-passed');
+      assert.equal(report.delivery.productId, testId);
+      assert(
+        w.checks.some(
+          (c) =>
+            c.name === 'no-registration-or-target-after-cancel' && c.passed,
+        ),
+      );
+      const path = local(report.delivery.record.path);
+      assert(
+        path.startsWith(task.work + '/wizard-fixture-') &&
+          path.endsWith('/fixture-delivery.json'),
+      );
+      assert(!fixture || fixture === path);
+      fixture = path;
+      assert.equal(
+        dirname(report.delivery.record.path),
+        dirname(report.delivery.original.path),
+      );
+      assert.equal(
+        local(report.delivery.original.path),
+        path.slice(0, path.lastIndexOf('/') + 1) +
+          'TableMax-installation-fixture.exe',
+      );
+      assert.equal(
+        local(report.delivery.launchCopy.path),
+        local(report.work) + '/安装包 目录/TableMax-installation-fixture.exe',
+      );
+      member(path, report.delivery.record);
+      member(local(report.delivery.original.path), report.delivery.original);
+      member(
+        local(report.delivery.launchCopy.path),
+        report.delivery.launchCopy,
+      );
+      assert.equal(
+        report.delivery.original.sha256,
+        report.delivery.launchCopy.sha256,
+      );
+    }
+    const work = local(report.work);
+    assert(
+      work.startsWith(task.work + '/') &&
+        /^installer-wizard-[A-Za-z0-9]{6}$/.test(
+          work.slice(task.work.length + 1),
+        ),
+    );
+    for (const f of report.workFiles) {
+      assert.equal(local(f.path), work + '/' + f.name);
+      member(work + '/' + f.name, f);
+    }
+    for (const shot of report.screenshots) {
+      assert.match(shot.path, /^\d\d-[a-z0-9-]+\.png$/);
+      member(base + shot.path, shot);
+    }
+    for (const name of ['compile.log', 'run.log', 'screenshot-index.json'])
+      member(base + name);
+  }
+  if (fixture) {
+    const delivery = read(fixture),
+      exe = delivery.executable,
+      stage = exe.installation;
+    const prefix = fixture.slice(0, fixture.lastIndexOf('/') + 1);
+    assert.equal(stage.productId, testId);
+    assert(
+      stage.recipe.fixtureOptions && !stage.recipe.fixtureOptions.handoffTest,
+    );
+    assert.equal(local(exe.path), prefix + 'TableMax-installation-fixture.exe');
+    member(local(exe.path), exe);
+    const manifest = read(prefix + 'installation-fixture-manifest.json');
+    assert.equal(manifest.productId, testId);
+    const dir = local(stage.candidateDirectory);
+    assert(
+      dir.startsWith(task.work + '/') &&
+        /^installation-package-[A-Za-z0-9]{6}\/candidate$/.test(
+          dir.slice(task.work.length + 1),
+        ),
+    );
+    const build = dir.slice(0, -'candidate'.length);
+    const raw = readFileSync(member(dir + '/installation-manifest.json'));
+    assert.equal(hash(raw), stage.manifestSha256);
+    assert.deepEqual(manifest, JSON.parse(raw));
+    assert.equal(
+      hash(readFileSync(member(prefix + 'release-manifest.json'))),
+      manifest.payloadManifestSha256,
+    );
+    for (const f of manifest.files) {
+      assert(!f.path.includes('..') && !f.path.startsWith('/'));
+      member(dir + '/' + f.path, f);
+    }
+    for (const file of installerInputs) member(build + file);
+    const script = readFileSync(
+      safe(root, build + 'inno-recipe/build-config.iss'),
+      'utf8',
+    );
+    assert(/^#define FixtureBuild 1\r?$/m.test(script));
+    assert(script.includes('#define ProductId "' + testId + '"'));
+  }
+  register(root, id, 'wizard-check', [...files.keys()], { runs }, (file) =>
+    assert.deepEqual(file, files.get(file.path)),
+  );
 }
 
 // Only the isolated signed test producer may claim its own successful fixture.

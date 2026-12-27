@@ -247,6 +247,46 @@ function playback(root, task, entry) {
   }
   return frames;
 }
+// A sealed production candidate is not a review page. Never consume any
+// signed member. Require the caller to name the exact manifest to keep.
+function retainedInstallerPages(root, task, kept, pins) {
+  const pages = new Set();
+  for (const marker of kept) {
+    if (
+      !marker.startsWith(task.work + '/') ||
+      !/^installation-package-[A-Za-z0-9]{6}\/candidate\/installation-manifest\.json$/.test(
+        marker.slice(task.work.length + 1),
+      )
+    )
+      continue;
+    const manifest = read(root, marker);
+    assert.equal(manifest.productId, '{DB749B9D-7D43-4F50-9FBD-551C9E8EF48D}');
+    assert.equal(manifest.schemaVersion, 1);
+    const base = marker.slice(0, marker.lastIndexOf('/') + 1);
+    const payload = base + 'data/app/.tablemax-release.json';
+    assert.equal(
+      snapshot(root, payload).sha256,
+      manifest.payloadManifestSha256,
+    );
+    const release = read(root, payload);
+    assert.equal(release.buildVersion, manifest.buildVersion);
+    const index = release.files.find((f) => f.path === 'web/index.html');
+    assert(index);
+    for (const f of manifest.files) {
+      const name = base + f.path;
+      const actual = snapshot(root, name);
+      assert.equal(actual.bytes, f.bytes);
+      assert.equal(actual.sha256, f.sha256);
+      pins.add(name);
+      if (f.path === 'data/app/web/index.html') {
+        assert.equal(index.sha256, f.sha256);
+        pages.add(name);
+      }
+    }
+  }
+  return pages;
+}
+
 function collect(root, task, kept) {
   const entries = journals(root, task);
   const files = new Map(),
@@ -302,15 +342,21 @@ function collect(root, task, kept) {
   }
   // An HTML/JS gallery may compute its dependencies at runtime. Only self-contained
   // delivery directories can coexist with retirement. Audit them before committing.
+  const protectedPages = retainedInstallerPages(root, task, kept, pins);
   for (const p of html)
     assert(
-      p.startsWith(task.output + '/delivery/') ||
+      protectedPages.has(p) ||
+        p.startsWith(task.output + '/delivery/') ||
         drafts.has(p) ||
         entries.some(
           (e) =>
-            ['runtime', 'pilot-entry', 'test-shell', 'web-copy'].includes(
-              e.kind,
-            ) && e.files.some((f) => f.path === p),
+            [
+              'runtime',
+              'pilot-entry',
+              'test-shell',
+              'web-copy',
+              'wizard-check',
+            ].includes(e.kind) && e.files.some((f) => f.path === p),
         ) ||
         entries.some(
           (e) =>
@@ -469,7 +515,7 @@ function collect(root, task, kept) {
   // Pin an entire baseline if any of its declared files is still referenced.
   for (const e of entries)
     if (
-      ['scene', 'runtime', 'resource-probe'].includes(e.kind) &&
+      ['scene', 'runtime', 'resource-probe', 'wizard-check'].includes(e.kind) &&
       e.files.some((f) => retained.includes(f.path))
     ) {
       for (const f of e.files) {

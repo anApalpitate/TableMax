@@ -23,6 +23,7 @@ import {
   recordTestWebCopy,
   recordTestShell,
   recordSignedCheck,
+  recordWizardChecks,
   recordScene,
   hash,
   taskPaths,
@@ -839,6 +840,163 @@ test('temporary Godot engine copies only accept the pinned directory and known e
   assert(accepted.every((p) => !has(p)));
   assert(unknown.every(has));
 });
+test('only the fully matched and explicitly retained installer can protect its embedded application page', (t) => {
+  const { root, work, put, has, close } = fixture(t);
+  const base = work + '/installation-package-N2vv31/candidate/';
+  const marker = base + 'installation-manifest.json';
+  const app = base + 'data/app/';
+  const html = 'web/index.html';
+  const data = 'test application page';
+  put(app + html, data);
+  const member = { path: html, sha256: hash(data), bytes: data.length };
+  const payload = { buildVersion: '1.0.9.4', files: [member] };
+  put(app + '.tablemax-release.json', payload);
+  const size = snapshot(root, app + '.tablemax-release.json');
+  const record = {
+    schemaVersion: 1,
+    productId: '{DB749B9D-7D43-4F50-9FBD-551C9E8EF48D}',
+    buildVersion: payload.buildVersion,
+    payloadManifestSha256: size.sha256,
+    files: [
+      { ...member, path: 'data/app/' + html },
+      {
+        bytes: size.bytes,
+        sha256: size.sha256,
+        path: 'data/app/.tablemax-release.json',
+      },
+    ],
+  };
+  const keep = [marker],
+    reason = 'frozen stage for installation review';
+  put(marker, record);
+  assert.throws(() => close({ apply: false }), /Move review/);
+  put(marker, {
+    ...record,
+    productId: '{ABFDE9A8-48D2-48D5-BC51-2A2D03F0D4F5}',
+  });
+  assert.throws(() => close({ apply: false, keep, reason }));
+  put(marker, record);
+  put(app + html, 'changed');
+  assert.throws(() => close({ apply: false, keep, reason }));
+  put(app + html, data);
+  assert.equal(close({ apply: false, keep, reason }).retained.length, 3);
+  const summary = close({ keep, reason });
+  assert.equal(summary.count, 0);
+  assert(has(marker) && has(app + html));
+});
+
+test('wizard checks accept only verified test copies and leave unrelated files alone', (t) => {
+  const { root, id, work, output, put, has, close } = fixture(t);
+  const base = output + '/wizard-ui-absent/',
+    stage = work + '/installation-package-Ag01jR/',
+    workdir = work + '/installer-wizard-DLeGF4/',
+    dir = work + '/wizard-fixture-wqx115/';
+  const prod = '{DB749B9D-7D43-4F50-9FBD-551C9E8EF48D}',
+    testId = '{ABFDE9A8-48D2-48D5-BC51-2A2D03F0D4F5}';
+  const rec = (p, bytes = 'abc') => {
+    put(p, bytes);
+    const { sha256, bytes: size } = snapshot(root, p);
+    return { path: resolve(root, p), sha256, bytes: size };
+  };
+  for (const file of ['compile.log', 'run.log', 'screenshot-index.json'])
+    put(base + file);
+  const original = rec(dir + 'TableMax-installation-fixture.exe');
+  const copyName = '安装包 目录/TableMax-installation-fixture.exe';
+  const copy = rec(workdir + copyName);
+  const doc = rec(dir + 'release-manifest.json', { schemaVersion: 1 });
+  const page = 'data/app/web/index.html';
+  const html = rec(stage + 'candidate/' + page);
+  const manifest = {
+    productId: testId,
+    payloadManifestSha256: doc.sha256,
+    files: [{ ...html, path: page }],
+  };
+  const info = rec(dir + 'installation-fixture-manifest.json', manifest);
+  put(stage + 'candidate/installation-manifest.json', manifest);
+  for (const f of [
+    'cleanup-plan.mjs',
+    'inno-recipe/TableMax.iss',
+    'inno-recipe/compiler.log',
+    'inno-recipe/uninstall-helper.iss',
+    'inno-recipe/languages/ChineseSimplified.isl',
+    'candidate/TableMax.exe.AssemblyInfo.cs',
+    'candidate/Updater.exe.AssemblyInfo.cs',
+    'candidate/UpdateHelper.exe.AssemblyInfo.cs',
+  ])
+    put(stage + f);
+  const build = stage + 'inno-recipe/build-config.iss';
+  put(build, '#define ProductId "' + testId + '"\n#define FixtureBuild 1\n');
+  const record = rec(dir + 'fixture-delivery.json', {
+    executable: {
+      ...original,
+      installation: {
+        productId: testId,
+        candidateDirectory: resolve(root, stage + 'candidate'),
+        manifestSha256: info.sha256,
+        recipe: { fixtureOptions: { handoffTest: false } },
+      },
+    },
+  });
+  const raw = {
+    passed: true,
+    mode: 'installer-wizard',
+    remainingOwnProcesses: 0,
+    closedPrivateDesktop: true,
+    restoredOriginalDesktop: true,
+    registrationBefore: [],
+    registrationAfter: [],
+    checks: [{ name: 'no-registration-or-target-after-cancel', passed: true }],
+  };
+  const report = {
+    result: 'actual-wizard-cancel-passed',
+    originalExecutable: false,
+    executionProfile: null,
+    failures: 0,
+    execution: { code: 0, timedOut: false },
+    windowVerification: raw,
+    work: resolve(root, workdir),
+    delivery: { productId: testId, record, original, launchCopy: copy },
+    workFiles: [{ name: copyName, ...copy }],
+    screenshots: [],
+  };
+  const verify = (patch = {}) => {
+    put(base + 'report.json', { ...report, ...patch });
+    recordWizardChecks(root, id, ['wizard-ui-absent']);
+  };
+  assert.throws(
+    () =>
+      recordOutputs(root, id, 'wizard-check', [
+        dir + 'TableMax-installation-fixture.exe',
+      ]),
+    /verified wizard/,
+  );
+  assert.throws(() => verify({ failures: 1 }));
+  assert.throws(() => verify({ originalExecutable: true }));
+  assert.throws(() =>
+    verify({ windowVerification: { ...raw, remainingOwnProcesses: 1 } }),
+  );
+  assert.throws(() => verify({ executionProfile: { root } }));
+  assert.throws(() =>
+    verify({ delivery: { ...report.delivery, productId: prod } }),
+  );
+  put(stage + 'candidate/installation-manifest.json', {
+    ...manifest,
+    productId: prod,
+  });
+  assert.throws(() => verify());
+  put(stage + 'candidate/installation-manifest.json', manifest);
+  put(stage + 'candidate/' + page, 'changed');
+  assert.throws(() => verify());
+  put(stage + 'candidate/' + page, 'abc');
+  const unrelated = workdir + 'saved-game.sqlite';
+  put(unrelated, 'never registered');
+  verify();
+  assert(close({ apply: false }).unknown.includes(unrelated));
+  close();
+  assert(has(unrelated));
+  assert(!has(stage + 'candidate/' + page) && !has(workdir + copyName));
+});
+
 test('a changed extraction blocks the whole close before consumption', (t) => {
   const { root, id, work, put, close, has, control } = fixture(t);
   const dir = 'delivery-session-123456',

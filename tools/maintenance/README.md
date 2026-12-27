@@ -217,6 +217,8 @@ Remove-Item Env:TABLEMAX_TASK_ID
 - 版本 2 的组件验证计划也可用 `plan` 登记。收尾按本任务的验证回执核对运行编号、范围、参数、用例与报告路径。支持 `--task=tmp/<id>` 或其下的单个组件目录。核对只覆盖计划文件，不能借此认领夹具目录、HTML、截图、失败记录或其他任务输出。保留对应运行记录直到收尾。
 - 收尾后比对 `tmp/<id>/`、`artifacts/maintenance/<id>/` 和关联测试轮次的实际剩余量。成功的[场景检查](../test/support/source-table.mjs)包括工作台和审阅，按索引登记截图、工作台参数和隔离服务文件。成功的[图册](../test/support/scene-gallery.mjs)登记临时页面、报告和页面检查图。正式交付先独立放入 `delivery/` 并核验离线依赖。图册输入默认不认领，本任务新建的临时配置可由生成者用 `gallery-config` 登记。
 - [隔离构建](../test/platform/prepare-baseline-runtime.mjs)和[交付测试会话](../test/support/delivery-session.mjs)只为本任务新建、验证通过的程序副本按成员登记。保留其中一项会保留该组运行时。复用目录、正式安装证明、存档和浏览器身份不进入此入口。未覆盖的剩余项按任务规则报告，禁止伪装成 `scratch` 或直接删目录。
+- 正式候选的临时编译目录还要供安装验收使用。在 `-Keep` 逐项列出同任务的 `installation-package-<六位>/candidate/installation-manifest.json` 和所需编译资料，`-KeepReason` 写明读者和失效条件。收尾只为正式产品 ID、嵌入载荷清单和逐成员摘要相符的安装树保留网页入口，冻结成员一起保留。独立图册和未知 HTML 仍需逐项处理。
+- 仅限普通用户的隔离向导测试，在所有使用方结束后调用 `recordWizardChecks(root, id, runs)`。报告位于任务输出的 `wizard-<轮名>/`，只接受自有桌面探针，或 `wizard-fixture-<六位>/fixture-delivery.json` 指向的独立测试产品。需通过原进程归零、无登记和取消保全检查，逐项对照工作文件、图像、测试包和编译清单。失败、真实账户验收、正式原件、非预期路径与其他目录内容不进入回收清单。用[隔离用例](task-close.test.mjs)复验后，预览、复核再执行收尾。
 - 摘要路径为 `artifacts/maintenance/task-records/<id>/summary.json`。交付清单沿用版本 1，`temporary: {"summary":"artifacts/maintenance/task-records/<id>/summary.json"}` 与旧清单或无文件声明三选一。视觉交付将 `review.html` 及本地依赖放在 `artifacts/maintenance/<id>/delivery/`，其中 `preview.json` 保存与交付清单相同的 preview 对象。静态检查之外还要验证动态资源和页面实际打开效果。
 - 共享构建缓存与全库维护继续走原入口。批量试验先运行 `node --test tools/maintenance/task-close.test.mjs`，隔离夹具检查通过后再用真实任务试点。
 
