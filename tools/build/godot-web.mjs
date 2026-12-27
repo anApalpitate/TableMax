@@ -3,7 +3,12 @@ import { createHash } from 'node:crypto';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { promisify } from 'node:util';
-import { gzip, inflateRaw } from 'node:zlib';
+import {
+  brotliCompress,
+  brotliDecompress,
+  constants,
+  inflateRaw,
+} from 'node:zlib';
 import {
   isDirectExecution,
   assertWorkspaceRoot,
@@ -126,6 +131,33 @@ export async function prepareGodotWeb() {
   return assets;
 }
 
+// Pre-compress the verified engine once on a cold tool cache. Pin the
+// representation separately from the original Godot release digest.
+async function packedEngine(bytes) {
+  const packed = await cached(
+    'godot.wasm-q11-w24.br',
+    '67b5480dd0b07da10db28c2b425bb21bfa920383284b363d9c6d9cff2d2ce7f3',
+    () =>
+      promisify(brotliCompress)(bytes, {
+        params: {
+          [constants.BROTLI_PARAM_QUALITY]: 11,
+          [constants.BROTLI_PARAM_LGWIN]: 24,
+          [constants.BROTLI_PARAM_SIZE_HINT]: bytes.length,
+        },
+      }),
+  );
+  if (
+    packed.length >= bytes.length ||
+    !(
+      await promisify(brotliDecompress)(packed, {
+        maxOutputLength: bytes.length,
+      })
+    ).equals(bytes)
+  )
+    throw Error('Godot web compression did not round-trip');
+  return packed;
+}
+
 // Every game references the same content-pinned template. Only gameplay
 // creates a script tag or fetches Wasm; the box never starts the engine.
 export function godotWebPlugin(prefix = 'runtime/v1/') {
@@ -138,8 +170,8 @@ export function godotWebPlugin(prefix = 'runtime/v1/') {
         const wasm = file === 'godot.wasm';
         this.emitFile({
           type: 'asset',
-          fileName: path + file + (wasm ? '.gz' : ''),
-          source: wasm ? await promisify(gzip)(bytes, { level: 9 }) : bytes,
+          fileName: path + file + (wasm ? '.br' : ''),
+          source: wasm ? await packedEngine(bytes) : bytes,
         });
       }
     },

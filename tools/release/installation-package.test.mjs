@@ -1,5 +1,14 @@
 import assert from 'node:assert/strict';
-import { readFile, writeFile, mkdir, mkdtemp, stat } from 'node:fs/promises';
+import {
+  readFile,
+  writeFile,
+  mkdir,
+  mkdtemp,
+  stat,
+  realpath,
+  rm,
+  lstat,
+} from 'node:fs/promises';
 import { join, resolve, dirname } from 'node:path';
 import test from 'node:test';
 import {
@@ -21,10 +30,17 @@ test('only installers starting at 1.1 expose version migration', () => {
 test(
   'move original installer without replacing an EXE or its sidecar',
   { skip: process.platform !== 'win32' },
-  async () => {
+  async (t) => {
     const temp = process.env.TABLEMAX_PACKAGE_TASK_ROOT ?? 'tmp';
     assert.match(temp, /^tmp(?:\/[a-z0-9][a-z0-9-]{0,95})?$/);
-    const root = await mkdtemp(resolve(temp, 'installer-move-'));
+    const parent = await realpath(resolve(temp));
+    assert.equal(parent, resolve(temp));
+    const root = await mkdtemp(join(parent, 'installer-move-'));
+    t.after(async () => {
+      assert.equal(dirname(await realpath(root)), parent);
+      assert.equal((await lstat(root)).isSymbolicLink(), false);
+      await rm(root, { recursive: true, maxRetries: 3 });
+    });
     const name = 'TableMax-1.0.9.3-installer-win-x64.exe';
     const source = join(root, 'tmp', name);
     await mkdir(dirname(source));

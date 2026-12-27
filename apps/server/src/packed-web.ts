@@ -72,25 +72,62 @@ export function registerPackedWeb(app: FastifyInstance, root: string): void {
     for (const dir of readdirSync(runtimes, { withFileTypes: true })) {
       if (!dir.isDirectory() || !/^godot-\d+\.\d+-[0-9a-f]{8}$/.test(dir.name))
         continue;
-      const path = join(runtimes, dir.name, 'godot.wasm.gz');
-      if (!existsSync(path)) continue;
-      // No ZIP reads or per-player recompression on a simultaneous cold start.
-      app.get('/runtime/v1/' + dir.name + '/godot.wasm', (request, reply) => {
-        reply.header('Vary', 'Accept-Encoding');
-        const encoding = encodingFor(request.headers['accept-encoding'], false);
-        if (!encoding) return reply.code(406).send();
-        reply
-          .type('application/wasm')
-          .header('Cache-Control', 'public, max-age=31536000, immutable');
-        const file = createReadStream(path);
-        if (encoding === 'gzip')
-          return reply.header('Content-Encoding', 'gzip').send(file);
-        const decoder = createGunzip();
-        pipeline(file, decoder, (error) => {
-          if (error && !decoder.destroyed) decoder.destroy(error);
-        });
-        return reply.send(decoder);
-      });
+      const brPath = join(runtimes, dir.name, 'godot.wasm.br');
+      const legacyPath = join(runtimes, dir.name, 'godot.wasm.gz');
+      const packed = existsSync(brPath);
+      if (!packed && !existsSync(legacyPath)) continue;
+      // A phone on a non-secure LAN may only advertise gzip. Share that
+      // conversion across simultaneous seats. Keep neither the raw engine
+      // nor the secondary representation on disk.
+      let compressed: { digest: string; result: Promise<Buffer> } | undefined;
+      app.get(
+        '/runtime/v1/' + dir.name + '/godot.wasm',
+        async (request, reply) => {
+          reply.header('Vary', 'Accept-Encoding');
+          const encoding = encodingFor(
+            request.headers['accept-encoding'],
+            packed,
+          );
+          if (!encoding) return reply.code(406).send();
+          reply
+            .type('application/wasm')
+            .header('Cache-Control', 'public, max-age=31536000, immutable');
+          if (packed) {
+            if (encoding === 'br')
+              return reply
+                .header('Content-Encoding', 'br')
+                .send(createReadStream(brPath));
+            const bytes = await readFile(brPath);
+            const decode = () =>
+              decompress(bytes, { maxOutputLength: 33_000_000 });
+            if (encoding === 'identity') return reply.send(await decode());
+            const digest = createHash('sha256').update(bytes).digest('hex');
+            if (compressed?.digest !== digest) {
+              const result = decode().then((raw) =>
+                gzipBytes(raw, { level: 6, maxOutputLength: 12 * 1024 * 1024 }),
+              );
+              compressed = { digest, result };
+            }
+            const current = compressed;
+            try {
+              const data = await current.result;
+              return reply.header('Content-Encoding', 'gzip').send(data);
+            } catch (error) {
+              if (compressed === current) compressed = undefined;
+              throw error;
+            }
+          }
+          // Existing development fixtures and earlier payloads have gzip only.
+          const file = createReadStream(legacyPath);
+          if (encoding === 'gzip')
+            return reply.header('Content-Encoding', 'gzip').send(file);
+          const decoder = createGunzip();
+          pipeline(file, decoder, (error) => {
+            if (error && !decoder.destroyed) decoder.destroy(error);
+          });
+          return reply.send(decoder);
+        },
+      );
     }
   }
   for (const directory of ['assets', 'runtime/v1', 'runtime/v1/assets']) {

@@ -1,7 +1,16 @@
-import { it, expect } from 'vitest';
-import { mkdirSync, mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
+import { it, expect, onTestFinished } from 'vitest';
+import {
+  mkdirSync,
+  mkdtempSync,
+  writeFileSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  lstatSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { createService } from './service';
 import { createConnection } from 'node:net';
 import {
@@ -12,9 +21,23 @@ import {
 } from 'node:zlib';
 import { GameRegistry } from '@tablemax/platform-core';
 
+function temporary(name: 'web' | 'service') {
+  const base = realpathSync(tmpdir());
+  const path = mkdtempSync(join(base, 'tablemax-' + name + '-'));
+  onTestFinished(() => {
+    if (
+      lstatSync(path).isSymbolicLink() ||
+      dirname(realpathSync(path)) !== base
+    )
+      throw new Error('Changed test root');
+    rmSync(path, { recursive: true, maxRetries: 3 });
+  });
+  return path;
+}
+
 it('serves packed shared runtime at its original URL with an identity response', async () => {
-  const webDir = mkdtempSync(join(tmpdir(), 'tablemax-web-'));
-  const dataDir = mkdtempSync(join(tmpdir(), 'tablemax-service-'));
+  const webDir = temporary('web');
+  const dataDir = temporary('service');
   const packed = [
     ['assets/index-A1.js', 'text/javascript', 'export const fixture = true;'],
     ['runtime/v1/assets/main-B2.css', 'text/css', ':root { color: red; }'],
@@ -153,9 +176,75 @@ it('serves packed shared runtime at its original URL with an identity response',
   }
 });
 
+it('shares one packed engine across Brotli, concurrent gzip and raw clients at the same URL', async () => {
+  const webDir = temporary('web');
+  const dataDir = temporary('service');
+  const folder = 'runtime/v1/godot-4.8-db4f4b1b';
+  const url = '/' + folder + '/godot.wasm';
+  mkdirSync(join(webDir, folder), { recursive: true });
+  const file = join(webDir, folder, 'godot.wasm.br');
+  const source = Buffer.from([0, 97, 115, 109, 1, 0, 0, 0]);
+  const packed = brotliCompressSync(source);
+  writeFileSync(file, packed);
+  const service = await createService(
+    { host: '127.0.0.1', port: 0, webDir, dataDir },
+    new GameRegistry([]),
+  );
+  try {
+    const request = (accept: string) =>
+      service.app.inject({ url, headers: { 'accept-encoding': accept } });
+    const responses = await Promise.all(
+      Array.from({ length: 6 }, () => request('gzip, deflate')),
+    );
+    for (const r of responses) {
+      expect(r.statusCode).toBe(200);
+      expect(r.headers['content-encoding']).toBe('gzip');
+      expect(r.headers.vary).toContain('Accept-Encoding');
+      expect(gunzipSync(r.rawPayload)).toEqual(source);
+    }
+    for (const [accept, expected] of [
+      ['gzip, deflate, br', 'br'],
+      ['br;q=0, gzip', 'gzip'],
+      ['gzip;q=1, br;q=0.5', 'gzip'],
+      ['identity', 'identity'],
+      ['br;q=0,gzip;q=0', 'identity'],
+    ] as const) {
+      const r = await request(accept);
+      expect(r.statusCode).toBe(200);
+      expect(r.headers['content-type']).toContain('application/wasm');
+      expect(r.headers['cache-control']).toContain('immutable');
+      expect(r.headers['content-encoding'] ?? 'identity').toBe(expected);
+      if (expected === 'br') expect(r.rawPayload).toEqual(packed);
+      else
+        expect(
+          expected === 'gzip' ? gunzipSync(r.rawPayload) : r.rawPayload,
+        ).toEqual(source);
+    }
+    expect((await request('*;q=0')).statusCode).toBe(406);
+    expect((await service.app.inject(url + '.br')).statusCode).toBe(404);
+    const head = await service.app.inject({
+      url,
+      method: 'HEAD',
+      headers: { 'accept-encoding': 'br' },
+    });
+    expect(head.statusCode).toBe(200);
+    expect(head.body).toBe('');
+    expect(head.headers['content-encoding']).toBe('br');
+    // Replace the bytes twice. Never reuse a previous conversion or a rejected promise.
+    writeFileSync(file, Buffer.from([255]));
+    expect((await request('gzip')).statusCode).toBe(500);
+    const changed = Buffer.from([0, 97, 115, 109, 1, 0, 0, 0, 0, 1, 0]);
+    writeFileSync(file, brotliCompressSync(changed));
+    expect(gunzipSync((await request('gzip')).rawPayload)).toEqual(changed);
+    expect(readdirSync(join(webDir, folder))).toEqual(['godot.wasm.br']);
+  } finally {
+    await service.close();
+  }
+});
+
 it('serves role routes, rejects unknown APIs, and keeps data paths private', async () => {
-  const webDir = mkdtempSync(join(tmpdir(), 'tablemax-web-'));
-  const dataDir = mkdtempSync(join(tmpdir(), 'tablemax-service-'));
+  const webDir = temporary('web');
+  const dataDir = temporary('service');
   writeFileSync(join(webDir, 'index.html'), '<html>local fixture</html>');
   writeFileSync(join(webDir, 'fixture.js'), 'export const fixture = true;');
   const display = 'runtime/v1/godot-4.8-db4f4b1b';
@@ -328,8 +417,8 @@ it('serves role routes, rejects unknown APIs, and keeps data paths private', asy
 });
 
 it('closes the service with an unfinished offline phone request and records clean shutdown', async () => {
-  const webDir = mkdtempSync(join(tmpdir(), 'tablemax-web-'));
-  const dataDir = mkdtempSync(join(tmpdir(), 'tablemax-service-'));
+  const webDir = temporary('web');
+  const dataDir = temporary('service');
   writeFileSync(join(webDir, 'index.html'), '<html>local fixture</html>');
   const service = await createService(
     {

@@ -808,6 +808,37 @@ test('verified runtime copies require exact paths, hash and size and stay separa
     assert.equal(has(work + '/' + dir + '/app/node.exe'), dir === copies[1]);
   }
 });
+test('temporary Godot engine copies only accept the pinned directory and known encodings', (t) => {
+  const { root, id, work, put, close, has } = fixture(t);
+  const prefix =
+    work +
+    '/web-' +
+    'c'.repeat(64) +
+    '/runtime/v1/godot-4.8-db4f4b1b/godot.wasm.';
+  const accepted = [prefix + 'gz', prefix + 'br'];
+  for (const member of accepted) put(member);
+  recordOutputs(root, id, 'bundle', accepted, {
+    run: 'engine',
+    disposable: true,
+  });
+  const unknown = [
+    prefix + 'bin',
+    prefix.replace('db4f4b1b', '00000000') + 'br',
+  ];
+  for (const member of unknown) {
+    put(member);
+    assert.throws(() =>
+      recordOutputs(root, id, 'bundle', [member], {
+        run: 'engine',
+        disposable: true,
+      }),
+    );
+  }
+  assert.equal(close({ apply: false }).count, accepted.length);
+  close();
+  assert(accepted.every((p) => !has(p)));
+  assert(unknown.every(has));
+});
 test('a changed extraction blocks the whole close before consumption', (t) => {
   const { root, id, work, put, close, has, control } = fixture(t);
   const dir = 'delivery-session-123456',

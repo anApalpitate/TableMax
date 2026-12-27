@@ -16,6 +16,11 @@ import {
   versionIdentity,
 } from '../shared/application-version.mjs';
 import { scheduleMaintenance } from '../maintenance/lifecycle.mjs';
+import {
+  activeTask,
+  recordRuntime,
+  safe as taskPath,
+} from '../maintenance/task-outputs.mjs';
 scheduleMaintenance();
 import assert from 'node:assert/strict';
 import { basename, dirname, resolve, join, relative, sep } from 'node:path';
@@ -505,7 +510,21 @@ await lock('package-win', async () => {
     timings.compressionMs = performance.now() - compressionStarted;
     const archiveBytes = (await stat(archive)).size;
     // Inspect actual extraction, rather than relying only on the pre-compression staging folder.
-    const extracted = join(output, 'size-verification');
+    // Keep the candidate, frozen ZIP and platform staging directory intact.
+    // The second full extraction is needed only through its member check.
+    const taskId = process.env.TABLEMAX_TASK_ID;
+    const task =
+      taskId && process.env.TABLEMAX_PACKAGE_TASK_ROOT === 'tmp/' + taskId
+        ? activeTask(process.cwd(), taskId)
+        : undefined;
+    const verification = task
+      ? await mkdtemp(
+          join(taskPath(process.cwd(), task.work), 'delivery-session-'),
+        )
+      : undefined;
+    const extracted = verification
+      ? join(verification, 'app')
+      : join(output, 'size-verification');
     const extractionStarted = performance.now();
     await execute(
       'powershell.exe',
@@ -530,6 +549,17 @@ await lock('package-win', async () => {
     if (JSON.stringify(actualRecords) !== JSON.stringify(records))
       throw new Error(
         'Actual ZIP extraction does not match the staged file/hash manifest',
+      );
+    if (task && verification)
+      recordRuntime(
+        process.cwd(),
+        task.id,
+        basename(verification),
+        records.map(({ path, bytes, sha256 }) => ({
+          path: 'app/' + path,
+          bytes,
+          sha256,
+        })),
       );
     const manifest = {
       durationMs: Math.round(performance.now() - started),

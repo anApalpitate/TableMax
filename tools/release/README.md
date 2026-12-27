@@ -12,7 +12,7 @@
 
 完整 installer 使用 `lzma2/ultra64` 固实压缩。载荷通配项按扩展名、文件名排序，设置 `LZMANumFastBytes=192`，单列的安装清单仍放最后。新内容 ID 的游戏代码 ZIP 使用 STORE，让安装器跨游戏压缩相同代码。资源 ZIP 保持 DEFLATE 9，已有 ID 继续逐字节复用可信归档。记录内部归档、实际提取和首次启动占用的变化。最终 EXE 按[完整安装包上限](../../docs/reference/release.md#本地交付)核验。重封和旧版证明必须匹配各自冻结配方。
 
-任务封包设置 `TABLEMAX_PACKAGE_TASK_ROOT=tmp/<安全任务名>`，将安装器临时展开与编译文件集中在该任务目录；安全任务名仅含小写字母、数字和连字符，目录不得为链接。未设置时保留旧工具默认路径。此变量不改变正式 EXE、冻结载荷与清单的交付位置。
+任务封包设置 `TABLEMAX_PACKAGE_TASK_ROOT=tmp/<安全任务名>`，将安装器临时展开与编译文件集中在该任务目录；安全任务名仅含小写字母、数字和连字符，目录不得为链接。未设置时保留旧工具默认路径。此变量不改变正式 EXE、冻结载荷与清单的交付位置。当 `TABLEMAX_TASK_ID` 与该活动任务一致时，用于复核内部 ZIP 的一次性解压目录也归任务所有。它与暂存目录分开，逐成员路径、字节和摘要完全相符后按验证运行时登记，审阅后随任务回收。没有活动任务时仍在载荷目录下生成 `size-verification`。
 
 新安装器先用 `--candidate` 封包并保留已有 `current.json`。新交付须在当前进程设置唯一`TABLEMAX_DELIVERY_SESSION`；同会话预留同一第四位，修复及重试不再次递增，正式验收推广后确认，详见[版本规则与实现边界](../../docs/reference/release.md#三位公开版本与四位本地构建2026-10-12)。stdout 返回 `candidatePath`；该记录冻结候选交付和原 current 的原始 SHA，同目录 `full/installer-delivery.json` 供描述生成及实际安装验收。`--platform-from` 按原快照身份及游戏缓存逐成员 SHA 保留正式游戏，只刷新当前平台和组装器并生成新快照，本地修订按上述规则归属本次更新；可跨公开版本，但新快照必须记录目标版本与 `retainedGameVersion`，保留原游戏来源证明。`--snapshot` 则恢复原冻结快照，不分配新修订。
 

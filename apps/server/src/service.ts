@@ -828,7 +828,7 @@ export async function createService(
     await app.register(staticFiles, {
       root: config.webDir,
       index: ['index.html'],
-      allowedPath: (path) => !/\.(?:(?:js|css)\.br|wasm\.gz)$/i.test(path),
+      allowedPath: (path) => !/\.(?:(?:js|css|wasm)\.br|wasm\.gz)$/i.test(path),
     });
     for (const route of [
       '/public',
