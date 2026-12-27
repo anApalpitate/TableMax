@@ -13,7 +13,7 @@
 | 窗口、工作区、DPI | 原生窗口提供内容区，现有显示控制负责Windows DPI与页面倍率                               | 默认最大化是原生打开策略，不是游戏布局／网页缩放策略；不在各游戏中重复最大化或按4K额外乘倍率                |
 | 权限、命令、反馈  | `GameHost`／`GameClient`及现有slots已装配管理、保存／错误／重试、计时及游玩模式         | 复用现有 `SessionFeedback(mode="messages")`，不在游戏里按中文字符串过滤“已保存”；不再建第二份会话或命令总线 |
 | 浮窗、规则、偏好  | `@tablemax/web-host`已有 `OverlayPanel`、`RulesGuide`、倒计时、声音／引导偏好及显示设置 | 优先复用既有关闭、焦点和滚动机制；游戏提供内容、章节、入口与样式，不复制宿主实现                            |
-| 设备与玩家外框    | `PlayerFrame`已有iframe、电脑横竖偏好、历史同步和旧边界                                 | 平台统一确认手机分类与旋转门禁；不能把 `isDesktopPlayer=false` 当手机，因为它还含平板与未知设备             |
+| 设备与玩家页面 | `PlayerFrame` 保持当前文档，统一检测手机与平板 | 移动玩家从首次加入起横放，屏幕方向独立于权限与软键盘高度 |
 | 可用区域测量      | 共享`useViewportSnapshot`已供宝可梦、UNO及其余游戏消费；宝可梦本地hook仍解释布局        | 共享输出只含几何；不搬入H／P／L策略、牌阵列数或退役短屏门槛                                                 |
 | 布局与动作区域    | 游戏已有不同的操作、场地及辅助面板，能组合公共控件                                      | 可选提炼场景填充、有限内容区、状态／操作容器；牌阵排列、卡片规格和阶段分支不统一                            |
 | 保存后动效        | 平台已有保存事件、消费／恢复约束，游戏已有真实DOM锚点                                   | 可提炼锚点测量与失效机制；动作到角色／牌位／音效的解释留在游戏，私看不得进入公共锚点                        |
@@ -84,15 +84,11 @@ flowchart LR
 
 ## 电脑玩家外框与偏好
 
-2026-12-26 用户确认，电脑玩家原先在同源的盒子及各游戏共用横竖选择。现行八款牌桌使用横向布局，此偏好只在盒子和未声明方向的旧页面中生效。按[外框逻辑](../../apps/web/src/components/player-frame.ts)先读 `tablemax-workspace-display-mode-v2`，仅接受 `wide` 和 `portrait`，缺失或无效再读 `tablemax-player-display-mode`，仍无有效值则默认竖屏。两键冲突时新版明确选择的竖屏也优先。手动切换只写新版，保留原键。存储受阻时本页仍可切换。此项不进入对局存档，不跨来源同步。
-
-[PlayerFrame](../../apps/web/src/components/PlayerFrame.tsx)保留同一个 iframe。电脑宽屏先从候选外窗扣除按钮和留白共 72×16 CSS px，再按[样式上限](../../apps/web/src/components/player-frame.css)计算候选区。游戏可以在玩家根 main 上用 `data-player-min-wide="900x601"` 声明最小净宽高，两个条件同时满足才可切换。缺失或无效时采用 728×320，旧 three-v1 页面保留 640×320。游戏内的安全区域由各文档按本地测量处理。这些历史尺寸开关不决定正式游戏的手机方向。盒子窄窗临时竖排不改写偏好，放大后恢复。输入框聚焦时仅高度变化保留方向，失焦后再测。
-
-方向由 `data-player-layout` 表示。紧凑外框仍用 `data-player-display="mobile"` 兼容窄屏组件，不能用它推断设备、席位或权限。管理端的缩放与电脑玩家偏好分开。开发时核对两个旧键的相反取值、单键、坏值、空值、重开、缩窗、焦点和草稿，见[盒子偏好测试](../../apps/web/src/components/player-frame.test.ts)与[对局入口](../../tools/test/games/manila/verify-table-entry.mjs)。
+[PlayerFrame](../../apps/web/src/components/PlayerFrame.tsx) 直接挂载大厅或游戏，不创建内层浏览器视口。电脑玩家用全窗，手机和平板横放。缩窗、软键盘、旋转不更换房间订阅，不再读取或修改旧的方向偏好。管理端显示设置单独保留。见[设备识别](../../apps/web/src/components/player-frame.test.ts)与[入座和更新页验证](../../tools/test/box/verify-landscape.mjs)。
 
 ## 手机门禁属于平台的一次装配
 
-平台在 [PlayerFrame](../../apps/web/src/components/PlayerFrame.tsx) 统一处理[方向、全屏与验收](visual-design.md#手机盒子与横屏对局)。游戏玩家根 main 声明 `data-player-table="landscape"`，只在同源玩家游戏页生效。外框保持同一 iframe，启用宽布局并扣除顶层安全区。盒子横竖偏好不改写。手机和平板在对局竖放时用 [PhoneOrientationGuard](../../apps/web/src/components/PhoneOrientationGuard.tsx) 阻断底层操作，恢复时归还仍有效的焦点。
+平台在 [PlayerFrame](../../apps/web/src/components/PlayerFrame.tsx) 统一处理[方向、全屏与验收](visual-design.md#手机盒子与横屏对局)。游戏玩家根 main 声明 `data-player-table="landscape"`，只在同源玩家游戏页生效。页面按可用净区重排，安全区只扣一次。手机和平板在大厅和对局竖放时用 [PhoneOrientationGuard](../../apps/web/src/components/PhoneOrientationGuard.tsx) 阻断底层操作，恢复时归还仍有效的焦点。
 
 ## 游戏保留的边界与反例
 
@@ -107,7 +103,7 @@ flowchart LR
 
 公共机制使用[门禁代表场景](visual-design.md#手机盒子与横屏对局)验证；游戏适配核对各自真实操作结构、最密状态、秘密路径与内容下限。宝可梦卡宽和历史短屏测试数据只适用于原场景。
 
-报告绑定公共能力和游戏适配两侧的源码／参数SHA，记录外窗、iframe及净区；完整公共文件变化后，旧整文件指纹不匹配的证据不能直接宣称复用。点击要测真实命中，分别核对定位前后的可见目标，详情必须展开后测边界。复用已有范围runner、失败预算、截图和HTML审阅工具；统一组织工具参数而不另建第二套账本。真实手机、Windows DPI、电视、服务持久化和安装器证明继续分层。
+报告绑定公共能力和游戏适配两侧的源码／参数SHA，记录视口和净区；完整公共文件变化后，旧整文件指纹不匹配的证据不能直接宣称复用。点击要测真实命中，分别核对定位前后的可见目标，详情必须展开后测边界。复用已有范围runner、失败预算、截图和HTML审阅工具；统一组织工具参数而不另建第二套账本。真实手机、Windows DPI、电视、服务持久化和安装器证明继续分层。
 
 ## 本次落地范围与后续入口
 

@@ -8,8 +8,9 @@
 
 按[开发任务的开始与收尾](../maintenance/README.md#开发任务的开始与收尾)建立任务，按变更范围通过版本 2 计划执行。港湾新桌面用下方的多航次专项和[横屏入桌](games/manila/verify-table-entry.mjs)，早期 `harbor3d` 仅供原桌面追溯。`--scope=full --only=switching` 检查同页八款切换、首次控件与首次渲染、回盒子、预加载中止和无 WebGL 2。逐款声画等待可用场景后单独取样，避免把冷启动与动作时序混算。
 
+- [玩家横屏入口](box/verify-landscape.mjs) 使用版本 2 Node 计划，传 `--import=tsx`、任务 ID 和独占轮名。移动玩家从竖放遮罩进入，实测五种横屏尺寸、昵称草稿、选角、加入和准备。电脑玩家检查无子框、头像转向、返回大厅与图鉴。程序更新使用本地模拟桥接验证进度、取消和局中禁用重启，不下载更新。
 - [大厅到牌桌](box/verify-living-room.mjs) 实测游戏库筛选、座位、封面、断载重试、手机转屏、返回大厅及再次进入。配合[跨端设置](box/verify-table-preferences.mjs)验证当前游戏的个性选项、切换时的规则草稿、只读权限、持久化和短屏触控。均使用版本 2 Node 计划，范围 `full`，参数依次是任务 ID 和独占轮名。
-- [八款菜单与画质](platform/verify-table-kit.mjs) 用版本 2 Node 计划，传 `--import=tsx`、任务 ID 和新轮名。检查本地字体、设备环境音默认值与实际音源启停、开关两端、图文目录定位、个人轻量与管理标准同局、各游戏记录入口及无额外提交。另有[港湾多航次](games/manila/verify-spatial-table.mjs)和[太阳船三时代](games/ra/verify-sun-boat.mjs)。
+- [八款菜单与画质](platform/verify-table-kit.mjs) 用版本 2 Node 计划，传 `--import=tsx`、任务 ID 和新轮名。检查本地字体、设备背景音乐默认值与实际音源启停、开关两端、图文目录定位、个人轻量与管理标准同局、各游戏记录入口及无额外提交。另有[港湾多航次](games/manila/verify-spatial-table.mjs)和[太阳船三时代](games/ra/verify-sun-boat.mjs)。
 - [六款双端操作](platform/verify-table-actions.mjs) 使用版本 2 Node 计划，范围包含盒子、共享、工具与该六款。传 `--import=tsx`、任务 ID 和新轮名。从大厅逐款在管理与手机间实际操作，另验受阻写入、同步、切换和重进。
 - [快速整局](platform/verify-full-table.mjs) 使用 `full` 范围的 Node 计划，`nodeArgs` 为 `["--import=tsx"]`。`args` 依次给任务 ID、全新轮名和 `--match=manila-3` 一类的组合。人数与种子以脚本入口为准。只让默认策略看到本人信息，使用原房间命令和 SQLite，管理与一个手机页面检查开始、同步及终局。终局后用房主手机实际重玩，验证回到准备页、座位保持、准备状态和历史清空。电力公司新桌面也可用 `--match=power-grid-6`。新版轻量操作见[电网首轮](games/power-grid/verify-atlas.mjs)、[画廊四轮](games/modern-art/verify-salon.mjs)、[十席圆桌](games/avalon/verify-roundtable.mjs)和[切档撤销](games/rummikub/verify-workshop.mjs)。旧轻量 DOM 专项只在对应旧版本执行。
 - [WebKit 验证](platform/verify-webkit-tables.mjs) 用相同 Node 参数和 `full` 范围，只传任务 ID 和全新轮名。按锁定 Playwright 准备 WebKit，显式指定工作区 `PLAYWRIGHT_BROWSERS_PATH`。安卓与 iPhone 的浏览器标识只用于布局模拟。Windows 版 WebKit 与真实 Safari 单列。检查换桌、降级和性能时同时核对实际截图和浏览器警告。
@@ -49,9 +50,11 @@ node tools/test/platform/verify-save-storage-games.mjs <上一步最后一行JSO
 
 [跨玩法界面验证](platform/verify-public-screen-retirement-ui.mjs)支持 `--phase=layout-baseline`。此脚本覆盖七款，太阳神另用[真实竞拍](games/ra/verify-bidding.mjs)。默认分别采集管理端 1280×720、手机玩家 844×390 和电脑玩家 1280×720。用 `--only=uno-host-1920,manila-phone-568x320,power-grid-phone-660x390` 只选指定组。可按实际需求指定 `-host-960`、`-host-2560x1440`、`-host-2560x1600`、`-host-3440`、`-host-3840`、`-desktop-712x336` 或 `-desktop-844x390`。直接组件按净区渲染，手机转屏在独立的外框检查中验证。加 `--risk-density` 选择拉密至少 60 张桌面牌与电力公司 30 城的合法推进夹具。拉密会逐张核对完整授权投影，保留最后一手跨过 60 张的牌。加 `--prepare-only` 仅准备密集夹具，不产生渲染通过项。
 
-盒子和对局按[不同方向](../../docs/reference/visual-design.md#手机盒子与横屏对局)采样。游戏主操作使用横放手机，竖放只验遮罩和恢复。原有净区、主机迁移对照不再要求新旧 DOM、文字行距、组件数量和坐标完全一致，保留真实投影、越权、动作和可用性检查。
+大厅和对局按[同一横屏规则](../../docs/reference/visual-design.md#手机盒子与横屏对局)采样。游戏主操作使用横放手机，竖放只验遮罩和恢复。原有净区、主机迁移对照不再要求新旧 DOM、文字行距、组件数量和坐标完全一致，保留真实投影、越权、动作和可用性检查。
 
-同入口的`--player-frame-smoke`仅与普通`--phase=layout-baseline`组合，脚本中的七款使用实际PlayerFrame和游戏iframe执行 844×390→390×844→844×390 牌桌方向检查，绑定同iframe／document／根DOM、键盘不可绕过及无规则动作；原版宝可梦额外合法摸牌后选位，拉密额外建立私有草稿并核对保留。其余玩法草稿须各自专项证据，不能从该冒烟推定全覆盖。夹具独立存为`legal-frame-fixtures.json`。密集管理4K可显式选择`rummikub-dense-host-3840`，表示3840×2160 CSS、DPR 1浏览器模拟，不代表物理电视。
+当前方向验收使用[平台旋转测试](platform/verify-phone-orientation.mjs)、[首次入座](box/verify-landscape.mjs)和八款真实房间。检查同一文档、详情窗和输入焦点，重新横放时保留有效草稿，方向变化不触发规则动作。
+
+以下为旧版回溯。原入口的`--player-frame-smoke`仅与普通`--phase=layout-baseline`组合，脚本中的七款使用实际PlayerFrame和游戏iframe执行 844×390→390×844→844×390 牌桌方向检查，绑定同iframe／document／根DOM、键盘不可绕过及无规则动作；原版宝可梦额外合法摸牌后选位，拉密额外建立私有草稿并核对保留。其余玩法草稿须各自专项证据，不能从该冒烟推定全覆盖。夹具独立存为`legal-frame-fixtures.json`。密集管理4K可显式选择`rummikub-dense-host-3840`，表示3840×2160 CSS、DPR 1浏览器模拟，不代表物理电视。
 
 共享净区专项使用 [verify-viewport-measurement.mjs](platform/verify-viewport-measurement.mjs) 的 `--task=tmp/<安全任务名> --evidence=<新轮名>`，按`shared,tooling`显式计划执行。它验证实际React公开导出、后挂载根、env／显式安全区、DPR 2、iframe本地尺寸、resize／卸载、100%／125%／150% CSS 缩放下的落点、滚动裁切、同帧合并和离页清理；不证明真机安全区。
 
@@ -100,7 +103,7 @@ node tools/test/platform/verify-save-storage-games.mjs <上一步最后一行JSO
 
 ## 电力公司与马尼拉源码联验
 
-[进桌与退桌](games/manila/verify-table-entry.mjs)用下方场景计划指定 `--only=entry`，范围为 `box,game:manila,shared`。使用回环三人局，两部模拟手机和电脑玩家。对照盒子竖放、开局自动进桌、全屏拒绝、主动再进桌与结束回盒子，检查座位、命令次数和原文档。浏览器拒绝为受控条件，不能代表设备全屏支持。
+[进桌与退桌](games/manila/verify-table-entry.mjs)用下方场景计划指定 `--only=entry`，范围为 `box,game:manila,shared`。使用回环三人局，两部模拟手机和电脑玩家。对照横屏大厅、竖放提示和恢复、开局自动进桌、全屏拒绝、主动再进桌与结束回盒子，检查座位、命令次数和原文档。浏览器拒绝为受控条件，不能代表设备全屏支持。
 
 ### 从锚点或改动生成场景计划
 
