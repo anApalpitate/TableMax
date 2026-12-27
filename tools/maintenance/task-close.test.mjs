@@ -8,6 +8,7 @@ import {
   mkdtempSync,
   rmSync,
   writeFileSync,
+  utimesSync,
   symlinkSync,
   unlinkSync,
 } from 'node:fs';
@@ -19,6 +20,8 @@ import {
   recordOutputs,
   recordRuntime,
   recordPilotEntry,
+  recordTestWebCopy,
+  recordTestShell,
   recordSignedCheck,
   recordScene,
   hash,
@@ -100,6 +103,63 @@ function fixture(t) {
     register,
   };
 }
+
+test('touched scratch tools require explicit protection, never retirement', (t) => {
+  const { root, path, close, register, has } = fixture(t);
+  register();
+  utimesSync(resolve(root, path), 1000, 1000);
+  assert.throws(() => close(), /Task output changed/);
+  assert(has(path));
+  const receipt = close({
+    keep: [path],
+    reason: 'author review until next verification',
+  });
+  assert(has(path));
+  assert.equal(
+    receipt.retained.find((f) => f.path === path).mtime,
+    snapshot(root, path).mtime,
+  );
+  const other = fixture(t);
+  other.register();
+  other.put(other.path, 'no');
+  assert.throws(
+    () => other.close({ keep: [other.path], reason: 'review' }),
+    /Retained tool changed/,
+  );
+  assert(other.has(other.path));
+});
+
+test('only inert server shells and exact registered staging copies may be retired', (t) => {
+  const { root, id, work, put, close, has } = fixture(t);
+  const path = work + '/scratch/room-sync-web-ABC123/index.html';
+  put(path, '<html>review</html>');
+  assert.throws(() => recordTestShell(root, id, path));
+  assert.throws(() => recordOutputs(root, id, 'test-shell', [path]));
+  put(path, '<html>room sync fixture</html>');
+  recordTestShell(root, id, path);
+  const names = ['assets/a.js', 'index.html'];
+  const sig = hash(JSON.stringify(names.map((f) => [f, hash(f)])));
+  const stage = work + '/pending-web-ABC123/',
+    original = work + '/web-' + sig + '/';
+  for (const name of names) {
+    put(stage + name, name);
+    put(original + name, name);
+  }
+  const bind = () => recordTestWebCopy(root, id, 'pending-web-ABC123');
+  assert.throws(bind);
+  recordOutputs(
+    root,
+    id,
+    'bundle',
+    names.map((f) => original + f),
+  );
+  put(stage + names[0], 'unexpected');
+  assert.throws(bind);
+  put(stage + names[0], names[0]);
+  bind();
+  close();
+  assert(!has(path) && !has(stage + names[0]) && !has(stage + names[1]));
+});
 
 test('only exact signed test plans owned by this task can be retired', (t) => {
   const { root, id, work, close, has, put } = fixture(t);
@@ -215,6 +275,7 @@ test('a successful synthetic save is bound to the isolated app and its build ide
     'web/assets/table-Abc_9.js',
     'web/assets/guide-G0.js',
     'web/table-def.css',
+    'web/official-Dvv-9xUo.css',
   ];
   const blobs = [
     {

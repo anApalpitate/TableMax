@@ -368,8 +368,35 @@ await verifyTable('rummikub', async (env) => {
       await take(tiles[2]);
       await button(phone, '放入第 1 组，可成组').tap();
       assert(await submit.isEnabled());
+      const quality = async (light) => {
+        const before = await draft();
+        const menu = await workshopMenu(phone);
+        const sheet = phone.frame.locator('dialog.table-menu[open]');
+        const press = (name) =>
+          sheet.getByRole('button', { name, exact: true }).tap();
+        await press('设置');
+        await press('视频');
+        await sheet.getByRole('switch', { name: '立体桌面' }).tap();
+        await press('返回');
+        await menu.close();
+        await phone.frame
+          .locator(
+            'main[data-quality=' +
+              (light ? 'light' : 'standard') +
+              '] .rm-table',
+          )
+          .waitFor();
+        equal(
+          await draft(),
+          before,
+          'Quality switch changed draft or rack order',
+        );
+        assert.equal(submissions(), attempts);
+      };
+      await quality(true);
       await button(phone, '撤销').tap();
       const undone = await draft();
+      await quality(false);
       assert(
         !undone.valid &&
           undone.picked.length === 1 &&

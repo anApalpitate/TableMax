@@ -40,6 +40,10 @@ await verifyTable('manila', async (env) => {
         );
       const visible = (c) =>
         c.page.locator('iframe[data-player-frame]:not([inert])');
+      const playable = (c) =>
+        c.frame.locator(
+          'html[data-horizontal-table][data-player-layout=wide]:not([data-table-obscured]) .mh-table[data-role=player]',
+        );
       await first.frame.locator('.box-screen').waitFor();
       await first.capture('box', measure);
       const before = submissions();
@@ -114,39 +118,43 @@ await verifyTable('manila', async (env) => {
       for (const c of [first, guest]) {
         await c.page.setViewportSize(phoneTable);
         await visible(c).waitFor();
-        await c.frame
-          .locator('html[data-horizontal-table][data-player-layout=wide]')
-          .waitFor();
+        await playable(c).waitFor();
         const m = await c.capture('table', measure);
+        assert.equal(m.surface, 'landscape');
         assert.equal(m.width, 844);
         assert.equal(m.height, 390);
         assert(m.overflow <= 1);
       }
-      await desktop.frame
-        .locator('html[data-horizontal-table][data-player-layout=wide]')
+      await playable(desktop).waitFor();
+      await admin.frame.locator('.mh-table[data-role=host]').waitFor();
+      await first.frame
+        .locator('main[data-quality=light] .mh-view[data-render=plain]')
         .waitFor();
-      await admin.frame.locator('main.mn-screen--host').waitFor();
-      assert.equal(await first.frame.locator('[data-table-scene]').count(), 0);
+      assert.equal(await first.frame.locator('.tm-pilot-stage').count(), 0);
       assert.equal(
         first.page.workers().filter((w) => w.url().endsWith('/scene-worker.js'))
           .length,
         0,
       );
       await guest.frame
-        .locator('[data-table-scene=ready] canvas')
+        .locator(
+          '.mh-view[data-render=stage] [data-frame=ready][data-drawn=yes] canvas[data-renderer]',
+        )
         .waitFor({ timeout: 40000 });
-      assert.equal(await first.frame.locator('.mn-exchange-model').count(), 4);
+      assert.equal(await first.frame.locator('.mh-offer').count(), 4);
+      assert.equal(await guest.frame.locator('.mh-offer').count(), 4);
       assert.equal(host().gameView.self, null);
-      assert.equal(await admin.frame.locator('[data-mn-wallet]').count(), 0);
+      assert.equal(await admin.frame.locator('[data-wallet-seat]').count(), 0);
       for (const [i, c] of clients.entries()) {
         assert.equal(
           await c.frame
-            .locator('[data-mn-wallet]')
-            .getAttribute('data-mn-wallet'),
+            .locator('[data-wallet-seat]')
+            .getAttribute('data-wallet-seat'),
           seats[i],
         );
       }
       assert.equal(submissions(), started);
+      await guest.frame.getByRole('button', { name: '游戏菜单' }).tap();
       await guest.frame.getByRole('link', { name: '返回盒子' }).tap();
       await guard(guest, 'portrait').waitFor();
       await guest.page.setViewportSize(phoneBox);
@@ -156,6 +164,7 @@ await verifyTable('manila', async (env) => {
       assert.equal(await guest.page.evaluate(() => window.requestCount), 2);
       await guest.page.setViewportSize(phoneTable);
       await visible(guest).waitFor();
+      await playable(guest).waitFor();
       assert.equal(submissions(), started);
       await send(hostToken, { type: 'end', returnToLobby: true });
       for (const c of [first, guest]) {

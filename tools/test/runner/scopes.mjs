@@ -350,6 +350,14 @@ const verificationScopes = {
     scopes: ['game:avalon', 'shared'],
     scene: 'council seats team seals speech',
   },
+  'tools/test/games/ra/verify-sun-boat.mjs': {
+    scopes: ['game:ra', 'shared'],
+    scene: 'epochs auctions disasters boat',
+  },
+  'tools/test/games/manila/verify-spatial-table.mjs': {
+    scopes: ['game:manila', 'shared'],
+    scene: 'harbor voyages finance accounts',
+  },
   'tools/test/games/ra/verify-epochs.mjs': {
     scopes: ['game:ra', 'shared'],
     scene: 'epochs disk track holdings',
@@ -658,6 +666,10 @@ const verificationScopes = {
     scopes: ['shared', 'tooling', 'box', ...gameScopes],
     scene: 'switching lifecycle table',
   },
+  'tools/test/games/avalon/verify-roundtable.mjs': ['game:avalon', 'shared'],
+  'tools/test/games/modern-art/verify-salon.mjs': ['game:modern-art', 'shared'],
+  'tools/test/games/power-grid/verify-atlas.mjs': ['game:power-grid', 'shared'],
+  'tools/test/platform/verify-table-kit.mjs': ['shared', 'box', ...gameScopes],
   'tools/test/platform/verify-table-actions.mjs': [
     'shared',
     'tooling',

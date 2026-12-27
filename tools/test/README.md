@@ -6,10 +6,11 @@
 
 [Windows 管理窗口](desktop/verify-table-host.mjs)配合开发签名目录使用。版本 2 Node 计划采用 `full` 范围，`args` 传任务 ID、独占轮名和同一任务里的 `source-runtime-XXXXXX` 目录名。使用 [桌面夹具](support/desktop-fixture-binding.mjs)运行实际程序，隐藏、静音，只监听回环地址。按签名清单检查八款开桌、授权显示、退桌和实际写入发行映射。全程不读写真实玩家配置，也不作为安装器验收。
 
-按[开发任务的开始与收尾](../maintenance/README.md#开发任务的开始与收尾)建立任务，按变更范围通过版本 2 计划执行。场景入口 `--only=harbor3d` 检查实例、三人触控、失败与退桌重进。`--scope=full --only=switching` 检查同页八款切换、首次控件与首次渲染、回盒子、预加载中止和无 WebGL 2。逐款声画等待可用场景后单独取样，避免把冷启动与动作时序混算。
+按[开发任务的开始与收尾](../maintenance/README.md#开发任务的开始与收尾)建立任务，按变更范围通过版本 2 计划执行。港湾新桌面用下方的多航次专项和[横屏入桌](games/manila/verify-table-entry.mjs)，早期 `harbor3d` 仅供原桌面追溯。`--scope=full --only=switching` 检查同页八款切换、首次控件与首次渲染、回盒子、预加载中止和无 WebGL 2。逐款声画等待可用场景后单独取样，避免把冷启动与动作时序混算。
 
+- [八款菜单与画质](platform/verify-table-kit.mjs) 用版本 2 Node 计划，传 `--import=tsx`、任务 ID 和新轮名。检查本地字体、设备环境音默认值与实际音源启停、开关两端、图文目录定位、个人轻量与管理标准同局、各游戏记录入口及无额外提交。另有[港湾多航次](games/manila/verify-spatial-table.mjs)和[太阳船三时代](games/ra/verify-sun-boat.mjs)。
 - [六款双端操作](platform/verify-table-actions.mjs) 使用版本 2 Node 计划，范围包含盒子、共享、工具与该六款。传 `--import=tsx`、任务 ID 和新轮名。从大厅逐款在管理与手机间实际操作，另验受阻写入、同步、切换和重进。
-- [快速整局](platform/verify-full-table.mjs) 使用 `full` 范围的 Node 计划，`nodeArgs` 为 `["--import=tsx"]`。`args` 依次给任务 ID、全新轮名和 `--match=manila-3` 一类的组合。人数与种子以脚本入口为准。只让默认策略看到本人信息，使用原房间命令和 SQLite，管理与一个手机页面检查开始、同步及终局。日志仅记公开阶段计数。电力公司新桌面也可用 `--match=power-grid-6`，独立的[电力公司轻量版整局](games/power-grid/verify-match.mjs)逐次点控件。
+- [快速整局](platform/verify-full-table.mjs) 使用 `full` 范围的 Node 计划，`nodeArgs` 为 `["--import=tsx"]`。`args` 依次给任务 ID、全新轮名和 `--match=manila-3` 一类的组合。人数与种子以脚本入口为准。只让默认策略看到本人信息，使用原房间命令和 SQLite，管理与一个手机页面检查开始、同步及终局。终局后用房主手机实际重玩，验证回到准备页、座位保持、准备状态和历史清空。电力公司新桌面也可用 `--match=power-grid-6`。新版轻量操作见[电网首轮](games/power-grid/verify-atlas.mjs)、[画廊四轮](games/modern-art/verify-salon.mjs)、[十席圆桌](games/avalon/verify-roundtable.mjs)和[切档撤销](games/rummikub/verify-workshop.mjs)。旧轻量 DOM 专项只在对应旧版本执行。
 - [WebKit 验证](platform/verify-webkit-tables.mjs) 用相同 Node 参数和 `full` 范围，只传任务 ID 和全新轮名。按锁定 Playwright 准备 WebKit，显式指定工作区 `PLAYWRIGHT_BROWSERS_PATH`。安卓与 iPhone 的浏览器标识只用于布局模拟。Windows 版 WebKit 与真实 Safari 单列。检查换桌、降级和性能时同时核对实际截图和浏览器警告。
 
 Windows 下直接运行 `test-scoped.mjs` 时，未指定任务的独立检查会自动创建单轮任务并在结束时收尾。需要跨轮重放或对照时，先显式建立任务。独立 `TABLEMAX_TEST_HISTORY_DIR` 由调用方负责收尾。日常多轮验证先按[任务入口](../maintenance/README.md#开发任务的开始与收尾)创建一个新 ID，传给场景计划及 `TABLEMAX_TASK_ID`。类型检查可用 `--incremental-cache=tmp/<id>/ts`。盒子与八款游戏的共用场景入口按任务登记，普通成功截图默认只在内存计算，联合、审阅、专项和明确指定 `TABLEMAX_TEST_SCREENSHOTS=all` 的运行先保留原图。工作台与审阅模式也登记成功输出，模式本身不要求长期留图。复验和对账后按[收尾规则](../../docs/reference/workspace-maintenance.md#开发任务收尾与中断回收)回收过程产物并核对残留。明确指定长期对照时才保留对应报告和它必需的执行记录、原图、构建及动态资源。仅留摘要的轮次不能直接用作 `--replay` 或 `--coverage` 的输入。

@@ -1,0 +1,203 @@
+import assert from 'node:assert/strict';
+import { verifyTable, withTable } from '../support/source-table.mjs';
+import { checkTablePaint } from '../support/table-scene.mjs';
+
+const entries = {
+  rummikub: [4, '[aria-label="各家战绩"]'],
+  'power-grid': [6, '.kw-progress'],
+  'modern-art': [5, '[aria-label="记录"]'],
+  avalon: [10, '[aria-label="圆桌纪事"]'],
+  uno: [6, '[aria-label="本局记录"]'],
+  'pokemon-encounters': [6, '[aria-label="全桌场地"]'],
+  ra: [5, '.sun-progress'],
+  manila: [5, '[aria-label="航次账册"]'],
+};
+const names = [
+  '程远',
+  '青岚',
+  '小夏',
+  '叶深',
+  '六月',
+  '白露',
+  '小鹿',
+  '远山',
+  '琥珀',
+  '雨辰',
+];
+const button = (f, name) => f.getByRole('button', { name, exact: true });
+const imageMetrics = () => [
+  innerWidth,
+  innerHeight,
+  document.documentElement.scrollWidth,
+];
+async function settings(frame) {
+  await button(frame, '游戏菜单').first().click();
+  const dialog = frame.locator('dialog.table-menu[open]');
+  await button(dialog, '设置').click();
+  const s = dialog.locator('.settings-panel');
+  await s.waitFor();
+  return s;
+}
+async function close(frame) {
+  await button(frame, '返回').last().click();
+  await button(frame, '关闭面板').last().click();
+  await frame.locator('dialog.table-menu[open]').waitFor({ state: 'detached' });
+}
+async function verifyFonts(frame) {
+  const faces = await frame.locator('body').evaluate(async () => {
+    const sizes = ['600 18px TMText', '750 20px TMTitle', '700 24px TMNum'];
+    return Promise.all(
+      sizes.map(async (face, i) =>
+        (await document.fonts.load(face, i === 2 ? '6913' : '游戏设置')).map(
+          (f) => f.status,
+        ),
+      ),
+    );
+  });
+  assert.deepEqual(faces, [['loaded'], ['loaded'], ['loaded']]);
+}
+async function audio(frame, s, host) {
+  const toggle = s.getByRole('switch', { name: '环境音', exact: true });
+  const range = s.getByRole('slider', { name: '环境音量', exact: true });
+  const snapshot = async () =>
+    toggle.evaluate((el) => {
+      const track = el.querySelector('.settings-switch');
+      const knob = getComputedStyle(track, '::after');
+      return [
+        el.getAttribute('aria-checked'),
+        getComputedStyle(track).backgroundColor,
+        knob.backgroundColor,
+        new DOMMatrix(knob.transform === 'none' ? undefined : knob.transform)
+          .m41,
+      ];
+    });
+  const expected = (on) => [
+    String(on),
+    on ? 'rgb(21, 116, 92)' : 'rgb(217, 222, 223)',
+    'rgb(255, 255, 255)',
+    on ? 22 : 0,
+  ];
+  assert.deepEqual(await snapshot(), expected(host));
+  assert.equal(await range.isEnabled(), host);
+  assert.equal(await range.inputValue(), '24');
+  if (!host) {
+    // Inspect real Web Audio nodes. Keep the test browser muted.
+    await frame.locator('body').evaluate(() => {
+      const start = AudioBufferSourceNode.prototype.start;
+      window.roomSources = [];
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        if (this.loop) window.roomSources.push(this);
+        return start.apply(this, args);
+      };
+    });
+  }
+  await toggle.click();
+  assert.deepEqual(await snapshot(), expected(!host));
+  assert.equal(await range.isEnabled(), !host);
+  if (!host) {
+    await range.press('ArrowRight');
+    assert.equal(await range.inputValue(), '25');
+    await frame.locator('body').evaluate(async () => {
+      const start = performance.now();
+      while (window.roomSources.length < 2 && performance.now() - start < 2000)
+        await new Promise((r) => requestAnimationFrame(r));
+      const nodes = window.roomSources;
+      if (
+        nodes.length !== 2 ||
+        nodes[0].context !== nodes[1].context ||
+        nodes[0].context.state !== 'running'
+      )
+        throw Error('Missing active ambience');
+    });
+  }
+  await toggle.click();
+  assert.deepEqual(await snapshot(), expected(host));
+  if (!host) {
+    await frame.locator('body').evaluate(async () => {
+      const ctx = window.roomSources[0].context;
+      const start = performance.now();
+      while (ctx.state !== 'closed' && performance.now() - start < 2000)
+        await new Promise((r) => requestAnimationFrame(r));
+      if (ctx.state !== 'closed') throw Error('Ambience did not stop');
+    });
+  }
+}
+await verifyTable('catalog', async (env) => {
+  env.report.checks = [];
+  for (const [id, [count, record]] of Object.entries(entries)) {
+    const game = await import('../../../games/' + id + '/index.ts');
+    await withTable(
+      env,
+      { game, scene: id, names: names.slice(0, count), seed: 11 },
+      async ({ open, host, tokens, submissions, send, hostToken }) => {
+        if (host().paused) await send(hostToken, { type: 'resume' });
+        const admin = await open('host'),
+          user = await open('phone', tokens[0]);
+        const before = [host().revision, submissions()];
+        for (const c of [admin, user]) {
+          const { frame } = c;
+          await checkTablePaint(frame, id, c.device);
+          await verifyFonts(frame);
+          const s = await settings(frame);
+          await audio(frame, s, c === admin);
+          if (c === admin) {
+            await close(frame);
+            continue;
+          }
+          await c.capture('audio', imageMetrics);
+          await button(s, '游戏').click();
+          await c.capture('settings', imageMetrics);
+          await button(s, '视频').click();
+          await s.getByRole('switch', { name: '立体桌面' }).click();
+          await close(frame);
+          await checkTablePaint(frame, id, c.device, true);
+          await checkTablePaint(admin.frame, id, admin.device);
+          await c.capture('light', imageMetrics);
+          const next = await settings(frame);
+          assert.equal(
+            await next
+              .getByRole('slider', { name: '环境音量', exact: true })
+              .inputValue(),
+            '25',
+          );
+          await button(next, '返回').last().click();
+          await button(frame, '规则').click();
+          const guide = frame.locator('.tm-guide');
+          await guide.locator('article img').first().waitFor();
+          await c.capture('guide', imageMetrics);
+          await guide.locator('.tm-index button').last().click();
+          assert(
+            await guide
+              .locator('article section')
+              .last()
+              .evaluate((el) => document.activeElement === el),
+          );
+          await close(frame);
+          await frame
+            .locator('.table-playfield header ' + record)
+            .first()
+            .click();
+          if (id === 'pokemon-encounters') {
+            const all = frame.locator('[data-pk-view=whole]');
+            await all.waitFor();
+            assert.equal(await all.locator('.pk-whole-seat').count(), count);
+            await c.capture('whole', imageMetrics);
+            await button(all, '牌堆').click();
+          }
+          const log = frame
+            .locator('.table-playfield')
+            .getByRole('dialog')
+            .last();
+          await log.waitFor();
+          if (id === 'power-grid' || id === 'pokemon-encounters')
+            await button(log, '记录').click();
+          const rect = await log.boundingBox();
+          assert(rect.width > 0 && rect.height > 0);
+          await c.capture('record', imageMetrics);
+        }
+        assert.deepEqual([host().revision, submissions()], before);
+        env.report.checks.push(id);
+      },
+    );
+  }
+});

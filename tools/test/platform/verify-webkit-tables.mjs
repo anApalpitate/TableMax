@@ -6,29 +6,42 @@ import {
   leaveTable,
   tableSelector,
 } from '../support/table-scene.mjs';
-const screens = {
-  manila: '[data-mn-world]',
-  ra: '[data-ra-world]',
-  rummikub: tableSelector('rummikub'),
-  'pokemon-encounters': tableSelector('pokemon-encounters'),
-  'power-grid': tableSelector('power-grid'),
-  'modern-art': tableSelector('modern-art'),
-  uno: tableSelector('uno'),
-  avalon: tableSelector('avalon'),
-};
+const games = [
+  'manila',
+  'ra',
+  'rummikub',
+  'pokemon-encounters',
+  'power-grid',
+  'modern-art',
+  'uno',
+  'avalon',
+];
+const displays = (client) =>
+  client.page
+    .workers()
+    .filter((worker) => worker.url().endsWith('/scene-worker.js'));
 function geometry(root) {
-  const layer = root.querySelector('[data-table-scene]');
+  const field = root.querySelector('main[data-table-active]');
+  const layer = field?.querySelector('.tm-pilot-stage');
   const canvas = layer?.querySelector('canvas');
   return {
     width: innerWidth,
     height: innerHeight,
     muted: localStorage.getItem('tablemax-sound-muted') === 'true',
-    mode: root.querySelector('.spatial-table[data-table-active]')
-      ? 'table'
-      : (layer?.dataset.tableScene ?? 'flat'),
+    quality: field?.dataset.quality,
+    frame: layer?.dataset.frame ?? null,
     canvas: canvas ? [canvas.width, canvas.height] : null,
-    thread: canvas?.dataset.renderer ?? 'page',
-    role: root.querySelector('main[data-player-table]')?.dataset.playerTable,
+    thread: canvas?.dataset.renderer ?? null,
+    inputs: layer
+      ? performance
+          .getEntriesByType('resource')
+          .filter((entry) => /\.(pck|wasm)$/.test(entry.name))
+          .map((entry) => [
+            new URL(entry.name).pathname.split('.').at(-1),
+            entry.decodedBodySize,
+          ])
+      : [],
+    role: field?.dataset.playerTable,
     overflow: document.documentElement.scrollWidth - innerWidth,
   };
 }
@@ -60,7 +73,9 @@ await verifyTable(
         await send(hostToken, { type: 'set-play-mode', mode: 'test' });
         const phone = await open('phone', tokens[0]);
         const desk = await open('desktop', tokens[1]);
-        const clients = [phone, desk];
+        const light = await open('desktop', tokens[2], { surface: 'flat' });
+        const clients = [phone, desk, light];
+        const requests = new Map();
         const docs = await Promise.all(
           clients.map((c) => c.frame.locator('html').elementHandle()),
         );
@@ -68,6 +83,12 @@ await verifyTable(
         const diagnostics = (report.diagnostics = []);
         let current = 'box';
         for (const client of clients) {
+          const loaded = [];
+          requests.set(client, loaded);
+          client.page.on('request', (request) => {
+            const path = new URL(request.url()).pathname;
+            if (/\.(pck|wasm)$|\/godot\.js$/.test(path)) loaded.push(path);
+          });
           client.page.on('console', (msg) => {
             if (msg.type() === 'error' || msg.text().startsWith('[table-3d]')) {
               const kind = msg.text().includes('Refused to apply a stylesheet')
@@ -109,7 +130,9 @@ await verifyTable(
           orientation: typeof screen.orientation?.lock === 'function',
         }));
         const results = (report.tables = []);
-        for (const [id, selector] of Object.entries(screens)) {
+        const lightTables = (report.lightTables = []);
+        for (const id of games) {
+          const selector = tableSelector(id);
           current = id;
           for (const c of clients) steps.set(c, 'loading');
           await send(hostToken, { type: 'select-game', gameId: id });
@@ -127,6 +150,8 @@ await verifyTable(
               await send(token, { type: 'ready', ready: true });
           await phone.sync();
           await desk.sync();
+          await light.sync();
+          const from = new Map(clients.map((c) => [c, requests.get(c).length]));
           const t0 = performance.now();
           await send(hostToken, { type: 'start' });
           const revision = host().revision;
@@ -138,7 +163,8 @@ await verifyTable(
           // finish its first paint while the phone is still behind its real
           // orientation guard, then turn the same phone on the same revision.
           // Both clients must reach their renderer's ready state.
-          for (const [index, c] of [...clients.entries()].reverse()) {
+          for (const c of [desk, phone, light]) {
+            const index = clients.indexOf(c);
             if (c === phone) {
               await phone.page
                 .locator('iframe[data-player-frame][inert]')
@@ -156,57 +182,106 @@ await verifyTable(
               device: c.device,
               controls: performance.now() - t0,
             };
-            results.push(record);
-            if (tableSelector(id)) {
-              record.surface = await checkTablePaint(c.frame, id, c.device);
-            } else {
-              await c.frame
-                .locator('[data-table-scene]:not([data-table-scene=pending])')
-                .waitFor({ state: 'attached', timeout: 45000 });
-            }
+            const flat = c === light;
+            (flat ? lightTables : results).push(record);
+            record.surface = await checkTablePaint(c.frame, id, c.device, flat);
             record.ready = performance.now() - t0;
             steps.set(c, 'capture');
-            const data = (record.view = await c.capture(id, geometry));
+            const data = (record.view = await c.capture(
+              id + (flat ? '-light' : ''),
+              geometry,
+            ));
+            record.runtime = requests.get(c).slice(from.get(c));
             steps.set(c, 'playing');
             assert.equal(data.role, 'landscape');
             assert(
               data.width > data.height && data.overflow <= 1 && data.muted,
               JSON.stringify(data),
             );
-            if (tableSelector(id)) {
-              assert.equal(data.mode, 'table');
+            assert.equal(data.quality, flat ? 'light' : 'standard');
+            if (flat || id !== 'manila') {
+              assert.equal(data.frame, null);
               assert.equal(data.canvas, null);
+              assert.deepEqual(record.runtime, []);
+              assert.equal(displays(c).length, 0);
             } else {
-              assert.equal(data.mode, 'ready', id + ' ' + c.device);
+              assert.equal(data.frame, 'ready', id + ' ' + c.device);
               assert(data.canvas.every((v) => v > 0));
+              assert.ok(data.thread === 'page' || data.thread === 'worker');
+              assert.ok(
+                record.runtime.filter((path) => path.endsWith('/godot.js'))
+                  .length <= 1,
+              );
+              if (data.thread === 'page') {
+                assert(
+                  data.inputs.some(
+                    ([type, bytes]) => type === 'pck' && bytes > 0,
+                  ),
+                );
+                assert(
+                  data.inputs.some(
+                    ([type, bytes]) => type === 'wasm' && bytes > 0,
+                  ),
+                );
+              } else {
+                assert.ok(
+                  record.runtime.filter((path) => path.endsWith('.pck'))
+                    .length <= 1,
+                );
+              }
             }
             assert(await docs[index].evaluate((el) => el.isConnected));
           }
           if (id === 'manila') {
             await phone.frame
-              .getByRole('button', { name: '账本', exact: true })
+              .getByRole('button', { name: '航次账册', exact: true })
               .tap();
-            const ledger = phone.frame.locator('.mn-ledger');
+            const ledger = phone.frame.getByRole('dialog', {
+              name: '航次账册',
+            });
             await ledger.waitFor();
             await phone.page.keyboard.press('Escape');
             await ledger.waitFor({ state: 'detached' });
-          }
-          if (id === 'power-grid') {
-            const light = await open('desktop', tokens[2], { surface: 'flat' });
-            await light.frame.getByRole('link', { name: '进入牌桌' }).click();
-            await light.frame.locator('[data-pg-world]').first().waitFor();
-            const data = await light.capture('power-grid-light', geometry);
-            assert.equal(data.mode, 'flat');
-            assert.equal(data.canvas, null);
-            assert(
-              data.width > data.height && data.overflow <= 1 && data.muted,
+            const stopped = displays(phone).map((worker) =>
+              worker.waitForEvent('close', { timeout: 8000 }),
             );
-            await leaveTable(light);
-            await light.page.close();
+            await phone.page.setViewportSize(phoneBox);
+            await phone.page
+              .locator('.phone-orientation-guard[data-turn-to=landscape][open]')
+              .waitFor();
+            await phone.page
+              .locator('iframe[data-player-frame][inert]')
+              .waitFor();
+            await Promise.all(stopped);
+            assert.equal(displays(phone).length, 0);
+            assert.equal(host().revision, revision);
+            assert.equal(submissions(), count);
+            await phone.page.setViewportSize(phoneTable);
+            await phone.page
+              .locator('iframe[data-player-frame]:not([inert])')
+              .waitFor();
+            report.rotationReturn = await checkTablePaint(
+              phone.frame,
+              id,
+              'phone',
+            );
+            assert(await docs[0].evaluate((el) => el.isConnected));
           }
           for (const c of clients) {
             steps.set(c, 'leaving');
+            const stopped = displays(c).map((worker) =>
+              worker.waitForEvent('close', { timeout: 8000 }),
+            );
             await leaveTable(c);
+            await Promise.all(stopped);
+            assert.equal(displays(c).length, 0);
+            assert.equal(await c.frame.locator('.tm-pilot-stage').count(), 0);
+            assert.equal(
+              await c.frame
+                .locator('html')
+                .evaluate(() => 'TableMaxSurface' in window),
+              false,
+            );
           }
           await phone.page.setViewportSize(phoneBox);
           assert.equal(host().revision, revision);
@@ -214,6 +289,7 @@ await verifyTable(
           await send(hostToken, { type: 'end' });
         }
         assert.equal(results.length, 16);
+        assert.equal(lightTables.length, 8);
       },
     );
   },

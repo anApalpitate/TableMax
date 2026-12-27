@@ -274,7 +274,7 @@ async function open(config, action) {
       const scene =
         table &&
         code.files.find((file) =>
-          /^web\/assets\/table-[^/]+\.js$/.test(file.path),
+          /^web\/assets\/(?:table|official)-[^/]+\.js$/.test(file.path),
         );
       let loadedScene;
       const page = await browser.newPage({

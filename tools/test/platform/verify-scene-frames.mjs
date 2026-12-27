@@ -74,7 +74,7 @@ function geometry(root) {
     }),
     surface: [
       ...root.querySelectorAll(
-        '.uno-table,.av-council,.rk-table,.rm-felt,.pg-map-frame,.ra-table,.pokemon-screen,.ma-screen,canvas',
+        '.uno-table,.av-council,.rk-table,.rm-felt,.pg-map-frame,.ra-table,.pokemon-screen,.ma-screen,.u8-paper,.ma-hall,.avl-hall,.sun-flat,.pk-tray,.mh-view,canvas',
       ),
     ].some((node) => {
       const box = node.getBoundingClientRect();
@@ -203,12 +203,11 @@ await verifyTable('catalog', async (env) => {
   );
   for (const scene of include) {
     const [game, n, legacy] = tables[scene];
-    // Keep the original responsive and edge-object coverage on the user's
-    // light table, then measure the independently composed default surface.
+    // Both qualities share a composition and the same reachability checks.
     for (const surface of tableSelector(scene)
       ? ['flat', undefined]
       : [undefined]) {
-      const current = !surface && Boolean(tableSelector(scene));
+      const current = Boolean(tableSelector(scene));
       const selector = current ? tableSelector(scene) : 'main' + legacy;
       await withTable(
         env,
@@ -228,12 +227,15 @@ await verifyTable('catalog', async (env) => {
           for (const client of clients) {
             await client.frame.locator(selector).waitFor();
             if (current)
-              await checkTablePaint(client.frame, scene, client.device);
+              await checkTablePaint(
+                client.frame,
+                scene,
+                client.device,
+                surface === 'flat',
+              );
             if (surface === 'flat')
               assert.equal(
-                await client.frame
-                  .locator('.table-playfield,[data-table-scene]')
-                  .count(),
+                await client.frame.locator('[data-table-scene]').count(),
                 0,
               );
           }

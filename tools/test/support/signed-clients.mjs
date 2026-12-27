@@ -68,7 +68,7 @@ export async function checkSignedClients({
   assert(expected.length > 1);
   const sceneId = gameId + '/table.pck';
   const pack = release.resourceMap[sceneId];
-  const godot = Boolean(pack && !gameTable);
+  const godot = Boolean(pack && (!gameTable || gameId === 'manila'));
   if (pack) {
     const resource = blobs.find(
       (blob) => blob.id === pack.blobId && blob.kind === 'resources',
@@ -202,7 +202,7 @@ export async function checkSignedClients({
         if (!path.startsWith('/game-packages/')) return;
         if (!path.startsWith('/game-packages/' + releaseId + '/'))
           issues.push(role + ' unexpected release');
-        if (gameTable && path.endsWith('/' + sceneId))
+        if (gameTable && !godot && path.endsWith('/' + sceneId))
           issues.push(role + ' unexpected legacy scene download');
         if (expected.some((f) => f.path === path) && response.ok())
           received.set(path, response);
@@ -242,7 +242,7 @@ export async function checkSignedClients({
             /\/guide-[^/]+\.js$/.test(f.path),
           );
           const signedScene = expected.find((f) =>
-            /\/table-[^/]+\.js$/.test(f.path),
+            /\/(?:table|official)-[^/]+\.js$/.test(f.path),
           );
           assert(received.has(signedScene.path), role + ' missing scene chunk');
           assert(

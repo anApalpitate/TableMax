@@ -264,13 +264,9 @@ await verifyTable('catalog', async (env) => {
           };
           await openMenu(p);
           await toggle();
-          const legacy = button(p.frame, '菜单');
-          await legacy.waitFor();
-          assert.equal(
-            await p.frame.locator('.spatial-table:visible').count(),
-            0,
-          );
-          await legacy.click();
+          await checkTablePaint(p.frame, id, p.device, true);
+          assert.equal(await slot.getAttribute('aria-pressed'), 'true');
+          await openMenu(p);
           await toggle();
           await waitBoard(p);
           assert.equal(await slot.getAttribute('aria-pressed'), 'true');

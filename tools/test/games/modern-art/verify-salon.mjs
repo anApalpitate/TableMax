@@ -1,0 +1,345 @@
+import assert from 'node:assert/strict';
+import * as game from '../../../../games/modern-art/index.ts';
+import { cardName } from '../../../../games/modern-art/table/catalogue.ts';
+import { verifyTable, withTable } from '../../support/source-table.mjs';
+
+const board = (client) => client.frame.locator('.ma-salon');
+const button = (scope, name) =>
+  scope.getByRole('button', { name, exact: true });
+
+async function chooseAction(
+  client,
+  admin,
+  action,
+  player,
+  auction,
+  beforeSave,
+) {
+  await client.sync();
+  const stage = board(client);
+  const rack = stage.locator('.ma-rack');
+  const desk = stage.locator('.ma-bid');
+  let control;
+  switch (action.type) {
+    case 'offer':
+    case 'add-double': {
+      const card = player.hand.find((item) => item.id === action.cardId);
+      assert(card);
+      const preview = button(rack, '预选 ' + cardName(card));
+      if (client.device === 'phone') await preview.tap();
+      else await preview.click();
+      assert.equal(await preview.getAttribute('aria-pressed'), 'true');
+      control = rack.locator('.ma-go');
+      break;
+    }
+    case 'decline-double':
+      control = button(rack, '不补画');
+      break;
+    case 'set-price':
+    case 'bid':
+    case 'sealed-bid': {
+      const field = desk.getByRole('textbox', {
+        name:
+          { sealed: '密封金额', fixed: '挂牌金额' }[auction.kind] ?? '出价金额',
+        exact: true,
+      });
+      await field.fill(String(action.amount));
+      assert.equal(await field.inputValue(), String(action.amount));
+      control =
+        action.type === 'sealed-bid' && action.amount === 0
+          ? button(desk, '不投标')
+          : desk.locator(`.ma-go[data-bid="${auction.kind}"]`);
+      break;
+    }
+    case 'pass':
+      control = button(desk, auction.kind === 'open' ? '确认不加价' : '放弃');
+      break;
+    case 'buy':
+      control = button(desk, '买入 ' + auction.fixedPrice);
+      break;
+    default:
+      assert.fail('Unexpected player action ' + action.type);
+  }
+  await beforeSave(control);
+  await client.commit(control, { observer: admin });
+}
+
+async function checkResult(client, table, saved) {
+  const result = table.roundResult;
+  assert.equal(saved.results.length, result.round);
+  const receipts = board(client).locator('.ma-awards .ma-receipts');
+  await receipts.waitFor();
+  assert.equal(
+    await receipts.locator('button[data-buyer]').count(),
+    table.seatOrder.length,
+  );
+  for (const id of table.seatOrder) {
+    const payout = result.paintings[id].reduce(
+      (total, card) => total + result.values[card.artistId],
+      0,
+    );
+    const receipt = receipts.locator(`button[data-buyer="${id}"]`);
+    assert.equal(result.income[id], payout);
+    assert.equal(
+      await receipt.locator('[data-payout]').getAttribute('data-payout'),
+      String(payout),
+    );
+    assert.equal(
+      await receipt.getAttribute('data-victor'),
+      String(table.winners.includes(id)),
+    );
+    if (table.finalCash)
+      assert.match(
+        await receipt.innerText(),
+        new RegExp('现金 ' + saved.cash[id] + '$'),
+      );
+    else assert.equal(table.players[id].cash, null);
+  }
+  if (table.finalCash) assert.deepEqual(table.finalCash, saved.cash);
+}
+
+await verifyTable('modern-art', async (env) => {
+  const names = ['伊宁', '贝林', '怀青', '晓光', '晨星'];
+  await withTable(
+    env,
+    { surface: 'flat', game, scene: 'formal-salon', seed: 19, names },
+    async ({ committed, open, tokens, view, host }) => {
+      const g = () => host().gameView;
+      const phoneToken = tokens.find((token) => view(token).actions.length);
+      assert(phoneToken);
+      const admin = await open('host', undefined, { surface: 'spatial' });
+      const phone = await open('phone', phoneToken);
+      await phone.page.setViewportSize({ width: 568, height: 320 });
+      const clients = new Map([[phoneToken, phone]]);
+      for (const token of tokens) {
+        if (token !== phoneToken)
+          clients.set(token, await open('desktop', token));
+      }
+
+      await board(admin).locator('.ma-room[data-mode="sculpted"]').waitFor();
+      await board(phone)
+        .locator('.ma-hall:has(.ma-room[data-mode="painted"])')
+        .waitFor();
+      assert(
+        await board(phone).locator('.ma-room[data-mode="painted"]').isHidden(),
+      );
+      assert.equal(await button(board(admin), '手牌').count(), 0);
+      assert.equal(
+        await board(admin).locator('.ma-rack, .ma-bank .ma-value').count(),
+        0,
+      );
+
+      const modes = new Set();
+      const rounds = [];
+      const sealedDraft = new Map();
+      let steps = 0;
+      let pairedSales = 0;
+      let sealedSales = 0;
+      let shortScreenOffer = false;
+      while (steps < 500) {
+        const table = g();
+        assert.equal(table.self, null);
+        if (table.roundResult) {
+          await admin.sync();
+          const saved = committed();
+          await checkResult(admin, table, saved);
+          if (table.round === 1 || table.phase === 'ended') {
+            await phone.sync();
+            await checkResult(phone, table, saved);
+          }
+          rounds.push(table.round);
+          if (table.phase === 'ended') break;
+          await admin.commit(
+            button(board(admin), `开始第 ${table.round + 1} 轮`),
+          );
+          assert.equal(g().phase, 'offer');
+          continue;
+        }
+
+        const actor = tokens.find((token) => view(token).actions.length);
+        assert(actor);
+        const { actions, gameView } = view(actor);
+        const client = clients.get(actor);
+        const { auction } = table;
+        if (auction) modes.add(auction.kind);
+        const candidate =
+          actions.find((a) => a.type === 'add-double') ??
+          actions.find((a) => a.type === 'set-price' && a.amount === 12) ??
+          actions.find(
+            (a) =>
+              a.type === 'sealed-bid' && a.amount === tokens.indexOf(actor) + 4,
+          ) ??
+          actions.find(
+            (a) => a.type === 'bid' && !auction.currentBid && a.amount === 9,
+          ) ??
+          actions.find((a) => a.type === 'pass') ??
+          actions[0];
+        assert(candidate);
+        const unchanged = admin.checkpoint();
+        await chooseAction(
+          client,
+          admin,
+          candidate,
+          gameView.self,
+          auction,
+          async (control) => {
+            assert.deepEqual(
+              admin.checkpoint(),
+              unchanged,
+              'Preview submitted an action',
+            );
+            if (
+              client === phone &&
+              candidate.type === 'offer' &&
+              !shortScreenOffer
+            ) {
+              const measured = await control.evaluate((el) => {
+                const { left, right, top, bottom } = el.getBoundingClientRect();
+                const { innerWidth, innerHeight, document } =
+                  el.ownerDocument.defaultView;
+                return (
+                  left >= 0 &&
+                  right <= innerWidth + 1 &&
+                  top >= 0 &&
+                  bottom <= innerHeight + 1 &&
+                  document.documentElement.scrollWidth <= innerWidth + 1
+                );
+              });
+              assert(measured, 'Short-screen offer confirmation is clipped');
+              shortScreenOffer = true;
+            }
+            if (candidate.type === 'sealed-bid') {
+              assert.equal(gameView.self.sealedBid, null);
+              assert(!('sealedBids' in auction));
+              assert.equal(auction.currentBid, 0);
+              assert.equal(auction.highBidder, null);
+              assert.equal(table.latest.sealedBids, null);
+              assert.equal(table.latest.amount, null);
+              assert.equal(
+                await board(admin)
+                  .locator('.ma-personal, .ma-revealed')
+                  .count(),
+                0,
+              );
+            }
+          },
+        );
+        steps++;
+
+        const after = g();
+        const last = after.latest;
+        if (candidate.type === 'add-double' && after.auction) {
+          assert.equal(after.auction.cards.length, 2);
+          assert.equal(after.auction.seller, gameView.self.seatId);
+          const pair = board(admin).locator(
+            '.ma-portals[data-pair="true"] button[data-portal]',
+          );
+          await pair.last().waitFor();
+          assert.equal(await pair.count(), 2);
+        }
+        if (last?.verb === 'sale' && auction?.cards.length === 2) pairedSales++;
+        if (candidate.type !== 'sealed-bid') continue;
+
+        const id = gameView.self.seatId;
+        sealedDraft.set(id, candidate.amount);
+        if (after.auction?.id === auction.id) {
+          assert.deepEqual(
+            new Set(after.auction.submitted),
+            new Set(sealedDraft.keys()),
+          );
+          for (const token of tokens) {
+            const { self } = view(token).gameView;
+            assert.equal(self.sealedBid, sealedDraft.get(self.seatId) ?? null);
+          }
+          await client.sync();
+          const personal = board(client).locator('.ma-personal');
+          await personal.waitFor();
+          assert.equal(
+            await personal.innerText(),
+            candidate.amount ? '我的暗标 ' + candidate.amount : '我不投标',
+          );
+          const waiting = clients.get(
+            tokens.find(
+              (token) =>
+                token !== actor && view(token).gameView.self.sealedBid === null,
+            ),
+          );
+          assert(waiting);
+          await waiting.sync();
+          assert.equal(
+            await board(waiting).locator('.ma-personal, .ma-revealed').count(),
+            0,
+          );
+          assert.equal(
+            await board(admin).locator('.ma-personal, .ma-revealed').count(),
+            0,
+          );
+          assert.equal(
+            await board(admin)
+              .locator('.ma-letters [data-sealed="true"]')
+              .count(),
+            sealedDraft.size,
+          );
+        } else {
+          assert.equal(last.verb, 'sale');
+          assert.deepEqual(last.sealedBids, Object.fromEntries(sealedDraft));
+          const revealed = board(admin).locator('.ma-revealed > [data-won]');
+          await revealed.last().waitFor();
+          assert.deepEqual(
+            await revealed.evaluateAll((entries) =>
+              entries.map((entry) => Number(entry.lastChild.textContent)),
+            ),
+            table.seatOrder.map((seat) => last.sealedBids[seat]),
+          );
+          const winner = board(admin).locator(
+            '.ma-revealed > [data-won="true"]',
+          );
+          assert.equal(await winner.count(), 1);
+          assert.match(
+            await winner.innerText(),
+            new RegExp(String(last.sealedBids[last.winner]) + '$'),
+          );
+          sealedDraft.clear();
+          sealedSales++;
+        }
+      }
+
+      assert.equal(g().phase, 'ended');
+      assert.deepEqual(rounds, [1, 2, 3, 4]);
+      assert.deepEqual([...modes].sort(), [
+        'double',
+        'fixed',
+        'once',
+        'open',
+        'sealed',
+      ]);
+      assert(shortScreenOffer && pairedSales > 0 && sealedSales > 0);
+
+      await button(board(admin), '记录').click();
+      const history = board(admin).getByRole('dialog', { name: '拍卖记录' });
+      await history.waitFor();
+      const listedSales = g().history.filter((entry) => entry.verb === 'sale');
+      assert(listedSales.length > 0);
+      const rows = history.locator('li[data-sale="true"] .ma-sale');
+      assert.deepEqual(
+        await rows.evaluateAll((entries) =>
+          entries.map((entry) => entry.dataset.sale),
+        ),
+        listedSales.map((entry) => entry.id).reverse(),
+      );
+      await button(history, '关闭').click();
+      await history.waitFor({ state: 'detached' });
+      await phone.page.reload();
+      await phone.sync();
+      await checkResult(phone, g(), committed());
+      env.report.salon = {
+        steps,
+        rounds,
+        modes: [...modes],
+        pairedSales,
+        sealedSales,
+        shortScreenOffer,
+      };
+    },
+  );
+});

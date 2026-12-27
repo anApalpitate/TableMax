@@ -308,8 +308,9 @@ function collect(root, task, kept) {
         drafts.has(p) ||
         entries.some(
           (e) =>
-            (e.kind === 'runtime' || e.kind === 'pilot-entry') &&
-            e.files.some((f) => f.path === p),
+            ['runtime', 'pilot-entry', 'test-shell', 'web-copy'].includes(
+              e.kind,
+            ) && e.files.some((f) => f.path === p),
         ) ||
         entries.some(
           (e) =>
@@ -436,7 +437,23 @@ function collect(root, task, kept) {
   const protectedNames = new Set([...pins].map((p) => p.toLowerCase()));
   for (const file of files.values()) {
     const p = file.path;
-    assert.deepEqual(snapshot(root, p), file, 'Task output changed: ' + p);
+    const current = snapshot(root, p);
+    // Explicitly kept scratch tools are never deletion candidates. A timestamp
+    // change still goes in the pinned snapshot and must be stable at apply.
+    if (
+      kept.includes(p) &&
+      p.startsWith(task.work + '/scratch/') &&
+      protectedNames.has(p.toLowerCase())
+    ) {
+      assert.deepEqual(
+        { ...current, mtime: file.mtime },
+        file,
+        'Retained tool changed: ' + p,
+      );
+      retained.push(p);
+      continue;
+    }
+    assert.deepEqual(current, file, 'Task output changed: ' + p);
     if (protectedNames.has(p.toLowerCase())) {
       retained.push(p);
       continue;

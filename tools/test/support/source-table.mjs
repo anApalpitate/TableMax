@@ -59,6 +59,8 @@ async function inventory(game) {
       '-z',
       '--',
       'apps/web/src',
+      'apps/web/pilot/manila/world',
+      'tools/pilot/surface.gd',
       'apps/web/index.html',
       'apps/server/src',
       'packages',

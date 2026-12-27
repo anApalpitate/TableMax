@@ -230,6 +230,7 @@ export function allowed(task, kind, path) {
       /^(?:seated-progress|verification)\.json$/,
       /^[a-z][a-z0-9-]*-(?:default|configured|original)\/(?:\.tablemax-data\.json|(?:room|foundation)\.sqlite|logs\/service\.log)$/,
       /^games\/(?:index|catalog|\.preinstalled\/[a-f0-9]{64})\.json$/,
+      /^games\/manila\/blobs\/[a-f0-9]{64}\/web\/official-[\w-]{8}\.css$/,
       /^games\/([a-z][a-z0-9-]*)\/blobs\/[a-f0-9]{64}\/(?:bots\/\1\.cjs(?:\.br)?|rules\/\1\.cjs|web\/(?:entry\.js|(?:index|table)-[\w-]+\.css|assets\/[\w-]+-[\w-]+\.js|(?:details|module)\.json))$/,
     ].some((pattern) => pattern.test(match[1]));
   }
@@ -285,6 +286,25 @@ export function allowed(task, kind, path) {
         (/^web-[a-f0-9]{64}\//.test(name) &&
           isSceneEngineMember(name.slice(69)))
       );
+    case 'test-shell':
+      return /^(?:modern-art-web-|scratch\/(?:tablemax-open|room-sync)-web-)[a-zA-Z0-9]{6}\/index\.html$/.test(
+        name,
+      );
+    case 'web-copy': {
+      const copy = /^(pending-web-[a-zA-Z0-9]{6}|scratch\/web)\/(.+)$/.exec(
+        name,
+      );
+      if (!copy) return false;
+      const member = copy[2];
+      if (member === 'index.html') return copy[1] !== 'scratch/web';
+      return (
+        /^assets\/[\w.-]+\.(?:css|js|png|webp|svg|woff2?|jpg|avif|mp3|ogg|wav|flac|ico|pck)$/.test(
+          member,
+        ) ||
+        isSceneEngineMember(member) ||
+        (copy[1] === 'scratch/web' && member === 'pilot/manila/table.pck')
+      );
+    }
     case 'pilot-entry':
       return /^(?:scratch|(?:harbor|sun|modern-art|uno|avalon|power-grid|rummikub|pokemon-encounters)-study|pilot-transport-[a-zA-Z0-9]{6})\/web\/index\.html$/.test(
         name,
@@ -362,6 +382,73 @@ export function recordPilotEntry(root, id, path) {
   );
 }
 
+// Only the exact inert server-test responses are eligible. No reviews,
+// linked pages or companion files can be inferred from a fixture directory.
+export function recordTestShell(root, id, path) {
+  const task = activeTask(root, id);
+  assert(task && allowed(task, 'test-shell', path), 'Not a server fixture');
+  const html = path.includes('/room-sync-web-')
+    ? '<html>room sync fixture</html>'
+    : '<html>local</html>';
+  register(root, id, 'test-shell', [path], {}, (f) =>
+    assert.equal(f.sha256, hash(html)),
+  );
+}
+
+// A simultaneous build may leave a completed staging copy. Bind it to
+// an already registered source bundle, or compare the exact pilot client
+// against the prepared development build. Never claim the reference.
+export function recordTestWebCopy(root, id, directory) {
+  const task = activeTask(root, id);
+  const pilot = directory === 'scratch/web';
+  assert(task && (pilot || /^pending-web-[a-zA-Z0-9]{6}$/.test(directory)));
+  const base = task.work + '/' + directory;
+  const files = members(root, base).sort();
+  const index = base + '/index.html';
+  assert(files.includes(index) && files.length > 1);
+  const signature = files.map((p) => [
+    p.slice(base.length + 1),
+    snapshot(root, p).sha256,
+  ]);
+  const digest = hash(JSON.stringify(signature));
+  const reference = pilot ? 'build/pilot/web' : task.work + '/web-' + digest;
+  const expected = new Map(
+    signature.map(([name, sha]) => [reference + '/' + name, sha]),
+  );
+  assert.deepEqual(members(root, reference).sort(), [...expected.keys()]);
+  const journal = readdirSync(safe(root, task.control))
+    .filter((n) => /^[a-f0-9-]{36}\.json$/.test(n))
+    .map((n) =>
+      JSON.parse(readFileSync(safe(root, task.control + '/' + n), 'utf8')),
+    );
+  const registered = new Map(
+    journal
+      .filter(
+        (e) =>
+          e.nonce === task.owner.nonce &&
+          e.kind === (pilot ? 'pilot-entry' : 'bundle'),
+      )
+      .flatMap((e) => e.files.map((f) => [f.path, f.sha256])),
+  );
+  if (pilot) assert.equal(registered.get(index), snapshot(root, index).sha256);
+  for (const [file, sha] of expected) {
+    if (!pilot) assert.equal(registered.get(file), sha);
+    assert.equal(snapshot(root, file).sha256, sha);
+  }
+  register(
+    root,
+    id,
+    'web-copy',
+    files.filter((f) => !pilot || f !== index),
+    { digest },
+    (f) =>
+      assert.equal(
+        f.sha256,
+        expected.get(reference + f.path.slice(base.length)),
+      ),
+  );
+}
+
 // Producers submit a verified member list, never a recursive claim on a work tree.
 export function recordRuntime(root, id, directory, records) {
   const task = activeTask(root, id);
@@ -385,6 +472,10 @@ export function recordRuntime(root, id, directory, records) {
 }
 
 export function recordOutputs(root, id, kind, paths, details = {}) {
+  assert(
+    !['web-copy', 'test-shell'].includes(kind),
+    'Use verified test web registration',
+  );
   assert.notEqual(kind, 'pilot-entry', 'Use verified pilot entry registration');
   assert.notEqual(kind, 'runtime', 'Use verified runtime registration');
   assert.notEqual(

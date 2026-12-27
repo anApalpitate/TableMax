@@ -3,6 +3,7 @@ import { verifyTable, withTable } from '../support/source-table.mjs';
 import { phoneBox, phoneTable } from '../support/viewport-matrix.mjs';
 import {
   checkTablePaint,
+  displayResources,
   leaveTable,
   tableSelector,
 } from '../support/table-scene.mjs';
@@ -38,7 +39,9 @@ await verifyTable('catalog', async (env) => {
       const seat = view(me).self.seatId;
       const doc = await frame.locator('html').elementHandle();
       const box = frame.locator('.box-screen');
-      const scene = frame.locator('[data-table-scene]');
+      const scene = frame.locator('.mh-view .tm-pilot-stage');
+      const worker = () =>
+        page.workers().filter((w) => w.url().endsWith('/scene-worker.js'));
       const requests = [];
       const ids = new Set();
       const route = (r) => {
@@ -61,27 +64,19 @@ await verifyTable('catalog', async (env) => {
         doc.evaluate((el) => ({
           live: el.isConnected,
           table: document.querySelectorAll('main[data-player-table]').length,
-          canvases: document.querySelectorAll('[data-table-scene] canvas')
-            .length,
-          layers: document.querySelectorAll('[data-table-scene]').length,
+          canvases: document.querySelectorAll('.tm-pilot-stage canvas').length,
+          layers: document.querySelectorAll('.tm-pilot-stage').length,
           fields: document.querySelectorAll('.table-playfield').length,
           media: [...document.querySelectorAll('video,audio')].filter(
             (el) => !el.paused,
           ).length,
           ownsBridge: 'TableMaxSurface' in window,
+          quality:
+            document.querySelector('main[data-player-table]')?.dataset
+              .quality ?? null,
           width: innerWidth,
           height: innerHeight,
         }));
-      const screens = {
-        manila: '[data-mn-world]',
-        ra: '[data-ra-world]',
-        'power-grid': '[data-pg-world]',
-        rummikub: '[data-rk-world]',
-        'pokemon-encounters': '[data-garden]',
-        'modern-art': '[data-ma-world]',
-        uno: '[data-uno-world]',
-        avalon: '[data-av-world]',
-      };
       const active = [];
       env.report.switches = active;
       const flat = (env.report.lightTables = []);
@@ -155,7 +150,7 @@ await verifyTable('catalog', async (env) => {
         await send(hostToken, { type: 'start' });
         await page.setViewportSize(phoneTable);
         await user.sync();
-        const table = frame.locator(tableSelector(gameId) ?? screens[gameId]);
+        const table = frame.locator(tableSelector(gameId));
         await table.waitFor();
         const record = { gameId, controlsMs: performance.now() - t0 };
         active.push(record);
@@ -164,69 +159,68 @@ await verifyTable('catalog', async (env) => {
         assert.equal(view(me).self.seatId, seat);
         assert.deepEqual(host().self, { role: 'host', seatId: null });
         return async (mode) => {
-          if (mode === 'ready' && gameId === 'manila' && !ids.size) {
-            const ledger = frame.getByRole('button', {
-              name: '账本',
-              exact: true,
-            });
-            const initial = await scene.getAttribute('data-table-scene');
-            const click = performance.now();
-            await ledger.tap();
-            const panel = frame.locator('.mn-ledger');
-            await panel.waitFor();
-            record.ledger = {
-              initial,
-              ms: performance.now() - click,
-              display: await scene.getAttribute('data-table-scene'),
-            };
-            assert.equal(initial, 'pending');
-            await page.keyboard.press('Escape');
-            await panel.waitFor({ state: 'detached' });
-          }
-          if (mode === 'table') {
+          const godot = mode === 'ready';
+          const fallback = mode === 'fallback';
+          if (fallback) {
+            await frame
+              .locator('.mh-view .tm-pilot-stage[data-frame=fallback]')
+              .waitFor({ state: 'attached' });
+            assert.equal(await table.locator('.mh-view canvas').count(), 0);
+            await table
+              .locator('.mh-view[data-render=plain] .mh-offer')
+              .first()
+              .waitFor();
+          } else {
             record.gameTable = await checkTablePaint(frame, gameId, 'phone');
             record.paintedMs = performance.now() - t0;
-          } else {
-            const result = frame.locator(
-              '[data-table-scene]:not([data-table-scene=pending])',
-            );
-            await result.waitFor({ state: 'attached', timeout: 40000 });
-            assert.equal(await result.getAttribute('data-table-scene'), mode);
-            if (mode === 'ready') {
-              const canvas = scene.locator('canvas');
-              await canvas.waitFor();
-              record.renderer = await canvas.getAttribute('data-renderer');
-              assert.equal(record.renderer, 'worker');
-              const id = await canvas.getAttribute('id');
-              assert.ok(id && !ids.has(id), 'an old canvas was reused');
-              ids.add(id);
-              record.paintedMs = performance.now() - t0;
-            }
+          }
+          if (godot) {
+            const canvas = scene.locator('canvas');
+            await canvas.waitFor();
+            record.renderer = await canvas.getAttribute('data-renderer');
+            assert.equal(record.renderer, 'worker');
+            const id = await canvas.getAttribute('id');
+            assert.ok(id && !ids.has(id), 'an old canvas was reused');
+            ids.add(id);
+            record.open = ids.size === 1 ? 'cold' : 'repeat';
           }
           const snap = await state();
           record.surface = snap;
           record.mode = mode;
           record.frames = await doc.evaluate(() => window.done());
-          record.resources = requests
-            .slice(from)
-            .map((file) => file.split('.').at(-1));
+          record.resources = requests.slice(from);
           assert.equal(snap.live, true);
           assert.equal(snap.table, 1);
-          assert.equal(snap.fields, mode === 'table' ? 1 : 0);
+          assert.equal(snap.fields, 1);
+          assert.equal(snap.quality, 'standard');
           assert.equal(snap.layers, mode === 'table' ? 0 : 1);
-          assert.equal(snap.canvases, mode === 'ready' ? 1 : 0);
-          if (mode === 'table') {
-            assert.deepEqual(record.resources, []);
-            assert.equal(snap.ownsBridge, false);
-          }
-          if (mode === 'ready') {
-            assert.equal(record.resources.filter((t) => t === 'pck').length, 1);
-            assert.equal(snap.ownsBridge, false);
-            const displays = page
-              .workers()
-              .filter((w) => w.url().endsWith('/scene-worker.js'));
+          assert.equal(snap.canvases, godot ? 1 : 0);
+          assert.equal(snap.ownsBridge, false);
+          if (godot) {
+            assert.equal(
+              record.resources.filter((name) => name.endsWith('.pck')).length,
+              1,
+            );
+            assert.equal(
+              record.resources.filter((name) => name.endsWith('/godot.js'))
+                .length,
+              1,
+            );
+            const displays = worker();
             assert.equal(displays.length, 1);
             assert(await displays[0].evaluate(() => !!self.TableMaxSurface));
+            const inputs = await displayResources(page);
+            assert(
+              inputs.some((entry) => entry.type === 'pck' && entry.decoded > 0),
+            );
+            assert(
+              inputs.some(
+                (entry) => entry.type === 'wasm' && entry.decoded > 0,
+              ),
+            );
+          } else {
+            assert.deepEqual(record.resources, []);
+            assert.equal(worker().length, 0);
           }
           assert.equal(host().revision, revision);
           assert.equal(submissions(), count);
@@ -234,7 +228,11 @@ await verifyTable('catalog', async (env) => {
       };
       const back = async () => {
         const before = submissions();
+        const stopped = worker().map((display) =>
+          display.waitForEvent('close', { timeout: 8000 }),
+        );
         await leaveTable(user);
+        await Promise.all(stopped);
         await page.setViewportSize(phoneBox);
         await box.waitFor();
         await scene.waitFor({ state: 'detached' });
@@ -251,6 +249,7 @@ await verifyTable('catalog', async (env) => {
         assert.equal(snap.layers, 0);
         assert.equal(snap.fields, 0);
         assert.equal(snap.media, 0);
+        assert.equal(worker().length, 0);
         assert.equal(submissions(), before);
       };
       // Exercise the actual preference control while still in the same
@@ -278,19 +277,22 @@ await verifyTable('catalog', async (env) => {
         await chooseDisplay(false);
         await frame.getByRole('link', { name: '进入牌桌' }).tap();
         await page.setViewportSize(phoneTable);
-        await frame.locator(screens[game]).first().waitFor();
+        await frame.locator(tableSelector(game)).waitFor();
         await user.sync();
+        const paint = await checkTablePaint(frame, game, 'phone', true);
         const snap = await state();
         assert(snap.live && snap.table === 1 && snap.width > snap.height);
-        assert.equal(snap.fields, 0);
+        assert.equal(snap.fields, 1);
+        assert.equal(snap.quality, 'light');
         assert.equal(snap.layers, 0);
         assert.equal(snap.canvases, 0);
+        assert.equal(worker().length, 0);
         assert.deepEqual(requests.slice(from), []);
         await back();
         await chooseDisplay(true);
         assert.equal(view(me).self.seatId, seat);
         assert.deepEqual(user.checkpoint(), before);
-        flat.push({ game, surface: snap });
+        flat.push({ game, surface: snap, paint });
       };
       const end = async () => {
         await send(hostToken, { type: 'end' });
@@ -311,7 +313,23 @@ await verifyTable('catalog', async (env) => {
       );
       try {
         await Promise.all([start('manila'), requested]);
-        assert.equal(await scene.getAttribute('data-table-scene'), 'pending');
+        assert.match(
+          await scene.getAttribute('data-frame'),
+          /^(loading|pending)$/,
+        );
+        const click = performance.now();
+        await frame
+          .getByRole('button', { name: '航次账册', exact: true })
+          .tap();
+        const panel = frame.getByRole('dialog', { name: '航次账册' });
+        await panel.waitFor();
+        active.at(-1).ledger = {
+          ms: performance.now() - click,
+          display: await scene.getAttribute('data-frame'),
+        };
+        assert.match(active.at(-1).ledger.display, /^(loading|pending)$/);
+        await page.keyboard.press('Escape');
+        await panel.waitFor({ state: 'detached' });
         await back();
       } finally {
         release();
@@ -325,19 +343,19 @@ await verifyTable('catalog', async (env) => {
         'ra',
         'power-grid',
         'manila',
-        'ra',
         'rummikub',
         'pokemon-encounters',
-        // Keep the original seven worker lifetimes covered now that two
-        // more titles use independent renderers.
+        // Exercise six independent harbor lifetimes across every other table.
         'manila',
-        'ra',
         'modern-art',
+        'manila',
         'uno',
+        'manila',
         'avalon',
+        'manila',
       ]) {
         const verify = await start(game);
-        await verify(tableSelector(game) ? 'table' : 'ready');
+        await verify(game === 'manila' ? 'ready' : 'table');
         if (!loaded.has(game)) {
           await user.capture(game, (root) => ({
             screens: root.querySelectorAll('main[data-player-table]').length,
@@ -345,11 +363,11 @@ await verifyTable('catalog', async (env) => {
           loaded.add(game);
         }
         await back();
-        if (tableSelector(game)) await lightTable(game);
+        if (!flat.some(({ game: id }) => id === game)) await lightTable(game);
         await end();
       }
       assert.equal(loaded.size, 8);
-      assert.equal(flat.length, 6);
+      assert.equal(flat.length, 8);
       await doc.evaluate(() => {
         window.previousWebGL2 = window.WebGL2RenderingContext;
         window.WebGL2RenderingContext = undefined;
@@ -362,8 +380,8 @@ await verifyTable('catalog', async (env) => {
       );
       assert.ok(owner);
       if (owner === me) {
-        await frame.locator('#mn-bid-amount').fill('1');
-        await user.commit(frame.locator('[data-manila-action="bid"]'));
+        await frame.getByRole('spinbutton', { name: '出价金额' }).fill('1');
+        await user.commit(frame.locator('[data-act=bid]'));
       } else {
         await send(owner, {
           type: 'game',
@@ -379,15 +397,19 @@ await verifyTable('catalog', async (env) => {
         window.WebGL2RenderingContext = window.previousWebGL2;
         delete window.previousWebGL2;
       });
-      const resumed = await start('ra');
+      const resumed = await start('manila');
       await resumed('ready');
       await back();
       await end();
       assert.equal(ids.size, 7);
-      assert.equal(
-        requests.filter((file) => file.endsWith('/godot.js')).length,
-        1,
-      );
+      const runtime = requests.filter((file) => file.endsWith('/godot.js'));
+      assert.equal(new Set(runtime).size, 1);
+      env.report.godotOpens = {
+        cold: 1,
+        repeated: ids.size - 1,
+        interrupted: 1,
+        scriptRequests: runtime.length,
+      };
       env.report.sameDocument = await doc.evaluate((el) => el.isConnected);
     },
   );

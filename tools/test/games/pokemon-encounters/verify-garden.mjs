@@ -20,6 +20,7 @@ function layout(root) {
   const slots = all('.pk-field .pk-slot');
   const backs = all('.pk-field .pk-back');
   const faces = all('.pk-field .pk-front img.pk-animal');
+  const cards = all('.pk-field .pk-tile');
   const first = backs.at(0)?.outerHTML;
   const rect = (node) => node.getBoundingClientRect();
   const frame = rect(board);
@@ -52,14 +53,14 @@ function layout(root) {
     revision: Number(board.dataset.revision),
     count: slots.length,
     backs: backs.length,
-    // Card backs all bear the same decorative compass. No image, face id,
+    // Card backs all bear the same Poké Ball mark. No image, face id,
     // numeric value or name can be present, even under the emblem.
     exposed: backs.filter((back) => {
       const tile = back.closest('.pk-slot');
       return (
         back.outerHTML !== first ||
         back.textContent.trim() !== '' ||
-        !back.querySelector('svg.pk-emblem[aria-hidden="true"]') ||
+        !back.querySelector('.pk-emblem[aria-hidden="true"]') ||
         tile.querySelector(
           'img,image,title,desc,use,[data-category],[data-portrait],.pk-cardname,.pk-points',
         ) ||
@@ -76,6 +77,10 @@ function layout(root) {
       Math.round(rect(img).width),
       Math.round(rect(img).height),
     ]),
+    portraitCards: cards.filter((card) => {
+      const b = rect(card);
+      return b.width > 0 && b.width < b.height;
+    }).length,
     hidden: slots.filter((s) => !inside(s)).length,
     blocked: all(
       'button.pk-slot:enabled,.pk-action:enabled,.pk-source[data-legal="true"]:enabled',
@@ -145,6 +150,20 @@ await verifyTable('pokemon-encounters', async (env) => {
         }
       };
       const snap = async (c, label) => {
+        // During pk-land, rotateX temporarily foreshortens the two arriving faces.
+        // Measure the final drawn card after its real animation has finished.
+        await c.frame
+          .locator('.pk-field .pk-tile')
+          .evaluateAll(async (tiles) => {
+            await Promise.allSettled(
+              tiles.flatMap((tile) =>
+                tile
+                  .getAnimations()
+                  .filter((a) => a.animationName === 'pk-land')
+                  .map((a) => a.finished),
+              ),
+            );
+          });
         const m = await c.capture(label, layout);
         assert.equal(m.role, c === admin ? 'host' : 'player');
         assert.equal(m.surface, 'valley');
@@ -157,6 +176,7 @@ await verifyTable('pokemon-encounters', async (env) => {
         assert.equal(m.still, m.motion);
         assert.ok(m.overflow <= 1);
         assert.equal(m.count, c === admin ? 36 : 6);
+        assert.equal(m.portraitCards, m.count);
         if (c !== admin) assert(m.minTarget >= 44);
         const seats =
           c === admin ? table().seatOrder : [c === desk ? nextSeat : firstSeat];
@@ -225,6 +245,62 @@ await verifyTable('pokemon-encounters', async (env) => {
       assert.equal(await admin.frame.locator('button.pk-slot').count(), 0);
       assert.equal(await phone.frame.locator('button.pk-slot').count(), 6);
       assert.equal(await desk.frame.locator('button.pk-slot').count(), 6);
+      const whole = (c) => c.frame.locator('[data-pk-view="whole"]');
+      const toggleAuto = async (enabled) => {
+        await phone.frame
+          .getByRole('button', { name: '游戏菜单', exact: true })
+          .tap();
+        const tools = phone.frame.locator('dialog.table-menu[open]');
+        await tools.getByRole('button', { name: '设置', exact: true }).tap();
+        const settings = tools.locator('.settings-panel');
+        await settings.getByRole('button', { name: '游戏', exact: true }).tap();
+        const option = settings.getByRole('switch', { name: '自动切换视角' });
+        assert.equal(
+          await option.getAttribute('aria-checked'),
+          String(!enabled),
+        );
+        await option.tap();
+        assert.equal(
+          await option.getAttribute('aria-checked'),
+          String(enabled),
+        );
+        await settings.getByRole('button', { name: '返回', exact: true }).tap();
+        await settings.waitFor({ state: 'detached' });
+        await tools
+          .getByRole('button', { name: '关闭面板', exact: true })
+          .tap();
+      };
+      const earlier = submissions();
+      await phone.frame
+        .getByRole('button', { name: '全桌场地', exact: true })
+        .tap();
+      const browse = whole(phone);
+      await browse.getByRole('button', { name: '轮到你，返回操作' }).waitFor();
+      const watchedName = view(next).seats.find(
+        (seat) => seat.id === nextSeat,
+      ).name;
+      await browse
+        .getByRole('button', {
+          name: '查看' + watchedName + '的公开场地',
+          exact: true,
+        })
+        .tap();
+      const other = browse.getByRole('article', {
+        name: watchedName + '的公开场地',
+      });
+      assert.equal(await other.locator('.pk-back').count(), 6);
+      await slot(desk, 1).click();
+      await save(desk, confirm(desk));
+      assert.equal(submissions(), earlier + 1);
+      assert.equal(await other.locator('.pk-back').count(), 5);
+      assert.equal(await other.locator('.pk-front').count(), 1);
+      assert.equal(
+        await browse.locator('.pk-primary,.pk-carry,[data-inspecting]').count(),
+        0,
+      );
+      await browse.getByRole('button', { name: '轮到你，返回操作' }).tap();
+      await browse.waitFor({ state: 'detached' });
+      await toggleAuto(true);
       const submitted = submissions();
       const before = committed();
       await slot(phone, 1).tap();
@@ -236,9 +312,15 @@ await verifyTable('pokemon-encounters', async (env) => {
       assert.equal(submissions(), submitted);
       await slot(phone, 1).tap();
       await save(phone, confirm(phone));
+      await whole(phone)
+        .getByRole('button', { name: '返回个人视角' })
+        .waitFor();
       for (const t of tokens)
-        if (t !== current) await act(t, { type: 'initial-flip', slot: 1 });
+        if (t !== current && t !== next)
+          await act(t, { type: 'initial-flip', slot: 1 });
       await sync();
+      await whole(phone).waitFor({ state: 'detached' });
+      await toggleAuto(false);
       assert.equal(table().phase, 'draw');
       assert.equal(table().deckCount, 19);
       for (const c of clients) await snap(c, 'draw');
@@ -335,7 +417,12 @@ await verifyTable('pokemon-encounters', async (env) => {
           c.frame.getByRole('button', { name: '全桌场地', exact: true }),
         );
         const journal = c.frame.locator('.pk-journal');
-        await click(journal.getByRole('button', { name: '牌堆', exact: true }));
+        await click(
+          (c === admin ? journal : whole(c)).getByRole('button', {
+            name: '牌堆',
+            exact: true,
+          }),
+        );
         const cards = await journal
           .locator('.pk-album img')
           .evaluateAll((nodes) => nodes.map((n) => n.dataset.portrait));
@@ -688,6 +775,8 @@ await verifyTable('pokemon-encounters', async (env) => {
         swap: true,
         privatePeek: true,
         keyboard: true,
+        liveTable: true,
+        autoView: true,
         rollback: true,
         muted: true,
       };

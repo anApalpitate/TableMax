@@ -108,7 +108,13 @@ await verifyTable(
               assert.equal(box.gameTables, 1);
               assert.equal(box.layers, 0);
               assert.equal(box.resources, 0);
-              assert.deepEqual(await displayResources(c.page), []);
+              const resources = await displayResources(c.page);
+              if (gameId === 'manila' && label === 'start')
+                assert.deepEqual(resources.map((r) => r.type).sort(), [
+                  'pck',
+                  'wasm',
+                ]);
+              if (gameId !== 'manila') assert.deepEqual(resources, []);
             } else {
               assert.equal(box.gameTables, 0);
               if (label === 'start') assert.equal(box.active, 1);
@@ -212,6 +218,25 @@ await verifyTable(
         await check('ended');
         result.lastRevision = host().revision;
         result.finished = true;
+        // The first joined human controls replay. Their phone returns to the
+        // portrait lobby, keeping the same seats but clearing prior readiness.
+        assert(view(tokens[0]).capabilities.control);
+        const again = player.frame.getByRole('button', {
+          name: /^(再来一局|再开一局|回准备页|原班再玩|回到准备页)$/,
+        });
+        await again.tap();
+        await player.page.setViewportSize({ width: 390, height: 844 });
+        await admin.frame.locator('.box-screen').waitFor();
+        await player.frame.locator('.box-screen').waitFor();
+        assert.equal(host().status, 'lobby');
+        assert.notEqual(host().instanceId, start.instanceId);
+        assert.deepEqual(
+          tokens.map((t) => view(t).self.seatId),
+          seats,
+        );
+        assert.equal(host().history.length, 0);
+        assert(host().seats.every((seat) => !seat.ready));
+        result.replayed = true;
       },
     );
   },

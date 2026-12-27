@@ -3,6 +3,16 @@ import assert from 'node:assert/strict';
 // The signed game unit owns its renderer. A shipped legacy Godot pack does
 // not imply that a new table should start a worker or download the pack.
 const tables = {
+  manila: {
+    root: '.mh-table',
+    ready: '.mh-view[data-render="stage"] canvas',
+    renderer: 'godot',
+  },
+  ra: {
+    root: '.sun-bank',
+    ready: '.sun-bank[data-art="painted"] .sun-canvas',
+    renderer: 'webgl',
+  },
   rummikub: {
     root: '.rm-table',
     ready: '.rm-stage .rm-field .rm-felt',
@@ -51,22 +61,42 @@ export function hasTableChunks(id, code) {
     /^web\/assets\/.+\.js$/.test(file.path),
   );
   const guide = chunks.some((f) => /\/guide-[^/]+\.js$/.test(f.path));
-  const scene = chunks.some((f) => /\/table-[^/]+\.js$/.test(f.path));
+  const scene = chunks.some((f) =>
+    /\/(?:table|official)-[^/]+\.js$/.test(f.path),
+  );
   assert.equal(guide, scene, id + ' incomplete table chunks');
   return scene;
 }
 
 /** Inspect an opening position. Each game must expose its real subject, a
  * reachable menu, the correct projection and a completed drawing when used. */
-export async function checkTablePaint(frame, id, role) {
-  const table = tables[id];
+export async function checkTablePaint(frame, id, role, light = false) {
+  const flat = {
+    manila: '.mh-view[data-render=plain]',
+    ra: '.sun-bank[data-art=flat] .sun-flat',
+    'pokemon-encounters': '.pk-meadow[data-garden=paper] .pk-field .pk-tray',
+    'modern-art': '.ma-hall:has(.ma-room[data-mode=painted])',
+    avalon: '.avl-hall:has(canvas[data-painted=false])',
+    uno: '.u8-table[data-art=paper]',
+  };
+  const table =
+    light && flat[id]
+      ? { ...tables[id], ready: flat[id], renderer: 'dom' }
+      : tables[id];
   assert(table, 'Unknown table ' + id);
   const main = frame.locator(
     `main.spatial-table[data-table-active][data-table-game="${id}"]`,
   );
   const field = main.locator('.table-playfield');
   await field.locator(table.root).waitFor();
-  await field.locator(table.ready).waitFor({ timeout: 15000 });
+  assert.equal(
+    await main.getAttribute('data-quality'),
+    light ? 'light' : 'standard',
+  );
+  await field
+    .locator(table.ready)
+    .first()
+    .waitFor({ timeout: id === 'manila' ? 65000 : 15000 });
   const view = await field.evaluate(async (element, spec) => {
     const doc = element.ownerDocument;
     await doc.fonts.ready;
@@ -120,7 +150,10 @@ export async function checkTablePaint(frame, id, role) {
   assert.equal(view.role, host ? 'host' : 'player');
   assert.equal(view.layers, 1);
   assert.equal(view.godot, 0);
-  assert.equal(view.drawings, table.renderer === 'dom' ? 0 : 1);
+  assert.equal(
+    view.drawings,
+    table.renderer === 'dom' && !['avalon', 'modern-art'].includes(id) ? 0 : 1,
+  );
   assert(view.width > 0 && view.height > 0 && view.subject.every((n) => n > 0));
   if (table.renderer !== 'dom') assert(view.pixels?.every((n) => n > 0));
   assert(
@@ -179,7 +212,14 @@ export async function paintedTable(report, open, role, token, selector) {
     const id = await main.getAttribute('data-table-game');
     const measured = await checkTablePaint(client.frame, id, role);
     assert.equal(measured.resources, 0);
-    assert.deepEqual(await displayResources(client.page), []);
+    const display = await displayResources(client.page);
+    if (id === 'manila') {
+      for (const type of ['wasm', 'pck'])
+        assert(
+          display.some((r) => r.type === type && r.decoded > 0),
+          JSON.stringify(display),
+        );
+    } else assert.deepEqual(display, []);
     (report.loading ??= []).push({
       role,
       controls,
