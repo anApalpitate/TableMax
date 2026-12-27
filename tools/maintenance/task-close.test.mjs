@@ -132,6 +132,60 @@ test('only exact signed test plans owned by this task can be retired', (t) => {
   }
 });
 
+test('component plan retirement requires an owned run and never claims its output', (t) => {
+  for (const variant of [
+    'exact',
+    'other-root',
+    'other-report',
+    'arguments',
+    'wrong-scope',
+    'missing-run',
+  ]) {
+    const { root, id, work, output, put, close, has } = fixture(t);
+    const file = work + '/layout.json';
+    const report = output + '/layout/report.json';
+    const item = {
+      id: 'layout',
+      script: 'tools/test/platform/verify-public-screen-retirement-ui.mjs',
+      runtime: 'node',
+      args: [
+        '--task=' + (variant === 'other-root' ? work + '-foreign' : work),
+        '--phase=layout-baseline',
+      ],
+      evidence: [
+        variant === 'other-report' ? output + '/../other/report.json' : report,
+      ],
+    };
+    put(file, { version: 2, tests: [item] });
+    put(report, { result: 'failed' });
+    recordOutputs(root, id, 'plan', [file]);
+    const run = '11111111-1111-1111-1111-111111111111';
+    const base = 'artifacts/maintenance/test-history/runs/' + run + '/';
+    const scope = 'full';
+    put(base + 'prepared.json', {
+      scope,
+      tests: [
+        {
+          ...item,
+          args: variant === 'arguments' ? [...item.args, '--extra'] : item.args,
+          decision: 'execute',
+        },
+      ],
+    });
+    put(base + 'results.json', { run: { id: run, state: 'failed' }, scope });
+    if (variant !== 'missing-run')
+      recordOutputs(root, id, 'verification', [], {
+        run,
+        state: 'failed',
+        command: [variant === 'wrong-scope' ? '--scope=box' : '--scope=full'],
+      });
+    if (variant === 'exact') close();
+    else assert.throws(() => close(), /Unexpected scene plan/);
+    assert.equal(has(file), variant !== 'exact');
+    assert(has(report) && has(base + 'results.json'));
+  }
+});
+
 test('a successful synthetic save is bound to the isolated app and its build identity', (t) => {
   const { root, id, work, close, has, put } = fixture(t);
   const directory = 'save-verification-AS3456',

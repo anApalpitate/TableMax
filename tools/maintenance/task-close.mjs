@@ -10,6 +10,7 @@ import {
 } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { verifyPreview } from './task-delivery.mjs';
 import {
   compactRuns,
@@ -67,6 +68,79 @@ function isSignedPlan(task, plan, path) {
     ) &&
     (args.length === 1 || (args.length === 2 && args[1] === '--seated=' + id))
   );
+}
+
+// Component probes use --task=tmp/<id> instead of positional scene IDs.
+// Match the runner's exact invocation, including its scope, before retiring
+// the registered plan file. This does not claim any fixture or report files.
+function componentPlanScope(root, task, plan, entries) {
+  if (plan.version !== 2 || !Array.isArray(plan.tests) || !plan.tests.length)
+    return;
+  const ids = new Set();
+  for (const test of plan.tests) {
+    if (
+      test.runtime !== 'node' ||
+      !/^tools\/test\/(games\/[a-z0-9-]+|platform)\/[a-z0-9-]+\.mjs$/.test(
+        test.script,
+      ) ||
+      !Array.isArray(test.args) ||
+      !test.args.every((v) => typeof v === 'string') ||
+      !Array.isArray(test.evidence) ||
+      !test.evidence.length ||
+      !test.evidence.every(
+        (file) =>
+          typeof file === 'string' &&
+          file.startsWith(task.output + '/') &&
+          /^(?:[a-z0-9-]+\/)+report\.json$/.test(
+            file.slice(task.output.length + 1),
+          ),
+      ) ||
+      typeof test.id !== 'string' ||
+      !/^[a-z][a-z0-9-]*$/.test(test.id) ||
+      ids.has(test.id)
+    )
+      return;
+    ids.add(test.id);
+    const flags = test.args.filter(
+      (v) => v === '--task' || v.startsWith('--task='),
+    );
+    const base = '--task=' + task.work;
+    if (
+      flags.length !== 1 ||
+      !flags[0].startsWith(base) ||
+      !/^(?:\/[a-z][a-z0-9-]*)?$/.test(flags[0].slice(base.length))
+    )
+      return;
+  }
+  for (const receipt of entries) {
+    if (receipt.kind !== 'verification') continue;
+    const { run, state, command } = receipt.details;
+    if (!Array.isArray(command)) continue;
+    const dir = historyRun(run);
+    const file = dir + '/prepared.json';
+    if (!existsSync(safe(root, file))) continue;
+    const prepared = read(root, file);
+    if (
+      !prepared.scope ||
+      !command.includes('--scope=' + prepared.scope) ||
+      prepared.tests?.length !== plan.tests.length ||
+      !plan.tests.every((test) =>
+        prepared.tests.some((actual) =>
+          Object.entries(test).every(([key, value]) =>
+            isDeepStrictEqual(actual[key], value),
+          ),
+        ),
+      )
+    )
+      continue;
+    const result = read(root, dir + '/results.json');
+    if (
+      result.run.id === run &&
+      result.run.state === state &&
+      result.scope === prepared.scope
+    )
+      return prepared.scope;
+  }
 }
 const journalName = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.json$/;
 function journals(root, task) {
@@ -269,9 +343,14 @@ function collect(root, task, kept) {
         const plan = read(root, f.path);
         const { selection, tests } = plan;
         const signed = isSignedPlan(task, plan, f.path);
+        const component =
+          !signed &&
+          !selection &&
+          componentPlanScope(root, task, plan, entries);
         assert(
           Array.isArray(tests) &&
             (signed ||
+              component ||
               tests.every(
                 (t) =>
                   t.args?.[0] === task.id &&
@@ -281,7 +360,7 @@ function collect(root, task, kept) {
         );
         runs.push({
           plan: f.path,
-          scope: signed ? 'full' : selection.scope,
+          scope: signed ? 'full' : component || selection.scope,
           tests: tests.map(({ id, script, args }) => ({ id, script, args })),
         });
       }

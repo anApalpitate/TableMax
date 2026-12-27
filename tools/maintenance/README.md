@@ -213,6 +213,7 @@ Remove-Item Env:TABLEMAX_TASK_ID
 - `preview` 只读。`close` 自带预览与复核。用 `-Keep $paths -KeepReason "指定读者及失效条件"` 显式保留精确文件，仅用于有明确后续读者的必要材料。每次预览和收尾传入相同的保留列表和理由。动态依赖要主动声明，不将整轮检查作为默认保留项。不要把别的任务的输入写进工作目录。
 - 只读运行 `./tools/maintenance/task-close.ps1 review` 查看可退役摘要、到期复审项和未登记目录提示。未登记项只展示最早发现的 32 条路径和总数。使用 `begin` 或 `recover` 时在互斥和空闲保护内处理到期的普通成功摘要，禁止重用已消耗的 ID。[期限与例外](../../docs/reference/workspace-maintenance.md#验证与维护产物的期限)适用于新记录。
 - [登记接口](task-outputs.mjs)只接受受控生成物。一次性文本工具与输出可写入 `tmp/<id>/scratch/`，生成后由生产者调用 `recordOutputs(process.cwd(), id, 'scratch', paths)`，逐项列出本次创建的仓库相对路径。不可登记用户资料、凭证、交付或仍供其他任务使用的文件。
+- 版本 2 的组件验证计划也可用 `plan` 登记。收尾按本任务的验证回执核对运行编号、范围、参数、用例与报告路径。支持 `--task=tmp/<id>` 或其下的单个组件目录。核对只覆盖计划文件，不能借此认领夹具目录、HTML、截图、失败记录或其他任务输出。保留对应运行记录直到收尾。
 - 收尾后比对 `tmp/<id>/`、`artifacts/maintenance/<id>/` 和关联测试轮次的实际剩余量。成功的[场景检查](../test/support/source-table.mjs)包括工作台和审阅，按索引登记截图、工作台参数和隔离服务文件。成功的[图册](../test/support/scene-gallery.mjs)登记临时页面、报告和页面检查图。正式交付先独立放入 `delivery/` 并核验离线依赖。图册输入默认不认领，本任务新建的临时配置可由生成者用 `gallery-config` 登记。
 - [隔离构建](../test/platform/prepare-baseline-runtime.mjs)和[交付测试会话](../test/support/delivery-session.mjs)只为本任务新建、验证通过的程序副本按成员登记。保留其中一项会保留该组运行时。复用目录、正式安装证明、存档和浏览器身份不进入此入口。未覆盖的剩余项按任务规则报告，禁止伪装成 `scratch` 或直接删目录。
 - 摘要路径为 `artifacts/maintenance/task-records/<id>/summary.json`。交付清单沿用版本 1，`temporary: {"summary":"artifacts/maintenance/task-records/<id>/summary.json"}` 与旧清单或无文件声明三选一。视觉交付将 `review.html` 及本地依赖放在 `artifacts/maintenance/<id>/delivery/`，其中 `preview.json` 保存与交付清单相同的 preview 对象。静态检查之外还要验证动态资源和页面实际打开效果。
