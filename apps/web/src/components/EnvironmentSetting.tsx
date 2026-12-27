@@ -1,3 +1,4 @@
+import { BoxSymbol } from './BoxSymbol';
 import { useId } from 'react';
 import { useEnvironment } from '../session/roomTone';
 import './table-kit.css';
@@ -7,7 +8,7 @@ export function EnvironmentSetting({ host }: { host: boolean }) {
   return (
     <>
       <div className="tm-control">
-        <strong id={id}>环境音</strong>
+        <strong id={id}>背景音乐</strong>
         <button
           type="button"
           role="switch"
@@ -15,11 +16,12 @@ export function EnvironmentSetting({ host }: { host: boolean }) {
           aria-labelledby={id}
           onClick={sound.toggle}
         >
+          <BoxSymbol name="music" />
           <span aria-hidden="true" className="settings-switch" />
         </button>
       </div>
       <div className="tm-volume">
-        <label htmlFor={id + '-level'}>环境音量</label>
+        <label htmlFor={id + '-level'}>音乐音量</label>
         <input
           id={id + '-level'}
           type="range"

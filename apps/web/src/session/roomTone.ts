@@ -57,77 +57,40 @@ export function useEnvironment(host: boolean) {
   };
 }
 
-// Non-musical room tone. Shape independent bands of air and occasional
-// surface sounds without sampling moves, cards, votes or opponent state.
-const profiles: Record<
-  RoomTone,
-  readonly [number, number, number, number, number]
-> = {
-  harbor: [210, 1060, 7, 0.85, 0.16],
-  desert: [375, 1460, 11, 0.62, 0.015],
-  grove: [510, 3100, 6, 0.48, 0.09],
-  hearth: [124, 1660, 5, 0.37, 1.6],
-  grid: [115, 560, 12, 0.44, 0.025],
-  gallery: [320, 740, 9, 0.2, 0.055],
-  felt: [192, 1090, 15, 0.16, 0.035],
-  circuit: [160, 510, 4, 0.7, 0.009],
-};
+// Reuse the existing device preference and master mix. Only the active cue
+// is fetched. A remount never resumes a previous room's music.
+const cues = import.meta.glob<string>(
+  '../../../../assets/platform/music/*.mp3',
+  { query: '?url', import: 'default', eager: true },
+);
 function makeRoom(ctx: AudioContext, profile: RoomTone) {
   const mix = ctx.createGain();
   mix.gain.value = 0;
   mix.connect(ctx.destination);
-  const [low, high, period, swell, detail] = profiles[profile];
-  const noise = ctx.createBuffer(1, 48000, 16000),
-    data = noise.getChannelData(0);
-  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-  for (const [index, freq] of [low, high].entries()) {
-    const source = ctx.createBufferSource(),
-      color = ctx.createBiquadFilter(),
-      amp = ctx.createGain();
-    source.buffer = noise;
-    source.loop = true;
-    source.playbackRate.value = index ? 1.13 : 0.81;
-    color.type = 'bandpass';
-    color.frequency.value = freq;
-    color.Q.value = profile === 'grid' ? 3 : 0.75;
-    const base = index ? 0.085 : 0.43;
-    amp.gain.value = base;
-    const wind = ctx.createOscillator(),
-      windDepth = ctx.createGain();
-    wind.frequency.value = (index ? 1.43 : 1) / period;
-    windDepth.gain.value = swell * base;
-    wind.connect(windDepth).connect(amp.gain);
-    wind.start();
-    source.connect(color).connect(amp).connect(mix);
-    source.start(0, index);
-  }
-  function accent() {
-    if (ctx.state !== 'running' || Math.random() > detail * 0.5) return;
-    const source = ctx.createBufferSource(),
-      filter = ctx.createBiquadFilter(),
-      gain = ctx.createGain();
-    source.buffer = noise;
-    filter.type = 'bandpass';
-    filter.frequency.value = high * (0.55 + Math.random());
-    const t = ctx.currentTime;
-    const tail = profile === 'hearth' ? 0.026 : 0.19;
-    gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.exponentialRampToValueAtTime(0.14, t + 0.006);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + tail);
-    source.connect(filter).connect(gain).connect(mix);
-    source.start(t, Math.random());
-    source.stop(t + tail + 0.01);
-    source.onended = () => {
-      source.disconnect();
-      filter.disconnect();
-      gain.disconnect();
-    };
-  }
-  const clock = window.setInterval(accent, 510);
+  const abort = new AbortController();
+  let loop: AudioBufferSourceNode | undefined;
+  const asset = cues['../../../../assets/platform/music/' + profile + '.mp3'];
+  if (!asset) throw new Error('Unknown soundtrack');
+  void fetch(asset, { signal: abort.signal })
+    .then(async (response) => {
+      if (!response.ok) throw new Error('Music unavailable');
+      const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+      if (abort.signal.aborted || ctx.state === 'closed') return;
+      loop = ctx.createBufferSource();
+      loop.buffer = buffer;
+      loop.loop = true;
+      loop.connect(mix);
+      loop.start();
+    })
+    .catch(() => {
+      if (!abort.signal.aborted) void ctx.close().catch(() => {});
+    });
   return {
     gain: mix.gain,
     stop: () => {
-      clearInterval(clock);
+      abort.abort();
+      loop?.stop();
+      loop?.disconnect();
       mix.disconnect();
     },
   };
@@ -181,7 +144,7 @@ export function useRoomTone(
     const bus = output.current;
     if (bus)
       bus.gain.setTargetAtTime(
-        (volume * level) / 100,
+        (volume * level) / 160,
         bus.ctx.currentTime,
         0.07,
       );

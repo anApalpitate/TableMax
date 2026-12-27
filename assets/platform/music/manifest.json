@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "source": "Original instrumental cues generated for TableMax with Sound. Seam-matched mono loops, 24 kHz.",
+  "tracks": [
+    {
+      "id": "grove",
+      "file": "grove.mp3",
+      "sourceSha256": "0a0ceadc4357bee3e4dc698e1ca1031cc345facc7778c720525e6f23993f08d2",
+      "sha256": "ba1ae08cad24da097ae92905682df0a5fe0d48007e06057ab52c25f10eb6f88b",
+      "bytes": 109580,
+      "durationMs": 27280,
+      "overlapMs": 1720
+    },
+    {
+      "id": "hearth",
+      "file": "hearth.mp3",
+      "sourceSha256": "655ba5771979b9952fe0e14f0b6857e6bef47b891d70c61ae1bd8f0d41b9e4fe",
+      "sha256": "5b3c252ec2c9b76ada228e1080a39c9493567b62d9772135e277a702af0fe0d5",
+      "bytes": 112364,
+      "durationMs": 27980,
+      "overlapMs": 1720
+    },
+    {
+      "id": "felt",
+      "file": "felt.mp3",
+      "sourceSha256": "fe09dd650e6ad87536e2e9044fd44921bb3cfb20577eff2cdd78bf584cd84f05",
+      "sha256": "1c945ef2fe38b09471605006ae1d6accb6670d6faff40b79c369b3b4316d3768",
+      "bytes": 114764,
+      "durationMs": 28580,
+      "overlapMs": 1720
+    },
+    {
+      "id": "harbor",
+      "file": "harbor.mp3",
+      "sourceSha256": "a3ff8b92f1f88260d8cf7c5b5f73db057ab0b49ebef1c9a993412cf42b1c1e0c",
+      "sha256": "8c0beefe62d66a9f2e189a45de70417c600ce51996b025e108a63de21ca8765b",
+      "bytes": 123404,
+      "durationMs": 30740,
+      "overlapMs": 1720
+    },
+    {
+      "id": "desert",
+      "file": "desert.mp3",
+      "sourceSha256": "00d74599eb6b5990542c65c88b5a2ed4dcb693e6810b7d678f910e8a9a67dcd5",
+      "sha256": "e7ba9b18f52e24013ec30bb053817f7cc792430c47589204022c31d27c657375",
+      "bytes": 123596,
+      "durationMs": 30780,
+      "overlapMs": 1720
+    },
+    {
+      "id": "gallery",
+      "file": "gallery.mp3",
+      "sourceSha256": "1e85dab9557feebf9bc47e029b78a0c36b74329c8fc3ae1c2f3abf77e9a618b1",
+      "sha256": "a6d4277558e8f720a3cc68d7809cc08fd4b605ff9a41bca7f5036bf01051e2c3",
+      "bytes": 127052,
+      "durationMs": 31640,
+      "overlapMs": 1720
+    },
+    {
+      "id": "grid",
+      "file": "grid.mp3",
+      "sourceSha256": "c2ca79ea2528ba0c2405e76091796767ea5172258294ee56cfc54a3c3a3caf90",
+      "sha256": "bab5e4ea5158240b4c7e5e76566a321acbf95da75bbdf0ad1c6629df17bf1daf",
+      "bytes": 112076,
+      "durationMs": 27900,
+      "overlapMs": 1720
+    },
+    {
+      "id": "circuit",
+      "file": "circuit.mp3",
+      "sourceSha256": "13dbf0832e2414bbee7e73d9bb75110b63d816285b8c97eda7f7acbbb7f6bd69",
+      "sha256": "7f5b0e1ecb16a8afaf0d04b89cf5f057726641da04884cc1679901cf704532c0",
+      "bytes": 111308,
+      "durationMs": 27700,
+      "overlapMs": 1720
+    }
+  ]
+}
