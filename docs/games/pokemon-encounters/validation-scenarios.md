@@ -1,6 +1,10 @@
 # 验证场景与交接
 
-> 2026-12-26 已清理历史验证附件和临时文件。原有结论仅对应当时的输入，需要复验时请重新运行。
+## 横屏复核与待修项
+
+2026-12-27 在隐藏 Edge 的源码组件夹具中，六人局、长昵称、梦幻选择对手场地，844×390 首屏在无滚动时牌阵底边约 427 CSS px，滚动范围超出约 42 px。横向选人条可以浏览并切换，不能用这一点抵扣下排卡位被截的问题。复验入口为 [组件专项](../../../tools/test/README.md#宝可梦紧凑布局源码验证) 的 `original-phone-844-mew`。后续处理目标与确认同屏，核对切换目标清掉旧预选、取消不提交、错误可恢复。现有测试仍报告失败，旧手机竖屏截图和其他阶段通过均不能替代本例。尚未据此判定实体手机表现。
+
+> 下文是历史结果。2026-12-26 已清理历史验证附件和临时文件。原有结论仅对应当时的输入。
 
 ## 横屏独立决策组件与跨端偏好（2026-10-30）
 
@@ -24,7 +28,7 @@
 
 离线对照见该目录 `review/index.html`，包含6组改前对照、各选定场景和实际演出截图；正式审阅图已复制到review内。临时构建／profile及原图集中于 `tmp/pokemon-space-20261030/`，`cleanup.ps1`默认预览、显式Apply才清理。类型、定向ESLint、项目Prettier及diff检查通过。上述均为源码、合法规则投影及隐藏静音浏览器模拟，未验证实体手机、真实Windows DPI、电视、服务持久化或安装器；未导出新包、未调整版本。
 
-后续画面范围见[宝可梦验收矩阵](visual-design.md#精简验收矩阵与实施顺序)，通用门禁实现与验证见[手机仅竖屏与横屏提示](../../reference/visual-design.md#手机仅竖屏与横屏提示2026-10-28)。下列 137 项及更早报告保留原日期、尺寸、结果及源码 SHA；实体旋转与安全区仍待独立验证。
+后续按[宝可梦验收矩阵](visual-design.md#精简验收矩阵与实施顺序)和[横屏对局与反向遮罩](../../reference/visual-design.md#手机盒子与横屏对局)执行。下列 137 项及更早报告保留原日期、尺寸、结果及源码 SHA，仅作历史证据。实体旋转与安全区单列待验。
 
 2026-10-28三类布局已进入源码试点，实施取舍与矩阵见[视觉方案](visual-design.md)。本轮证据独立于下列历史记录，不能将源码模拟升级为实体设备或当前安装器通过。
 
@@ -192,7 +196,7 @@ V00：S1上排9/9/9、下排9/8/8，S2上排7/7/7、下排6/6/6，初始各翻0�
 
 本轮沿用v1.0.3。相关单测用 `pnpm exec vitest run games/pokemon-encounters/shared games/pokemon-encounters/ui games/pokemon-encounters/rules games/pokemon-encounters/bot/memory.test.ts --testTimeout=120000`，72项通过；120秒是整局集成测试容限，不放宽32MiB Worker两秒硬截止。策略专项13项通过，未重复此前耗时的三级整局统计。`node tools/test/games/pokemon-encounters/verify-pokemon-original-compatibility.mjs --reference=219ae95d165974a35a738d49fb175f5fe8acbcd5 --evidence=pokemon-guidance-cutin-20261005` 从Git实际读取基线规则及shared／variants，固定随机源比较2–6人完整状态、合法动作、计分及投影，仅排除本轮新增派生 `publicMatchedColumns`。
 
-`node tools/test/games/pokemon-encounters/verify-pokemon-polish.mjs --evidence=guidance-cutin-v103-final` 使用真实PokemonScreen和合法规则状态，48顶栏／36操作栏通过，另检查详情章节只读定位和手机切入安全区。新引导短屏允许自然滚动，检查按钮滚动后可达和无遮挡。`verify-pokemon-effects.mjs --evidence=guidance-cutin-v103` 9组检查分开记录实际animationstart、CSS时间线0%／45%采样与TTL；`verify-pokemon-audio.mjs --evidence=guidance-cutin-v103` 4组核验八WAV解码／播放、双槽及1200ms同步，原音频从已保留source-originals核对哈希，外部D盘目录当前不可用。解码及播放调用不称为真人试听。
+旧版顶栏与操作栏脚本（已撤下） 使用真实PokemonScreen和合法规则状态，48顶栏／36操作栏通过，另检查详情章节只读定位和手机切入安全区。新引导短屏允许自然滚动，检查按钮滚动后可达和无遮挡。`verify-pokemon-effects.mjs --evidence=guidance-cutin-v103` 9组检查分开记录实际animationstart、CSS时间线0%／45%采样与TTL；`verify-pokemon-audio.mjs --evidence=guidance-cutin-v103` 4组核验八WAV解码／播放、双槽及1200ms同步，原音频从已保留source-originals核对哈希，外部D盘目录当前不可用。解码及播放调用不称为真人试听。
 
 初次运行曾遇到整局测试超过默认5秒、旧首屏操作栏假设不适用于可见引导、fixture始终换同一格而未结束，以及外部音源目录不可达。分别采用整局适用测试容限、显式自然滚动核验、合法优先换暗格的fixture驱动和已有原始素材哈希；未改玩法、字号或音源内容规避失败。最终证据和包边界见 [验收](../../reference/acceptance.md)，视觉分析见 [游戏验证](#游玩过程视觉审查2026-10-05)。
 

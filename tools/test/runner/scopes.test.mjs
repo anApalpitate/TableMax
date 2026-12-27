@@ -335,16 +335,20 @@ test('rummikub has its own scope without opening another game matrix', () => {
       ]),
     /outside/,
   );
-  const entry = plan(
-    item('tools/test/games/rummikub/verify-rummikub-ui.mjs', ['--entry-only']),
-  );
-  assert.throws(() => validateBatchScope(entry, 'game:rummikub'), /outside/);
-  assert.doesNotThrow(() => validateBatchScope(entry, 'box,game:rummikub'));
+  const script = 'tools/test/games/rummikub/verify-rummikub-ui.mjs';
   assert.doesNotThrow(() =>
     validateBatchScope(
-      plan(item('tools/test/games/rummikub/verify-rummikub-ui.mjs')),
+      plan(item(script, ['--source-layout'])),
       'game:rummikub',
     ),
+  );
+  assert.throws(
+    () =>
+      validateBatchScope(
+        plan(item(script, ['--entry-only'])),
+        'box,game:rummikub',
+      ),
+    /outside/,
   );
 });
 
@@ -365,7 +369,11 @@ test('uno checks are isolated from other games and mixed verification matrices',
   assert.throws(
     () =>
       validateBatchScope(
-        plan(item('tools/test/games/rummikub/verify-rummikub-ui.mjs')),
+        plan(
+          item('tools/test/games/rummikub/verify-rummikub-ui.mjs', [
+            '--source-layout',
+          ]),
+        ),
         'game:uno',
       ),
     /outside/,

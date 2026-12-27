@@ -2,6 +2,8 @@
 
 ## 横屏桌面与跨浏览器
 
+先按[重构测试取舍](../../docs/reference/validation.md#重构时如何取舍测试)选入口。现用场景测试从真实决策出发。下文保留的历史 EXE、多窗口或直挂旧组件指令仅用于原版本和回溯，旧版 `/public/game`、竖屏玩法和固定 DOM 都不作为新游戏准入条件。针对同一风险修改测量方式时保留失败与新观察，不能把当前产品问题当成模板差异删除。
+
 [Windows 管理窗口](desktop/verify-table-host.mjs)配合开发签名目录使用。版本 2 Node 计划采用 `full` 范围，`args` 传任务 ID、独占轮名和同一任务里的 `source-runtime-XXXXXX` 目录名。使用 [桌面夹具](support/desktop-fixture-binding.mjs)运行实际程序，隐藏、静音，只监听回环地址。按签名清单检查八款开桌、授权显示、退桌和实际写入发行映射。全程不读写真实玩家配置，也不作为安装器验收。
 
 按[开发任务的开始与收尾](../maintenance/README.md#开发任务的开始与收尾)建立任务，按变更范围通过版本 2 计划执行。场景入口 `--only=harbor3d` 检查实例、三人触控、失败与退桌重进。`--scope=full --only=switching` 检查同页八款切换、首次控件与首次渲染、回盒子、预加载中止和无 WebGL 2。逐款声画等待可用场景后单独取样，避免把冷启动与动作时序混算。
@@ -82,7 +84,7 @@ node tools/test/platform/verify-save-storage-games.mjs <上一步最后一行JSO
 
 ## 拉密玩家源码交互
 
-既有 [verify-rummikub-ui.mjs](games/rummikub/verify-rummikub-ui.mjs) 的 `--source-layout --task=tmp/<任务唯一ID> --evidence=<新轮名>` 分支只运行真实源码组件，不启动旧EXE或公共屏。复用同任务统一基线准备的`legal-fixtures.json`作为RoomCoordinator元数据，以真实规则校验与投影构造106牌守恒的受控30牌架、13张长顺子和百搭局面；不宣称自然推进到达。按`game:rummikub`显式计划执行P390×844／L1280×720的逐牌44px命中、拆分撤销、旋转草稿、决策失效、百搭及合法提交；命令保存在本地并由规则校验，不证明服务保存。辅助模块非独立入口；临时内容在任务`rummikub/<轮名>`，正式报告及截图在维护目录同位置。
+当前 [verify-rummikub-ui.mjs](games/rummikub/verify-rummikub-ui.mjs) 只接受 `--source-layout --task=tmp/<任务唯一ID> --evidence=<新轮名>`，运行真实源码组件，不启动旧EXE或公共屏。复用同任务统一基线准备的`legal-fixtures.json`作为RoomCoordinator元数据，以真实规则校验与投影构造106牌守恒的受控30牌架、13张长顺子和百搭局面；不宣称自然推进到达。按`game:rummikub`显式计划执行844×390、1280×720、712×336的逐牌44px命中、拆分撤销、横屏缩窗保留草稿、决策失效、百搭及合法提交；命令保存在本地并由规则校验，不证明服务保存。辅助模块非独立入口；临时内容在任务`rummikub/<轮名>`，正式报告及截图在维护目录同位置。
 
 ## 平台联合复验
 
@@ -158,7 +160,7 @@ node tools/test/runner/test-scoped.mjs --scope=full --plan=tmp/table-review/cand
 
 ## 宝可梦紧凑布局源码验证
 
-`node tools/test/games/pokemon-encounters/verify-pokemon-polish.mjs --layout-debug --task=tmp/<安全任务名> --evidence=<全新轮名> [--phase=before|after] [--only=<case-id,...>]`为两版定向模式，真实注册范围为`game:pokemon-encounters`，通过现有version 1／2显式计划运行。`before`只观察改前行为，`after`核对页面／牌桌滚动、完整牌名、正背尺寸、成功提示隐藏与错误保留、朋友浮窗关闭及焦点；案例ID来自源码内明确矩阵，不接受未知ID。两版夹具使用当前`PlatformGame`消息槽与合法规则投影，不进入其他游戏或历史public矩阵。
+使用 `games/pokemon-encounters/verify-pokemon-polish.mjs --layout-debug --task=tmp/<任务ID> --evidence=<唯一轮名> --phase=after`，以 `game:pokemon-encounters` 显式计划执行。可加 `--only=original-phone-844-place,original-phone-844-mew`。`phone-844` 代表横放 844×390，`phone-568` 是短横屏，`landscape` 为电脑玩家。`before` 只记录，`after` 验触控可达、本人选择、切换、私看、回执与保存失败。按真实宿主标记渲染独立组件，旋转另用实际外框。旧版顶栏矩阵、竖屏与手动宽屏开关测试均已撤下。
 
 默认后台、静音、127.0.0.1，bundle、profile和截图集中于该任务根，报告及源码／图片SHA留`artifacts/maintenance/<任务名>/<轮名>/report.json`。默认至多10个失败场景即停止后续项，失败和未执行项保留；修复后使用新轮名及真实`--only`定向复验。4K项使用1920×1080 CSS区域与DPR 2，明确属于浏览器缩放模拟，不证明物理DPI、实体手机、网络保存或安装器。完整自然整局与规则行为另验，不从布局通过推定。
 
@@ -297,14 +299,14 @@ version 1、version 2 和准确文件 Vitest 入口均关闭子项自动维护�
 | [games/modern-art/verify-modern-art-auction-layout.mjs](games/modern-art/verify-modern-art-auction-layout.mjs)                           | 现代艺术管理窗口拍卖几何；按下文version 1计划执行                                    |
 | [games/modern-art/prepare-auction-layout.ts](games/modern-art/prepare-auction-layout.ts)                                                 | 内部合法3／4人场景准备器；由拍卖几何入口调用，非独立CLI                              |
 | [games/modern-art/verify-modern-art-workspace.mjs](games/modern-art/verify-modern-art-workspace.mjs)                                     | 现代艺术真实组件夹具构建；当前按钮版交互使用下一入口                                 |
-| [games/modern-art/verify-modern-art-refinement.mjs](games/modern-art/verify-modern-art-refinement.mjs)                                   | 现代艺术竖／横屏按钮、保存反馈与宽屏滚动专项；按下文version 1计划执行                |
+| [拍卖与交割](games/modern-art/verify-modern-art-refinement.mjs)                                                                          | 横屏出价、手牌可达、缩窗草稿和回执，见[拍卖几何](#现代艺术组件投影与拍卖几何)        |
 | [games/modern-art/verify-modern-art-debug.mjs](games/modern-art/verify-modern-art-debug.mjs)                                             | `node tools/test/games/modern-art/verify-modern-art-debug.mjs`                       |
 | [games/modern-art/verify-modern-art-empty-gallery.mjs](games/modern-art/verify-modern-art-empty-gallery.mjs)                             | `node tools/test/games/modern-art/verify-modern-art-empty-gallery.mjs`               |
 | [games/modern-art/verify-modern-art-polish-v2.mjs](games/modern-art/verify-modern-art-polish-v2.mjs)                                     | `node tools/test/games/modern-art/verify-modern-art-polish-v2.mjs`                   |
 | [games/pokemon-encounters/verify-pokemon-audio.mjs](games/pokemon-encounters/verify-pokemon-audio.mjs)                                   | `node tools/test/games/pokemon-encounters/verify-pokemon-audio.mjs`                  |
 | [games/pokemon-encounters/verify-pokemon-effects.mjs](games/pokemon-encounters/verify-pokemon-effects.mjs)                               | `pnpm verify:effects`                                                                |
 | [games/pokemon-encounters/verify-pokemon-original-compatibility.mjs](games/pokemon-encounters/verify-pokemon-original-compatibility.mjs) | `node tools/test/games/pokemon-encounters/verify-pokemon-original-compatibility.mjs` |
-| [games/pokemon-encounters/verify-pokemon-polish.mjs](games/pokemon-encounters/verify-pokemon-polish.mjs)                                 | `node tools/test/games/pokemon-encounters/verify-pokemon-polish.mjs`                 |
+| [宝可梦组件](games/pokemon-encounters/verify-pokemon-polish.mjs)                                                                         | 仅[横屏源码验证](#宝可梦紧凑布局源码验证)                                            |
 | [games/power-grid/power-grid-board-checks.mjs](games/power-grid/power-grid-board-checks.mjs)                                             | 内部辅助／声明／夹具；由对应入口调用                                                 |
 | [games/power-grid/power-grid-purchase-progress-checks.mjs](games/power-grid/power-grid-purchase-progress-checks.mjs)                     | 内部辅助／声明／夹具；由对应入口调用                                                 |
 | [games/power-grid/power-grid-ui-polish-checks.mjs](games/power-grid/power-grid-ui-polish-checks.mjs)                                     | 内部辅助／声明／夹具；由对应入口调用                                                 |
@@ -312,7 +314,7 @@ version 1、version 2 和准确文件 Vitest 入口均关闭子项自动维护�
 | [games/power-grid/verify-power-grid-audio.mjs](games/power-grid/verify-power-grid-audio.mjs)                                             | `node tools/test/games/power-grid/verify-power-grid-audio.mjs`                       |
 | [games/power-grid/verify-power-grid-ui.mjs](games/power-grid/verify-power-grid-ui.mjs)                                                   | `pnpm verify:power-grid-ui`                                                          |
 | [games/rummikub/verify-rummikub-runtime.mjs](games/rummikub/verify-rummikub-runtime.mjs)                                                 | `node tools/test/games/rummikub/verify-rummikub-runtime.mjs`                         |
-| [games/rummikub/verify-rummikub-ui.mjs](games/rummikub/verify-rummikub-ui.mjs)                                                           | `node tools/test/games/rummikub/verify-rummikub-ui.mjs`                              |
+| [拉密组件](games/rummikub/verify-rummikub-ui.mjs)                                                                                        | 仅[源码交互](#拉密玩家源码交互)                                                      |
 | [games/uno/verify-uno.mjs](games/uno/verify-uno.mjs)                                                                                     | `node tools/test/games/uno/verify-uno.mjs`                                           |
 
 ## 平台与交付检查
@@ -665,13 +667,13 @@ node tools/test/runner/scene-plan.mjs --task=layout-example --run=gallery-a --sc
 
 ## 现代艺术组件投影与拍卖几何
 
-工作区入口 `--phase=after` 默认执行 `--rollout` 的操作组、玩家布局、管理布局和草稿保持，只用两个主尺寸。可按需追加 `--rollout --only=rollout-player,rollout-host,rollout-draft,rollout-controls` 选取子集，`--risk=3840x2160` 补测桌面 4K 草稿及构图。任务与输出分别使用 `--task=tmp/<任务唯一ID>/modern-art` 和 `--output=artifacts/maintenance/<任务唯一ID>/modern-art/<新轮名>`。旧的 `--extra` 等独立入口保留历史用途。
+工作区入口 `--phase=after` 默认执行 `--rollout` 的操作组、玩家布局、管理布局和草稿保持，只用两个主尺寸。可按需追加 `--rollout --only=rollout-player,rollout-host,rollout-draft,rollout-controls` 选取子集，`--risk=3840x2160` 补测桌面 4K 草稿及构图。任务与输出分别使用 `--task=tmp/<任务唯一ID>/modern-art` 和 `--output=artifacts/maintenance/<任务唯一ID>/modern-art/<新轮名>`。短窗上拍反例加 `--extra --only=short-player-568-offer`，密封报价与双拍可用 `--only=sealed-submitted-and-paired-auction-authority`。
 
 [工作区构建入口](games/modern-art/verify-modern-art-workspace.mjs)与[按钮／滚动专项入口](games/modern-art/verify-modern-art-refinement.mjs)登记为 `game:modern-art,shared`。采用版本 2 计划，指定 `runtime: "node"`、`script`、`args` 和动态输入 `inputs: {"complete":false}`，用 `node tools/test/runner/test-scoped.mjs --scope=game:modern-art,shared --plan=<计划.json>` 执行。
 
-当前先以工作区入口的`--phase=before|after --build-only --task=tmp/<任务唯一ID> --output=artifacts/maintenance/<任务唯一ID>/<新构建轮名>`构建真实组件。before使用事先准备的任务下`baseline`源码，after使用当前生产现代艺术组件及PlayerFrame；构建目录为任务下`fixture-<输出目录末级名>/bundle`，运行源码与状态输入在构建前后核对SHA。合法五人投影由[内部准备器](fixtures/prepare-modern-art-workspace.ts)生成到任务下`legal-fixtures/`，也可复用逐SHA核验的既有合法快照和准备证明；before还会复制本地现代艺术资源到基线。`--build-only`仅写bundle和`result: built`报告，不启动渲染或证明界面通过。旧自动布局、下拉选择控件和 `--extra` 断言按历史范围保留。当前入口使用按钮与滚动检查。
+当前先以工作区入口的`--phase=before|after --build-only --task=tmp/<任务唯一ID> --output=artifacts/maintenance/<任务唯一ID>/<新构建轮名>`构建真实组件。before使用事先准备的任务下`baseline`源码，after使用当前生产现代艺术组件及PlayerFrame；构建目录为任务下`fixture-<输出目录末级名>/bundle`，运行源码与状态输入在构建前后核对SHA。合法五人投影由[内部准备器](fixtures/prepare-modern-art-workspace.ts)生成到任务下`legal-fixtures/`，也可复用逐SHA核验的既有合法快照和准备证明；before还会复制本地现代艺术资源到基线。`--build-only`仅写bundle和`result: built`报告，不启动渲染或证明界面通过。当前对局按横屏检查。旧版布局选择器只在历史 before 输入使用。
 
-按钮／滚动专项消费已构建的组件。可独立选 `--phase=before` 或 `--phase=after`，省略时须分别提供两套 bundle。当前版默认保留桌面 1280×720、手机比例 390×844 与三种投影的保存反馈。检查实际玩家净区、手牌可达、操作区域、竞拍、结算和回执。加 `--risk=712x336,844x390` 补紧凑电脑布局，或 `--only=auction-pair-minimum,auction-pair-844` 精确选择两项双拍裁切反例。精确子集与矩阵参数互斥。
+按钮与滚动专项消费已构建的组件。可选 `--phase=before` 或 `--phase=after`，省略时分别提供两套 bundle。默认检查桌面 1280×720，核对管理与本人投影、报价草稿、手牌、拍品、结果与保存回执。`--risk=712x336,844x390` 补紧凑横窗，`--only=auction-pair-minimum,auction-pair-844` 精确选择双拍反例。精确子集与矩阵参数互斥。管理与玩家有不同观察任务，不要求相同 DOM 或固定内边距。
 
 ```text
 --phase=after

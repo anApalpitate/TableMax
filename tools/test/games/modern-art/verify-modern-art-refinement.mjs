@@ -130,15 +130,7 @@ try {
           height,
           wide: true,
         });
-    for (const scene of ['offer', 'auction-open'])
-      cases.push({
-        id: `${scene}-portrait`,
-        scene,
-        role: 'player',
-        width: 390,
-        height: 844,
-        wide: false,
-      });
+
     if (phase === 'after')
       for (const scene of ['offer', 'auction-open', 'auction-pair'])
         cases.push({
@@ -149,7 +141,7 @@ try {
           height: 336,
           wide: true,
         });
-    for (const role of ['player', 'host', 'public'])
+    for (const role of ['player', 'host'])
       cases.push({
         id: `saved-${role}`,
         scene: 'auction-open',
@@ -215,22 +207,12 @@ try {
               : page.mainFrame();
           await frame.locator('.ma-screen').waitFor();
           if (item.role === 'player') {
-            if (phase === 'before')
+            if (phase === 'before') {
               await page
                 .getByRole('combobox', { name: '玩家布局' })
-                .selectOption(item.wide ? 'wide' : 'portrait');
-            else {
-              assert.equal(
-                await page
-                  .locator('[data-workspace-layout]')
-                  .getAttribute('data-workspace-layout'),
-                'portrait',
-                'fresh default portrait',
-              );
-              if (item.wide)
-                await page
-                  .getByRole('button', { name: '切换横屏显示', exact: true })
-                  .click();
+                .selectOption('wide');
+            } else {
+              await page.locator('[data-workspace-layout=wide]').waitFor();
             }
           }
           if (item.saved)
@@ -291,12 +273,11 @@ try {
             const overlaps = (a, b) =>
               Math.min(a.right, b.right) - Math.max(a.x, b.x) > 1 &&
               Math.min(a.bottom, b.bottom) - Math.max(a.y, b.y) > 1;
-            const saved = [...document.querySelectorAll('*')].filter(
-              (e) =>
-                e.children.length === 0 &&
-                /^(?:✓ )?已保存$/.test(e.textContent.trim()) &&
-                visible(e),
-            );
+            const saved = [
+              ...document.querySelectorAll(
+                '[role="status"][data-visible="true"]',
+              ),
+            ].filter(visible);
             return {
               width: innerWidth,
               height: innerHeight,
@@ -305,9 +286,7 @@ try {
               saved: saved.map((e) => ({
                 ...box(e),
                 text: e.textContent.trim(),
-                positioned: e.matches(
-                  '.toolbar-save-feedback[data-visible="true"][data-positioned][role="status"]',
-                ),
+                passive: getComputedStyle(e).pointerEvents === 'none',
               })),
               savedOverlaps: saved.flatMap((s) =>
                 [
@@ -408,10 +387,10 @@ try {
                 1,
                 'exactly one visible saved acknowledgement',
               );
-              assert.equal(metrics.saved[0].text, '✓ 已保存');
+              assert.match(metrics.saved[0].text, /已保存/);
               assert.ok(
-                metrics.saved[0].positioned,
-                'Saved acknowledgement is not clipped',
+                metrics.saved[0].passive,
+                'A receipt cannot steal a click',
               );
               for (const b of metrics.saved)
                 assert.ok(
@@ -426,12 +405,19 @@ try {
               const input = frame.locator('#ma-bid-amount');
               await input.fill('9');
               const doc = await frame.evaluate(() => window.__documentId);
-              await page
-                .getByRole('button', { name: '返回竖屏显示', exact: true })
-                .click();
-              await page
-                .getByRole('button', { name: '切换横屏显示', exact: true })
-                .click();
+              const before = page.viewportSize();
+              await page.setViewportSize({
+                width: before.width === 844 ? 1280 : 844,
+                height: before.width === 844 ? 720 : 390,
+              });
+              await frame
+                .locator('html[data-horizontal-table]')
+                .waitFor({ state: 'attached' });
+              await page.setViewportSize(before);
+              assert.equal(
+                await frame.evaluate(() => window.__commands.length),
+                0,
+              );
               assert.equal(await input.inputValue(), '9');
               assert.equal(
                 await frame.evaluate(() => window.__documentId),

@@ -695,7 +695,6 @@ const verificationScopes = {
     'game:modern-art',
     'game:power-grid',
   ],
-  'tools/test/games/rummikub/verify-rummikub-ui.mjs': ['game:rummikub'],
   'tools/test/games/rummikub/verify-workshop.mjs': {
     scopes: ['game:rummikub', 'shared'],
     scene: 'workshop rack meld tiles',
@@ -867,9 +866,9 @@ export function verificationTestScopes(item) {
     return ['box', ...gameScopes];
   if (
     script === 'tools/test/games/rummikub/verify-rummikub-ui.mjs' &&
-    item.args.includes('--entry-only')
+    item.args.includes('--source-layout')
   )
-    return ['box', 'game:rummikub'];
+    return ['game:rummikub'];
   if (
     script === 'tools/test/platform/verify-connection-entry.mjs' &&
     item.args.includes('--box-only')

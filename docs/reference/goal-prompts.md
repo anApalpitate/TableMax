@@ -49,7 +49,7 @@
 
 先查 OpenAI 最新官方说明 https://learn.chatgpt.com/docs/reference/slash-commands 和 https://learn.chatgpt.com/docs/long-running-work 并核对当前客户端、模型、/goal 用法、完成与停止机制。若无法访问，说明限制，按当前环境已确认的能力和权限继续。
 
-按 AGENTS.md、docs/games/power-grid/interaction.md 的六人密集局验收计划和 docs/reports/agent-power-grid-2026-12-23.md 核对可重建输入。保留其他工作区改动。以管理端、电脑玩家端和手机竖屏的实际画面及操作核对目标和归属。行动席有 19 E，位置费 15 E、连接费 4 E、余款 0 E。管理端和其他席不能看到本人私有余额。
+按 AGENTS.md、docs/games/power-grid/interaction.md 的六人密集局验收计划和 docs/reports/agent-power-grid-2026-12-23.md 核对可重建输入。保留其他工作区改动。以管理端、电脑玩家端和横放手机的实际画面及操作核对目标和归属。行动席有 19 E，位置费 15 E、连接费 4 E、余款 0 E。管理端和其他席不能看到本人私有余额。
 
 保留改前证据，按实际效果选择浅浮雕或平面表现，按需留中间截图。交付最终实现与离线前后对照 HTML。用真实服务验证断写不推进、重试只扣一次、恢复后归属正确，组件命令不能代替保存验证。修复并复验发现的问题。开发效率随任务记录，不阻塞交付。
 

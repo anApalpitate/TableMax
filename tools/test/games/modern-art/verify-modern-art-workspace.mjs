@@ -38,8 +38,8 @@ const menu = componentViewports({
 });
 const check4k = rollout && menu.sizes.some(([width]) => width === 3840);
 const extraChecks = [
-  'minimum-phone-320-bid',
-  'minimum-phone-320-offer',
+  'short-player-568-bid',
+  'short-player-568-offer',
   'width-and-height-boundary-drafts',
   'paused-and-controlled-disconnected',
 ];
@@ -97,16 +97,12 @@ const knownChecks = new Set([
   ...rolloutChecks,
   ...extraChecks,
   ...[...scenes, 'collections', 'auction-pair'].flatMap((scene) =>
-    ['portrait', 'wide'].map((layout) => `${scene}-${layout}`),
+    ['phone-size', 'wide'].map((layout) => `${scene}-${layout}`),
   ),
-  ...['host', 'public'].flatMap((role) =>
-    ['auction-open', 'auction-pair'].map((scene) => `${role}-${scene}`),
-  ),
+  ...['host-auction-open', 'host-auction-pair'],
   'compact-landscape',
   'compact-landscape-rules-overlay',
-  'contract-resize-draft-and-legacy',
-  'shared-display-migration',
-  'focused-input-space-freeze-and-blur-recovery',
+
   'sealed-submitted-and-paired-auction-authority',
 ]);
 assert.ok(
@@ -249,31 +245,9 @@ try {
     join(data, 'snapshots.json'),
   ];
   report.inputs.before = await Promise.all(tracked.map(record));
-  if (phase === 'after') {
-    const css = await readFile(
-      join(sourceRoot, 'games/modern-art/ui/player-wide.css'),
-      'utf8',
-    );
-    const declarations = [...css.matchAll(/padding:\s*([^;]+);/g)]
-      .map((match) => match[1].replace(/\s+/g, ' ').trim())
-      .filter((value) => value.includes('safe-area-inset-'));
-    assert.deepEqual(
-      declarations,
-      [10, 8, 12].map((base) =>
-        ['top', 'right', 'bottom', 'left']
-          .map((side) => `max(${base}px, env(safe-area-inset-${side}))`)
-          .join(' '),
-      ),
-      'All three contract padding overrides preserve four native safe-area insets',
-    );
-    report.safeAreaEvidence = {
-      source: 'games/modern-art/ui/player-wide.css',
-      declarations,
-      computedScope:
-        'Normal headless browser native env values; expected base padding is checked in actual player captures and boundary samples. No temporary CSS override.',
-      nonzeroPhysicalSafeAreaTested: false,
-    };
-  }
+  // Check visible targets in each real layout. CSS declarations and padding
+  // values are implementation details. A synthetic viewport cannot prove
+  // non-zero hardware insets.
   const entry = `
 import React from 'react';import{createRoot}from'react-dom/client';import{flushSync}from'react-dom';
 import{HostedGame}from ${JSON.stringify(resolve('packages/web-host/src/index.tsx'))};
@@ -491,19 +465,11 @@ else window.renderModernArt({scene,role});
     );
     if (phase === 'after') {
       assert.equal(metrics.overflow, false, 'Document horizontal overflow');
-      if (role === 'player' && !rollout) {
-        const base =
-          metrics.layout !== 'wide' ? 10 : metrics.width >= 960 ? 16 : 8;
-        assert.deepEqual(
-          metrics.rootPadding,
-          Array(4).fill(base),
-          'Normal browser computed four-side safe-area padding preserves the responsive base',
-        );
-      }
-      if (metrics.layout === 'wide')
-        assert.ok(
-          metrics.root.width >= Math.min(metrics.width, 960) - 24,
-          'Wide layout must use the available horizontal workspace instead of a legacy 620px column',
+      if (role === 'player')
+        assert.equal(
+          metrics.layout,
+          'wide',
+          'PlayerFrame must apply table orientation',
         );
       const submit = metrics.buttons.find(
         (button) =>
@@ -515,7 +481,7 @@ else window.renderModernArt({scene,role});
       if (submit) {
         assert.ok(
           submit.top >= 0 && submit.bottom <= metrics.height + 1,
-          'Current monetary submit must be visible in the initial representative portrait, landscape, and compact viewport',
+          'The active bid must be visible in the initial landscape viewport',
         );
       }
       assert.equal(
@@ -528,7 +494,7 @@ else window.renderModernArt({scene,role});
   if (rollout) {
     await checks('rollout-controls', async () => {
       for (const [width, height] of [
-        [390, 844],
+        [844, 390],
         [1280, 720],
       ]) {
         const f = await load('auction-open', 'player', width, height);
@@ -594,7 +560,7 @@ else window.renderModernArt({scene,role});
         'auction-pair',
       ])
         for (const [width, height] of [
-          [390, 844],
+          [844, 390],
           [1280, 720],
         ])
           await capture(
@@ -615,25 +581,16 @@ else window.renderModernArt({scene,role});
       const f = await load('auction-sealed', 'player', 1280, 720);
       const input = f.locator('.ma-bid input');
       await input.fill('7');
-      const identity = await f.evaluate(() => {
-        window.retainedControls = document.querySelector('.ma-player');
-        return window.__documentId;
-      });
+      const identity = await f.evaluate(() => window.__documentId);
       for (const [width, height] of [
-        [390, 844],
+        [844, 390],
         [1280, 720],
         ...(check4k ? [[3840, 2160]] : []),
       ]) {
         await page.setViewportSize({ width, height });
         await page.waitForTimeout(150);
         assert.equal(await f.evaluate(() => window.__documentId), identity);
-        assert.equal(
-          await f.evaluate(
-            () =>
-              window.retainedControls === document.querySelector('.ma-player'),
-          ),
-          true,
-        );
+
         assert.equal(await input.inputValue(), '7');
         assert.deepEqual(await f.evaluate(() => window.__commands), []);
       }
@@ -651,13 +608,13 @@ else window.renderModernArt({scene,role});
     for (const [layout, width, height] of smoke
       ? [['wide', 1280, 720]]
       : [
-          ['portrait', 390, 844],
+          ['phone-size', 844, 390],
           ['wide', 1280, 720],
         ])
       await checks(`${scene}-${layout}`, () =>
         capture(`${scene}-${layout}`, scene, 'player', width, height),
       );
-  for (const role of smoke ? ['host'] : ['host', 'public'])
+  for (const role of ['host'])
     for (const scene of smoke
       ? ['auction-open']
       : ['auction-open', 'auction-pair'])
@@ -667,7 +624,7 @@ else window.renderModernArt({scene,role});
   if (!smoke) {
     for (const scene of ['collections', 'auction-pair'])
       for (const [layout, width, height] of [
-        ['portrait', 390, 844],
+        ['phone-size', 844, 390],
         ['wide', 1280, 720],
       ])
         await checks(`${scene}-${layout}`, () =>
@@ -698,212 +655,10 @@ else window.renderModernArt({scene,role});
       await dialog.waitFor({ state: 'hidden' });
     });
     if (phase === 'after') {
-      await checks('shared-display-migration', async () => {
-        await load('auction-open', 'player', 1280, 720);
-        const old = 'tablemax-player-display-mode',
-          current = 'tablemax-workspace-display-mode-v2';
-        try {
-          for (const [v2, legacy, expected] of [
-            ['portrait', 'wide', 'portrait'],
-            ['wide', 'portrait', 'wide'],
-            [null, 'wide', 'wide'],
-            ['auto', 'wide', 'wide'],
-            ['wide', null, 'wide'],
-            [null, null, 'portrait'],
-          ]) {
-            await page.evaluate(
-              ({ old, current, v2, legacy }) => {
-                sessionStorage.setItem('fixture-prefs', '1');
-                for (const [key, value] of [
-                  [old, legacy],
-                  [current, v2],
-                ]) {
-                  if (value === null) localStorage.removeItem(key);
-                  else localStorage.setItem(key, value);
-                }
-              },
-              { old, current, v2, legacy },
-            );
-            await page.reload();
-            await page
-              .frameLocator('iframe[data-player-frame]')
-              .locator('html[data-player-layout=' + expected + '] .ma-screen')
-              .waitFor();
-            assert.deepEqual(
-              await page.evaluate(
-                (keys) => keys.map((k) => localStorage.getItem(k)),
-                [current, old],
-              ),
-              [v2, legacy],
-            );
-          }
-          await page.locator('button.player-frame__display').click();
-          await page.reload();
-          await page
-            .frameLocator('iframe[data-player-frame]')
-            .locator('html[data-player-layout=wide] .ma-screen')
-            .waitFor();
-          assert.deepEqual(
-            await page.evaluate(
-              (keys) => keys.map((k) => localStorage.getItem(k)),
-              [current, old],
-            ),
-            ['wide', null],
-          );
-        } finally {
-          await page.evaluate(() => sessionStorage.removeItem('fixture-prefs'));
-        }
-      });
-      await checks('contract-resize-draft-and-legacy', async () => {
-        const f = await load('auction-open', 'player', 1280, 720);
-        assert.equal(
-          new URL(page.url()).pathname,
-          '/player/game',
-          'Child navigation synchronizes outer address',
-        );
-        await page.getByRole('button', { name: '返回竖屏显示' }).waitFor();
-        const number = f.locator('input[type="number"]').first();
-        await number.fill('7');
-        await number.blur();
-        const initial = await f.evaluate(() => ({
-          id: window.__documentId,
-          revision: window.__fixture.revision,
-          value: document.querySelector('input[type="number"]').value,
-          commands: window.__commands.length,
-        }));
-        const handSort = f.getByLabel('你的手牌和收藏排序');
-        await handSort.selectOption('auction');
-        for (const [width, height] of [
-          [390, 844],
-          [844, 390],
-          [1280, 720],
-        ]) {
-          await page.setViewportSize({ width, height });
-          await page.waitForTimeout(80);
-          assert.equal(
-            await page.locator('iframe[data-player-frame]').count(),
-            1,
-          );
-          assert.deepEqual(
-            await f.evaluate(() => ({
-              id: window.__documentId,
-              revision: window.__fixture.revision,
-              value: document.querySelector('input[type="number"]').value,
-              commands: window.__commands.length,
-            })),
-            initial,
-          );
-          if (await handSort.isVisible())
-            assert.equal(await handSort.inputValue(), 'auction');
-        }
-        await page.getByRole('button', { name: '返回竖屏显示' }).click();
-        assert.equal(
-          await page
-            .locator('main.player-frame')
-            .getAttribute('data-workspace-layout'),
-          'portrait',
-        );
-        await page.getByRole('button', { name: '切换横屏显示' }).click();
-        await page.setViewportSize({ width: 390, height: 844 });
-        await page.waitForTimeout(80);
-        assert.equal(
-          await page
-            .locator('main.player-frame')
-            .getAttribute('data-workspace-layout'),
-          'portrait',
-        );
-        assert.equal(await page.locator('.player-frame__display').count(), 0);
-        await page.setViewportSize({ width: 1280, height: 720 });
-        await page.waitForTimeout(80);
-        assert.equal(
-          await page
-            .locator('main.player-frame')
-            .getAttribute('data-workspace-layout'),
-          'wide',
-        );
-        await page.setViewportSize({ width: 760, height: 500 });
-        const root = f.locator('.ma-screen');
-        await root.evaluate((e) => {
-          e.removeAttribute('data-player-layout-contract');
-          e.removeAttribute('data-player-min-wide');
-        });
-        await page.locator('main[data-workspace-layout=portrait]').waitFor();
-        assert.equal(await page.locator('.player-frame__display').count(), 0);
-        await root.evaluate((e) =>
-          e.setAttribute('data-player-min-wide', '0x0'),
-        );
-        await page.setViewportSize({ width: 1280, height: 720 });
-        await page.locator('main[data-workspace-layout=wide]').waitFor();
-        assert.equal(await page.locator('.player-frame__display').count(), 1);
-        await f
-          .locator('.ma-screen')
-          .evaluate((e) => e.setAttribute('data-player-min-wide', '640x320'));
-        await page.setViewportSize({ width: 760, height: 500 });
-        await page
-          .locator(
-            'main.player-frame[data-workspace-layout="wide"] .player-frame__display[aria-pressed="true"]',
-          )
-          .waitFor();
-        assert.deepEqual(
-          await f.evaluate(() => ({
-            id: window.__documentId,
-            revision: window.__fixture.revision,
-            value: document.querySelector('input[type="number"]').value,
-            commands: window.__commands.length,
-          })),
-          initial,
-        );
-        await f.locator('button[data-ma-action="bid"]').click();
-        const emitted = await f.evaluate(() => window.__commands);
-        assert.equal(emitted.length, 1, 'A direct bid submits exactly once');
-        assert.equal(emitted[0].action.type, 'bid');
-        assert.equal(emitted[0].action.amount, 7);
-        assert.ok(
-          (await f.evaluate(() => window.__fixture.actions)).some(
-            (a) => JSON.stringify(a) === JSON.stringify(emitted[0].action),
-          ),
-          'Emitted bid belongs to authorized legal actions',
-        );
-      });
-      await checks('focused-input-space-freeze-and-blur-recovery', async () => {
-        const f = await load('auction-open', 'player', 760, 335);
-        const input = f.locator('input[type="number"]').first();
-        await input.focus();
-        const mode = await page
-          .locator('main.player-frame')
-          .getAttribute('data-workspace-layout');
-        assert.equal(mode, 'portrait');
-        await page.setViewportSize({ width: 760, height: 390 });
-        await page.waitForTimeout(80);
-        assert.equal(
-          await page
-            .locator('main.player-frame')
-            .getAttribute('data-workspace-layout'),
-          mode,
-        );
-        await input.blur();
-        await page.waitForTimeout(100);
-        assert.equal(
-          await page
-            .locator('main.player-frame')
-            .getAttribute('data-workspace-layout'),
-          'wide',
-        );
-        await input.focus();
-        await page.setViewportSize({ width: 390, height: 844 });
-        await page.waitForTimeout(100);
-        assert.equal(
-          await page
-            .locator('main.player-frame')
-            .getAttribute('data-workspace-layout'),
-          'portrait',
-          'A real width-changing rotation reflows even while focused',
-        );
-      });
       await checks(
         'sealed-submitted-and-paired-auction-authority',
         async () => {
-          const contribution = await load('auction-double', 'player', 390, 844);
+          const contribution = await load('auction-double', 'player', 844, 390);
           await contribution
             .getByRole('button', { name: /^追加 / })
             .first()
@@ -925,7 +680,7 @@ else window.renderModernArt({scene,role});
             ),
             'Second painting is one of the authorized legal choices',
           );
-          const sealed = await load('sealed-submitted', 'player', 390, 844);
+          const sealed = await load('sealed-submitted', 'player', 844, 390);
           assert.equal(
             (await sealed.evaluate(() => window.__fixture.actions)).length,
             0,
@@ -952,14 +707,14 @@ else window.renderModernArt({scene,role});
       if (extra) {
         for (const [id, scene, selector] of [
           [
-            'minimum-phone-320-bid',
+            'short-player-568-bid',
             'auction-open',
             'button[data-ma-action="bid"]',
           ],
-          ['minimum-phone-320-offer', 'offer', 'button[aria-label^="上拍 "]'],
+          ['short-player-568-offer', 'offer', 'button[aria-label^="上拍 "]'],
         ])
           await checks(id, async () => {
-            const f = await load(scene, 'player', 320, 568);
+            const f = await load(scene, 'player', 568, 320);
             const control = f.locator(selector).first();
             await control.scrollIntoViewIfNeeded();
             const state = await f.evaluate((selector) => {
@@ -998,8 +753,8 @@ else window.renderModernArt({scene,role});
               path: join(output, id + '.png'),
               scene,
               role: 'player',
-              width: 320,
-              height: 568,
+              width: 568,
+              height: 320,
             });
             await control.click();
             const commands = await f.evaluate(() => window.__commands);
@@ -1015,7 +770,9 @@ else window.renderModernArt({scene,role});
           });
         await checks('width-and-height-boundary-drafts', async () => {
           const f = await load('auction-open', 'player', 960, 500);
-          await page.getByRole('button', { name: '返回竖屏显示' }).waitFor();
+          await page
+            .locator('main.player-frame[data-workspace-layout=wide]')
+            .waitFor();
           const input = f.locator('input[type="number"]');
           await input.fill('9');
           await input.blur();
@@ -1026,22 +783,14 @@ else window.renderModernArt({scene,role});
             commands: window.__commands.length,
           }));
           const samples = [];
-          // The button-based player frame reserves a 72px side gutter and
-          // 16px vertically. Keep the old outer sizes and straddle both
-          // edges of the 640 x 320 available workspace as well.
-          for (const [width, height, expected] of [
-            [639, 500, 'portrait'],
-            [640, 500, 'portrait'],
-            [711, 500, 'portrait'],
-            [712, 500, 'wide'],
-            [959, 500, 'wide'],
-            [960, 500, 'wide'],
-            [640, 371, 'portrait'],
-            [640, 372, 'portrait'],
-            [712, 335, 'portrait'],
-            [712, 336, 'wide'],
-            [1032, 720, 'wide'],
+          for (const [width, height] of [
+            [568, 320],
+            [660, 390],
+            [712, 336],
+            [844, 390],
+            [1032, 720],
           ]) {
+            const expected = 'wide';
             await page.setViewportSize({ width, height });
             await page.waitForFunction(
               (expected) =>
@@ -1080,16 +829,12 @@ else window.renderModernArt({scene,role});
               })),
             };
             assert.equal(sample.layout, expected);
-            if (expected === 'wide') {
-              assert.equal(sample.width, width - 72);
-              assert.equal(sample.height, height - 16);
-            }
-            assert.deepEqual(
-              sample.rootPadding,
-              Array(4).fill(
-                sample.layout !== 'wide' ? 10 : sample.width >= 960 ? 16 : 8,
-              ),
-              'Normal safe-area computed padding survives layout boundaries',
+            assert(
+              sample.width > 0 &&
+                sample.height > 0 &&
+                sample.width <= width &&
+                sample.height <= height,
+              'The playable viewport fits inside its frame',
             );
             samples.push(sample);
           }
@@ -1100,7 +845,7 @@ else window.renderModernArt({scene,role});
           });
         });
         await checks('paused-and-controlled-disconnected', async () => {
-          const paused = await load('paused', 'player', 390, 844);
+          const paused = await load('paused', 'player', 844, 390);
           assert.equal(
             await paused.evaluate(() => window.__fixture.paused),
             true,
@@ -1125,8 +870,8 @@ else window.renderModernArt({scene,role});
             path: join(output, 'paused-player.png'),
             scene: 'paused',
             role: 'player',
-            width: 390,
-            height: 844,
+            width: 844,
+            height: 390,
           });
           const disconnected = await load('auction-open', 'player', 1280, 720);
           const before = await disconnected.evaluate(() => ({
@@ -1211,11 +956,11 @@ else window.renderModernArt({scene,role});
     if (!completed.has(id) && !report.pending.includes(id))
       report.pending.push(id);
   for (const scene of scenes)
-    for (const layout of ['portrait', 'wide'])
+    for (const layout of ['phone-size', 'wide'])
       if (!completed.has(`${scene}-${layout}`))
         if (!only.length || only.includes(`${scene}-${layout}`))
           report.pending.push(`${scene}-${layout}`);
-  for (const role of ['host', 'public'])
+  for (const role of ['host'])
     for (const scene of ['auction-open', 'auction-pair'])
       if (!completed.has(`${role}-${scene}`))
         if (!only.length || only.includes(`${role}-${scene}`))

@@ -88,7 +88,7 @@ flowchart LR
 
 [PlayerFrame](../../apps/web/src/components/PlayerFrame.tsx)保留同一个 iframe。电脑宽屏先从候选外窗扣除按钮和留白共 72×16 CSS px，再按[样式上限](../../apps/web/src/components/player-frame.css)计算候选区。游戏可以在玩家根 main 上用 `data-player-min-wide="900x601"` 声明最小净宽高，两个条件同时满足才可切换。缺失或无效时采用 728×320，旧 three-v1 页面保留 640×320。游戏内的安全区域由各文档按本地测量处理。这些历史尺寸开关不决定正式游戏的手机方向。盒子窄窗临时竖排不改写偏好，放大后恢复。输入框聚焦时仅高度变化保留方向，失焦后再测。
 
-方向由 `data-player-layout` 表示。紧凑外框仍用 `data-player-display="mobile"` 兼容窄屏组件，不能用它推断设备、席位或权限。管理端的缩放与电脑玩家偏好分开。开发时核对两个旧键的相反取值、单键、坏值、空值、重开、缩窗、焦点和草稿，见[迁移检查](../../tools/test/games/modern-art/verify-modern-art-workspace.mjs)。
+方向由 `data-player-layout` 表示。紧凑外框仍用 `data-player-display="mobile"` 兼容窄屏组件，不能用它推断设备、席位或权限。管理端的缩放与电脑玩家偏好分开。开发时核对两个旧键的相反取值、单键、坏值、空值、重开、缩窗、焦点和草稿，见[盒子偏好测试](../../apps/web/src/components/player-frame.test.ts)与[对局入口](../../tools/test/games/manila/verify-table-entry.mjs)。
 
 ## 手机门禁属于平台的一次装配
 

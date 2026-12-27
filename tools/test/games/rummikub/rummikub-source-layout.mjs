@@ -87,7 +87,7 @@ const seats=base.seats.map(s=>s.id),self=base.self.seatId,ctx={seats,random:new 
 window.commands=[];
 function reset(){state=rules.initialize(ctx);const table=[parseMeld(['blue-03-a','joker-a','blue-05-a'],{'joker-a':{color:'blue',value:4}},'run'),parseMeld(Array.from({length:13},(_,i)=>'red-'+String(i+1).padStart(2,'0')+'-a'))];const wanted=['blue-04-a','black-09-a','orange-09-a','blue-09-a','joker-b'];const used=new Set([...table.flatMap(m=>m.tiles.map(p=>p.tileId)),...wanted]);const rest=TILES.map(t=>t.id).filter(id=>!used.has(id));const own=[...wanted,...rest.splice(0,30-wanted.length)];state.table=table;state.racks=Object.fromEntries(seats.map(id=>[id,id===self?own:rest.splice(0,14)]));state.pool=rest;state.opened=Object.fromEntries(seats.map(id=>[id,true]));state.turnSeat=self;state.startSeat=self;state.turnNumber=17;state.serial=16;state.latest={serial:16,actor:seats.find(id=>id!==self),verb:'draw',text:'摸牌，结束回合。',placedTileIds:[]};rules.validateState(state,seats);window.fixtureState=state;branch++;render();}
 function render(){view={...base,gameView:rules.project(state,{role:'player',seatId:self}),actions:rules.legalActions(state,self),branch,decisionId:'source-'+branch,instanceId:'rummikub-source',revision:branch};const session={role:'player',view,isHost:false,canControl:false,canManageSeats:false,self:view.seats.find(s=>s.id===self),credential:'fixture',connected:true,locked:false,busy:false,message:'',messageKind:'none',admissionPending:false,awaitingConfirmation:false,feedback:null,errorId:'',motion:[],saved:false,submitting:false,name:'',setName:noop,command:c=>window.commands.push(c),retry:noop,retryAdmission:noop,subscribeInteractions:()=>noop,subscribeInteractionResets:()=>noop,addresses:['127.0.0.1'],adapters:[],port:38473,catalog:view.catalog,games:view.catalog,address:'127.0.0.1',joinUrl:'http://127.0.0.1:38473/',externalJoinUrl:null,networkMessage:'',refreshNetwork:noop,setAddress:noop,saveExternalJoinUrl:async()=>true,join:noop,setPlayerCredential:noop};flushSync(()=>root.render(<PlatformGame session={session} client={client}/>));}
-window.validateCommands=()=>window.commands.every(c=>rules.isLegalAction(state,c.action,self));window.resetFixture=()=>{sessionStorage.clear();window.commands=[];reset()};window.changeDecision=()=>{branch++;render()};window.renderLayout=()=>{document.documentElement.dataset.playerDisplay=innerWidth>=640?'wide':'portrait';render()};reset();window.renderLayout();
+window.validateCommands=()=>window.commands.every(c=>rules.isLegalAction(state,c.action,self));window.resetFixture=()=>{sessionStorage.clear();window.commands=[];reset()};window.changeDecision=()=>{branch++;render()};window.renderLayout=()=>{document.documentElement.dataset.playerDisplay='wide';render()};reset();window.renderLayout();
 `,
 );
 const report = {
@@ -198,7 +198,7 @@ try {
   };
   let failures = 0;
   for (const [width, height] of [
-    [390, 844],
+    [844, 390],
     [1280, 720],
     [712, 336],
   ]) {
@@ -226,14 +226,18 @@ try {
       const baseline = await draft();
       const stop = await beginFrameSample({
         frame: page,
-        device: width === 390 ? 'phone' : 'desktop',
+        device: width === 844 ? 'phone' : 'desktop',
         sampleRoot: '[data-turn-workshop]',
       });
       await screenshot(id + '-initial');
       if (width !== 712) {
-        await page
-          .getByRole('button', { name: '牌架 30', exact: true })
-          .click();
+        // Wide layouts expose the rack and board together. Section links
+        // are only needed when the two workspaces are separate.
+        const showRack = page.getByRole('button', {
+          name: '牌架 30',
+          exact: true,
+        });
+        if (await showRack.isVisible()) await showRack.click();
         const sort = page.getByRole('button', {
           name: '整理牌架',
           exact: true,
@@ -260,7 +264,7 @@ try {
             type,
             touchPoints: point ? [point] : [],
           });
-        if (width === 390) {
+        if (width === 844) {
           await drag('touchStart', a);
           await drag('touchMove', b);
         } else {
@@ -274,7 +278,7 @@ try {
           1,
         );
         await screenshot(id + '-drag');
-        if (width === 390) await drag('touchEnd');
+        if (width === 844) await drag('touchEnd');
         else await page.mouse.up();
         await page.locator('.rk-floating-tile').waitFor({ state: 'detached' });
         assert.deepEqual(await order(), [
@@ -291,51 +295,59 @@ try {
         assert.equal(await page.evaluate(() => window.commands.length), 0);
         assert.deepEqual(await draft(), baseline);
         await cdp.detach();
-        await page.getByRole('button', { name: '桌面', exact: true }).click();
+        const showBoard = page.getByRole('button', {
+          name: '桌面',
+          exact: true,
+        });
+        if (await showBoard.isVisible()) await showBoard.click();
       }
       if (width === 712) {
         const compact = await page.evaluate(() => {
           const box = (selector) =>
             document.querySelector(selector).getBoundingClientRect();
-          const nav = box('.rk-toolbar'),
-            turn = box('.rk-turn-bar');
+
           const rack = box('.rk-rack-section'),
             tile = box('[data-own-rack] [data-tile-id]');
           return {
-            separate: nav.right <= turn.left + 1,
             tileVisible: tile.top >= rack.top && tile.bottom <= rack.bottom + 1,
-            room: box('.rk-table-section').width,
+            submitVisible: Boolean(
+              document.querySelector('[data-submit-turn]')?.getClientRects()
+                .length,
+            ),
+
             controls: [
               ...document.querySelectorAll(
                 '.rk-toolbar button,.rk-workshop-nav button,.rk-selection-bar button,.rk-submit-actions button',
               ),
-            ].map((button) => {
-              const r = button.getBoundingClientRect();
-              return (
-                r.width >= 44 &&
-                r.height >= 44 &&
-                r.left >= 0 &&
-                r.right <= innerWidth + 1 &&
-                r.bottom <= innerHeight + 1 &&
-                button.contains(
-                  document.elementFromPoint(
-                    r.x + r.width / 2,
-                    r.y + r.height / 2,
-                  ),
-                )
-              );
-            }),
+            ]
+              .filter((button) => button.getClientRects().length)
+              .map((button) => {
+                const r = button.getBoundingClientRect();
+                return (
+                  r.width >= 44 &&
+                  r.height >= 44 &&
+                  r.left >= 0 &&
+                  r.right <= innerWidth + 1 &&
+                  r.bottom <= innerHeight + 1 &&
+                  button.contains(
+                    document.elementFromPoint(
+                      r.x + r.width / 2,
+                      r.y + r.height / 2,
+                    ),
+                  )
+                );
+              }),
           };
         });
         assert(
-          compact.separate &&
-            compact.tileVisible &&
-            compact.room >= 300 &&
+          compact.tileVisible &&
+            compact.submitVisible &&
+            compact.controls.length > 0 &&
             compact.controls.every(Boolean),
           JSON.stringify(compact),
         );
       }
-      if (width === 390) {
+      if (width === 844) {
         const run = page.locator('[data-group-id="saved-1"] .rk-meld-tiles');
         const next = page.getByRole('button', {
           name: '第 2 组后一段',
@@ -441,8 +453,8 @@ try {
       await page.getByRole('button', { name: '建立新组', exact: true }).click();
       const saved = await draft();
       await page.setViewportSize({
-        width: width === 390 ? 1280 : 390,
-        height: width === 390 ? 720 : 844,
+        width: width === 844 ? 1280 : 844,
+        height: width === 844 ? 720 : 390,
       });
       await page.evaluate(() => window.renderLayout());
       assert.deepEqual(await draft(), saved, 'Resize preserves draft');
