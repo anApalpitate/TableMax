@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { Action, Role } from '../types';
 import { ROLE_NAMES, configuredRoles } from '../config';
 import { alignment, teamCount, account, type Council } from './council';
@@ -103,7 +103,7 @@ function Mission({ t, submit }: Props) {
       </h2>
       <p>
         {canFail ? '你可以掩护或破坏这次远征。' : '你只能交成功牌。'}
-        落牌即锁定，结果只公开失败牌总数。
+        交牌后不能改。大家只能看到失败牌的总张数。
       </p>
       <div>
         {cards.map((a) => (
@@ -117,40 +117,11 @@ function Mission({ t, submit }: Props) {
   );
 }
 
-function History({ t }: { t: Council }) {
+function Attendance({ t }: { t: Council }) {
   const { g, who } = t;
   const rolesInPlay = configuredRoles(g.seatOrder.length);
   return (
     <article className="avl-record">
-      <h2>
-        {g.winner
-          ? account(t)
-          : '第 ' +
-            g.questNumber +
-            ' 次任务 已连续否决 ' +
-            g.rejectedTeams +
-            ' 队'}
-      </h2>
-      <ol className="avl-route-book">
-        {g.questSizes.map((n, i) => {
-          const q = g.quests[i];
-          return (
-            <li key={i} data-current={g.questNumber === i + 1}>
-              <b>
-                任务 {i + 1} {n} 人
-              </b>
-              <span>
-                {q
-                  ? (q.succeeded ? '成功' : '失败') +
-                    ' ' +
-                    q.failCount +
-                    ' 张失败牌'
-                  : '需 ' + g.questFailThresholds[i] + ' 张失败牌'}
-              </span>
-            </li>
-          );
-        })}
-      </ol>
       <p>
         本局
         {(['亚瑟', '莫德雷德'] as const).map((a) => {
@@ -218,11 +189,51 @@ function History({ t }: { t: Council }) {
           </p>
         </>
       )}
+    </article>
+  );
+}
+
+function History({ t }: { t: Council }) {
+  const { g, who } = t;
+  return (
+    <article className="avl-record">
+      <h2>
+        {g.winner
+          ? account(t)
+          : '第 ' +
+            g.questNumber +
+            ' 次任务 · 连续否决 ' +
+            g.rejectedTeams +
+            ' 队'}
+      </h2>
+      <ol className="avl-route-book">
+        {g.questSizes.map((n, i) => {
+          const q = g.quests[i];
+          return (
+            <li
+              key={i}
+              data-current={!g.winner && g.questNumber === i + 1}
+              data-result={q ? (q.succeeded ? 'success' : 'fail') : undefined}
+            >
+              <b>
+                第{i + 1}次 · {n}人
+              </b>
+              <span>
+                {q
+                  ? (q.succeeded ? '成功' : '失败') + ' · ' + q.failCount + '张'
+                  : g.questFailThresholds[i] + '张即败'}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
       {g.team.length > 0 &&
         g.phase !== 'ended' &&
         g.phase !== 'assassinate' && <p>本队 {g.team.map(who).join('、')}</p>}
       <h3>公开决议</h3>
-      {!g.history.length && <p>全员投票后，逐席揭晓。</p>}
+      {!g.history.length && (
+        <p>全员投票后可查每席赞成或反对。任务牌只公开失败张数。</p>
+      )}
       {[...g.history].reverse().map((q) => {
         const quest = g.quests.find(
           (m) => m.proposalNumber === q.proposalNumber,
@@ -267,6 +278,7 @@ export function Ledger(props: Props) {
   const { page, t, close } = props;
   const ref = useRef<HTMLDialogElement>(null);
   const secret = page !== 'record';
+  const [roster, showRoster] = useState(false);
   useLayoutEffect(() => {
     const el = ref.current!;
     el.showModal();
@@ -310,13 +322,27 @@ export function Ledger(props: Props) {
       <div>
         <header>
           <b>{secret ? t.who(t.me!) + ' 仅自己可见' : title}</b>
+          {!secret && (
+            <div className="avl-chapters">
+              <button aria-pressed={!roster} onClick={() => showRoster(false)}>
+                任务表决
+              </button>
+              <button aria-pressed={roster} onClick={() => showRoster(true)}>
+                席位发言
+              </button>
+            </div>
+          )}
           <button onClick={close} aria-label="关闭">
             关闭
           </button>
         </header>
-        <div className="avl-paper">
+        <div className="avl-paper" key={roster ? 'seats' : page}>
           {page === 'record' ? (
-            <History t={t} />
+            roster ? (
+              <Attendance t={t} />
+            ) : (
+              <History t={t} />
+            )
           ) : page === 'mission' ? (
             <Mission {...props} />
           ) : (

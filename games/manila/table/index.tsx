@@ -74,11 +74,16 @@ export default function Manila({
       : committed(before.current, p));
   const model = { ...stageModel(p, d, animate), remit: remittances(g) };
   // Keep the last complete set of labels only while the next frame of the
-  // same session is being drawn. It cannot accept input or cross a rollback.
+  // same layout is being drawn. Never cross a phase, resize or rollback.
   const art = light ? 'plain' : status;
   const aligned = art === 'ready' && paint?.frame.key === model.key;
   const freeze =
-    art === 'ready' && paint && !aligned && paint.p.session === p.session
+    art === 'ready' &&
+    paint &&
+    !aligned &&
+    paint.p.session === p.session &&
+    paint.p.g.phase === p.g.phase &&
+    paint.p.page === p.page
       ? paint
       : null;
   const anchors = aligned ? paint!.frame : (freeze?.frame ?? null);
@@ -196,6 +201,7 @@ export default function Manila({
                 if (next !== 'ready') display(null);
                 statusChanged(next);
               }}
+              onResize={() => display(null)}
               onFrame={receive}
               onEvent={(event) => {
                 if (typeof event.id !== 'string' || pending || book) return;

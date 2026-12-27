@@ -12,6 +12,7 @@ interface StageProps {
   onEvent?: (event: Signal) => void;
   onFrame?: (markers: Signal) => void;
   onStatus?: (status: Status) => void;
+  onResize?: () => void;
   className?: string;
   interactive?: boolean;
 }
@@ -20,7 +21,8 @@ function bindStage(root: HTMLDivElement, get: () => StageProps) {
   let write:
     ((packet: string, width?: number, height?: number) => void) | undefined;
   let last: string | undefined,
-    resetKey = '';
+    resetKey = '',
+    surface = '';
   let seq = 0,
     visible = 0;
   let active: number | undefined;
@@ -50,7 +52,8 @@ function bindStage(root: HTMLDivElement, get: () => StageProps) {
       navigator.hardwareConcurrency > 0 &&
       navigator.hardwareConcurrency <= 4 &&
       pw * ph > 1_000_000;
-    const nextKey = JSON.stringify([props.version, width, height, pw, ph]);
+    const size = [width, height, pw, ph].join('/');
+    const nextKey = JSON.stringify([props.version, size]);
     const body = JSON.stringify({
       width,
       height,
@@ -64,6 +67,16 @@ function bindStage(root: HTMLDivElement, get: () => StageProps) {
     const reset = resetKey !== nextKey;
     if (!reset && last === body) return;
     if (reset) cancel();
+    // Resizing a WebGL drawing buffer clears its pixels immediately. Remove the
+    // old camera's labels until the matching post-draw signal arrives.
+    if (surface !== size) {
+      surface = size;
+      visible = 0;
+      if (ready) {
+        root.dataset.drawn = 'no';
+        get().onResize?.();
+      }
+    }
     resetKey = nextKey;
     last = body;
     root.dataset.frame = 'pending';
@@ -131,9 +144,9 @@ function bindStage(root: HTMLDivElement, get: () => StageProps) {
         if (data.type === 'frame') {
           visible = seq;
           root.dataset.frame = 'ready';
+          root.dataset.drawn = 'yes';
           if (!ready) {
             ready = true;
-            root.dataset.drawn = 'yes';
             performance.mark('pilot-stage-visible');
             get().onStatus?.('ready');
           }

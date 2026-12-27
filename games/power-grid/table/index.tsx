@@ -57,10 +57,18 @@ function Head() {
       <button
         className="kw-progress"
         onClick={() => open('income')}
-        title={'第 ' + grid.round + ' 轮，第 ' + grid.step + ' 步'}
+        title={
+          '第 ' +
+          grid.round +
+          ' 轮，第 ' +
+          grid.step +
+          ' 步。每城最多 ' +
+          grid.step +
+          ' 家公司。查看收益表'
+        }
       >
         <span>第 {grid.round} 轮</span>
-        <span>第 {grid.step} 步</span>
+        <span>每城 {grid.step} 家</span>
       </button>
       <h1>
         {stage > 0 && <span>第 {stage} 阶段</span>}
@@ -75,7 +83,7 @@ function Head() {
           title={actor.name + ' 行动'}
         >
           <Person seat={actor} label={!owner} />
-          {owner ? '我行动' : <span>行动</span>}
+          {owner ? '轮到你' : <span>行动</span>}
         </button>
       )}
       <Clock clock={props.view.decisionClock} />

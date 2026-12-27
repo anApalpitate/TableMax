@@ -802,7 +802,7 @@ function StageNotes({ ctx }: { ctx: Props }) {
         </Note>
         <Note ctx={ctx} side={1}>
           <b>换回中央盘 {current.center}</b>
-          <span>本时代停用</span>
+          <span>本时代不能再用</span>
         </Note>
       </>
     );
@@ -844,9 +844,9 @@ function StageNotes({ ctx }: { ctx: Props }) {
           <b>
             {sale.winner
               ? t.seat(sale.winner) +
-                ' 以 ' +
+                ' 出 ' +
                 paid(sale) +
-                ' 换 ' +
+                ' 换回 ' +
                 sale.received
               : '全席跳过'}
           </b>
@@ -882,8 +882,8 @@ function StageNotes({ ctx }: { ctx: Props }) {
           {current.pending
             ? disasterText(current.pending.tile)
             : current.lot.every(Boolean)
-              ? '全过整行弃置'
-              : '无人跟价须出盘'}
+              ? '全跳过，清空拍品'
+              : '全跳过，喊拉者须出价'}
         </span>
       </Note>
     </>

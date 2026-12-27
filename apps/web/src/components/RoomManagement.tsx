@@ -14,10 +14,12 @@ import './settings-panel.css';
 export function RoomManagementControl({
   session,
   lifecycleLabel,
+  showLabel = false,
   returnToLobby = false,
 }: {
   session: RoomSession;
   lifecycleLabel?: string;
+  showLabel?: boolean;
   returnToLobby?: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -34,6 +36,7 @@ export function RoomManagementControl({
         onClick={() => setOpen(true)}
       >
         <BoxSymbol name="table" />
+        {showLabel && <span>牌桌管理</span>}
       </button>
       {open && (
         <BoxOverlayPanel

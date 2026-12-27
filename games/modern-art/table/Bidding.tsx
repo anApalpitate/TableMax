@@ -246,11 +246,11 @@ function Device({ lot }: { lot: Lot }) {
 function Detail({ lot }: { lot: Lot }) {
   switch (lot.kind) {
     case 'open':
-      return <>加价后其他席位重新确认</>;
+      return <>有人加价后，其他人可再出价</>;
     case 'sealed':
       return <>全员提交后同时揭晓</>;
     case 'fixed':
-      return <>没人买，主拍按原价自购</>;
+      return <>没人买，主拍要按标价买下</>;
     case 'once':
       return <>每人一次，主拍最后报价</>;
     case 'double':
@@ -266,7 +266,7 @@ export function Watching({ lot }: { lot: Lot }) {
     !submitted && self && lot.highBidder === self.seatId
       ? '你暂时领先'
       : self && lot.passes.includes(self.seatId)
-        ? '你已确认不加价'
+        ? '你暂不加价'
         : null;
   return (
     <div className="ma-apparatus" data-kind={lot.kind}>
@@ -391,7 +391,7 @@ function Raise({ lot, amounts }: { lot: Lot; amounts: Money[] }) {
         {chosen ? (
           <Difference lot={lot} amount={chosen.amount} />
         ) : Number(raw) < min ? (
-          '现最低 ' + min + '，请重新调价'
+          '最低要出 ' + min + '，请重新调价'
         ) : (
           '请输入 ' + min + ' 至 ' + max + ' 的整数'
         )}

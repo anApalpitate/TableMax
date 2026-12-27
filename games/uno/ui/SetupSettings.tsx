@@ -30,7 +30,7 @@ export function UnoSetupSettings({
         <SettingHelp
           id={`${id}-stacking`}
           label="补牌传递"
-          hint="面对 +2 可接 +2 或 +4，面对 +4 可接 +4，把累计张数传给下一位。开局后保持本局设置。"
+          hint="开启后，遇到 +2 可以接 +2 或 +4，遇到 +4 只能接 +4。接牌后，下一位承担累加的罚牌。开局后不能改。"
         />
         <button
           type="button"
@@ -53,7 +53,7 @@ export function UnoSetupSettings({
         <SettingHelp
           id={`${id}-delay-label`}
           label="抓漏延迟"
-          hint="只延后其他人的抓漏按钮，本人喊 UNO 和下一位行动不受影响。范围 0–5 秒，每次调整 0.1 秒，支持 0.5 秒。"
+          hint="有人只剩一张牌却没喊 UNO，其他人要等多久才能抓漏？可设 0–5 秒，每次调 0.1 秒。本人仍能喊 UNO，下一位也能照常出牌。"
         />
         <input
           id={`${id}-delay`}

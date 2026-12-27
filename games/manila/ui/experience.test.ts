@@ -41,6 +41,18 @@ function apply(state: State, action: Action): State {
     ids,
   );
 }
+// Before loading, the auction and share steps show the cargo exchange.
+// The empty lanes belong to a non-captain's view of the real setup step.
+function waitingForCargo(): State {
+  let s = apply(fresh(), { type: 'bid', amount: 7 });
+  s = apply(s, { type: 'pass' });
+  s = apply(s, { type: 'pass' });
+  s = apply(s, { type: 'skip-share' });
+  expect(s.phase).toBe('setup');
+  expect(turnSeat(s)).toBe('A');
+  expect(s.boats).toHaveLength(0);
+  return s;
+}
 function settledVoyage(): State {
   let state = fresh();
   for (let step = 0; state.phase !== 'round-result' && step < 160; step++) {
@@ -378,14 +390,23 @@ describe('Manila experience uses authorized public and player views', () => {
   });
 
   it('uses the manifest for an empty player lane instead of the retired text block', () => {
-    const { text } = render(fresh(), 'player', 'A');
+    const auction = render(fresh(), 'player', 'A');
+    expect(auction.html).toContain('data-exchange="true"');
+    const { text, html } = render(waitingForCargo(), 'player', 'B');
+    expect(
+      html.match(/class="mn-manifest-state mn-manifest-state--empty"/g),
+    ).toHaveLength(3);
     expect(text).toContain('空舱');
     expect(text).not.toContain('等待装船');
     expect(text).not.toMatch(/船员\s+\d+/);
   });
 
   it('keeps a host lane meta block and a merchant rack for three merchants', () => {
-    const { html } = render(fresh(), 'host');
+    const auction = render(fresh(), 'host');
+    expect(auction.html).toContain('data-exchange="true"');
+    expect(auction.html).toContain('class="mn-merchant-rack"');
+    const { html } = render(waitingForCargo(), 'host');
+    expect(html.match(/class="mn-lane-meta"/g)).toHaveLength(3);
     expect(html).toContain('class="mn-lane-meta"');
     expect(html).toContain('class="mn-merchant-rack"');
     expect(

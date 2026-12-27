@@ -66,7 +66,10 @@ export function Market({ short = false }: { short?: boolean }) {
   return (
     <div className="ma-valuation">
       {body}
-      <p>同数时上方优先。前三名兑付历轮累计值，其余本轮兑付 0。</p>
+      <p>
+        按上拍数量排名，同数时排在上面的画家优先。前三名按历轮累计价结算，其他画家本轮每幅值
+        0。
+      </p>
       <p>
         牌库剩 {game.deckCount} 幅，已移出 {game.discardCount} 幅。
       </p>
@@ -97,7 +100,7 @@ export function Sale({ entry }: { entry: ModernArtLog }) {
         <Seat id={entry.winner!} />
         {entry.amount ? (
           <>
-            入藏 {entry.amount} 付给
+            以 {entry.amount} 入藏，付给
             {receiver ? <Seat id={receiver} /> : <span data-bank="">银行</span>}
           </>
         ) : (
@@ -113,17 +116,34 @@ function RecordBook() {
   const { game, open } = useMuseum();
   return (
     <ol className="ma-sales-book">
+      {!game.history.length && (
+        <li className="ma-empty-record">
+          第一幅画上拍后，这里会列出公开报价和成交结果。
+        </li>
+      )}
       {game.history
         .slice()
         .reverse()
         .map((entry) => (
-          <li key={entry.id} data-sale={entry.verb === 'sale'}>
+          <li
+            key={entry.id}
+            data-sale={entry.verb === 'sale'}
+            data-verb={entry.verb}
+          >
             {entry.verb === 'sale' ? (
               <Sale entry={entry} />
             ) : (
               <div>
-                {entry.actor && <Seat id={entry.actor} />}
-                {entry.text}
+                {entry.actor && (
+                  <span className="ma-bidder">
+                    <Seat id={entry.actor} full />
+                  </span>
+                )}
+                <span>
+                  {entry.verb === 'pass' && entry.text === '确认当前价不加价。'
+                    ? '本次不加价。'
+                    : entry.text}
+                </span>
               </div>
             )}
             {entry.cards.length > 0 && (

@@ -157,10 +157,12 @@
   height: max(36px, calc(42 * var(--pk-size)));
   font-size: var(--pk-small);
 }
+.pk-start,
+.pk-end {
+  flex: none;
+}
 .pk-title {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
+  min-width: 0;
   font-size: max(20px, calc(24 * var(--pk-size)));
   max-width: 46cqw;
   line-height: 1.1;
@@ -188,7 +190,7 @@
 .pk-hero-name,
 .pk-finalist b {
   min-width: 0;
-  max-width: 8em;
+  max-width: 9em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -580,7 +582,7 @@
   justify-content: center;
   gap: var(--pk-space);
   background: var(--pk-board);
-  padding: 2px 0.8em;
+  padding: 2px 0.48em;
   border: 2px solid #ffe3a1;
   box-shadow: var(--pk-rim);
   font-size: clamp(18px, 75cqh - 6px, max(18px, calc(20 * var(--pk-size))));
@@ -968,8 +970,7 @@
   .pk-heading {
     padding: 0 5px;
   }
-  .pk-you,
-  .pk-heading .pk-end button[aria-label='记录'] {
+  .pk-you {
     display: none;
   }
   .pk-friends {
@@ -1015,10 +1016,14 @@
     display: none;
   }
   .pk-title {
-    max-width: 39cqw;
+    max-width: min(48cqw, 100% - 270px);
+  }
+  .pk-heading .pk-end button:has(.pk-tool-mark) {
+    width: 44px;
+    padding-inline: 2px;
   }
   .pk-owner > span:last-child {
-    max-width: 3.4em;
+    display: none;
   }
   .pk-replace {
     font-size: 16px;

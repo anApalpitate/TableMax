@@ -217,30 +217,68 @@
   --trim: #164481;
   --wash: #dbeef8;
 }
-.tm-guide .tm-index {
+
+body .dialog-surface.overlay-panel.table-menu:has(.table-guide) {
+  width: min(990px, 96vw);
+  max-height: 96dvh;
+}
+.table-menu .table-guide > .box-overlay-panel__content {
   display: flex;
-  flex-wrap: wrap;
+  overflow: hidden;
+  margin-inline: 0;
+  padding-inline: 0;
+}
+.table-guide .tm-guide {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: clamp(146px, 29%, 246px) minmax(0, 1fr);
+  gap: clamp(8px, 1.5vw, 18px);
+  grid-template-rows: minmax(0, 1fr);
+  height: min(580px, calc(95dvh - 104px));
+}
+.tm-guide .tm-index,
+.tm-guide article {
+  display: grid;
+  align-content: start;
+  grid-auto-rows: max-content;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--trim) var(--wash);
+  padding: 1px 4px 3px 1px;
+  gap: 8px;
+}
+.tm-guide .tm-index {
   gap: 5px;
-  margin-bottom: 8px;
-  padding: 4px 0;
+  padding-right: clamp(4px, 1vw, 12px);
+  border-right: 1px solid color-mix(in srgb, var(--trim), transparent 58%);
 }
 .tm-guide .tm-index button {
+  text-align: left;
+  height: auto;
   min-height: 44px;
-  border: 1px solid var(--trim);
+  border: 1px solid color-mix(in srgb, var(--trim), transparent 68%);
+  box-shadow: none;
   color: var(--print);
   background: var(--paper);
-  padding: 6px 10px;
-  font-size: 16px;
-  line-height: 1.25;
+  padding: 7px 10px;
+  white-space: normal;
+  font: 600 16px/1.35 var(--tm-ui);
+  overflow-wrap: anywhere;
   border-radius: 8px;
 }
 .tm-guide .tm-index button:hover,
 .tm-guide .tm-index button:focus-visible {
   background: var(--wash);
 }
-.tm-guide article {
-  display: grid;
-  gap: 10px;
+.tm-guide .tm-index button[aria-current] {
+  border-color: var(--trim);
+  background: var(--wash);
+  box-shadow: inset 5px 0 var(--trim);
+  font-weight: 800;
 }
 .tm-guide article section {
   display: grid;
@@ -283,6 +321,35 @@
   color: var(--print);
   margin: 0;
   overflow-wrap: anywhere;
+}
+@media (max-width: 720px), (max-height: 440px) {
+  body .dialog-surface.overlay-panel.table-menu:has(.table-guide) {
+    --box-panel-inset: 9px;
+  }
+  body
+    .dialog-surface.box-overlay-panel.table-guide
+    > .panel-heading:not([hidden]) {
+    margin-bottom: 7px;
+    padding-block: 3px;
+  }
+  .table-guide .tm-guide {
+    height: calc(95dvh - 80px);
+  }
+  .tm-guide article section {
+    padding: 9px;
+    gap: 9px;
+    grid-template-columns: clamp(62px, 18%, 120px) minmax(0, 1fr);
+  }
+  .tm-guide article p {
+    font-size: 16px;
+    line-height: 1.48;
+  }
+  .tm-guide article h3 {
+    font-size: 19px;
+  }
+  .tm-guide .tm-index button {
+    padding: 5px 6px 5px 10px;
+  }
 }
 @media (max-width: 480px) {
   .tm-guide article section {

@@ -305,11 +305,14 @@ export function Counter({
   );
 }
 export function Money({ cost }: { cost: number }) {
-  const { me } = useGrid();
+  const { me, grid } = useGrid();
   return (
     me && (
       <span className="kw-spend">
-        {cost > me.cash ? '还差 ' + (cost - me.cash) : '余 ' + (me.cash - cost)}{' '}
+        {cost > me.cash
+          ? '还差 ' + (cost - me.cash)
+          : (grid.phase === 'auction' ? '成交后余 ' : '余 ') +
+            (me.cash - cost)}{' '}
         电币
       </span>
     )

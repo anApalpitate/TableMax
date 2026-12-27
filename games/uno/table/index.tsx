@@ -399,7 +399,7 @@ function Notes({
           关闭 ×
         </button>
       </header>
-      <article>
+      <article key={page}>
         {page === 'seats' ? (
           <>
             <h2>
@@ -460,16 +460,30 @@ function Notes({
           </>
         ) : (
           <>
-            <h2 className="u8-log-title">最新赛况</h2>
-            <p>{t.raw || '还没有出牌'}</p>
-            <p>
-              牌库 {g.drawCount} 张，弃牌堆 {g.discardCount} 张。
-              {g.drawFour
-                ? '质疑按之前的' +
-                  COLOR_LABELS[g.drawFour.previousColor] +
-                  '色核对。'
-                : ''}
-            </p>
+            <div className="u8-latest">
+              <div>
+                <h2 className="u8-log-title">
+                  第 {g.roundNumber} 局 · 最新赛况
+                </h2>
+                <p>{t.raw || '等第一位玩家出牌'}</p>
+                {g.drawFour && (
+                  <p>
+                    质疑时，检查出 +4 的人当时有没有
+                    {COLOR_LABELS[g.drawFour.previousColor]}色牌。
+                  </p>
+                )}
+              </div>
+              <dl aria-label="牌堆张数">
+                <div>
+                  <dt>牌库</dt>
+                  <dd>{g.drawCount}</dd>
+                </div>
+                <div>
+                  <dt>弃牌堆</dt>
+                  <dd>{g.discardCount}</dd>
+                </div>
+              </dl>
+            </div>
             <h2>已完成的牌局</h2>
             {[...g.results].reverse().map((r) => (
               <div className="u8-lap" key={r.roundNumber}>
@@ -479,7 +493,11 @@ function Notes({
                 <span>累计 {r.scores[r.winner]} 分</span>
               </div>
             ))}
-            {!g.results.length && <p>尚无结算。</p>}
+            {!g.results.length && (
+              <p className="u8-unfinished">
+                本局结束后，这里会列出赢家、本局得分和累计分数。
+              </p>
+            )}
           </>
         )}
       </article>

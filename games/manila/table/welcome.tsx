@@ -312,7 +312,7 @@ function PlayerActions({ send, near }: { send: Send; near: string }) {
       }
       return (
         <>
-          <span>余 {g.players[p.me!]!.availableWorkers} 人</span>
+          <span>待派 {g.players[p.me!]!.availableWorkers} 人</span>
           <span className="mh-guide">
             {p.spaces.length ? '点岗位或拖同伙' : '没有可派岗位'}
           </span>
@@ -416,7 +416,11 @@ function PlayerActions({ send, near }: { send: Send; near: string }) {
       );
     }
     case 'financing':
-      return d.title ? <BondCheck /> : <span>选一股质押，款足即付</span>;
+      return d.title ? (
+        <BondCheck />
+      ) : (
+        <span>选择要质押的股份，凑够后自动付款</span>
+      );
     default:
       return null;
   }

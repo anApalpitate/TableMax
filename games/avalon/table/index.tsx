@@ -73,7 +73,7 @@ function Top({ p, t, show }: Pick<Play, 'p' | 't' | 'show'>) {
           失败 <b>{g.failCount}</b>
         </span>
         <span data-last={g.rejectedTeams >= 4}>
-          连拒 <b>{g.rejectedTeams}/5</b>
+          连续否决 <b>{g.rejectedTeams}/5</b>
         </span>
       </div>
       {me && !p.finished && (
@@ -216,7 +216,7 @@ function Knight({ id, play }: { id: string; play: Play }) {
           {!compact && p.avatarFor && (
             <img alt="" src={p.avatarFor(s.avatarId)} />
           )}
-          <span>{s.name}</span>
+          <span>{id === t.me && compact ? '你' : s.name}</span>
           <ControlMark bot={s.controller === 'bot'} online={s.online} />
         </span>
         <span className="avl-rank">
@@ -421,7 +421,7 @@ function Dock(play: Play) {
             {g.phase === 'assassinate'
               ? '刺中梅林则邪恶胜'
               : g.phase === 'team' && g.rejectedTeams === 4
-                ? '再拒绝一队，邪恶胜'
+                ? '再否决一队，邪恶胜'
                 : g.phase === 'discussion'
                   ? '队长 ' + t.number(g.leader) + ' 席'
                   : t.needed + ' 张失败牌即失败'}
@@ -450,7 +450,7 @@ function Dock(play: Play) {
         <b>
           {play.p.finished
             ? '最终裁决'
-            : '任务 ' + g.questNumber + ' ' + t.size + ' 人'}
+            : '任务 ' + g.questNumber + ' · ' + t.size + ' 人'}
         </b>
         <span>{aim}</span>
       </div>
@@ -463,7 +463,7 @@ function Dock(play: Play) {
           </span>
         )}
         {!t.selecting && g.phase === 'vote' && t.actions.length > 0 && (
-          <span>落票即锁定</span>
+          <span>投票后不能改</span>
         )}
         <Command {...play} />
       </div>

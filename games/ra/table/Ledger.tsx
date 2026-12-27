@@ -191,12 +191,12 @@ function History({ t, sale }: { t: Table; sale: Sale }) {
           <div className="sun-exchange" aria-label="成交换盘明细">
             <div>
               <b>{paid(sale)}</b>
-              <span>交为中央盘</span>
+              <span>出价盘留在中央</span>
             </div>
             <span aria-hidden="true">⇄</span>
             <div>
               <b>{sale.received}</b>
-              <span>换回停用</span>
+              <span>换回的盘本时代停用</span>
             </div>
           </div>
           <Gallery items={sale.tiles?.map(face) ?? []} none="仅交换太阳盘" />
@@ -347,12 +347,41 @@ export function Ledger({
           {page.page === 'history' && t.last && <History t={t} sale={t.last} />}
           {page.page === 'recent' && (
             <>
-              {!activity.length && <p>本机还没有记录到新动作。</p>}
-              {activity.length > 0 && (
-                <p className="sun-record-note">此处仅记录本机已收到的动作。</p>
-              )}
+              <div className="sun-digest">
+                <h3>
+                  {eraLabel(t.game.epoch)} · 拍品{' '}
+                  {t.game.lot.filter(Boolean).length} / 8
+                </h3>
+                <span>中央盘 {t.game.center}</span>
+                {t.last && (
+                  <button onClick={() => open({ page: 'history' })}>
+                    <b>上场拍卖</b>
+                    {t.last.winner ? (
+                      <span>
+                        {t.who(t.last.winner)} 出 {paid(t.last)}，换回{' '}
+                        {t.last.received}
+                        {t.last.tiles?.length
+                          ? '，拍得 ' + t.last.tiles.length + ' 枚石板'
+                          : ''}
+                      </span>
+                    ) : (
+                      <span>
+                        {t.last.cause === 'invokeFull'
+                          ? '全员跳过，清空拍品'
+                          : '全员跳过，拍品保留'}
+                      </span>
+                    )}
+                    <span aria-hidden="true">›</span>
+                  </button>
+                )}
+              </div>
+              <p className="sun-record-note">
+                {activity.length
+                  ? '本机收到的行动 · 最新在前'
+                  : '本机从进入牌桌起记录公开行动。下一次有人行动时，记录会出现在这里。'}
+              </p>
               {activity.map((event, index) => (
-                <div className="sun-entry" key={index}>
+                <div className="sun-entry" key={index} data-gap={event.gap}>
                   <div>
                     {event.seat && (
                       <>

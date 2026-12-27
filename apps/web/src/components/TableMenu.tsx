@@ -51,6 +51,7 @@ export function TableMenu({
             aria-label="规则"
           >
             <RulebookIcon />
+            <span>规则</span>
           </button>
           <Settings session={session} gameClient={client} />
           <button
@@ -61,8 +62,9 @@ export function TableMenu({
             onClick={() => enable(!sound)}
           >
             <SoundIcon enabled={sound} />
+            <span>{sound ? '声音开' : '声音关'}</span>
           </button>
-          <RoomManagementControl session={session} {...lifecycle} />
+          <RoomManagementControl showLabel session={session} {...lifecycle} />
         </div>
         <div className="table-menu-state">
           <PlayModeBadge mode={view?.playMode} />

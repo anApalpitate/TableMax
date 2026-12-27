@@ -1246,3 +1246,13 @@
     margin-bottom: 0.5em;
   }
 }
+
+/* On short tables the masthead already identifies the player picking a painting. */
+@container desk (height<235px) {
+  .ma-wait {
+    padding-block: 4px;
+  }
+  .ma-wait > strong {
+    display: none;
+  }
+}

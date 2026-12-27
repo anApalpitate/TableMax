@@ -159,7 +159,7 @@ export const reason = (cause: Sale['cause']) =>
 export const allPass = (cause: Sale['cause']) =>
   ({
     invokeFull: '全过清空拍品',
-    invokeOpen: '无人跟价须出盘',
+    invokeOpen: '其他人都跳过，喊拉者必须出价',
     drawRa: '全过保留拍品',
   })[cause];
 export const plus = (n: number) =>
@@ -256,7 +256,7 @@ export function pilgrimage({
         ? '下一手 ' + seat(game.actor)
         : '新首席 ' + seat(game.actor);
     if (!auction) {
-      if (game.phase === 'disaster') return turn ? '选择两枚' : '等待弃置';
+      if (game.phase === 'disaster') return turn ? '选两枚弃置' : '等待弃置';
       const nxt = nextAvailable(game.actor);
       return nxt === game.actor ? '可连续行动' : '下家 ' + seat(nxt);
     }

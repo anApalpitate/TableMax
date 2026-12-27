@@ -23,87 +23,102 @@ const tabs: Record<Page, string> = {
 function Notebook({ c, close }: { c: CampProps; close: () => void }) {
   const { t } = c;
   return (
-    <div className="pk-notebook">
-      {t.order.map((id) => {
-        const score = t.result?.scores[id];
-        const seat = t.member(id);
-        return (
-          <article
-            key={id}
-            className="pk-sheet"
-            data-on={t.active(id) || t.winners.includes(id)}
-          >
-            <div className="pk-line">
-              <Badge t={t} id={id} picture={c.avatar(id)} />
-              <h3>
-                {t.name(id)}
-                {t.me === id ? '（你）' : ''}
-              </h3>
-              <Stars count={t.game.winsBySeat[id]!} />
-            </div>
-            <div className="pk-person">
-              {seat?.controller === 'bot'
-                ? '电脑'
-                : seat?.online
-                  ? '在线'
-                  : '离线'}
-              {t.winners.includes(id)
-                ? ' · 胜出'
-                : t.dealt
-                  ? t.active(id)
-                    ? ' · 待翻牌'
-                    : ' · 已翻牌'
-                  : t.active(id)
-                    ? ' · 行动中'
-                    : ''}
-              {score && <strong>总分 {score.total}</strong>}
-            </div>
-            <div className="pk-overview">
-              {t.game.boards[id]!.map(({ card }, i) => (
-                <span
-                  key={i}
-                  title={slots[i] + ' ' + describe(card)}
-                  aria-label={slots[i] + ' ' + describe(card)}
-                  role="img"
+    <>
+      <div className="pk-field-summary">
+        <strong>
+          第 {t.game.roundNumber} 局 · {t.order.length} 人
+        </strong>
+        <button
+          type="button"
+          className="pk-action"
+          onClick={() => c.show('piles')}
+        >
+          <JournalIcon page="piles" />
+          牌堆
+        </button>
+      </div>
+      <div className="pk-notebook">
+        {t.order.map((id) => {
+          const score = t.result?.scores[id];
+          const seat = t.member(id);
+          return (
+            <article
+              key={id}
+              className="pk-sheet"
+              data-on={t.active(id) || t.winners.includes(id)}
+            >
+              <div className="pk-line">
+                <Badge t={t} id={id} picture={c.avatar(id)} />
+                <h3>
+                  {t.name(id)}
+                  {t.me === id ? '（你）' : ''}
+                </h3>
+                <Stars count={t.game.winsBySeat[id]!} />
+              </div>
+              <div className="pk-person">
+                {seat?.controller === 'bot'
+                  ? '电脑'
+                  : seat?.online
+                    ? '在线'
+                    : '离线'}
+                {t.winners.includes(id)
+                  ? ' · 胜出'
+                  : t.dealt
+                    ? t.active(id)
+                      ? ' · 待翻牌'
+                      : ' · 已翻牌'
+                    : t.active(id)
+                      ? ' · 行动中'
+                      : ''}
+                {score && <strong>总分 {score.total}</strong>}
+              </div>
+              <div className="pk-overview">
+                {t.game.boards[id]!.map(({ card }, i) => (
+                  <span
+                    key={i}
+                    title={slots[i] + ' ' + describe(card)}
+                    aria-label={slots[i] + ' ' + describe(card)}
+                    role="img"
+                  >
+                    <Tile
+                      face={card}
+                      copy={score?.copies.find((a) => a.slot === i)?.value}
+                    />
+                    <span>{card?.name ?? '暗牌'}</span>
+                  </span>
+                ))}
+                {score?.columns.map((n, i) => (
+                  <strong key={i}>
+                    {score.values[i] === score.values[i + 3]
+                      ? '配对 0'
+                      : n + ' 分'}
+                  </strong>
+                ))}
+              </div>
+              {score?.copies.map((copy) => (
+                <p key={copy.slot}>
+                  {copy.path.map((n) => slots[n]).join(' → ')} 复制{' '}
+                  {points(copy.value)} 分
+                </p>
+              ))}
+              {t.targets.includes(id) && (
+                <button
+                  type="button"
+                  className="pk-action pk-primary"
+                  disabled={c.blocked}
+                  onClick={() => {
+                    c.select({ target: id });
+                    close();
+                  }}
                 >
-                  <Tile
-                    face={card}
-                    copy={score?.copies.find((a) => a.slot === i)?.value}
-                  />
-                  <span>{card?.name ?? '暗牌'}</span>
-                </span>
-              ))}
-              {score?.columns.map((n, i) => (
-                <strong key={i}>
-                  {score.values[i] === score.values[i + 3]
-                    ? '配对 0'
-                    : n + ' 分'}
-                </strong>
-              ))}
-            </div>
-            {score?.copies.map((copy) => (
-              <p key={copy.slot}>
-                {copy.path.map((n) => slots[n]).join(' → ')} 复制{' '}
-                {points(copy.value)} 分
-              </p>
-            ))}
-            {t.targets.includes(id) && (
-              <button
-                type="button"
-                className="pk-action pk-primary"
-                disabled={c.blocked}
-                onClick={() => {
-                  c.select({ target: id });
-                  close();
-                }}
-              >
-                选择{t.number(id)}号场地
-              </button>
-            )}
-          </article>
-        );
-      })}
-    </div>
+                  选择{t.number(id)}号场地
+                </button>
+              )}
+            </article>
+          );
+        })}
+      </div>
+    </>
   );
 }
 function PileList({ t }: { t: Field }) {
@@ -139,14 +154,27 @@ function PileList({ t }: { t: Field }) {
 function ExpeditionLog({ c }: { c: CampProps }) {
   const { t } = c;
   const entries = t.game.events.slice().reverse();
-  if (!entries.length) return <p>还没有人翻牌。</p>;
+  if (!entries.length)
+    return (
+      <div className="pk-empty-log">
+        <JournalIcon page="events" />
+        <div>
+          <h3>第 {t.game.roundNumber} 局 · 等待首次翻牌</h3>
+          <p>有人翻牌后，这里会按时间列出公开行动，最新一条在最上方。</p>
+        </div>
+      </div>
+    );
   return (
     <ol className="pk-events" aria-label="探险记录">
-      {entries.map((entry) => {
+      {entries.map((entry, i) => {
         const action = entry.action;
         const creature = action?.cardCategory;
         return (
-          <li key={entry.id} data-result={entry.kind === 'round-result'}>
+          <li
+            key={entry.id}
+            data-latest={i === 0}
+            data-result={entry.kind === 'round-result'}
+          >
             <span className="pk-log-mark" aria-hidden="true">
               {action?.actor ? (
                 <Badge
@@ -159,6 +187,7 @@ function ExpeditionLog({ c }: { c: CampProps }) {
               )}
             </span>
             <div className="pk-log-entry">
+              {i === 0 && <b className="pk-log-latest">最新</b>}
               <strong>{t.recount(entry)}</strong>
               {entry.kind === 'round-result' && <span>小局结算</span>}
             </div>
@@ -395,14 +424,16 @@ export function Journal({
       >
         <div className="pk-tabs">
           {(Object.keys(tabs) as Page[])
-            .filter(
-              (p) => p !== 'piles' || page === 'boards' || page === 'piles',
-            )
+            .filter((p) => p !== 'piles')
             .map((p) => (
               <button
                 type="button"
                 key={p}
-                ref={page === p ? active : undefined}
+                ref={
+                  page === p || (page === 'piles' && p === 'boards')
+                    ? active
+                    : undefined
+                }
                 aria-pressed={page === p}
                 onClick={() => c.show(p)}
               >
@@ -418,7 +449,13 @@ export function Journal({
           {page === 'boards' ? (
             <Notebook c={c} close={close} />
           ) : page === 'piles' ? (
-            <PileList t={t} />
+            <>
+              <h3 className="pk-pile-title">
+                <JournalIcon page="piles" />
+                牌堆
+              </h3>
+              <PileList t={t} />
+            </>
           ) : page === 'events' ? (
             <ExpeditionLog c={c} />
           ) : (

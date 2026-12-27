@@ -96,11 +96,11 @@ export function Ledger({
     <table className="rm-ledger">
       <thead>
         <tr>
-          <th>玩家</th>
-          <th>{ended ? '余牌点数' : '牌架'}</th>
-          <th>{ended ? '本局' : '首出'}</th>
-          <th>胜局</th>
-          <th>累计分</th>
+          <th scope="col">玩家</th>
+          <th scope="col">{ended ? '余牌点数' : '手牌'}</th>
+          <th scope="col">{ended ? '本局' : '首出'}</th>
+          <th scope="col">胜局</th>
+          <th scope="col">累计分</th>
         </tr>
       </thead>
       <tbody>
@@ -118,6 +118,9 @@ export function Ledger({
                   <span>
                     {name(scene, id)}
                     {id === game.self?.seatId && '（我）'}
+                    {!ended && game.turnSeat === id && (
+                      <b className="rm-now">行动中</b>
+                    )}
                   </span>
                 </div>
               </th>
@@ -126,9 +129,9 @@ export function Ledger({
                 {ended ? (
                   <SignedScore value={ended.scores[id]!} />
                 ) : p.opened ? (
-                  '已出'
+                  <span className="rm-opened">已完成</span>
                 ) : (
-                  '未出'
+                  <span className="rm-not-opened">待首出</span>
                 )}
               </td>
               <td>{p.wins}</td>

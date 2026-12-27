@@ -107,11 +107,15 @@ export function Felt({
             </div>
             {acting ? (
               <div className="rm-hint">
-                <strong>{picked.length ? '点「拼新组」' : '三张起组'}</strong>
-                <span>同色连号或同数异色</span>
+                <strong>
+                  {picked.length ? '点「拼新组」' : '先选至少三张牌'}
+                </strong>
+                <span>同色连号，或同数不同色</span>
               </div>
             ) : (
-              <strong>{forced ? '无人出牌' : '首出 30 点'}</strong>
+              <strong>
+                {forced ? '无人出牌' : '首出要用自己的牌凑满 30 点'}
+              </strong>
             )}
           </div>
         ) : (
@@ -317,7 +321,13 @@ export function Rack({
           {stock === 'draw' ? '摸牌' : '过牌'}
         </button>
       ) : (
-        <strong className="rm-count">{draft.rack.length} 张</strong>
+        <strong
+          className="rm-count"
+          aria-label={'牌架还剩 ' + draft.rack.length + ' 张'}
+        >
+          <span>手牌</span>
+          {draft.rack.length}
+        </strong>
       )}
     </div>
   );

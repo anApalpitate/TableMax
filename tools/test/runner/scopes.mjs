@@ -682,6 +682,11 @@ const verificationScopes = {
   'tools/test/games/avalon/verify-roundtable.mjs': ['game:avalon', 'shared'],
   'tools/test/games/modern-art/verify-salon.mjs': ['game:modern-art', 'shared'],
   'tools/test/games/power-grid/verify-atlas.mjs': ['game:power-grid', 'shared'],
+  'tools/test/platform/verify-table-readability.mjs': [
+    'shared',
+    'box',
+    ...gameScopes,
+  ],
   'tools/test/platform/verify-table-kit.mjs': ['shared', 'box', ...gameScopes],
   'tools/test/platform/verify-table-actions.mjs': [
     'shared',

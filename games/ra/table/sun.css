@@ -902,3 +902,50 @@
   object-fit: cover;
   background: #fff3ce;
 }
+
+.sun-bank .sun-digest {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 6px 12px;
+  border-radius: 11px;
+  padding: 12px;
+  background: linear-gradient(120deg, #083849, #116361);
+  color: #fff5ce;
+  box-shadow:
+    inset 0 0 0 2px #6d4b2966,
+    0 2px #bb803e;
+}
+.sun-bank .sun-digest h3 {
+  color: inherit;
+  margin: 0;
+}
+.sun-bank .sun-digest button {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  background: #fff0c6;
+  color: #4e3119;
+  padding: 6px 10px;
+  border-radius: 6px;
+  text-align: left;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.sun-bank .sun-digest button b {
+  color: #86361d;
+}
+.sun-bank .sun-digest button span:last-child {
+  font-size: 24px;
+}
+.sun-bank .sun-record-note {
+  margin: 12px 0 0;
+  line-height: 1.5;
+  font-size: 16px;
+  padding-block: 6px;
+}
+.sun-bank .sun-entry[data-gap] {
+  font-size: 16px;
+  color: #784319;
+}

@@ -708,3 +708,32 @@
     max-width: 29cqw;
   }
 }
+
+.kw-head nav button .kw-ico {
+  width: max(26px, 1.55em);
+  height: max(26px, 1.55em);
+}
+.kw-head .kw-open-atlas .kw-ico {
+  color: #9cf3cc;
+}
+.kw-head .kw-open-plants .kw-ico {
+  color: #b4e2ff;
+}
+.kw-head .kw-open-business .kw-ico {
+  color: #ffde90;
+}
+.kw-head .kw-open-history .kw-ico {
+  color: #ffe6c6;
+}
+@container kw (width<680px) {
+  .kw-head .kw-actor:not([data-mine='true']) .kw-person strong {
+    display: none;
+  }
+  .kw-head .kw-actor:not([data-mine='true']) > span:last-child {
+    display: inline;
+  }
+  .kw-head .kw-progress {
+    font-size: 16px;
+    border: 0;
+  }
+}

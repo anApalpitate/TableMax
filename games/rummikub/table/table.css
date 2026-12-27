@@ -483,6 +483,9 @@
   .rm-table .rm-stage[data-role='player'] .rm-last {
     display: none;
   }
+  .rm-table .rm-actor strong > span {
+    display: none;
+  }
   .rm-table .rm-actor strong {
     font-size: 18px;
   }
@@ -623,7 +626,7 @@
   font-family: var(--tm-display);
 }
 .rm-table .rm-ledger td {
-  font-family: var(--tm-digits);
+  font-family: var(--tm-ui);
 }
 .rm-table
   .rm-ledger
@@ -663,5 +666,59 @@
     width: 1px;
     height: 1px;
     clip-path: inset(100%);
+  }
+}
+
+.rm-table .rm-count {
+  min-height: 44px;
+  background: linear-gradient(#683825, #42201a);
+  border: 1px solid #ffe5a2;
+  box-shadow:
+    inset 0 0 0 2px #432215,
+    0 2px 3px #461e1399;
+  border-radius: 10px;
+  color: #ffedb0;
+  font: 700 max(19px, var(--key))/1.15 var(--tm-ui);
+  padding-block: 4px;
+}
+.rm-table .rm-count span {
+  font-size: var(--body);
+  color: #fffbe3;
+}
+.rm-table .rm-now,
+.rm-table .rm-last-move b {
+  display: inline-block;
+  border-radius: 6px;
+  background: #15564b;
+  color: #fff9dc;
+  padding: 2px 6px;
+  font: 700 16px/1.25 var(--tm-ui);
+  margin-inline: 5px;
+  white-space: nowrap;
+}
+.rm-table .rm-last-move {
+  margin: 14px 0 0;
+  overflow-wrap: anywhere;
+}
+.rm-opened,
+.rm-not-opened {
+  white-space: nowrap;
+  font-size: var(--body);
+}
+.rm-opened {
+  color: #055346;
+}
+.rm-not-opened {
+  color: #723420;
+}
+@container (max-height:365px) {
+  .rm-table .rm-opening:has(.rm-hint) .rm-crest {
+    display: none;
+  }
+  .rm-table .rm-opening strong {
+    font-size: 18px;
+  }
+  .rm-table .rm-opening span {
+    font-size: 16px;
   }
 }

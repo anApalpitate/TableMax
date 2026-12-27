@@ -830,8 +830,8 @@
   letter-spacing: 0.05em;
 }
 .ma-nav button:not([aria-label='游戏菜单']) svg {
-  width: 1.27em;
-  height: 1.27em;
+  width: max(24px, 1.32em);
+  height: max(24px, 1.32em);
 }
 .ma-nav button:focus-visible,
 .ma-nav button:hover {
@@ -862,4 +862,56 @@
   .ma-salon .ma-nav button {
     gap: 2px;
   }
+}
+
+.ma-short-kind {
+  display: none;
+}
+@container salon (width < 680px) {
+  .ma-nav .ma-full-kind {
+    display: none;
+  }
+  .ma-nav .ma-short-kind {
+    display: inline;
+  }
+  .ma-nav .ma-round {
+    font-size: 16px;
+  }
+  .ma-nav .ma-bank .ma-value {
+    font-size: 18px;
+    gap: 1px;
+  }
+  .ma-nav .ma-bank .ma-value svg {
+    width: 20px;
+    height: 20px;
+  }
+  .ma-nav .ma-headline {
+    gap: 3px;
+  }
+}
+@container salon (width < 548px) {
+  .ma-nav .ma-round {
+    display: none;
+  }
+}
+.ma-sales-book .ma-bidder {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  color: #71301c;
+  font-weight: 800;
+}
+.ma-sales-book li:not([data-sale='true']) {
+  padding-inline: 10px;
+  border-left: 4px solid #ad9262;
+}
+.ma-sales-book li[data-verb='bid'] {
+  border-left-color: #157564;
+  background: #e2f3db;
+}
+.ma-sales-book li:first-child {
+  background: linear-gradient(100deg, #f9d691, #fff6df);
+}
+.ma-sales-book li.ma-empty-record {
+  line-height: 1.6;
 }

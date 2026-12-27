@@ -88,7 +88,15 @@ export function Hood({ ctx }: { ctx: Controls }) {
       </button>
       <div className="u8-headline">
         {holder && <DriverFlag t={t} id={holder} />}
-        <b>{t.status}</b>
+        <b title={t.status}>
+          {f.w < 740 &&
+          !t.myTurn &&
+          g.phase === 'playing' &&
+          t.who &&
+          t.status.length > 6
+            ? t.status.slice(t.who.length)
+            : t.status}
+        </b>
       </div>
       <button
         className="u8-flow"
@@ -310,9 +318,19 @@ function Response({ ctx }: { ctx: Controls }) {
       {t.cost > 0 ? (
         <strong>累计补 {t.cost} 张</strong>
       ) : pass ? (
-        <strong>只可打刚摸的牌</strong>
+        <strong>只能出刚摸的牌</strong>
       ) : (
-        <strong>{t.myTurn ? '选择手牌' : t.who + '行动'}</strong>
+        <strong>
+          {t.myTurn
+            ? t.plays.length
+              ? '选一张出牌'
+              : t.find('draw')
+                ? '请摸一张'
+                : '等待出牌'
+            : g.turnSeat
+              ? '等 ' + (g.seatOrder.indexOf(g.turnSeat) + 1) + ' 号行动'
+              : '等待下一局'}
+        </strong>
       )}
       {a ? (
         <div className="u8-options">
@@ -322,7 +340,7 @@ function Response({ ctx }: { ctx: Controls }) {
             disabled={locked}
             onClick={() => submit(a)}
           >
-            接受
+            补牌
           </button>
           {challenge && (
             <button
@@ -342,11 +360,11 @@ function Response({ ctx }: { ctx: Controls }) {
           disabled={locked}
           onClick={() => submit(pass)}
         >
-          保留这张
+          留牌过回合
         </button>
       ) : (
         <button className="u8-stats" onClick={() => open('seats')}>
-          同桌与分数
+          座次与比分
         </button>
       )}
       {t.cost && t.myTurn && t.plays.length ? (
@@ -388,7 +406,11 @@ export function Cockpit({ ctx }: { ctx: Controls }) {
       >
         <Paper card={null} />
         <span className="u8-draw">
-          {draw ? '摸 1 张' : '牌库'} <b>{g.drawCount}</b>
+          {draw ? '摸 1 张' : '牌库'}{' '}
+          <b>
+            {draw ? '余 ' : ''}
+            {g.drawCount}
+          </b>
         </span>
       </button>
       <button
@@ -447,7 +469,9 @@ export function Cockpit({ ctx }: { ctx: Controls }) {
             {wait > 0
               ? '抓漏 ' + (Math.ceil(wait / 100) / 10).toFixed(1) + ' 秒'
               : '抓漏 ' +
-                t.name(caught.type === 'catch-uno' ? caught.target : '')}
+                (caught.type === 'catch-uno' && f.w < 740
+                  ? g.seatOrder.indexOf(caught.target) + 1 + ' 号'
+                  : t.name(caught.type === 'catch-uno' ? caught.target : ''))}
           </button>
         ) : (
           <button data-u="sort" onClick={ctx.sort}>

@@ -175,7 +175,10 @@ function Log() {
   const { grid, seat } = useGrid();
   return (
     <div className="kw-log kw-paper">
-      <h2>调度记录</h2>
+      <h2>
+        <Icon name="history" />
+        调度记录 <span>第 {grid.round} 轮</span>
+      </h2>
       {grid.history.length ? (
         [...grid.history].reverse().map((entry) => (
           <div data-kind={entry.verb} key={entry.id}>
@@ -184,7 +187,9 @@ function Log() {
           </div>
         ))
       ) : (
-        <p>尚无记录</p>
+        <p className="kw-log-empty">
+          选好起始区域后，这里会按时间列出竞拍、采购、建城和供电记录。最新行动排在最前。
+        </p>
       )}
     </div>
   );

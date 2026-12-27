@@ -344,7 +344,12 @@
   position: relative;
   min-height: 0;
   overflow: hidden;
-  background: var(--plank);
+  background:
+    linear-gradient(#004345c9, #00343cd6),
+    url('../../../assets/games/manila/harbor-v1.webp') center/cover;
+}
+.mh-view:has(.tm-pilot-stage[data-drawn='no']) .mh-signs:not(.mh-plain) {
+  visibility: hidden;
 }
 .mh-view[data-render='plain'] .tm-pilot-stage {
   visibility: hidden;
@@ -762,17 +767,59 @@
 }
 .mh-jobs {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(13em, 1fr));
-  gap: 0.5em 1em;
+  grid-template-columns: repeat(auto-fill, minmax(min(14em, 100%), 1fr));
+  gap: 0.5em;
 }
 .mh-jobs > div {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.31em;
-  border-bottom: 1px solid #bd955f77;
-  padding: 0.5em 0;
+  gap: 0.32em 0.7em;
+  border: 1px solid #b07a3a80;
+  border-radius: 8px;
+  background: #fff6db;
+  padding: 0.46em 0.68em;
+  box-shadow: 0 2px 0 #70441c24;
 }
+.mh-jobs > div > span:last-child {
+  grid-column: 1/-1;
+  font-size: var(--text);
+  color: #654321;
+}
+.mh-jobs > div[data-taken='true'] {
+  background: #dcf0dc;
+  border-color: #61988d;
+  box-shadow: inset 4px 0 #196555;
+}
+.mh-jobs > div[data-taken='true'] > span:first-of-type {
+  color: #104f47;
+}
+.mh-list .mh-line .mh-seat > span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.mh-list .mh-line .mh-seat {
+  overflow: visible;
+}
+.mh-table .mh-paper-body .mh-fleet {
+  display: grid;
+  grid-template-columns:
+    minmax(5.5em, 1.2fr) minmax(4em, 1fr) minmax(8em, 2.3fr)
+    minmax(5.8em, 1.3fr);
+  gap: 0.4em;
+  align-items: center;
+  margin: 3px 0;
+  background: #fff7e590;
+  border-inline-start: 4px solid var(--mh-cargo);
+  padding-inline: 0.6em;
+}
+.mh-fleet > b {
+  color: var(--mh-cargo);
+}
+.mh-fleet > span:last-child:not(:nth-child(3)) {
+  text-align: end;
+}
+
 .mh-tickets {
   display: flex;
   align-items: center;

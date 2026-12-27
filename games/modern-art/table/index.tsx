@@ -6,6 +6,8 @@ import { AuctionMark } from '../ui/painting-display';
 import { Museum, useMuseum } from './cabinet';
 import {
   auctionName,
+  cardName,
+  names,
   currentArt,
   isOwn,
   type Game,
@@ -69,11 +71,18 @@ function CabinetIcon({
           d="M14 2l4 8 9 1-6.5 6.4L22 26l-8-4.3L6 26l1.5-8.6L1 11l9-1Z"
         />
       ) : name === 'market' ? (
-        <path d="M3 4v20h22M7 18l6-7 4 4 8-10m-6 0h6v6" />
+        <>
+          <path d="M3 4v20h22" />
+          <path
+            stroke="#8be4bd"
+            strokeWidth="3"
+            d="M7 18l6-7 4 4 8-10m-6 0h6v6"
+          />
+        </>
       ) : (
         <>
-          <rect x="5" y="3" width="19" height="22" rx="3" />
-          <path d="M9 4v20m4-15h7m-7 5h7m-7 5h4" />
+          <rect x="5" y="3" width="19" height="22" rx="3" fill="#ffe8b1" />
+          <path stroke="#804630" d="M9 4v20m4-15h7m-7 5h7m-7 5h4" />
         </>
       )}
     </svg>
@@ -105,7 +114,8 @@ function Header() {
           <>
             <Seat id={lot.seller} />
             主拍 <AuctionMark kind={lot.kind} />
-            {auctionName(lot.kind)}
+            <span className="ma-full-kind">{auctionName(lot.kind)}</span>
+            <span className="ma-short-kind">{names[lot.kind]}</span>
           </>
         ) : game.turnSeat ? (
           <>
@@ -239,6 +249,7 @@ function Centre({ selected }: { selected: CardFace | undefined }) {
           <button
             type="button"
             data-portal=""
+            aria-label={'查看 ' + cardName(card)}
             key={card.id}
             onClick={() => open(card)}
           >

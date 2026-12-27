@@ -203,6 +203,7 @@ body
   .dialog-surface.box-overlay-panel:is(
     .settings-panel,
     .table-menu,
+    .table-guide,
     .overview-panel,
     .avatar-panel
   ) {
@@ -221,6 +222,7 @@ body
   .dialog-surface.box-overlay-panel:is(
     .settings-panel,
     .table-menu,
+    .table-guide,
     .overview-panel,
     .avatar-panel
   )
@@ -245,6 +247,7 @@ body
   .dialog-surface.box-overlay-panel:is(
     .settings-panel,
     .table-menu,
+    .table-guide,
     .overview-panel,
     .avatar-panel
   )
@@ -260,6 +263,7 @@ body
   .dialog-surface.box-overlay-panel:is(
     .settings-panel,
     .table-menu,
+    .table-guide,
     .overview-panel,
     .avatar-panel
   )
@@ -287,6 +291,7 @@ body
   .dialog-surface.box-overlay-panel:is(
     .settings-panel,
     .table-menu,
+    .table-guide,
     .overview-panel,
     .avatar-panel
   )
@@ -304,6 +309,7 @@ body
   .dialog-surface.box-overlay-panel:is(
     .settings-panel,
     .table-menu,
+    .table-guide,
     .overview-panel,
     .avatar-panel
   )
@@ -446,9 +452,14 @@ body .room-management-panel .management .room-management-action-buttons button {
   min-height: 52px;
 }
 body .table-menu .table-menu-tools > button {
-  height: 54px;
+  min-height: 54px;
+  height: auto;
   padding: 6px;
-  flex: 1;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  gap: clamp(4px, 0.9vw, 10px);
+  font-weight: 700;
+  white-space: nowrap;
   border-radius: 14px;
   border-color: #c7ba9a;
   box-shadow: 0 2px #aa9067;
@@ -456,8 +467,14 @@ body .table-menu .table-menu-tools > button {
 }
 body .table-menu .table-menu-tools > button.room-management-control {
   background: linear-gradient(#fde4a9, #ecbf66);
-  flex: 1;
+  color: #5a3512;
+  flex: 1 1 auto;
+  width: auto;
   border-color: #c99241;
+}
+body .table-menu .table-menu-tools > button.room-management-control svg {
+  position: static;
+  transform: none;
 }
 body .table-menu .table-menu-tools > button:hover {
   background: #c5e6d6;

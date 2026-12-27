@@ -485,6 +485,11 @@ body:has(.settings-panel--preferences[open]) {
   }
 }
 
+.unified-settings-panel .settings-game,
+.settings-game .settings-rules,
+.settings-game .settings-personal {
+  grid-auto-rows: max-content;
+}
 .settings-rules,
 .settings-personal {
   display: contents;
@@ -553,10 +558,14 @@ body:has(.settings-panel--preferences[open]) {
       .tm-control,
       .tm-volume,
       .countdown-settings,
-      .game-setup-settings,
       .beginner-guidance-setting
     ) {
     min-height: 44px;
+    padding-block: 0;
+  }
+  /* A game can expose multiple rows. Preserve their intrinsic total height. */
+  .table-menu .unified-settings-panel .settings-section .game-setup-settings {
+    min-block-size: min-content;
     padding-block: 0;
   }
   .table-menu .unified-settings-panel .settings-section .tm-subhead {

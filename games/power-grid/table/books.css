@@ -571,3 +571,42 @@
 .kw-table .kw-purse {
   font-family: var(--tm-digits);
 }
+
+.kw-book .kw-log h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.kw-log h2 span {
+  font: 700 16px var(--tm-ui);
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: #17574e;
+  color: #fff6cd;
+  margin-left: auto;
+}
+.kw-log h2 .kw-ico {
+  width: 27px;
+  height: 27px;
+  color: #985413;
+}
+.kw-book .kw-log > div:first-of-type {
+  background: #e0f3df;
+  border-color: #006858;
+}
+.kw-book .kw-log > div > .kw-person {
+  width: clamp(174px, 42%, 280px);
+}
+.kw-book .kw-log .kw-person strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  overflow: visible;
+}
+.kw-log .kw-log-empty {
+  max-width: 32em;
+  line-height: 1.6;
+  margin-top: 16px;
+  padding: 10px 14px;
+  background: #fffced;
+  border-left: 4px solid #256459;
+}

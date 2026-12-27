@@ -299,7 +299,7 @@ function Turn({ game, host, root, scope, saved, box }: TurnProps) {
       ? '只能过牌'
       : mine
         ? !self.opened
-          ? '首出 ' + check.points + ' / 30'
+          ? '首出 ' + check.points + ' / 30 点'
           : changed || picked.length
             ? '试拼 ' + count + ' 张'
             : '可重组'
@@ -313,7 +313,7 @@ function Turn({ game, host, root, scope, saved, box }: TurnProps) {
         : waiting
           ? last
           : !changed
-            ? '选牌试拼，仅你可见'
+            ? '试拼仅你可见，提交后才出牌'
             : check.issue ||
               '出 ' + count + ' 张，余 ' + draft.rack.length + ' 张';
   const firstError = check.errors.keys().next().value;
@@ -369,7 +369,13 @@ function Turn({ game, host, root, scope, saved, box }: TurnProps) {
             >
               <Medal scene={scene} id={actor} />
               <strong>
-                {active ? '轮到你' : name(scene, actor) + ' 行动'}
+                {active ? (
+                  '轮到你'
+                ) : (
+                  <>
+                    <span>{name(scene, actor)} </span>行动中
+                  </>
+                )}
               </strong>
             </button>
           )}
@@ -666,12 +672,17 @@ function Turn({ game, host, root, scope, saved, box }: TurnProps) {
           {overlay === '各家战绩' && (
             <>
               <Ledger scene={scene} />
-              {last && <p>{last}</p>}
+              {last && (
+                <p className="rm-last-move">
+                  <b>最近行动</b>
+                  {last}
+                </p>
+              )}
               {self && playing && (
                 <p>
                   {self.opened
-                    ? '每回合至少打出一张手牌。'
-                    : '首出至少 30 点。本回合只能用自己的牌，下一回合起可重组桌面。'}
+                    ? '重组桌面时，至少要打出一张自己的手牌。'
+                    : '首出只能用自己的牌，合计至少 30 点。完成首出后的下一回合才能重组桌面。'}
                 </p>
               )}
             </>

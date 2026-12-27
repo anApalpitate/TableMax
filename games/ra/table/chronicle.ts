@@ -1,3 +1,4 @@
+import type { TableProps } from '@tablemax/web-host';
 import {
   allPass,
   face,
@@ -8,7 +9,42 @@ import {
   type Tile,
 } from './domain';
 
-export type RecordLine = { label: string; seat: string | null; tiles: Tile[] };
+export type RecordLine = {
+  label: string;
+  seat: string | null;
+  tiles: Tile[];
+  gap?: true;
+};
+
+type Stamp = Pick<
+  TableProps['view'],
+  'instanceId' | 'branch' | 'revision' | 'self'
+>;
+
+/** A resync is a transport event. Only consecutive authoritative states support inferences. */
+export function recordChange(before: Stamp, after: Stamp) {
+  if (
+    before.instanceId !== after.instanceId ||
+    before.branch !== after.branch ||
+    before.self.role !== after.self.role ||
+    before.self.seatId !== after.self.seatId ||
+    after.revision < before.revision
+  )
+    return 'replace';
+  if (before.revision === after.revision) return 'same';
+  return after.revision === before.revision + 1 ? 'next' : 'gap';
+}
+
+export function recordGap(lines: RecordLine[]): RecordLine[] {
+  if (!lines.length || lines[0]?.gap) return lines;
+  const gap: RecordLine = {
+    gap: true,
+    seat: null,
+    tiles: [],
+    label: '同步期间的部分行动未记录',
+  };
+  return [gap, ...lines].slice(0, 120);
+}
 
 /** Each line comes from the visible before/after pair or one public cue.
  * Deliberately store no score, per-player down values, or future draw data. */

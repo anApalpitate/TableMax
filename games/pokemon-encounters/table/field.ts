@@ -158,10 +158,10 @@ export function field(view: View) {
     if (looking) return '仅你可见，暗牌仍朝下';
     if (dealt) return '翻开后全桌可见';
     if (targets.length) return brief + ' 将交给你';
-    if (phase === 'rocket-pikachu') return '同一格全部弃底，再补明牌';
+    if (phase === 'rocket-pikachu') return '每人弃掉这格的牌，补一张明牌';
     if (passing && actor)
-      return brief + ' → ' + (lastPass ? '弃牌底' : short(next(actor)));
-    return brief + ' → 弃牌顶';
+      return brief + ' → ' + (lastPass ? '弃牌堆底' : short(next(actor)));
+    return brief + ' → 弃牌堆顶';
   }
   function confirm(d: Choice) {
     const i = d.first;

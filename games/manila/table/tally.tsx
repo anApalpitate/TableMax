@@ -295,7 +295,7 @@ function Table() {
               <Peso amount={player.cash} />
               <span>股份 {player.shareCount}</span>
               <span>质押 {player.mortgageCount}</span>
-              <span>余 {player.availableWorkers} 人</span>
+              <span>待派 {player.availableWorkers} 人</span>
               {status && <b>{status}</b>}
               {player.revealedShares.length > 0 && (
                 <span>
@@ -338,8 +338,12 @@ function Fleet() {
       {!!g.boats.length && (
         <div className="mh-list">
           {g.boats.map((b) => (
-            <section key={b.cargo} className="mh-line">
-              <b style={{ color: palette[b.cargo] }}>{names[b.cargo]}船</b>
+            <section
+              key={b.cargo}
+              className="mh-line mh-fleet"
+              style={{ '--mh-cargo': palette[b.cargo] } as CSSProperties}
+            >
+              <b>{names[b.cargo]}船</b>
               <span>{destination(b)}</span>
               <span>
                 {b.plundered
@@ -362,12 +366,15 @@ function Fleet() {
         {g.spaces
           .filter((s) => s.kind !== 'cargo')
           .map((s) => (
-            <div key={s.id}>
+            <div key={s.id} data-taken={!!s.occupant}>
               <b>{postName(s)}</b>
               <span>{s.occupant ? p.seat(s.occupant) : '空位'}</span>
               <span>
-                费 {s.cost}
-                {s.payout ? ' 收 ' + s.payout : ''}
+                {s.kind === 'insurance'
+                  ? '先收 10，承担修船费'
+                  : '派人付 ' +
+                    s.cost +
+                    (s.payout ? ' · 有船停靠收 ' + s.payout : '')}
               </span>
             </div>
           ))}

@@ -183,7 +183,13 @@ export function Plaques() {
           >
             {anchors.compact && bidding ? (
               <>
-                <strong>{p.label(id)}</strong>
+                <strong title={p.label(id)}>
+                  {id === p.me
+                    ? '你'
+                    : anchors.tiny && p.label(id).length > 3
+                      ? p.seat(id)
+                      : p.label(id)}
+                </strong>
                 <span>
                   {out
                     ? '弃拍'
@@ -191,7 +197,7 @@ export function Plaques() {
                       ? '领先 ' + g.auction.bid
                       : g.turnSeat === id
                         ? '竞价中'
-                        : '候价'}
+                        : '等出价'}
                 </span>
               </>
             ) : (

@@ -10,6 +10,7 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
 import { localFile } from '../runner/evidence.mjs';
 
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -64,14 +65,27 @@ export async function materializeScene(taskRoot, build) {
       await writeFile(file, output.get(name).bytes, { flag: 'wx' });
     }
     written = size;
-    try {
-      await rename(staging, base);
-    } catch (error) {
-      if (
-        !['EEXIST', 'ENOTEMPTY', 'EPERM', 'EACCES'].includes(error.code) ||
-        !(await present())
-      )
-        throw error;
+    // Newly written files can still have a short-lived Windows sharing lock.
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await rename(staging, base);
+        break;
+      } catch (error) {
+        if (
+          !['EEXIST', 'ENOTEMPTY', 'EPERM', 'EACCES', 'EBUSY'].includes(
+            error.code,
+          )
+        )
+          throw error;
+        if (await present()) break;
+        if (
+          process.platform !== 'win32' ||
+          attempt === 5 ||
+          !['EPERM', 'EBUSY'].includes(error.code)
+        )
+          throw error;
+        await wait(50 * 2 ** attempt);
+      }
     }
   }
   const verify = async () => {

@@ -297,6 +297,51 @@
   height: max(100px, calc(118 * var(--pk-size)));
   object-fit: contain;
 }
+.pk-field-summary,
+.pk-pile-title,
+.pk-empty-log {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pk-field-summary {
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.pk-empty-log {
+  margin: 10px auto;
+  padding: 1em;
+  max-width: 42em;
+  background: linear-gradient(110deg, #e2f1ce, #f9ffe9);
+  border: 1px solid #9bbb82;
+  border-radius: 16px;
+  box-shadow: inset 0 2px #fff9;
+}
+.pk-empty-log svg {
+  width: 3.5em;
+  height: 3.5em;
+  flex: none;
+}
+.pk-empty-log h3,
+.pk-pile-title {
+  margin: 0;
+  font-size: max(20px, var(--pk-type));
+}
+.pk-events li[data-latest='true'] {
+  background: linear-gradient(100deg, #daf1c8, #fffce9);
+  border-color: #64a281;
+  box-shadow: inset 5px 0 #258267;
+}
+.pk-log-entry .pk-log-latest {
+  display: inline-block;
+  float: left;
+  font-size: 16px;
+  padding: 1px 7px;
+  margin-right: 8px;
+  border-radius: 6px;
+  color: #fff7cc;
+  background: #146354;
+}
 .pk-events {
   list-style: none;
   padding: 0;
@@ -555,9 +600,8 @@
 .pk-whole-detail-head h2 {
   font-size: max(18px, 2.4cqw);
   margin: 0 auto 0 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
 }
 .pk-detail-slot {
   width: 100%;

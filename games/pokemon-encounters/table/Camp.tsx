@@ -58,7 +58,7 @@ function Header({ c }: { c: CampProps }) {
         {me && !l.tiny && (
           <div className="pk-you">
             <Badge t={t} id={me} picture={c.avatar(me)} />
-            <span>{t.name(me)}</span>
+            <span title={t.name(me)}>你</span>
             <Stars count={game.winsBySeat[me]!} />
           </div>
         )}
@@ -101,7 +101,7 @@ function Header({ c }: { c: CampProps }) {
             </svg>
           </button>
         )}
-        {!l.tiny && (
+        {l.w >= 552 && (
           <button
             type="button"
             aria-label="记录"
@@ -159,7 +159,7 @@ function Caption({ c, seat, b }: { c: CampProps; seat: string; b: Board }) {
             data-on={t.active(seat) || t.winners.includes(seat)}
           >
             <Badge t={t} id={seat} picture={c.avatar(seat)} />
-            <b>{t.name(seat)}</b>
+            <b title={t.name(seat)}>{t.name(seat)}</b>
             {score && <strong>{score.total} 分</strong>}
             {t.dealt && t.game.initialDone.includes(seat) && (
               <span className="pk-done">已翻</span>
@@ -482,8 +482,8 @@ function hint(c: CampProps) {
       : '等待其他人翻牌';
   if (t.passing && actor)
     return t.lastPass
-      ? '最后一棒，换出牌放弃牌底'
-      : '换出牌传给 ' + t.short(t.next(actor));
+      ? '最后一棒，换出的牌放到弃牌堆底'
+      : '换出的牌传给 ' + t.short(t.next(actor));
   if (!t.playing) {
     const recent = game.events.at(-1);
     return recent ? t.recount(recent) : '';
@@ -492,7 +492,7 @@ function hint(c: CampProps) {
     case 'mew-other':
       return '选朋友的一张牌';
     case 'mew-self':
-      return '必须换入，不发动能力';
+      return '选自己的位置换入，能力不触发';
     case 'charizard-choice':
       return '选一张自己的暗牌';
     case 'charizard-view':
@@ -500,7 +500,7 @@ function hint(c: CampProps) {
     case 'snorlax-choice':
       return '选两格，保持牌面朝向';
     case 'rocket-pikachu':
-      return '选一格，全桌同位换新牌';
+      return '选一格，每人都要换掉这格的牌';
     case 'rocket-meowth':
       return '必须换入火箭队';
     case 'place': {

@@ -7,7 +7,12 @@ import {
 } from '@tablemax/web-host';
 import { audio, type Sound } from './assets';
 import { type Table, type Tile } from './domain';
-import { publicRecord, type RecordLine } from './chronicle';
+import {
+  publicRecord,
+  recordChange,
+  recordGap,
+  type RecordLine,
+} from './chronicle';
 
 export interface Receipt {
   previous: Table;
@@ -78,29 +83,25 @@ export function useReceipt(
     const old = previous.current;
     previous.current = { table: t, v: view, snapshot: resync };
     if (!old) return;
-    const before = old.v;
-    const same =
-      before.instanceId === view.instanceId &&
-      before.branch === view.branch &&
-      before.self.role === view.self.role &&
-      before.self.seatId === view.self.seatId;
-    if (
-      !same ||
-      old.snapshot !== resync ||
-      view.revision < before.revision ||
-      view.revision > before.revision + 1
-    ) {
+    const mode = recordChange(old.v, view);
+    const resynced = old.snapshot !== resync;
+    if (resynced || mode === 'replace' || mode === 'gap') show(undefined);
+    if (mode === 'replace') {
       add(publicRecord(t));
-      show(undefined);
       return;
     }
     if (
-      view.revision === before.revision ||
+      mode === 'same' ||
       JSON.stringify(old.table.game) === JSON.stringify(t.game)
     )
       return;
+    if (mode === 'gap') {
+      add(recordGap);
+      return;
+    }
     const entries = publicRecord(t, old.table);
     if (entries.length) add((lines) => [...entries, ...lines].slice(0, 120));
+    if (resynced) return;
     const change = transition(old.table, t);
     if (!change) return;
     show({

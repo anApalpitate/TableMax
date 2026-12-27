@@ -172,6 +172,20 @@ export function Auction() {
                 data-active={s.id === grid.actor}
                 data-winner={s.id === leader.id}
                 title={s.name}
+                aria-label={
+                  s.no +
+                  ' 号 ' +
+                  s.name +
+                  (s.id === leader.id
+                    ? '，出价最高'
+                    : s.id === grid.actor
+                      ? '，轮到报价'
+                      : a.passes.includes(s.id) ||
+                          grid.bought.includes(s.id) ||
+                          grid.passed.includes(s.id)
+                        ? '，不再竞价'
+                        : '，等待报价')
+                }
               >
                 <Person seat={s} label={false} />
               </span>
@@ -204,7 +218,7 @@ export function Auction() {
             <span>现金不足，无法加价</span>
           )}
           <Confirm action={choices('pass')[0]} kind="metal">
-            退出本次
+            退出竞拍
           </Confirm>
         </div>
       )}
