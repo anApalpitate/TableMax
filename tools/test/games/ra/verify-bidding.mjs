@@ -174,11 +174,17 @@ await verifyBidding('ra', async (env) => {
           checkMetrics(metrics);
           env.report.viewports.push({ device, width, height, metrics });
           if (c === phone) {
-            assertViewport({ lot: metrics.lot, panel: metrics.panel });
             assert.ok(
-              metrics.panel.x >= metrics.lot.x + metrics.lot.width - 1,
-              'Landscape bidding must sit to the right of the visible lot',
+              metrics.panel && metrics.firstTile,
+              'Bid and lot are present',
             );
+            assertViewport({ lot: metrics.lot, panel: metrics.panel });
+            assertViewport({
+              width,
+              height,
+              lot: metrics.firstTile,
+              panel: metrics.panel,
+            });
             await bids.locator('button').first().tap({ trial: true });
             await bids.locator('.ra-bid:enabled').last().tap({ trial: true });
             if (height < 800) await phone.capture('short-' + height, measure);
