@@ -12,6 +12,7 @@ import {
 import type { GameHost, GameClient, GameHostSlots } from './types';
 import { presentationServices } from './presentation-services';
 export type {
+  TableProps,
   GameHost,
   GameClient,
   GameCommand,
@@ -19,6 +20,7 @@ export type {
 } from './types';
 export type { RoomFeedback, PublicAction } from '@tablemax/protocol';
 export { WEB_HOST_VERSION } from './types';
+export * as Miniature from './miniature';
 export { resourceUrl } from './resource-url';
 export { TableScene, type TableSceneProps } from './scene/TableScene';
 export { tableGeometry, type TableRect } from './scene/geometry';

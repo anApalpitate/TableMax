@@ -3,6 +3,22 @@ import type { RoomView, RoomFeedback, Command } from '@tablemax/protocol';
 import type { JsonValue } from '@tablemax/game-sdk';
 
 export const WEB_HOST_VERSION = 1;
+/** Transport-independent surface shared by the trial room and game-owned tables.
+ * The host passes exactly one identity's projection. Local drafts stay in the table. */
+export interface TableProps {
+  view: RoomView;
+  act(action: unknown): Promise<boolean>;
+  locked: boolean;
+  muted: boolean;
+  reducedMotion: boolean;
+  finished: boolean;
+  menu(): void;
+  replay?: () => void;
+  avatarFor?: (id: string) => string;
+  /** Changes when a fresh snapshot replaces a disconnected or hidden view. */
+  resync?: number;
+}
+
 export type GameCommand = Extract<
   Command['command'],
   { type: 'game' | 'lifecycle' | 'resume' | 'replay' }
