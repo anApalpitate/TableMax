@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Drawing;
 using System.IO;
 using System.Text;
 using System.Threading.Tasks;
@@ -38,9 +37,8 @@ namespace TableMax.Installation
             }
             Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
             int result = 1;
-            using (var feedback = new Form { Text = "TableMax", ClientSize = new Size(440, 122), FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterScreen, ControlBox = false, BackColor = Color.FromArgb(244, 250, 246), AutoScaleMode = AutoScaleMode.Dpi })
+            using (var feedback = new TableMax.Desktop.StartupFeedback(updateRequest, true))
             {
-                feedback.Controls.Add(new Label { Dock = DockStyle.Fill, Padding = new Padding(24), Font = new Font("Microsoft YaHei UI", 12), TextAlign = ContentAlignment.MiddleLeft, Text = updateRequest ? "正在打开程序更新…\n已有 TableMax 窗口将直接显示更新面板。" : "正在启动 TableMax…\n正在核对程序并打开主机窗口，请稍候。" });
                 feedback.Shown += async (_, __) =>
                 {
                     try { result = await Task.Run(() => Launch(args)); }

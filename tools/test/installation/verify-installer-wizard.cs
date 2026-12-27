@@ -416,10 +416,11 @@ internal static class InstallerWizardHarness
             {
                 using (var updater = StartTracked(Text("updater"), desktopName))
                 {
-                    IntPtr feedback = Wait(() => Windows().FirstOrDefault(handle => ProcessId(handle) == updater.Id && Caption(handle) == "TableMax"), "First real Updater feedback", 10000);
+                    const string feedbackText = "正在打开程序更新 · 已有窗口将直接显示更新面板";
+                    IntPtr feedback = Wait(() => Windows().FirstOrDefault(handle => ProcessId(handle) == updater.Id && Caption(handle) == feedbackText), "First real Updater feedback", 10000);
                     LastWindow = feedback;
-                    string[] texts = Children(feedback).Select(Caption).Where(value => value.Length != 0).ToArray();
-                    Require(texts.Any(value => value.Contains("正在打开程序更新") && value.Contains("已有 TableMax 窗口将直接显示更新面板")), "First Updater feedback is not the expected Chinese text");
+                    string[] texts = { Caption(feedback) };
+                    Require(texts.Single() == feedbackText, "First Updater feedback should identify both the update and the existing window");
                     Require(!File.Exists(Text("receipt")), "Native started before initial feedback and mutex release");
                     Require(OwnProcesses().SequenceEqual(new[] { updater.Id }), "Another Native started before operation release");
                     Capture(feedback, "updater-first-chinese-feedback");
@@ -524,8 +525,16 @@ internal static class InstallerWizardHarness
         Capture(window, "directory-changed");
         Click(window, "next");
         TaskControl task = Wait(() => FindTask(window), "Accessible desktop shortcut task", 10000);
-        IntPtr migration = Wait(() => FindMigrationCheck(window), "Visible Chinese migration option", 5000);
-        Require(!MigrationState(migration), "Version migration must initially be unchecked");
+        var version = FileVersionInfo.GetVersionInfo(Text("installer"));
+        Require(version.FileMajorPart == 1, "Unexpected installer major version");
+        bool offersMigration = version.FileMinorPart >= 1;
+        IntPtr migration = IntPtr.Zero;
+        if (offersMigration) {
+            migration = Wait(() => FindMigrationCheck(window), "Visible Chinese migration option", 5000);
+            Require(!MigrationState(migration), "Version migration must initially be unchecked");
+        } else {
+            Require(FindMigrationCheck(window) == IntPtr.Zero && !Children(window).Any(handle => Caption(handle).Contains("迁移")), "A pre-1.1 installer must only offer shortcuts");
+        }
         bool initialTask = TaskState(task);
         SetTask(task, false);
         SetTask(task, true);
@@ -535,39 +544,43 @@ internal static class InstallerWizardHarness
         Check("desktop-task-on-off", new { initial = initialTask, transitions = new[] { "off", "on", "off" }, checkedObserved = true, uncheckedObserved = true });
         Click(window, "next");
         WaitReady(window);
-        Check("migration-default-unchecked-and-skip", new { selected = false, readyObserved = true, migrationPageObserved = false, installInvoked = false });
-        Capture(window, "ready-migration-unselected");
-        Click(window, "back");
-        migration = Wait(() => FindMigrationCheck(window), "Migration option after Back", 5000);
-        Require(!MigrationState(migration), "Back must retain the unchecked migration option");
-        SetMigration(migration, true);
-        Click(window, "next");
-        IntPtr migrationEdit = WaitMigrationEdit(window);
-        string automaticValue = Caption(migrationEdit);
-        if (Text("migrationSourceState") == "present") Require(SamePath(automaticValue, expectedDefault), "Existing src/TableMax must prefill the migration directory");
-        else Require(automaticValue == "", "Absent src/TableMax must leave migration directory empty");
-        Check("migration-auto-source-" + Text("migrationSourceState"), new { sourceExists = Text("migrationSourceState") == "present", value = automaticValue, expected = Text("migrationSourceState") == "present" ? expectedDefault : "", selected = true });
-        Capture(window, "migration-automatic-" + Text("migrationSourceState"));
-        SendText(migrationEdit, Text("migrationSource"));
-        Require(SamePath(Caption(migrationEdit), Text("migrationSource")), "Manual migration path must be retained");
-        Click(window, "back");
-        migration = Wait(() => FindMigrationCheck(window), "Migration option before deselection", 5000);
-        Require(MigrationState(migration), "Migration selection disappeared after Back");
-        SetMigration(migration, false);
-        Click(window, "next");
-        WaitReady(window);
-        Capture(window, "ready-migration-deselected");
-        Click(window, "back");
-        migration = Wait(() => FindMigrationCheck(window), "Migration option before reselection", 5000);
-        Require(!MigrationState(migration), "Deselected migration must stay deselected");
-        SetMigration(migration, true);
-        Click(window, "next");
-        migrationEdit = WaitMigrationEdit(window);
-        Require(SamePath(Caption(migrationEdit), Text("migrationSource")), "Toggling migration must preserve the manually entered directory");
-        Check("migration-manual-source-preserved-and-controlled", new { selected = true, manualSource = Caption(migrationEdit), unselectedSkipped = true, reselectedRetainedManual = true, commitInvoked = false });
-        Capture(window, "migration-manual-retained");
-        Click(window, "next");
-        WaitReady(window);
+        if (offersMigration)
+        {
+            Check("migration-default-unchecked-and-skip", new { selected = false, readyObserved = true, migrationPageObserved = false, installInvoked = false });
+            Capture(window, "ready-migration-unselected");
+            Click(window, "back");
+            migration = Wait(() => FindMigrationCheck(window), "Migration option after Back", 5000);
+            Require(!MigrationState(migration), "Back must retain the unchecked migration option");
+            SetMigration(migration, true);
+            Click(window, "next");
+            IntPtr migrationEdit = WaitMigrationEdit(window);
+            string automaticValue = Caption(migrationEdit);
+            if (Text("migrationSourceState") == "present") Require(SamePath(automaticValue, expectedDefault), "Existing src/TableMax must prefill the migration directory");
+            else Require(automaticValue == "", "Absent src/TableMax must leave migration directory empty");
+            Check("migration-auto-source-" + Text("migrationSourceState"), new { sourceExists = Text("migrationSourceState") == "present", value = automaticValue, expected = Text("migrationSourceState") == "present" ? expectedDefault : "", selected = true });
+            Capture(window, "migration-automatic-" + Text("migrationSourceState"));
+            SendText(migrationEdit, Text("migrationSource"));
+            Require(SamePath(Caption(migrationEdit), Text("migrationSource")), "Manual migration path must be retained");
+            Click(window, "back");
+            migration = Wait(() => FindMigrationCheck(window), "Migration option before deselection", 5000);
+            Require(MigrationState(migration), "Migration selection disappeared after Back");
+            SetMigration(migration, false);
+            Click(window, "next");
+            WaitReady(window);
+            Capture(window, "ready-migration-deselected");
+            Click(window, "back");
+            migration = Wait(() => FindMigrationCheck(window), "Migration option before reselection", 5000);
+            Require(!MigrationState(migration), "Deselected migration must stay deselected");
+            SetMigration(migration, true);
+            Click(window, "next");
+            migrationEdit = WaitMigrationEdit(window);
+            Require(SamePath(Caption(migrationEdit), Text("migrationSource")), "Toggling migration must preserve the manually entered directory");
+            Check("migration-manual-source-preserved-and-controlled", new { selected = true, manualSource = Caption(migrationEdit), unselectedSkipped = true, reselectedRetainedManual = true, commitInvoked = false });
+            Capture(window, "migration-manual-retained");
+            Click(window, "next");
+            WaitReady(window);
+        }
+        else Check("migration-absent-before-1-1", new { version = version.FileVersion, checkbox = false, migrationPageObserved = false, installInvoked = false });
         Check("ready-observed-without-install-invocation", new { installButtonObserved = true, installInvoked = false });
         Capture(window, "ready-no-install");
         Click(window, "back");

@@ -42,6 +42,7 @@ const helperSources = [
   'apps/desktop/installation-runtime/DataCompatibility.cs',
 ];
 const launcherSources = [
+  'apps/desktop/native/StartupFeedback.cs',
   coreSource,
   'apps/desktop/installation/InstalledLauncher.cs',
 ];
@@ -257,6 +258,15 @@ export function embeddedUninstallHelperInclude(helper) {
   };
 }
 
+// Bound to the candidate build. The installed application's version never
+// enables a migration control on a pre-1.1 installer.
+export function installerSupportsMigration(buildVersion) {
+  const parts = buildVersion.split('.');
+  const revision = Number(parts.pop());
+  const parsed = versionIdentity(parts.join('.'), revision);
+  assert.equal(parsed.buildVersion, buildVersion);
+  return Number(parts[1]) >= 1;
+}
 export async function compileInstallationScript({
   candidateDirectory,
   outputPath,
@@ -299,6 +309,8 @@ export async function compileInstallationScript({
     Object.entries(definitions)
       .map(([name, value]) => '#define ' + name + ' ' + issString(value))
       .join('\n') +
+      '\n#define EnableMigration ' +
+      (installerSupportsMigration(buildVersion) ? '1' : '0') +
       '\n#define FixtureBuild ' +
       (fixture ? '1' : '0') +
       '\n',

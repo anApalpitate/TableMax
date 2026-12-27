@@ -36,6 +36,7 @@ const productIds = [
 ];
 const source = 'tools/test/installation/verify-installer-wizard.cs';
 const entrySources = [
+  'apps/desktop/native/StartupFeedback.cs',
   'apps/desktop/installation/InstalledLauncher.cs',
   'apps/desktop/installation/Updater.cs',
   'apps/desktop/installation-runtime/InstallationCore.cs',
@@ -728,9 +729,13 @@ export async function verifyInstallerWizard({
           : [
               'actual-initial-directory-and-exact-notice',
               'desktop-task-on-off',
-              'migration-default-unchecked-and-skip',
-              'migration-auto-source-' + migrationSource,
-              'migration-manual-source-preserved-and-controlled',
+              ...(Number(report.delivery.buildVersion.split('.')[1]) >= 1
+                ? [
+                    'migration-default-unchecked-and-skip',
+                    'migration-auto-source-' + migrationSource,
+                    'migration-manual-source-preserved-and-controlled',
+                  ]
+                : ['migration-absent-before-1-1']),
               'ready-observed-without-install-invocation',
               'back-retains-target-and-shortcut-choice',
               'owned-cancel-confirmation',

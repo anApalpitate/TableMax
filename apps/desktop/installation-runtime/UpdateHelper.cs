@@ -450,8 +450,10 @@ namespace TableMax.Installation
                 if (comparison < 0 || (comparison == 0 && (next.payloadManifestSha256 != previous.payloadManifestSha256 || next.currentMappingSha256 != previous.currentMappingSha256 || newReceipt.sha256 != previousReceipt.sha256 || newReceipt.bytes != previousReceipt.bytes))) throw new HelperError(10, "降级或相同构建不同内容已被拒绝。");
             }
             else foreach (var file in next.files) { var destination = InstallationCore.Member(root, file.path); if (File.Exists(destination) || Directory.Exists(destination)) throw new HelperError(10, "首次安装的受管目标已有未知内容，已保留。"); }
-            Progress("stop"); CheckUnknownApp(root, previous); Stop(root, true);
             var migration = Get("migration-root", false);
+            if (migration != null && InstallationCore.Version4(next.buildVersion) < new Version(1, 1, 0, 0))
+                throw new HelperError(10, "当前版本不支持指定旧版本数据目录。原文件已保留。");
+            Progress("stop"); CheckUnknownApp(root, previous); Stop(root, true);
             var box = InstallationCore.Box(root);
             var application = Path.Combine(candidate, "data", "app");
             var dataIdentity = DataIdentity.Installed(next);

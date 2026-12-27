@@ -56,8 +56,13 @@ chinese.WizardSelectDir=选择安装位置
 chinese.SelectDirDesc=TableMax 应安装在哪里？
 chinese.SelectDirLabel3=选择安装位置，然后点击下一步。安装目录中的其他资料会保留。
 chinese.WizardSelectTasks=选择安装选项
+#if EnableMigration
 chinese.SelectTasksDesc=选择快捷方式及版本迁移选项。
 chinese.SelectTasksLabel2=请选择是否创建桌面快捷方式，以及是否迁移旧版本数据。
+#else
+chinese.SelectTasksDesc=选择快捷方式。
+chinese.SelectTasksLabel2=请选择是否创建桌面快捷方式。
+#endif
 chinese.WizardReady=准备安装
 chinese.ReadyLabel1=已准备在所选位置安装完整 TableMax。
 chinese.ButtonNext=下一步(&N) >
@@ -91,10 +96,12 @@ Name: "{code:DesktopShortcutRoot}\{#ProductName}"; Filename: "{app}\TableMax.exe
 var
   Confirmed: Boolean;
   ResultCode: Integer;
+#if EnableMigration
   MigrationPage: TWizardPage;
   MigrationCheck: TNewCheckBox;
   MigrationEdit: TNewEdit;
   MigrationBrowse: TNewButton;
+#endif
   InstallProgress: TOutputProgressWizardPage;
   InstallProgressActive: Boolean;
   CompatibilityReason: String;
@@ -124,6 +131,7 @@ begin
   Result := '"' + Value + '"';
 end;
 
+#if EnableMigration
 procedure BrowseMigration(Sender: TObject);
 var
   Directory: String;
@@ -189,10 +197,21 @@ begin
   end;
 end;
 
+#else
+function MigrationSelectionError: String;
+begin
+  Result := '';
+  if Trim(ExpandConstant('{param:TABLEMAXMIGRATION|}')) <> '' then
+    Result := '当前版本不支持指定旧版本数据目录。原文件已保留。';
+end;
+#endif
+
 procedure InitializeWizard;
 var
   Notice: TNewStaticText;
+#if EnableMigration
   DefaultMigration: String;
+#endif
 begin
   InstallProgress := CreateOutputProgressPage('正在安装 TableMax', '请稍候，安装完成后会自动进入下一步。');
   WizardForm.NextButton.Font.Size := 14;
@@ -207,6 +226,7 @@ begin
   Notice.AutoSize := False;
   Notice.WordWrap := True;
   Notice.Caption := '不推荐安装在C盘，因为这是一个有良心的安装包';
+#if EnableMigration
   MigrationCheck := TNewCheckBox.Create(WizardForm);
   MigrationCheck.Parent := WizardForm.SelectTasksPage;
   MigrationCheck.Left := WizardForm.TasksList.Left;
@@ -230,6 +250,7 @@ begin
   MigrationBrowse.Width := ScaleX(90);
   MigrationBrowse.Caption := '浏览…';
   MigrationBrowse.OnClick := @BrowseMigration;
+#endif
 end;
 
 procedure ShowInstallProgress(const Caption, Detail: String; Completed, Total: Integer);
@@ -301,14 +322,19 @@ end;
 
 procedure CommitCandidate;
 var
-  Arguments, Target, Migration, Independent: String;
+  Arguments, Target, Independent: String;
+#if EnableMigration
+  Migration: String;
+#endif
 begin
   begin
     Arguments := '--commit --progress --root=' + Quoted(ExpandConstant('{app}')) + ' --candidate=' + Quoted(ExpandConstant('{tmp}\candidate')) + ' --manifest=' + Quoted(ExpandConstant('{tmp}\candidate\installation-manifest.json')) + ' --installer-source=' + Quoted(ExpandConstant('{srcexe}'));
     Target := ExpandConstant('{param:TABLEMAXTARGET|}');
     if Target <> '' then Arguments := Arguments + ' --target=' + Quoted(Target);
+#if EnableMigration
     Migration := SelectedMigrationRoot;
     if Migration <> '' then Arguments := Arguments + ' --migration-root=' + Quoted(Migration);
+#endif
     Independent := ExpandConstant('{param:TABLEMAXINDEPENDENT|}');
     if (Independent <> '') and ((not WizardSilent) or (Independent <> '1')) then RaiseException('独立新局需在安装界面确认，或由静默安装明确指定独立数据。');
     if Independent = '1' then Arguments := Arguments + ' --independent-data';

@@ -4,9 +4,19 @@ import { join, resolve, dirname } from 'node:path';
 import test from 'node:test';
 import {
   embeddedUninstallHelperInclude,
+  installerSupportsMigration,
   moveNewInstaller,
 } from './installation-package.mjs';
 import { hash } from './installation-toolchain.mjs';
+
+test('only installers starting at 1.1 expose version migration', () => {
+  for (const version of ['1.0.0.0', '1.0.9.4', '1.0.65534.65534'])
+    assert.equal(installerSupportsMigration(version), false);
+  for (const version of ['1.1.0.0', '1.1.0.4', '1.10.1.0'])
+    assert.equal(installerSupportsMigration(version), true);
+  for (const version of ['1.1.0', '1.1.0.', '1.1.0.1.0', '1.x.0.1'])
+    assert.throws(() => installerSupportsMigration(version));
+});
 
 test(
   'move original installer without replacing an EXE or its sidecar',
