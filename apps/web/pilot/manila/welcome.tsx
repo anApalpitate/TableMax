@@ -1,0 +1,545 @@
+import {
+  actualCost,
+  cargo,
+  initialDraft,
+  legal,
+  names,
+  payoutHint,
+  pilotLabel,
+  postName,
+  risk,
+  sameSetup,
+  signed,
+  type Action,
+} from './voyage';
+import { Peso, Seat, useChart } from './signs';
+import { BondCheck } from './tally';
+import { nextGrade } from './accounts';
+
+export function Mast({
+  menu,
+  art,
+}: {
+  menu: () => void;
+  art: 'loading' | 'ready' | 'fallback';
+}) {
+  const { p, open } = useChart();
+  const { g } = p;
+  const current =
+    (p.result ? (p.me ?? g.harborMaster) : g.turnSeat) ?? g.harborMaster;
+  const title = p.result
+    ? p.me
+      ? '我的席位'
+      : '港务长'
+    : p.acting
+      ? '轮到我'
+      : p.heading
+        ? '先叫价'
+        : '行动席';
+  return (
+    <header className="mh-mast">
+      <button
+        className="mh-actor"
+        type="button"
+        aria-label="查看同桌与行情"
+        onClick={() => open('table')}
+      >
+        {current && <Seat id={current} />}
+        <span className="mh-actor-label">{title}</span>
+        <strong>{p.label(current)}</strong>
+        {(p.acting || (p.result && p.me)) && <em>我</em>}
+      </button>
+      <h2>{p.name}</h2>
+      <span className="mh-journal">第 {g.voyage} 航次</span>
+      {g.boats.length > 0 && (
+        <span className="mh-journal">航行 {g.movement} / 3</span>
+      )}
+      {art !== 'ready' && (
+        <span className="mh-art-state" role="status">
+          {art === 'loading' ? (
+            <>
+              <i className="mh-firing" />
+              3D 加载中
+            </>
+          ) : (
+            '平面模式'
+          )}
+        </span>
+      )}
+      <span className="mh-space" />
+      {p.self && (
+        <button
+          className="mh-wallet"
+          aria-label={
+            '我的股份 ' +
+            p.self.shares.length +
+            ' 股，现金 ' +
+            p.self.cash +
+            ' 比索'
+          }
+          type="button"
+          onClick={() => open('shares')}
+        >
+          <Peso amount={p.self.cash} />
+          <span>股份 {p.self.shares.length}</span>
+        </button>
+      )}
+      <button
+        type="button"
+        aria-label="航次账册"
+        className="mh-top-button"
+        onClick={() =>
+          open(p.records ? 'receipts' : g.boats.length ? 'fleet' : 'table')
+        }
+      >
+        <svg viewBox="0 0 28 28" aria-hidden="true">
+          <path d="M14 7C11 4 7 4 3 4v18c5 0 8 0 11 2 3-2 6-2 11-2V4c-4 0-8 0-11 3Zm0 0v17M6.5 10l4 .7m7 0 4-.7m-15 5 4 .7m7 0 4-.7" />
+        </svg>
+        <span>账册</span>
+      </button>
+      <button
+        type="button"
+        aria-label="游戏菜单"
+        className="mh-top-button"
+        onClick={menu}
+      >
+        <svg aria-hidden="true" viewBox="0 0 28 28">
+          <path d="M4 6h20M4 14h20M4 22h20" />
+        </svg>
+      </button>
+    </header>
+  );
+}
+
+type Send = (action: Action) => void;
+function Bid({ send }: { send: Send }) {
+  const { p, d, edit, pending, commit } = useChart();
+  const { bids } = p;
+  const low = bids.at(0)?.amount ?? 0,
+    high = bids.at(-1)?.amount ?? 0;
+  const selected = bids.find((a) => a.amount === d.bid);
+  function modify(amount: number) {
+    edit({ bid: Math.min(high, Math.max(low, Math.floor(amount))) });
+  }
+  return (
+    <>
+      <button
+        type="button"
+        data-act="exit"
+        disabled={pending}
+        onClick={() => commit('pass')}
+      >
+        弃拍
+      </button>
+      {!low ? (
+        <span>额度不足，无法加价</span>
+      ) : (
+        <>
+          <span className="mh-cap">上限 {high}</span>
+          <div className="mh-price">
+            {[-5, -1, 1, 5].map((step) => (
+              <span key={step}>
+                {step === 1 && (
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    aria-label="出价金额"
+                    min={low}
+                    max={high}
+                    value={d.bid || ''}
+                    disabled={pending}
+                    onBlur={() => modify(d.bid)}
+                    onChange={(e) =>
+                      edit({
+                        bid: Math.min(
+                          high,
+                          Math.max(0, Math.floor(Number(e.target.value))),
+                        ),
+                      })
+                    }
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && selected) send(selected);
+                    }}
+                  />
+                )}
+                <button
+                  type="button"
+                  disabled={
+                    pending || (step > 0 ? d.bid >= high : d.bid <= low)
+                  }
+                  onClick={() => modify(d.bid + step)}
+                >
+                  {signed(step)}
+                </button>
+              </span>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="mh-main"
+            data-act="bid"
+            disabled={pending || !selected}
+            onClick={() => selected && send(selected)}
+          >
+            出价 {d.bid || '…'}
+          </button>
+          {d.bid > (p.self?.cash ?? 0) && (
+            <span className="mh-on-credit">
+              中标须押 {Math.ceil((d.bid - p.self!.cash) / 12)} 股
+            </span>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
+function Confirm({ name, text }: { name: string; text: string }) {
+  const { d, commit, edit, pending } = useChart();
+  return (
+    <>
+      <span className="mh-proposal" aria-live="polite">
+        {text}
+      </span>
+      <button
+        type="button"
+        data-act="cancel"
+        disabled={pending}
+        onClick={() => edit({ selected: '' })}
+      >
+        取消
+      </button>
+      <button
+        className="mh-main"
+        type="button"
+        data-act="confirm"
+        disabled={pending}
+        onClick={() => commit(d.selected)}
+      >
+        {name}
+      </button>
+    </>
+  );
+}
+
+function PlayerActions({ send, near }: { send: Send; near: string }) {
+  const { p, d, edit, pending, commit } = useChart();
+  const { g } = p;
+  const selected = legal(p, d.selected);
+  const funds = p.self!.cash;
+  const credit = (n: number) =>
+    n > funds ? '，须押 ' + Math.ceil((n - funds) / 12) + ' 股' : '';
+  switch (g.phase) {
+    case 'auction':
+      return <Bid send={send} />;
+    case 'share': {
+      if (selected?.type === 'buy-share') {
+        const n = Math.max(5, g.market[selected.cargo]);
+        return (
+          <Confirm
+            name={'买' + names[selected.cargo] + '股'}
+            text={'支付 ' + n + ' 比索' + credit(n)}
+          />
+        );
+      }
+      return (
+        <>
+          <span>每航次可购一股，最低 5 比索</span>
+          <button
+            type="button"
+            data-act="skip-share"
+            disabled={pending}
+            onClick={() => commit('skip-share')}
+          >
+            不购股
+          </button>
+        </>
+      );
+    }
+    case 'setup': {
+      const amount = d.setup.positions.reduce((n, x) => n + x, 0);
+      const valid = p.actions.find(
+        (a) => a.type === 'setup' && sameSetup(a, d.setup),
+      );
+      return (
+        <>
+          <span className="mh-proposal">{'起点合计 ' + amount + ' / 9'}</span>
+          <button
+            type="button"
+            data-act="reset"
+            disabled={pending}
+            onClick={() => edit({ setup: initialDraft(g).setup })}
+          >
+            重置
+          </button>
+          <button
+            type="button"
+            className="mh-main"
+            data-act="sail"
+            disabled={pending || !valid}
+            onClick={() => valid && send(valid)}
+          >
+            确认装船
+          </button>
+        </>
+      );
+    }
+    case 'place': {
+      const target = near || d.selected;
+      const place = p.spaces.find((s) => (s.cargo ?? s.id) === target);
+      if (place) {
+        const nominal = actualCost(g, place);
+        const amount =
+          nominal < place.cost ? '盲乘付 ' + nominal : '付 ' + nominal;
+        const caption =
+          (place.kind === 'insurance' ? '免费' : amount + credit(nominal)) +
+          '  ' +
+          risk(g, place);
+        return near ? (
+          <span>
+            {postName(place)} {caption}
+          </span>
+        ) : (
+          <Confirm name={'派去' + postName(place)} text={caption} />
+        );
+      }
+      return (
+        <>
+          <span>余 {g.players[p.me!]!.availableWorkers} 人</span>
+          <span className="mh-guide">
+            {p.spaces.length ? '点岗位或拖同伙' : '没有可派岗位'}
+          </span>
+          <button
+            type="button"
+            data-act="pass"
+            disabled={pending}
+            onClick={() => commit('pass')}
+          >
+            放弃余下派遣
+          </button>
+        </>
+      );
+    }
+    case 'board': {
+      if (selected?.type === 'board' && selected.cargo) {
+        const b = g.boats.find((b) => b.cargo === selected.cargo)!;
+        return (
+          <Confirm
+            name={'确认登' + names[b.cargo] + '船'}
+            text={'免费  ' + payoutHint(g, b)}
+          />
+        );
+      }
+      if (near && near !== 'stay') {
+        const b = g.boats.find((b) => b.cargo === near);
+        if (b)
+          return (
+            <span>
+              {names[b.cargo]}船 免费 {payoutHint(g, b)}
+            </span>
+          );
+      }
+      return (
+        <>
+          <span>登船分红，留守要等末掷恰在 13 才能掠夺</span>
+        </>
+      );
+    }
+    case 'pilot-small':
+    case 'pilot-large': {
+      const limit = g.phase === 'pilot-small' ? 1 : 2;
+      const spent = d.moves.reduce((n, m) => n + Math.abs(m.delta), 0);
+      const cmd = p.actions.find(
+        (a) =>
+          a.type === 'pilot' &&
+          a.moves.length === d.moves.length &&
+          a.moves.every((m) =>
+            d.moves.some((c) => m.cargo === c.cargo && m.delta === c.delta),
+          ),
+      );
+      return (
+        <>
+          <span className="mh-proposal">
+            {spent
+              ? pilotLabel(g, d.moves)
+              : '可调 ' + limit + ' 格，越过 13 即入港'}
+          </span>
+          {!!spent && (
+            <button
+              type="button"
+              data-act="cancel"
+              disabled={pending}
+              onClick={() => edit({ moves: [] })}
+            >
+              取消
+            </button>
+          )}
+          <button
+            type="button"
+            className={spent ? 'mh-main' : ''}
+            data-act="pilot"
+            disabled={pending || !cmd}
+            onClick={() => cmd && send(cmd)}
+          >
+            {spent ? '确认调位' : '不调位'}
+          </button>
+        </>
+      );
+    }
+    case 'plunder': {
+      if (selected?.type === 'plunder') {
+        const id = selected.cargo;
+        const port = selected.destination === 'port';
+        return (
+          <Confirm
+            name={names[id] + (port ? '送港口' : '送修船坞')}
+            text={
+              port
+                ? '进港，股价涨至 ' + nextGrade(g.market[id])
+                : '股价不涨，计入修理费'
+            }
+          />
+        );
+      }
+      const id = p.raid!.cargo;
+      return (
+        <span>
+          {names[id]}被掠，海盗均分 {cargo(g, id).payout} 比索
+        </span>
+      );
+    }
+    case 'financing':
+      return d.title ? <BondCheck /> : <span>选一股质押，款足即付</span>;
+    default:
+      return null;
+  }
+}
+
+function Observers() {
+  const { p } = useChart();
+  const { g } = p;
+  const lead = g.auction.highBidder;
+  const headline = () => {
+    switch (g.phase) {
+      case 'auction':
+        return lead
+          ? '还有 ' +
+              (g.seatOrder.length - g.auction.passed.length - 1) +
+              ' 席可加价'
+          : '港务长可购股、选货并安排起点';
+      case 'share':
+        return g.auction.bid
+          ? '以 ' + g.auction.bid + ' 比索赢得港务长'
+          : '全体弃拍，港务长留任';
+      case 'setup':
+        return '三船起点均在 0 到 5，合计 9 格';
+      case 'place':
+        return '第 ' + g.placementRound + ' 轮派遣';
+      case 'board':
+        return '停在 13 格，可免费登空舱或留守';
+      case 'pilot-small':
+        return '可移动一船一格';
+      case 'pilot-large':
+        return '可调整两格，可分两船';
+      case 'plunder':
+        return '船长逐船决定送港或送修';
+      case 'financing':
+        return '待付 ' + g.payment!.amount + ' 比索，筹款后自动继续';
+      default:
+        return '';
+    }
+  };
+  const die = g.dice.at(-1);
+  return (
+    <>
+      <span>{headline()}</span>
+      {die && (
+        <span className="mh-roll">
+          第 {die.movement} 掷{' '}
+          {g.boats
+            .map((b) => names[b.cargo] + ' ' + die.values[b.cargo])
+            .join('　')}
+        </span>
+      )}
+    </>
+  );
+}
+
+export function Rail({
+  send,
+  near,
+  saving,
+  error,
+  replay,
+}: {
+  send: Send;
+  near: string;
+  saving: boolean;
+  error: boolean;
+  replay: (() => void) | undefined;
+}) {
+  const { p, open, pending } = useChart();
+  const { g } = p;
+  const next = p.view.lifecycleActions.find(
+    (a): a is Extract<Action, { type: 'next-voyage' }> =>
+      !!a && typeof a === 'object' && 'type' in a && a.type === 'next-voyage',
+  );
+  return (
+    <footer className="mh-rail">
+      {(saving || error) && (
+        <div
+          className={'mh-notice' + (error ? ' mh-fail' : '')}
+          role={error ? 'alert' : 'status'}
+        >
+          {saving ? '等待保存' : '未保存，可重试'}
+        </div>
+      )}
+      <div className="mh-controls" data-rail={p.acting ? g.phase : 'observe'}>
+        {p.result || p.heading ? (
+          <>
+            <span className="mh-proposal mh-handover">
+              {!p.heading && <span>下航次 </span>}
+              {p.label(g.harborMaster)} 先叫价
+            </span>
+            <button
+              type="button"
+              data-act="ledger"
+              onClick={() => open('receipts')}
+            >
+              核对收支
+            </button>
+            {p.result && next && (
+              <button
+                type="button"
+                data-act="next"
+                className="mh-main"
+                disabled={pending}
+                onClick={() => send(next)}
+              >
+                看下航次
+              </button>
+            )}
+            {replay ? (
+              <button
+                type="button"
+                data-act="replay"
+                disabled={pending}
+                onClick={replay}
+              >
+                回准备页
+              </button>
+            ) : (
+              !p.view.capabilities?.control && (
+                <span className="mh-cap">等房主再开</span>
+              )
+            )}
+          </>
+        ) : p.acting ? (
+          <PlayerActions send={send} near={near} />
+        ) : (
+          <Observers />
+        )}
+      </div>
+    </footer>
+  );
+}

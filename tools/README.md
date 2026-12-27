@@ -5,6 +5,7 @@
 | 要做的事                   | 分类入口                             | 常用入口与影响                                                        |
 | -------------------------- | ------------------------------------ | --------------------------------------------------------------------- |
 | 开发、启动                 | [dev](dev/README.md)                 | `pnpm dev`／`pnpm start`；构建或启动进程                              |
+| 双端 3D 中期试玩           | [pilot](pilot/README.md)             | 根目录 `TableMax-Pilot.cmd`，只开独立试验桌                           |
 | 准备运行时、构建、组装     | [build](build/README.md)             | `pnpm setup:desktop`／`pnpm build`／`pnpm assemble:win`；写缓存与构建 |
 | 完整EXE、安装候选与发布    | [release](release/README.md)         | 候选封包／签名／验证／推广分门禁；发布需明确授权                      |
 | 按范围验证、查询历史       | [test](test/README.md)               | `pnpm test -- --scope=<范围>`；默认静音，按实际范围选择               |

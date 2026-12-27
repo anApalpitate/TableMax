@@ -1,0 +1,184 @@
+import { useLayoutEffect, useRef, useState } from 'react';
+import { fetchArt, art } from './assets';
+import { Kiln } from './atelier/kiln';
+import { port, type Stage } from './atelier/riverbank';
+import { face, paid } from './domain';
+
+export function Atelier({
+  stage,
+  onState,
+}: {
+  stage: Stage;
+  onState: (state: 'waiting' | 'painted' | 'flat') => void;
+}) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [oven, keep] = useState<Kiln>();
+  const [failed, fallback] = useState(false);
+  useLayoutEffect(() => {
+    const target = canvas.current;
+    if (!target) return;
+    let disposed = false;
+    let engine: Kiln | undefined;
+    function flat() {
+      if (disposed) return;
+      keep(undefined);
+      fallback(true);
+      onState('flat');
+    }
+    function lost(e: Event) {
+      e.preventDefault();
+      flat();
+    }
+    async function start() {
+      try {
+        await fetchArt();
+        if (disposed) return;
+        engine?.close();
+        engine = new Kiln(target!);
+        fallback(false);
+        keep(engine);
+      } catch (e) {
+        console.warn('太阳船转为简图', e);
+        flat();
+      }
+    }
+    target.addEventListener('webglcontextlost', lost);
+    target.addEventListener('webglcontextrestored', start);
+    void start();
+    return () => {
+      disposed = true;
+      target.removeEventListener('webglcontextlost', lost);
+      target.removeEventListener('webglcontextrestored', start);
+      engine?.close();
+    };
+  }, [onState]);
+  useLayoutEffect(() => {
+    if (!oven) return;
+    let frame = 0;
+    let timeout = 0;
+    let cached: ReturnType<typeof port> | undefined;
+    function paint(now: number) {
+      const active = !!stage.receipt && now - stage.receipt.at < 1160;
+      if (!cached || active) cached = port(stage, now);
+      oven!.frame(cached, stage.still ? 0 : now / 1000);
+      if (active) cached = undefined;
+      if (!stage.still) {
+        if (active) frame = requestAnimationFrame(paint);
+        else
+          timeout = window.setTimeout(() => {
+            frame = requestAnimationFrame(paint);
+          }, 63);
+      }
+    }
+    try {
+      paint(performance.now());
+      onState('painted');
+    } catch (e) {
+      console.warn('太阳船转为简图', e);
+      fallback(true);
+      keep(undefined);
+      onState('flat');
+    }
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timeout);
+    };
+  }, [stage, oven, onState]);
+  return (
+    <>
+      <canvas ref={canvas} className="sun-canvas" aria-hidden="true" />
+      {failed && <Plan stage={stage} />}
+    </>
+  );
+}
+
+/** Playable elevation drawing when a browser cannot supply a WebGL context. */
+function Plan({ stage }: { stage: Stage }) {
+  const { layout: l, table: t } = stage;
+  const placard = (p: { x: number; y: number; w: number }, key: string) => {
+    const number = Number(key);
+    const style = { left: p.x, top: p.y, width: p.w };
+    return Number.isNaN(number) ? (
+      <img key={p.x + '-' + p.y} style={style} src={art(key)} alt="" />
+    ) : (
+      <span key={p.x + '-' + p.y} style={style}>
+        {number > 0 ? number : '◆'}
+      </span>
+    );
+  };
+  const sale = l.mode === 'sale' ? t.last : null;
+  const epoch = l.mode === 'handover';
+  const tiles = sale?.tiles ?? [];
+  const selected = t.get(stage.selectedSeat) ?? t.me ?? t.actor;
+  const restored = epoch && selected ? t.disks(selected) : [];
+  return (
+    <div className="sun-flat" aria-hidden="true">
+      {sale ? (
+        <>
+          {placard(l.tribute[0]!, String(paid(sale)))}
+          {placard(l.tribute[1]!, String(sale.received))}
+          {tiles.map((id, i) => {
+            const size = Math.min(
+              l.trophy.w * 0.84,
+              (l.w * 0.281) / Math.min(4, tiles.length),
+            );
+            const row = Math.min(4, tiles.length - 4 * Math.floor(i / 4));
+            return placard(
+              {
+                x: l.trophy.x + ((i % 4) - (row - 1) / 2) * size,
+                y:
+                  l.tribute[0]!.y +
+                  (tiles.length > 4 ? (i < 4 ? -0.54 : 0.54) * size : 0),
+                w: size * 0.86,
+              },
+              face(id).face,
+            );
+          })}
+        </>
+      ) : epoch ? (
+        restored.map((disk, i) => {
+          const size = Math.min((l.w * 0.33) / restored.length, l.h * 0.137);
+          return placard(
+            {
+              x: l.handover.x + (i - (restored.length - 1) / 2) * size,
+              y: l.handover.y,
+              w: size * 0.91,
+            },
+            String(disk),
+          );
+        })
+      ) : (
+        <>
+          {l.mode === 'loss'
+            ? l.losses.map((a) => placard(a.spot, a.item.face))
+            : l.tiles.map((a, i) =>
+                a.item ? (
+                  placard(a, a.item.face)
+                ) : (
+                  <i
+                    key={'berth-' + i}
+                    style={{ left: a.x, top: a.y, width: a.w, height: a.h }}
+                  />
+                ),
+              )}
+          {placard(
+            l.center,
+            l.mode === 'loss'
+              ? t.game.pending!.tile.face
+              : String(t.game.center),
+          )}
+        </>
+      )}
+      {l.seats.map((s) =>
+        s.disks.map((p, i) => placard(p, String(t.disks(s.owner)[i] ?? 0))),
+      )}
+      {['watch', 'bid', 'turn'].includes(l.mode) &&
+        l.coins.map((a, i) =>
+          placard(a, String(t.me ? (t.disks(t.me)[i] ?? 0) : 0)),
+        )}
+      {l.mode === 'gift' && placard(l.shrine, 'god')}
+      {l.mode === 'turn' && placard(l.call, 'ra')}
+      {l.mode === 'turn' && l.hasGod && placard(l.god, 'god')}
+    </div>
+  );
+}

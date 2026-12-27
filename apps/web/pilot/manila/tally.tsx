@@ -1,0 +1,575 @@
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { account, insurers, priceChange, route } from './accounts';
+import { Peso, Post, Seat, useChart, type WindowTab } from './signs';
+import {
+  cargo,
+  destination,
+  legal,
+  names,
+  palette,
+  postName,
+  signed,
+  type VoyageResult,
+} from './voyage';
+
+export function Tickets() {
+  const { p, d, edit, pending } = useChart();
+  const person = p.self;
+  if (!person) return null;
+  return (
+    <div className="mh-tickets">
+      {person.shares.map((s, i) => {
+        const action = legal(p, s.id);
+        const verb = s.mortgaged ? '赎回 15' : '质押 +12';
+        return (
+          <button
+            key={s.id}
+            type="button"
+            className="mh-bond"
+            data-ticket={i + 1}
+            disabled={!action || pending}
+            aria-pressed={d.title === s.id}
+            onClick={() => edit({ title: s.id })}
+          >
+            <b style={{ background: palette[s.cargo] }}>
+              {names[s.cargo]} #{i + 1}
+            </b>
+            <span>
+              {s.mortgaged ? '已质押' : s.revealed ? '已公开' : '未公开'}
+            </span>
+            <strong>{action ? verb : '市价 ' + p.g.market[s.cargo]}</strong>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function Sources({ record, id }: { record: VoyageResult; id: string }) {
+  const { p } = useChart();
+  const a = account(record, id);
+  if (!a)
+    return (
+      <div className="mh-list">
+        <b>结算时变动 {signed(record.income[id]!)}</b>
+        <span>缺少航次完整流水</span>
+      </div>
+    );
+  return (
+    <>
+      <div className="mh-cash-head">
+        <strong>{id === p.me ? '我的收支' : p.label(id)}</strong>
+        <b>
+          期末 <Peso amount={a.entry.closingCash} />
+        </b>
+      </div>
+      <div className="mh-change">
+        <span>期初 {a.entry.openingCash}</span>
+        <b className={a.net < 0 ? 'mh-negative' : 'mh-positive'}>
+          净变 {signed(a.net)}
+        </b>
+      </div>
+      <div className="mh-lines">
+        {a.items.map((l) => (
+          <div key={l.label}>
+            <span>{l.label}</span>
+            <b className={l.amount > 0 ? 'mh-positive' : 'mh-negative'}>
+              {signed(l.amount)}
+            </b>
+          </div>
+        ))}
+        {!a.items.length && <span>本航次无收支</span>}
+      </div>
+      <div className="mh-subtotals">
+        <span>收入 {a.income}</span>
+        <span>支出 {a.expense}</span>
+        {a.entry.redeemed || a.entry.borrowed ? (
+          <span>借还 {signed(a.loan)}</span>
+        ) : null}
+      </div>
+    </>
+  );
+}
+
+function Totals({ record }: { record: VoyageResult }) {
+  const { p, open } = useChart();
+  if (!record.finance)
+    return (
+      <div className="mh-list">
+        <b>结算时变动</b>
+        {p.g.seatOrder.map((id) => (
+          <div key={id}>
+            <Seat id={id} full />
+            {signed(record.income[id]!)}
+          </div>
+        ))}
+        <span>缺少航次完整流水</span>
+      </div>
+    );
+  return (
+    <div className="mh-totals">
+      <div className="mh-total-row">
+        <span>席位</span>
+        <span>收入</span>
+        <span>支出</span>
+        <span>借还</span>
+        <span>净变</span>
+        <span>期末</span>
+      </div>
+      {p.g.seatOrder.map((id) => {
+        const a = account(record, id)!;
+        return (
+          <button
+            key={id}
+            className="mh-total-row"
+            type="button"
+            aria-label={'查看' + p.label(id) + '的收支'}
+            onClick={() => open('receipts', id)}
+          >
+            <Seat id={id} full />
+            <span>{a.income}</span>
+            <span>{a.expense}</span>
+            <span>{signed(a.loan)}</span>
+            <b className={a.net >= 0 ? 'mh-positive' : 'mh-negative'}>
+              {signed(a.net)}
+            </b>
+            <strong>{a.entry.closingCash}</strong>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Explain where the saved income came from; the same owner can have
+ * several paying crew on a single boat. These are details, not extra credits. */
+function PaidRoutes({ id }: { id: string }) {
+  const {
+    p: { g },
+  } = useChart();
+  const lines = g.boats.flatMap((boat) => {
+    const { credits, unit, job, ownDamage } = route(g, boat);
+    const own = credits.find((c) => c.id === id);
+    const source = names[boat.cargo];
+    const why: string[] = [];
+    if (own && unit > 0) {
+      const total = cargo(g, boat.cargo).payout;
+      const pieces = total / unit,
+        mine = own.amount / unit;
+      const count = boat.plundered ? '名海盗' : '个舱位';
+      why.push(
+        source +
+          ' ' +
+          total +
+          ' 比索，' +
+          (pieces === 1 ? '独得' : pieces + ' ' + count + '平分，') +
+          (mine > 1 ? '我占 ' + mine + ' 份，' : '') +
+          (pieces === 1 ? '' : '我得 ') +
+          own.amount,
+      );
+    }
+    if (job?.occupant === id && job.payout && !ownDamage)
+      why.push(
+        source + '抵达' + destination(boat) + '，岗位收入 ' + job.payout,
+      );
+    return why;
+  });
+  return lines.length ? (
+    <div className="mh-earned">
+      {lines.map((line) => (
+        <div key={line}>{line}</div>
+      ))}
+    </div>
+  ) : null;
+}
+
+export function Ledger() {
+  const { p } = useChart();
+  const { g, records: record } = p;
+  if (!record) return null;
+  return (
+    <>
+      {g.boats.map((b) => (
+        <Post id={'route-' + b.cargo} key={b.cargo} className="mh-route">
+          <b>
+            {names[b.cargo]} {destination(b)}
+          </b>
+          <span>
+            {b.plundered ? '掠后股价 ' : '股价 '}
+            {priceChange(g, record, b.cargo)}
+          </span>
+        </Post>
+      ))}
+      <Post id="ledger" className="mh-ledger">
+        {p.me ? (
+          <>
+            <Sources record={record} id={p.me} />
+            <PaidRoutes id={p.me} />
+          </>
+        ) : (
+          <Totals record={record} />
+        )}
+      </Post>
+    </>
+  );
+}
+
+function Table() {
+  const { p } = useChart();
+  const { g } = p;
+  return (
+    <>
+      <div className="mh-list">
+        {g.seatOrder.map((id) => {
+          const player = g.players[id]!;
+          const status =
+            g.phase === 'auction' && g.auction.passed.includes(id)
+              ? '已弃拍'
+              : player.passed
+                ? '已收手'
+                : g.turnSeat === id
+                  ? '行动中'
+                  : '';
+          return (
+            <section className="mh-line" key={id}>
+              <Seat id={id} full />
+              {g.harborMaster === id && g.phase !== 'auction' && <b>港务长</b>}
+              <Peso amount={player.cash} />
+              <span>股份 {player.shareCount}</span>
+              <span>质押 {player.mortgageCount}</span>
+              <span>余 {player.availableWorkers} 人</span>
+              {status && <b>{status}</b>}
+              {player.revealedShares.length > 0 && (
+                <span>
+                  公开{' '}
+                  {player.revealedShares
+                    .map((s) => names[s.cargo] + (s.mortgaged ? '（押）' : ''))
+                    .join('、')}
+                </span>
+              )}
+              {g.scores && (
+                <b>
+                  {g.winners.includes(id) ? '胜出 ' : ''}财富 {g.scores[id]}
+                </b>
+              )}
+            </section>
+          );
+        })}
+      </div>
+      <h3>四货行情</h3>
+      <div className="mh-list">
+        {g.cargos.map((c) => (
+          <div className="mh-line" key={c.id}>
+            <b style={{ color: palette[c.id] }}>{c.name}</b>
+            <span>市价 {g.market[c.id]}</span>
+            <span>余 {g.stock[c.id]} 股</span>
+            <span>分红 {c.payout}</span>
+            <span>舱费 {c.costs.join(' / ')}</span>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function Fleet() {
+  const { p } = useChart();
+  const { g } = p;
+  return (
+    <>
+      {!!g.boats.length && (
+        <div className="mh-list">
+          {g.boats.map((b) => (
+            <section key={b.cargo} className="mh-line">
+              <b style={{ color: palette[b.cargo] }}>{names[b.cargo]}船</b>
+              <span>{destination(b)}</span>
+              <span>
+                {b.plundered
+                  ? '已被掠夺'
+                  : b.crew.length
+                    ? '同伙 ' + b.crew.map(p.seat).join('、')
+                    : '空船'}
+              </span>
+              {!!g.dice.length && (
+                <span>
+                  骰点 {g.dice.map((die) => die.values[b.cargo]).join(' / ')}
+                </span>
+              )}
+            </section>
+          ))}
+        </div>
+      )}
+      <h3>岗位</h3>
+      <div className="mh-jobs">
+        {g.spaces
+          .filter((s) => s.kind !== 'cargo')
+          .map((s) => (
+            <div key={s.id}>
+              <b>{postName(s)}</b>
+              <span>{s.occupant ? p.seat(s.occupant) : '空位'}</span>
+              <span>
+                费 {s.cost}
+                {s.payout ? ' 收 ' + s.payout : ''}
+              </span>
+            </div>
+          ))}
+      </div>
+    </>
+  );
+}
+
+function Receipts({ id }: { id: string }) {
+  const { p, open } = useChart();
+  const { g, records: record } = p;
+  if (!record) return null;
+  const bill = insurers(g);
+  const now = record.voyage === g.voyage;
+  return (
+    <>
+      <div className="mh-person-tabs">
+        {g.seatOrder.map((who) => (
+          <button
+            key={who}
+            type="button"
+            aria-pressed={who === id}
+            onClick={() => open('receipts', who)}
+          >
+            <Seat id={who} full />
+          </button>
+        ))}
+      </div>
+      <section className="mh-receipt">
+        <Sources record={record} id={id} />
+      </section>
+      <h3>第 {record.voyage} 航次去向与行情</h3>
+      <div className="mh-list">
+        {g.cargos.map((c) => {
+          const b = now ? g.boats.find((b) => b.cargo === c.id) : null;
+          const atPort = record.port.includes(c.id),
+            atYard = record.shipyard.includes(c.id);
+          const result = atPort ? '入港' : atYard ? '送修' : '留仓';
+          const received = b ? route(g, b) : null;
+          const credits = received?.credits.map(
+            (c) => p.seat(c.id) + ' 得 ' + c.amount,
+          );
+          return (
+            <section className="mh-line" key={c.id}>
+              <b style={{ color: palette[c.id] }}>
+                {received?.name ??
+                  c.name +
+                    (record.plundered.includes(c.id) ? '被掠' : '') +
+                    result}
+              </b>
+              <span>股价 {priceChange(g, record, c.id)}</span>
+              {credits?.length ? (
+                <span>
+                  {b?.plundered ? '掠夺' : '分红'} {credits.join('，')}
+                </span>
+              ) : null}
+              {b && !b.plundered && b.destination === 'shipyard' && (
+                <span>船员无分红</span>
+              )}
+              {received?.job?.occupant ? (
+                <span>
+                  {destination(b!)} {p.seat(received.job.occupant)}{' '}
+                  {received.ownDamage ? '免自付' : '收 ' + received.job.payout}
+                </span>
+              ) : null}
+            </section>
+          );
+        })}
+      </div>
+      {now && bill.invoice.length > 0 && (
+        <>
+          <h3>{bill.by ? p.label(bill.by) + ' 承保' : '银行承保'}</h3>
+          <div className="mh-list">
+            {bill.invoice.map((row) => (
+              <div className="mh-line" key={row.name}>
+                <b>{row.name}</b>
+                <span>
+                  {row.self
+                    ? '免自付'
+                    : row.job.occupant
+                      ? '收款 ' + p.seat(row.job.occupant)
+                      : '空坞'}
+                </span>
+                <span>
+                  {!row.by && !row.job.occupant
+                    ? '无赔付'
+                    : row.amount + ' 比索'}
+                </span>
+              </div>
+            ))}
+          </div>
+          {bill.by && (
+            <div className="mh-line">
+              <b>应赔 {bill.cost}</b>
+              {bill.actual !== undefined && <span>实赔 {bill.actual}</span>}
+              {!!bill.covered && <span>银行补足 {bill.covered}</span>}
+            </div>
+          )}
+        </>
+      )}
+      {!!record.dice.length && (
+        <>
+          <h3>航行骰点</h3>
+          {record.dice.map((die) => (
+            <div key={die.movement} className="mh-line">
+              <b>第 {die.movement} 掷</b>
+              {g.cargos
+                .filter((c) => die.values[c.id] !== undefined)
+                .map((c) => (
+                  <span key={c.id}>
+                    {c.name} {die.values[c.id]}
+                  </span>
+                ))}
+            </div>
+          ))}
+        </>
+      )}
+      <div className="mh-line">
+        <b>{p.label(g.harborMaster)} 下一航次先叫价</b>
+      </div>
+    </>
+  );
+}
+
+export function BondCheck() {
+  const { p, d, commit, edit, pending } = useChart();
+  const share = p.self?.shares.find((s) => s.id === d.title);
+  const cmd = legal(p, d.title);
+  if (!share || !cmd || !p.self) return null;
+  return (
+    <>
+      <span className="mh-proposal">
+        {names[share.cargo]} #{p.self.shares.indexOf(share) + 1}{' '}
+        {share.mortgaged ? '赎回后公开' : '借 12 还 15'}
+      </span>
+      <button
+        type="button"
+        data-act="cancel-share"
+        disabled={pending}
+        onClick={() => edit({ title: '' })}
+      >
+        取消
+      </button>
+      <button
+        type="button"
+        className="mh-main"
+        data-act="commit-share"
+        disabled={pending}
+        onClick={() => commit(d.title)}
+      >
+        {share.mortgaged ? '赎回 15' : '质押 +12'}
+      </button>
+    </>
+  );
+}
+
+function Popover({
+  children,
+  close,
+}: {
+  children: ReactNode;
+  close: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current!;
+    const prior = document.activeElement;
+    el.showModal();
+    return () => {
+      el.close();
+      if (prior instanceof HTMLElement && prior.isConnected)
+        prior.focus({ preventScroll: true });
+    };
+  }, []);
+  return (
+    <dialog
+      className="mh-dialog"
+      ref={ref}
+      aria-label="航次账册"
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) close();
+      }}
+    >
+      {children}
+    </dialog>
+  );
+}
+
+export function Logbook({
+  tab,
+  id,
+  close,
+}: {
+  tab: WindowTab;
+  id: string;
+  close: () => void;
+}) {
+  const { p, d, open } = useChart();
+  const tabs: Record<WindowTab, string> = {
+    table: '同桌与行情',
+    fleet: '船队与岗位',
+    shares: '我的股份',
+    receipts: '收支明细',
+  };
+  return (
+    <Popover close={close}>
+      <div className="mh-paper">
+        <div className="mh-tabs">
+          {(['table', 'fleet', 'shares', 'receipts'] as const)
+            .filter(
+              (k) =>
+                (k !== 'shares' || p.me) && (k !== 'receipts' || p.records),
+            )
+            .map((k) => (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={tab === k}
+                onClick={() => open(k)}
+              >
+                {tabs[k]}
+              </button>
+            ))}
+          <button
+            className="mh-x"
+            type="button"
+            aria-label="合上账册"
+            onClick={close}
+          >
+            ×
+          </button>
+        </div>
+        <div className="mh-paper-body" key={tab + id}>
+          {tab === 'table' ? (
+            <Table />
+          ) : tab === 'fleet' ? (
+            <Fleet />
+          ) : tab === 'shares' ? (
+            <>
+              <div className="mh-line">
+                <b>现金 {p.self?.cash}</b>
+                <span>可借 {p.self?.availableCredit}</span>
+                <span>每股借 12 还 15</span>
+              </div>
+              <Tickets />
+            </>
+          ) : (
+            <Receipts id={id} />
+          )}
+        </div>
+        {tab === 'shares' && d.title && (
+          <div className="mh-controls">
+            <BondCheck />
+          </div>
+        )}
+      </div>
+    </Popover>
+  );
+}

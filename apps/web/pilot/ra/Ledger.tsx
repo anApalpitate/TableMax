@@ -1,0 +1,331 @@
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import {
+  face,
+  glyph,
+  stacks,
+  tileRule,
+  fate,
+  type Seat,
+  type Tile,
+  type Table,
+  type Sale,
+  reason,
+  paid,
+  ink,
+  plus,
+} from './domain';
+import { art } from './assets';
+import type { RecordLine } from './chronicle';
+
+export type Page =
+  | { page: 'goods'; item: Tile }
+  | { page: 'seats'; seat: string }
+  | { page: 'history' }
+  | { page: 'recent' }
+  | { page: 'auction' };
+
+export function Portrait({
+  t,
+  p,
+  children,
+}: {
+  t: Table;
+  p: Seat;
+  children?: ReactNode;
+}) {
+  return (
+    <span
+      className="sun-person"
+      style={{ backgroundColor: ink(t.tint(p.seat)) }}
+    >
+      {children ?? t.num(p.seat)}
+    </span>
+  );
+}
+export function Gallery({
+  items,
+  none = '暂无石板',
+}: {
+  items: Tile[];
+  none?: string;
+}) {
+  return items.length ? (
+    <div className="sun-stacks">
+      {stacks(items).map((group) => (
+        <div key={group.item.face}>
+          <img src={art(group.item.face)} alt="" />
+          <b>{glyph(group.item)}</b>
+          <span>×{group.pieces.length}</span>
+        </div>
+      ))}
+    </div>
+  ) : (
+    <span className="sun-empty">{none}</span>
+  );
+}
+export function Coins({ t, p }: { t: Table; p: Seat }) {
+  const spent = t.spent(p);
+  return (
+    <div className="sun-wallet">
+      <span>可用</span>
+      {p.disks.length ? (
+        p.disks.map((value) => <b key={value}>{value}</b>)
+      ) : (
+        <strong>无</strong>
+      )}
+      {spent.length > 0 && (
+        <>
+          <span>停用</span>
+          {spent.map((value, i) => (
+            <b className="sun-back" key={i}>
+              {value ?? '◆'}
+            </b>
+          ))}
+        </>
+      )}
+    </div>
+  );
+}
+export function Account({ t, p }: { t: Table; p: Seat }) {
+  const score = t.score(p),
+    latest = t.latest(p);
+  return (
+    <section className="sun-account">
+      <h3>
+        <Portrait t={t} p={p} />
+        {t.who(p.seat)}
+        {p === t.me && <small>我</small>}
+        {score !== undefined && <b>{score} 分</b>}
+        {p === t.actor && <em>{t.finished ? '下一手' : '行动中'}</em>}
+      </h3>
+      <Coins t={t} p={p} />
+      <Gallery items={p.held} />
+      {latest && (
+        <p>
+          第 {latest.epoch} 时代 {plus(latest.delta)} 分
+        </p>
+      )}
+    </section>
+  );
+}
+function Bidding({
+  t,
+  sale,
+}: {
+  t: Table;
+  sale: Sale | NonNullable<Table['auction']>;
+}) {
+  const bids = sale.bids;
+  return (
+    <>
+      <h3>
+        {t.who(sale.caller)}
+        {reason(sale.cause)}
+      </h3>
+      <div className="sun-bids">
+        {bids.map((b) => (
+          <div key={b.seat}>
+            <Portrait t={t} p={t.get(b.seat)!} />
+            {t.who(b.seat)}
+            <b>{b.disk === null ? '跳过' : '出价 ' + b.disk}</b>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+function History({ t, sale }: { t: Table; sale: Sale }) {
+  return (
+    <>
+      {sale.winner ? (
+        <>
+          <h3>{t.who(sale.winner)} 拍得</h3>
+          <div className="sun-wallet">
+            <span>交出</span>
+            <b>{paid(sale)}</b>
+            <span>换回</span>
+            <b>{sale.received}</b>
+            <span>本时代停用</span>
+          </div>
+          <Gallery items={sale.tiles?.map(face) ?? []} none="仅交换太阳盘" />
+        </>
+      ) : (
+        <>
+          <h3>
+            {sale.cause === 'invokeFull' ? '全过，整行弃置' : '全过，整行保留'}
+          </h3>
+          <Gallery items={sale.tiles?.map(face) ?? []} none="无拍品" />
+        </>
+      )}
+      <Bidding t={t} sale={sale} />
+    </>
+  );
+}
+
+export function Ledger({
+  t,
+  page,
+  close,
+  open,
+  activity,
+}: {
+  t: Table;
+  page: Page;
+  close: () => void;
+  open: (item: Page) => void;
+  activity: RecordLine[];
+}) {
+  const pane = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const panel =
+    t.get(page.page === 'seats' ? page.seat : t.viewer) ??
+    t.actor ??
+    t.game.players[0]!;
+  const title = {
+    seats: '各席藏品',
+    history: '上场拍卖',
+    auction: '本场竞价',
+    recent: '本机记录',
+    goods: page.page === 'goods' ? glyph(page.item) : '',
+  }[page.page];
+  useLayoutEffect(() => {
+    const prior = document.activeElement;
+    button.current?.focus({ preventScroll: true });
+    return () => {
+      if (prior instanceof HTMLElement && prior.isConnected)
+        prior.focus({ preventScroll: true });
+    };
+  }, []);
+  useLayoutEffect(() => {
+    if (pane.current) pane.current.scrollTop = 0;
+  }, [page]);
+  return (
+    <div
+      className="sun-shade"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) close();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.stopPropagation();
+          close();
+        }
+        if (event.key === 'Tab') {
+          const all = Array.from(
+            event.currentTarget.querySelectorAll<HTMLElement>(
+              'button:not([disabled])',
+            ),
+          );
+          const first = all[0],
+            last = all.at(-1);
+          if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last?.focus();
+          } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first?.focus();
+          }
+        }
+      }}
+    >
+      <div
+        className="sun-paper"
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+      >
+        <header>
+          <h2>{title}</h2>
+          <div>
+            {page.page !== 'seats' && (
+              <button onClick={() => open({ page: 'seats', seat: panel.seat })}>
+                藏品
+              </button>
+            )}
+            {page.page !== 'recent' && (
+              <button onClick={() => open({ page: 'recent' })}>记录</button>
+            )}
+            {t.last && page.page !== 'history' && (
+              <button onClick={() => open({ page: 'history' })}>
+                上场拍卖
+              </button>
+            )}
+            {t.auction && page.page !== 'auction' && (
+              <button onClick={() => open({ page: 'auction' })}>
+                本场竞价
+              </button>
+            )}
+            <button
+              ref={button}
+              aria-label="关闭"
+              className="sun-close"
+              onClick={close}
+            >
+              ×
+            </button>
+          </div>
+        </header>
+        <div ref={pane} className="sun-pages">
+          {page.page === 'goods' && (
+            <div className="sun-rule">
+              <img src={art(page.item.face)} alt="" />
+              <div>
+                <h3>{fate(page.item)}</h3>
+                <p>{tileRule(page.item)}</p>
+              </div>
+            </div>
+          )}
+          {page.page === 'seats' && (
+            <>
+              <nav aria-label="查看席位">
+                {t.game.players.map((p) => (
+                  <button
+                    key={p.seat}
+                    aria-pressed={p === panel}
+                    onClick={() => open({ page: 'seats', seat: p.seat })}
+                  >
+                    <Portrait t={t} p={p} />
+                    <span>{t.name(p.seat)}</span>
+                  </button>
+                ))}
+              </nav>
+              <Account t={t} p={panel} />
+            </>
+          )}
+          {page.page === 'history' && t.last && <History t={t} sale={t.last} />}
+          {page.page === 'recent' && (
+            <>
+              {!activity.length && <p>本机还没有记录到新动作。</p>}
+              {activity.map((event, index) => (
+                <div className="sun-entry" key={index}>
+                  <div>
+                    {event.seat && (
+                      <>
+                        <Portrait t={t} p={t.get(event.seat)!} />
+                        <b>{t.who(event.seat)}</b>
+                      </>
+                    )}
+                    <span>{event.label}</span>
+                  </div>
+                  {event.tiles.length > 0 && <Gallery items={event.tiles} />}
+                </div>
+              ))}
+            </>
+          )}
+          {page.page === 'auction' &&
+            (t.auction ? (
+              <>
+                <Bidding t={t} sale={t.auction} />
+                <h3>轮到 {t.who(t.game.actor)} 出价</h3>
+                {t.game.players.map((p) => (
+                  <Account key={p.seat} t={t} p={p} />
+                ))}
+              </>
+            ) : (
+              t.last && <History t={t} sale={t.last} />
+            ))}
+        </div>
+      </div>
+    </div>
+  );
+}

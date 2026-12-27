@@ -1,0 +1,81 @@
+import {
+  allPass,
+  face,
+  glyph,
+  paid,
+  title,
+  type Table,
+  type Tile,
+} from './domain';
+
+export type RecordLine = { label: string; seat: string | null; tiles: Tile[] };
+
+/** Each line comes from the visible before/after pair or one public cue.
+ * Deliberately store no score, per-player down values, or future draw data. */
+export function publicRecord(t: Table, old?: Table) {
+  const g = t.game;
+  const before = old?.game;
+  const lines: RecordLine[] = [];
+  const push = (label: string, seat: string | null, tiles: Tile[] = []) => {
+    lines.push({ label, seat, tiles });
+  };
+  const lot = g.lot.find((item, i) => item && item.id !== before?.lot[i]?.id);
+  if (before && lot && before.phase === 'turn')
+    push('抽出' + glyph(lot), before.actor, [lot]);
+  if (before?.phase === 'godChain' && g.scenes.length === 0)
+    push('结束神明行动', before.actor);
+  const ra = g.scenes.find((a) => a.kind === 'ra');
+  const open = g.scenes.find((a) => a.kind === 'auction');
+  const sale = g.lastAuction;
+  if (ra?.kind === 'ra') push('抽到拉', ra.seat);
+  else if (open?.kind === 'auction') push('喊拉', open.seat);
+  const close =
+    !!sale &&
+    !g.auction &&
+    (before?.auction || open || g.scenes.some((a) => a.kind === 'won'));
+  const bidding = g.auction ?? (close ? sale : null);
+  if (bidding) {
+    const previous = before?.auction?.bids.length ?? 0;
+    for (const b of bidding.bids.slice(previous))
+      push(b.disk ? '出价 ' + b.disk : '跳过', b.seat);
+  }
+  if (close && sale && !sale.winner) push(allPass(sale.cause), null);
+  for (const cue of g.scenes) {
+    switch (cue.kind) {
+      case 'won': {
+        const amount = sale ? paid(sale) : g.center;
+        const items = cue.tiles.map(({ id }) => face(id));
+        push(
+          '交出 ' +
+            amount +
+            '，换回 ' +
+            cue.disk +
+            '，' +
+            (items.length ? '拍得 ' + items.length + ' 枚' : '仅换盘'),
+          cue.seat,
+          items,
+        );
+        break;
+      }
+      case 'god':
+        push('用神明换得' + title(cue.id), cue.seat, [face(cue.id)]);
+        break;
+      case 'disaster':
+        push(
+          '遇到' +
+            title(cue.id) +
+            '，' +
+            (cue.discarded.length
+              ? '弃置 ' + cue.discarded.length + ' 枚'
+              : '无石板可弃'),
+          cue.seat,
+          cue.discarded.map(face),
+        );
+        break;
+      case 'settlement':
+        push('第 ' + cue.epoch + ' 时代结算', null);
+        break;
+    }
+  }
+  return lines.reverse();
+}

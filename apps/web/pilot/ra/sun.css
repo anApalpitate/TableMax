@@ -1,0 +1,842 @@
+.sun-bank {
+  --lapis: #092f40;
+  --jade: #096669;
+  --butter: #ffe6ad;
+  --amber: #e8ab49;
+  --sand: #ffe7b2;
+  --amber-ink: #49250c;
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  container-type: size;
+  background: #095563;
+  color: #fff5d3;
+  font:
+    600 16px/1.3 'Microsoft YaHei',
+    'PingFang SC',
+    sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  touch-action: manipulation;
+}
+.sun-bank * {
+  box-sizing: border-box;
+}
+.sun-bank :is(button, svg) {
+  flex-shrink: 0;
+}
+.sun-bank button {
+  font: inherit;
+  color: inherit;
+  padding: 0;
+  cursor: pointer;
+  border: 0;
+  background: transparent;
+  min-height: 44px;
+  min-width: 44px;
+  text-decoration: none;
+  appearance: none;
+  outline-offset: 2px;
+}
+.sun-bank button:focus-visible {
+  outline: 3px solid #fff7bb;
+  box-shadow: 0 0 0 5px #18475d;
+}
+.sun-bank button:disabled {
+  cursor: default;
+}
+.sun-bank button svg {
+  display: block;
+  width: 25px;
+  height: 25px;
+}
+.sun-bank :is(h2, h3, b, strong) {
+  margin: 0;
+  font-weight: 800;
+}
+.sun-canvas,
+.sun-board,
+.sun-loader,
+.sun-flat {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.sun-loader {
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+  background: radial-gradient(ellipse at 51% 50%, #14747c, #052337);
+}
+.sun-bank .sun-crown {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: clamp(0px, 1.2cqw, 30px);
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 4;
+  background: linear-gradient(173deg, #09465a, #062939 40%, #093b49);
+  border-bottom: 3px solid #e4ad53;
+  box-shadow:
+    0 4px 0 #692e19,
+    0 6px 20px #041d2d7a;
+}
+.sun-crown > button {
+  display: grid;
+  place-items: center;
+  color: #ffdf92;
+}
+.sun-bank .sun-progress,
+.sun-bank .sun-overview,
+.sun-bank .sun-now,
+.sun-bank .sun-now strong,
+.sun-bank .sun-wait strong {
+  display: flex;
+  align-items: center;
+  gap: clamp(6px, 1.05cqw, 22px);
+  white-space: nowrap;
+}
+.sun-bank .sun-progress {
+  font-size: clamp(16px, 1.51cqw, 32px);
+  color: #ffdc8c;
+}
+.sun-bank .sun-progress b {
+  font-size: clamp(18px, 1.61cqw, 34px);
+  color: #fff1c9;
+}
+.sun-bank .sun-last b {
+  color: #fff1b4;
+  border-radius: 6px;
+  background: #a53918;
+  box-shadow: 0 0 0 3px #a53918;
+}
+.sun-bank .sun-hit.sun-chosen {
+  outline: 3px solid #fff9bb;
+  outline-offset: -4px;
+  box-shadow: 0 0 13px 3px #ffb22f99;
+}
+.sun-bank .sun-track {
+  display: flex;
+  gap: 4px;
+}
+.sun-bank .sun-track i {
+  width: clamp(11px, 1.15cqw, 22px);
+  aspect-ratio: 1;
+  border: 2px solid #b68c50;
+  border-radius: 50%;
+  background: #041d31;
+  box-shadow: inset 0 1px 3px #060d1b;
+}
+.sun-bank .sun-track .raised {
+  border-color: #fff1a5;
+  background: radial-gradient(at 35% 16%, #fff4ae, #ffab29 45%, #e34c17);
+  box-shadow: 0 0 8px #ff973280;
+}
+.sun-bank .sun-overview {
+  justify-content: center;
+  color: #ffe3a3;
+  font-size: clamp(16px, 1.55cqw, 32px);
+}
+.sun-bank .sun-inscription {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.08em;
+  padding: 2px;
+  color: #ffecc2;
+  background: linear-gradient(90deg, #052f3deb, #052f3df9, #09394cfa);
+  border: 1px solid #c4904a;
+  border-radius: 18px 5px;
+  box-shadow: 0 2px 0 #693214b5;
+  font-size: clamp(16px, 1.52cqw, 32px);
+}
+.sun-bank .sun-inscription b {
+  font-size: clamp(18px, 1.85cqw, 36px);
+  line-height: 1.11;
+  color: #ffdb80;
+}
+.sun-bank .sun-danger {
+  position: absolute;
+  bottom: -0.96em;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #982916;
+  border: 1px solid #ffc885;
+  border-radius: 0.55em 0.13em;
+  padding: 1px 0.241em;
+  color: #fff2d1;
+  font-size: clamp(16px, 1.5cqw, 34px);
+  white-space: nowrap;
+  line-height: 1.15;
+  pointer-events: none;
+}
+.sun-bank .sun-end {
+  color: #ffe7a9;
+  font-size: clamp(18px, 1.9cqw, 40px);
+}
+.sun-bank .sun-later {
+  color: #ebd2a2;
+  font-size: clamp(16px, 1.53cqw, 32px);
+}
+.sun-bank .sun-again {
+  background: linear-gradient(#ffeba5, #ffb33d);
+  color: #4b240d;
+  padding-inline: 0.63em;
+  min-height: 44px;
+  border-radius: 7px 17px;
+  font-size: clamp(18px, 1.71cqw, 33px);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.sun-bank .sun-crown > span {
+  white-space: nowrap;
+}
+.sun-bank .sun-now b {
+  flex-shrink: 0;
+}
+.sun-bank .sun-now {
+  min-width: 0;
+  gap: clamp(9px, 1.4cqw, 28px);
+  padding-inline: 6px;
+}
+.sun-bank .sun-now strong {
+  font-size: clamp(18px, 2cqw, 40px);
+  gap: 0.22em;
+  min-width: 0;
+  color: #fff1c8;
+}
+.sun-bank .sun-now strong > span:not(.sun-person) {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.sun-bank .sun-now > span {
+  font-size: clamp(16px, 1.55cqw, 32px);
+  color: #a9e3d6;
+}
+.sun-bank .sun-person {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  color: #fff;
+  border-radius: 50%;
+  width: 1.51em;
+  height: 1.51em;
+  border: 1px solid #ffeeba;
+  line-height: 1;
+  box-shadow: 0 2px 0 #28190f67;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: normal;
+}
+.sun-bank .sun-anchor,
+.sun-bank .sun-hit,
+.sun-flat > * {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+.sun-bank .sun-hit {
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  border-radius: 21%;
+  z-index: 2;
+}
+.sun-bank [data-object^='disk-'] {
+  border-radius: 50%;
+}
+.sun-bank .sun-caption,
+.sun-bank .sun-tell {
+  text-shadow:
+    0 1px 2px #062634,
+    0 2px 5px #021926;
+  line-height: 1.25;
+  text-align: center;
+  color: #ffedbd;
+  white-space: nowrap;
+}
+.sun-bank .sun-caption {
+  font-size: clamp(16px, 1.52cqw, 32px);
+  font-weight: 700;
+  pointer-events: none;
+}
+.sun-bank .sun-tell {
+  font-weight: 700;
+  font-size: clamp(18px, 1.74cqw, 40px);
+}
+.sun-bank .sun-note {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 44px;
+  position: absolute;
+  padding: 5px 7px;
+  line-height: 1.22;
+  text-align: center;
+  font-size: clamp(16px, 1.61cqw, 36px);
+  color: #c4f0de;
+  background: linear-gradient(105deg, #032f3ee6, #082c39f2, #0c3440eb);
+  border: 1px solid #ffc262;
+  box-shadow:
+    0 3px 0 #6b3818,
+    0 5px 11px #1621256b;
+  border-radius: 5px 23px;
+}
+.sun-bank .sun-note b {
+  color: #fff2c3;
+  font-size: clamp(18px, 1.79cqw, 38px);
+}
+.sun-bank .sun-note span,
+.sun-bank .sun-note b {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sun-bank button.sun-note:hover {
+  background: #135964;
+}
+.sun-bank .sun-button {
+  display: grid;
+  place-items: center;
+  border-radius: 25px 6px;
+  min-height: 45px;
+  min-width: 69px;
+  padding: 6px 13px;
+  color: #fff2ce;
+  font-size: clamp(18px, 1.9cqw, 46px);
+  font-weight: 800;
+  background: linear-gradient(165deg, #267776, #044351 70%);
+  border: 2px solid #f5c578;
+  box-shadow:
+    inset 0 1px 0 #fff9,
+    0 3px 0 #743413,
+    0 5px 12px #0d1c23ac;
+  white-space: nowrap;
+}
+.sun-bank .sun-commit {
+  color: #411e08;
+  background: linear-gradient(165deg, #fff0b0, #ffc458 58%, #f79c32);
+  border-color: #ffe2a1;
+}
+.sun-bank .sun-button:disabled {
+  opacity: 0.58;
+  filter: saturate(0.35);
+}
+.sun-bank .sun-button:not(:disabled):hover,
+.sun-bank .sun-hit:hover + .sun-label {
+  filter: brightness(1.14);
+}
+.sun-bank .sun-label {
+  pointer-events: none;
+  min-height: 36px;
+  padding: 4px 15px;
+  z-index: 3;
+}
+.sun-bank .sun-count,
+.sun-bank .sun-spent {
+  position: absolute;
+  bottom: -4px;
+  right: 0;
+  background: #09283a;
+  color: #fff2b0;
+  border: 1px solid #ffd180;
+  border-radius: 12px;
+  padding: 1px 6px;
+  white-space: nowrap;
+  font-size: 16px;
+}
+.sun-bank .sun-patron {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  max-width: 24cqw;
+}
+.sun-bank .sun-patron > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  max-width: 100%;
+  padding: 4px 5px;
+  line-height: 1.3;
+  font-size: clamp(16px, 1.42cqw, 36px);
+  background: #092c3cee;
+  border: 1px solid #d2a456;
+  border-radius: 20px 4px;
+  box-shadow: 0 4px 3px #3b1c0c7a;
+}
+.sun-bank .sun-patron b {
+  min-width: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.sun-bank .sun-patron.present > span {
+  background: linear-gradient(165deg, #fff4c1, #ffbe43);
+  color: #2c1e0f;
+  border-color: #ffdd7f;
+}
+.sun-bank .sun-patron em {
+  white-space: nowrap;
+  font-style: normal;
+}
+.sun-bank .sun-wait,
+.sun-bank .sun-closeup {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+}
+.sun-bank .sun-wait > span,
+.sun-bank .sun-closeup > span {
+  font-size: clamp(16px, 1.5cqw, 32px);
+  color: #b2e4d7;
+}
+.sun-bank .sun-post {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 46px;
+  background: #133746ec;
+  color: #ffdf83;
+  z-index: 8;
+  font-size: 18px;
+  display: grid;
+  place-items: center;
+}
+.sun-bank .sun-shade {
+  display: grid;
+  position: absolute;
+  inset: 0;
+  background: #051e31a8;
+  place-items: center;
+  z-index: 9;
+  backdrop-filter: blur(4px);
+}
+.sun-bank .sun-paper {
+  display: flex;
+  flex-direction: column;
+  width: min(calc(100% - 22px), 780px);
+  height: min(calc(100% - 18px), 580px);
+  min-height: 0;
+  color: #412a19;
+  background: linear-gradient(132deg, #fff3cf, #ffdf9f);
+  border: 3px solid #f5bf67;
+  border-radius: 17px 6px;
+  overflow: hidden;
+  box-shadow: 0 10px 60px #07101b;
+}
+.sun-bank .sun-paper header,
+.sun-bank .sun-paper header div,
+.sun-bank .sun-pages h3,
+.sun-bank .sun-wallet,
+.sun-bank .sun-bids,
+.sun-bank .sun-bids div,
+.sun-bank .sun-pages nav,
+.sun-bank .sun-pages button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sun-bank .sun-paper header {
+  justify-content: space-between;
+  color: #fff1bc;
+  background: #093747;
+  padding: 2px 12px;
+}
+.sun-bank .sun-paper :is(h2, h3) {
+  font-size: 21px;
+  line-height: 1.3;
+}
+.sun-bank .sun-paper header button {
+  padding-inline: 7px;
+  white-space: nowrap;
+  border-radius: 9px;
+}
+.sun-bank .sun-paper button:hover {
+  color: #a44419;
+  background: #ffc668;
+}
+.sun-bank .sun-paper .sun-close {
+  font-size: 31px;
+}
+.sun-bank .sun-pages {
+  overflow: auto;
+  overscroll-behavior: contain;
+  flex: 1;
+  min-height: 0;
+  padding: 12px 19px 23px;
+}
+.sun-bank .sun-pages nav {
+  gap: 6px;
+  align-items: stretch;
+}
+.sun-bank .sun-pages nav button {
+  max-width: 18.8%;
+  min-width: 74px;
+  padding: 3px;
+  background: #fad48d;
+  border-radius: 8px;
+  flex: 1;
+  flex-wrap: nowrap;
+}
+.sun-bank .sun-pages nav span + span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sun-bank .sun-pages nav button[aria-pressed='true'] {
+  color: #fff2cf;
+  background: #075163;
+}
+.sun-bank .sun-pages :is(small, em) {
+  font-size: 16px;
+  font-style: normal;
+  color: #873818;
+}
+.sun-bank .sun-pages h3 {
+  margin: 11px auto;
+}
+.sun-bank .sun-pages section + section {
+  margin-top: 20px;
+  border-top: 2px solid #bb8b51;
+}
+.sun-bank .sun-wallet,
+.sun-bank .sun-bids {
+  padding-bottom: 11px;
+}
+.sun-bank .sun-wallet b {
+  display: grid;
+  place-items: center;
+  width: 39px;
+  height: 39px;
+  border-radius: 50%;
+  background: #ffbf44;
+  box-shadow: inset 0 0 0 3px #df9732;
+  border: 3px solid #123747;
+  font-size: 21px;
+}
+.sun-bank .sun-wallet .sun-back {
+  background: #0d4956;
+  color: #ffe6a2;
+}
+.sun-bank .sun-rule {
+  display: flex;
+  gap: 21px;
+  align-items: center;
+  max-width: 660px;
+  margin: auto;
+  font-size: 18px;
+}
+.sun-bank .sun-rule img {
+  width: min(26%, 165px);
+  filter: drop-shadow(0 5px 4px #4f230c58);
+}
+.sun-bank .sun-stacks {
+  display: flex;
+  align-items: stretch;
+  gap: 11px;
+  flex-wrap: wrap;
+}
+.sun-bank .sun-stacks > div {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-items: center;
+  gap: 3px 6px;
+  min-width: 79px;
+  color: #42290c;
+}
+.sun-bank .sun-stacks img {
+  grid-column: 1/-1;
+  max-width: 74px;
+  height: 84px;
+  filter: drop-shadow(0 3px 2px #4c280857);
+}
+.sun-bank .sun-bids div {
+  padding: 7px 10px;
+  background: #fad392;
+  border-radius: 16px;
+}
+.sun-bank .sun-entry {
+  padding: 12px 0;
+  border-bottom: 1px solid #a9632569;
+}
+.sun-bank .sun-entry > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  line-height: 1.4;
+}
+.sun-bank .sun-entry .sun-stacks {
+  padding-top: 8px;
+}
+.sun-bank .sun-entry .sun-stacks img {
+  height: 56px;
+}
+.sun-bank .sun-flat {
+  background-image:
+    radial-gradient(ellipse at 50% -25%, #66dfbd8c, transparent 58%),
+    repeating-radial-gradient(
+      ellipse at 50% 110%,
+      #4ca99524 1px,
+      transparent 3px,
+      transparent 17px
+    ),
+    linear-gradient(
+      #0f6c6e,
+      #117a83 64%,
+      #f4ca70 64%,
+      #8e662d 65%,
+      #103b4e 65%,
+      #092c40
+    );
+}
+.sun-flat img {
+  height: auto;
+  filter: drop-shadow(0 3px 2px #03233077);
+}
+.sun-flat i {
+  border: 2px solid #dfb65a;
+  border-radius: 48% 48% 10% 10% / 22% 22% 10% 10%;
+  box-shadow: 0 4px 0 #653d27;
+  background: linear-gradient(#145a70, #0b3a52);
+}
+.sun-flat span {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 37% 32%,
+    #fff3aa,
+    #f6be4d 66%,
+    #a64d18 68%
+  );
+  border: 4px double #835024;
+  box-shadow:
+    0 4px #704023,
+    0 8px 12px #03233088;
+  color: #19283c;
+  font-size: clamp(18px, 3cqw, 54px);
+  font-weight: 900;
+}
+.sun-bank[data-art='flat'] .sun-crown > button:first-child {
+  display: flex;
+  align-items: center;
+  gap: 0.22em;
+}
+.sun-bank[data-art='flat'] .sun-crown > button:first-child::after {
+  content: '简图';
+  white-space: nowrap;
+  font-size: 16px;
+}
+@container (max-width:690px) {
+  .sun-bank .sun-crown {
+    padding: 0 4px;
+  }
+  .sun-bank .sun-note {
+    padding: 3px 6px;
+    gap: 0;
+  }
+  .sun-bank .sun-label {
+    font-size: 18px;
+    min-height: 34px;
+    min-width: 58px;
+    padding: 4px 10px;
+  }
+  .sun-bank .sun-button {
+    padding-inline: 8px;
+  }
+  .sun-bank .sun-progress {
+    gap: 3px;
+  }
+}
+@container (min-width:930px) {
+  .sun-bank .sun-note {
+    padding: 8px 17px;
+    border-radius: 12px 44px;
+  }
+  .sun-bank .sun-label {
+    min-width: 100px;
+    min-height: 44px;
+  }
+}
+.sun-bank .sun-store {
+  display: grid;
+  place-items: end center;
+}
+.sun-bank .sun-store span,
+.sun-bank .sun-result-name {
+  padding: 4px 0.65em;
+  border-radius: 4px 18px;
+  white-space: nowrap;
+  border: 1px solid var(--amber);
+  background: #0b3b4bea;
+  color: var(--butter);
+  font-size: clamp(16px, 1.45cqw, 31px);
+  box-shadow: 0 3px 3px #45190052;
+}
+.sun-bank :is(.sun-result-name, .sun-receipt, .sun-transactions, .sun-total) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.38em;
+  text-shadow: 0 1px 3px #16202d91;
+  line-height: 1.17;
+  font-size: clamp(18px, 1.92cqw, 41px);
+}
+.sun-bank :is(.sun-receipt, .sun-total) {
+  flex-direction: column;
+}
+.sun-bank .sun-receipt {
+  padding: 0.37em 0.22em;
+  background: linear-gradient(#0e4753ef, #092835f7);
+  border: 1px solid #ffd380;
+  box-shadow:
+    0 3px 0 #9d5424,
+    0 5px 9px #34241484;
+  border-radius: 5px 21px;
+}
+.sun-bank :is(.sun-receipt, .sun-total) span {
+  color: #ffdc93;
+  font-size: clamp(16px, 1.49cqw, 36px);
+}
+.sun-bank :is(.sun-receipt, .sun-total, .sun-result-name) b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.sun-bank .sun-transactions {
+  gap: 1.53cqw;
+}
+.sun-bank .sun-transactions > span {
+  display: flex;
+  align-items: center;
+  gap: 0.41em;
+  min-width: 0;
+  max-width: 22%;
+  border-bottom: 3px solid;
+  white-space: nowrap;
+  padding: 0.28em 0.45em;
+}
+.sun-bank .sun-transactions strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.9em;
+}
+.sun-bank .sun-transactions em {
+  font-size: clamp(16px, 1.51cqw, 34px);
+  font-style: normal;
+  color: #a2e6d9;
+  white-space: nowrap;
+}
+.sun-bank .sun-win {
+  background: linear-gradient(160deg, #ffe3a5, #f6af47);
+  color: #422a13;
+  text-shadow: none;
+  border-radius: 18px 6px;
+}
+.sun-tally {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  color: #392314;
+  background: linear-gradient(148deg, #ffefd1, #f8d394);
+  border: 3px solid #e1ad52;
+  box-shadow:
+    inset 0 0 0 2px #945823,
+    0 9px 20px #0c181c7a;
+  border-radius: 17px 6px;
+  overflow: hidden;
+  font-size: clamp(16px, 1.59cqw, 34px);
+}
+.sun-tally > nav {
+  display: flex;
+  background: #093749;
+  color: #ffeca7;
+}
+.sun-bank .sun-tally > nav button {
+  min-height: max(44px, 3.46cqw);
+  flex: 1;
+  font-size: clamp(18px, 1.75cqw, 36px);
+  border-bottom: 2px solid #b17432;
+}
+.sun-bank .sun-tally > nav button[aria-pressed='true'] {
+  color: #453011;
+  background: #ffc458;
+}
+.sun-bank .sun-tally .sun-pages {
+  padding: 0.26em 0.72em 0.9em;
+}
+.sun-lines > div {
+  display: grid;
+  grid-template-columns: 1.76em 3em 1fr 2.05em;
+  align-items: center;
+  gap: 0.34em;
+  border-bottom: 1px solid #a968214d;
+  padding: 0.146em 0;
+}
+.sun-lines > div img {
+  display: block;
+  height: 1.65em;
+  max-width: 1.65em;
+}
+.sun-lines b {
+  font-size: 1.16em;
+  text-align: right;
+}
+.sun-lines .cost {
+  color: #a82e20;
+}
+.sun-lines .gain {
+  color: #076039;
+}
+.sun-bank .sun-tally p {
+  margin: 0.49em auto;
+  line-height: 1.28;
+}
+.sun-bank .sun-parties button {
+  display: flex;
+  width: 100%;
+  border-bottom: 1px solid #9a562a4c;
+  padding: 0.24em;
+}
+.sun-bank .sun-parties strong {
+  flex: 1;
+  text-align: left;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sun-bank .sun-parties button:hover {
+  background: #ffdfa2;
+}
+.sun-bank .sun-parties button b {
+  color: #054d45;
+}
+@container (max-width:690px) {
+  .sun-bank .sun-transactions {
+    gap: 4px;
+  }
+  .sun-bank .sun-transactions > span {
+    padding: 0.16em 0.29em;
+  }
+  .sun-bank .sun-lines > div {
+    gap: 4px;
+    grid-template-columns: 1.62em 2.4em 1fr 1.89em;
+  }
+  .sun-bank .sun-tally .sun-pages {
+    padding: 4px 10px 11px;
+  }
+}

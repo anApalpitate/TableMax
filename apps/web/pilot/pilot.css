@@ -1,0 +1,975 @@
+:root {
+  font-family:
+    'Microsoft YaHei UI', 'PingFang SC', 'Noto Sans SC', system-ui, sans-serif;
+  font-synthesis: weight;
+  color: #113d42;
+  background: #f5f1df;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  --pilot-ink: #103f41;
+  --pilot-green: #00665d;
+  --pilot-paper: #fffdf1;
+  --pilot-edge: #b9c5ad;
+  --pilot-gutter: clamp(16px, 3.2vw, 56px);
+}
+html,
+body,
+#root {
+  width: 100%;
+  min-height: 100%;
+  margin: 0;
+}
+html:has(.pilot-board) {
+  overflow: hidden;
+  background: #124442;
+}
+.pilot-pages,
+.pilot-modal,
+.pilot-notice,
+.pilot-curtain,
+.pilot-pause,
+.pilot-toast {
+  font-size: clamp(16px, 1.25vw, 23px);
+  line-height: 1.55;
+  color: var(--pilot-ink);
+}
+:is(
+  .pilot-pages,
+  .pilot-modal,
+  .pilot-notice,
+  .pilot-curtain,
+  .pilot-pause,
+  .pilot-toast,
+  .pilot-safe,
+  .pilot-playfield
+),
+:is(.pilot-pages, .pilot-modal, .pilot-notice, .pilot-curtain, .pilot-pause) * {
+  box-sizing: border-box;
+}
+:is(.pilot-pages, .pilot-notice, .pilot-modal, .pilot-curtain, .pilot-pause)
+  :is(button, input, select, a),
+.pilot-toast {
+  font: inherit;
+  color: inherit;
+}
+:is(.pilot-pages, .pilot-notice, .pilot-modal, .pilot-curtain, .pilot-pause)
+  :is(button, select, a),
+.pilot-toast {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+:is(.pilot-pages, .pilot-notice, .pilot-modal, .pilot-curtain, .pilot-pause)
+  :is(button, a) {
+  border: none;
+  text-decoration: none;
+  min-height: 46px;
+  padding: 8px 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 12px;
+  background: #e5eddf;
+  line-height: 1.3;
+  font-weight: 700;
+  transition:
+    background-color 0.16s,
+    transform 0.16s;
+}
+:is(.pilot-pages, .pilot-notice, .pilot-modal, .pilot-curtain, .pilot-pause)
+  :is(button, a):disabled {
+  color: #506e6d;
+  background: #e5e9e2;
+  box-shadow: none;
+  cursor: default;
+}
+:is(.pilot-pages, .pilot-notice, .pilot-modal, .pilot-curtain, .pilot-pause)
+  :is(button, a):hover:not(:disabled) {
+  background-color: #cde7d7;
+}
+:is(.pilot-pages, .pilot-notice, .pilot-modal, .pilot-curtain, .pilot-pause)
+  :is(button, a):active:not(:disabled) {
+  transform: translateY(2px);
+}
+:is(.pilot-pages, .pilot-notice, .pilot-modal, .pilot-curtain, .pilot-pause)
+  :is(button, a, select, input):focus-visible {
+  outline: 3px solid #dc7015;
+  outline-offset: 3px;
+}
+:is(.pilot-pages, .pilot-notice, .pilot-modal, .pilot-curtain, .pilot-pause)
+  :is(h1, h2, h3, p, ol) {
+  margin: 0;
+}
+:is(.pilot-pages, .pilot-notice, .pilot-modal) :is(h1, h2, h3) {
+  line-height: 1.15;
+  text-wrap: balance;
+}
+:is(.pilot-pages, .pilot-notice, .pilot-modal, .pilot-curtain, .pilot-pause)
+  .pilot-action:not(:disabled) {
+  background: var(--pilot-green);
+  color: #fffef6;
+  box-shadow: 0 4px 0 #003f42;
+}
+:is(.pilot-pages, .pilot-notice, .pilot-modal, .pilot-curtain, .pilot-pause)
+  .pilot-action {
+  font-size: max(18px, 1.1em);
+  min-height: 50px;
+  padding-inline: 24px;
+  border-radius: 14px;
+}
+:is(.pilot-pages, .pilot-notice, .pilot-modal, .pilot-curtain, .pilot-pause)
+  .pilot-action:hover:not(:disabled) {
+  background: #007d69;
+}
+:is(.pilot-pages, .pilot-modal, .pilot-curtain, .pilot-pause) .pilot-link {
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+  text-decoration-color: #859d8f;
+}
+:is(.pilot-pages, .pilot-modal) .pilot-danger:not(:disabled) {
+  background: #ffe2cb;
+  color: #943613;
+}
+:is(.pilot-pages, .pilot-modal) select {
+  background: var(--pilot-paper);
+  border: 1.5px solid #94a99b;
+  border-radius: 12px;
+  min-height: 46px;
+  font-weight: 700;
+  padding: 7px 12px;
+}
+.pilot-pages,
+.pilot-notice,
+.pilot-cover {
+  background-color: #f6f0db;
+  background-image:
+    radial-gradient(#95835120 0.95px, transparent 1px),
+    linear-gradient(155deg, #fff9e5, #f3e9cb);
+  background-size:
+    9px 9px,
+    100% 100%;
+}
+.pilot-pages,
+.pilot-notice {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+.pilot-pages {
+  padding: max(16px, env(safe-area-inset-top))
+    max(var(--pilot-gutter), env(safe-area-inset-right))
+    max(20px, env(safe-area-inset-bottom))
+    max(var(--pilot-gutter), env(safe-area-inset-left));
+}
+.pilot-entrance,
+.pilot-lobby {
+  display: grid;
+  align-content: center;
+  justify-content: stretch;
+  gap: clamp(14px, 2.4vh, 40px);
+}
+.pilot-entrance {
+  min-height: 100dvh;
+  grid-template-rows: auto auto auto auto;
+}
+.pilot-lobby {
+  min-height: calc(100dvh - 44px);
+}
+.pilot-entrance > *,
+.pilot-lobby > * {
+  width: min(100%, max(1000px, min(84vw, 143vh)));
+  margin-inline: auto;
+}
+.pilot-top,
+.pilot-brand,
+.pilot-intro,
+.pilot-address,
+.pilot-title,
+.pilot-modal > header {
+  display: flex;
+  align-items: center;
+}
+.pilot-top,
+.pilot-intro,
+.pilot-modal > header {
+  justify-content: space-between;
+  gap: 16px;
+}
+.pilot-top {
+  border-bottom: 1px solid #657f714d;
+  padding-bottom: clamp(9px, 1.7vh, 28px);
+}
+.pilot-brand {
+  gap: 0.4em;
+  letter-spacing: -0.04em;
+  font:
+    900 1.48em/1.1 'Trebuchet MS',
+    system-ui,
+    sans-serif;
+}
+.pilot-brand img {
+  width: 1.55em;
+  height: 1.55em;
+}
+.pilot-brand span {
+  font-size: max(16px, 0.67em);
+  font-weight: 700;
+  border-left: 1px solid #6d9288;
+  padding-left: 14px;
+  margin-left: 4px;
+  letter-spacing: 0.08em;
+}
+.pilot-intro h1 {
+  font-size: clamp(28px, min(3.1vw, 5vh), 58px);
+  letter-spacing: 0.04em;
+}
+.pilot-intro p,
+.pilot-door p,
+.pilot-count,
+.pilot-hint,
+.pilot-invite > span,
+.pilot-entrance footer,
+.pilot-modal p {
+  color: #43615b;
+}
+.pilot-intro p {
+  margin-top: 0.42em;
+}
+.pilot-address {
+  gap: 12px;
+}
+.pilot-doors {
+  display: grid;
+  gap: clamp(20px, 2.7vw, 54px);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.pilot-door,
+.pilot-pass,
+.pilot-prepare,
+.pilot-modal,
+.pilot-cover {
+  background-color: var(--pilot-paper);
+  border-radius: 26px;
+  border: 1px solid #a99f763d;
+  box-shadow:
+    0 4px 0 #d6c8a7,
+    0 14px 40px -16px #553b1160;
+}
+.pilot-door {
+  padding: clamp(7px, 0.7vw, 14px);
+  display: flex;
+  flex-direction: column;
+}
+.pilot-art {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16/9;
+  overflow: hidden;
+  border-radius: 18px;
+  contain: paint;
+}
+.pilot-door .pilot-art {
+  height: clamp(152px, min(27vw, 36vh), 600px);
+}
+.pilot-door-foot {
+  padding: clamp(14px, 2.2vh, 48px) clamp(12px, 1.5vw, 36px)
+    clamp(12px, 1.8vh, 42px);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(10px, 1.6vh, 30px);
+  flex: 1;
+}
+.pilot-title {
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.pilot-title :is(h1, h2) {
+  font-size: clamp(30px, 2.5vw, 48px);
+  letter-spacing: 0.05em;
+}
+.pilot-title > span {
+  font-weight: 700;
+  color: #8d431d;
+}
+.pilot-choice,
+.pilot-modal nav {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.pilot-choice button,
+.pilot-modal nav button {
+  background: transparent;
+  padding-inline: 0.78em;
+}
+.pilot-choice button[aria-pressed='true'],
+.pilot-modal nav button[aria-pressed='true'] {
+  background: #ffe2a0;
+  color: #6a310c;
+}
+.pilot-door-foot .pilot-action {
+  align-self: stretch;
+  justify-content: space-between;
+  margin-top: auto;
+}
+.pilot-door[data-game='ra'] .pilot-action:not(:disabled) {
+  background: #163f5c;
+  box-shadow: 0 4px 0 #0a2938;
+}
+.pilot-door[data-game='ra'] .pilot-action:hover:not(:disabled) {
+  background: #20527a;
+}
+.pilot-entrance footer {
+  text-align: center;
+}
+.pilot-admit,
+.pilot-notice {
+  display: grid;
+  place-items: center;
+  place-content: center;
+}
+.pilot-admit {
+  min-height: calc(100dvh - 48px);
+  grid-template-columns: min(100%, 450px);
+}
+.pilot-pass {
+  width: 100%;
+  padding: 8px;
+}
+.pilot-pass .pilot-art {
+  height: clamp(116px, 27vh, 256px);
+}
+.pilot-pass-data {
+  padding: clamp(16px, 3vw, 28px);
+  display: grid;
+  gap: 15px;
+}
+.pilot-pass-data .pilot-brand {
+  font-size: 19px;
+}
+.pilot-label {
+  margin-top: 8px;
+  font-weight: 700;
+}
+.pilot-entry {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.pilot-entry button,
+.pilot-avatars button {
+  padding: 0;
+  height: 52px;
+  min-width: 52px;
+  font-size: 18px;
+  color: #215a53;
+}
+.pilot-entry input {
+  height: 52px;
+  min-width: 0;
+  width: 100%;
+  border: 1.5px solid #86a49b;
+  border-radius: 12px;
+  background: white;
+  font-size: 19px;
+  padding-inline: 14px;
+}
+.pilot-entry img,
+.pilot-avatars img,
+.pilot-crew li img {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.pilot-avatars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  max-height: 180px;
+  overflow: auto;
+}
+.pilot-avatars button[aria-pressed='true'] {
+  outline: 3px solid #0b8762;
+  outline-offset: -3px;
+}
+.pilot-message {
+  color: #993713;
+  font-weight: 700;
+}
+.pilot-prepare {
+  display: grid;
+  grid-template-columns: 1fr;
+  width: min(100%, 620px);
+  padding: clamp(16px, 3.5vw, 56px);
+  gap: 24px;
+}
+.pilot-prepare.is-display {
+  grid-template-columns: minmax(260px, 0.9fr) minmax(430px, 1.34fr);
+  width: min(100%, max(1000px, min(84vw, 143vh)));
+  gap: clamp(24px, 4vw, 70px);
+}
+.pilot-invite {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 14px;
+}
+.pilot-invite .pilot-art {
+  max-width: 440px;
+}
+.pilot-invite .pilot-code {
+  width: min(77%, 34vh, 360px);
+  height: auto;
+  min-width: 200px;
+  outline: 2px dashed #b7c9b5;
+  border-radius: 10px;
+}
+.pilot-invite strong {
+  font-size: 1.45em;
+}
+.pilot-invite code {
+  font:
+    500 max(16px, 1em) ui-monospace,
+    Consolas,
+    monospace;
+  overflow-wrap: anywhere;
+}
+.pilot-crew,
+.pilot-crew ol {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.pilot-crew {
+  justify-content: center;
+  min-width: 0;
+}
+.pilot-crew ol {
+  list-style: none;
+  padding: 0;
+  gap: 7px;
+}
+.pilot-crew li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #eff2e5;
+  border-radius: 15px;
+  padding: 8px 12px;
+  position: relative;
+  min-height: 60px;
+}
+.pilot-crew li[data-self='true'] {
+  background: #ffedb9;
+}
+.pilot-crew li.pilot-vacant {
+  justify-content: center;
+  min-height: 120px;
+  background: transparent;
+  border: 2px dashed #b3c3b2;
+}
+.pilot-crew li b,
+.pilot-history b {
+  font-size: max(18px, 1em);
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.pilot-crew li span {
+  white-space: nowrap;
+}
+.pilot-crew li span:first-child {
+  font-variant-numeric: tabular-nums;
+  font-weight: bold;
+  color: #46655e;
+}
+.pilot-crew li em,
+.pilot-history em {
+  font-style: normal;
+  color: #89400b;
+  white-space: nowrap;
+}
+.pilot-crew li [data-ready='true'] {
+  color: #076555;
+  font-weight: bold;
+}
+.pilot-crew button.pilot-remove {
+  font-size: 26px;
+  padding: 0;
+  width: 44px;
+  min-width: 44px;
+  background: none;
+}
+.pilot-removal {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  background: #fff9eafa;
+  border-radius: 16px;
+}
+.pilot-seat-tools,
+.pilot-start,
+.pilot-options,
+.pilot-confirm {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.pilot-start .pilot-action {
+  flex: 1;
+}
+.pilot-hint {
+  line-height: 1.5;
+}
+.pilot-confirm {
+  background: #ffeaca;
+  padding: 14px;
+  border-radius: 14px;
+}
+.pilot-notice {
+  padding: 20px;
+  gap: 24px;
+  text-align: center;
+}
+.pilot-notice h1 {
+  font-size: clamp(24px, 3vw, 48px);
+}
+.pilot-spinner {
+  display: inline-block;
+  border: 5px solid #cad6c3;
+  border-top-color: #01645b;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  animation: pilot-spin 0.9s infinite linear;
+}
+@keyframes pilot-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.pilot-board,
+.pilot-safe,
+.pilot-curtain {
+  position: fixed;
+  inset: 0;
+}
+.pilot-board {
+  overflow: hidden;
+  isolation: isolate;
+}
+.pilot-safe {
+  inset: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0)
+    env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0);
+  overflow: hidden;
+}
+.pilot-playfield {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  overflow: hidden;
+  container-type: size;
+}
+.pilot-playfield[data-scale='1.1'] {
+  zoom: 1.1;
+}
+.pilot-playfield[data-scale='1.25'] {
+  zoom: 1.25;
+}
+.pilot-playfield[data-scale='1.5'] {
+  zoom: 1.5;
+}
+.pilot-modal {
+  position: fixed;
+  padding: 0;
+  background: #fffdf2;
+  color: var(--pilot-ink);
+  max-width: none;
+  max-height: none;
+  width: min(820px, 95%);
+  height: fit-content;
+  max-height: 94dvh;
+  overflow: hidden;
+}
+.pilot-modal[open] {
+  display: flex;
+  flex-direction: column;
+}
+.pilot-modal::backdrop {
+  background: #03191dcc;
+  backdrop-filter: blur(5px);
+}
+.pilot-modal > header {
+  padding: 14px 24px;
+  flex: none;
+}
+.pilot-modal > header strong {
+  font-size: max(20px, 1.2em);
+}
+.pilot-modal nav {
+  flex: none;
+  background: #eff1e1;
+  padding: 6px 20px;
+}
+.pilot-modal-body {
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+  padding: clamp(16px, 2vw, 32px);
+}
+.pilot-modal-body p {
+  margin: 16px 0;
+}
+.pilot-settings {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.pilot-settings button,
+.pilot-settings label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  min-height: 55px;
+  border-radius: 12px;
+  background: #e9eee1;
+}
+.pilot-guide section {
+  display: grid;
+  grid-template-columns: clamp(64px, 9vw, 110px) 1fr;
+  gap: 16px;
+  align-items: center;
+  padding: 10px 0;
+}
+.pilot-guide section + section {
+  border-top: 1px solid #bacab8;
+}
+.pilot-guide img {
+  object-fit: contain;
+  width: 100%;
+  max-height: 110px;
+  border-radius: 9px;
+}
+.pilot-guide p {
+  margin: 0.5em 0;
+}
+.pilot-history > button {
+  width: 100%;
+  justify-content: space-between;
+  text-align: left;
+  margin-bottom: 7px;
+}
+.pilot-history > button b {
+  flex: 0 1 36%;
+}
+.pilot-ask .pilot-link {
+  margin-left: 16px;
+}
+.pilot-toast,
+.pilot-pause,
+.pilot-curtain {
+  z-index: 10000;
+}
+.pilot-toast,
+.pilot-pause {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 16px;
+  border: 1px solid #ffd97a;
+  border-radius: 18px;
+  box-shadow: 0 8px 30px #001c22a3;
+  font-weight: 700;
+}
+.pilot-toast {
+  bottom: max(22px, env(safe-area-inset-bottom));
+  width: max-content;
+  max-width: 92vw;
+  min-height: 56px;
+  padding: 12px 22px;
+  color: #fffae3;
+  background: #173b42;
+}
+.pilot-pause {
+  top: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--pilot-paper);
+  padding: 18px 24px;
+  flex-wrap: wrap;
+  font-size: max(18px, 1.3vw);
+  width: max-content;
+  max-width: 94vw;
+}
+.pilot-curtain {
+  background: #0d3e42;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+}
+.pilot-cover {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  text-align: center;
+  padding: 32px;
+  max-width: min(93vw, 460px);
+}
+.pilot-cover strong {
+  font-size: 24px;
+}
+.pilot-rotate {
+  width: 70px;
+  height: 42px;
+  border: 4px solid currentColor;
+  border-radius: 10px;
+  position: relative;
+  transform: rotate(-12deg);
+  background: #9fddbf;
+}
+.pilot-rotate:after {
+  content: '';
+  position: absolute;
+  right: 4px;
+  top: 14px;
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  border-radius: 50%;
+}
+@media (max-width: 860px) {
+  .pilot-entrance > *,
+  .pilot-lobby > * {
+    width: 100%;
+  }
+  .pilot-top,
+  .pilot-intro {
+    flex-wrap: wrap;
+  }
+  .pilot-doors {
+    grid-template-columns: 1fr;
+  }
+  .pilot-prepare.is-display {
+    grid-template-columns: 1fr;
+  }
+  .pilot-invite .pilot-code {
+    width: 230px;
+  }
+  .pilot-door .pilot-art {
+    height: auto;
+  }
+  .pilot-prepare {
+    width: min(100%, 580px);
+  }
+  .pilot-crew li {
+    gap: 6px;
+    padding-inline: 9px;
+  }
+  .pilot-crew li img {
+    width: 40px;
+    height: 40px;
+  }
+  .pilot-crew .pilot-title h1 {
+    font-size: 28px;
+  }
+  .pilot-modal > header {
+    padding: 4px 16px;
+  }
+  .pilot-modal nav {
+    padding: 3px 10px;
+  }
+}
+@media (max-height: 580px) and (orientation: landscape) {
+  .pilot-admit {
+    grid-template-columns: min(90vw, 720px);
+  }
+  .pilot-pass {
+    display: grid;
+    grid-template-columns: 1fr 1.35fr;
+  }
+  .pilot-pass .pilot-art {
+    height: 100%;
+    max-height: 305px;
+    aspect-ratio: auto;
+  }
+  .pilot-pass-data {
+    gap: 9px;
+    padding: 12px;
+  }
+  .pilot-pass-data .pilot-brand {
+    display: none;
+  }
+  .pilot-pages {
+    padding-block: 8px;
+  }
+  .pilot-pages .pilot-lobby {
+    min-height: calc(100dvh - 16px);
+    gap: 6px;
+  }
+  .pilot-pages .pilot-top {
+    padding-bottom: 5px;
+  }
+  .pilot-crew,
+  .pilot-crew ol {
+    gap: 6px;
+  }
+  .pilot-crew li img {
+    height: 34px;
+    width: 34px;
+  }
+  .pilot-crew li {
+    padding-block: 3px;
+    min-height: 42px;
+  }
+  .pilot-crew .pilot-title h1 {
+    font-size: 26px;
+  }
+  .pilot-crew .pilot-count {
+    line-height: 1.25;
+  }
+  .pilot-prepare:not(.is-display) {
+    width: 100%;
+    padding: 14px;
+  }
+  .pilot-prepare:not(.is-display) .pilot-crew {
+    display: grid;
+    grid-template-columns: 1fr 1.3fr;
+    gap: 8px 18px;
+    align-items: center;
+  }
+  .pilot-prepare:not(.is-display) ol {
+    grid-area: 1/2/6/3;
+  }
+  .pilot-crew .pilot-start {
+    gap: 6px;
+  }
+  .pilot-start button {
+    padding-inline: 10px;
+  }
+  .pilot-settings button,
+  .pilot-settings label {
+    padding-block: 5px;
+  }
+  .pilot-modal-body {
+    padding-block: 12px;
+  }
+  .pilot-modal > header {
+    padding-block: 3px;
+  }
+  .pilot-modal nav {
+    padding-block: 3px;
+  }
+}
+@media (max-width: 500px) {
+  .pilot-top {
+    font-size: 16px;
+    gap: 8px;
+  }
+  .pilot-brand {
+    font-size: 19px;
+  }
+  .pilot-crew li span:first-child {
+    display: none;
+  }
+  .pilot-crew li b {
+    font-size: 17px;
+  }
+  .pilot-admit .pilot-title h1 {
+    font-size: 28px;
+  }
+  .pilot-settings {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.pilot-pages, .pilot-modal, .pilot-curtain) * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.pilot-progress {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #455b4e;
+}
+.pilot-progress i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background-color: #d98022;
+  flex: none;
+}
+.pilot-progress[data-progress='prepared'] i {
+  background-color: #138464;
+}
+.pilot-progress[data-progress='loading'] i {
+  animation: pilot-breathe 2s infinite ease-in-out;
+}
+@keyframes pilot-breathe {
+  50% {
+    box-shadow: 0 0 0 4px #d789224d;
+  }
+}
+
+/* Keep the 3D device in its last usable geometry while the phone turns.
+   A WebKit drawing surface can otherwise be invalidated during the mask. */
+.pilot-safe[data-curtain='true'] .pilot-playfield {
+  inset: 0 auto auto 0;
+  width: var(--last-wide, 100dvh);
+  height: var(--last-short, 100dvw);
+  pointer-events: none;
+}
+@media (orientation: portrait) and (pointer: coarse) {
+  .pilot-safe[data-player='true'] .pilot-playfield {
+    inset: 0 auto auto 0;
+    width: var(--last-wide, 100dvh);
+    height: var(--last-short, 100dvw);
+  }
+}
+
+@media (min-width: 861px) and (max-height: 780px) {
+  .pilot-entrance {
+    padding-block: 10px;
+    gap: clamp(8px, 1.35vh, 12px);
+  }
+  .pilot-entrance .pilot-top {
+    padding-bottom: 7px;
+  }
+  .pilot-door .pilot-art {
+    height: clamp(135px, 33vh, 252px);
+  }
+  .pilot-door-foot {
+    padding-block: 12px;
+  }
+}
+@media (min-width: 2560px) and (min-height: 1400px) {
+  .pilot-entrance {
+    font-size: clamp(24px, 0.94vw, 36px);
+  }
+  .pilot-entrance .pilot-art {
+    height: min(36vh, 21vw);
+  }
+  .pilot-entrance .pilot-title h2 {
+    font-size: 1.9em;
+  }
+  .pilot-entrance .pilot-intro h1 {
+    font-size: 2.3em;
+  }
+  .pilot-entrance .pilot-action {
+    min-height: 2.4em;
+  }
+}

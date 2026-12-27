@@ -6,6 +6,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { launchPilot } from '../server.mjs';
+import { trialPorts } from '../study.mjs';
 import { pilotGame } from '../scenarios/index.mjs';
 import { RoomViewSchema } from '../../../packages/protocol/src/index.ts';
 import { assertWorkspaceRoot } from '../../shared/workspace-root.mjs';
@@ -81,8 +82,7 @@ test(
     const app = await launchPilot({
       webDir,
       dataRoot,
-      port: 0,
-      playerPort: 0,
+      ...(await trialPorts()),
       loadGame: pilotGame,
     });
     t.after(() => app.close());
