@@ -285,6 +285,10 @@ export function allowed(task, kind, path) {
         (/^web-[a-f0-9]{64}\//.test(name) &&
           isSceneEngineMember(name.slice(69)))
       );
+    case 'pilot-entry':
+      return /^(?:scratch|(?:harbor|sun|modern-art|uno|avalon|power-grid|rummikub|pokemon-encounters)-study|pilot-transport-[a-zA-Z0-9]{6})\/web\/index\.html$/.test(
+        name,
+      );
     case 'scratch':
       return /^scratch\/[a-zA-Z0-9_./-]+\.(?:json|txt|log|mjs|cjs|js|py|ps1|ts|css|html|jsonl|csv|tsbuildinfo)$/.test(
         name,
@@ -326,6 +330,38 @@ function runtimeMember(name) {
   ].some((pattern) => pattern.test(member));
 }
 
+// An isolated pilot launch document has no review content of its own.
+// Validate the complete shell and its three local dependencies. Never
+// claim the assets, browser profile or room data by walking its directory.
+export function recordPilotEntry(root, id, path) {
+  const task = activeTask(root, id);
+  assert(task && allowed(task, 'pilot-entry', path), 'Not a test pilot entry');
+  const html = readFileSync(safe(root, path), 'utf8');
+  const transport = path.startsWith(task.work + '/pilot-transport-');
+  if (transport) assert.equal(html, '<!doctype html><p>Pilot</p>');
+  else {
+    const refs = [];
+    const template = html.replace(
+      /\/assets\/((?:mark|index)-[\w-]{8}\.(?:svg|css|js))/g,
+      (_, name) => {
+        refs.push(dirname(path) + '/assets/' + name);
+        return '/assets/' + name.replace(/-[\w-]{8}\./, '-HASH.');
+      },
+    );
+    assert.equal(refs.length, 3);
+    assert.equal(
+      hash(template),
+      '51373719ed109b05bce3b4397dc7196be5a70c91bddffd1ec08f5990b13d4f16',
+      'Unknown pilot entry template',
+    );
+    for (const ref of refs)
+      assert(snapshot(root, ref).bytes > 0, 'Missing pilot dependency');
+  }
+  register(root, id, 'pilot-entry', [path], {}, (file) =>
+    assert.equal(file.sha256, hash(html)),
+  );
+}
+
 // Producers submit a verified member list, never a recursive claim on a work tree.
 export function recordRuntime(root, id, directory, records) {
   const task = activeTask(root, id);
@@ -349,6 +385,7 @@ export function recordRuntime(root, id, directory, records) {
 }
 
 export function recordOutputs(root, id, kind, paths, details = {}) {
+  assert.notEqual(kind, 'pilot-entry', 'Use verified pilot entry registration');
   assert.notEqual(kind, 'runtime', 'Use verified runtime registration');
   assert.notEqual(
     kind,

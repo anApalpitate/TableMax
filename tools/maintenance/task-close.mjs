@@ -307,7 +307,9 @@ function collect(root, task, kept) {
       p.startsWith(task.output + '/delivery/') ||
         drafts.has(p) ||
         entries.some(
-          (e) => e.kind === 'runtime' && e.files.some((f) => f.path === p),
+          (e) =>
+            (e.kind === 'runtime' || e.kind === 'pilot-entry') &&
+            e.files.some((f) => f.path === p),
         ) ||
         entries.some(
           (e) =>

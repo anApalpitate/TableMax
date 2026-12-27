@@ -18,6 +18,7 @@ import {
   activeTask,
   recordOutputs,
   recordRuntime,
+  recordPilotEntry,
   recordSignedCheck,
   recordScene,
   hash,
@@ -184,6 +185,21 @@ test('component plan retirement requires an owned run and never claims its outpu
     assert.equal(has(file), variant !== 'exact');
     assert(has(report) && has(base + 'results.json'));
   }
+});
+
+test('pilot registration rejects reviews, arbitrary paths and changed launch pages', (t) => {
+  const { root, id, work, put, close, has } = fixture(t);
+  const file = work + '/pilot-transport-a12BC3/web/index.html';
+  const unexpected = work + '/scratch/other/index.html';
+  put(file, '<p>Review</p>');
+  assert.throws(() => recordPilotEntry(root, id, file));
+  assert.throws(() => recordPilotEntry(root, id, unexpected));
+  assert.throws(() => recordOutputs(root, id, 'pilot-entry', [file]));
+  put(file, '<!doctype html><p>Pilot</p>');
+  recordPilotEntry(root, id, file);
+  put(file, '<html>Changed</html>');
+  assert.throws(() => close(), /changed/i);
+  assert(has(file));
 });
 
 test('a successful synthetic save is bound to the isolated app and its build identity', (t) => {
