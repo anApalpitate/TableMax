@@ -60,7 +60,7 @@ function Top({ p, t, show }: Pick<Play, 'p' | 't' | 'show'>) {
         <span className="avl-mine">
           {p.avatarFor && <img src={p.avatarFor(seat.avatarId)} alt="" />}
           <b>{t.number(seat.id)} 席</b>
-          <span>{seat.name}</span>
+          <span data-table-hint={seat.name}>{seat.name}</span>
         </span>
       ) : (
         <strong>阿瓦隆</strong>
@@ -217,9 +217,9 @@ function Knight({ id, play }: { id: string; play: Play }) {
             <img alt="" src={p.avatarFor(s.avatarId)} />
           )}
           <span>{id === t.me && compact ? '你' : s.name}</span>
-          <ControlMark bot={s.controller === 'bot'} online={s.online} />
         </span>
         <span className="avl-rank">
+          <ControlMark bot={s.controller === 'bot'} online={s.online} />
           {state ||
             (!s.online && s.controller === 'human'
               ? '离线'
@@ -232,7 +232,7 @@ function Knight({ id, play }: { id: string; play: Play }) {
   );
   const common = {
     className: 'avl-seat',
-    title: label,
+    'data-table-hint': label,
     style: {
       left: place.x - place.w / 2,
       top: place.y,

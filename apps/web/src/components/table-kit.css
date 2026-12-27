@@ -169,7 +169,7 @@
 .tm-guide {
   --paper: #fffaf0;
   --print: #57361d;
-  --trim: #ad7736;
+  --trim: #804f1d;
   --wash: #f5e5ce;
   color: var(--print);
   font: 500 17px/1.65 var(--tm-ui);
@@ -178,7 +178,7 @@
 .tm-guide[data-theme='meadow'] {
   --paper: #f6fff0;
   --print: #184a3c;
-  --trim: #20815f;
+  --trim: #176347;
   --wash: #d9f3dd;
 }
 .tm-guide[data-theme='parchment'] {
@@ -208,7 +208,7 @@
 .tm-guide[data-theme='papyrus'] {
   --paper: #fff6d7;
   --print: #492b13;
-  --trim: #a6561a;
+  --trim: #834112;
   --wash: #f9dfa7;
 }
 .tm-guide[data-theme='speed'] {
@@ -258,6 +258,7 @@ body .dialog-surface.overlay-panel.table-menu:has(.table-guide) {
 }
 .tm-guide .tm-index button {
   text-align: left;
+  text-wrap: balance;
   height: auto;
   min-height: 44px;
   border: 1px solid color-mix(in srgb, var(--trim), transparent 68%);
@@ -305,6 +306,9 @@ body .dialog-surface.overlay-panel.table-menu:has(.table-guide) {
   filter: drop-shadow(0 3px 3px #532e1424);
 }
 .tm-guide article h3 {
+  display: flex;
+  align-items: baseline;
+  text-wrap: balance;
   font-size: 21px;
   color: var(--print);
   margin: 0 0 5px;
@@ -369,4 +373,110 @@ body .dialog-surface.overlay-panel.table-menu:has(.table-guide) {
   line-height: 1.5;
   border-radius: 8px;
   grid-column: 1 / -1;
+}
+
+.table-guide .tm-guide .tm-figure {
+  display: grid;
+  place-items: center;
+  min-height: 60px;
+  min-width: 44px;
+  max-width: 100%;
+  background: none;
+  position: relative;
+  padding: 3px 3px 11px;
+  box-shadow: none;
+  border: none;
+  border-radius: 11px;
+  color: var(--print);
+}
+.tm-figure svg {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  bottom: 0;
+  right: 0;
+  padding: 2px;
+  border-radius: 50%;
+  border: 1px solid var(--trim);
+  background: var(--paper);
+  box-shadow: 0 1px 3px #52390d44;
+}
+.table-guide .tm-figure:hover svg {
+  color: white;
+  background: var(--trim);
+}
+.table-guide .tm-guide .tm-enlarged {
+  margin: auto;
+  padding: 0;
+  width: fit-content;
+  max-width: 95vw;
+  max-height: 94dvh;
+  overflow: auto;
+  border-radius: 16px;
+  border: 2px solid var(--trim);
+  background: var(--paper);
+  box-shadow: 0 7px 28px #10272955;
+  color: var(--print);
+  overscroll-behavior: contain;
+}
+.tm-enlarged::backdrop {
+  background: #061e24ca;
+}
+.tm-enlarged header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 8px 4px 16px;
+  background: var(--wash);
+}
+.tm-enlarged h3 {
+  color: var(--print);
+  margin: 0;
+  font-size: 20px;
+}
+.table-guide .tm-enlarged button {
+  font-size: 26px;
+  line-height: 1;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid var(--trim);
+  color: var(--print);
+  background: var(--paper);
+}
+.tm-enlarged img {
+  display: block;
+  box-sizing: border-box;
+  width: min(90vw, 880px);
+  height: min(calc(90dvh - 54px), 660px);
+  object-fit: contain;
+  padding: 8px;
+}
+body
+  .dialog-surface.table-menu
+  :is(button, a[href], input, select, [tabindex], summary):focus-visible,
+body
+  .table-playfield
+  :is(header, [role='dialog'], dialog[open])
+  :is(button, a[href], summary, input, select, [tabindex]):focus-visible {
+  outline: 3px solid #112f3a;
+  outline-offset: -5px;
+  box-shadow: inset 0 0 0 6px #ffef9b;
+  scroll-margin: 6px;
+}
+body
+  .dialog-surface.table-menu
+  :is(.table-menu-tools, .tm-index, .tm-guide)
+  button:enabled:active,
+body .table-playfield header :is(button:enabled, a[href]):active {
+  filter: brightness(0.88);
+  outline: 2px solid #ffe098;
+  outline-offset: -3px;
+}
+
+/* Never put the table's floating tool over a zoomed rule illustration. */
+.tm-enlarged[open] .interaction-layer {
+  display: none;
 }

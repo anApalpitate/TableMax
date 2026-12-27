@@ -156,10 +156,11 @@ function Caption({ c, seat, b }: { c: CampProps; seat: string; b: Board }) {
         >
           <span
             className="pk-sign"
+            data-table-hint={t.name(seat)}
             data-on={t.active(seat) || t.winners.includes(seat)}
           >
             <Badge t={t} id={seat} picture={c.avatar(seat)} />
-            <b title={t.name(seat)}>{t.name(seat)}</b>
+            <b>{t.name(seat)}</b>
             {score && <strong>{score.total} 分</strong>}
             {t.dealt && t.game.initialDone.includes(seat) && (
               <span className="pk-done">已翻</span>

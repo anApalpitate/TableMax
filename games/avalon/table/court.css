@@ -1099,3 +1099,64 @@
     display: none;
   }
 }
+
+.avl .avl-seat .avl-rank {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+}
+.avl-seat:not([data-compact='true']) .avl-name {
+  font: 700 clamp(16px, 1.3cqw, 31px)/1.15 var(--tm-ui);
+  gap: 0.19em;
+  padding-inline: 0.23em;
+}
+.avl-seat[data-state='draft'] .avl-name > b {
+  background: #0c544d;
+  color: #fff5c7;
+  box-shadow: 0 0 0 2px #fff2a3;
+}
+.avl-seat[data-state='draft'] .avl-rank {
+  font-weight: 850;
+}
+.avl-paper .avl-seats-book {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(13em, 100%), 1fr));
+  gap: 6px;
+}
+.avl-paper .avl-seats-book li {
+  width: auto;
+  padding: 8px 10px;
+  background: #fff8e7;
+  border: 1px solid #ca9e61;
+  border-radius: 5px 10px;
+}
+.avl-paper .avl-seats-book li > div {
+  min-width: 0;
+}
+.avl .avl-top .avl-mine span {
+  max-width: min(18vw, 13em);
+}
+@media (max-width: 675px) {
+  .avl-record .avl-route-book b {
+    font-weight: 700;
+    letter-spacing: -0.025em;
+  }
+  .avl-book .avl-paper {
+    padding-inline: 9px;
+  }
+}
+
+.avl .avl-book:has(.avl-record) {
+  width: min(93dvw, 58em);
+}
+.avl-record .avl-presence {
+  display: block;
+  color: #765331;
+  font-weight: 600;
+  white-space: nowrap;
+  font-size: var(--minor);
+}
+.avl-book .avl-chapters button:focus-visible {
+  outline-color: #122b35;
+}

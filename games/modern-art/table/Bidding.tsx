@@ -298,10 +298,12 @@ function Difference({ lot, amount }: { lot: Lot; amount: number }) {
   if (lot.kind === 'sealed' && amount === 0) return <>0 表示不投标</>;
   return (
     <>
-      {lot.kind === 'fixed' && lot.fixedPrice === null ? '自购余' : '买入余'}{' '}
+      {lot.kind === 'fixed' && lot.fixedPrice === null
+        ? '若自购余'
+        : '若买入余'}{' '}
       {before - amount}{' '}
       <span data-costly={amount > total}>
-        暂估净额 {signed(total - amount)}
+        预计差额 {signed(total - amount)}
       </span>
     </>
   );
@@ -322,7 +324,7 @@ function Raise({ lot, amounts }: { lot: Lot; amounts: Money[] }) {
     : fixed
       ? '挂价'
       : lot.kind === 'once'
-        ? '落标'
+        ? '报价'
         : '举牌';
   const pass = sealed
     ? amounts.find((a) => a.amount === 0)

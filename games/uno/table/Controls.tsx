@@ -88,13 +88,12 @@ export function Hood({ ctx }: { ctx: Controls }) {
       </button>
       <div className="u8-headline">
         {holder && <DriverFlag t={t} id={holder} />}
-        <b title={t.status}>
+        <b data-table-hint={t.status}>
           {f.w < 740 &&
           !t.myTurn &&
           g.phase === 'playing' &&
-          t.who &&
           t.status.length > 6
-            ? t.status.slice(t.who.length)
+            ? t.instruction
             : t.status}
         </b>
       </div>
@@ -154,6 +153,7 @@ export function PublicTrack({ ctx }: { ctx: Controls }) {
             key={id}
             onClick={() => open('seats')}
             className="u8-float u8-marker"
+            data-table-hint={t.name(id)}
             data-lower={!top}
             data-active={id === g.turnSeat}
             style={at(p.x, y)}
@@ -229,7 +229,7 @@ export function Dial({ ctx }: { ctx: Controls }) {
         style={at(f.w * 0.173, f.bar + f.inner * 0.776)}
       >
         <strong>
-          {selected ? '打出 ' + describe(selected) : '选择起始颜色'}
+          {selected ? '预选 ' + describe(selected) : '选择起始颜色'}
         </strong>
         {selected && (
           <button
@@ -279,7 +279,7 @@ export function Dial({ ctx }: { ctx: Controls }) {
         className="u8-float u8-manual"
         style={at(f.w * 0.83, f.bar + f.inner * 0.47)}
       >
-        <strong>按下颜色{selected ? '出牌' : ''}</strong>
+        <strong>{selected ? '选颜色后出牌' : '选择起始颜色'}</strong>
         {prior && <b>原色 {COLOR_LABELS[prior]}</b>}
         {bluff ? (
           <em>
@@ -318,7 +318,7 @@ function Response({ ctx }: { ctx: Controls }) {
       {t.cost > 0 ? (
         <strong>累计补 {t.cost} 张</strong>
       ) : pass ? (
-        <strong>只能出刚摸的牌</strong>
+        <strong>只能出新摸的牌</strong>
       ) : (
         <strong>
           {t.myTurn
@@ -360,7 +360,7 @@ function Response({ ctx }: { ctx: Controls }) {
           disabled={locked}
           onClick={() => submit(pass)}
         >
-          留牌过回合
+          留牌并过牌
         </button>
       ) : (
         <button className="u8-stats" onClick={() => open('seats')}>

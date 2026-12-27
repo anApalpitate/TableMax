@@ -98,7 +98,7 @@ export function Person({
     <span
       className="kw-person"
       style={ink(seat.color)}
-      title={seat.name}
+      data-table-hint={seat.name}
       aria-label={seat.name}
     >
       <span className="kw-face">

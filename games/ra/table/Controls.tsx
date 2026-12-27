@@ -913,6 +913,7 @@ export function Audience({ ctx }: { ctx: Props }) {
         return (
           <button
             key={owner.seat}
+            data-table-hint={t.who(owner.seat)}
             aria-label={'查看' + t.who(owner.seat) + '的藏品'}
             className={'sun-anchor sun-patron' + (active ? ' present' : '')}
             style={{

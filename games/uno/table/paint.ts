@@ -190,7 +190,7 @@ export function enamel() {
           p.rotate(Math.PI);
         }
         words(43, 47, g, 53, dark ? '#263147' : '#fffbe9', 56);
-        if (c) words(43, 93, symbols[c], 24, dark ? '#263147' : '#fffbe9', 32);
+        if (c) words(43, 96, symbols[c], 40, dark ? '#263147' : '#fffbe9', 43);
         else
           for (let k = 0; k < 4; k++)
             rect(

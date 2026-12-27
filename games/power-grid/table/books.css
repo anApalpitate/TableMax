@@ -41,14 +41,16 @@
   align-items: center;
   gap: 8px;
 }
-.kw-company > span:first-child > b:last-child {
-  white-space: nowrap;
-  font-weight: 700;
-  margin-left: auto;
+.kw-company-status {
+  flex: none;
+  font-size: max(16px, 0.95em);
   color: var(--lit);
 }
-.kw-table .kw-company[data-active='true'] > span:first-child > b:last-child {
-  color: #9e4c12;
+.kw-company[data-active='true'] .kw-company-status {
+  color: #923c0e;
+}
+.kw-table .kw-company .kw-possessions {
+  gap: 0.32em;
 }
 .kw-order {
   display: grid;
@@ -72,16 +74,16 @@
   white-space: nowrap;
   font-size: max(16px, 1.01em);
 }
-.kw-possessions > span:not(:first-child) {
+.kw-possessions > span:not(:first-of-type) {
   gap: 0;
   flex: none;
 }
-.kw-possessions > span:first-child {
+.kw-possessions > span:first-of-type {
   margin-right: auto;
   gap: 0.22em;
   flex: 1;
 }
-.kw-possessions > span:first-child > span {
+.kw-possessions > span:first-of-type > span {
   width: 2.7em;
   height: 1.7em;
   border: 1px solid #c7be8c;

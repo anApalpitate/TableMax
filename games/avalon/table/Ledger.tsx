@@ -152,12 +152,14 @@ function Attendance({ t }: { t: Council }) {
             <li key={id}>
               {role && <Portrait role={role} />}
               <div>
-                <b>{who(id)}</b> ·{' '}
-                {s.controller === 'bot'
-                  ? '电脑'
-                  : s.online
-                    ? '真人'
-                    : '真人离线'}
+                <b>{who(id)}</b>
+                <span className="avl-presence">
+                  {s.controller === 'bot'
+                    ? '电脑'
+                    : s.online
+                      ? '真人'
+                      : '真人离线'}
+                </span>
                 {role && (
                   <p>
                     {ROLE_NAMES[role]} {alignment(role)}
@@ -336,7 +338,11 @@ export function Ledger(props: Props) {
             关闭
           </button>
         </header>
-        <div className="avl-paper" key={roster ? 'seats' : page}>
+        <div
+          className="avl-paper"
+          tabIndex={secret ? undefined : 0}
+          key={roster ? 'seats' : page}
+        >
           {page === 'record' ? (
             roster ? (
               <Attendance t={t} />

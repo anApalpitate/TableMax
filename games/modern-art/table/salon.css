@@ -915,3 +915,37 @@
 .ma-sales-book li.ma-empty-record {
   line-height: 1.6;
 }
+
+@container salon (width>=980px) and (height>=630px) {
+  .ma-salon .ma-patron {
+    grid-template-rows: 36% 28% 36%;
+    gap: 0 0.43em;
+    padding-block: 0.64cqh;
+  }
+  .ma-patron .ma-identity {
+    line-height: 1.1;
+    gap: 0.24em;
+    font-size: clamp(16px, 1.32cqw, 31px);
+  }
+  .ma-patron .ma-portrait {
+    width: min(9.8cqh, 5.4cqw);
+  }
+  .ma-identity > .ma-name {
+    white-space: normal;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  .ma-patron[data-self='true'] .ma-identity > span:last-child {
+    background: #ffedbc;
+    color: #5b321b;
+    border-radius: 5px;
+    padding: 2px;
+    flex: none;
+  }
+}
+.ma-salon .ma-patron[data-self='true'] {
+  box-shadow: inset 0 -4px #ffda82;
+}

@@ -811,3 +811,23 @@
   object-fit: cover;
   background: #fff3ce;
 }
+
+.u8-table .u8-held[data-legal='true']:not([aria-disabled='true'])::after {
+  content: '';
+  position: absolute;
+  bottom: -3px;
+  left: 50%;
+  pointer-events: none;
+  width: 20px;
+  height: 12px;
+  transform: translateX(-50%);
+  background: #fff493;
+  clip-path: polygon(0 0, 50% 52%, 100% 0, 100% 46%, 50% 100%, 0 46%);
+}
+.u8-table .u8-marker > strong {
+  font: 700 clamp(16px, 1.36cqw, 28px)/1.24 var(--tm-ui);
+}
+.u8-table .u8-marker {
+  gap: 0.34em;
+  padding-inline: 0.45em;
+}

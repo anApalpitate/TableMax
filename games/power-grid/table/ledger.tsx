@@ -76,9 +76,9 @@ export function League() {
             <span>
               <b className="kw-order">{i + 1}</b>
               <Person seat={s} />
-              {status && <b>{status}</b>}
             </span>
             <span className="kw-possessions">
+              {status && <b className="kw-company-status">{status}</b>}
               <span>
                 {p.plants.map((plant) => (
                   <span key={plant.id}>

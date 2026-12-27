@@ -26,10 +26,58 @@ const names = [
   '春水',
 ];
 const control = (root, name) => root.getByRole('button', { name, exact: true });
+
+async function checkNames(frame, book, id) {
+  const roster = {
+    'pokemon-encounters': ['场地', '.pk-notebook .pk-line h3'],
+    'power-grid': ['公司', '.kw-profile h2'],
+    uno: ['座次', '.u8-roster b'],
+    rummikub: [null, '.rm-ledger tbody th span'],
+    'modern-art': [null, '.ma-alcove h3 .ma-name'],
+    avalon: ['席位发言', '.avl-seats-book li b'],
+    ra: ['藏品', '.sun-account h3'],
+    manila: ['同桌与行情', '.mh-list .mh-seat > span'],
+  }[id];
+  const [tab, selector] = roster;
+  if (id === 'modern-art') {
+    await control(book, '关闭').click();
+    await control(frame.locator('.ma-nav'), '馆藏').click();
+  }
+  if (tab) await control(book, tab).click();
+  for (let i = 0; i < 3; i++) {
+    const nickname = names[i];
+    if (id === 'power-grid')
+      await book
+        .locator('.kw-roster button')
+        .filter({ hasText: nickname })
+        .click();
+    if (id === 'ra')
+      await book.locator('nav[aria-label="查看席位"] button').nth(i).click();
+    const label = book.locator(selector).filter({ hasText: nickname }).first();
+    await label.waitFor({ timeout: 2800 });
+    await label.scrollIntoViewIfNeeded();
+    assert(
+      await label.evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const area = el.closest('[role=dialog],dialog').getBoundingClientRect();
+        return (
+          [...range.getClientRects()].every(
+            (r) => r.left >= area.left - 1 && r.right <= area.right + 1,
+          ) &&
+          (!el.clientWidth ||
+            el.scrollWidth <= el.clientWidth + 1 ||
+            getComputedStyle(el).overflowX === 'visible')
+        );
+      }),
+      id + ' full name ' + i,
+    );
+  }
+}
 function geometry(root) {
   const doc = root.ownerDocument;
   const field =
-    doc.querySelector('dialog[open]') ??
+    [...doc.querySelectorAll('dialog[open]')].at(-1) ??
     root.querySelector('[role="dialog"][aria-modal=true]') ??
     root.querySelector('.pk-whole') ??
     root.querySelector('.table-playfield');
@@ -138,6 +186,18 @@ function geometry(root) {
       audit.truncation[selector] = (audit.truncation[selector] || 0) + 1;
     }
   }
+  const harbor = field.querySelector('.mh-table');
+  if (harbor) {
+    const labels = harbor.querySelector('.mh-signs');
+    const stage = harbor.querySelector('.tm-pilot-stage');
+    audit.harbor = {
+      layout: labels?.dataset.layout,
+      page: harbor.dataset.page,
+      display: harbor.querySelector('.mh-view')?.dataset.render,
+      painted: stage?.dataset.drawn,
+      ready: stage?.dataset.frame === 'ready',
+    };
+  }
   const icons = [
     ...field.querySelectorAll(
       'header button[aria-label] svg,header a[aria-label] svg',
@@ -201,6 +261,18 @@ await verifyTable('catalog', async (env) => {
                 ' ' +
                 JSON.stringify(g.controlIssues),
             );
+          if (g.harbor) {
+            const { page, layout, painted, display, ready } = g.harbor;
+            assert.equal(
+              layout,
+              page,
+              'harbor cannot retain labels from an earlier phase',
+            );
+            if (display === 'stage')
+              assert.equal(painted, 'yes', 'undrawn harbor canvas');
+            if (label === 'repaint')
+              assert(ready && display === 'stage', '3D harbor must recover');
+          }
           return g;
         }
         for (const c of [admin, desk, user]) {
@@ -288,6 +360,19 @@ await verifyTable('catalog', async (env) => {
               .last();
             await book.waitFor();
             if (id === 'power-grid') await control(book, '记录').click();
+            if (id === 'ra' && host().gameView.lastAuction) {
+              const sale = host().gameView.lastAuction;
+              const digest = book.locator('.sun-digest button');
+              assert(
+                await digest.isVisible(),
+                'public sale summary is missing',
+              );
+              if (sale.winner)
+                assert(
+                  (await digest.innerText()).includes('换回 ' + sale.received),
+                  'wrong received disk',
+                );
+            }
             await snap(c, 'events');
           }
           assert.deepEqual([host().revision, submissions()], current);
@@ -328,6 +413,56 @@ await verifyTable('catalog', async (env) => {
           }),
           id + ' first chapter on short screen',
         );
+        const chapters = guide.locator('.tm-index button');
+        const sections = guide.locator('article section');
+        await chapters.first().press('End');
+        assert(
+          await chapters
+            .last()
+            .evaluate(
+              (el) =>
+                document.activeElement === el &&
+                getComputedStyle(el).outlineStyle !== 'none',
+            ),
+          id + ' last chapter keyboard focus',
+        );
+        await chapters.last().press('Enter');
+        await guide.locator('article section:focus').last().waitFor();
+        assert(
+          await sections.last().evaluate((el) => document.activeElement === el),
+          id + ' opened chapter',
+        );
+        await sections.last().press('ArrowLeft');
+        assert(
+          await chapters.last().evaluate((el) => document.activeElement === el),
+          id + ' back to index',
+        );
+        await chapters.last().press('Home');
+        await chapters.first().press('Enter');
+        const illustration = guide.locator('.tm-figure').first();
+        await illustration.focus();
+        await illustration.press('Enter');
+        const enlarged = guide.locator('dialog.tm-enlarged[open]');
+        await enlarged.waitFor();
+        assert(
+          await enlarged.locator('img').evaluate(async (img) => {
+            await img.decode();
+            const b = img.getBoundingClientRect();
+            return (
+              b.width > 200 && b.height > 120 && b.bottom <= innerHeight + 1
+            );
+          }),
+          id + ' enlarged illustration',
+        );
+        await snap(user, 'diagram');
+        await enlarged
+          .getByRole('button', { name: '关闭大图' })
+          .press('Escape');
+        await enlarged.waitFor({ state: 'detached' });
+        assert(
+          await illustration.evaluate((el) => document.activeElement === el),
+          id + ' return focus from illustration',
+        );
         await control(dialog, '返回').last().click();
         await control(dialog, '关闭面板').click();
         await dialog.waitFor({ state: 'detached' });
@@ -344,6 +479,8 @@ await verifyTable('catalog', async (env) => {
         await snap(user, 'record');
         await p.setViewportSize({ width: 568, height: 320 });
         await snap(user, 'book');
+        await checkNames(p, book, id);
+        await snap(user, 'players');
         await desk.frame
           .locator('.table-playfield header ' + logs)
           .first()

@@ -1157,3 +1157,26 @@
     transform: scale(1.15);
   }
 }
+
+.pk-sign > b {
+  font: 700 clamp(16px, 6.15cqw, 32px)/1.18 var(--tm-ui);
+  max-width: none;
+}
+.pk-seat .pk-sign {
+  gap: clamp(3px, 1.5cqw, 10px);
+}
+.pk-seat .pk-sign .pk-stars {
+  font-size: clamp(16px, 6cqw, 32px);
+}
+.pk-heading .pk-end button[aria-label='记录'] svg rect {
+  fill: #b6ead4;
+  stroke: #61c8b9;
+}
+.pk-heading .pk-end button[aria-label='图鉴'] svg {
+  width: 30px;
+  height: 30px;
+}
+.pk-heading .pk-end button[aria-label='记录'] svg {
+  width: 29px;
+  height: 29px;
+}

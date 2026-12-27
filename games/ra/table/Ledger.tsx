@@ -334,6 +334,7 @@ export function Ledger({
                   <button
                     key={p.seat}
                     aria-pressed={p === panel}
+                    aria-label={t.num(p.seat) + ' 席 ' + t.who(p.seat)}
                     onClick={() => open({ page: 'seats', seat: p.seat })}
                   >
                     <Portrait t={t} p={p} />

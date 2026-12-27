@@ -105,7 +105,7 @@ export function Seat({ id, full = false }: { id: string; full?: boolean }) {
       <b style={{ backgroundColor: seatColors[i] }}>
         {avatar ? <img src={avatar} alt="" /> : i + 1}
       </b>
-      {full && <span>{p.label(id)}</span>}
+      {full && <span data-table-hint={p.label(id)}>{p.label(id)}</span>}
     </span>
   );
 }
@@ -183,10 +183,11 @@ export function Plaques() {
           >
             {anchors.compact && bidding ? (
               <>
-                <strong title={p.label(id)}>
+                <strong data-table-hint={p.label(id)}>
                   {id === p.me
                     ? '你'
-                    : anchors.tiny && p.label(id).length > 3
+                    : (anchors.tiny || g.seatOrder.length > 4) &&
+                        p.label(id).length > 4
                       ? p.seat(id)
                       : p.label(id)}
                 </strong>

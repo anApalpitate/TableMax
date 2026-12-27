@@ -1255,3 +1255,16 @@
     gap: 6px;
   }
 }
+
+.kw-ring > span[data-winner='true']::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  width: 17px;
+  height: 12px;
+  background: #ffdc70;
+  clip-path: polygon(0 0, 30% 42%, 50% 0, 70% 42%, 100% 0, 87% 100%, 13% 100%);
+  right: -3px;
+  top: -6px;
+  transform: rotate(14deg);
+}

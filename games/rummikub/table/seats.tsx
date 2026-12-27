@@ -39,6 +39,7 @@ export function Seats({ scene, open }: { scene: Scene; open: () => void }) {
         return (
           <button
             className="rm-seat"
+            title={name(scene, id)}
             key={id}
             data-rm-seat={id}
             data-active={game.turnSeat === id}
@@ -118,13 +119,19 @@ export function Ledger({
                   <span>
                     {name(scene, id)}
                     {id === game.self?.seatId && '（我）'}
-                    {!ended && game.turnSeat === id && (
-                      <b className="rm-now">行动中</b>
-                    )}
                   </span>
                 </div>
               </th>
-              <td>{ended ? ended.rackValues[id] : p.rackCount + ' 张'}</td>
+              <td>
+                {ended ? (
+                  ended.rackValues[id]
+                ) : (
+                  <>
+                    {p.rackCount} 张
+                    {game.turnSeat === id && <b className="rm-now">行动中</b>}
+                  </>
+                )}
+              </td>
               <td>
                 {ended ? (
                   <SignedScore value={ended.scores[id]!} />

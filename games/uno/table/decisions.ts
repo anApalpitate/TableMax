@@ -46,22 +46,24 @@ export function decisions(p: TableProps) {
       (_, n: string) => labels[Number(n) - 1] ?? '',
     ) ?? '';
   const who = name(g.turnSeat);
+  const instruction =
+    g.stage === 'choose-color'
+      ? '选开局颜色'
+      : g.stage === 'draw-four'
+        ? '决定是否质疑'
+        : g.stage === 'draw-penalty'
+          ? '处理补牌'
+          : undefined;
   const status =
     g.phase !== 'playing'
       ? g.phase === 'ended'
         ? '整场结束'
         : '本局计分'
-      : g.stage === 'choose-color'
-        ? who + '选开局颜色'
-        : g.stage === 'draw-four'
-          ? who + '决定是否质疑'
-          : g.stage === 'draw-penalty'
-            ? who + '处理补牌'
-            : myTurn
-              ? g.stage === 'drawn'
-                ? '刚摸到的牌可打'
-                : '轮到你'
-              : who + '行动';
+      : myTurn && !instruction
+        ? g.stage === 'drawn'
+          ? '刚摸到的牌可打'
+          : '轮到你'
+        : who + (instruction ?? '行动中');
   return {
     g,
     me,
@@ -81,7 +83,7 @@ export function decisions(p: TableProps) {
     },
     latest,
     raw,
-    who,
+    instruction: instruction ?? '行动中',
     status,
   };
 }

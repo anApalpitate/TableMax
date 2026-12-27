@@ -382,7 +382,7 @@ function Turn({ game, host, root, scope, saved, box }: TurnProps) {
           <strong className="rm-stage-name" aria-live="polite">
             {stage}
           </strong>
-          {playing && (!self || active) && (
+          {playing && event && (!self || active) && (
             <span className="rm-last" data-rm-actor={event?.actor}>
               {last}
             </span>

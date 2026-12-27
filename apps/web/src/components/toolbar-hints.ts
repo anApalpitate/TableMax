@@ -24,7 +24,9 @@ export function installToolbarHints() {
     if ('pointerType' in event && event.pointerType === 'touch') return;
     const el =
       event.target instanceof Element
-        ? event.target.closest<HTMLElement>('button,a[href],[role="button"]')
+        ? event.target.closest<HTMLElement>(
+            'button,a[href],[role="button"],[data-table-hint]',
+          )
         : null;
     if (el && el === target) return;
     clear();
@@ -32,12 +34,13 @@ export function installToolbarHints() {
       !el ||
       el.closest('[inert], [aria-hidden="true"], .setting-help') ||
       el.matches(':disabled,[aria-describedby],[data-spot]') ||
-      !el.querySelector('svg,img')
+      (!el.hasAttribute('data-table-hint') && !el.querySelector('svg,img'))
     )
       return;
     const name = el.getAttribute('aria-label');
     const native = el.getAttribute('title');
-    const message = native || (!el.textContent?.trim() ? name : '');
+    const message =
+      el.dataset.tableHint || native || (!el.textContent?.trim() ? name : '');
     if (
       !message ||
       message.length > 96 ||
@@ -51,6 +54,7 @@ export function installToolbarHints() {
       () => {
         if (
           !el.isConnected ||
+          (el.dataset.tableHint && el.dataset.tableHint !== message) ||
           el.closest('[inert]') ||
           !el.getClientRects().length
         ) {

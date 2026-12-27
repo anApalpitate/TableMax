@@ -129,9 +129,9 @@ function Course({ b }: { b: BoatView }) {
         >
           <b>
             {names[id]} {b.destination === 'sea' ? b.position : ''}
+            {!anchors && tick && <span className="mh-last-die">骰 {tick}</span>}
           </b>
           <span>{line}</span>
-          {!anchors && tick && <span>骰 {tick}</span>}
         </Seal>
       </Post>
       {ruler && (

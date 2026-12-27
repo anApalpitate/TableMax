@@ -153,6 +153,7 @@ export function Patrons() {
             type="button"
             key={id}
             data-buyer={id}
+            data-table-hint={person.name}
             className="ma-patron"
             data-speaking={active}
             data-self={game.self?.seatId === id}

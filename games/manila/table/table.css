@@ -1450,3 +1450,41 @@
     display: none;
   }
 }
+
+.mh-plaque .mh-last-die {
+  display: inline-block;
+  font: 700 16px/1.12 var(--tm-ui);
+  color: #ffeaa4;
+  padding: 0 4px;
+  margin-inline-start: 5px;
+  background: #012835;
+  border-radius: 4px;
+}
+.mh-player .mh-seat > span {
+  font-size: clamp(16px, 1.25cqw, 34px);
+}
+.mh-table .mh-full-seat .mh-seat {
+  gap: 0.25em;
+}
+.mh-table .mh-plain .mh-lane b {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+@container harbor (height<420px) {
+  .mh-plain .mh-lane .mh-seal {
+    line-height: 1.06;
+    gap: 1px;
+  }
+  .mh-jobs > div {
+    padding: 5px 8px;
+    gap: 3px;
+  }
+  .mh-paper-body .mh-fleet {
+    min-height: 2.5em;
+    padding-block: 4px;
+  }
+  .mh-paper-body .mh-list + h3 {
+    margin-block: 8px;
+  }
+}
