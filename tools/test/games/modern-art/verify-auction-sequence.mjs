@@ -1,3 +1,4 @@
+// This suite exercises the retained light table and its own controls.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -11,6 +12,7 @@ await verifyTable('modern-art', async (env) => {
   await withTable(
     env,
     {
+      surface: 'flat',
       game,
       scene: 'sequence',
       seed: 1,

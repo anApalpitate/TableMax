@@ -900,6 +900,10 @@ function PowerGridScreen({ session }: { session: RoomSession }) {
 }
 
 export const client: GameClient = {
+  table: {
+    scene: () => import('../table/index'),
+    guide: () => import('../table/guide'),
+  },
   Screen: PowerGridScreen,
   savedChanges(before, after) {
     const previous = before as PowerGridView,

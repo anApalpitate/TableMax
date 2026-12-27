@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { verifyTable, withTable } from '../support/source-table.mjs';
 import { phoneBox, phoneTable } from '../support/viewport-matrix.mjs';
+import {
+  checkTablePaint,
+  leaveTable,
+  tableSelector,
+} from '../support/table-scene.mjs';
 
 // One player document and one real catalog, with an isolated service. Measure
 // visible layout and first paint separately. No reload between any two rooms.
@@ -59,6 +64,7 @@ await verifyTable('catalog', async (env) => {
           canvases: document.querySelectorAll('[data-table-scene] canvas')
             .length,
           layers: document.querySelectorAll('[data-table-scene]').length,
+          fields: document.querySelectorAll('.table-playfield').length,
           media: [...document.querySelectorAll('video,audio')].filter(
             (el) => !el.paused,
           ).length,
@@ -78,6 +84,7 @@ await verifyTable('catalog', async (env) => {
       };
       const active = [];
       env.report.switches = active;
+      const flat = (env.report.lightTables = []);
       // Measure where startup blocks on the diagnostic browser. Only timings
       // are collected, never shader source, canvas data, or renderer identity.
       await doc.evaluate(() => {
@@ -148,7 +155,7 @@ await verifyTable('catalog', async (env) => {
         await send(hostToken, { type: 'start' });
         await page.setViewportSize(phoneTable);
         await user.sync();
-        const table = frame.locator(screens[gameId]);
+        const table = frame.locator(tableSelector(gameId) ?? screens[gameId]);
         await table.waitFor();
         const record = { gameId, controlsMs: performance.now() - t0 };
         active.push(record);
@@ -176,7 +183,10 @@ await verifyTable('catalog', async (env) => {
             await page.keyboard.press('Escape');
             await panel.waitFor({ state: 'detached' });
           }
-          if (mode !== 'flat') {
+          if (mode === 'table') {
+            record.gameTable = await checkTablePaint(frame, gameId, 'phone');
+            record.paintedMs = performance.now() - t0;
+          } else {
             const result = frame.locator(
               '[data-table-scene]:not([data-table-scene=pending])',
             );
@@ -202,9 +212,13 @@ await verifyTable('catalog', async (env) => {
             .map((file) => file.split('.').at(-1));
           assert.equal(snap.live, true);
           assert.equal(snap.table, 1);
-          assert.equal(snap.layers, mode === 'flat' ? 0 : 1);
+          assert.equal(snap.fields, mode === 'table' ? 1 : 0);
+          assert.equal(snap.layers, mode === 'table' ? 0 : 1);
           assert.equal(snap.canvases, mode === 'ready' ? 1 : 0);
-          if (mode === 'flat') assert.deepEqual(record.resources, []);
+          if (mode === 'table') {
+            assert.deepEqual(record.resources, []);
+            assert.equal(snap.ownsBridge, false);
+          }
           if (mode === 'ready') {
             assert.equal(record.resources.filter((t) => t === 'pck').length, 1);
             assert.equal(snap.ownsBridge, false);
@@ -220,7 +234,7 @@ await verifyTable('catalog', async (env) => {
       };
       const back = async () => {
         const before = submissions();
-        await frame.locator('a[href="/player"]').first().tap();
+        await leaveTable(user);
         await page.setViewportSize(phoneBox);
         await box.waitFor();
         await scene.waitFor({ state: 'detached' });
@@ -235,8 +249,48 @@ await verifyTable('catalog', async (env) => {
         assert(snap.live);
         assert.equal(snap.table, 0);
         assert.equal(snap.layers, 0);
+        assert.equal(snap.fields, 0);
         assert.equal(snap.media, 0);
         assert.equal(submissions(), before);
+      };
+      // Exercise the actual preference control while still in the same
+      // room. A cold light-table entry must not mount or retain a scene.
+      const chooseDisplay = async (enabled) => {
+        await frame.getByRole('button', { name: '设置', exact: true }).tap();
+        const dialog = frame.locator('dialog[open]');
+        await dialog.getByRole('button', { name: '视频', exact: true }).tap();
+        const toggle = dialog.getByRole('switch', { name: '立体桌面' });
+        assert.equal(
+          await toggle.getAttribute('aria-checked'),
+          String(!enabled),
+        );
+        await toggle.tap();
+        assert.equal(
+          await toggle.getAttribute('aria-checked'),
+          String(enabled),
+        );
+        await dialog.getByRole('button', { name: '关闭面板' }).tap();
+        await dialog.waitFor({ state: 'detached' });
+      };
+      const lightTable = async (game) => {
+        const before = user.checkpoint(),
+          from = requests.length;
+        await chooseDisplay(false);
+        await frame.getByRole('link', { name: '进入牌桌' }).tap();
+        await page.setViewportSize(phoneTable);
+        await frame.locator(screens[game]).first().waitFor();
+        await user.sync();
+        const snap = await state();
+        assert(snap.live && snap.table === 1 && snap.width > snap.height);
+        assert.equal(snap.fields, 0);
+        assert.equal(snap.layers, 0);
+        assert.equal(snap.canvases, 0);
+        assert.deepEqual(requests.slice(from), []);
+        await back();
+        await chooseDisplay(true);
+        assert.equal(view(me).self.seatId, seat);
+        assert.deepEqual(user.checkpoint(), before);
+        flat.push({ game, surface: snap });
       };
       const end = async () => {
         await send(hostToken, { type: 'end' });
@@ -274,16 +328,16 @@ await verifyTable('catalog', async (env) => {
         'ra',
         'rummikub',
         'pokemon-encounters',
+        // Keep the original seven worker lifetimes covered now that two
+        // more titles use independent renderers.
+        'manila',
+        'ra',
         'modern-art',
         'uno',
         'avalon',
       ]) {
         const verify = await start(game);
-        await verify(
-          ['power-grid', 'modern-art', 'uno', 'avalon'].includes(game)
-            ? 'flat'
-            : 'ready',
-        );
+        await verify(tableSelector(game) ? 'table' : 'ready');
         if (!loaded.has(game)) {
           await user.capture(game, (root) => ({
             screens: root.querySelectorAll('main[data-player-table]').length,
@@ -291,9 +345,11 @@ await verifyTable('catalog', async (env) => {
           loaded.add(game);
         }
         await back();
+        if (tableSelector(game)) await lightTable(game);
         await end();
       }
       assert.equal(loaded.size, 8);
+      assert.equal(flat.length, 6);
       await doc.evaluate(() => {
         window.previousWebGL2 = window.WebGL2RenderingContext;
         window.WebGL2RenderingContext = undefined;

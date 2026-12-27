@@ -1,3 +1,4 @@
+// This suite exercises the retained light table and its own controls.
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
@@ -89,7 +90,7 @@ await verifyTable('avalon', async (env) => {
   };
   await withTable(
     { ...env, matrix: true },
-    { game, scene: 'council', seed: 5, names },
+    { surface: 'flat', game, scene: 'council', seed: 5, names },
     async ({
       tokens,
       open,

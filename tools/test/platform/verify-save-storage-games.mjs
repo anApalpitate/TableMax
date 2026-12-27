@@ -19,6 +19,7 @@ import { inventory } from '../../build/module-build.mjs';
 import { recordSignedCheck } from '../../maintenance/task-outputs.mjs';
 import { runtimeCatalog } from '../../release/catalog-history.mjs';
 import { launchTestBrowser } from '../support/browser-test.mjs';
+import { hasTableChunks, tableSelector } from '../support/table-scene.mjs';
 
 assertWorkspaceRoot();
 const { io } = createRequire(resolve('apps/web/package.json'))(
@@ -267,6 +268,15 @@ async function open(config, action) {
       throw new Error('Unstable revision on pause');
     }
     async function render(release) {
+      const code = catalog.blobs.find((b) => b.id === release.code);
+      assert(code);
+      const table = hasTableChunks(release.gameId, code);
+      const scene =
+        table &&
+        code.files.find((file) =>
+          /^web\/assets\/table-[^/]+\.js$/.test(file.path),
+        );
+      let loadedScene;
       const page = await browser.newPage({
         viewport: { width: 1280, height: 720 },
       });
@@ -288,6 +298,12 @@ async function open(config, action) {
         page.on('response', (response) => {
           const path = new URL(response.url()).pathname;
           if (response.ok() && path === entry) loaded = true;
+          if (
+            scene &&
+            response.ok() &&
+            path === '/game-packages/' + release.releaseId + '/' + scene.path
+          )
+            loadedScene = response;
           if (response.status() >= 400)
             problems.push(response.status() + ' ' + path);
         });
@@ -310,6 +326,24 @@ async function open(config, action) {
           { timeout: 15000 },
         );
         await page.evaluate(() => document.fonts.ready.then(() => undefined));
+        if (table) {
+          await page.locator(tableSelector(release.gameId)).waitFor();
+          await page
+            .getByRole('button', { name: '继续游戏', exact: true })
+            .waitFor();
+          assert(
+            loadedScene,
+            'Restored table must load the selected release scene',
+          );
+          const bytes = await loadedScene.body();
+          assert.equal(bytes.length, scene.size);
+          assert.equal(hash(bytes), scene.sha256);
+          assert.equal(
+            await page.locator('main[data-table-active]').count(),
+            1,
+          );
+          assert.equal(await page.locator('[data-table-scene]').count(), 0);
+        }
         if (peer) {
           const marker = sceneMarkers[release.gameId];
           const cover = library.find(
@@ -324,14 +358,28 @@ async function open(config, action) {
           }, cover);
           assert(decoded, 'Expected a readable catalog cover');
           await page.locator('main').first().waitFor({ state: 'visible' });
-          const active = await page.evaluate(
-            (markers) =>
-              markers.filter((name) =>
-                document.querySelector('[' + name + ']'),
-              ),
-            Object.values(sceneMarkers),
-          );
-          assert.deepEqual(active, sceneMode === 'after' ? [marker] : []);
+          if (table) {
+            assert.equal(
+              sceneMode,
+              'after',
+              'Unexpected new table in historical baseline',
+            );
+            assert.equal(
+              await page
+                .locator('main[data-table-active]')
+                .getAttribute('data-table-game'),
+              release.gameId,
+            );
+          } else {
+            const active = await page.evaluate(
+              (markers) =>
+                markers.filter((name) =>
+                  document.querySelector('[' + name + ']'),
+                ),
+              Object.values(sceneMarkers),
+            );
+            assert.deepEqual(active, sceneMode === 'after' ? [marker] : []);
+          }
         }
         const screenshot = await page.screenshot({ animations: 'disabled' });
         assert(loaded, 'Expected the selected, signed Web entry');

@@ -1,0 +1,420 @@
+import { useLayoutEffect, useRef, useState } from 'react';
+import { MenuIcon, type TableProps } from '@tablemax/web-host';
+import type { Action, CardFace } from '../ui/view';
+import type { PaintingSort } from '../ui/sorting';
+import { AuctionMark } from '../ui/painting-display';
+import { Museum, useMuseum } from './cabinet';
+import {
+  auctionName,
+  currentArt,
+  isOwn,
+  type Game,
+  type Sheet,
+} from './catalogue';
+import { Painter, Patrons, Print, Seat } from './Pieces';
+import { CabinetSheet, Market, Sale, Settle } from './Ledger';
+import { OfferRack, BidDesk, Forecast, Watching } from './Bidding';
+import { Room } from './Room';
+import { Effects } from './Effects';
+import './salon.css';
+import './devices.css';
+
+function Header() {
+  const { game, menu, open, saving, finished, view } = useMuseum();
+  const lot = game.auction;
+  const self = game.self;
+  const stopped = finished || view.paused || !!view.botError;
+  return (
+    <header className="ma-nav">
+      <button type="button" aria-label="游戏菜单" onClick={menu}>
+        <MenuIcon />
+      </button>
+      <span className="ma-wordmark">现代艺术</span>
+      <span className="ma-round">第 {game.round} 轮</span>
+      <strong className="ma-headline" aria-live="polite">
+        {saving ? (
+          '提交中…'
+        ) : stopped ? (
+          finished ? (
+            '已结束'
+          ) : (
+            '暂停中'
+          )
+        ) : lot ? (
+          <>
+            <Seat id={lot.seller} />
+            主拍 <AuctionMark kind={lot.kind} />
+            {auctionName(lot.kind)}
+          </>
+        ) : game.turnSeat ? (
+          <>
+            <Seat id={game.turnSeat} />
+            {self?.seatId === game.turnSeat ? '请选画' : '选画中'}
+          </>
+        ) : (
+          '本轮结算'
+        )}
+      </strong>
+      <span className="ma-bank">
+        {self ? (
+          <>
+            <Seat id={self.seatId} />
+            现金 {self.cash}
+          </>
+        ) : (
+          <>牌库 {game.deckCount}</>
+        )}
+      </span>
+      <button type="button" onClick={() => open('market')}>
+        行情
+      </button>
+      {self && (
+        <button type="button" onClick={() => open('hand')}>
+          手牌
+        </button>
+      )}
+      <button type="button" onClick={() => open('collections')}>
+        馆藏
+      </button>
+      <button type="button" onClick={() => open('record')}>
+        记录
+      </button>
+    </header>
+  );
+}
+
+function Centre({ selected }: { selected: CardFace | undefined }) {
+  const { game, open, view, finished, replay, locked } = useMuseum();
+  const lot = game.auction;
+  const sale = game.latest?.verb === 'sale' ? game.latest : null;
+  const privateSeat = !!game.self;
+  const works = lot?.cards ?? (!selected ? sale?.cards : undefined) ?? [];
+  const show = selected ? [...works, selected] : works;
+  const paired = show.length > 1 || lot?.kind === 'double';
+  const artist = show.length ? currentArt(game, show[0]!.artistId) : null;
+  const stopped = view.paused || view.botError || finished;
+  return (
+    <div
+      className="ma-hall"
+      data-private={privateSeat ? 'yes' : undefined}
+      data-kind={lot?.kind}
+    >
+      <Room
+        exhibit={[
+          show.map((card) => card.id).join(','),
+          paired,
+          sale?.id,
+          lot?.kind,
+          lot?.submitted.join(),
+          lot?.actingSeats.join(),
+          selected?.id,
+        ].join('/')}
+      />
+      <div className="ma-sunlight" />
+      {!privateSeat && (
+        <div className="ma-bourse">
+          <Market short />
+        </div>
+      )}
+      {!privateSeat && (
+        <div className="ma-exchange">
+          {lot ? (
+            <Watching lot={lot} />
+          ) : sale ? (
+            <>
+              <div className="ma-stamp" data-instrument="sold">
+                成交
+              </div>
+              <Sale entry={sale} />
+            </>
+          ) : (
+            <div className="ma-discovery">
+              <strong data-instrument="deed">{game.round}</strong>
+              <span>
+                {game.round === 1
+                  ? '每人起始现金 100'
+                  : game.round === 4
+                    ? '末轮不补画'
+                    : '本轮已补画'}
+              </span>
+              <span>四轮后财富最高者胜</span>
+            </div>
+          )}
+        </div>
+      )}
+      <div className="ma-portals" data-pair={paired}>
+        {show.map((card) => (
+          <button
+            type="button"
+            data-portal=""
+            key={card.id}
+            onClick={() => open(card)}
+          >
+            <Print card={card} />
+          </button>
+        ))}
+        {lot?.kind === 'double' && !selected && (
+          <div className="ma-vacancy" data-portal="">
+            同画家
+            <br />
+            待补画
+          </div>
+        )}
+      </div>
+      <div className="ma-label">
+        {artist && (
+          <>
+            <div>
+              <Painter id={artist.id} />
+              <span className="ma-work-number">
+                {show
+                  .map((card) => String(card.artIndex).padStart(2, '0'))
+                  .join(' + ')}
+              </span>
+            </div>
+            {selected ? (
+              <Forecast card={selected} />
+            ) : (
+              <div>
+                上拍 {artist.playedCount} 幅 暂估 {artist.currentValue} / 幅
+              </div>
+            )}
+          </>
+        )}
+        {!artist && (
+          <>
+            <strong>现代艺术</strong>
+            <div>
+              {game.round === 4 ? '末轮不补画' : '第 ' + game.round + ' 轮开馆'}
+            </div>
+          </>
+        )}
+        {privateSeat && sale && !selected && <Sale entry={sale} />}
+        {!privateSeat && game.turnSeat && !lot && !stopped && (
+          <div className="ma-call">
+            请<Seat id={game.turnSeat} full />
+            选画
+          </div>
+        )}
+        {finished && replay && (
+          <button
+            type="button"
+            className="ma-go"
+            disabled={locked}
+            onClick={replay}
+          >
+            再来一局
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** The lifting motion belongs only to the picker. The sale uses a separate
+ * transfer keyed to a newly saved log entry, never this draft. */
+function Lift({ card }: { card: CardFace }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const { view, reducedMotion, resync } = useMuseum();
+  const firstSync = useRef(resync);
+  useLayoutEffect(() => {
+    if (
+      reducedMotion ||
+      view.playMode === 'test' ||
+      firstSync.current !== resync
+    )
+      return;
+    const copy = ref.current!;
+    const root = copy.closest<HTMLElement>('.ma-salon')!;
+    const from = root.querySelector('.ma-rack [aria-pressed=true] .ma-print');
+    const to = root.querySelector('.ma-portals button:last-of-type .ma-print');
+    if (!from || !to || !copy.animate) return;
+    const zoom = root.getBoundingClientRect().width / root.clientWidth;
+    const base = copy.getBoundingClientRect();
+    function place(item: Element, angle: number) {
+      const bounds = item.getBoundingClientRect();
+      const x =
+        (bounds.left - base.left + (bounds.width - base.width) * 0.5) / zoom;
+      const y =
+        (bounds.top - base.top + (bounds.height - base.height) * 0.5) / zoom;
+      return (
+        'translate(' +
+        x +
+        'px,' +
+        y +
+        'px) rotate(' +
+        angle +
+        'deg) scale(' +
+        bounds.width / base.width +
+        ')'
+      );
+    }
+    const animation = copy.animate(
+      [
+        { transform: place(from, -7), opacity: 0.8 },
+        { transform: place(to, 0), opacity: 0 },
+      ],
+      { duration: 320, easing: 'cubic-bezier(.24,.64,.41,1)' },
+    );
+    return () => animation.cancel();
+  }, [card, resync, reducedMotion, view.playMode]);
+  return (
+    <div ref={ref} className="ma-consignment ma-lift" aria-hidden="true">
+      <Print card={card} />
+    </div>
+  );
+}
+
+function Floor() {
+  const { game, view, legal, finished } = useMuseum();
+  const [draft, select] = useState<CardFace>();
+  const lot = game.auction;
+  const active = !!legal.length;
+  const selected =
+    active && draft && legal.some((a) => 'cardId' in a && a.cardId === draft.id)
+      ? draft
+      : undefined;
+  const choosing = game.phase === 'offer' || game.phase === 'double';
+  return (
+    <>
+      <div className="ma-floor">
+        <Centre selected={selected} />
+        {game.self && (
+          <div className="ma-desk" data-kind={lot?.kind}>
+            {finished ? (
+              <strong>拍卖已结束</strong>
+            ) : active && choosing ? (
+              <OfferRack selected={selected} choose={select} />
+            ) : lot ? (
+              active ? (
+                <BidDesk lot={lot} key={lot.id + lot.kind} />
+              ) : (
+                <Watching lot={lot} />
+              )
+            ) : (
+              <div className="ma-wait">
+                {game.turnSeat && !view.paused && !view.botError && (
+                  <strong>
+                    <Seat id={game.turnSeat} full />
+                    选画中
+                  </strong>
+                )}
+                <Market short />
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+      <Patrons />
+      {selected && <Lift card={selected} />}
+      {game.latest?.verb === 'sale' && !selected && (
+        <div className="ma-consignment" aria-hidden="true">
+          {game.latest.cards.map((card) => (
+            <Print key={card.id} card={card} />
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+function Salon(props: TableProps & { game: Game }) {
+  const { view, game, locked, act } = props;
+  const [sheets, present] = useState<Sheet[]>([]);
+  const [order, sort] = useState<PaintingSort>('artist');
+  const [saving, setSaving] = useState(false);
+  const [failure, fail] = useState<string>();
+  const working = useRef(false);
+  const legal = (
+    game.self && view.decisionId && !view.paused && !props.finished
+      ? view.actions
+      : []
+  ) as Action[];
+  const current = view.decisionId ?? game.latest?.id;
+  async function send(action: Action) {
+    if (locked || working.current) return;
+    working.current = true;
+    setSaving(true);
+    fail(undefined);
+    try {
+      if (!(await act(action))) fail(current);
+    } catch {
+      fail(current);
+    } finally {
+      working.current = false;
+      setSaving(false);
+    }
+  }
+  const open = (sheet: Sheet) => present((stack) => [...stack, sheet]);
+  const back = () => present((stack) => stack.slice(0, -1));
+  return (
+    <Museum.Provider
+      value={{
+        ...props,
+        locked: locked || saving,
+        send,
+        legal,
+        saving,
+        open,
+        order,
+        sort,
+      }}
+    >
+      <div
+        className="ma-salon"
+        data-player={!!game.self}
+        data-still={props.reducedMotion || view.playMode === 'test'}
+        data-kind={game.auction?.kind}
+        data-count={game.seatOrder.length}
+      >
+        <div
+          className="ma-main"
+          inert={!!sheets.length}
+          data-result={!!game.roundResult}
+        >
+          <Header />
+          {game.roundResult ? <Settle /> : <Floor />}
+          <Effects />
+        </div>
+        {failure && failure === current && (
+          <button
+            className="ma-failure"
+            type="button"
+            role="alert"
+            onClick={() => fail(undefined)}
+          >
+            提交未确认，请核对后重试 ×
+          </button>
+        )}
+        {sheets.map((sheet, i) => (
+          <div inert={i < sheets.length - 1} key={i}>
+            <CabinetSheet sheet={sheet} back={back} nested={i > 0} />
+          </div>
+        ))}
+      </div>
+    </Museum.Provider>
+  );
+}
+
+export default function ModernArt(props: TableProps) {
+  const { view } = props;
+  const projection = view.gameView as Game | null;
+  if (!projection)
+    return (
+      <button type="button" onClick={props.menu} aria-label="游戏菜单">
+        等待画廊载入
+      </button>
+    );
+  const game = isOwn(view, projection)
+    ? projection
+    : { ...projection, self: null };
+  return (
+    <Salon
+      key={[view.instanceId, view.branch, game.self?.seatId ?? 'display'].join(
+        '/',
+      )}
+      {...props}
+      game={game}
+    />
+  );
+}

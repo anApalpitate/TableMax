@@ -1,0 +1,213 @@
+import type { Layout } from './layout';
+import { terrain } from './meadow';
+
+const vertex = `#version 300 es
+precision highp float;
+layout(location=0) in vec3 position;
+layout(location=1) in float color;
+layout(location=2) in float surface;
+uniform vec4 lens;
+uniform bool shadowPass;
+out vec3 xyz;
+out vec3 pigment;
+out vec3 depthMap;
+flat out int finish;
+void main(){
+  float tilt=lens.z, lift=lens.w;
+  xyz=position;
+  finish=int(surface);
+  pigment=mod(floor(color/vec3(65536.,256.,1.)),256.)/255.;
+  depthMap=vec3((position.xy+vec2(.59,.48)*position.z)*vec2(1.,tilt)/lens.xy, .82-position.z/lens.y);
+  vec2 xy=vec2(position.x,position.y*tilt-position.z*lift)/lens.xy;
+  float distanceToEye=(lift*position.y+tilt*position.z)/lens.y;
+  gl_Position=shadowPass
+    ?(finish==6||finish==7?vec4(-3.,0.,0.,1.):vec4(depthMap*2.-1.,1.))
+    :vec4(xy.x*2.-1.,1.-xy.y*2.,.44-distanceToEye*.7,1.);
+}`;
+
+const fragment = `#version 300 es
+precision highp float;
+precision highp sampler2DShadow;
+in vec3 xyz;
+in vec3 pigment;
+in vec3 depthMap;
+flat in int finish;
+out vec4 outputColor;
+uniform vec4 lens;
+uniform sampler2DShadow shadow;
+float random(vec2 p){
+   vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
+   a+=dot(a,a.yzx+33.33);
+   return fract((a.x+a.y)*a.z);
+}
+float noise(vec2 p){
+   vec2 f=fract(p),i=floor(p);
+   f=f*f*(3.-2.*f);
+   return mix(mix(random(i),random(i+vec2(1.,0.)),f.x),mix(random(i+vec2(0.,1.)),random(i+vec2(1.)),f.x),f.y);
+}
+float visibility(float sun){
+   vec3 p=depthMap;
+   if(min(p.x,p.y)<.002||max(p.x,p.y)>.998)return 1.;
+   p.z-=.0012+(1.-sun)*.003;
+   vec2 pixel=.76/vec2(textureSize(shadow,0));
+   return .25*(texture(shadow,p+vec3(pixel,0.))+texture(shadow,p-vec3(pixel,0.))
+    +texture(shadow,p+vec3(pixel.x,-pixel.y,0.))+texture(shadow,p+vec3(-pixel.x,pixel.y,0.)));
+}
+void main(){
+   vec3 eye=vec3(0.,lens.w,lens.z);
+   vec3 light=normalize(vec3(-.59,-.48,1.));
+   vec3 n=normalize(cross(dFdx(xyz),dFdy(xyz)));
+   if(dot(n,eye)<0.)n=-n;
+   float sun=max(dot(n,light),0.);
+   float bounce=max(0.,n.z);
+   float rim=1.-max(0.,dot(n,eye));
+   float visible=visibility(sun);
+   vec3 albedo=pigment;
+   vec2 p=xyz.xy;
+   float fine=random(gl_FragCoord.xy)-.5;
+   if(finish==1){
+     albedo*=.82+.21*noise(p/39.)+.13*noise(p/8.);
+     albedo+=.052*noise(p/2.8);
+   }else if(finish==2){
+     p+=vec2(xyz.z*.43,xyz.z);
+     float knots=noise(p*vec2(.014,.036));
+     float g=sin(p.y*2.+knots*14.+sin(p.x*.027)*2.);
+     albedo*=.926+.048*g+.102*knots+fine*.05;
+   }else if(finish==4){
+     albedo*=.93+.1*noise(p*.07)+.08*bounce;
+   }else if(finish==5){
+     float r=noise(p*vec2(.043,.113));
+     float a=abs(noise(p*.073+r*.55)-.56);
+     albedo=albedo*(.86+.19*r)+(1.-smoothstep(.00,.031,a))*.23;
+   }else if(finish==8){
+     albedo*=.86+.24*noise(p/11.);
+   }
+   vec3 brightness=vec3(.583,.668,.738)+vec3(.19,.172,.14)*bounce+vec3(.303,.247,.194)*sun*visible;
+   vec3 painted=albedo*brightness;
+   painted+=vec3(.89,.99,.96)*rim*rim*.094;
+   if(finish==3){
+     painted+=vec3(1.,.93,.62)*(.24*pow(max(0.,dot(n,normalize(light+eye))),16.)+.18*rim);
+   }
+   if(finish==6)painted=mix(painted,vec3(.73,.93,.95),.18);
+   if(finish==7)painted=mix(painted,vec3(1.,1.,.995),.61);
+   float vignette=length((xyz.xy*vec2(1.,lens.z))/lens.xy-.5);
+   outputColor=vec4(painted*(1.002-.126*vignette*vignette)+.026*fine,1.);
+}`;
+
+function compile(gl: WebGL2RenderingContext, body: string) {
+  const program = gl.createProgram()!;
+  for (const [kind, src] of [
+    [gl.VERTEX_SHADER, vertex],
+    [gl.FRAGMENT_SHADER, body],
+  ] as const) {
+    const shader = gl.createShader(kind)!;
+    gl.shaderSource(shader, src);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS))
+      throw new Error(gl.getShaderInfoLog(shader) ?? 'Missing shader');
+    gl.attachShader(program, shader);
+    gl.deleteShader(shader);
+  }
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS))
+    throw new Error(gl.getProgramInfoLog(program) ?? 'Invalid shader');
+  return program;
+}
+
+/** Fixed orthographic stage. Redraw only when the stage geometry changes. */
+export function sunlight(canvas: HTMLCanvasElement) {
+  const gl = canvas.getContext('webgl2', {
+    alpha: true,
+    depth: true,
+    antialias: true,
+  });
+  if (!gl) return;
+  const lit = compile(gl, fragment);
+  const shade = compile(
+    gl,
+    `#version 300 es
+ precision highp float;
+ void main(){}`,
+  );
+  const buffer = gl.createBuffer();
+  const atlas = gl.createTexture();
+  const frame = gl.createFramebuffer();
+  const edge = Math.min(1536, gl.getParameter(gl.MAX_TEXTURE_SIZE) as number);
+  gl.bindTexture(gl.TEXTURE_2D, atlas);
+  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, edge, edge);
+  for (const param of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER])
+    gl.texParameteri(gl.TEXTURE_2D, param, gl.LINEAR);
+  for (const param of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
+    gl.texParameteri(gl.TEXTURE_2D, param, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(
+    gl.TEXTURE_2D,
+    gl.TEXTURE_COMPARE_MODE,
+    gl.COMPARE_REF_TO_TEXTURE,
+  );
+  gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
+  gl.framebufferTexture2D(
+    gl.FRAMEBUFFER,
+    gl.DEPTH_ATTACHMENT,
+    gl.TEXTURE_2D,
+    atlas,
+    0,
+  );
+  gl.drawBuffers([gl.NONE]);
+  gl.readBuffer(gl.NONE);
+  if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
+    throw Error('Depth texture unavailable');
+  gl.enable(gl.DEPTH_TEST);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  for (const [attribute, length, offset] of [
+    [0, 3, 0],
+    [1, 1, 12],
+    [2, 1, 16],
+  ] as const) {
+    gl.enableVertexAttribArray(attribute);
+    gl.vertexAttribPointer(attribute, length, gl.FLOAT, false, 20, offset);
+  }
+  return {
+    paint(layout: Layout, draw: boolean) {
+      const scale = Math.min(
+        Math.max(1, window.devicePixelRatio),
+        2.25,
+        Math.sqrt(4100000 / (layout.w * layout.h)),
+      );
+      canvas.width = Math.round(layout.w * scale);
+      canvas.height = Math.round(layout.h * scale);
+      const { mesh, w, h, tilt, lift } = terrain(layout, draw);
+      gl.bufferData(
+        gl.ARRAY_BUFFER,
+        mesh.data.subarray(0, mesh.size),
+        gl.STATIC_DRAW,
+      );
+      for (const shadow of [true, false]) {
+        const program = shadow ? shade : lit;
+        gl.useProgram(program);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, shadow ? frame : null);
+        gl.bindTexture(gl.TEXTURE_2D, shadow ? null : atlas);
+        gl.viewport(
+          0,
+          0,
+          shadow ? edge : canvas.width,
+          shadow ? edge : canvas.height,
+        );
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        gl.uniform4f(gl.getUniformLocation(program, 'lens'), w, h, tilt, lift);
+        gl.uniform1i(
+          gl.getUniformLocation(program, 'shadowPass'),
+          shadow ? 1 : 0,
+        );
+        if (!shadow) gl.uniform1i(gl.getUniformLocation(program, 'shadow'), 0);
+        gl.drawArrays(gl.TRIANGLES, 0, mesh.size / 5);
+      }
+    },
+    dispose() {
+      gl.deleteFramebuffer(frame);
+      gl.deleteTexture(atlas);
+      gl.deleteBuffer(buffer);
+      gl.deleteProgram(lit);
+      gl.deleteProgram(shade);
+    },
+  };
+}

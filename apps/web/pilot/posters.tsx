@@ -1,3 +1,4 @@
+import { NewPrint } from './covers';
 import { useId } from 'react';
 import type { PilotGame } from './contract';
 
@@ -391,7 +392,13 @@ export function Poster({ game }: { game: PilotGame }) {
           stitchTiles="stitch"
         />
       </filter>
-      {game === 'manila' ? <Harbor /> : <Nile />}
+      {game === 'manila' ? (
+        <Harbor />
+      ) : game === 'ra' ? (
+        <Nile />
+      ) : (
+        <NewPrint game={game} />
+      )}
       <rect
         width="640"
         height="360"

@@ -1,0 +1,741 @@
+import { MenuIcon, type TableProps } from '@tablemax/web-host';
+import {
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react';
+import {
+  contextFor,
+  initialDraft,
+  isJoker,
+  turnScope,
+  type TurnDraft,
+} from '../ui/draft';
+import {
+  moveRackTile,
+  restoreRackCache,
+  sortRack,
+  type RackSort,
+} from '../ui/rack-order';
+import { COLOR_NAMES } from '../ui/labels';
+import type { Action, RummikubView } from '../types';
+import { Felt, Rack } from './felt';
+import { Deck, Pip, tileName } from './pieces';
+import { useSavedResult } from './feedback';
+import { useSize } from './layout';
+import { Honours, Ledger, Medal, Seats, name, type Scene } from './seats';
+import { ChooseJoker, Panel } from './panel';
+import { useGrip } from './touch';
+import {
+  bind,
+  exchange,
+  exchanges,
+  move,
+  readCache,
+  restoreSketch,
+  reviewTurn,
+  saveCache,
+  split,
+  type Destination,
+  type Sketch,
+} from './studio';
+import './table.css';
+
+const DRAFT = 'rummikub.table.sketch';
+const RACK = 'rummikub.table.order';
+
+function has(actions: unknown[], type: Action['type']) {
+  return actions.some(
+    (action) =>
+      action &&
+      typeof action === 'object' &&
+      'type' in action &&
+      action.type === type,
+  );
+}
+
+export default function TileTable(host: TableProps) {
+  const root = useRef<HTMLDivElement>(null);
+  const { view } = host;
+  const game = useMemo(() => {
+    const projected = view.gameView as RummikubView;
+    return view.self.role === 'player' &&
+      view.self.seatId === projected.self?.seatId
+      ? projected
+      : { ...projected, self: null };
+  }, [view.gameView, view.self.role, view.self.seatId]);
+  const box = useSize(root);
+  const saved = useSavedResult(host, game, root);
+  const scope =
+    game.gameNumber +
+    ':' +
+    game.phase +
+    ':' +
+    turnScope(view.instanceId, view.branch, game);
+  return (
+    <div ref={root} className="rm-table" data-reduced={host.reducedMotion}>
+      <Turn key={scope} {...{ game, host, root, saved, scope, box }} />
+      <span className="rm-flying-back" aria-hidden="true">
+        <Deck />
+      </span>
+    </div>
+  );
+}
+
+type TurnProps = Scene & {
+  root: RefObject<HTMLDivElement | null>;
+  scope: string;
+  saved: ReturnType<typeof useSavedResult>;
+  box: ReturnType<typeof useSize>;
+};
+type Overlay =
+  '各家战绩' | '整理牌架' | '指定百搭' | '换下百搭' | '放弃本次试拼';
+function Turn({ game, host, root, scope, saved, box }: TurnProps) {
+  const { view } = host;
+  const scene = { game, host };
+  const self = game.self;
+  const playing = game.phase === 'playing';
+  const active = !!self && playing && game.turnSeat === self.seatId;
+  const forced = active && has(view.actions, 'pass');
+  const mine = active && !forced;
+  const context = useMemo(() => contextFor(game), [game]);
+  const baseline = useMemo(() => initialDraft(game), [game]);
+  const [sketch, set] = useState(() =>
+    restoreSketch(game, context, scope, mine ? readCache(DRAFT) : null),
+  );
+  const { draft, picked } = sketch;
+  const history = useRef<Sketch[]>([]);
+  const location = useRef<string | null>(null);
+  const [overlay, show] = useState<Overlay | null>(null);
+  const [inspect, seeTable] = useState(false);
+  const [expanded, expand] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [failed, reject] = useState(false);
+  const busy = useRef(false);
+  const locked = sending || host.locked || view.paused;
+
+  const [columns, setColumns] = useState<HTMLElement | null>(null);
+  const rackScope = JSON.stringify([
+    view.instanceId,
+    view.branch,
+    game.gameNumber,
+    self?.seatId,
+  ]);
+  const [order, reorder] = useState(() =>
+    restoreRackCache(
+      self ? readCache(RACK) : null,
+      rackScope,
+      self?.rack ?? [],
+    ),
+  );
+  const check = useMemo(
+    () => reviewTurn(game, draft, context),
+    [game, draft, context],
+  );
+  const changed = JSON.stringify(baseline) !== JSON.stringify(draft);
+  const swaps = exchanges(game, draft, context, picked);
+  const one = picked.length === 1 ? picked[0] : undefined;
+  const canSplit =
+    one && draft.groups.some((group) => group.tiles.indexOf(one) > 0);
+  const canReturn =
+    picked.every((id) => context.originalRack.has(id)) &&
+    picked.some((id) => !draft.rack.includes(id));
+  const stock = forced
+    ? 'pass'
+    : mine && has(view.actions, 'draw')
+      ? 'draw'
+      : null;
+  const result = !playing && !inspect;
+
+  useLayoutEffect(() => {
+    saveCache(
+      DRAFT,
+      mine && (changed || picked.length) ? { scope, draft, picked } : null,
+    );
+    const id = location.current;
+    if (!id) return;
+    location.current = null;
+    const target = [
+      ...root.current!.querySelectorAll<HTMLElement>('[data-rm-tile]'),
+    ].find((el) => el.dataset.rmTile === id);
+    target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (target && document.activeElement === document.body)
+      target.focus({ preventScroll: true });
+  }, [changed, draft, mine, picked, scope, root]);
+  useLayoutEffect(() => {
+    saveCache(RACK, self ? { scope: rackScope, order } : null);
+  }, [order, rackScope, self]);
+  useLayoutEffect(() => {
+    if (columns) columns.scrollLeft = columns.scrollWidth;
+  }, [picked, columns]);
+
+  function edit(next: TurnDraft, nextPicked: string[] = [], locate?: string) {
+    if (!mine || locked || next === draft) return;
+    history.current.push(sketch);
+    if (history.current.length > 60) history.current.shift();
+    reject(false);
+    location.current = locate ?? null;
+    set({ draft: next, picked: nextPicked });
+  }
+  function select(ids: string[]) {
+    if (!locked && mine) set({ draft, picked: ids });
+  }
+  function undo() {
+    if (!mine || locked) return;
+    const last = history.current.pop();
+    if (last) {
+      reject(false);
+      set(last);
+    }
+  }
+  function place(ids: string[], where: Destination) {
+    edit(move(draft, ids, where, context), [], ids[0]);
+  }
+  function trade(choice: (typeof swaps)[number]) {
+    show(null);
+    const next = exchange(draft, choice, context);
+    edit(next.draft, next.picked, choice.id);
+  }
+  function sort(mode: RackSort) {
+    reorder({ ids: sortRack(self!.rack, mode), mode });
+    show(null);
+  }
+  function shuffle(id: string, before: string | null) {
+    reorder((old) => moveRackTile(old, id, before));
+  }
+  async function submit(action: Action) {
+    if (locked || busy.current) return;
+    busy.current = true;
+    setSending(true);
+    reject(false);
+    show(null);
+    try {
+      if (!(await host.act(action))) reject(true);
+    } catch {
+      reject(true);
+    } finally {
+      setSending(false);
+      busy.current = false;
+    }
+  }
+  const grip = useGrip(root, locked || !!overlay, (id, { zone, target }) => {
+    if (zone === 'rack' && draft.rack.includes(id)) {
+      shuffle(id, target);
+      return;
+    }
+    if (!mine || zone === 'read') return;
+    const ids = picked.includes(id) ? picked : [id];
+    if (zone === 'new' || zone === 'rack') {
+      place(ids, zone);
+      return;
+    }
+    const group = draft.groups.find((g) => g.id === zone);
+    if (
+      !group ||
+      (group.tiles.includes(id) && ids.every((t) => group.tiles.includes(t)))
+    )
+      return;
+    const swap = exchanges(game, draft, context, ids).find(
+      (choice) => choice.id === target,
+    );
+    if (swap) {
+      trade(swap);
+      return;
+    }
+    place(ids, {
+      group: group.id,
+      index: target ? group.tiles.indexOf(target) : group.tiles.length,
+    });
+  });
+  const surface = {
+    game,
+    context,
+    sketch,
+    locked,
+    controls: (id: string) => ({
+      ...grip(id, () =>
+        select(
+          picked.includes(id)
+            ? picked.filter((t) => t !== id)
+            : [...picked, id],
+        ),
+      ),
+      disabled: locked,
+      'aria-disabled': !mine,
+    }),
+  };
+  const event = game.latest;
+  const last = event?.actor
+    ? name(scene, event.actor) +
+      (event.verb === 'draw'
+        ? ' 摸了 1 张'
+        : event.verb === 'pass'
+          ? ' 过牌'
+          : (saved?.cue === 'opening'
+              ? ' 首出 '
+              : saved?.cue === 'regroup'
+                ? ' 重组并出 '
+                : ' 打出 ') +
+            event.placedTileIds.length +
+            ' 张')
+    : game.turnSeat
+      ? name(scene, game.turnSeat) + ' 先手'
+      : '';
+  const count = check.count;
+  const waiting = !active && playing;
+  const actor = game.turnSeat;
+  const stage = !playing
+    ? host.finished
+      ? '整场结束'
+      : '本局结束'
+    : forced
+      ? '只能过牌'
+      : mine
+        ? !self.opened
+          ? '首出 ' + check.points + ' / 30'
+          : changed || picked.length
+            ? '试拼 ' + count + ' 张'
+            : '可重组'
+        : '第 ' + game.turnNumber + ' 回合';
+  const status = sending
+    ? '正在保存…'
+    : failed
+      ? '未保存，可重试'
+      : forced
+        ? '牌池已空，无牌可出'
+        : waiting
+          ? last
+          : !changed
+            ? '选牌试拼，仅你可见'
+            : check.issue ||
+              '出 ' + count + ' 张，余 ' + draft.rack.length + ' 张';
+  const firstError = check.errors.keys().next().value;
+  function findError() {
+    const issue = [
+      ...root.current!.querySelectorAll<HTMLElement>('[data-rm-group]'),
+    ].find((el) => el.dataset.rmGroup === firstError);
+    issue?.scrollIntoView({ block: 'center', inline: 'nearest' });
+    issue?.querySelector('button')?.focus({ preventScroll: true });
+  }
+  return (
+    <>
+      <main
+        className="rm-stage"
+        data-role={self ? 'player' : 'host'}
+        data-result={result}
+        data-expanded={expanded}
+        inert={!!overlay}
+        onKeyDown={(event) => {
+          if (locked) return;
+          if (event.key === 'Escape' && picked.length) {
+            event.stopPropagation();
+            select([]);
+          } else if (event.key === 'Escape' && expanded) expand(false);
+          else if (
+            (event.ctrlKey || event.metaKey) &&
+            event.key.toLowerCase() === 'z'
+          ) {
+            event.preventDefault();
+            undo();
+          }
+        }}
+      >
+        <header className="rm-rail">
+          <button
+            className="rm-flat"
+            aria-label="游戏菜单"
+            title="游戏菜单"
+            onClick={host.menu}
+          >
+            <MenuIcon />
+          </button>
+          <strong className="rm-round">
+            第 {game.gameNumber}/{game.gameCount} 局
+          </strong>
+          {actor && (
+            <button
+              className="rm-actor"
+              onClick={() => show('各家战绩')}
+              data-rm-seat={self && !active ? actor : undefined}
+              title={name(scene, actor) + ' 行动中'}
+            >
+              <Medal scene={scene} id={actor} />
+              <strong>
+                {active ? '轮到你' : name(scene, actor) + ' 行动'}
+              </strong>
+            </button>
+          )}
+          <strong className="rm-stage-name" aria-live="polite">
+            {stage}
+          </strong>
+          {playing && (!self || active) && (
+            <span className="rm-last" data-rm-actor={event?.actor}>
+              {last}
+            </span>
+          )}
+          <span className="rm-pool">
+            <Deck />
+            <span>牌池 </span>
+            {game.poolCount}
+          </span>
+          {self && playing && (
+            <button
+              className="rm-flat"
+              aria-pressed={expanded}
+              aria-label={expanded ? '显示牌架' : '展开桌面'}
+              title={expanded ? '显示牌架' : '展开桌面'}
+              onClick={() => expand(!expanded)}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                fill="none"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                aria-hidden="true"
+              >
+                <path
+                  d={
+                    expanded
+                      ? 'M3 9H9V3M15 3V9H21M3 15H9V21M15 21V15H21'
+                      : 'M9 3H3V9M15 3H21V9M3 15V21H9M15 21H21V15'
+                  }
+                />
+              </svg>
+            </button>
+          )}
+          <button
+            className="rm-flat"
+            aria-label="各家战绩"
+            title="各家战绩"
+            onClick={() => show('各家战绩')}
+          >
+            <svg
+              viewBox="0 0 26 26"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3 21V11H9V21M9 21V4H17V21M17 21V14H23V21M1 22H25" />
+            </svg>
+          </button>
+        </header>
+        {result ? (
+          <div className="rm-finish">
+            <Honours scene={scene} />
+          </div>
+        ) : (
+          <Felt
+            {...surface}
+            forced={forced}
+            swaps={swaps.map((s) => s.id)}
+            errors={check.errors}
+            groupAction={(group, insert) => {
+              if (insert) place(picked, { group: group.id });
+              else
+                select(
+                  group.tiles.every((id) => picked.includes(id))
+                    ? []
+                    : [...new Set([...picked, ...group.tiles])],
+                );
+            }}
+          />
+        )}
+        {!playing ? (
+          <nav className="rm-controls">
+            <button className="rm-key" onClick={() => seeTable(!inspect)}>
+              {inspect ? '查看结算' : '查看终局牌桌'}
+            </button>
+            {failed && <span role="alert">未保存，可重试</span>}
+            {game.phase === 'game-result' ? (
+              has(view.lifecycleActions, 'next-game') ? (
+                <button
+                  className="rm-key rm-gold"
+                  disabled={locked}
+                  onClick={() => void submit({ type: 'next-game' })}
+                >
+                  下一局
+                </button>
+              ) : (
+                <span>等待房主或管理员开局</span>
+              )
+            ) : (
+              host.finished &&
+              host.replay && (
+                <button
+                  className="rm-key rm-gold"
+                  disabled={locked}
+                  onClick={host.replay}
+                >
+                  原班再玩
+                </button>
+              )
+            )}
+          </nav>
+        ) : self ? (
+          <nav className="rm-controls" aria-label="试拼">
+            {expanded && (
+              <button className="rm-key" onClick={() => expand(false)}>
+                牌架
+              </button>
+            )}
+            {mine && (
+              <button
+                className="rm-icon"
+                title="撤销"
+                aria-label="撤销"
+                disabled={locked || !history.current.length}
+                onClick={undo}
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M4 9H14A6 6 0 0 1 14 21H10M9 3L3 9L9 14" />
+                </svg>
+              </button>
+            )}
+            {picked.length ? (
+              <>
+                <button
+                  className="rm-key"
+                  aria-label="取消选牌"
+                  disabled={locked}
+                  onClick={() => select([])}
+                >
+                  取消
+                </button>
+                <div
+                  ref={setColumns}
+                  className="rm-picks"
+                  role="status"
+                  aria-label="拿起的牌"
+                >
+                  {picked.map((id) => {
+                    const tile = context.tiles[id]!;
+                    const face = tile.joker ? draft.bindings[id] : tile;
+                    return (
+                      <span
+                        className="rm-chip"
+                        key={id}
+                        data-color={face?.color ?? 'joker'}
+                        aria-label={tileName(tile, draft.bindings[id])}
+                      >
+                        {face?.color && <Pip color={face.color} />}
+                        {tile.joker ? '★' : ''}
+                        {face?.value}
+                      </span>
+                    );
+                  })}
+                </div>
+                {canReturn && (
+                  <button
+                    className="rm-key"
+                    disabled={locked}
+                    data-drop="rack"
+                    onClick={() => place(picked, 'rack')}
+                  >
+                    收回
+                  </button>
+                )}
+                {canSplit && (
+                  <button
+                    className="rm-key"
+                    disabled={locked}
+                    title="从选中牌前拆开"
+                    onClick={() => edit(split(draft, one), [], one)}
+                  >
+                    拆开
+                  </button>
+                )}
+                {one && isJoker(one) && (
+                  <button
+                    className="rm-key"
+                    disabled={locked}
+                    onClick={() => show('指定百搭')}
+                  >
+                    指定百搭
+                  </button>
+                )}
+                {!!swaps.length && (
+                  <button
+                    className="rm-key rm-gold"
+                    disabled={locked}
+                    onClick={() =>
+                      swaps.length === 1 ? trade(swaps[0]!) : show('换下百搭')
+                    }
+                  >
+                    换下百搭
+                  </button>
+                )}
+                <button
+                  className="rm-key rm-gold"
+                  disabled={locked}
+                  data-drop="new"
+                  onClick={() => place(picked, 'new')}
+                >
+                  拼新组
+                </button>
+              </>
+            ) : (
+              <>
+                {mine && (
+                  <button
+                    className="rm-icon"
+                    aria-label="重置试拼"
+                    title="重置试拼"
+                    disabled={locked || !changed}
+                    onClick={() => edit(baseline)}
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.4"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M3 4V10H9M4 9A9 9 0 1 1 4 16" />
+                    </svg>
+                  </button>
+                )}
+                <span
+                  className="rm-caption"
+                  data-rm-actor={waiting ? event?.actor : undefined}
+                  role="status"
+                  data-alert={failed || !!firstError}
+                >
+                  {firstError && mine && !failed ? (
+                    <button className="rm-error" onClick={findError}>
+                      {status} 定位 ↗
+                    </button>
+                  ) : (
+                    status
+                  )}
+                </span>
+                {mine && (
+                  <button
+                    className="rm-key rm-gold"
+                    disabled={!check.action || locked}
+                    onClick={() => check.action && void submit(check.action)}
+                  >
+                    提交回合
+                  </button>
+                )}
+              </>
+            )}
+          </nav>
+        ) : null}
+        {self && playing ? (
+          <Rack
+            {...surface}
+            {...{ box, order, stock }}
+            reorder={shuffle}
+            arrange={() => show('整理牌架')}
+            drawn={saved?.drawn}
+            takeBack={(id) => place([id], 'rack')}
+            draw={() => {
+              if (stock) {
+                if (changed || picked.length) show('放弃本次试拼');
+                else void submit({ type: stock });
+              }
+            }}
+          />
+        ) : !self && playing ? (
+          <Seats scene={scene} open={() => show('各家战绩')} />
+        ) : null}
+      </main>
+      {overlay && (
+        <Panel title={overlay} close={() => show(null)}>
+          {overlay === '各家战绩' && (
+            <>
+              <Ledger scene={scene} />
+              {last && <p>{last}</p>}
+              {self && playing && (
+                <p>
+                  {self.opened
+                    ? '每回合至少打出一张手牌。'
+                    : '首出至少 30 点。本回合只能用自己的牌，下一回合起可重组桌面。'}
+                </p>
+              )}
+            </>
+          )}
+          {overlay === '整理牌架' && (
+            <>
+              <div className="rm-options">
+                <button className="rm-key" onClick={() => sort('color')}>
+                  按颜色
+                </button>
+                <button className="rm-key" onClick={() => sort('value')}>
+                  按数字
+                </button>
+                <button className="rm-key" onClick={() => sort('dealt')}>
+                  发牌顺序
+                </button>
+              </div>
+              <p>拖动手牌，或聚焦手牌后按 Alt 和方向键调整位置。</p>
+            </>
+          )}
+          {overlay === '指定百搭' && one && (
+            <ChooseJoker
+              initial={draft.bindings[one]}
+              choose={(face) => {
+                show(null);
+                edit(bind(draft, one, face), picked, one);
+              }}
+            />
+          )}
+          {overlay === '换下百搭' && (
+            <div className="rm-options">
+              {swaps.map((choice) => {
+                const face = draft.bindings[choice.id];
+                return (
+                  <button
+                    className="rm-key"
+                    key={choice.id}
+                    onClick={() => trade(choice)}
+                  >
+                    第{' '}
+                    {draft.groups.findIndex((g) => g.id === choice.group) + 1}{' '}
+                    组 {face && COLOR_NAMES[face.color]}
+                    {face?.value}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {overlay === '放弃本次试拼' && stock && (
+            <>
+              <p>
+                未提交的试拼会清空。
+                {stock === 'draw' ? '新摸的牌下回合才能用。' : ''}
+              </p>
+              <div className="rm-options">
+                <button className="rm-key" onClick={() => show(null)}>
+                  继续试拼
+                </button>
+                <button
+                  className="rm-key rm-gold"
+                  disabled={locked}
+                  onClick={() => void submit({ type: stock })}
+                >
+                  {stock === 'draw' ? '放弃并摸牌' : '放弃并过牌'}
+                </button>
+              </div>
+            </>
+          )}
+        </Panel>
+      )}
+    </>
+  );
+}

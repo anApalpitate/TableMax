@@ -72,6 +72,15 @@ export interface GameSetupSettingsProps {
   onChange(value: JsonValue): void;
 }
 export interface GameClient {
+  /** Loaded on entry to a running table, never for lobby settings or bot help. */
+  table?: {
+    scene(): Promise<{ default: ComponentType<TableProps> }>;
+    guide(): Promise<{
+      default: readonly (readonly [string, string, string])[];
+    }>;
+    hideSaveReceipt?: boolean;
+    lifecycleLabel?: string;
+  };
   /** Optional, game-owned check for a public, ordinary player turn. */
   turnPrompt?(view: unknown, seat: string): boolean;
   BotDifficultyHelp?: ComponentType;

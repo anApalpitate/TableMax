@@ -23,6 +23,8 @@ const commands = new Set([
   'order',
   'rollback',
   'join-open',
+  'set-game-setup',
+  'set-bot-difficulty',
 ]);
 
 /**
@@ -116,6 +118,8 @@ export async function openRoom({ webDir, dataRoot, game, mode, loadGame }) {
     }));
     listen('room:command', (input) => {
       const type = input?.command?.type;
+      if (type === 'set-game-setup' && game !== 'uno')
+        return { ok: false, reason: 'unauthorized' };
       if (!commands.has(type)) return { ok: false, reason: 'unauthorized' };
       // Only the desktop adjusts seats. Check membership again inside the
       // coordinator's serialized command queue, including duplicate receipts.
@@ -130,6 +134,7 @@ export async function openRoom({ webDir, dataRoot, game, mode, loadGame }) {
           'order',
           'rollback',
           'join-open',
+          'set-bot-difficulty',
         ].includes(type)
       )
         return { ok: false, reason: 'unauthorized' };

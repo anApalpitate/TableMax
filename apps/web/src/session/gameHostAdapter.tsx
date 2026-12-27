@@ -9,6 +9,7 @@ import { PlayModeControl } from '../components/PlayModeControl';
 import { Settings } from '../components/CountdownSettings';
 import { useAudioOutput } from './useAudioOutput';
 import { avatarFor, avatarChoices } from '../assets/avatars';
+import { TableDisplay } from './TableDisplay';
 import type { RoomSession } from './useRoomSession';
 
 configureGameHost({
@@ -32,8 +33,9 @@ export function PlatformGame({
   session: RoomSession;
   client: GameClient;
 }) {
-  const ref = session.view?.game?.releaseRef;
-  return (
+  const view = session.view;
+  const ref = view?.game?.releaseRef;
+  const original = (
     <HostedGame
       session={session}
       client={client}
@@ -54,5 +56,18 @@ export function PlatformGame({
         ),
       }}
     />
+  );
+  if (!client.table || !view?.gameView || view.status === 'lobby')
+    return original;
+  return (
+    <TableDisplay
+      key={`${ref ?? 'source'}:${view.self.role}:${view.self.seatId}`}
+      session={session}
+      view={view}
+      client={client}
+      table={client.table}
+    >
+      {original}
+    </TableDisplay>
   );
 }

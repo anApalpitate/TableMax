@@ -1,3 +1,4 @@
+// This suite exercises the retained light table and its own controls.
 import assert from 'node:assert/strict';
 import * as game from '../../../../games/power-grid/index.ts';
 import { GERMANY_REGIONS } from '../../../../games/power-grid/data/germany.ts';
@@ -171,7 +172,7 @@ await verifyTable('power-grid', async (env) => {
   });
   await withTable(
     env,
-    { game, scene: 'match', seed, names },
+    { surface: 'flat', game, scene: 'match', seed, names },
     async ({
       tokens,
       open,

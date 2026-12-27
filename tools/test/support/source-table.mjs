@@ -402,7 +402,15 @@ export async function verifyTable(
 
 export async function withTable(
   env,
-  { game, scene, seed, names, lobby = false, catalog = false },
+  {
+    game,
+    scene,
+    seed,
+    names,
+    lobby = false,
+    catalog = false,
+    surface: defaultSurface,
+  },
   run,
 ) {
   const { browser, report, output, work, webDir } = env;
@@ -510,7 +518,21 @@ export async function withTable(
         game: host().game?.id,
         initialRevision: host().revision,
       });
-    const open = async (device, token = hostToken) => {
+    // An explicit choice exercises the corresponding user-visible table.
+    // Leave storage untouched for default, upgrade and preference-switch tests.
+    const open = async (
+      device,
+      token = hostToken,
+      { surface = defaultSurface } = {},
+    ) => {
+      assert.ok(
+        surface === undefined || surface === 'spatial' || surface === 'flat',
+      );
+      if (surface !== undefined) {
+        report.tablePreferences ??= {};
+        report.tablePreferences[scene] ??= [];
+        report.tablePreferences[scene].push({ device, surface });
+      }
       const phone = device === 'phone';
       const admin = device === 'host';
       const isWebKit = browser.browserType().name() === 'webkit';
@@ -544,8 +566,13 @@ export async function withTable(
         return route.abort();
       });
       await page.addInitScript(
-        ({ admin, token, origin, isWebKit }) => {
+        ({ admin, token, origin, isWebKit, surface }) => {
           if (location.origin !== origin) return;
+          if (surface !== undefined)
+            localStorage.setItem(
+              'tablemax-spatial-tables-v1',
+              surface === 'flat' ? 'flat' : '3d',
+            );
           if (isWebKit) {
             localStorage.setItem('tablemax-sound-muted', 'true');
             const play = HTMLMediaElement.prototype.play;
@@ -561,7 +588,7 @@ export async function withTable(
             localStorage.setItem('tablemax-workspace-display-mode-v2', 'wide');
           }
         },
-        { admin, token, origin, isWebKit },
+        { admin, token, origin, isWebKit, surface },
       );
       await page.goto(
         origin + (admin ? '/host' : '/player') + (lobby ? '' : '/game'),

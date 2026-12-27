@@ -2,12 +2,24 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { launchTestBrowser } from '../../test/support/browser-test.mjs';
 import { openStudy } from '../study.mjs';
+import { library } from '../library.mjs';
 
 const { PNG } = createRequire(
   new URL('../../../apps/server/package.json', import.meta.url),
 )('pngjs');
 const engine = process.argv.includes('--webkit') ? 'webkit' : 'edge';
-const players = ['青屿', '白帆', '晴空', '海潮', '新月'];
+const players = [
+  '青屿',
+  '白帆',
+  '晴空',
+  '海潮',
+  '新月',
+  '枫叶',
+  '芦苇',
+  '小朵',
+  '樱桃',
+  '墨云',
+];
 export const button = (page, name) =>
   page.getByRole('button', { name, exact: typeof name === 'string' });
 export const object = (page, id) =>
@@ -37,7 +49,13 @@ export async function saved(page, from) {
 
 export async function ready(page, game) {
   const target =
-    game === 'manila' ? '[data-frame=ready]' : '.sun-bank[data-art=painted]';
+    game === 'manila'
+      ? '[data-frame=ready]'
+      : game === 'ra'
+        ? '.sun-bank[data-art=painted]'
+        : game === 'uno'
+          ? '.u8-table[data-art=painted]'
+          : '.pilot-playfield [aria-label="游戏菜单"]';
   await page.locator(target).waitFor({ timeout: 62000 });
   await page.locator('.pilot-board[data-ready="true"]').waitFor();
 }
@@ -116,7 +134,9 @@ export async function withScreens(
   { game, mode = 'play', humans = 1, still = false, setup, prepared = false },
   run,
 ) {
-  const app = await openStudy();
+  const app = await openStudy(
+    process.argv.includes('--single') ? game : undefined,
+  );
   const browser = await launchTestBrowser({
     channel: 'msedge',
     headless: true,
@@ -124,7 +144,7 @@ export async function withScreens(
   let secondary;
   const errors = [],
     times = [];
-  const name = game === 'ra' ? '太阳神' : '马尼拉';
+  const name = library[game].name;
   const reducedMotion = still ? 'reduce' : 'no-preference';
   const start = performance.now();
   const mark = (...args) =>
@@ -191,7 +211,9 @@ export async function withScreens(
       await button(phone, '准备').waitFor();
       mark('seated', i + 1);
     }
-    const min = game === 'manila' ? 3 : mode === 'play' ? 2 : 4;
+    const min =
+      library[game].modes.find((v) => v.code === mode)?.seats ??
+      library[game].players[0];
     if (humans < min) await button(host, /补齐/).click();
     await host
       .locator('.pilot-crew li')

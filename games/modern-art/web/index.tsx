@@ -514,6 +514,11 @@ function ModernArtScreen({ session }: { session: RoomSession }) {
 }
 
 export const client: GameClient = {
+  table: {
+    lifecycleLabel: '开始下一轮',
+    scene: () => import('../table/index'),
+    guide: () => import('../table/guide'),
+  },
   turnPrompt(view, seat) {
     const g = view as ModernArtView;
     return (

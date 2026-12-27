@@ -1,0 +1,108 @@
+{
+  "pokemon-encounters": {
+    "name": "宝可梦奇遇",
+    "players": [2, 6],
+    "modes": [
+      {
+        "code": "play",
+        "text": "原版整局",
+        "description": "巧换卡牌，先赢三局。"
+      }
+    ]
+  },
+  "rummikub": {
+    "name": "拉密",
+    "players": [2, 4],
+    "modes": [
+      {
+        "code": "play",
+        "text": "完整对局",
+        "description": "拆顺重组，清空牌架。"
+      }
+    ]
+  },
+  "power-grid": {
+    "name": "电力公司",
+    "players": [2, 6],
+    "modes": [
+      {
+        "code": "play",
+        "text": "经典德国",
+        "description": "连起城市，点亮电网。"
+      }
+    ]
+  },
+  "modern-art": {
+    "name": "现代艺术",
+    "players": [3, 5],
+    "modes": [
+      {
+        "code": "play",
+        "text": "四轮拍卖",
+        "description": "主持拍卖，收集佳作。"
+      }
+    ]
+  },
+  "avalon": {
+    "name": "阿瓦隆",
+    "players": [5, 10],
+    "modes": [
+      {
+        "code": "play",
+        "text": "经典配置",
+        "description": "组队远征，暗票定胜负。"
+      }
+    ]
+  },
+  "uno": {
+    "name": "UNO",
+    "players": [2, 6],
+    "modes": [
+      {
+        "code": "play",
+        "text": "完整对局",
+        "description": "变色抢报，先得 500 分。"
+      }
+    ]
+  },
+  "manila": {
+    "name": "马尼拉",
+    "players": [3, 5],
+    "modes": [
+      {
+        "code": "play",
+        "text": "完整航次",
+        "description": "从竞拍港务长到派遣、航行和分红。"
+      },
+      {
+        "code": "choice",
+        "text": "第 13 格",
+        "description": "三人固定局面。第一席决定登船或留守。",
+        "seats": 3
+      }
+    ]
+  },
+  "ra": {
+    "name": "太阳神",
+    "players": [2, 5],
+    "modes": [
+      {
+        "code": "play",
+        "text": "完整时代",
+        "description": "从第一枚石板到换盘、计分和时代交接。"
+      },
+      {
+        "code": "choice",
+        "text": "必须出价",
+        "description": "四人固定局面。首席须出价，成交即止。",
+        "seats": 4
+      },
+      {
+        "code": "raise",
+        "text": "多人追价",
+        "description": "四人固定局面。首席可追 8 号盘，成交即止。",
+        "seats": 4
+      }
+    ]
+  }
+}

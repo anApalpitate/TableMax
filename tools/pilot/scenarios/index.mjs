@@ -1,3 +1,4 @@
+import { fullTable } from './complete.mjs';
 import { isDeepStrictEqual } from 'node:util';
 import * as manila from '../../../games/manila/index.ts';
 import * as ra from '../../../games/ra/index.ts';
@@ -85,6 +86,7 @@ function raRules(mode) {
 }
 
 export function pilotGame(gameId, mode = 'play') {
+  if (gameId !== 'manila' && gameId !== 'ra') return fullTable(gameId, mode);
   const harbor = gameId === 'manila';
   if (
     (!harbor && gameId !== 'ra') ||

@@ -13,6 +13,11 @@ import {
 import { inventory } from '../../build/module-build.mjs';
 import { inspectDesktopFixtureBuild } from '../support/desktop-fixture-binding.mjs';
 import { captureReportScreenshot } from '../support/report-screenshots.mjs';
+import {
+  checkTablePaint,
+  hasTableChunks,
+  tableSelector,
+} from '../support/table-scene.mjs';
 
 assertWorkspaceRoot();
 const [, , id, label, dir] = process.argv;
@@ -44,11 +49,15 @@ const markers = {
 const games = Object.keys(markers).map((id) => {
   const release = catalog.releases.find((r) => r.gameId === id);
   assert(release);
+  const code = catalog.blobs.find((b) => b.id === release.code);
+  assert(code);
+  const table = hasTableChunks(id, code);
   return {
     id,
     variantId: release.variantId,
     ref: release.releaseId,
-    spatial: !!release.resourceMap[id + '/table.pck'],
+    table,
+    spatial: !table && !!release.resourceMap[id + '/table.pck'],
   };
 });
 assert.equal(catalog.releases.length, games.length);
@@ -85,7 +94,10 @@ try {
         notes.agent = await host.evaluate(
           () => navigator.userAgent.match(/Edg\/[\d.]+/)?.[0] ?? 'WebView2',
         );
-        assert.equal(await host.locator('[data-table-scene]').count(), 0);
+        assert.equal(
+          await host.locator('.table-playfield, [data-table-scene]').count(),
+          0,
+        );
         const warm = await host.evaluate(
           () =>
             performance
@@ -138,7 +150,9 @@ try {
       }
       const when = performance.now();
       await command({ type: 'start' });
-      const frame = host.locator(markers[game.id]).first();
+      const frame = host
+        .locator(game.table ? tableSelector(game.id) : markers[game.id])
+        .first();
       await frame.waitFor();
       const record = {
         id: game.id,
@@ -147,7 +161,10 @@ try {
         setupMs: when - started,
       };
       records.push(record);
-      if (game.spatial) {
+      if (game.table) {
+        record.surface = await checkTablePaint(host, game.id, 'host');
+        record.paintedMs = performance.now() - when;
+      } else if (game.spatial) {
         await frame
           .locator('[data-table-scene=ready] canvas')
           .waitFor({ timeout: 45000 });
@@ -157,7 +174,9 @@ try {
         const layer = el.querySelector('[data-table-scene]');
         const canvas = layer?.querySelector('canvas');
         return {
-          mode: layer?.dataset.tableScene ?? 'flat',
+          mode: el.closest('.spatial-table[data-table-active]')
+            ? 'table'
+            : (layer?.dataset.tableScene ?? 'flat'),
           canvas: canvas ? [canvas.width, canvas.height] : null,
           renderer: canvas?.dataset.renderer ?? null,
           canvases: document.querySelectorAll('[data-table-scene] canvas')
@@ -170,7 +189,10 @@ try {
           ).length,
         };
       });
-      assert.equal(record.view.mode, game.spatial ? 'ready' : 'flat');
+      assert.equal(
+        record.view.mode,
+        game.table ? 'table' : game.spatial ? 'ready' : 'flat',
+      );
       assert.equal(record.view.canvases, game.spatial ? 1 : 0);
       assert.equal(record.view.privateFields, 0);
       assert(record.view.overflow <= 1);
@@ -188,7 +210,9 @@ try {
       );
       await command({ type: 'end', returnToLobby: true });
       await host.locator('.box-screen').waitFor();
-      await host.locator('[data-table-scene]').waitFor({ state: 'detached' });
+      await host
+        .locator('.table-playfield, [data-table-scene]')
+        .waitFor({ state: 'detached' });
       console.log(
         game.id,
         record.view.mode,

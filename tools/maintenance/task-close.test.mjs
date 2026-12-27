@@ -193,7 +193,20 @@ test('a successful synthetic save is bound to the isolated app and its build ide
   const app = work + '/' + runtime + '/app';
   const path = work + '/' + directory;
   const dataIdentity = { buildSha256: hash('[]'), buildVersion: '1.0.9.4' };
-  const releases = [{ gameId: 'manila', releaseId: 'a'.repeat(64) }];
+  const code = 'c'.repeat(64);
+  const releases = [{ gameId: 'manila', code, releaseId: 'a'.repeat(64) }];
+  const chunks = [
+    'web/assets/table-Abc_9.js',
+    'web/assets/guide-G0.js',
+    'web/table-def.css',
+  ];
+  const blobs = [
+    {
+      id: code,
+      kind: 'code',
+      files: chunks.map((path) => ({ path, sha256: hash('ok') })),
+    },
+  ];
   put(work + '/' + runtime + '/source-runtime.json', {
     kind: 'isolated-source-test',
     app: resolve(root, app),
@@ -201,7 +214,9 @@ test('a successful synthetic save is bound to the isolated app and its build ide
     files: [],
     buildVersion: dataIdentity.buildVersion,
   });
-  put(app + '/preinstalled-games/catalog.json', { payload: { releases } });
+  put(app + '/preinstalled-games/catalog.json', {
+    payload: { releases, blobs },
+  });
   const marker = path + '/manila-default/.tablemax-data.json';
   const db = path + '/manila-default/room.sqlite';
   const proof = path + '/verification.json';
@@ -227,6 +242,15 @@ test('a successful synthetic save is bound to the isolated app and its build ide
   assert.throws(register);
   assert(has(db));
   put(marker, dataIdentity);
+  const extracted = path + '/games/manila/blobs/' + code + '/';
+  for (const file of chunks) put(extracted + file);
+  put(extracted + chunks[0], 'changed');
+  assert.throws(register, /Unexpected signed code member/);
+  put(extracted + chunks[0]);
+  const unrelated = extracted + 'web/assets/table-foreign.js';
+  put(unrelated);
+  assert.throws(register, /Unexpected signed code member/);
+  unlinkSync(resolve(root, unrelated));
   register();
   const foreign = path + '/unrelated/room.sqlite';
   put(foreign);

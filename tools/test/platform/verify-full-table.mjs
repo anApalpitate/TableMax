@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import { setTimeout as wait } from 'node:timers/promises';
 import { RandomSource } from '../../../packages/platform-core/src/random.ts';
 import { verifyTable, withTable } from '../support/source-table.mjs';
-import { paintedTable, displayResources } from '../support/table-scene.mjs';
+import {
+  paintedTable,
+  displayResources,
+  tableSelector,
+} from '../support/table-scene.mjs';
 
 // One complete, fast automated match, with the ordinary source service and
 // SQLite. Strategies only see that seat's projection. No prepared state,
@@ -11,31 +15,29 @@ const cases = {
   manila: {
     counts: [3, 4, 5],
     selector: '[data-mn-world]',
-    spatial: true,
     seed: 23882,
   },
-  ra: { counts: [5], selector: '[data-ra-world]', spatial: true, seed: 1 },
+  ra: { counts: [5], selector: '[data-ra-world]', seed: 1 },
   rummikub: {
     counts: [4],
-    selector: '[data-rk-world]',
-    spatial: true,
     seed: 15,
   },
   'pokemon-encounters': {
     counts: [6],
-    selector: '[data-garden]',
-    spatial: true,
     seed: 784,
   },
-  'modern-art': { counts: [5], selector: '[data-ma-world]', seed: 471 },
-  uno: { counts: [6], selector: '[data-uno-world]', seed: 181 },
-  avalon: { counts: [5, 10], selector: '[data-av-world]', seed: 117 },
+  'power-grid': { counts: [3, 6], seed: 43641 },
+  'modern-art': { counts: [5], seed: 471 },
+  uno: { counts: [6], seed: 181 },
+  avalon: { counts: [5, 10], seed: 117 },
 };
 const [, gameId, rawCount] =
   /^--match=([a-z][a-z-]+)-(\d+)$/.exec(process.argv[4] ?? '') ?? [];
 assert(Object.hasOwn(cases, gameId), 'Pass --match=<game>-<seats>');
 const count = Number(rawCount);
 const recipe = cases[gameId];
+const selector = tableSelector(gameId) ?? recipe.selector;
+assert(selector);
 assert(recipe.counts.includes(count));
 const game = await import('../../../games/' + gameId + '/index.ts');
 assert.equal(game.rules.manifest.id, gameId);
@@ -48,6 +50,9 @@ function geometry(root) {
     overflow: document.documentElement.scrollWidth - innerWidth,
     layers: root.querySelectorAll('[data-table-scene]').length,
     active: root.querySelectorAll('[data-table-scene=ready] canvas').length,
+    gameTables: root.querySelectorAll(
+      'main[data-table-active] .table-playfield',
+    ).length,
     resources: performance
       .getEntriesByType('resource')
       .filter((e) => /\.(?:pck|wasm)$/.test(e.name)).length,
@@ -84,13 +89,8 @@ await verifyTable(
       }) => {
         if (host().paused) await send(hostToken, { type: 'resume' });
         await send(hostToken, { type: 'set-play-mode', mode: 'test' });
-        const ready = async (role, token) => {
-          const c = recipe.spatial
-            ? await paintedTable(env.report, open, role, token, recipe.selector)
-            : await open(role, token);
-          await c.frame.locator(recipe.selector).first().waitFor();
-          return c;
-        };
+        const ready = (role, token) =>
+          paintedTable(env.report, open, role, token, selector);
         const admin = await ready('host'),
           player = await ready('phone', tokens[0]);
         const clients = [admin, player];
@@ -99,16 +99,20 @@ await verifyTable(
           assert.equal(host().self.seatId, null);
           for (const c of clients) {
             await c.sync();
-            await c.frame.locator(recipe.selector).first().waitFor();
+            await c.frame.locator(selector).first().waitFor();
             const box = await c.capture(label, geometry);
             assert(box.overflow <= 1, JSON.stringify(box));
             assert(box.width > box.height);
             assert(box.layers <= 1 && box.active <= 1);
-            if (!recipe.spatial) {
+            if (tableSelector(gameId)) {
+              assert.equal(box.gameTables, 1);
               assert.equal(box.layers, 0);
               assert.equal(box.resources, 0);
               assert.deepEqual(await displayResources(c.page), []);
-            } else if (label === 'start') assert.equal(box.active, 1);
+            } else {
+              assert.equal(box.gameTables, 0);
+              if (label === 'start') assert.equal(box.active, 1);
+            }
           }
           ++result.syncs;
         };

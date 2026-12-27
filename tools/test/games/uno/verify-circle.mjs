@@ -1,3 +1,4 @@
+// This suite exercises the retained light table and its own controls.
 import assert from 'node:assert/strict';
 import { isDeepStrictEqual } from 'node:util';
 import { join } from 'node:path';
@@ -80,6 +81,7 @@ await verifyTable('uno', async (env) => {
   await withTable(
     { ...env, matrix: true },
     {
+      surface: 'flat',
       scene,
       game,
       seed: 70,

@@ -1,3 +1,4 @@
+import { tableCommand } from '../src/session/tableAction';
 import { io } from 'socket.io-client';
 import {
   RoomProjectionSchema,
@@ -20,7 +21,7 @@ import { message, desktop, type Table } from './access';
 
 export type SaveState = 'free' | 'saving' | 'checking';
 interface Events {
-  apply(view: RoomView): void;
+  apply(view: RoomView, restoring: boolean): void;
   phase(phase: SyncPhase): void;
   busy(state: SaveState): void;
   status(text: string): void;
@@ -122,9 +123,9 @@ export function connectRoom(table: Table, credential: string, events: Events) {
         socket.timeout(timeout).emit('room:command:status', pending.input, ack);
       else socket.timeout(timeout).emit('room:sync', ack);
     },
-    apply(view) {
+    apply(view, _source, restoring) {
       latest = view;
-      events.apply(view);
+      events.apply(view, restoring);
     },
     phase: events.phase,
     reconnect(delay) {
@@ -199,27 +200,41 @@ export function connectRoom(table: Table, credential: string, events: Events) {
     if (
       !latest ||
       instanceId !== latest.instanceId ||
-      branch !== latest.branch ||
-      revision !== latest.revision
+      branch !== latest.branch
     ) {
       events.status(message('stale-revision'));
       return Promise.resolve(false);
     }
-    const parsed = CommandSchema.safeParse({
-      actionId: randomId(),
-      instanceId,
-      branch,
-      revision,
-      command,
-    });
-    if (!parsed.success) {
-      events.status(message('invalid-action'));
+    const id = randomId();
+    const gameAction =
+      typeof command === 'object' &&
+      command &&
+      'action' in command &&
+      'type' in command &&
+      (command.type === 'game' || command.type === 'lifecycle');
+    const input = gameAction
+      ? tableCommand(view, latest, command.action, id)
+      : revision === latest.revision
+        ? CommandSchema.safeParse({
+            actionId: id,
+            instanceId,
+            revision,
+            branch,
+            command,
+          }).data
+        : null;
+    if (!input) {
+      events.status(
+        message(
+          revision !== latest.revision ? 'stale-revision' : 'invalid-action',
+        ),
+      );
       return Promise.resolve(false);
     }
     events.status('');
     events.busy('saving');
     return new Promise((resolve) => {
-      pending = { input: parsed.data, resolve, attempts: 0 };
+      pending = { input, resolve, attempts: 0 };
       deliver(pending);
     });
   }
@@ -248,6 +263,17 @@ export function connectRoom(table: Table, credential: string, events: Events) {
             '秋分',
             '霜降',
             '惊蛰',
+            '冬至',
+            '清明',
+            '小寒',
+            '芒种',
+            '霜叶',
+            '桂月',
+            '月白',
+            '晴空',
+            '立夏',
+            '立秋',
+            '大雪',
           ];
     let v = view;
     for (const name of names) {

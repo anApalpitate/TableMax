@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Command } from '@tablemax/protocol';
+import { PendingCommand } from './tableAction';
 import {
   ReliableRoomSync,
   type RoomProjection,
@@ -392,5 +394,48 @@ describe('authorized room synchronization', () => {
     expect(s.applied.at(-1)?.view.visible).toBe('fresh clock anchor');
     expect(s.applied.at(-1)?.restoring).toBe(false);
     expect(s.confirmed.mock.calls.at(-1)?.[1]).toBe(false);
+  });
+});
+
+describe('table command receipt', () => {
+  const command = (actionId: string): Command => ({
+    actionId,
+    instanceId: 'game-a',
+    branch: 0,
+    revision: 1,
+    command: { type: 'game', decisionId: 'vote-a', action: { type: 'vote' } },
+  });
+  it('waits for the exact envelope through processing, unknown and a same-id retry', () => {
+    const pending = new PendingCommand();
+    const saved = vi.fn();
+    const original = command('vote');
+    pending.begin(original, saved);
+    expect(pending.needsStatusCheck).toBe(true);
+    pending.status(original, 'processing');
+    pending.status(command('other'), 'unknown');
+    expect(pending.needsStatusCheck).toBe(true);
+    pending.status(original, 'unknown');
+    expect(pending.needsStatusCheck).toBe(false);
+    pending.begin(original);
+    pending.finish(command('vote'), true);
+    expect(saved).not.toHaveBeenCalled();
+    pending.finish(original, true);
+    pending.finish(original, false);
+    expect(saved.mock.calls).toEqual([[true]]);
+    expect(pending.envelope).toBeNull();
+  });
+
+  it('cancels on replacement and ignores a late success after a final rejection', () => {
+    const pending = new PendingCommand();
+    const first = command('first');
+    const second = command('second');
+    const saved = vi.fn();
+    pending.begin(first, saved);
+    pending.cancel();
+    pending.begin(second, saved);
+    pending.finish(first, true);
+    pending.finish(second, false);
+    pending.finish(second, true);
+    expect(saved.mock.calls).toEqual([[false], [false]]);
   });
 });

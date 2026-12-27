@@ -1,4 +1,6 @@
+import { tableProjection } from '../src/session/tableAction';
 import './strictSchemas';
+import { avatarFor } from '../src/assets/avatars';
 import {
   Component,
   Suspense,
@@ -33,13 +35,19 @@ import { Menu } from './menu';
 import { reserveStage, type Preparation } from './stageDriver';
 import './pilot.css';
 
-const games = import.meta.glob<{ default: ComponentType<PilotProps> }>(
-  './*/index.tsx',
-);
-const scenes = Object.fromEntries(
-  Object.entries(games).map(([id, load]) => [id, lazy(load)]),
-);
-
+type Entry = { default: ComponentType<PilotProps> };
+const studies = import.meta.glob<Entry>('./*/index.tsx');
+const tables = import.meta.glob<Entry>('../../../games/*/table/index.tsx');
+const scenes = Object.fromEntries([
+  ...Object.entries(studies).map(([path, load]) => [
+    path.split('/')[1],
+    lazy(load),
+  ]),
+  ...Object.entries(tables).map(([path, load]) => [
+    path.split('/').at(-3),
+    lazy(load),
+  ]),
+]);
 class SceneBoundary extends Component<
   { children: ReactNode },
   { failed: boolean }
@@ -107,6 +115,7 @@ function Sitting({ table, back }: { table: Table; back: (p: Place) => void }) {
   const [token, setToken] = useState(() => (desktop ? '' : readOwn(key)));
   const binding = useRef<ReturnType<typeof connectRoom> | null>(null);
   const [view, update] = useState<RoomView | null>(null);
+  const [resync, bump] = useState(0);
   const [phase, setPhase] = useState<SyncPhase>('connecting');
   const [busy, setBusy] = useState<SaveState>('free');
   const [toast, setToast] = useState('');
@@ -164,7 +173,11 @@ function Sitting({ table, back }: { table: Table; back: (p: Place) => void }) {
   useEffect(() => {
     if (!desktop && !token) return;
     const connection = connectRoom(table, token, {
-      apply: update,
+      apply(next, restoring) {
+        if (restoring) bump((n) => n + 1);
+        const projection = tableProjection(next);
+        update(projection);
+      },
       phase: setPhase,
       busy: setBusy,
       status: setToast,
@@ -262,7 +275,7 @@ function Sitting({ table, back }: { table: Table; back: (p: Place) => void }) {
       setToast((error as Error).message);
     }
   }
-  const Scene = scenes['./' + table.game + '/index.tsx'];
+  const Scene = scenes[table.game];
   let content: ReactNode;
   if (closed)
     return (
@@ -322,6 +335,8 @@ function Sitting({ table, back }: { table: Table; back: (p: Place) => void }) {
                 {...{
                   view,
                   act,
+                  avatarFor,
+                  resync,
                   locked: locked || guard || menu || view.paused,
                   muted,
                   reducedMotion: still,

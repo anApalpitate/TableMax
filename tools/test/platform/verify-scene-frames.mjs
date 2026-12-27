@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { verifyTable, withTable } from '../support/source-table.mjs';
 import { sweepScene } from '../support/scene-sweep.mjs';
+import { checkTablePaint, tableSelector } from '../support/table-scene.mjs';
+import * as gallery from '../../../games/modern-art/index.ts';
 import * as avalon from '../../../games/avalon/index.ts';
 import * as uno from '../../../games/uno/index.ts';
 import * as rummikub from '../../../games/rummikub/index.ts';
@@ -8,6 +10,7 @@ import * as pokemon from '../../../games/pokemon-encounters/index.ts';
 import * as ra from '../../../games/ra/index.ts';
 import * as power from '../../../games/power-grid/index.ts';
 const tables = {
+  'modern-art': [gallery, 5, '.ma-screen'],
   uno: [uno, 6, '.uno-screen'],
   rummikub: [rummikub, 4, '.rk-screen'],
   avalon: [avalon, 10, '.avalon-screen'],
@@ -30,14 +33,16 @@ const names = [
 function geometry(root) {
   // The connection wrapper intentionally uses display: contents. Only the
   // mounted game owns a CSS box (the player's document may be an iframe).
-  const screens = root.querySelectorAll('main');
+  const screens = root.querySelectorAll('main:not(main main)');
   const rect = screens[0]?.getBoundingClientRect();
   return {
     rack: [
-      ...root.querySelectorAll('.rk-rack[data-own-rack] button[data-tile-id]'),
+      ...root.querySelectorAll(
+        '.rk-rack[data-own-rack] button[data-tile-id],.rm-rack button[data-rm-tile]',
+      ),
     ].map((el) => {
       const box = el.getBoundingClientRect(),
-        edge = el.closest('.rk-rack-section').getBoundingClientRect();
+        edge = el.closest('.rk-rack-section,.rm-rack').getBoundingClientRect();
       return {
         height: box.height,
         width: box.width,
@@ -50,11 +55,13 @@ function geometry(root) {
     }),
     progress: [
       ...root.querySelectorAll(
-        '.pokemon-screen.host .decision-progress .progress-label',
+        '.pokemon-screen.host .decision-progress .progress-label,.pk-meadow[data-role=host] .pk-seat .pk-sign > b',
       ),
     ].map((el) => {
       const b = el.getBoundingClientRect();
-      const title = el.closest('.decision-status').getBoundingClientRect();
+      const title = el
+        .closest('.decision-status,.pk-seat')
+        .getBoundingClientRect();
       const visible = document.elementFromPoint(
         b.x + b.width / 2,
         b.y + b.height / 2,
@@ -67,7 +74,7 @@ function geometry(root) {
     }),
     surface: [
       ...root.querySelectorAll(
-        '.uno-table,.av-council,.rk-table,.pg-map-frame,.ra-table,.pokemon-screen,canvas',
+        '.uno-table,.av-council,.rk-table,.rm-felt,.pg-map-frame,.ra-table,.pokemon-screen,.ma-screen,canvas',
       ),
     ].some((node) => {
       const box = node.getBoundingClientRect();
@@ -91,12 +98,20 @@ function geometry(root) {
     over: root.ownerDocument.documentElement.scrollWidth - innerWidth,
   };
 }
-async function checkCompactScroll(scene, client, submissions) {
-  const selector = {
-    'power-grid': '.pg-phone-table .pg-waiting .pg-income-trigger',
-    rummikub: '.rk-rack[data-own-rack] button[data-tile-id]',
-    uno: '.uno-hand-scroll .uno-hand-card',
-  }[scene];
+async function checkCompactScroll(scene, client, submissions, current) {
+  const selector = (
+    current
+      ? {
+          'power-grid': '.kw-progress',
+          rummikub: '.rm-rack button[data-rm-tile]',
+          uno: '.u8-palm button[data-u=card]',
+        }
+      : {
+          'power-grid': '.pg-phone-table .pg-waiting .pg-income-trigger',
+          rummikub: '.rk-rack[data-own-rack] button[data-tile-id]',
+          uno: '.uno-hand-scroll .uno-hand-card',
+        }
+  )[scene];
   if (!selector) return;
   const before = submissions();
   const target = client.frame.locator(selector).last();
@@ -160,9 +175,17 @@ async function checkCompactScroll(scene, client, submissions) {
   await client.capture('reachable-568x320', geometry);
   if (scene === 'power-grid') {
     await target.tap();
-    const card = client.frame.locator('.pg-income-dialog[open]');
+    const card = client.frame.locator(
+      current ? '.kw-tariff' : '.pg-income-dialog[open]',
+    );
     await card.waitFor();
-    await card.getByRole('button', { name: '关闭发电收益' }).tap();
+    if (current) {
+      assert.equal(await card.locator('[data-current]').count(), 21);
+      const orb = client.frame.locator('.interaction-orb');
+      await orb.waitFor({ state: 'hidden' });
+      await client.frame.getByRole('button', { name: '关闭资料' }).tap();
+      await orb.waitFor({ state: 'visible' });
+    } else await card.getByRole('button', { name: '关闭发电收益' }).tap();
     await card.waitFor({ state: 'detached' });
   }
   assert.equal(
@@ -179,75 +202,105 @@ await verifyTable('catalog', async (env) => {
     include.length && include.every((game) => Object.hasOwn(tables, game)),
   );
   for (const scene of include) {
-    const [game, n, selector] = tables[scene];
-    await withTable(
-      env,
-      { scene, game, seed: 19, names: names.slice(0, n) },
-      async ({ host, open, tokens, send, hostToken, submissions }) => {
-        if (host().paused) await send(hostToken, { type: 'resume' });
-        const admin = await open('host'),
-          player = await open('desktop', tokens[0]),
-          phone = await open('phone', tokens[1]);
-        const clients = [admin, player, phone];
-        for (const client of clients)
-          await client.frame.locator('main' + selector).waitFor();
-        const rev = host().revision;
-        await sweepScene(env, clients, {
-          label: 'sizing',
-          measure: geometry,
-          risks: [
-            '660x390',
-            '2560x1440',
-            '2560x1600',
-            '3440x1440',
-            '3840x2160',
-          ],
-          async check(m, row, client) {
-            if (
-              row.device === 'phone' &&
-              row.width === 568 &&
-              row.height === 320
-            ) {
-              const result = await checkCompactScroll(
-                scene,
-                client,
-                submissions,
-              );
-              if (result) (env.report.reach ??= {})[scene] = result;
-            }
-            assert.equal(m.screens, 1, row.name);
-            if (scene === 'rummikub' && row.device === 'desktop') {
+    const [game, n, legacy] = tables[scene];
+    // Keep the original responsive and edge-object coverage on the user's
+    // light table, then measure the independently composed default surface.
+    for (const surface of tableSelector(scene)
+      ? ['flat', undefined]
+      : [undefined]) {
+      const current = !surface && Boolean(tableSelector(scene));
+      const selector = current ? tableSelector(scene) : 'main' + legacy;
+      await withTable(
+        env,
+        {
+          scene: surface ? scene + '-light' : scene,
+          game,
+          seed: 19,
+          names: names.slice(0, n),
+          surface,
+        },
+        async ({ host, open, tokens, send, hostToken, submissions }) => {
+          if (host().paused) await send(hostToken, { type: 'resume' });
+          const admin = await open('host'),
+            player = await open('desktop', tokens[0]),
+            phone = await open('phone', tokens[1]);
+          const clients = [admin, player, phone];
+          for (const client of clients) {
+            await client.frame.locator(selector).waitFor();
+            if (current)
+              await checkTablePaint(client.frame, scene, client.device);
+            if (surface === 'flat')
               assert.equal(
-                m.rack.length,
-                14,
-                'Initial rack must expose every dealt tile',
+                await client.frame
+                  .locator('.table-playfield,[data-table-scene]')
+                  .count(),
+                0,
               );
+          }
+          const rev = host().revision;
+          await sweepScene(env, clients, {
+            label: 'sizing',
+            measure: geometry,
+            risks: [
+              '660x390',
+              '2560x1440',
+              '2560x1600',
+              '3440x1440',
+              '3840x2160',
+            ],
+            async check(m, row, client) {
+              if (
+                row.device === 'phone' &&
+                row.width === 568 &&
+                row.height === 320
+              ) {
+                const result = await checkCompactScroll(
+                  scene,
+                  client,
+                  submissions,
+                  current,
+                );
+                if (result)
+                  (env.report.reach ??= {})[
+                    surface ? scene + '-light' : scene
+                  ] = result;
+              }
+              assert.equal(m.screens, 1, row.name);
+              if (scene === 'rummikub' && row.device === 'desktop') {
+                assert.equal(
+                  m.rack.length,
+                  14,
+                  'Initial rack must expose every dealt tile',
+                );
+                assert(
+                  m.rack.every(
+                    (r) => r.inside && r.width >= 44 && r.height >= 44,
+                  ),
+                  JSON.stringify({ name: row.name, rack: m.rack }),
+                );
+              }
+              // Verify that the game is in view without prescribing a screen
+              // percentage, internal layer count, material or arrangement.
+              assert.ok(m.surface, row.name + ' missing game surface');
+              if (scene === 'pokemon-encounters' && row.device === 'host') {
+                assert.equal(m.progress.length, n, row.name);
+                assert(
+                  m.progress.every(
+                    (p) => p.contained && p.front && p.text >= 16,
+                  ),
+                  JSON.stringify({ name: row.name, progress: m.progress }),
+                );
+              }
               assert(
-                m.rack.every(
-                  (r) => r.inside && r.width >= 44 && r.height >= 44,
-                ),
-                JSON.stringify({ name: row.name, rack: m.rack }),
+                m.rootWidth > 0 && m.rootHeight > 0 && m.over <= 1,
+                row.name,
               );
-            }
-            // Verify that the game is in view without prescribing a screen
-            // percentage, internal layer count, material or arrangement.
-            assert.ok(m.surface, row.name + ' missing game surface');
-            if (scene === 'pokemon-encounters' && row.device === 'host') {
-              assert.equal(m.progress.length, n, row.name);
-              assert(
-                m.progress.every((p) => p.contained && p.front && p.text >= 16),
-                JSON.stringify({ name: row.name, progress: m.progress }),
-              );
-            }
-            assert(
-              m.rootWidth > 0 && m.rootHeight > 0 && m.over <= 1,
-              row.name,
-            );
-          },
-        });
-        assert.equal(host().revision, rev);
-        assert.equal(host().gameView.self ?? null, null);
-      },
-    );
+            },
+          });
+          assert.equal(host().revision, rev);
+          assert.equal(host().gameView.self ?? null, null);
+        },
+      );
+    }
   }
 });

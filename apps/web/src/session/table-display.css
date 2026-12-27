@@ -1,0 +1,198 @@
+.spatial-table {
+  position: fixed;
+  inset: 0;
+  isolation: isolate;
+  overflow: hidden;
+  background: #123f3b;
+}
+.table-playfield {
+  position: absolute;
+  inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  isolation: isolate;
+  container-type: size;
+  overflow: hidden;
+  font:
+    16px/normal 'Microsoft YaHei UI',
+    'PingFang SC',
+    system-ui,
+    sans-serif;
+  font-synthesis: weight;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+/* Reserve the last 56px of the menu row only. Absolute cameras and their hit
+   coordinates retain the full safe area. A dragged orb keeps its own position. */
+:root:has(.interaction-orb[data-default-position])
+  .spatial-table[data-player-table]
+  .table-playfield
+  header:has([aria-label='游戏菜单']) {
+  padding-inline-end: 56px;
+}
+:root:has(.spatial-table[data-player-table][data-table-active])
+  body
+  > .interaction-layer
+  > .interaction-orb[data-default-position][data-open='false'][data-dragging='false'] {
+  left: calc(100% - env(safe-area-inset-right, 0px) - 28px) !important;
+  top: calc(env(safe-area-inset-top, 0px) + 24px) !important;
+  width: 44px;
+  min-height: 44px;
+  height: 44px;
+  color: #fff8df;
+  background: #1d564ee0;
+}
+/* A modal owns its whole surface, including its close button. Keep the
+   saved orb position and restore it when the player goes back to the table. */
+:root:has(
+    .spatial-table[data-table-active]
+      .table-playfield
+      :is(dialog[open], [role='dialog'][aria-modal='true'])
+  )
+  .interaction-layer
+  > .interaction-orb[data-open='false'][data-dragging='false'] {
+  display: none;
+}
+.table-notice,
+.table-feedback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  left: 50%;
+  max-width: calc(100% - 24px);
+  width: max-content;
+  font-size: 18px;
+  color: var(--box-ink);
+  background: #fffdf2;
+  border: 1px solid #d7c293;
+  box-shadow: 0 10px 36px #062c3050;
+}
+.table-notice {
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 20px;
+  padding: 16px 22px;
+  flex-wrap: wrap;
+  gap: 12px;
+  z-index: 1;
+}
+.table-feedback {
+  top: max(8px, env(safe-area-inset-top));
+  transform: translateX(-50%);
+  border-radius: 12px;
+  padding: 8px 14px;
+  z-index: 2;
+  pointer-events: none;
+}
+.table-feedback:empty,
+.table-menu-state:empty {
+  display: none;
+}
+.table-feedback .session-feedback,
+.table-menu-content .session-feedback {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.table-feedback .feedback,
+.table-menu-content .feedback {
+  margin: 0;
+  color: inherit;
+  font-size: 18px;
+}
+.table-feedback button {
+  pointer-events: auto;
+}
+.table-menu .table-menu-tools,
+.table-menu .table-menu-state,
+.table-menu .room-actions,
+.table-menu-tools > :is(button, a) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.table-menu .table-menu-tools > :is(button, a) {
+  flex: 1 0 auto;
+  min-width: 46px;
+  margin: 0;
+  padding: 8px 12px;
+  min-height: 48px;
+  background: #e2efdc;
+  border: 1px solid #bbd3bd;
+  border-radius: 12px;
+  color: #1b5144;
+  font-size: 18px;
+  line-height: 1.3;
+}
+.table-menu .table-menu-tools > :is(button, a):hover {
+  background: #d0e7cd;
+}
+.table-menu .table-menu-tools > .room-management-control {
+  flex: 0 0 48px;
+  height: 48px;
+  background: #175345;
+  color: #fffbe5;
+}
+.table-menu .table-menu-tools > .room-management-control:hover {
+  background: #276d57;
+}
+.table-menu .table-menu-tools > button svg {
+  width: 24px;
+  height: 24px;
+}
+.table-menu-content {
+  padding: 8px;
+}
+.table-menu-state {
+  margin-top: 12px;
+}
+.table-menu .room-actions.management > button {
+  margin: 12px 0 0;
+  width: auto;
+  flex: 1;
+  font-size: 18px;
+}
+.table-menu > .menu-subpage:not(:empty),
+.table-menu .menu-subpage-content {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.table-menu .menu-subpage-content > .box-overlay-panel__content {
+  overflow: auto;
+}
+.table-guide article {
+  display: grid;
+  gap: 12px;
+}
+.table-guide article section {
+  display: grid;
+  grid-template-columns: minmax(112px, 32%) 1fr;
+  gap: 16px;
+  align-items: center;
+  padding: 12px;
+  border-radius: 14px;
+  background: #fffefa;
+  border: 1px solid #e5d8bf;
+}
+.table-guide img {
+  width: 100%;
+  max-height: 200px;
+  object-fit: contain;
+  border-radius: 10px;
+}
+.table-guide h3 {
+  margin: 0 0 6px;
+  font-size: 20px;
+}
+.table-guide p {
+  margin: 0;
+  font-size: 16px;
+}
+@media (max-width: 480px) {
+  .table-guide article section {
+    grid-template-columns: 1fr;
+  }
+}

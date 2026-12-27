@@ -1,3 +1,4 @@
+import { additions } from './library.mjs';
 import { createHash } from 'node:crypto';
 import { readFile, readdir, lstat, mkdir, writeFile } from 'node:fs/promises';
 import { resolve, relative, join } from 'node:path';
@@ -6,10 +7,14 @@ import { buildPilot } from './build.mjs';
 
 const inputs = [
   'apps/web/pilot',
+  'tools/pilot/library.mjs',
+  ...additions.flatMap((id) => ['games/' + id, 'assets/games/' + id]),
   'apps/web/src/assets/avatars.ts',
   'apps/web/src/session/randomId.ts',
+  'apps/web/src/session/tableAction.ts',
   'apps/web/src/session/reliableRoomSync.ts',
   'packages/protocol/src',
+  'packages/web-host/src',
   'assets/platform',
   'assets/games/ra',
   'assets/games/manila',

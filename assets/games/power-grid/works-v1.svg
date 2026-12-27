@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 690" preserveAspectRatio="xMidYMid slice">
+ <defs>
+  <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#397d8c"/><stop offset=".57" stop-color="#a2cbbc"/><stop offset="1" stop-color="#ead798"/></linearGradient>
+  <linearGradient id="land" x2="0" y2="1"><stop stop-color="#206265"/><stop offset="1" stop-color="#0c444e"/></linearGradient>
+  <pattern id="dots" width="5" height="5" patternUnits="userSpaceOnUse"><circle r=".75" cx="2" cy="2" fill="#201d1b" opacity=".22"/></pattern>
+  <pattern id="glass" width="23" height="23" patternUnits="userSpaceOnUse"><path fill="#f6d57e" d="M2 3h13v12H2z"/></pattern>
+  <g id="tower" fill="none" stroke="#0c3b49" stroke-width="4" stroke-linejoin="round">
+   <path d="M-75 430-21 179-14 83 0 0 14 83 21 179 75 430M-44 288H44L-28 210H28L-21 179H21L-15 110H15L-11 76H11L-9 50M-59 355H59L-44 288 28 210-21 179 15 110-11 76 9 50M-75 430 44 288-28 210 21 179M75 430-44 288"/>
+   <path d="M-11 56-65 90H65L11 56M-17 131-90 176H90L17 131M-81 175-59 159-44 175-34 146-21 174M81 175 59 159 44 175 34 146 21 174M-54 90-40 74-28 90-20 66-12 90M54 90 40 74 28 90 20 66 12 90"/>
+   <path stroke-width="8" stroke-dasharray="3 2.5" d="M-60 89v26M60 89v26M-85 175v30M85 175v30"/>
+  </g>
+  <g id="mill">
+   <path fill="#184b4d" d="M0 0v-166l84 58v-58l84 58v-58l84 58V0z"/>
+   <path fill="url(#glass)" d="M8-92h233v72H8z"/>
+  </g>
+ </defs>
+ <path fill="url(#sky)" d="M0 0h1400v690H0z"/>
+ <g fill="#fef3cf">
+  <circle cx="1147" cy="196" r="111" opacity=".87"/>
+  <path opacity=".5" d="M0 76q86-33 151 15c46-21 102 0 131 29 50-20 103 4 120 26q178 7 195 38H0zm1400 30q-115 4-157 64c-51-21-102 4-129 41q-132 4-172 30h458z"/>
+  <path opacity=".44" d="M0 244q121-16 172 21h172l146 23H0zm1365 51h-278l-168 16h481z"/>
+ </g>
+ <path fill="#4b8985" d="M0 366l84-63 95 28 104-80 66 25 208 129 215-18 76-74 125 13 62-33 114 78 159-25 92 61v283H0z"/>
+ <path fill="url(#land)" d="M0 384l139 31 115-44 118 79 166-13 170-14 124 68 135-59 97-8 82-42 93 22 161-72v358H0z"/>
+ <path fill="#123f47" d="M0 563l687-73 156 18 300-52 257-38v272H0z"/>
+ <g fill="none" stroke="#123d49" stroke-width="2.7">
+  <path d="M-75 195Q-28 253 72 229Q230 453 479 381Q653 545 797 459Q1015 509 1180 315Q1330 359 1450 252"/>
+  <path d="M-75 258Q-28 311 48 319Q266 542 464 432Q653 595 797 499Q967 525 1160 389Q1300 448 1450 340"/>
+  <path d="M-75 116Q87 298 192 229Q294 416 552 382Q699 489 844 459Q1125 435 1281 315L1440 280"/>
+ </g>
+ <use href="#tower" transform="translate(132 114)"/>
+ <use href="#tower" transform="translate(515 312) scale(.6)"/>
+ <use href="#tower" transform="translate(821 413) scale(.4)"/>
+ <use href="#tower" transform="translate(1230 218) scale(.84)"/>
+ <use href="#mill" transform="translate(-29 659)"/>
+ <use href="#mill" transform="translate(1150 639)"/>
+ <path fill="#0a343b" d="M0 630q312-64 735 7t665-42v95H0z"/>
+ <path fill="url(#dots)" d="M0 0h1400v690H0z"/>
+</svg>

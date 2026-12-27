@@ -658,6 +658,17 @@ const verificationScopes = {
     scopes: ['shared', 'tooling', 'box', ...gameScopes],
     scene: 'switching lifecycle table',
   },
+  'tools/test/platform/verify-table-actions.mjs': [
+    'shared',
+    'tooling',
+    'box',
+    'game:uno',
+    'game:avalon',
+    'game:power-grid',
+    'game:modern-art',
+    'game:pokemon-encounters',
+    'game:rummikub',
+  ],
   'tools/test/platform/verify-full-table.mjs': [
     'shared',
     'tooling',

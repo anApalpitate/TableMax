@@ -1,30 +1,209 @@
+import assert from 'node:assert/strict';
+import { isDeepStrictEqual } from 'node:util';
+import * as game from '../../../../games/rummikub/index.ts';
+import { withBlockedSave } from '../../support/blocked-save.mjs';
+import { beginFrameSample } from '../../support/frame-sample.mjs';
+import { beginPlaybackSample } from '../../support/playback-sample.mjs';
 import {
   checkDraftRotation,
   verifyTable,
   withTable,
 } from '../../support/source-table.mjs';
-import { beginFrameSample } from '../../support/frame-sample.mjs';
 import { paintedTable } from '../../support/table-scene.mjs';
-import { beginPlaybackSample } from '../../support/playback-sample.mjs';
-import { DatabaseSync } from 'node:sqlite';
-import { join } from 'node:path';
-import assert from 'node:assert/strict';
-import * as game from '../../../../games/rummikub/index.ts';
+
+// The fixture compares authorized tile IDs in memory only. Metrics, playback
+// samples and the action report contain no private rack faces or decisions.
+const field = (client) => client.frame.locator('.rm-table');
+const button = (client, name) =>
+  field(client).getByRole('button', { name, exact: true });
+const rack = (client) =>
+  field(client).locator('.rm-slots button[data-rm-tile]');
+const table = (client) => field(client).locator('.rm-felt [data-rm-tile]');
+const ids = (tiles) =>
+  tiles.evaluateAll((items) => items.map((item) => item.dataset.rmTile));
+const equal = (a, b, message) => assert(isDeepStrictEqual(a, b), message);
+
 function layout(root) {
-  const rects = [
-    ...root.querySelectorAll('[data-own-rack] button[data-tile-id]'),
-  ].map((el) => el.getBoundingClientRect());
+  const scene = root.querySelector('.rm-table');
+  const slots = [...scene.querySelectorAll('.rm-slots button[data-rm-tile]')];
+  const doc = root.ownerDocument;
+  const offTarget = slots.filter((slot) => {
+    const r = slot.getBoundingClientRect();
+    return !slot.contains(
+      doc.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2),
+    );
+  });
+  const small = [...scene.querySelectorAll('button')].filter((el) => {
+    const r = el.getBoundingClientRect();
+    return el.getClientRects().length && Math.min(r.width, r.height) < 43.9;
+  });
   return {
-    rack: rects.length,
-    tableTiles: root.querySelectorAll('.rk-table [data-tile-id]').length,
-    small: rects.filter((b) => b.width < 44 || b.height < 44).length,
-    publicTiles: root.querySelectorAll('[data-saved-table] [data-tile-id]')
-      .length,
-    overflow:
-      root.ownerDocument.documentElement.scrollWidth -
-      root.ownerDocument.defaultView.innerWidth,
+    rack: slots.length,
+    tableTiles: scene.querySelectorAll('.rm-felt [data-rm-tile]').length,
+    small: small.length,
+    missed: offTarget.length,
+    overflow: doc.documentElement.scrollWidth - doc.defaultView.innerWidth,
   };
 }
+
+function measureDisplay(root) {
+  const felt = root.querySelector('.rm-felt');
+  const bounds = felt.getBoundingClientRect();
+  const tiles = [...felt.querySelectorAll('[data-rm-tile] .rm-face')];
+  const boxes = tiles.map((el) => el.getBoundingClientRect());
+  return {
+    count: tiles.length,
+    width: Math.min(...boxes.map((box) => box.width)),
+    height: Math.min(...boxes.map((box) => box.height)),
+    contained: boxes.every(
+      (box) =>
+        box.left >= bounds.left &&
+        box.right <= bounds.right &&
+        box.top >= bounds.top &&
+        box.bottom <= bounds.bottom,
+    ),
+    visible:
+      bounds.bottom <= innerHeight + 1 &&
+      bounds.top >= 0 &&
+      tiles.every((tile) =>
+        tile.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }),
+      ),
+    readable: tiles.every((tile) => {
+      const glyph = tile.querySelector('.rm-numeral');
+      const style = getComputedStyle(glyph);
+      return glyph.textContent === '11' && parseFloat(style.fontSize) >= 18;
+    }),
+  };
+}
+
+async function workshopMenu(client) {
+  const paused = client.frame
+    .locator('.table-notice')
+    .getByRole('button', { name: '游戏菜单' });
+  const open = (await paused.isVisible()) ? paused : button(client, '游戏菜单');
+  if (client.device === 'phone') await open.tap();
+  else await open.click();
+  const menu = client.frame.locator('dialog.table-menu[open]');
+  await menu.waitFor();
+  return {
+    sound: (enabled) =>
+      menu.getByRole('button', {
+        name: enabled ? '关闭声音' : '开启声音',
+        exact: true,
+      }),
+    close: async () => {
+      await menu.getByRole('button', { name: '关闭面板', exact: true }).click();
+      await menu.waitFor({ state: 'detached' });
+    },
+  };
+}
+
+async function exerciseRack(phone, snap) {
+  const tiles = rack(phone);
+  const order = () => ids(tiles);
+  const original = await order();
+  assert.equal(original.length, 14);
+  await button(phone, '整理牌架').tap();
+  await button(phone, '按数字').tap();
+  equal(
+    (await order()).sort(),
+    [...original].sort(),
+    'Sorting changed physical tiles',
+  );
+  await button(phone, '整理牌架').tap();
+  await button(phone, '按颜色').tap();
+  equal(await order(), original, 'Color order was not restored');
+  await tiles.nth(3).tap();
+  assert.equal(await tiles.nth(3).getAttribute('aria-pressed'), 'true');
+  await tiles.nth(3).press('Escape');
+  assert.equal(await tiles.nth(3).getAttribute('aria-pressed'), 'false');
+  equal(await order(), original, 'Inspecting a tile reordered the rack');
+
+  const input = await phone.page.context().newCDPSession(phone.page);
+  const touch = (type, point) =>
+    input.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: point ? [point] : [],
+    });
+  const lift = field(phone).locator('.rm-carry');
+  const insert = field(phone).locator('.rm-insertion');
+  const released = async () => {
+    await lift.waitFor({ state: 'detached' });
+    await insert.waitFor({ state: 'detached' });
+  };
+  async function drag(after) {
+    const first = await tiles.first().boundingBox();
+    const target = await tiles.nth(2).boundingBox();
+    const x = target.x + target.width * (after ? 0.8 : 0.2),
+      y = target.y + target.height / 2;
+    await touch('touchStart', {
+      x: first.x + first.width / 2,
+      y: first.y + first.height / 2,
+    });
+    await touch('touchMove', { x, y });
+    await lift.waitFor();
+    await insert.waitFor();
+    const face = await lift.locator('.rm-face').boundingBox();
+    const mark = await insert.boundingBox();
+    assert(
+      face.width > 0 && face.height > 0 && face.y + face.height < y,
+      'The fingertip covers the lifted tile',
+    );
+    const split = target.x + (after ? target.width : 0);
+    assert(
+      Math.abs(mark.x + mark.width / 2 - split) < 2 &&
+        mark.height > target.height / 2 &&
+        mark.y < y &&
+        mark.y + mark.height > y,
+      'Insertion cue is not at the intended edge',
+    );
+    return x;
+  }
+  try {
+    const x = await drag(false);
+    await snap(phone, 'lift');
+    const bounds = await field(phone).boundingBox();
+    await touch('touchMove', { x, y: bounds.y + 6 });
+    await insert.waitFor({ state: 'detached' });
+    const top = await lift.locator('.rm-face').boundingBox();
+    assert(
+      top.x >= bounds.x &&
+        top.y >= bounds.y &&
+        top.x + top.width <= bounds.x + bounds.width &&
+        top.y + top.height <= bounds.y + bounds.height,
+      'Top-edge lift must stay in the playfield',
+    );
+    assert(
+      x < top.x || x > top.x + top.width,
+      'Top-edge lift obscures the target',
+    );
+    await touch('touchCancel');
+    await released();
+    equal(await order(), original, 'Cancelled touch changed the rack');
+    await drag(true);
+    await phone.page.setViewportSize({ width: 660, height: 390 });
+    await released();
+    await touch('touchEnd');
+    await phone.page.setViewportSize({ width: 844, height: 390 });
+    await phone.measureScreen(layout);
+    equal(await order(), original, 'Resize committed a drag');
+    await drag(true);
+    await touch('touchEnd');
+    await released();
+    equal(
+      await order(),
+      [original[1], original[2], original[0], ...original.slice(3)],
+      'Committed order differs from insertion cue',
+    );
+  } finally {
+    await input.detach();
+  }
+  await tiles.nth(2).press('Alt+ArrowLeft');
+  await tiles.nth(1).press('Alt+ArrowLeft');
+  equal(await order(), original, 'Keyboard reordering failed');
+  return original;
+}
+
 await verifyTable('rummikub', async (env) => {
   const scene = 'workshop';
   await withTable(
@@ -40,203 +219,244 @@ await verifyTable('rummikub', async (env) => {
       committed,
       submissions,
     }) => {
-      const actor = tokens.find(
-        (t) => view(t).self.seatId === host().gameView.turnSeat,
-      );
+      const initial = host().gameView;
+      const turn = initial.turnSeat;
+      const following =
+        initial.seatOrder[
+          (initial.seatOrder.indexOf(turn) + 1) % initial.seatOrder.length
+        ];
+      const at = (seat) => tokens.find((t) => view(t).self.seatId === seat);
+      const actor = at(turn),
+        waiting = at(following);
+      assert(actor && waiting && actor !== waiting);
       const ready = (role, seat) =>
-        paintedTable(env.report, open, role, seat, '.rk-table');
-      const desk = await ready(
-          'desktop',
-          tokens.find((t) => t !== actor),
-        ),
+        paintedTable(env.report, open, role, seat, '.rm-table');
+      const desk = await ready('desktop', waiting),
         phone = await ready('phone', actor),
         admin = await ready('host');
       const all = [admin, desk, phone];
       const sync = () => Promise.all(all.map((c) => c.sync()));
       const snap = async (c, name) => {
-        const b = await c.capture(name, layout);
-        assert(b.overflow <= 1);
-        assert.equal(b.small, 0);
-        if (c === admin) assert.equal(b.rack, 0);
-        if (c === admin && name === 'placed') assert.equal(b.publicTiles, 3);
-        if (c === phone && name === 'start')
-          assert.equal(b.rack, 14, JSON.stringify(b));
-        if (c === phone && name === 'valid')
-          assert.equal(b.tableTiles, 3, JSON.stringify(b));
-      };
-      await admin.page.emulateMedia({ reducedMotion: 'no-preference' });
-      await phone.frame.locator('[data-turn-workshop]').waitFor();
-      const before = committed();
-      const rev = host().revision;
-      for (const c of all) await snap(c, 'start');
-      const attempts = submissions();
-      const rack = phone.frame.locator('[data-own-rack] [data-tile-id]');
-      const order = () =>
-        rack.evaluateAll((nodes) => nodes.map((el) => el.dataset.tileId));
-      const original = await order();
-      assert.equal(original.length, 14);
-      const arrange = phone.frame.getByRole('button', { name: '整理牌架' });
-      await arrange.tap();
-      const input = await phone.page.context().newCDPSession(phone.page);
-      const touch = (type, point) =>
-        input.send('Input.dispatchTouchEvent', {
-          type,
-          touchPoints: point ? [point] : [],
-        });
-      const ghost = phone.frame.locator('.rk-floating-tile');
-      const drag = async () => {
-        await rack.first().scrollIntoViewIfNeeded();
-        const a = await rack.first().boundingBox(),
-          b = await rack.nth(2).boundingBox();
-        const x = b.x + b.width * 0.82,
-          y = b.y + b.height / 2;
-        await touch('touchStart', {
-          x: a.x + a.width / 2,
-          y: a.y + a.height / 2,
-        });
-        await touch('touchMove', { x, y });
-        await ghost.waitFor();
-        const bounds = await ghost.locator('.rk-tile').boundingBox();
+        const m = await c.capture(name, layout);
         assert(
-          bounds.y + bounds.height < y,
-          'Dragged piece must clear the fingertip',
+          m.overflow <= 1 && m.small === 0 && m.missed === 0,
+          JSON.stringify(m),
         );
-        assert.equal(await phone.frame.locator('.rk-tile--insert').count(), 1);
+        if (c === admin) assert.equal(m.rack, 0);
+        if (name === 'start' && c !== admin) assert.equal(m.rack, 14);
+        if (name === 'valid' || name === 'placed')
+          assert.equal(m.tableTiles, 3);
       };
+      async function checkProjection() {
+        const publicView = host().gameView;
+        const saved = publicView.table.flatMap((group) =>
+          group.tiles.map((tile) => tile.tileId),
+        );
+        assert.equal(publicView.self, null);
+        assert.equal(await field(admin).locator('.rm-rack').count(), 0);
+        assert.equal(await field(admin).locator('.rm-seat').count(), 4);
+        assert.equal(
+          await field(admin)
+            .locator('.rm-seat[data-active="true"]')
+            .getAttribute('data-rm-seat'),
+          publicView.turnSeat,
+        );
+        for (const [client, token] of [
+          [admin, hostToken],
+          [desk, waiting],
+          [phone, actor],
+        ]) {
+          const session = view(token),
+            self = session.gameView.self;
+          const active = !!self && self.seatId === publicView.turnSeat;
+          equal(
+            await ids(table(client)),
+            saved,
+            'Projection does not match the saved table',
+          );
+          equal(
+            session.gameView.table,
+            publicView.table,
+            'Another seat received a private draft',
+          );
+          if (session.paused) {
+            assert(
+              await field(client).evaluate((root) => !!root.closest('[inert]')),
+            );
+            assert.equal(
+              await field(client).locator('.rm-rack button:enabled').count(),
+              0,
+            );
+          } else {
+            assert.equal(
+              await button(client, '提交回合').count(),
+              Number(active),
+            );
+            assert.equal(
+              await button(client, '摸一张并结束回合').count(),
+              Number(active),
+            );
+          }
+          if (self) {
+            assert.equal(self.seatId, session.self.seatId);
+            equal(
+              (await ids(rack(client))).sort(),
+              self.rack.map((t) => t.id).sort(),
+              'Wrong rack for the authenticated seat',
+            );
+          }
+        }
+      }
 
-      // A tap to inspect the arrangement mode cannot reorder a rack.
-      await rack.nth(3).tap();
-      assert.deepEqual(await order(), original);
-      await drag();
-      await snap(phone, 'lift');
-      await touch('touchCancel');
-      await ghost.waitFor({ state: 'detached' });
-      assert.deepEqual(await order(), original);
-      await drag();
-      await phone.page.setViewportSize({ width: 660, height: 390 });
-      await ghost.waitFor({ state: 'detached' });
-      await touch('touchEnd');
-      await phone.page.setViewportSize({ width: 844, height: 390 });
-      await phone.measureScreen(layout);
-      assert.deepEqual(await order(), original);
-      await drag();
-      await touch('touchEnd');
-      await input.detach();
-      await ghost.waitFor({ state: 'detached' });
-      assert.deepEqual(await order(), [
-        original[1],
-        original[2],
-        original[0],
-        ...original.slice(3),
-      ]);
-      await rack.nth(2).press('Alt+ArrowLeft');
-      await rack.nth(1).press('Alt+ArrowLeft');
-      assert.deepEqual(await order(), original);
-      await rack.first().press('Escape');
-      assert.equal(await arrange.getAttribute('aria-pressed'), 'false');
+      await admin.page.emulateMedia({ reducedMotion: 'no-preference' });
+      await admin.frame.locator('.rm-table[data-reduced="false"]').waitFor();
+      await phone.frame.locator('.rm-table[data-reduced="true"]').waitFor();
+      const before = committed(),
+        rev = host().revision,
+        attempts = submissions();
+      for (const c of all) await snap(c, 'start');
+      await checkProjection();
+      await rack(desk).first().press('Enter');
+      assert.equal(
+        await field(desk).locator('[data-picked="true"]').count(),
+        0,
+      );
+      const original = await exerciseRack(phone, snap);
       assert.equal(submissions(), attempts);
       env.report.rack = {
         drag: true,
         cancel: true,
         resize: true,
         keyboard: true,
+        insertion: true,
+        topEdge: true,
         submissions: submissions() - attempts,
       };
+
       const hostAudio = await beginPlaybackSample(admin);
       const playerAudio = await beginPlaybackSample(phone);
+      const deskAudio = await beginPlaybackSample(desk);
       const stop = await Promise.all(all.map(beginFrameSample));
       const tiles = view(actor).gameView.self.rack.filter(
         (t) => t.value === 11,
       );
+      assert.equal(tiles.length, 3);
       assert.equal(new Set(tiles.map((t) => t.color)).size, 3);
-      const submit = phone.frame.locator('[data-submit-turn]');
-      const select = async () => {
-        for (const tile of tiles)
-          await phone.frame
-            .locator('[data-own-rack] [data-tile-id="' + tile.id + '"]')
-            .tap();
-        await phone.frame
-          .getByRole('button', { name: '建立新组', exact: true })
-          .tap();
-        assert(await submit.isEnabled());
-      };
-      await select();
-      await phone.frame
-        .getByRole('button', { name: '撤销', exact: true })
-        .tap();
-      assert(await submit.isDisabled());
-      await select();
-      assert.equal(host().revision, rev);
-      assert.equal(host().gameView.self, null);
-      assert.equal(host().gameView.table.length, 0);
-      await snap(phone, 'valid');
+      const submit = button(phone, '提交回合');
       const draft = async () => ({
-        rack: await order(),
-        table: await phone.frame
-          .locator('[data-draft-table] [data-tile-id]')
-          .evaluateAll((nodes) => nodes.map((el) => el.dataset.tileId)),
-        valid: await submit.isEnabled(),
+        rack: await ids(rack(phone)),
+        table: await ids(table(phone)),
+        picked: await ids(
+          field(phone).locator('[data-rm-tile][data-picked="true"]'),
+        ),
+        valid: (await submit.count()) === 1 && (await submit.isEnabled()),
       });
+      const take = (tile) =>
+        field(phone)
+          .locator('.rm-slots [data-rm-tile="' + tile.id + '"]')
+          .tap();
+      await take(tiles[0]);
+      await take(tiles[1]);
+      assert.equal((await draft()).picked.length, 2);
+      await checkDraftRotation(env, scene, phone, submissions, draft);
+      await button(phone, '拼新组').tap();
+      assert(await submit.isDisabled());
+      assert.equal(
+        await field(phone).locator('[data-invalid="true"]').count(),
+        1,
+      );
+      await take(tiles[2]);
+      await button(phone, '放入第 1 组，可成组').tap();
+      assert(await submit.isEnabled());
+      await button(phone, '撤销').tap();
+      const undone = await draft();
+      assert(
+        !undone.valid &&
+          undone.picked.length === 1 &&
+          undone.table.length === 2,
+      );
+      await button(phone, '放入第 1 组，可成组').tap();
       const proposal = await draft();
-      assert.equal(
-        new Set([...proposal.rack, ...proposal.table]).size,
-        original.length,
+      assert(proposal.valid && proposal.table.length === 3);
+      equal(
+        [...proposal.rack, ...proposal.table].sort(),
+        [...original].sort(),
+        'Draft lost or duplicated a physical tile',
       );
-      assert.equal(
-        proposal.rack.length + proposal.table.length,
-        original.length,
-      );
+      await snap(phone, 'valid');
       await checkDraftRotation(env, scene, phone, submissions, draft);
       assert.equal(submissions(), attempts);
-      const db = new DatabaseSync(join(env.work, scene, 'room.sqlite'));
-      try {
-        db.exec(
-          "CREATE TRIGGER block_tile BEFORE UPDATE OF data ON saves BEGIN SELECT RAISE(ABORT,'fixture rejection'); END",
-        );
+      assert.equal(host().revision, rev);
+      assert.equal(host().gameView.table.length, 0);
+      for (const observer of [admin, desk])
+        assert.equal(await table(observer).count(), 0);
+
+      await withBlockedSave(env, scene, async () => {
         await submit.tap();
         await phone.frame.getByText(/操作未确认保存/).waitFor();
-        assert.deepEqual(committed(), before);
-        assert.equal(await admin.frame.locator('.rk-saved').count(), 0);
+        await field(phone).getByText('未保存，可重试').waitFor();
+        equal(await draft(), proposal, 'Rejection changed the proposal');
+        equal(committed(), before, 'Rejected action was saved');
+        assert.equal(submissions(), attempts + 1);
+        assert.equal(host().revision, rev);
+        for (const client of [admin, desk])
+          assert.equal(await table(client).count(), 0);
         await snap(phone, 'rejected');
-        assert.deepEqual(await hostAudio(), []);
-        assert.deepEqual(await playerAudio(), []);
-        const sound = phone.frame.locator('.rk-toolbar button[aria-pressed]');
-        await phone.frame.getByRole('button', { name: '点击启用提示音' }).tap();
-        await phone.frame
-          .locator('.rk-toolbar button[aria-pressed=true]')
-          .waitFor();
-        await sound.tap();
-        assert.equal(await sound.getAttribute('aria-pressed'), 'false');
-        db.exec('DROP TRIGGER block_tile');
-      } finally {
-        db.close();
-      }
+        for (const read of [hostAudio, playerAudio, deskAudio])
+          assert.deepEqual(await read(), []);
+      });
+      const adminMenu = await workshopMenu(admin);
+      await adminMenu.sound(true).waitFor();
+      await adminMenu.close();
+      const menu = await workshopMenu(phone);
+      await menu.sound(true).tap();
+      await menu.sound(false).waitFor();
+      await menu.close();
+      equal(await draft(), proposal, 'Opening the menu lost the draft');
       await phone.commit(submit, { revision: rev, observer: admin });
       await sync();
       assert.equal(host().revision, rev + 1);
-      assert.equal(committed().table.length, 1);
+      assert.equal(submissions(), attempts + 2);
+      const saved = committed();
+      const rollback = host().history.at(-1).id;
+      assert.equal(saved.table.length, 1);
+      assert.equal(saved.table[0].kind, 'group');
+      assert.equal(saved.opened[turn], true);
+      equal(
+        saved.table[0].tiles.map((t) => t.tileId),
+        proposal.table,
+        'Unexpected opening tiles',
+      );
       assert.equal(view(actor).gameView.self.rack.length, 11);
+      assert.equal(host().gameView.latest.actor, turn);
       assert.equal(host().gameView.latest.placedTileIds.length, 3);
-      for (const c of all) await snap(c, 'placed');
-      const saved = await hostAudio();
-      env.report.playback = { saved, muted: await playerAudio() };
-      assert.deepEqual(saved, [
-        { muted: false, volume: 0.44, revision: rev + 1, result: 'started' },
-      ]);
-      assert.deepEqual(env.report.playback.muted, []);
+      assert.equal(host().gameView.turnSeat, following);
       assert.equal(
-        await phone.frame
-          .locator('.rk-screen')
-          .evaluate(
-            (el) =>
-              el
-                .getAnimations({ subtree: true })
-                .filter((a) => a instanceof CSSAnimation).length,
-          ),
+        await field(phone).evaluate(
+          (root) =>
+            root
+              .getAnimations({ subtree: true })
+              .filter((a) => a.effect?.target?.matches('[data-rm-tile]'))
+              .length,
+        ),
         0,
       );
+      await checkProjection();
+      for (const client of all) {
+        assert.equal(
+          await field(client).locator('[data-mark="placed"]').count(),
+          3,
+        );
+        await snap(client, 'placed');
+      }
+      const opening = await hostAudio();
+      assert.deepEqual(opening, [
+        { muted: false, volume: 0.43, revision: rev + 1, result: 'started' },
+      ]);
+      assert.deepEqual(await playerAudio(), []);
+      assert.deepEqual(await deskAudio(), []);
       env.report.frames = await Promise.all(stop.map((f) => f()));
-      const current = host().revision;
+
       for (const [width, height] of [
         [1280, 720],
         [1920, 1080],
@@ -244,27 +464,12 @@ await verifyTable('rummikub', async (env) => {
         [1280, 720],
       ]) {
         await admin.page.setViewportSize({ width, height });
-        const geometry = await admin.measureScreen((root) => {
-          const table = root.querySelector('[data-saved-table]');
-          const group = table.querySelector('[data-sequence="1"]');
-          const tile = group.querySelector('[data-tile-id]');
-          const m = group.getBoundingClientRect(),
-            b = table.getBoundingClientRect(),
-            t = tile.getBoundingClientRect();
-          return {
-            width: t.width,
-            height: t.height,
-            contained:
-              m.left > b.left &&
-              m.right < b.right &&
-              m.top > b.top &&
-              m.bottom < b.bottom,
-            visible: b.bottom <= innerHeight && b.top >= 0,
-          };
-        });
+        const geometry = await admin.measureScreen(measureDisplay);
         assert(
-          geometry.contained &&
+          geometry.count === 3 &&
             geometry.visible &&
+            geometry.readable &&
+            geometry.contained &&
             geometry.width > 0 &&
             geometry.height > 0,
           JSON.stringify(geometry),
@@ -274,35 +479,76 @@ await verifyTable('rummikub', async (env) => {
           outerWidth: width,
           outerHeight: height,
         });
-        if (width > 1280)
-          await admin.capture('display-' + width + 'x' + height, layout);
+        if (width > 1280) await snap(admin, 'display-' + width + 'x' + height);
       }
+      assert.equal(host().revision, rev + 1);
       assert.equal(host().gameView.latest.placedTileIds.length, 3);
-      assert.equal(host().revision, current);
-      await phone.page.reload();
-      await phone.sync();
-      assert.equal(await phone.frame.locator('.rk-saved').count(), 0);
-      await send(hostToken, {
-        type: 'rollback',
-        checkpointId: host().history.at(-1).id,
+      await desk.commit(button(desk, '摸一张并结束回合'), {
+        observer: admin,
+        key: 'Enter',
+        revision: rev + 1,
       });
       await sync();
-      assert.deepEqual(committed(), before);
-      assert.deepEqual(await hostAudio(), saved);
+      assert.equal(host().gameView.poolCount, initial.poolCount - 1);
+      assert.equal(host().gameView.latest.actor, following);
+      assert.equal(host().gameView.latest.verb, 'draw');
+      assert.deepEqual(host().gameView.latest.placedTileIds, []);
+      assert.equal(view(waiting).gameView.self.rack.length, 15);
+      await checkProjection();
+      await snap(desk, 'drawn');
+      const playback = await hostAudio();
+      const draw = {
+        muted: false,
+        volume: 0.3,
+        revision: rev + 2,
+        result: 'started',
+      };
+      assert.deepEqual(playback, [...opening, draw]);
+      assert.deepEqual(await deskAudio(), [draw]);
+      assert.deepEqual(await playerAudio(), []);
+      env.report.playback = {
+        saved: playback,
+        muted: await playerAudio(),
+        recipient: await deskAudio(),
+      };
+      for (const evidence of env.report.actions)
+        assert.deepEqual(evidence.initialIssues, []);
+
+      await phone.page.reload();
+      await phone.sync();
+      await field(phone).waitFor();
+      await checkProjection();
       assert.equal(
-        await phone.frame
-          .locator('.rk-toolbar button[aria-pressed]')
-          .getAttribute('aria-pressed'),
-        'false',
+        await field(phone).locator('[data-mark="drawn"]').count(),
+        0,
       );
       assert.equal(
         await phone.frame
-          .locator('[data-own-rack] button[data-tile-id]')
+          .locator('.toolbar-save-feedback[data-visible="true"]')
           .count(),
-        14,
+        0,
       );
-      assert.equal(await phone.frame.locator('.rk-selected-order').count(), 0);
-      assert.equal(await admin.frame.locator('.rk-saved').count(), 0);
+      const reloaded = await workshopMenu(phone);
+      await reloaded.sound(false).waitFor();
+      await reloaded.close();
+      await send(hostToken, { type: 'rollback', checkpointId: rollback });
+      await sync();
+      assert.equal(host().paused, true);
+      equal(committed(), before, 'Rollback did not restore the opening state');
+      await checkProjection();
+      assert.deepEqual(await hostAudio(), playback);
+      assert.equal(await rack(phone).count(), 14);
+      assert.equal(
+        await field(phone).locator('[data-picked="true"]').count(),
+        0,
+      );
+      assert.equal(
+        await field(admin).locator('[data-mark="placed"]').count(),
+        0,
+      );
+      const restored = await workshopMenu(phone);
+      await restored.sound(false).waitFor();
+      await restored.close();
       env.report.checks = {
         draftPrivate: true,
         opening: 33,
@@ -310,6 +556,7 @@ await verifyTable('rummikub', async (env) => {
         rejection: true,
         retryOnce: true,
         synced: 3,
+        draw: true,
         rollback: true,
       };
     },

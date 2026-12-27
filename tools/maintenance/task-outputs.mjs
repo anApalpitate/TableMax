@@ -230,7 +230,7 @@ export function allowed(task, kind, path) {
       /^(?:seated-progress|verification)\.json$/,
       /^[a-z][a-z0-9-]*-(?:default|configured|original)\/(?:\.tablemax-data\.json|(?:room|foundation)\.sqlite|logs\/service\.log)$/,
       /^games\/(?:index|catalog|\.preinstalled\/[a-f0-9]{64})\.json$/,
-      /^games\/([a-z][a-z0-9-]*)\/blobs\/[a-f0-9]{64}\/(?:bots\/\1\.cjs(?:\.br)?|rules\/\1\.cjs|web\/(?:entry\.js|index-[\w-]+\.css|(?:details|module)\.json))$/,
+      /^games\/([a-z][a-z0-9-]*)\/blobs\/[a-f0-9]{64}\/(?:bots\/\1\.cjs(?:\.br)?|rules\/\1\.cjs|web\/(?:entry\.js|(?:index|table)-[\w-]+\.css|assets\/[\w-]+-[\w-]+\.js|(?:details|module)\.json))$/,
     ].some((pattern) => pattern.test(match[1]));
   }
   if (kind === 'run-capture') {
@@ -383,8 +383,21 @@ export function recordSignedCheck(root, id, directory, runtime, sample) {
     buildVersion: manifest.buildVersion,
     buildSha256: hash(JSON.stringify(manifest.files)),
   });
-  const releases = read(source + '/app/preinstalled-games/catalog.json').payload
-    .releases;
+  const { releases, blobs } = read(
+    source + '/app/preinstalled-games/catalog.json',
+  ).payload;
+  // A cache directory may contain files from a different run. Only claim
+  // extracted code that belongs to this exact game and verified release.
+  const codeMembers = new Map();
+  for (const { gameId, code } of releases) {
+    const blob = blobs.find((b) => b.id === code && b.kind === 'code');
+    assert(blob, 'Missing signed code for ' + gameId);
+    for (const member of blob.files)
+      codeMembers.set(
+        base + '/games/' + gameId + '/blobs/' + code + '/' + member.path,
+        member.sha256,
+      );
+  }
   assert.deepEqual(
     report.results.map((row) => row.releaseId).sort(),
     releases.map((row) => row.releaseId).sort(),
@@ -448,6 +461,15 @@ export function recordSignedCheck(root, id, directory, runtime, sample) {
     { directory, runtime, sample },
     (file) => {
       if (shots.has(file.path)) assert.equal(file.sha256, shots.get(file.path));
+      if (
+        file.path.startsWith(base + '/games/') &&
+        file.path.includes('/blobs/')
+      )
+        assert.equal(
+          file.sha256,
+          codeMembers.get(file.path),
+          'Unexpected signed code member',
+        );
     },
   );
 }

@@ -1,0 +1,214 @@
+import { setPlaybackVolume, trackPlaybackVolume } from '@tablemax/web-host';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { TableProps } from '@tablemax/web-host';
+import type { Action, Card, UnoView } from '../types';
+import { COLOR_LABELS } from '../data/catalog';
+import type { Cue } from './circuit';
+import { cardHint } from './layout';
+
+const sounds = import.meta.glob<string>(
+  '../../../assets/games/uno/audio/{accept-four-v2,catch-uno-v2,challenge-failure-v2,challenge-success-v2,draw-four-v2,draw-two-v2,draw-v2,match-end,next-round,place-v2,reverse-v2,skip-v2,stack,uno-v2,wild-v2,win-v2}.flac',
+  { query: '?url', eager: true, import: 'default' },
+);
+export const describe = (c: Card) =>
+  (c.color ? COLOR_LABELS[c.color] + '色' : '') + cardHint(c);
+export const slotKey = (p: TableProps) =>
+  [p.view.instanceId, p.view.branch, p.view.self.role, p.view.self.seatId].join(
+    '-',
+  );
+export const scopeKey = (p: TableProps) =>
+  [slotKey(p), p.view.revision, p.view.decisionId].join('/');
+export function decisions(p: TableProps) {
+  const { view } = p;
+  const g = view.gameView as UnoView;
+  const self = g.self,
+    me = self?.seatId ?? null;
+  const actions = view.actions as Action[];
+  const myTurn = g.phase === 'playing' && g.turnSeat === me && !!self;
+  const raced = g.unoWindow;
+  const labels = g.seatOrder.map(
+    (id) => view.seats.find((s) => s.id === id)?.name ?? '',
+  );
+  const plays = actions.filter(
+    (a): a is Extract<Action, { type: 'play' }> => a.type === 'play',
+  );
+  const find = (type: Action['type']) => actions.find((a) => a.type === type);
+  const nextRound = view.lifecycleActions.find(
+    (a) => (a as Action).type === 'next-round',
+  ) as Action | undefined;
+  const cost = g.drawPenalty?.count ?? (g.drawFour ? 4 : 0);
+  const name = (id: string | null) =>
+    id === me && me ? '你' : id ? (labels[g.seatOrder.indexOf(id)] ?? '') : '';
+  const latest = g.latest;
+  const raw =
+    latest?.text.replace(
+      /座位\s*(\d+)/g,
+      (_, n: string) => labels[Number(n) - 1] ?? '',
+    ) ?? '';
+  const who = name(g.turnSeat);
+  const status =
+    g.phase !== 'playing'
+      ? g.phase === 'ended'
+        ? '整场结束'
+        : '本局计分'
+      : g.stage === 'choose-color'
+        ? who + '选开局颜色'
+        : g.stage === 'draw-four'
+          ? who + '决定是否质疑'
+          : g.stage === 'draw-penalty'
+            ? who + '处理补牌'
+            : myTurn
+              ? g.stage === 'drawn'
+                ? '刚摸到的牌可打'
+                : '轮到你'
+              : who + '行动';
+  return {
+    g,
+    me,
+    self,
+    actions,
+    labels,
+    plays,
+    myTurn,
+    raced,
+    cost,
+    find,
+    nextRound,
+    name,
+    latest,
+    raw,
+    who,
+    status,
+  };
+}
+export type Position = ReturnType<typeof decisions>;
+
+function soundOf(cue: Cue) {
+  const { game: g, previous } = cue;
+  if (g.phase === 'ended') return 'match-end';
+  if (g.phase === 'round-result') return 'win-v2';
+  if (previous.roundNumber !== g.roundNumber) return 'next-round';
+  const l = g.latest;
+  switch (l?.verb) {
+    case 'play': {
+      const kind = l.card?.kind;
+      if (g.drawPenalty && previous.drawPenalty) return 'stack';
+      switch (kind) {
+        case 'reverse':
+          return 'reverse-v2';
+        case 'skip':
+          return 'skip-v2';
+        case 'draw-two':
+          return 'draw-two-v2';
+        case 'wild':
+          return 'wild-v2';
+        case 'wild-draw-four':
+          return 'draw-four-v2';
+        default:
+          return 'place-v2';
+      }
+    }
+    case 'declare-uno':
+      return 'uno-v2';
+    case 'catch-uno':
+      return 'catch-uno-v2';
+    case 'challenge-draw-four':
+      return l.targets[0] === l.actor
+        ? 'challenge-failure-v2'
+        : 'challenge-success-v2';
+    case 'accept-draw-four':
+      return 'accept-four-v2';
+    case 'choose-color':
+      return 'wild-v2';
+    case 'draw':
+    case 'accept-draw-penalty':
+      return 'draw-v2';
+    default:
+      return null;
+  }
+}
+
+export function useCue(p: TableProps, g: UnoView) {
+  const { view } = p,
+    key = slotKey(p) + '/' + (p.resync ?? 0);
+  const before = useRef<
+    { key: string; revision: number; g: UnoView; paused: boolean } | undefined
+  >(undefined);
+  const [cue, store] = useState<Cue>();
+  useLayoutEffect(() => {
+    const old = before.current;
+    before.current = { key, revision: view.revision, g, paused: view.paused };
+    if (old && old.key === key && view.revision === old.revision) return;
+    if (
+      !old ||
+      old.key !== key ||
+      view.revision !== old.revision + 1 ||
+      view.paused ||
+      old.paused ||
+      document.hidden ||
+      (old.g.roundNumber === g.roundNumber &&
+        old.g.latest?.serial === g.latest?.serial)
+    ) {
+      store(undefined);
+      return;
+    }
+    store({ previous: old.g, game: g, at: performance.now() });
+  }, [g, view.revision, view.paused, key]);
+  const played = useRef<Cue | null>(null);
+  useEffect(() => {
+    if (!cue || cue === played.current) return;
+    played.current = cue;
+    const tone = soundOf(cue);
+    if (p.muted || !tone || document.hidden) return;
+    const path = sounds['../../../assets/games/uno/audio/' + tone + '.flac'];
+    if (!path) return;
+    const voice = new Audio(path);
+    setPlaybackVolume(voice, 0.64);
+    const untrack = trackPlaybackVolume(voice);
+    void voice.play().catch(() => {});
+    const mute = () => {
+      if (document.hidden) voice.pause();
+    };
+    document.addEventListener('visibilitychange', mute);
+    return () => {
+      document.removeEventListener('visibilitychange', mute);
+      untrack();
+      voice.pause();
+    };
+  }, [p.muted, cue]);
+  return !p.reducedMotion &&
+    cue &&
+    g.latest?.serial === cue.game.latest?.serial &&
+    g.roundNumber === cue.game.roundNumber
+    ? cue
+    : null;
+}
+
+/** The eligibility delay is sent by the server and changes after pause/resume.
+ * A local clock may disable a control. It can never authorize an early catch. */
+export function useCatchWait(p: TableProps) {
+  const time = p.view.actionTiming?.find((t) => t.actionType === 'catch-uno');
+  const [clock, update] = useState(0);
+  const measured = useRef({ stamp: 0, at: 0 });
+  useLayoutEffect(() => {
+    if (!time) return;
+    const at = performance.now();
+    measured.current = { stamp: time.serverTime, at };
+    update(at);
+    if (!time.running || time.remainingMs <= 0) return;
+    const timer = window.setInterval(() => {
+      const now = performance.now();
+      update(now);
+      if (now - at >= time.remainingMs) clearInterval(timer);
+    }, 45);
+    return () => clearInterval(timer);
+  }, [time]);
+  if (!time) return 0;
+  return Math.max(
+    0,
+    time.remainingMs -
+      (time.running && measured.current.stamp === time.serverTime
+        ? Math.max(0, clock - measured.current.at)
+        : 0),
+  );
+}

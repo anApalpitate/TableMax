@@ -10,32 +10,82 @@ import { paintedTable } from '../../support/table-scene.mjs';
 import { beginPlaybackSample } from '../../support/playback-sample.mjs';
 import { withBlockedSave } from '../../support/blocked-save.mjs';
 
+// Measure only public artwork and geometry. Keep private card identities
+// and command data out of screenshot metrics.
 function layout(root) {
-  const all = (q) => [...root.querySelectorAll(q)];
-  const slots = all('.game-seats .pokemon-board .card-slot');
-  const backs = all('.pokemon-board .pokemon-card.back');
-  const faces = all('.pokemon-board .pokemon-card.face > img');
+  const board = root.querySelector(
+    'main.spatial-table[data-table-active] .pk-meadow',
+  );
+  const all = (selector) => [...board.querySelectorAll(selector)];
+  const slots = all('.pk-field .pk-slot');
+  const backs = all('.pk-field .pk-back');
+  const faces = all('.pk-field .pk-front img.pk-animal');
+  const first = backs.at(0)?.outerHTML;
+  const rect = (node) => node.getBoundingClientRect();
+  const frame = rect(board);
+  const inside = (node) => {
+    const b = rect(node);
+    return (
+      b.width > 0 &&
+      b.height > 0 &&
+      b.left >= frame.left - 0.5 &&
+      b.right <= frame.right + 0.5 &&
+      b.top >= frame.top - 0.5 &&
+      b.bottom <= frame.bottom + 0.5
+    );
+  };
+  const reachable = (button) => {
+    const r = rect(button);
+    const hit = button.ownerDocument.elementFromPoint(
+      r.left + r.width / 2,
+      r.top + r.height / 2,
+    );
+    return (
+      inside(button) &&
+      button.contains(hit) &&
+      Math.min(r.width, r.height) >= 44
+    );
+  };
   return {
+    role: board.dataset.role,
+    surface: board.dataset.garden,
+    revision: Number(board.dataset.revision),
     count: slots.length,
     backs: backs.length,
-    exposed: backs.filter(
-      (b) =>
-        b.dataset.category ||
-        b.querySelector('img,svg,.card-name,.card-value,.ability-mark'),
-    ).length,
+    // Card backs all bear the same decorative compass. No image, face id,
+    // numeric value or name can be present, even under the emblem.
+    exposed: backs.filter((back) => {
+      const tile = back.closest('.pk-slot');
+      return (
+        back.outerHTML !== first ||
+        back.textContent.trim() !== '' ||
+        !back.querySelector('svg.pk-emblem[aria-hidden="true"]') ||
+        tile.querySelector(
+          'img,image,title,desc,use,[data-category],[data-portrait],.pk-cardname,.pk-points',
+        ) ||
+        !/^(左上|上中|右上|左下|下中|右下) 暗牌$/.test(
+          tile.getAttribute('aria-label'),
+        ) ||
+        tile.title !== tile.getAttribute('aria-label')
+      );
+    }).length,
     minTarget: Math.min(
-      ...slots.map((el) => {
-        const { width, height } = el.getBoundingClientRect();
-        return Math.min(width, height);
-      }),
+      ...slots.map((el) => Math.min(rect(el).width, rect(el).height)),
     ),
-    art: faces.map((img) => {
-      const r = img.getBoundingClientRect();
-      return [Math.round(r.width), Math.round(r.height)];
-    }),
+    art: faces.map((img) => [
+      Math.round(rect(img).width),
+      Math.round(rect(img).height),
+    ]),
+    hidden: slots.filter((s) => !inside(s)).length,
+    blocked: all(
+      'button.pk-slot:enabled,.pk-action:enabled,.pk-source[data-legal="true"]:enabled',
+    ).filter((b) => !reachable(b)).length,
     overflow: root.ownerDocument.documentElement.scrollWidth - innerWidth,
     motion: matchMedia('(prefers-reduced-motion: reduce)').matches,
-    privatePeek: all('.private-peek').length,
+    still: board.dataset.still === 'true',
+    privatePeek: all(
+      '.pk-hero[data-inspecting="true"],[aria-label^="本人私看"]',
+    ).length,
   };
 }
 await verifyTable('pokemon-encounters', async (env) => {
@@ -65,23 +115,103 @@ await verifyTable('pokemon-encounters', async (env) => {
         (t) => view(t).self.seatId === table().turnSeat,
       );
       const next = tokens[(tokens.indexOf(current) + 1) % tokens.length];
+      assert(current && next && current !== next);
+      assert.deepEqual(host().self, { role: 'host', seatId: null });
+      const firstSeat = view(current).self.seatId,
+        nextSeat = view(next).self.seatId;
+      assert.equal(firstSeat, table().turnSeat);
+      assert.equal(
+        nextSeat,
+        table().seatOrder[
+          (table().seatOrder.indexOf(firstSeat) + 1) % tokens.length
+        ],
+      );
       const ready = (role, token) =>
-        paintedTable(env.report, open, role, token, '.game-table');
+        paintedTable(env.report, open, role, token, '.pk-meadow');
       const phone = await ready('phone', current),
         desk = await ready('desktop', next),
         admin = await ready('host');
       const clients = [admin, desk, phone];
-      const sync = () => Promise.all(clients.map((c) => c.sync()));
+      const sync = async () => {
+        await Promise.all(clients.map((c) => c.sync()));
+        for (const client of clients) {
+          await client.frame
+            .locator(
+              '.pk-meadow[data-garden="valley"][data-revision="' +
+                host().revision +
+                '"]',
+            )
+            .waitFor();
+        }
+      };
       const snap = async (c, label) => {
         const m = await c.capture(label, layout);
+        assert.equal(m.role, c === admin ? 'host' : 'player');
+        assert.equal(m.surface, 'valley');
+        assert.equal(m.revision, host().revision);
         assert.equal(m.exposed, 0);
         assert.equal(m.privatePeek, 0);
+        assert.equal(m.hidden, 0);
+        assert.equal(m.blocked, 0, label + ' input obstructed');
+        assert.equal(m.motion, c !== admin);
+        assert.equal(m.still, m.motion);
         assert.ok(m.overflow <= 1);
         assert.equal(m.count, c === admin ? 36 : 6);
         if (c !== admin) assert(m.minTarget >= 44);
+        const seats =
+          c === admin ? table().seatOrder : [c === desk ? nextSeat : firstSeat];
+        const projection = seats.flatMap((id) => table().boards[id]);
+        const exposed = projection.filter((s) => s.faceUp);
+        assert.equal(m.backs, projection.length - exposed.length);
+        assert.equal(m.art.length, exposed.length);
+        assert(m.art.every(([w, h]) => w > 0 && h > 0));
+        const artwork = await c.frame
+          .locator('.pk-field .pk-slot')
+          .evaluateAll((nodes) =>
+            nodes.map((n) => n.querySelector('img')?.dataset.portrait ?? null),
+          );
+        assert.deepEqual(
+          artwork,
+          projection.map((s) => s.card?.categoryId ?? null),
+        );
       };
-      const slot = (c, n) => c.frame.locator('button.card-slot').nth(n);
-      const confirm = (c) => c.frame.locator('.confirm-action');
+      const slot = (c, n) =>
+        c.frame.locator('button.pk-slot[data-spot="' + n + '"]');
+      const place = (c, n) => c.frame.locator('.pk-field .pk-slot').nth(n);
+      const confirm = (c) => c.frame.locator('.pk-controls button.pk-primary');
+      const noConfirm = async (c) => assert.equal(await confirm(c).count(), 0);
+      const privateChoice = async (c) => {
+        for (const other of clients.filter((other) => other !== c)) {
+          assert.equal(
+            await other.frame
+              .locator(
+                '.pk-picked,.pk-slot[aria-pressed=true],.pk-controls .pk-primary,.pk-carry',
+              )
+              .count(),
+            0,
+          );
+        }
+      };
+      const verifyCovered = () => {
+        const projection = table();
+        assert(Array.isArray(projection.discard));
+        assert.equal(projection.discard.length, projection.discardCount);
+        assert(projection.peek === null);
+        assert.deepEqual(host().actions, []);
+        for (const token of tokens) {
+          const personal = view(token).gameView;
+          assert.equal(personal.discard, null);
+          assert(personal.peek === null);
+          assert(
+            JSON.stringify(personal.boards) ===
+              JSON.stringify(projection.boards),
+          );
+          for (const slot of Object.values(personal.boards).flat()) {
+            assert(!Object.hasOwn(slot, 'instanceId'));
+            if (!slot.faceUp) assert(slot.card === null);
+          }
+        }
+      };
       const save = async (c, b) => {
         const rev = host().revision;
         await c.commit(b);
@@ -89,12 +219,21 @@ await verifyTable('pokemon-encounters', async (env) => {
         assert.equal(host().revision, rev + 1);
       };
       await admin.page.emulateMedia({ reducedMotion: 'no-preference' });
-      await phone.frame.locator('.pokemon-player').waitFor();
+      await admin.frame.locator('.pk-meadow[data-still="false"]').waitFor();
+      verifyCovered();
+      await sync();
+      assert.equal(await admin.frame.locator('button.pk-slot').count(), 0);
+      assert.equal(await phone.frame.locator('button.pk-slot').count(), 6);
+      assert.equal(await desk.frame.locator('button.pk-slot').count(), 6);
+      const submitted = submissions();
       const before = committed();
       await slot(phone, 1).tap();
-      await phone.frame.getByRole('button', { name: '取消卡片选择' }).tap();
-      assert(await confirm(phone).isDisabled());
+      await phone.frame
+        .getByRole('button', { name: '取消', exact: true })
+        .tap();
+      await noConfirm(phone);
       assert.deepEqual(committed(), before);
+      assert.equal(submissions(), submitted);
       await slot(phone, 1).tap();
       await save(phone, confirm(phone));
       for (const t of tokens)
@@ -103,58 +242,174 @@ await verifyTable('pokemon-encounters', async (env) => {
       assert.equal(table().phase, 'draw');
       assert.equal(table().deckCount, 19);
       for (const c of clients) await snap(c, 'draw');
+      // Use the real menu, including a user gesture on the display before
+      // the first measured media request. Selection never changes the room.
+      const menu = admin.frame.locator('dialog.table-menu[open]');
+      const openMenu = () =>
+        admin.frame
+          .getByRole('button', { name: '游戏菜单', exact: true })
+          .click();
+      const idle = submissions();
+      await openMenu();
+      await menu
+        .getByRole('button', { name: '关闭声音', exact: true })
+        .waitFor();
+      await menu.getByRole('button', { name: '关闭面板', exact: true }).click();
+      await menu.waitFor({ state: 'detached' });
+      assert.equal(submissions(), idle);
       const samples = await Promise.all(clients.map(beginFrameSample));
       const hear = await beginPlaybackSample(admin);
-      const deck = (c) => c.frame.locator('button[data-pile-anchor=deck]');
+      const receipts = await admin.frame
+        .locator('.pk-meadow')
+        .evaluateHandle((board) => {
+          const revisions = [];
+          const observer = new MutationObserver((entries) => {
+            for (const entry of entries)
+              for (const node of entry.addedNodes)
+                if (
+                  node instanceof SVGElement &&
+                  node.matches('.pk-traces') &&
+                  node.querySelector('path')
+                )
+                  revisions.push(Number(board.dataset.revision));
+          });
+          observer.observe(board, { childList: true, subtree: true });
+          return (stop = false) => {
+            if (stop) observer.disconnect();
+            return revisions;
+          };
+        });
+      const deck = (c) => c.frame.getByRole('button', { name: /^从牌库取牌/ });
+      verifyCovered();
+      assert.equal(await deck(admin).count(), 0);
+      assert.equal(await deck(desk).count(), 0);
+      assert.equal(
+        await phone.frame.locator('.pk-source[data-legal=true]').count(),
+        2,
+      );
       await save(phone, deck(phone));
       assert.equal(table().held.categoryId, 'special-snorlax');
       await snap(admin, 'taken');
       await snap(phone, 'taken');
       await slot(phone, 4).tap();
       await snap(phone, 'choice');
+      await privateChoice(phone);
       const basis = committed();
       const at = host().revision;
       const heard = await hear();
       await withBlockedSave(env, scene, async () => {
+        const count = submissions();
         await confirm(phone).tap();
         await phone.frame.getByText(/操作未确认保存/).waitFor();
+        await phone.frame
+          .locator('.pk-alert')
+          .filter({ hasText: '未能提交' })
+          .waitFor();
+        assert.equal(submissions(), count + 1);
         assert.equal(host().revision, at);
         assert.deepEqual(committed(), basis);
         assert.equal(await slot(phone, 4).getAttribute('aria-pressed'), 'true');
         await snap(phone, 'failure');
         assert.equal((await hear()).length, heard.length);
+        assert.deepEqual(await receipts.evaluate((read) => read()), []);
+        await privateChoice(phone);
+        assert.equal(
+          await admin.frame
+            .locator('.pk-traces,.pk-slot[data-saved=true]')
+            .count(),
+          0,
+        );
+        assert(await confirm(phone).isEnabled());
       });
       await save(phone, confirm(phone));
       assert.equal(table().phase, 'snorlax-choice');
       await retryLast(current, { type: 'replace', slot: 4 });
       assert.equal(host().revision, at + 1);
-      await slot(phone, 4).tap();
-      await snap(phone, 'first');
-      assert(await confirm(phone).isDisabled());
-      await slot(phone, 1).tap();
-      assert.equal(await slot(phone, 4).getAttribute('data-pick-order'), '1');
-      assert.equal(await slot(phone, 1).getAttribute('data-pick-order'), '2');
-      await slot(phone, 1).tap();
-      assert(await confirm(phone).isDisabled());
-      assert.equal(await slot(phone, 4).getAttribute('aria-pressed'), 'true');
-      await slot(phone, 1).tap();
-      await snap(phone, 'pair');
-      assert.equal(await phone.frame.locator('.garden-pair-map').count(), 1);
-      for (const client of [admin, desk]) {
-        assert.equal(
-          await client.frame
-            .locator('.garden-pair-map,.garden-study [data-order]')
-            .count(),
-          0,
+      assert.deepEqual(await receipts.evaluate((read) => read()), [at + 1]);
+      // Only the host receives the full discarded pile, others see the top.
+      assert(table().discardCount > 1);
+      const beforeJournal = submissions();
+      for (const c of clients) {
+        const click = (button) => (c === phone ? button.tap() : button.click());
+        await click(
+          c.frame.getByRole('button', { name: '全桌场地', exact: true }),
+        );
+        const journal = c.frame.locator('.pk-journal');
+        await click(journal.getByRole('button', { name: '牌堆', exact: true }));
+        const cards = await journal
+          .locator('.pk-album img')
+          .evaluateAll((nodes) => nodes.map((n) => n.dataset.portrait));
+        const expected =
+          c === admin
+            ? table().discard.slice().reverse()
+            : [table().discardTop];
+        assert.deepEqual(
+          cards,
+          expected.map((face) => face.categoryId),
+        );
+        await click(
+          journal.getByRole('button', { name: '关闭手册', exact: true }),
         );
       }
+      assert.equal(submissions(), beforeJournal);
+      await slot(phone, 4).tap();
+      await snap(phone, 'first');
+      await noConfirm(phone);
+      await slot(phone, 1).tap();
       const pair = () =>
         phone.frame
-          .locator('button[data-pick-order]')
+          .locator('button.pk-slot[aria-pressed=true]')
           .evaluateAll((nodes) =>
-            nodes.map((n) => [n.dataset.slot, n.dataset.pickOrder]),
+            nodes.map((node) => [
+              Number(node.dataset.spot),
+              node.querySelector('.pk-picked')?.textContent,
+            ]),
           );
+      const expected = [
+        [1, '2'],
+        [4, '1'],
+      ];
+      assert.deepEqual(await pair(), expected);
+      await slot(phone, 1).tap();
+      await noConfirm(phone);
+      assert.deepEqual(await pair(), [[4, '1']]);
+      await slot(phone, 1).tap();
+      await snap(phone, 'pair');
+      await privateChoice(phone);
+      // The order is stamped on the physical tiles themselves. The confirm
+      // button must name these same two positions in that order.
+      const checkPair = async () => {
+        assert.deepEqual(await pair(), expected);
+        assert.equal(await confirm(phone).innerText(), '下中 ⇄ 上中');
+        assert(await confirm(phone).isEnabled());
+        const marks = await phone.frame
+          .locator('.pk-slot .pk-picked')
+          .evaluateAll((nodes) =>
+            nodes.map((node) => {
+              const r = node.getBoundingClientRect(),
+                tile = node.closest('button').getBoundingClientRect();
+              const x = r.x + r.width * 0.5,
+                y = r.y + r.height * 0.5;
+              return (
+                r.width > 0 &&
+                r.height > 0 &&
+                x >= tile.left &&
+                x <= tile.right &&
+                y >= tile.top &&
+                y <= tile.bottom &&
+                !node.querySelector('image,img')
+              );
+            }),
+          );
+        assert.deepEqual(marks, [true, true]);
+      };
+      await checkPair();
+      const unsent = submissions();
+      await slot(phone, 1).focus();
       await checkDraftRotation(env, scene, phone, submissions, pair);
+      await phone.frame
+        .locator('button.pk-slot[data-spot="1"]:focus')
+        .waitFor();
       for (const [width, height] of [
         [568, 320],
         [660, 390],
@@ -163,27 +418,10 @@ await verifyTable('pokemon-encounters', async (env) => {
       ]) {
         await phone.page.setViewportSize({ width, height });
         await snap(phone, 'pair-' + width + 'x' + height);
-        assert.equal(await slot(phone, 4).getAttribute('data-pick-order'), '1');
-        assert.equal(await slot(phone, 1).getAttribute('data-pick-order'), '2');
-        assert(await confirm(phone).isEnabled());
-        const inset = await phone.frame
-          .locator('.garden-pair-map')
-          .evaluate((el) => {
-            const b = el.getBoundingClientRect(),
-              p = el.closest('.submit-choice').getBoundingClientRect();
-            return {
-              marks: el.querySelectorAll('rect').length,
-              inside:
-                b.width > 0 &&
-                b.left >= p.left &&
-                b.right <= p.right &&
-                b.top >= p.top &&
-                b.bottom <= p.bottom,
-              images: el.querySelectorAll('image,img').length,
-            };
-          });
-        assert.deepEqual(inset, { marks: 6, inside: true, images: 0 });
+        await checkPair();
       }
+      assert.equal(submissions(), unsent);
+      await privateChoice(phone);
       const a = committed().boards[table().turnSeat];
       await save(phone, confirm(phone));
       const b = committed().boards[view(current).self.seatId];
@@ -192,130 +430,199 @@ await verifyTable('pokemon-encounters', async (env) => {
       assert.equal(table().turnSeat, view(next).self.seatId);
       await snap(admin, 'swapped');
       await snap(phone, 'waiting');
+      assert.deepEqual(await receipts.evaluate((read) => read(true)), [
+        at + 1,
+        at + 2,
+      ]);
+      await receipts.dispose();
+      assert.equal(
+        await phone.frame
+          .locator('.pk-field button,.pk-controls button')
+          .count(),
+        0,
+      );
+      assert.equal(await deck(phone).count(), 0);
+      assert.equal(await deck(desk).count(), 1);
+      verifyCovered();
+      await admin.page.waitForFunction(
+        () =>
+          window.tablePlayback?.length >= 3 &&
+          window.tablePlayback.every((e) => e.result !== 'pending'),
+      );
       env.report.playback = { beforeMute: await hear() };
       assert.deepEqual(
-        env.report.playback.beforeMute.map((event) => event.volume),
-        [0.45, 0.32, 0.45],
+        env.report.playback.beforeMute.map(({ revision, volume, result }) => [
+          revision,
+          volume,
+          result,
+        ]),
+        [
+          [at, 0.45, 'started'],
+          [at + 1, 0.32, 'started'],
+          [at + 2, 0.45, 'started'],
+        ],
       );
-      assert.equal(
-        new Set(env.report.playback.beforeMute.map((e) => e.revision)).size,
-        env.report.playback.beforeMute.length,
-      );
-      assert(
-        env.report.playback.beforeMute.every((e) => e.result === 'started'),
-      );
-      assert(
-        env.report.playback.beforeMute.some(
-          (event) => event.result === 'started',
-        ),
-      );
-      const mute = admin.frame.getByRole('button', { name: /提示音已开启/ });
-      await mute.click();
-      await admin.frame.getByRole('button', { name: /提示音已静音/ }).waitFor();
+      await openMenu();
+      await menu.getByRole('button', { name: '关闭声音', exact: true }).click();
+      await menu
+        .getByRole('button', { name: '开启声音', exact: true })
+        .waitFor();
+      await admin.page.keyboard.press('Escape');
+      await menu.waitFor({ state: 'detached' });
       const mutedAt = (await hear()).length;
       await save(desk, deck(desk));
       assert.equal(table().held.categoryId, 'special-charizard');
       await slot(desk, 0).click();
       await save(desk, confirm(desk));
       assert.equal(table().phase, 'charizard-choice');
-      assert(await slot(desk, 0).isDisabled());
-      assert(await slot(desk, 1).isDisabled());
+      // The two exposed tiles are plain images without an action. All and
+      // only authorized backs are reachable by pointer and keyboard.
+      for (const i of [0, 1]) {
+        assert.equal(await slot(desk, i).count(), 0);
+        assert.equal(await place(desk, i).locator('.pk-front').count(), 1);
+      }
+      const choices = await desk.frame
+        .locator('button.pk-slot:enabled')
+        .evaluateAll((nodes) => nodes.map((n) => Number(n.dataset.spot)));
+      assert.deepEqual(choices, [2, 3, 4, 5]);
+      assert.deepEqual(
+        choices,
+        view(next)
+          .actions.filter((a) => a.type === 'peek')
+          .map((a) => a.slot),
+      );
+      const beforeShortcut = submissions();
       await slot(desk, 2).focus();
-      await desk.page.keyboard.press('ArrowDown');
+      for (const [key, i] of [
+        ['ArrowDown', 5],
+        ['ArrowLeft', 4],
+        ['ArrowUp', 4], // slot 1 in this column is already exposed
+        ['ArrowRight', 5],
+        ['ArrowUp', 2],
+        ['ArrowDown', 5],
+      ]) {
+        await desk.page.keyboard.press(key);
+        assert(
+          await slot(desk, i).evaluate(
+            (el) => el.ownerDocument.activeElement === el,
+          ),
+          key + ' should focus authorized slot ' + i,
+        );
+      }
       await desk.page.keyboard.press('Enter');
       assert.equal(await slot(desk, 5).getAttribute('aria-pressed'), 'true');
       await desk.page.keyboard.press('Escape');
-      assert(await confirm(desk).isDisabled());
+      await noConfirm(desk);
+      assert.equal(
+        await desk.frame.locator('dialog.table-menu[open]').count(),
+        0,
+      );
       await slot(desk, 5).click();
       await snap(desk, 'peek-target');
-      const study = desk.frame.locator('.garden-study');
-      assert.equal(
-        await study.locator('button[data-order="1"]').textContent(),
-        '6',
-      );
-      assert.equal(await study.locator('img,[data-slot]').count(), 0);
-      assert.equal(await admin.frame.locator('.garden-study').count(), 0);
-      const beforeShortcut = submissions();
-      const shortcut = study.locator('button[data-study-slot="5"]');
-      assert.equal(await study.locator('button:enabled').count(), 4);
-      await shortcut.click();
-      assert(await confirm(desk).isDisabled());
-      await shortcut.click();
+      await privateChoice(desk);
+      assert.equal(await confirm(desk).innerText(), '私看右下');
+      assert.equal(await place(desk, 5).locator('.pk-back').count(), 1);
+      await slot(desk, 5).click();
+      await noConfirm(desk);
+      await slot(desk, 5).click();
       assert.equal(await slot(desk, 5).getAttribute('aria-pressed'), 'true');
       assert.equal(submissions(), beforeShortcut);
-      assert(
-        await shortcut.evaluate(
-          (el) => el.getBoundingClientRect().height >= 44,
-        ),
-      );
       const countAtResize = submissions(),
         heldRev = host().revision;
-      for (const [width, height, mode] of [
-        [650, 900, 'L'],
-        [740, 360, 'L'],
-        [1280, 720, 'L'],
+      for (const [width, height] of [
+        [650, 900],
+        [740, 360],
+        [1280, 720],
       ]) {
         await desk.page.setViewportSize({ width, height });
         await desk.frame
-          .locator('.pokemon-screen[data-layout="' + mode + '"]')
+          .locator('main[data-player-table="landscape"] .pk-meadow')
           .waitFor();
-        await desk.measureScreen(layout);
+        const measured = await desk.measureScreen(layout);
+        assert.equal(measured.exposed, 0);
+        assert.equal(measured.blocked, 0);
+        assert.equal(measured.privatePeek, 0);
+        assert.equal(measured.hidden, 0);
+        assert(measured.minTarget >= 44);
         const focus = await slot(desk, 5).evaluate(
           (el) => el.ownerDocument.activeElement === el,
         );
-        assert(
-          focus,
-          'Keyboard focus follows the selected public position in ' + mode,
-        );
+        assert(focus, 'Keyboard focus lost at ' + width + 'x' + height);
         assert.equal(await slot(desk, 5).getAttribute('aria-pressed'), 'true');
         assert.equal(submissions(), countAtResize);
         assert.equal(host().revision, heldRev);
       }
       env.report.focusRoundTrip = true;
       const prePeek = committed();
+      const secret = (client) =>
+        client.frame.locator('.pk-hero[data-inspecting=true]');
+      const concealed = async () => {
+        const peek = view(next).gameView.peek;
+        assert(peek && peek.slot === 5);
+        await secret(desk).waitFor();
+        assert.equal(await secret(desk).count(), 1);
+        const portrait = await secret(desk)
+          .locator('.pk-standee img')
+          .getAttribute('data-portrait');
+        assert(portrait === peek.card.categoryId, 'Wrong private face');
+        assert.equal(await place(desk, 5).locator('.pk-back').count(), 1);
+        assert.equal(
+          await place(desk, 5)
+            .locator('img,[data-portrait],.pk-points')
+            .count(),
+          0,
+        );
+        assert(table().peek === null);
+        for (const t of tokens)
+          if (t !== next) assert(view(t).gameView.peek === null);
+        for (const c of [admin, phone]) {
+          assert.equal(await secret(c).count(), 0);
+          assert.equal(
+            await c.frame.locator('[aria-label^="本人私看"]').count(),
+            0,
+          );
+          assert.equal(
+            await c.frame
+              .locator('.pk-standee img')
+              .getAttribute('data-portrait'),
+            'special-charizard',
+          );
+        }
+        assert.deepEqual(table().events.at(-1).action.targets, [
+          { seat: nextSeat, slots: [] },
+        ]);
+      };
       // Never capture the private card, including on automatic failure screenshots.
       try {
         await save(desk, confirm(desk));
-        await desk.frame.locator('.private-peek').waitFor();
-        assert.equal(view(next).gameView.peek.slot, 5);
-        assert.equal(table().peek, null);
-        // The peek is confined to the private workbench. The chosen tile
-        // remains a genuine card back across resize and session restoration.
-        const secret = () => desk.frame.locator('.private-peek');
+        await concealed();
         await desk.page.setViewportSize({ width: 1920, height: 1080 });
-        await secret().waitFor();
-        assert.equal(
-          await desk.frame.locator('.player-field .private-peek').count(),
-          0,
-        );
-        assert.equal(
-          await desk.frame
-            .locator('.player-field .pokemon-board .card-slot')
-            .nth(5)
-            .locator('.back')
-            .count(),
-          1,
-        );
-        const desktopSample = await samples[1]();
+        await concealed();
+        env.report.desktopBeforeReload = await samples[1]();
         await desk.page.reload();
-        await secret().waitFor();
-        env.report.desktopBeforeReload = desktopSample;
+        await sync();
+        await concealed();
         samples[1] = await beginFrameSample(desk);
-        assert.equal(await secret().count(), 1);
         assert.equal(
           await desk.frame
-            .locator('.saved-action-trails,.ability-entrance')
+            .locator(
+              '.pk-traces,.pk-burst,.pk-slot[data-saved=true],.pk-picked',
+            )
             .count(),
           0,
         );
         await desk.page.setViewportSize({ width: 1280, height: 720 });
-        assert.equal(view(current).gameView.peek, null);
-        assert.equal(await admin.frame.locator('.private-peek').count(), 0);
-        assert.equal(await phone.frame.locator('.private-peek').count(), 0);
-        await save(desk, desk.frame.locator('.close-peek-action'));
-        await desk.frame
-          .locator('.private-peek')
-          .waitFor({ state: 'detached' });
+        await save(
+          desk,
+          desk.frame.getByRole('button', { name: '看完收起', exact: true }),
+        );
+        await secret(desk).waitFor({ state: 'detached' });
+        assert.equal(
+          await desk.frame.locator('[aria-label^="本人私看"]').count(),
+          0,
+        );
+        assert.equal(await place(desk, 5).locator('.pk-back').count(), 1);
+        verifyCovered();
       } catch (error) {
         await desk.page.close();
         throw error;
@@ -328,8 +635,50 @@ await verifyTable('pokemon-encounters', async (env) => {
       assert.deepEqual(committed(), prePeek);
       await desk.page.reload();
       await desk.sync();
-      assert.equal(await desk.frame.locator('.private-peek').count(), 0);
-      assert.equal(await desk.frame.locator('.card-slot.selected').count(), 0);
+      assert.equal(await secret(desk).count(), 0);
+      assert.equal(
+        await desk.frame
+          .locator('.pk-picked,.pk-slot[aria-pressed=true]')
+          .count(),
+        0,
+      );
+      await desk.frame
+        .locator('.pk-meadow[data-phase=charizard-choice][data-garden=valley]')
+        .waitFor();
+      verifyCovered();
+      // Rollback pauses the room. Reconnecting another player must not
+      // silently resume it or make unrevealed cards interactive.
+      assert.equal(host().paused, true);
+      assert.deepEqual(view(next).actions, []);
+      assert.equal(
+        await desk.frame.locator('.table-playfield[inert]').count(),
+        1,
+      );
+      for (const spot of choices) {
+        assert.equal(await place(desk, spot).locator('.pk-back').count(), 1);
+        assert.equal(await slot(desk, spot).count(), 0);
+      }
+      assert.equal(
+        await desk.frame.locator('button.pk-slot:enabled').count(),
+        0,
+      );
+      await send(hostToken, { type: 'resume' });
+      await sync();
+      assert.equal(host().paused, false);
+      assert.deepEqual(committed(), prePeek);
+      verifyCovered();
+      assert.deepEqual(
+        await desk.frame
+          .locator('button.pk-slot:enabled')
+          .evaluateAll((nodes) =>
+            nodes.map((node) => Number(node.dataset.spot)),
+          ),
+        choices,
+      );
+      assert.equal(
+        await desk.frame.locator('button.pk-slot:enabled').count(),
+        4,
+      );
       assert.equal((await hear()).length, mutedAt);
       env.report.checks = {
         cancel: true,

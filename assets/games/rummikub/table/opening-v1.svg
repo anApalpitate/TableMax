@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160">
+ <defs>
+  <linearGradient id="felt" x2=".6" y2="1"><stop stop-color="#13887b"/><stop offset="1" stop-color="#013939"/></linearGradient>
+  <g id="tile"><rect fill="#d59255" y="5" width="60" height="77" rx="8"/><rect width="60" height="77" rx="8" fill="#fff2d1"/><circle cx="30" cy="63" r="5"/></g>
+ </defs>
+ <rect x="3" y="3" width="234" height="154" rx="18" fill="url(#felt)" stroke="#e0ab69" stroke-width="4"/>
+ <g font-family="Arial,sans-serif" text-anchor="middle" font-weight="bold">
+  <g fill="#b91935" font-size="40">
+   <use href="#tile" x="23" y="16"/><use href="#tile" x="90" y="16"/><use href="#tile" x="157" y="16"/>
+   <text x="53" y="63">9</text><text x="120" y="63">10</text><text x="187" y="63">11</text>
+  </g>
+  <text fill="#ffdf87" font-size="30" x="120" y="136">9 + 10 + 11 = 30</text>
+ </g>
+</svg>

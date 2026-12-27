@@ -1,5 +1,154 @@
 import assert from 'node:assert/strict';
 
+// The signed game unit owns its renderer. A shipped legacy Godot pack does
+// not imply that a new table should start a worker or download the pack.
+const tables = {
+  rummikub: {
+    root: '.rm-table',
+    ready: '.rm-stage .rm-field .rm-felt',
+    role: '.rm-stage',
+    renderer: 'dom',
+  },
+  'pokemon-encounters': {
+    root: '.pk-meadow',
+    ready: '[data-garden="valley"] .pk-world',
+    renderer: 'webgl',
+  },
+  'power-grid': {
+    root: '.kw-table',
+    ready: '.kw-table[data-stage="regions"] canvas',
+    renderer: '2d',
+  },
+  'modern-art': {
+    root: '.ma-salon',
+    ready: 'canvas.ma-room[data-mode="sculpted"]',
+    renderer: 'webgl',
+  },
+  uno: {
+    root: '.u8-table',
+    ready: '.u8-table[data-art="painted"] canvas.u8-lacquer',
+    renderer: 'webgl',
+  },
+  avalon: {
+    root: '.avl',
+    ready: '.avl-hall canvas[data-painted="true"]',
+    renderer: 'webgl',
+  },
+};
+
+export function tableSelector(id) {
+  const table = tables[id];
+  return table
+    ? `main.spatial-table[data-table-active][data-table-game="${id}"] .table-playfield ${table.root}`
+    : null;
+}
+
+/** The signed code manifest, not the rendered DOM, determines which client is
+ * expected. Older packages have no separate scene and guide entry points. */
+export function hasTableChunks(id, code) {
+  if (!tables[id]) return false;
+  const chunks = code.files.filter((file) =>
+    /^web\/assets\/.+\.js$/.test(file.path),
+  );
+  const guide = chunks.some((f) => /\/guide-[^/]+\.js$/.test(f.path));
+  const scene = chunks.some((f) => /\/table-[^/]+\.js$/.test(f.path));
+  assert.equal(guide, scene, id + ' incomplete table chunks');
+  return scene;
+}
+
+/** Inspect an opening position. Each game must expose its real subject, a
+ * reachable menu, the correct projection and a completed drawing when used. */
+export async function checkTablePaint(frame, id, role) {
+  const table = tables[id];
+  assert(table, 'Unknown table ' + id);
+  const main = frame.locator(
+    `main.spatial-table[data-table-active][data-table-game="${id}"]`,
+  );
+  const field = main.locator('.table-playfield');
+  await field.locator(table.root).waitFor();
+  await field.locator(table.ready).waitFor({ timeout: 15000 });
+  const view = await field.evaluate(async (element, spec) => {
+    const doc = element.ownerDocument;
+    await doc.fonts.ready;
+    await new Promise((done) =>
+      requestAnimationFrame(() => requestAnimationFrame(done)),
+    );
+    const root = element.querySelector(spec.root);
+    const subject = element.querySelector(spec.ready);
+    const actor = (spec.role ? root.querySelector(spec.role) : root).dataset;
+    const rect = subject.getBoundingClientRect();
+    const bounds = root.getBoundingClientRect();
+    const menu = root.querySelector('header [aria-label="游戏菜单"]');
+    const button = menu.getBoundingClientRect();
+    const hit = doc.elementFromPoint(
+      button.left + button.width / 2,
+      button.top + button.height / 2,
+    );
+    const canvas = subject instanceof HTMLCanvasElement;
+    const media = performance.getEntriesByType('resource');
+    return {
+      renderer: spec.renderer,
+      role:
+        actor.role ??
+        (actor.host === 'true' || actor.player === 'false'
+          ? 'host'
+          : actor.host === 'false' || actor.player === 'true'
+            ? 'player'
+            : null),
+      width: Math.round(bounds.width),
+      height: Math.round(bounds.height),
+      subject: [Math.round(rect.width), Math.round(rect.height)],
+      pixels: canvas ? [subject.width, subject.height] : null,
+      layers: element.querySelectorAll(spec.root).length,
+      drawings: element.querySelectorAll('canvas').length,
+      godot: doc.querySelectorAll('[data-table-scene]').length,
+      menu: {
+        hit: menu.contains(hit),
+        width: button.width,
+        height: button.height,
+      },
+      scripts: media
+        .filter((e) => /\.js$/.test(e.name))
+        .reduce((sum, e) => sum + e.encodedBodySize, 0),
+      resources: media.filter((e) => /\.(?:pck|wasm)$/.test(e.name)).length,
+      privateFields: root.querySelectorAll(
+        '.rm-rack,.u8-palm,.pk-slot[data-move="true"],.kw-purse,.ma-rack,.avl-secret',
+      ).length,
+    };
+  }, table);
+  const host = role === 'host';
+  assert.equal(view.role, host ? 'host' : 'player');
+  assert.equal(view.layers, 1);
+  assert.equal(view.godot, 0);
+  assert.equal(view.drawings, table.renderer === 'dom' ? 0 : 1);
+  assert(view.width > 0 && view.height > 0 && view.subject.every((n) => n > 0));
+  if (table.renderer !== 'dom') assert(view.pixels?.every((n) => n > 0));
+  assert(
+    view.menu.hit && Math.min(view.menu.width, view.menu.height) >= 43.9,
+    JSON.stringify({ id, role, view }),
+  );
+  if (host)
+    assert.equal(view.privateFields, 0, id + ' private controls on host');
+  return view;
+}
+
+export async function leaveTable(client) {
+  const { frame, device } = client;
+  const press = (target) =>
+    device === 'phone' ? target.tap() : target.click();
+  const main = frame.locator('main.spatial-table[data-table-active]');
+  if (await main.count()) {
+    await press(
+      main.getByRole('button', { name: '游戏菜单', exact: true }).first(),
+    );
+    await press(frame.locator('dialog.table-menu[open] a[href="/player"]'));
+  } else await press(frame.locator('a[href="/player"]').first());
+  await frame.locator('.box-screen').waitFor();
+  await frame
+    .locator('.table-playfield, [data-table-scene]')
+    .waitFor({ state: 'detached' });
+}
+
 export async function displayResources(page) {
   const displays = page
     .workers()
@@ -25,6 +174,20 @@ export async function paintedTable(report, open, role, token, selector) {
   const client = await open(role, token);
   await client.frame.locator(selector).first().waitFor();
   const controls = performance.now() - start;
+  const main = client.frame.locator('main.spatial-table[data-table-active]');
+  if (await main.count()) {
+    const id = await main.getAttribute('data-table-game');
+    const measured = await checkTablePaint(client.frame, id, role);
+    assert.equal(measured.resources, 0);
+    assert.deepEqual(await displayResources(client.page), []);
+    (report.loading ??= []).push({
+      role,
+      controls,
+      painted: performance.now() - start,
+      ...measured,
+    });
+    return client;
+  }
   const stage = client.frame.locator(
     '[data-table-scene]:not([data-table-scene=pending])',
   );

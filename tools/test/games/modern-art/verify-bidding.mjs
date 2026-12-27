@@ -1,3 +1,4 @@
+// This suite exercises the retained light table and its own controls.
 import assert from 'node:assert/strict';
 import { beginFrameSample } from '../../support/frame-sample.mjs';
 import { beginPlaybackSample } from '../../support/playback-sample.mjs';
@@ -154,7 +155,7 @@ await verifyBidding('modern-art', async (env) => {
     const seed = 1;
     await withTable(
       env,
-      { scene, game, names, seed },
+      { surface: 'flat', scene, game, names, seed },
       async ({
         open,
         tokens,
@@ -525,6 +526,7 @@ await verifyBidding('modern-art', async (env) => {
   await withTable(
     env,
     {
+      surface: 'flat',
       game,
       scene: 'dense',
       seed: 1,

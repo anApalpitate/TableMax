@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import type { PilotGame } from './contract';
 import boat from '../../../assets/games/manila/boat-portrait-v2.webp?url';
 import silk from '../../../assets/games/manila/cargo-silk-v2.webp?url';
@@ -13,7 +14,11 @@ import nile from '../../../assets/games/ra/tiles/nile.webp?url';
 import pharaoh from '../../../assets/games/ra/tiles/pharaoh.webp?url';
 
 /** Only the first voyage and the first epoch, in the order the choices arise. */
-const notes: Record<PilotGame, [string, string, string][]> = {
+type Notes = [string, string, string][];
+const extraBooks = import.meta.glob<{ default: Notes }>(
+  '../../../games/*/table/guide.ts',
+);
+const notes: Partial<Record<PilotGame, Notes>> = {
   manila: [
     [
       silk,
@@ -85,9 +90,28 @@ const notes: Record<PilotGame, [string, string, string][]> = {
   ],
 };
 export function Handbook({ game }: { game: PilotGame }) {
+  const [extra, load] = useState<{ id: PilotGame; items: Notes }>();
+  useEffect(() => {
+    const book = extraBooks['../../../games/' + game + '/table/guide.ts'];
+    if (!book) return;
+    let live = true;
+    void book()
+      .then(({ default: items }) => {
+        if (live) load({ id: game, items });
+      })
+      .catch(() => {
+        if (live) load({ id: game, items: [] });
+      });
+    return () => {
+      live = false;
+    };
+  }, [game]);
+  const pages = notes[game] ?? (extra?.id === game ? extra.items : undefined);
+  if (!pages) return <p role="status">正在取游戏说明…</p>;
+  if (!pages.length) return <p role="alert">未能打开本地说明，请重新进入。</p>;
   return (
     <div className="pilot-guide">
-      {notes[game].map(([icon, heading, copy]) => (
+      {pages.map(([icon, heading, copy]) => (
         <section key={heading}>
           <img src={icon} alt="" />
           <div>

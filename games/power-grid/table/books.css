@@ -1,0 +1,548 @@
+.kw-league {
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(90deg, #0e363b, #1f5756);
+  border-left: 3px solid #b58a4c;
+  padding: 0.5em;
+  gap: clamp(4px, 0.85cqh, 17px);
+  min-height: 0;
+  overflow: auto;
+}
+.kw-table .kw-league .kw-sign {
+  white-space: nowrap;
+  justify-content: space-between;
+}
+.kw-table .kw-company {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 0.4em;
+  color: #fff9dc;
+  background: linear-gradient(110deg, #25615e, #164041);
+  border: 1px solid #82a795;
+  border-left: 5px solid var(--wire);
+  border-radius: 6px;
+  padding: 0.24em 0.4em;
+  box-shadow: 0 2px 3px #051a2280;
+  flex: 1;
+  min-height: 68px;
+  max-height: 16cqh;
+}
+.kw-table .kw-company[data-active='true'] {
+  border-color: #f3c04a;
+  border-left-color: var(--wire);
+  background: var(--cream);
+  color: var(--dark);
+  box-shadow: 0 0 0 2px #ffcd57;
+}
+.kw-company > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.kw-company > span:first-child > b:last-child {
+  white-space: nowrap;
+  font-weight: 700;
+  margin-left: auto;
+  color: var(--lit);
+}
+.kw-table .kw-company[data-active='true'] > span:first-child > b:last-child {
+  color: #9e4c12;
+}
+.kw-order {
+  display: grid;
+  place-items: center;
+  background: #fffbea;
+  color: #16383a;
+  border: 1px solid #c0a575;
+  border-radius: 50%;
+  width: 1.55em;
+  height: 1.55em;
+  line-height: 1;
+  flex: none;
+  font-family: Arial, sans-serif;
+}
+.kw-company .kw-face {
+  width: 1.8em;
+  height: 1.8em;
+}
+.kw-company .kw-possessions {
+  gap: 0.6em;
+  white-space: nowrap;
+  font-size: max(16px, 1.01em);
+}
+.kw-possessions > span:not(:first-child) {
+  gap: 0;
+  flex: none;
+}
+.kw-possessions > span:first-child {
+  margin-right: auto;
+  gap: 0.22em;
+  flex: 1;
+}
+.kw-possessions > span:first-child > span {
+  width: 2.7em;
+  height: 1.7em;
+  border: 1px solid #c7be8c;
+  flex: 0 1 auto;
+}
+.kw-possessions span > b {
+  font: bold max(16px, 0.84em)/1.1 Arial;
+  padding: 0 2px;
+}
+.kw-company[data-saved='true'] {
+  animation: kw-signal 0.7s both;
+}
+@keyframes kw-signal {
+  0% {
+    outline: 0 solid #fffca6;
+  }
+  42% {
+    outline: 4px solid #ffbe41;
+  }
+  100% {
+    outline: 0 solid #ffdf5300;
+  }
+}
+.kw-table .kw-league .kw-reserves {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  height: fit-content;
+  background: #0e3536a8;
+  border: 1px solid #ffe6ae44;
+  padding: 0.4em 0.9em;
+  gap: 0.36em;
+}
+.kw-league .kw-reserves > strong {
+  color: var(--lit);
+  font-size: max(20px, 1.1em);
+  padding-bottom: 0.2em;
+  border-bottom: 1px dashed #d9bb795e;
+}
+.kw-league .kw-reserves > span {
+  display: grid;
+  grid-template-columns: 2.25em 1fr 1fr 1fr;
+  gap: 0.25em;
+  align-items: center;
+  justify-items: start;
+  white-space: nowrap;
+}
+.kw-league .kw-reserves > span > b {
+  color: #ffdf91;
+}
+.kw-league .kw-reserves + .kw-lines {
+  margin-top: 6px;
+}
+@container kw (height<710px) {
+  .kw-table .kw-league .kw-reserves {
+    display: none;
+  }
+}
+.kw-league .kw-lines {
+  display: flex;
+  font-size: 1em;
+  align-items: center;
+  justify-content: space-around;
+  color: #ffde8a;
+  margin-top: auto;
+  white-space: nowrap;
+}
+.kw-shade {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  background: #042325a8;
+  display: grid;
+  place-items: center;
+}
+.kw-book {
+  width: min(94cqw, 1600px);
+  height: min(91cqh, 1040px);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  position: relative;
+  border: 3px solid #e2b064;
+  border-radius: 14px;
+  background: #144847;
+  box-shadow: 0 15px 38px #07151990;
+  overflow: hidden;
+  container: stage / size;
+}
+.kw-book > nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--metal);
+  border-bottom: 2px solid #deb362;
+  padding: 6px;
+  overflow: auto;
+  white-space: nowrap;
+}
+.kw-book > nav button {
+  padding: 0 12px;
+  flex: none;
+}
+.kw-book > nav button[aria-pressed='true'],
+.kw-roster button[aria-pressed='true'],
+.kw-leaderboard button[aria-pressed='true'] {
+  color: #3d3117;
+  background: linear-gradient(#fff1ab, #f9b83c);
+}
+.kw-book > nav button:nth-last-child(2) {
+  margin-left: auto;
+}
+.kw-book > .kw-market,
+.kw-book > .kw-atlas,
+.kw-book > .kw-fuel-market {
+  grid-row: 2;
+  position: relative;
+  inset: auto;
+}
+.kw-book > .kw-market {
+  background:
+    linear-gradient(#05303344, #14373355),
+    url('../../../assets/games/power-grid/works-v1.svg') center/cover;
+}
+.kw-book .kw-loading {
+  max-height: 100%;
+  width: 100%;
+  padding: 1em 3em;
+}
+.kw-book .kw-tracks {
+  max-width: 100%;
+}
+.kw-book .kw-tracks p {
+  padding-top: 0.5em;
+}
+.kw-log,
+.kw-tariff,
+.kw-companies,
+.kw-transfers {
+  margin: clamp(8px, 1.8cqw, 36px);
+}
+.kw-log,
+.kw-tariff,
+.kw-profile {
+  padding: clamp(10px, 1.75cqw, 28px);
+  border-radius: 5px;
+  overflow: auto;
+}
+.kw-log > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px dashed #b6a06f;
+  padding: 0.55em 0;
+  font-size: max(18px, 1.05em);
+}
+.kw-log > div > *:first-child {
+  width: 12em;
+  flex: none;
+}
+.kw-companies,
+.kw-transfers {
+  display: grid;
+  gap: 1.4cqw;
+  grid-template-columns: 28% 1fr;
+  min-height: 0;
+}
+.kw-transfers {
+  grid-template-columns: 1fr 1fr;
+}
+.kw-transfers > div,
+.kw-roster {
+  display: flex;
+  gap: 8px;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  padding: 0.2em;
+}
+.kw-transfers .kw-key {
+  white-space: normal;
+}
+.kw-roster button {
+  color: var(--paper);
+  justify-content: flex-start;
+  background: #0c3639;
+  padding-block: 0.35em;
+  flex: none;
+}
+.kw-roster button > span:last-child {
+  white-space: nowrap;
+  margin-left: auto;
+}
+.kw-roster .kw-face {
+  width: 1.85em;
+  height: 1.85em;
+}
+.kw-roster p {
+  color: #efd8a3;
+}
+.kw-profile .kw-stack,
+.kw-transfers .kw-stack {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+  padding: 1em 0;
+  grid-auto-rows: clamp(158px, 24cqh, 350px);
+}
+.kw-profile .kw-card,
+.kw-transfers .kw-card {
+  width: 100%;
+  max-width: 32cqh;
+}
+.kw-counts {
+  padding: 0.5em 0;
+  gap: 1em;
+  flex-wrap: wrap;
+}
+.kw-tariff h2 {
+  text-align: center;
+}
+.kw-tariff > div {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.7em;
+  margin: 1.2em auto;
+}
+.kw-tariff > div > span {
+  display: grid;
+  justify-items: center;
+  gap: 0.5em;
+  background: #e8d5a8;
+  padding: 0.55em;
+  border-radius: 6px;
+}
+.kw-tariff > div > span b {
+  font:
+    bold clamp(20px, 2.6cqw, 48px) Georgia,
+    serif;
+}
+.kw-tariff > div > span[data-current='true'] {
+  background: #146052;
+  color: #ffeb9e;
+}
+
+.kw-final {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 3cqw;
+  align-items: center;
+  padding: 2.4cqh 3.8cqw;
+  background: linear-gradient(100deg, #0b393b88, transparent);
+}
+.kw-premium,
+.kw-tally {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 1.8cqh, 28px);
+  min-height: 0;
+  max-height: 100%;
+  height: fit-content;
+}
+.kw-tally {
+  background: var(--metal);
+}
+.kw-premium .kw-winners {
+  display: flex;
+  gap: 1em;
+  align-items: center;
+  text-align: left;
+  background: var(--metal);
+  border: 2px solid #ffe290;
+  border-radius: 10px;
+  padding: 1.4em;
+  box-shadow: var(--shade);
+  max-height: 24cqh;
+  overflow: auto;
+  flex: none;
+}
+.kw-premium .kw-winners h2 {
+  font-size: clamp(24px, 3cqw, 60px);
+  color: var(--lit);
+  overflow-wrap: anywhere;
+}
+.kw-winners .kw-ico {
+  width: 3.6em;
+  height: 3.6em;
+  color: #f7c151;
+}
+.kw-leaderboard {
+  padding: 0.6em;
+  border-radius: 10px;
+  overflow: auto;
+  min-height: 0;
+}
+.kw-leaderboard > div,
+.kw-leaderboard > button {
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  grid-template-columns: minmax(0, 1fr) repeat(3, 4em);
+  width: 100%;
+  min-height: max(46px, 6cqh);
+  gap: 0;
+  padding: 2px 0.5em;
+}
+.kw-leaderboard > button {
+  border-top: 1px dotted #88703b73;
+  font-size: max(18px, 1em);
+}
+.kw-leaderboard > button > .kw-person {
+  justify-self: start;
+  max-width: 100%;
+}
+.kw-leaderboard > button > b {
+  color: #05705c;
+}
+.kw-tally .kw-sign {
+  font-size: max(18px, 1.22em);
+}
+.kw-tally .kw-sign > b {
+  white-space: nowrap;
+  color: #ffe089;
+}
+.kw-tally .kw-city-meter {
+  flex: none;
+}
+.kw-proof {
+  display: grid;
+  gap: 8px;
+  overflow: auto;
+}
+.kw-proof p .kw-fuels {
+  display: inline-flex;
+  vertical-align: middle;
+}
+.kw-proof > div {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  background: #0f3536;
+  padding: 6px;
+}
+.kw-proof > div > span:first-child {
+  width: 5em;
+  height: 3em;
+}
+.kw-proof > div > b {
+  margin-left: auto;
+}
+.kw-proof p:last-child {
+  color: #e3e2bb;
+}
+@container kw (width<900px) or (height<500px) {
+  .kw-book {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+  }
+  .kw-book > nav {
+    padding: 1px 5px 3px;
+    gap: 1px;
+  }
+  .kw-book > nav button {
+    padding: 0 7px;
+    gap: 4px;
+  }
+  .kw-book .kw-loading {
+    padding: 4px;
+    align-items: stretch;
+  }
+  .kw-book .kw-tracks p {
+    display: none;
+  }
+  .kw-tariff > div {
+    gap: 6px;
+    grid-template-columns: repeat(7, 1fr);
+  }
+  .kw-log > div > *:first-child {
+    width: 9em;
+  }
+  .kw-roster .kw-person {
+    width: auto;
+  }
+  .kw-roster button {
+    padding: 4px;
+  }
+  .kw-companies {
+    grid-template-columns: max(30%, 176px) minmax(0, 1fr);
+  }
+  .kw-roster button > span:last-child {
+    display: none;
+  }
+  .kw-profile .kw-stack,
+  .kw-transfers .kw-stack {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 129px), 1fr));
+    grid-auto-rows: 145px;
+  }
+  .kw-profile .kw-card,
+  .kw-transfers .kw-card {
+    max-width: 180px;
+  }
+  .kw-final {
+    gap: 1.4cqw;
+    padding: 6px;
+  }
+  .kw-premium .kw-winners {
+    padding: 6px;
+    gap: 8px;
+  }
+  .kw-premium .kw-winners h2 {
+    font-size: 20px;
+  }
+  .kw-winners .kw-ico {
+    width: 2em;
+    height: 2em;
+  }
+  .kw-leaderboard {
+    padding: 5px;
+  }
+  .kw-leaderboard > div,
+  .kw-leaderboard > button {
+    grid-template-columns: 1fr repeat(3, 2.8em);
+    font-size: 16px;
+    padding: 0;
+    min-height: 44px;
+  }
+  .kw-leaderboard .kw-face {
+    width: 1.8em;
+    height: 1.8em;
+  }
+  .kw-proof > div {
+    gap: 5px;
+  }
+  .kw-proof > div > span:first-child {
+    width: 3em;
+    height: 2.2em;
+  }
+  .kw-tally {
+    gap: 6px;
+  }
+}
+@container kw (width<740px) {
+  .kw-book > nav button:not(:last-child) .kw-ico {
+    display: none;
+  }
+  .kw-book .kw-track .kw-reserve {
+    display: none;
+  }
+  .kw-tariff > div > span {
+    padding: 0.25em;
+    gap: 0.2em;
+  }
+  .kw-proof {
+    gap: 6px;
+  }
+  .kw-proof > div {
+    white-space: normal;
+  }
+  .kw-table .kw-meter .kw-city-meter {
+    display: none;
+  }
+}

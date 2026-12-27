@@ -1,3 +1,4 @@
+import { studyPath, tableSource, titles, originalStudies } from './library.mjs';
 import { build } from 'vite';
 import react from '@vitejs/plugin-react';
 import { access, mkdir, writeFile } from 'node:fs/promises';
@@ -12,11 +13,13 @@ import { copyRuntime } from './runtime.mjs';
 
 const root = resolve(workspaceRoot, 'apps/web/pilot');
 export async function buildPilot({ webDir, only, study = false }) {
-  if (only && !['manila', 'ra'].includes(only)) throw Error('Unknown pilot');
-  if (!study)
-    for (const folder of ['manila', 'ra'])
-      await access(join(root, folder, 'index.tsx'));
-  const gameNames = only ? [only] : ['manila', 'ra'];
+  const gameNames = only ? [only] : titles;
+  for (const title of gameNames) {
+    const folder = tableSource(title);
+    if (only || !study) await access(join(folder, 'index.tsx'));
+    if (!study && !originalStudies.includes(title))
+      await access(join(folder, 'guide.ts'));
+  }
   const result = await build({
     configFile: false,
     publicDir: false,
@@ -30,8 +33,18 @@ export async function buildPilot({ webDir, only, study = false }) {
         name: 'pilot-isolated-game',
         enforce: 'pre',
         transform(source, path) {
-          if (path.replaceAll('\\', '/').endsWith('/pilot/main.tsx'))
-            return source.replace('./*/index.tsx', './' + only + '/index.tsx');
+          if (
+            !/\/pilot\/(?:main|handbook|Options)\.tsx$/.test(
+              path.replaceAll('\\', '/'),
+            )
+          )
+            return;
+          return source
+            .replace('./*/index.tsx', './' + only + '/index.tsx')
+            .replaceAll(
+              '../../../games/*/table/',
+              '../../../games/' + only + '/table/',
+            );
         },
       },
     ],
@@ -61,16 +74,7 @@ export async function buildPilot({ webDir, only, study = false }) {
 if (isDirectExecution(import.meta.url)) {
   assertWorkspaceRoot();
   const id = process.env.TABLEMAX_TASK_ID;
-  if (!id || !/^[a-z0-9-]+$/.test(id))
-    throw new Error('Set TABLEMAX_TASK_ID to an open study');
   const only = process.argv[2];
-  if (only && !['manila', 'ra'].includes(only))
-    throw Error('Expected manila or ra');
-  const webDir = resolve(
-    'tmp',
-    id,
-    only ? (only === 'manila' ? 'harbor-study' : 'sun-study') : 'scratch',
-    'web',
-  );
+  const webDir = join(studyPath(id, only), 'web');
   console.log(await buildPilot({ webDir, only, study: true }));
 }

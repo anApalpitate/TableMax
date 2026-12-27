@@ -1,3 +1,4 @@
+// This suite exercises the retained light table and its own controls.
 import assert from 'node:assert/strict';
 import * as game from '../../../../games/modern-art/index.ts';
 import { verifyTable, withTable } from '../../support/source-table.mjs';
@@ -30,7 +31,7 @@ await verifyTable('modern-art', async (env) => {
   const names = ['伊宁', '贝林', '怀青', '晓光', '晨星'];
   await withTable(
     env,
-    { game, scene: 'salon', seed: 19, names },
+    { surface: 'flat', game, scene: 'salon', seed: 19, names },
     async ({ act, committed, open, tokens, view, host }) => {
       const g = () => host().gameView;
       const admin = await open('host'),

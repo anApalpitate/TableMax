@@ -25,6 +25,7 @@ import { changedGameSlots, gameMotionDuration } from './presentation';
 import { navigate, type ScreenRole } from '../navigation';
 import { useAdmission } from './useAdmission';
 import { randomId } from './randomId';
+import { PendingCommand, tableCommand } from './tableAction';
 import { InteractionInbox } from './interactionInbox';
 import { recordRoomSyncDiagnostic } from './syncDiagnostics';
 import { recordInteractionDiagnostic } from '../interactions/diagnostics';
@@ -57,6 +58,7 @@ export function useRoomSession(role: ScreenRole) {
   const [awaitingConfirmation, setAwaitingConfirmation] = useState(false);
   const [message, setMessage] = useState('');
   const [saveConfirmation, setSaveConfirmation] = useState(0);
+  const [resync, setResync] = useState(0);
   const [name, setName] = useState('');
   const [addresses, setAddresses] = useState<string[]>([]);
   const [adapters, setAdapters] = useState<
@@ -111,7 +113,7 @@ export function useRoomSession(role: ScreenRole) {
   const lastFeedback = useRef('');
   const motionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const socketRef = useRef<Socket | null>(null);
-  const pending = useRef<Command | null>(null);
+  const pending = useRef(new PendingCommand());
   const pendingImage = useRef<string | null>(null);
   const recoveredImage = useRef(false);
   const sendRef = useRef<(envelope: Command) => void>(() => {});
@@ -131,6 +133,7 @@ export function useRoomSession(role: ScreenRole) {
   const cancelAdmission = admission.cancel;
   useEffect(() => {
     const identity = identityEpoch.current;
+    const commands = pending.current;
     const epoch = ++identity.value;
     let disposed = false;
     const currentSession = () => !disposed && identity.value === epoch;
@@ -179,7 +182,7 @@ export function useRoomSession(role: ScreenRole) {
         (previous.instanceId !== next.instanceId ||
           previous.branch !== next.branch)
       ) {
-        const envelope = pending.current;
+        const envelope = pending.current.envelope;
         const transitions = [
           'end',
           'new-room',
@@ -189,7 +192,7 @@ export function useRoomSession(role: ScreenRole) {
           'remove-seat',
         ];
         if (envelope && !transitions.includes(envelope.command.type)) {
-          pending.current = null;
+          pending.current.cancel();
           pendingImage.current = null;
           if (commandTimer.current) clearTimeout(commandTimer.current);
           setBusy(false);
@@ -201,6 +204,13 @@ export function useRoomSession(role: ScreenRole) {
         previous?.instanceId === next.instanceId &&
         previous.branch === next.branch &&
         previous.revision === next.revision;
+      if (
+        restoring ||
+        (source === 'sync' && !sameStep) ||
+        previous?.branch !== next.branch ||
+        previous.instanceId !== next.instanceId
+      )
+        setResync((value) => value + 1);
       // A healthy periodic acknowledgement must not cut short a live saved
       // animation. Recovery snapshots update the table without replaying it.
       if (source !== 'sync' || !sameStep || restoring) {
@@ -269,7 +279,7 @@ export function useRoomSession(role: ScreenRole) {
       request: (kind, stamp, timeout, receive) => {
         const startedAt = performance.now();
         recordRoomSyncDiagnostic({ phase: 'request', kind });
-        const envelope = pending.current;
+        const envelope = pending.current.envelope;
         if (kind === 'command') {
           queriedEnvelope = envelope;
           if (queriedActionId !== envelope?.actionId) {
@@ -339,12 +349,13 @@ export function useRoomSession(role: ScreenRole) {
           synchronization.transportDisconnected();
         }
       },
-      hasCommand: () => Boolean(pending.current && !pendingImage.current),
-      actionId: () => pending.current?.actionId,
+      hasCommand: () =>
+        Boolean(pending.current.envelope && !pendingImage.current),
+      actionId: () => pending.current.envelope?.actionId,
       commandReply: (input) => {
         if (!currentSession()) return;
         const parsed = RoomCommandStatusReplySchema.safeParse(input);
-        const envelope = pending.current;
+        const envelope = pending.current.envelope;
         if (
           !parsed.success ||
           !parsed.data.ok ||
@@ -356,21 +367,26 @@ export function useRoomSession(role: ScreenRole) {
         if (outcome.status === 'completed') {
           statusAttempt = 0;
           commandReceiveRef.current(envelope, outcome.reply);
-        } else if (outcome.status === 'processing') {
+        } else if (
+          outcome.status === 'processing' ||
+          outcome.status === 'unknown'
+        ) {
+          pending.current.status(envelope, outcome.status);
+          if (outcome.status === 'unknown') {
+            setAwaitingConfirmation(true);
+            setMessage(feedbackText('session.saveUnconfirmed'));
+          }
           if (commandTimer.current) clearTimeout(commandTimer.current);
           const delay = Math.min(
             4000,
             1000 * 2 ** Math.min(statusAttempt++, 2),
           );
           commandTimer.current = setTimeout(() => {
-            if (pending.current === envelope && !disposed)
+            if (pending.current.envelope === envelope && !disposed)
               synchronization.queryCommand();
           }, delay);
-        } else if (outcome.status === 'unknown') {
-          setAwaitingConfirmation(true);
-          setMessage(feedbackText('session.saveUnconfirmed'));
         } else {
-          pending.current = null;
+          pending.current.cancel();
           if (commandTimer.current) clearTimeout(commandTimer.current);
           setBusy(false);
           setAwaitingConfirmation(false);
@@ -403,20 +419,20 @@ export function useRoomSession(role: ScreenRole) {
               const parsed = CommandSchema.safeParse(saved.envelope);
               if (parsed.success) {
                 pendingImage.current = saved.image;
-                pending.current = parsed.data;
+                pending.current.begin(parsed.data);
               }
             }
           } catch {
             /* A corrupt local draft is never submitted. */
           }
         }
-        const envelope = pending.current;
+        const envelope = pending.current.envelope;
         if (envelope)
           queueMicrotask(() => {
             if (
               !disposed &&
               synchronization.ready &&
-              pending.current === envelope
+              pending.current.envelope === envelope
             ) {
               if (pendingImage.current) sendRef.current(envelope);
               else synchronization.queryCommand();
@@ -562,7 +578,7 @@ export function useRoomSession(role: ScreenRole) {
       synced.current = null;
       setMotion([]);
       setFeedback(null);
-      pending.current = null;
+      pending.current.cancel();
       pendingImage.current = null;
       recoveredImage.current = false;
       setBusy(false);
@@ -738,7 +754,7 @@ export function useRoomSession(role: ScreenRole) {
       setView(null);
       synced.current = null;
       socketRef.current = null;
-      pending.current = null;
+      commands.cancel();
       pendingImage.current = null;
       recoveredImage.current = false;
       setBusy(false);
@@ -755,7 +771,7 @@ export function useRoomSession(role: ScreenRole) {
       if (token === credential) return;
       resetInteractions();
       identityEpoch.current.value++;
-      pending.current = null;
+      pending.current.cancel();
       pendingImage.current = null;
       localStorage.removeItem('tablemax-avatar-upload');
       recoveredImage.current = false;
@@ -769,19 +785,23 @@ export function useRoomSession(role: ScreenRole) {
   const isHost = view?.self.role === 'host';
   const self = view?.seats.find((s) => s.id === view.self.seatId);
   const locked = busy || admission.busy || !connected || !view;
-  function send(envelope: Command) {
+  function send(envelope: Command, resolve?: (saved: boolean) => void) {
     if (!socketRef.current?.connected || !readyForAction.current()) {
-      setAwaitingConfirmation(Boolean(pending.current));
+      setAwaitingConfirmation(Boolean(pending.current.envelope));
       setMessage(feedbackText('session.connectionUnconfirmed'));
+      resolve?.(false);
       return;
     }
     const epoch = identityEpoch.current.value;
-    pending.current = envelope;
+    pending.current.begin(envelope, resolve);
     setBusy(true);
     setAwaitingConfirmation(false);
     setMessage(feedbackText('session.submitting'));
     const receive = (error: Error | null, input: unknown) => {
-      if (pending.current !== envelope || epoch !== identityEpoch.current.value)
+      if (
+        pending.current.envelope !== envelope ||
+        epoch !== identityEpoch.current.value
+      )
         return;
       if (error) {
         setAwaitingConfirmation(true);
@@ -796,7 +816,7 @@ export function useRoomSession(role: ScreenRole) {
         synchronizeRef.current?.();
         return;
       }
-      pending.current = null;
+      pending.current.finish(envelope, parsed.data.ok);
       if (commandTimer.current) clearTimeout(commandTimer.current);
       if (pendingImage.current)
         localStorage.removeItem('tablemax-avatar-upload');
@@ -820,7 +840,7 @@ export function useRoomSession(role: ScreenRole) {
     if (!pendingImage.current)
       commandTimer.current = setTimeout(() => {
         if (
-          pending.current === envelope &&
+          pending.current.envelope === envelope &&
           epoch === identityEpoch.current.value
         )
           queryCommandRef.current?.();
@@ -850,8 +870,26 @@ export function useRoomSession(role: ScreenRole) {
     } else
       socketRef.current?.timeout(5000).emit('room:command', envelope, receive);
   }
+  function tableAction(action: unknown): Promise<boolean> {
+    if (
+      !view ||
+      locked ||
+      pending.current.envelope ||
+      !readyForAction.current()
+    )
+      return Promise.resolve(false);
+    const envelope = tableCommand(view, synced.current, action, randomId());
+    if (!envelope) return Promise.resolve(false);
+    return new Promise((resolve) => send(envelope, resolve));
+  }
   function command(value: Command['command']) {
-    if (!view || locked || pending.current || !readyForAction.current()) return;
+    if (
+      !view ||
+      locked ||
+      pending.current.envelope ||
+      !readyForAction.current()
+    )
+      return;
     send({
       actionId: randomId(),
       instanceId: view.instanceId,
@@ -875,6 +913,8 @@ export function useRoomSession(role: ScreenRole) {
     message,
     messageKind: feedbackKind(message),
     saveConfirmation,
+    resync,
+    tableAction,
     name,
     setName,
     addresses,
@@ -911,7 +951,7 @@ export function useRoomSession(role: ScreenRole) {
       admission.join(name, avatarId, avatarImage),
     admissionAvatarImage: admission.avatarImage,
     uploadAvatar: (image: string) => {
-      if (!view || locked || pending.current || !self) return;
+      if (!view || locked || pending.current.envelope || !self) return;
       const envelope: Command = {
         actionId: randomId(),
         instanceId: view.instanceId,
@@ -932,7 +972,10 @@ export function useRoomSession(role: ScreenRole) {
       send(envelope);
     },
     retry: () => {
-      if (pending.current) send(pending.current);
+      const envelope = pending.current.envelope;
+      if (!envelope) return;
+      if (pending.current.needsStatusCheck) queryCommandRef.current?.();
+      else send(envelope);
     },
   };
 }

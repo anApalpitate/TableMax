@@ -1,3 +1,5 @@
+import { Options } from './Options';
+import rawCatalog from './catalog.json';
 import { useEffect, useState } from 'react';
 import { playerNameError, type RoomView } from '@tablemax/protocol';
 import { avatarChoices, avatarFor } from '../src/assets/avatars';
@@ -18,43 +20,20 @@ import { enterScreen } from './screen';
 import { Poster } from './posters';
 import mark from './mark.svg?url';
 
-const names = { manila: '马尼拉', ra: '太阳神' };
-const modes: Record<
-  PilotGame,
-  Array<{ code: Mode; text: string; description: string }>
-> = {
-  manila: [
-    {
-      code: 'play',
-      text: '完整航次',
-      description: '从竞拍港务长到派遣、航行和分红。',
-    },
-    {
-      code: 'choice',
-      text: '第 13 格',
-      description: '三人固定局面。第一席决定登船或留守。',
-    },
-  ],
-  ra: [
-    {
-      code: 'play',
-      text: '完整时代',
-      description: '从第一枚石板到换盘、计分和时代交接。',
-    },
-    {
-      code: 'choice',
-      text: '必须出价',
-      description: '四人固定局面。首席须出价，成交即止。',
-    },
-    {
-      code: 'raise',
-      text: '多人追价',
-      description: '四人固定局面。首席可追 8 号盘，成交即止。',
-    },
-  ],
+type LibraryEntry = {
+  name: string;
+  players: number[];
+  modes: Array<{
+    code: Mode;
+    text: string;
+    description: string;
+    seats?: number;
+  }>;
 };
+const catalog = rawCatalog as Record<PilotGame, LibraryEntry>;
+const list = Object.keys(catalog) as PilotGame[];
 export function modeName(table: Table) {
-  return modes[table.game].find((m) => m.code === table.mode)!.text;
+  return catalog[table.game].modes.find((m) => m.code === table.mode)!.text;
 }
 export function Brand() {
   return (
@@ -97,44 +76,39 @@ function Door({
   disabled: boolean;
 }) {
   const [mode, select] = useState<Mode>('play');
-  const selected = modes[game].find((m) => m.code === mode)!;
+  const selected = catalog[game].modes.find((m) => m.code === mode)!;
   return (
     <article className="pilot-door" data-game={game}>
       <Poster game={game} />
       <div className="pilot-door-foot">
         <div className="pilot-title">
-          <h2>{names[game]}</h2>
-          <span>
-            {mode === 'play'
-              ? game === 'manila'
-                ? '3–5 人'
-                : '2–5 人'
-              : game === 'manila'
-                ? '3 人'
-                : '4 人'}
-          </span>
+          <h2>{catalog[game].name}</h2>
+          <span>{selected.seats ?? catalog[game].players.join('–')} 人</span>
         </div>
-        <div
-          className="pilot-choice"
-          role="group"
-          aria-label={names[game] + '试玩方式'}
-        >
-          {modes[game].map(({ code, text }) => (
-            <button
-              key={code}
-              aria-pressed={code === mode}
-              onClick={() => select(code)}
-            >
-              {text}
-            </button>
-          ))}
-        </div>
-        <p>{selected.description}</p>
+        {catalog[game].modes.length > 1 ? (
+          <div
+            className="pilot-choice"
+            role="group"
+            aria-label={catalog[game].name + '试玩方式'}
+          >
+            {catalog[game].modes.map(({ code, text }) => (
+              <button
+                key={code}
+                aria-pressed={code === mode}
+                onClick={() => select(code)}
+              >
+                {text}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p>{selected.description}</p>
+        )}
         <button
           className="pilot-action"
           disabled={disabled}
           onClick={() => open(mode)}
-          aria-label={'开桌 · ' + names[game] + ' · ' + selected.text}
+          aria-label={'开桌 · ' + catalog[game].name + ' · ' + selected.text}
         >
           开桌
           <Arrow />
@@ -201,7 +175,10 @@ export function Entrance({
       </main>
     );
   return (
-    <main className="pilot-pages pilot-entrance">
+    <main
+      className="pilot-pages pilot-entrance"
+      data-library={place.games?.length !== 1}
+    >
       <header className="pilot-top">
         <Brand />
         <button
@@ -236,8 +213,8 @@ export function Entrance({
           {status}
         </p>
       )}
-      <div className="pilot-doors">
-        {(['manila', 'ra'] as const).map((game) => (
+      <div className="pilot-doors" data-single={place.games?.length === 1}>
+        {(place.games ?? list).map((game) => (
           <Door
             key={game}
             game={game}
@@ -301,7 +278,7 @@ export function Admission({
         >
           <Brand />
           <div className="pilot-title">
-            <h1>{names[table.game]}</h1>
+            <h1>{catalog[table.game].name}</h1>
             <span>{modeName(table)}</span>
           </div>
           <label className="pilot-label" htmlFor="pilot-name">
@@ -495,13 +472,14 @@ export function Prepare({
         {desktop && <Invite table={table} />}
         <section className="pilot-crew">
           <div className="pilot-title">
-            <h1>{names[table.game]}</h1>
+            <h1>{catalog[table.game].name}</h1>
             <span>{modeName(table)}</span>
+            <Options {...{ view, send, busy }} />
           </div>
           <p className="pilot-count">
             {view.seats.length} / {view.game!.max} 席 · {note}
           </p>
-          <ol>
+          <ol data-long={view.seats.length > 5}>
             {view.seats.map((s, index) => (
               <li key={s.id} data-self={me === s}>
                 <span>{index + 1}</span>

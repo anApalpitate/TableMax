@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict';
-import { displayResources } from './table-scene.mjs';
+import {
+  checkTablePaint,
+  displayResources,
+  hasTableChunks,
+  tableSelector,
+} from './table-scene.mjs';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { join } from 'node:path';
@@ -38,36 +43,44 @@ export async function checkSignedClients({
   const count = release.module.catalog.max;
   assert(Number.isInteger(count) && count >= 2 && count <= names.length);
   const result = { gameId, releaseId, seats: count, roles: [] };
-  const expected = [release.module.entries.web, ...release.module.styles].map(
-    (path) => {
-      const file = code.files.find((f) => f.path === path);
-      assert(
-        file &&
-          path.startsWith('web/') &&
-          Number.isSafeInteger(file.size) &&
-          file.size > 0,
-      );
-      return {
-        path: '/game-packages/' + releaseId + '/' + path,
-        sha256: file.sha256,
-        bytes: file.size,
-      };
-    },
-  );
+  const gameTable = hasTableChunks(gameId, code);
+  const chunks = gameTable
+    ? code.files.filter((f) => /^web\/assets\/.+\.js$/.test(f.path))
+    : [];
+  const expected = [
+    release.module.entries.web,
+    ...release.module.styles,
+    ...chunks.map((f) => f.path),
+  ].map((path) => {
+    const file = code.files.find((f) => f.path === path);
+    assert(
+      file &&
+        path.startsWith('web/') &&
+        Number.isSafeInteger(file.size) &&
+        file.size > 0,
+    );
+    return {
+      path: '/game-packages/' + releaseId + '/' + path,
+      sha256: file.sha256,
+      bytes: file.size,
+    };
+  });
   assert(expected.length > 1);
   const sceneId = gameId + '/table.pck';
   const pack = release.resourceMap[sceneId];
+  const godot = Boolean(pack && !gameTable);
   if (pack) {
     const resource = blobs.find(
       (blob) => blob.id === pack.blobId && blob.kind === 'resources',
     );
     const file = resource?.files.find((f) => f.path === pack.path);
     assert(file, 'No scene member for ' + gameId);
-    expected.push({
-      path: '/game-packages/' + releaseId + '/resources/' + sceneId,
-      bytes: file.size,
-      sha256: file.sha256,
-    });
+    if (godot)
+      expected.push({
+        path: '/game-packages/' + releaseId + '/resources/' + sceneId,
+        bytes: file.size,
+        sha256: file.sha256,
+      });
   }
   const players = [],
     pages = [],
@@ -189,6 +202,8 @@ export async function checkSignedClients({
         if (!path.startsWith('/game-packages/')) return;
         if (!path.startsWith('/game-packages/' + releaseId + '/'))
           issues.push(role + ' unexpected release');
+        if (gameTable && path.endsWith('/' + sceneId))
+          issues.push(role + ' unexpected legacy scene download');
         if (expected.some((f) => f.path === path) && response.ok())
           received.set(path, response);
       });
@@ -206,10 +221,9 @@ export async function checkSignedClients({
               current.branch +
               '"][data-room-revision="' +
               current.revision +
-              '"] [' +
-              marker +
-              ']',
+              '"]',
           )
+          .locator(gameTable ? tableSelector(gameId) : '[' + marker + ']')
           .first();
         await root.waitFor();
         return root;
@@ -221,7 +235,38 @@ export async function checkSignedClients({
               '[data-table-surface=landscape] iframe[data-player-frame]:not([inert])',
             )
             .waitFor();
-        if (pack) {
+        if (gameTable) {
+          const paint = await checkTablePaint(frame, gameId, role);
+          assert.equal(paint.resources, 0);
+          const signedGuide = expected.find((f) =>
+            /\/guide-[^/]+\.js$/.test(f.path),
+          );
+          const signedScene = expected.find((f) =>
+            /\/table-[^/]+\.js$/.test(f.path),
+          );
+          assert(received.has(signedScene.path), role + ' missing scene chunk');
+          assert(
+            !received.has(signedGuide.path),
+            role + ' loaded guide before request',
+          );
+          const click = (target) => (phone ? target.tap() : target.click());
+          await click(
+            frame
+              .getByRole('button', { name: '游戏菜单', exact: true })
+              .first(),
+          );
+          const panel = frame.locator('dialog.table-menu[open]');
+          await click(panel.getByRole('button', { name: '规则', exact: true }));
+          const illustrations = panel.locator('.table-guide img');
+          await illustrations.first().waitFor();
+          assert((await illustrations.count()) > 0);
+          await illustrations.evaluateAll((images) =>
+            Promise.all(images.map((image) => image.decode())),
+          );
+          await click(panel.getByRole('button', { name: '关闭面板' }));
+          await panel.waitFor({ state: 'detached' });
+          assert(received.has(signedGuide.path), role + ' missing guide chunk');
+        } else if (godot) {
           await frame
             .locator('[data-table-scene=ready] canvas')
             .waitFor({ timeout: 40000 });
@@ -267,9 +312,10 @@ export async function checkSignedClients({
           overflow: doc.documentElement.scrollWidth - innerWidth,
           images: images.length,
           buttons: node.querySelectorAll('button').length,
-          scene:
-            node.querySelector('[data-table-scene]')?.dataset.tableScene ??
-            'flat',
+          scene: node.closest('main.spatial-table[data-table-active]')
+            ? 'table'
+            : (node.querySelector('[data-table-scene]')?.dataset.tableScene ??
+              'flat'),
           wasmRequests: performance
             .getEntriesByType('resource')
             .filter((r) => r.name.endsWith('/godot.wasm')).length,
@@ -279,11 +325,14 @@ export async function checkSignedClients({
         geometry.visible && geometry.buttons > 0 && geometry.overflow <= 1,
         JSON.stringify({ gameId, role, geometry }),
       );
-      assert.equal(geometry.scene, pack ? 'ready' : 'flat');
+      assert.equal(
+        geometry.scene,
+        gameTable ? 'table' : godot ? 'ready' : 'flat',
+      );
       geometry.wasmRequests += (await displayResources(page)).filter(
         (r) => r.type === 'wasm',
       ).length;
-      assert.equal(geometry.wasmRequests, pack ? 1 : 0);
+      assert.equal(geometry.wasmRequests, godot ? 1 : 0);
       const shot =
         gameId + '-' + (variantId ?? 'default') + '-' + role + '.png';
       const image = await captureBrowserScreenshot(page, {
@@ -298,6 +347,7 @@ export async function checkSignedClients({
         shot,
         sha256: digest(image),
         verifiedMembers: received.size,
+        verifiedBytes: expected.reduce((sum, f) => sum + f.bytes, 0),
       });
       clients.push({ sync, page, loaded, received });
     }

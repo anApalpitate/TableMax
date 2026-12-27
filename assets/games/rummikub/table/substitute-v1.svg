@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160">
+ <defs>
+  <g id="joker" fill="#b71932">
+   <path d="M-15 -4L-18 -18L-7 -14L0 -22L7 -14L18 -18L15 -4Z"/>
+   <circle cy="6" r="15" fill="#ffe1a3" stroke="#471a32" stroke-width="2"/>
+   <path fill="none" stroke="#471a32" stroke-width="3" stroke-linecap="round" d="M-6 9Q0 16 6 9M-6 3h1M6 3h1"/>
+  </g>
+  <g id="row"><rect x="7" width="46" height="57" fill="#fff0c6" rx="6"/><rect x="57" width="46" height="57" fill="#fff0c6" rx="6"/><rect x="107" width="46" height="57" fill="#fff0c6" rx="6"/></g>
+ </defs>
+ <rect x="2" y="2" width="236" height="156" rx="17" fill="#06554f" stroke="#d99f4c" stroke-width="3"/>
+ <use href="#row" x="40" y="12"/><use href="#row" x="40" y="90"/>
+ <g font-family="Arial,sans-serif" text-anchor="middle" font-size="34" font-weight="bold">
+  <g fill="#bc1f33"><text x="70" y="52">8</text><text x="120" y="52">9</text><text x="170" y="52">10</text></g>
+  <g fill="#184fba"><text x="70" y="131">11</text><text x="120" y="131">12</text></g>
+ </g>
+ <use href="#joker" x="170" y="119"/>
+ <rect x="97" y="12" width="46" height="57" fill="none" rx="6" stroke="#ffb430" stroke-width="4"/>
+ <path d="M126 72L151 83M145 74L153 84L139 86" stroke="#ffda75" fill="none" stroke-linecap="round" stroke-width="4"/>
+</svg>

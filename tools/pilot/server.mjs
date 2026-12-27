@@ -1,3 +1,4 @@
+import { allowed, titles } from './library.mjs';
 import { randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { networkInterfaces } from 'node:os';
@@ -13,7 +14,7 @@ const staticFiles = fromServer('@fastify/static');
 const { Server } = fromServer('socket.io');
 const QR = fromServer('qrcode');
 const local = '127.0.0.1';
-const allowed = { manila: ['play', 'choice'], ra: ['play', 'choice', 'raise'] };
+
 function addresses() {
   const result = new Set([local]);
   for (const list of Object.values(networkInterfaces())) {
@@ -158,6 +159,7 @@ export async function launchPilot({
   loadGame,
   onQuit,
   localOnly = true,
+  games = titles,
 }) {
   const available = () => (localOnly ? [local] : addresses());
   let current = null,
@@ -176,6 +178,7 @@ export async function launchPilot({
           ok: true,
           admin: true,
           addresses: available(),
+          games,
           table: current
             ? {
                 key: current.key,
@@ -200,6 +203,7 @@ export async function launchPilot({
       app.post('/control/open', async (req, reply) => {
         const { game, mode, address } = req.body ?? {};
         if (
+          !games.includes(game) ||
           !Object.hasOwn(allowed, game) ||
           !allowed[game].includes(mode) ||
           !available().includes(address)

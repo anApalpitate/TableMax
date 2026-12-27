@@ -404,6 +404,11 @@ function PokemonScreen({ session }: { session: RoomSession }) {
 }
 
 export const client: GameClient = {
+  table: {
+    scene: () => import('../table/index'),
+    guide: () => import('../table/guide'),
+    hideSaveReceipt: true,
+  },
   Screen: PokemonScreen,
   savedChanges: (before, after) =>
     savedChanges(before as PokemonView, after as PokemonView),

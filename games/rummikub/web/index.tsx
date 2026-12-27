@@ -487,6 +487,10 @@ function RummikubScreen({ session }: { session: GameHost }) {
 }
 
 export const client: GameClient = {
+  table: {
+    scene: () => import('../table/index'),
+    guide: () => import('../table/guide'),
+  },
   turnPrompt(view, seat) {
     const g = view as RummikubView;
     return (

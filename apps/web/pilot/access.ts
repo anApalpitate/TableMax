@@ -12,6 +12,7 @@ export type Place = {
   ok: true;
   admin: boolean;
   addresses?: string[];
+  games?: PilotGame[];
   table: Table | null;
 };
 export const desktop = location.pathname === '/host';

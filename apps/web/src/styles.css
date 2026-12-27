@@ -18,12 +18,14 @@ body {
 a {
   color: inherit;
 }
-button,
-input,
-select {
+/* Game-owned tables supply their own element defaults. Platform dialogs and
+   legacy screens still share the existing controls. */
+button:where(:not(.table-playfield *)),
+input:where(:not(.table-playfield *)),
+select:where(:not(.table-playfield *)) {
   font: inherit;
 }
-button,
+button:where(:not(.table-playfield *)),
 .button {
   min-height: 46px;
   padding: 10px 20px;
@@ -36,7 +38,7 @@ button,
   text-decoration: none;
   text-align: center;
 }
-button:disabled {
+button:disabled:where(:not(.table-playfield *)) {
   cursor: default;
   opacity: 0.5;
 }
@@ -52,7 +54,7 @@ select:focus-visible {
   margin: auto;
   padding: 32px 48px;
 }
-header {
+header:where(:not(.table-playfield *)) {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -99,13 +101,13 @@ header {
   color: #61796b;
   margin: 0 0 10px;
 }
-h1 {
+h1:where(:not(.table-playfield *)) {
   font-size: clamp(30px, 4vw, 46px);
   line-height: 1.25;
   letter-spacing: -0.04em;
   margin: 0 0 18px;
 }
-h2 {
+h2:where(:not(.table-playfield *)) {
   font-size: 23px;
   line-height: 1.35;
   margin: 0 0 14px;
@@ -266,16 +268,16 @@ h2 {
   border-radius: 16px;
   background: #fff1c5;
 }
-details {
+details:where(:not(.table-playfield *)) {
   margin-top: 20px;
   font-size: 14px;
 }
-summary {
+summary:where(:not(.table-playfield *)) {
   cursor: pointer;
   min-height: 44px;
   padding-top: 8px;
 }
-textarea {
+textarea:where(:not(.table-playfield *)) {
   width: 100%;
   min-height: 90px;
   overflow-wrap: anywhere;
@@ -312,13 +314,13 @@ button {
   margin-top: 22px;
   overflow-wrap: anywhere;
 }
-label {
+label:where(:not(.table-playfield *)) {
   display: block;
   font-size: 15px;
   margin: 15px 0 7px;
 }
-input,
-select {
+input:where(:not(.table-playfield *)),
+select:where(:not(.table-playfield *)) {
   width: 100%;
   padding: 11px 12px;
   border: 1px solid #c9d4c8;
@@ -437,7 +439,7 @@ select {
   min-height: 22px;
   overflow-wrap: anywhere;
 }
-footer {
+footer:where(:not(.table-playfield *)) {
   display: flex;
   justify-content: space-between;
   color: #78877c;
@@ -461,7 +463,7 @@ footer {
     padding: max(24px, env(safe-area-inset-top)) 20px
       max(24px, env(safe-area-inset-bottom));
   }
-  header {
+  header:where(:not(.table-playfield *)) {
     flex-wrap: wrap;
   }
   .brand {
@@ -532,10 +534,10 @@ footer {
   .echo-row {
     flex-direction: column;
   }
-  footer {
+  footer:where(:not(.table-playfield *)) {
     display: block;
   }
-  footer span {
+  footer:where(:not(.table-playfield *)) span {
     display: block;
     margin-top: 5px;
   }

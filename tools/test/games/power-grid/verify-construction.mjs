@@ -1,3 +1,4 @@
+// This suite exercises the retained light table and its own controls.
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
@@ -104,7 +105,7 @@ await verifyTable('power-grid', async (env) => {
   const checks = (env.report.checks = {});
   await withTable(
     { ...env, matrix },
-    { game, scene, seed: 728, names },
+    { surface: 'flat', game, scene, seed: 728, names },
     async ({
       open,
       view,

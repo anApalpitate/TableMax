@@ -1,0 +1,375 @@
+import { Mesh, Material as M, tau, type Point } from './geometry';
+import { base, mid, type Layout, type Rect } from './layout';
+
+export function terrain(layout: Layout, draw: boolean) {
+  const mesh = new Mesh();
+  const u = layout.unit,
+    w = layout.w / u,
+    h = layout.h / u;
+  const tilt = layout.publicTable ? 0.744 : 0.653;
+  const lift = Math.sqrt(1 - tilt * tilt);
+  const depth = (y: number, z = 0) => (y + z * lift) / tilt;
+  let seed = 315;
+  const dice = () => {
+    seed = (seed * 48271) % 2147483647;
+    return seed / 2147483647;
+  };
+  const pick = (colors: number[]) =>
+    colors[Math.floor(dice() * colors.length)]!;
+  const grass = 0x83bf57;
+  const bark = 0x8a5437;
+  const cream = 0xffebbc;
+  const sand = 0xe2a956;
+  const cedar = 0xb35f2d;
+  const dark = 0x194441;
+  const gold = 0xffc457;
+  const water = 0x47c8cb;
+  const river = (y: number) => w * (0.53 + 0.45 * Math.sin(y * 0.0036 - 2.45));
+  const ground = depth(h * 0.194);
+  function landscape() {
+    mesh.block(w / 2, ground + h, -32, w + 240, h * 2, 32, grass, M.grass);
+    for (let i = -150; i < w + 220; i += 120) {
+      const a = 55 + dice() * 45;
+      const x = i + 25 * dice();
+      mesh.round(x, ground - 68, 0, 104, 55, a * 0.88, 0xb6dedd, M.far);
+      mesh.round(
+        x,
+        ground - 49,
+        0,
+        103,
+        48,
+        a * 0.84,
+        pick([0x67c5b2, 0x77bdb9, 0x83cdbb]),
+        M.far,
+      );
+      mesh.round(
+        x + 15,
+        ground - 22,
+        -5,
+        111,
+        44,
+        a * 0.93,
+        pick([0x519f86, 0x53ac82, 0x6abf7a]),
+        M.far,
+      );
+    }
+    for (let x = -20; x < w + 80; x += 184) {
+      const y = ground - 80 + dice() * 21;
+      for (const k of [-1, 0, 1]) {
+        const r = 21 + dice() * 14;
+        mesh.round(
+          x + 24 * k,
+          y,
+          34 + 13 * (1 - Math.abs(k)),
+          r,
+          r * 0.7,
+          r * 0.8,
+          0xfffdf2,
+          M.cloud,
+          10,
+        );
+      }
+    }
+    for (let y = ground; y < depth(h + 106); y += 18) {
+      const a = river(y),
+        b = river(y + 18);
+      for (const [width, z, col, m] of [
+        [55, 0.5, 0x83ad4b, M.grass],
+        [47, 1.2, 0xffde8d, 0],
+        [42, 1.7, water, M.stream],
+      ] as const) {
+        mesh.quad(
+          [a - width, y, z],
+          [b - width, y + 18, z],
+          [b + width, y + 18, z],
+          [a + width, y, z],
+          col,
+          m,
+        );
+      }
+      const bank = dice() < 0.5 ? 1 : -1;
+      const radius = 3 + dice() * 7;
+      mesh.round(
+        a + (37 + dice() * 8) * bank,
+        y,
+        1,
+        radius,
+        radius * 0.82,
+        radius * 0.59,
+        pick([0x7f9b83, 0xafbea5, 0x9fa888]),
+        M.stone,
+        6,
+        3,
+      );
+    }
+  }
+  function collides(x: number, y: number, r: number) {
+    const sx = x * u,
+      sy = y * tilt * u;
+    return layout.boards.some(
+      ({ frame: b }) =>
+        sx > b.x - r * u &&
+        sx < b.x + b.w + r * u &&
+        sy > b.y - r * u &&
+        sy < b.y + b.h + 3 * r * u,
+    );
+  }
+  function oak(x: number, y: number, r: number) {
+    if (collides(x, y, r * 1.2)) return;
+    mesh.drum(x, y, 0, r * 0.19, r * 1.5, bark, M.wood, 0.7, 6);
+    mesh.round(
+      x,
+      y,
+      r * 0.35,
+      r * 0.72,
+      r * 0.7,
+      r * 0.44,
+      0x518346,
+      M.leaf,
+      8,
+      4,
+    );
+    for (let k = 0; k < 4; k++) {
+      const a = (k * tau) / 3;
+      mesh.round(
+        x + (k ? Math.sin(a) * r * 0.5 : 0),
+        y + (k ? Math.cos(a) * r * 0.45 : 0),
+        r * (k ? 1.3 : 1.93),
+        r * 0.81,
+        r * 0.75,
+        r * 0.88,
+        k ? pick([0x4da956, 0x75b943, 0x5aa64a, 0x74bc4a]) : 0x9ed542,
+        M.leaf,
+        8,
+        5,
+      );
+    }
+    for (let k = 0; k < 5; k++) {
+      const a = tau * dice();
+      const n = r * (0.09 + dice() * 0.06);
+      mesh.round(
+        x + Math.cos(a) * r * 0.92,
+        y + Math.sin(a) * r * 0.86,
+        r * (1.72 + dice() * 0.3),
+        n,
+        n,
+        n * 1.16,
+        pick([0xf57240, 0xffbd3f, 0xf05e42]),
+        0,
+        6,
+        4,
+      );
+    }
+  }
+  function pine(x: number, y: number, r: number) {
+    if (collides(x, y, r)) return;
+    mesh.drum(x, y, 0, r * 0.14, r * 1.18, bark, M.wood, 0.98, 7);
+    for (let i = 0; i < 3; i++) {
+      mesh.drum(
+        x,
+        y,
+        (0.72 + i * 0.69) * r,
+        (1 - i * 0.21) * r,
+        r * 1.48,
+        [0x1a7d57, 0x29985e, 0x49ae63][i]!,
+        M.leaf,
+        0.06,
+        9,
+      );
+    }
+  }
+  function fence(x: number, y: number, length: number) {
+    for (let i = 0; i < length; i++) {
+      mesh.block(x + i * 21, y, 1, 7, 7, 30, cream, M.wood);
+      mesh.drum(x + i * 21, y, 31, 5, 5, sand, M.wood, 0.01, 4);
+    }
+    for (const height of [9, 21])
+      mesh.block(
+        x + (length - 1) * 10.5,
+        y - 3,
+        height,
+        length * 21,
+        4,
+        6,
+        0xf5ce7c,
+        M.wood,
+      );
+  }
+  function mill(x: number, y: number, s: number) {
+    if (collides(x, y, 40)) return;
+    mesh.drum(x, y, 0, s * 25, s * 76, cream, 0, 0.71, 12);
+    mesh.drum(x, y, 0, s * 27, s * 12, cedar, M.wood, 0.95, 12);
+    mesh.drum(x, y, s * 71, s * 24, s * 7, 0x89372a, M.wood, 1, 12);
+    mesh.drum(x, y, s * 78, s * 25, s * 26, 0xe55339, 0, 0.25, 12);
+    mesh.round(x, y, s * 105, s * 6, s * 6, s * 6, gold, M.brass);
+    mesh.block(x, y + s * 23, 0, s * 14, s * 4, s * 25, bark, M.wood);
+    mesh.block(x, y + s * 20, s * 36, s * 11, s * 3, s * 13, dark);
+    const blade = (angle: number, r: number, offset = 0): Point => [
+      x + s * (Math.cos(angle) * r - Math.sin(angle) * offset),
+      y + s * 27,
+      s * (68 + Math.sin(angle) * r + Math.cos(angle) * offset),
+    ];
+    for (let k = 0; k < 4; k++) {
+      const a = (tau * k) / 4 + 0.53;
+      mesh.bar(blade(a, 0), blade(a, 52), s * 1.9, bark, M.wood);
+      for (let i = 0; i < 7; i++) {
+        const d = 18 + i * 4.6;
+        mesh.quad(
+          blade(a, d),
+          blade(a, d + 4.2),
+          blade(a, d + 4.2, 11),
+          blade(a, d, 11),
+          i === 5 ? 0xe94c36 : 0xfff7df,
+        );
+      }
+    }
+    mesh.round(x, y + s * 29, s * 68, s * 6, s * 6, s * 6, 0xe14830, M.brass);
+  }
+  function sprigs() {
+    for (let i = 0; i < 470; i++) {
+      const x = dice() * w,
+        y = ground + dice() * depth(h * 0.85);
+      if (Math.abs(river(y) - x) < 44) continue;
+      const r = 2 + dice() * 4;
+      const color = pick([0x7aad36, 0x9cdc48, 0xc4e85a, 0x51ab4f, 0x80c239]);
+      for (let j = -1; j <= 1; j++)
+        mesh.tri(
+          [x + j * r, y, 0],
+          [x + j * r + r * 0.9, y, 0],
+          [x + j * r * 2, y - r, r * (1 + dice())],
+          color,
+          M.leaf,
+        );
+      if (i % 3) continue;
+      const petal = pick([0xfffadc, 0xfffefa, 0xffe165, 0xfa8b82]);
+      const scale = 0.52 + 0.65 * dice();
+      for (let k = 0; k < 5; k++) {
+        const a = (tau * k) / 5;
+        mesh.drum(
+          x + Math.cos(a) * 4 * scale,
+          y + Math.sin(a) * 4 * scale,
+          6,
+          2.5 * scale,
+          1.5,
+          petal,
+          0,
+          0.85,
+          5,
+        );
+      }
+      mesh.drum(x, y, 7, 2 * scale, 2, 0xffa220, 0, 1.05, 6);
+    }
+  }
+  function trays(frame: Rect) {
+    const x = mid(frame) / u,
+      y = depth((frame.y + frame.h * 0.5) / u, 29);
+    const width = frame.w / u,
+      d = frame.h / u / tilt;
+    const radius = Math.min(width * 0.1, d * 0.14);
+    function layer(
+      z: number,
+      high: number,
+      inset: number,
+      c: number,
+      m: number,
+    ) {
+      mesh.block(
+        x,
+        y,
+        z,
+        width - inset * 2,
+        d - inset * 2,
+        high,
+        c,
+        m,
+        Math.max(5, radius - inset),
+      );
+    }
+    layer(0, 10, 3, 0x65331f, M.wood);
+    layer(9, 12, 0, 0xb86130, M.wood);
+    layer(21, 4, -1, 0x7e3920, M.wood);
+    layer(25, 4, -1, gold, M.brass);
+    layer(29, 5, 0, 0xf0a65a, M.wood);
+    layer(34, 1, 3, 0xffdb87, M.wood);
+    layer(35, 1, 7, 0x945124, M.wood);
+    layer(36, 1, 10, 0x414436, M.wood);
+    layer(37, 0.7, 12, 0x316557, 0);
+    for (const ix of [-1, 1])
+      for (const iy of [-1, 1]) {
+        const a = x + ix * (width * 0.5 - 11),
+          b = y + iy * (d * 0.5 - 11);
+        mesh.drum(a, b, 35, 4, 1, 0x995222, M.brass);
+        mesh.drum(a, b, 36, 3, 2, gold, M.brass);
+      }
+  }
+  function stand(cx: number, cy: number, r: number, tall: boolean) {
+    const x = cx / u,
+      y = depth(cy / u, tall ? 53 : 31),
+      radius = r / u;
+    const drum = (
+      z: number,
+      high: number,
+      scale: number,
+      c: number,
+      m: number,
+      top = 1,
+    ) => mesh.drum(x, y, z, radius * scale, high, c, m, top, 52, 0.518);
+    drum(0, 10, 0.99, 0x6e3523, M.wood);
+    drum(10, 6, 1, gold, M.brass);
+    drum(16, tall ? 28 : 9, 0.96, 0x99552e, M.wood);
+    const rise = tall ? 44 : 25;
+    drum(rise, 4, 1, 0x693929, M.wood);
+    drum(rise + 4, 5, 1, gold, M.brass, 0.98);
+    drum(rise + 9, 1, 0.926, 0x078174, M.brass);
+    drum(rise + 10, 1, 0.85, 0xffd476, M.brass);
+    drum(rise + 11, 1, 0.815, tall ? 0xffecaa : 0xfada94, M.wood);
+    for (let i = 0; i < 28; i++) {
+      const a = (tau * i) / 28;
+      mesh.drum(
+        x + Math.cos(a) * radius * 0.9,
+        y + Math.sin(a) * radius * 0.486,
+        rise + 10,
+        2,
+        1,
+        cream,
+        M.brass,
+        1,
+        6,
+      );
+    }
+  }
+  landscape();
+  for (let x = -10; x < w + 60; x += 36 + dice() * 52) {
+    if (Math.abs(x - river(ground)) > 48)
+      pine(x, ground + 19 + dice() * 32, 10 + dice() * 18);
+  }
+  fence(w * 0.375, ground + 65, Math.floor((w * 0.25) / 21));
+  mill(w * (layout.publicTable ? 0.4 : 0.33), ground + 64, 1.07);
+  mill(w * 0.925, ground + 53, 0.79);
+  for (const edge of [-1, 1]) {
+    const at = (d: number) => w * (edge === 1 ? 1 : 0) - edge * d;
+    for (let i = 0; i < 13; i++) {
+      const x = at(dice() * 56 - 8),
+        y = ground + i * h * 0.097;
+      if (Math.abs(river(y) - x) > 43)
+        (i % 3 ? oak : pine)(x, y, 18 + dice() * 27);
+    }
+    oak(at(68), ground + 76, 29);
+    oak(at(83), depth(h + 31), 45);
+    oak(at(142), depth(h + 51), 31);
+  }
+  sprigs();
+  for (const board of layout.boards) trays(board.frame);
+  const stage = layout.stage;
+  if (!draw || layout.publicTable)
+    stand(
+      mid(stage),
+      stage.y + stage.h * (layout.score ? 0.665 : 0.827),
+      Math.min(stage.w * 0.448, stage.h * 0.56),
+      layout.score,
+    );
+  if ((draw || layout.publicTable) && !layout.score)
+    for (const p of layout.sources)
+      stand(mid(p), base(p) - p.h * 0.07, p.w * 0.541, false);
+  return { mesh, tilt, lift, w, h };
+}

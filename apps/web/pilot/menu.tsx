@@ -188,7 +188,7 @@ export function Menu({
                   disabled={locked}
                   onClick={() => void perform({ type: 'lifecycle', action })}
                 >
-                  查看下一航次
+                  {lifecycleName(action)}
                 </button>
               ))}
               {host && ended && (
@@ -274,4 +274,20 @@ export function Menu({
       </div>
     </dialog>
   );
+}
+
+function lifecycleName(action: unknown) {
+  const key = (action as { type: string }).type;
+  switch (key) {
+    case 'next-voyage':
+      return '查看下一航次';
+    case 'next-round':
+      return '开始下一轮';
+    case 'next-game':
+      return '开始下一局';
+    case 'skip-discussion':
+      return '跳过当前发言';
+    default:
+      return '继续对局';
+  }
 }
