@@ -411,6 +411,39 @@ await verifyTable('rummikub', async (env) => {
         'Draft lost or duplicated a physical tile',
       );
       await snap(phone, 'valid');
+      const initialSize = phone.page.viewportSize();
+      await phone.page.setViewportSize({ width: 568, height: 320 });
+      await snap(phone, 'short-opening');
+      const rail = field(phone).locator('.rm-rail');
+      assert.equal(
+        await rail.locator('.rm-actor strong').innerText(),
+        '轮到你',
+      );
+      assert.match(
+        await rail.locator('.rm-stage-name').innerText(),
+        /33\s*\/\s*30/,
+      );
+      assert(
+        await rail.evaluate((el) =>
+          ['.rm-actor strong', '.rm-stage-name'].every((key) => {
+            const cell = el.querySelector(key);
+            const text = document.createRange();
+            text.selectNodeContents(cell);
+            const box = cell.getBoundingClientRect();
+            return (
+              box.width > 0 &&
+              cell.scrollWidth <= cell.clientWidth + 1 &&
+              [...text.getClientRects()].every(
+                (r) => r.left >= box.left - 1 && r.right <= box.right + 1,
+              )
+            );
+          }),
+        ),
+        'The current turn and opening points must both fit',
+      );
+      await phone.page.setViewportSize(initialSize);
+      equal(await draft(), proposal, 'Compact view changed the active draft');
+
       await checkDraftRotation(env, scene, phone, submissions, draft);
       assert.equal(submissions(), attempts);
       assert.equal(host().revision, rev);

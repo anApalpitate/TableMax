@@ -299,7 +299,7 @@ function Turn({ game, host, root, scope, saved, box }: TurnProps) {
       ? '只能过牌'
       : mine
         ? !self.opened
-          ? '首出 ' + check.points + ' / 30 点'
+          ? '首出 ' + check.points + '/30点'
           : changed || picked.length
             ? '试拼 ' + count + ' 张'
             : '可重组'
@@ -365,6 +365,7 @@ function Turn({ game, host, root, scope, saved, box }: TurnProps) {
           {actor && (
             <div
               className="rm-actor"
+              data-mine={active}
               data-rm-seat={self && !active ? actor : undefined}
               data-table-hint={name(scene, actor) + ' 行动中'}
             >

@@ -813,3 +813,26 @@
   .rm-stage-name:not([data-waiting='true']) {
   font-variant-numeric: tabular-nums;
 }
+@container (max-width:700px) {
+  .rm-table .rm-stage[data-role='player'] .rm-rail {
+    gap: 4px;
+    padding-inline: 4px;
+  }
+  .rm-table .rm-stage[data-role='player'] .rm-actor {
+    gap: 4px;
+  }
+  .rm-table .rm-stage[data-role='player'] .rm-actor strong {
+    flex: none;
+  }
+  .rm-table .rm-stage[data-role='player'] .rm-stage-name {
+    font-size: 18px;
+  }
+}
+@container (max-width:535px) {
+  .rm-table
+    .rm-stage[data-role='player']
+    .rm-actor[data-mine='true']
+    .rm-medal {
+    display: none;
+  }
+}
