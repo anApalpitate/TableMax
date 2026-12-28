@@ -43,11 +43,14 @@ export function Mast({
         className="mh-actor"
         type="button"
         aria-label="查看同桌与行情"
+        data-table-hint={title + ' ' + p.label(current) + '，查看同桌与行情'}
+        data-long={[...p.label(current)].length > 4}
         onClick={() => open('table')}
       >
         {current && <Seat id={current} />}
         <span className="mh-actor-label">{title}</span>
         <strong>{p.label(current)}</strong>
+        {current && <span className="mh-position">{p.seat(current)}</span>}
         {(p.acting || (p.result && p.me)) && <em>我</em>}
       </button>
       <h2>{p.name}</h2>
@@ -142,7 +145,9 @@ function Bid({ send }: { send: Send }) {
         <span>额度不足，无法加价</span>
       ) : (
         <>
-          <span className="mh-cap">上限 {high}</span>
+          <span className="mh-cap" data-table-hint="含可抵押股份的借款额度">
+            最多出 {high}
+          </span>
           <div className="mh-price">
             {[-5, -1, 1, 5].map((step) => (
               <span key={step}>
@@ -192,7 +197,7 @@ function Bid({ send }: { send: Send }) {
           </button>
           {d.bid > (p.self?.cash ?? 0) && (
             <span className="mh-on-credit">
-              中标须押 {Math.ceil((d.bid - p.self!.cash) / 12)} 股
+              中标须抵押 {Math.ceil((d.bid - p.self!.cash) / 12)} 股
             </span>
           )}
         </>
@@ -322,7 +327,7 @@ function PlayerActions({ send, near }: { send: Send; near: string }) {
             disabled={pending}
             onClick={() => commit('pass')}
           >
-            放弃余下派遣
+            本航次不再派人
           </button>
         </>
       );
@@ -419,7 +424,7 @@ function PlayerActions({ send, near }: { send: Send; near: string }) {
       return d.title ? (
         <BondCheck />
       ) : (
-        <span>选择要质押的股份，凑够后自动付款</span>
+        <span>点股份抵押，每股借 12，凑够即付款</span>
       );
     default:
       return null;

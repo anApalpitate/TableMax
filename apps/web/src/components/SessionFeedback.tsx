@@ -34,7 +34,10 @@ export function SessionFeedback({
           className={`feedback ${session.messageKind === 'saved' ? 'saved-acknowledgement' : ''}`}
           aria-live="polite"
         >
-          {message}
+          {mode === 'messages' &&
+          message === feedbackText('session.reconnecting')
+            ? feedbackText('session.tableReconnect')
+            : message}
         </p>
       )}
       {session.admissionPending && (

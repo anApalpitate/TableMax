@@ -612,3 +612,63 @@
   background: #fffced;
   border-left: 4px solid #256459;
 }
+
+.kw-tally .kw-sign .kw-person > strong,
+.kw-leaderboard .kw-person > strong,
+.kw-roster .kw-person > strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+@container kw (width<900px) or (height<500px) {
+  .kw-tally .kw-sign {
+    flex-wrap: wrap;
+    gap: 3px 8px;
+    justify-content: space-between;
+    line-height: 1.18;
+  }
+  .kw-tally .kw-sign .kw-person {
+    gap: 0.3em;
+  }
+  .kw-tally .kw-sign .kw-face {
+    width: 1.55em;
+    height: 1.55em;
+  }
+  .kw-tally .kw-sign strong {
+    font-size: 16px;
+  }
+  .kw-roster .kw-person,
+  .kw-leaderboard .kw-person {
+    font-size: 16px;
+    gap: 0.4em;
+  }
+  .kw-leaderboard > div,
+  .kw-leaderboard > button {
+    grid-template-columns: minmax(0, 1fr) repeat(3, 2.45em);
+  }
+  .kw-leaderboard > div {
+    min-height: 28px;
+  }
+  .kw-leaderboard > button {
+    padding: 2px;
+  }
+  .kw-leaderboard > button b {
+    font-size: 18px;
+  }
+  .kw-leaderboard > div > b:first-child {
+    justify-self: start;
+    padding-left: 6px;
+  }
+}
+@container kw (width<710px) {
+  .kw-tally .kw-sign {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 5px;
+  }
+  .kw-tally .kw-sign > b {
+    white-space: normal;
+    max-width: 3em;
+    text-align: center;
+  }
+}

@@ -97,6 +97,7 @@ export function Person({
   return (
     <span
       className="kw-person"
+      data-long={[...seat.name].length > 4}
       style={ink(seat.color)}
       data-table-hint={seat.name}
       aria-label={seat.name}

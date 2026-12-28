@@ -272,7 +272,7 @@ function Centre({ selected }: { selected: CardFace | undefined }) {
               <span className="ma-work-number">
                 {show
                   .map((card) => String(card.artIndex).padStart(2, '0'))
-                  .join(' + ')}
+                  .join('＋')}
               </span>
             </div>
             {selected ? (

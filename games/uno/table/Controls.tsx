@@ -323,7 +323,7 @@ function Response({ ctx }: { ctx: Controls }) {
         <strong>
           {t.myTurn
             ? t.plays.length
-              ? '选一张出牌'
+              ? '选一张打出'
               : t.find('draw')
                 ? '请摸一张'
                 : '等待出牌'
@@ -394,6 +394,20 @@ export function Cockpit({ ctx }: { ctx: Controls }) {
     shout = t.find('declare-uno'),
     caught = t.find('catch-uno');
   const color = g.activeColor;
+  // The reference colour is public. Only a completed challenge can reveal
+  // evidence, and only to the challenger.
+  const challenge = t.find('challenge-draw-four') && g.drawFour;
+  const reminder = challenge
+    ? '上家有' +
+      COLOR_LABELS[challenge.previousColor] +
+      '牌才违规，质疑错多摸 2 张'
+    : t.myTurn && t.cost && !t.plays.length
+      ? '补 ' + t.cost + ' 张后跳过本回合'
+      : caught && g.unoWindow
+        ? g.seatOrder.indexOf(g.unoWindow.seatId) +
+          1 +
+          ' 号还没喊 UNO，抓到罚摸 2 张'
+        : undefined;
   return (
     <>
       <button
@@ -447,8 +461,13 @@ export function Cockpit({ ctx }: { ctx: Controls }) {
         >
           可出 {ctx.d.legal.size}
         </button>
-        <button className="u8-line" onClick={() => open('history')}>
-          {t.raw || '已发牌'}
+        <button
+          className="u8-line"
+          onClick={() => open('history')}
+          data-table-hint={reminder ? t.raw : undefined}
+          data-rule={!!reminder}
+        >
+          {reminder || t.raw || '已发牌'}
         </button>
         {shout ? (
           <button
@@ -467,7 +486,7 @@ export function Cockpit({ ctx }: { ctx: Controls }) {
             onClick={() => submit(caught)}
           >
             {wait > 0
-              ? '抓漏 ' + (Math.ceil(wait / 100) / 10).toFixed(1) + ' 秒'
+              ? (Math.ceil(wait / 100) / 10).toFixed(1) + ' 秒后可抓'
               : '抓漏 ' +
                 (caught.type === 'catch-uno' && f.w < 740
                   ? g.seatOrder.indexOf(caught.target) + 1 + ' 号'

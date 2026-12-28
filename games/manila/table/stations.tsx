@@ -111,7 +111,7 @@ function Course({ b }: { b: BoatView }) {
         : !vacant
           ? '舱满'
           : place
-            ? '付' + fee + ' 分' + pay
+            ? '付' + fee + ' 均分' + pay
             : '余 ' + vacant + ' 舱';
   const ruler = anchors?.tags['ruler-' + id];
   const wide = ruler && ruler[2] > 0.281;

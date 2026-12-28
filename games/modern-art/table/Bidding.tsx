@@ -155,7 +155,7 @@ function Price({ lot }: { lot: Lot }) {
     case 'sealed':
       return (
         <>
-          已封存 {lot.submitted.length} / {game.seatOrder.length}
+          已提交 {lot.submitted.length} / {game.seatOrder.length}
         </>
       );
     case 'double':
@@ -295,15 +295,15 @@ function Difference({ lot, amount }: { lot: Lot; amount: number }) {
   const total =
     currentArt(game, lot.cards[0]!.artistId).currentValue * lot.cards.length;
   const before = game.self!.cash;
-  if (lot.kind === 'sealed' && amount === 0) return <>0 表示不投标</>;
+  if (lot.kind === 'sealed' && amount === 0) return <>出 0 就点「不投标」</>;
   return (
     <>
       {lot.kind === 'fixed' && lot.fixedPrice === null
-        ? '若自购余'
-        : '若买入余'}{' '}
+        ? '自购后剩'
+        : '买下后剩'}{' '}
       {before - amount}{' '}
       <span data-costly={amount > total}>
-        预计差额 {signed(total - amount)}
+        估价减出价 {signed(total - amount)}
       </span>
     </>
   );
@@ -320,7 +320,7 @@ function Raise({ lot, amounts }: { lot: Lot; amounts: Money[] }) {
     fixed = lot.kind === 'fixed';
   const label = sealed ? '密封金额' : fixed ? '挂牌金额' : '出价金额';
   const primary = sealed
-    ? '封存'
+    ? '投暗标'
     : fixed
       ? '挂价'
       : lot.kind === 'once'
@@ -393,7 +393,7 @@ function Raise({ lot, amounts }: { lot: Lot; amounts: Money[] }) {
         {chosen ? (
           <Difference lot={lot} amount={chosen.amount} />
         ) : Number(raw) < min ? (
-          '最低要出 ' + min + '，请重新调价'
+          '至少出 ' + min + '，点「最低」跟价'
         ) : (
           '请输入 ' + min + ' 至 ' + max + ' 的整数'
         )}
@@ -428,7 +428,7 @@ export function BidDesk({ lot }: { lot: Lot }) {
   const buy = legal.find((a) => a.type === 'buy');
   const title =
     lot.kind === 'sealed'
-      ? '密封后锁定'
+      ? '投标后不能改'
       : lot.kind === 'fixed' && lot.fixedPrice === null
         ? '无人买须自购'
         : lot.kind === 'once'

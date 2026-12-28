@@ -1,3 +1,7 @@
+import {
+  names as reviewNames,
+  measureTableReading,
+} from '../support/table-readability.mjs';
 import assert from 'node:assert/strict';
 import { setTimeout as wait } from 'node:timers/promises';
 import { RandomSource } from '../../../packages/platform-core/src/random.ts';
@@ -42,7 +46,10 @@ assert(recipe.counts.includes(count));
 const game = await import('../../../games/' + gameId + '/index.ts');
 assert.equal(game.rules.manifest.id, gameId);
 const match = gameId + '-' + count;
-const names = Array.from({ length: count }, (_, i) => '牌友' + (i + 1));
+const review = process.env.TABLEMAX_REVIEW_TURNS === '1';
+const names = review
+  ? reviewNames.slice(0, count)
+  : Array.from({ length: count }, (_, i) => '牌友' + (i + 1));
 function geometry(root) {
   return {
     width: innerWidth,
@@ -122,6 +129,64 @@ await verifyTable(
           }
           ++result.syncs;
         };
+        const reviewFrame = async (client, label) => {
+          const m = await client.capture(label, measureTableReading);
+          assert.equal(
+            m.reachableAfterScroll,
+            m.scrollClipped,
+            label +
+              ' reachable after scroll ' +
+              JSON.stringify(m.controlIssues),
+          );
+          assert(m.overflow <= 1, label + ' table overflow');
+          for (const k of ['small', 'hiddenCenter', 'nameless', 'smallText'])
+            assert.equal(
+              m[k],
+              0,
+              label + ' ' + k + ' ' + JSON.stringify(m.controlIssues),
+            );
+          if (label !== 'result') return;
+          if (gameId === 'pokemon-encounters' && client === player) {
+            assert.equal(m.scoreColumns?.length, 3);
+            for (const col of m.scoreColumns)
+              assert(
+                col.misalignment < 1 &&
+                  col.gap >= 0 &&
+                  col.lines === 1 &&
+                  col.fits,
+                JSON.stringify(col),
+              );
+          }
+          if (['uno', 'rummikub'].includes(gameId)) {
+            assert.equal(m.finalScores?.rows, count);
+            assert.equal(
+              m.finalScores.fullyVisible,
+              count,
+              'All scores above the replay controls',
+            );
+          }
+        };
+        const original = player.page.viewportSize();
+        const small = { width: 568, height: 320 };
+        const reviewed = new Set();
+        if (review) {
+          result.turns = [];
+          await player.page.setViewportSize(small);
+          await send(hostToken, { type: 'pause' });
+          assert.equal(host().paused, true);
+          for (const c of clients) {
+            await c.sync();
+            await c.frame.locator('.table-notice').waitFor();
+            assert.equal(
+              await c.frame.locator('.table-playfield[inert]').count(),
+              1,
+            );
+            await reviewFrame(c, 'paused');
+          }
+          await send(hostToken, { type: 'resume' });
+          await player.sync();
+          await player.page.setViewportSize(original);
+        }
         const start = host();
         assert.equal(start.status, 'playing');
         const seats = tokens.map((t) => view(t).self.seatId);
@@ -130,6 +195,7 @@ await verifyTable(
         const random = new RandomSource(6001 + count);
         const signal = AbortSignal.timeout(480000);
         await check('start');
+        if (review) await player.page.setViewportSize(small);
         const visited = new Set();
         while (host().status === 'playing' && result.steps < 2400) {
           signal.throwIfAborted();
@@ -156,6 +222,24 @@ await verifyTable(
               signal,
             });
             assert(choice?.action, 'No action in ' + stage);
+            if (review && token === tokens[0] && reviewed.size < 8) {
+              const key = JSON.stringify([stage, choice.action.type]);
+              if (!reviewed.has(key)) {
+                reviewed.add(key);
+                const label = 'decision-' + reviewed.size;
+                const rev = prior.revision;
+                await player.sync();
+                await reviewFrame(player, label);
+                assert.equal(view(token).decisionId, own.decisionId);
+                assert.equal(host().revision, rev);
+                result.turns.push({
+                  label,
+                  stage,
+                  action: choice.action.type,
+                  revision: rev,
+                });
+              }
+            }
             // The legal action list can include a response that must wait for
             // another seat's timed reaction window, even in test play mode.
             const timing = own.actionTiming?.find(
@@ -214,6 +298,12 @@ await verifyTable(
           assert.equal(snapshot.status, 'ended');
           assert.equal(snapshot.self.seatId, seats[index]);
           assert.equal(snapshot.revision, host().revision);
+        }
+        if (review) {
+          assert(reviewed.size > 0);
+          await reviewFrame(player, 'result');
+          await player.page.setViewportSize(original);
+          await reviewFrame(admin, 'result');
         }
         await check('ended');
         result.lastRevision = host().revision;

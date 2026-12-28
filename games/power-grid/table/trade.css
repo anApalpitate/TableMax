@@ -1268,3 +1268,19 @@
   top: -6px;
   transform: rotate(14deg);
 }
+
+@container stage (width < 900px) {
+  .kw-dial .kw-spot {
+    gap: 0.32em;
+    font-size: 18px;
+  }
+  .kw-dial .kw-spot .kw-person {
+    gap: 0.4em;
+  }
+  .kw-dial .kw-spot .kw-person strong {
+    font-size: 16px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+}

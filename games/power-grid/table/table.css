@@ -386,15 +386,28 @@
 }
 .kw-brief button {
   color: var(--lit);
-  min-width: 0;
+  min-width: 44px;
   max-width: 100%;
   padding: 0 3px;
   gap: 4px;
   white-space: nowrap;
 }
-.kw-brief button > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
+.kw-brief .kw-ico {
+  display: none;
+}
+@container brief (width < 158px) {
+  .kw-brief button > :is(b, span) {
+    display: none;
+  }
+  .kw-brief button {
+    background: #164443;
+    border: 1px solid #9bbfb280;
+  }
+  .kw-brief .kw-ico {
+    display: block;
+    width: 25px;
+    height: 25px;
+  }
 }
 .kw-brief b {
   background: var(--wire);
@@ -634,9 +647,21 @@
   .kw-head .kw-clock {
     font-size: 16px;
   }
-  .kw-brief {
-    display: block;
-    overflow: hidden;
+  .kw-brief:not(:empty) {
+    display: flex;
+    justify-content: center;
+    flex: 1 1 160px;
+    min-width: 44px;
+    container: brief / inline-size;
+  }
+  .kw-head :is(.kw-actor, h1, .kw-progress) {
+    flex: none;
+  }
+  .kw-head .kw-actor .kw-person[data-long='true'] strong {
+    display: none;
+  }
+  .kw-head .kw-actor:has([data-long='true']) > span:last-child {
+    display: inline;
   }
   .kw-head .kw-purse {
     flex: none;
@@ -735,5 +760,36 @@
   .kw-head .kw-progress {
     font-size: 16px;
     border: 0;
+  }
+}
+
+@container kw (width < 700px) {
+  .kw-head .kw-actor {
+    gap: 3px;
+    padding: 0 5px 0 2px;
+  }
+  .kw-head .kw-person {
+    font-size: 16px;
+  }
+  .kw-table .kw-head .kw-progress {
+    padding: 0 2px;
+  }
+  .kw-head h1 {
+    letter-spacing: 0;
+    font-size: 18px;
+  }
+  .kw-head .kw-purse b {
+    font-size: 18px;
+  }
+  .kw-head:has(.kw-swap) h1 span {
+    display: none;
+  }
+  .kw-head:has(.kw-swap) .kw-progress {
+    display: none;
+  }
+}
+@container kw (width < 550px) {
+  .kw-head .kw-progress {
+    display: none;
   }
 }

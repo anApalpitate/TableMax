@@ -103,6 +103,138 @@
 .table-feedback button {
   pointer-events: auto;
 }
+/* Keep the title, available actions and any outstanding save in one
+   surface. Only the notice scrolls if a recovery detail is unusually long. */
+dialog.table-pause {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  transform: none;
+  display: block;
+  width: clamp(22rem, 34vw, 38rem);
+  max-width: calc(100% - 2rem);
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  border: 2px solid #c99652;
+  background: linear-gradient(#fffef3, #fff3cf);
+  box-shadow:
+    0 16px 44px #071c26a1,
+    inset 0 -3px #d8b576;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+dialog.table-pause:has(.table-resume) {
+  width: clamp(25rem, 38vw, 40rem);
+}
+dialog.table-pause:not([open]) {
+  display: none;
+}
+.table-pause::backdrop {
+  background: radial-gradient(ellipse at center, #102f3966, #061b26a6);
+}
+.table-pause > header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: clamp(16px, 3.4vh, 36px) 20px;
+  border-bottom: 2px solid #dbad60;
+  color: #fff7dc;
+  background: radial-gradient(ellipse at 50% 0, #287064, #153f3b);
+  text-shadow: 0 2px 2px #002e2a;
+}
+.table-pause > header svg {
+  flex: none;
+}
+.table-pause > header div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.table-pause h2 {
+  margin: 0;
+  outline: none;
+  font-size: clamp(22px, 1.55vw, 34px);
+  line-height: 1.35;
+  letter-spacing: 0.05em;
+}
+.table-pause p {
+  margin: 4px 0 0;
+  font-size: 18px;
+  line-height: 1.4;
+}
+.table-pause-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 18px;
+  flex-wrap: wrap;
+}
+.table-pause-actions button {
+  flex: 1 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid #9a733a;
+  box-shadow:
+    0 2px #8c6635,
+    inset 0 1px #fffffcad;
+  font-size: clamp(18px, 1.2vw, 24px);
+  font-weight: 700;
+}
+.table-pause-actions svg {
+  width: 1.35em;
+  height: 1.35em;
+}
+.table-pause-actions .secondary {
+  background: #fff9e5;
+  color: #295149;
+}
+.table-pause-actions .table-resume {
+  background: linear-gradient(#237667, #135449);
+  border-color: #0c463f;
+  box-shadow:
+    0 2px #073b35,
+    inset 0 1px #86ad93;
+  color: white;
+}
+.table-pause-actions button:hover:enabled {
+  filter: brightness(1.08);
+}
+.table-pause-actions button:active:enabled {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+.table-pause-actions button:focus-visible {
+  outline-offset: 2px;
+}
+.table-feedback[data-reconnecting='true'] {
+  top: calc(54px + env(safe-area-inset-top, 0px));
+  color: #fffbe7;
+  background: #173d3d;
+  border: 2px solid #f7cc79;
+  box-shadow: 0 4px 14px #001c2580;
+  font-weight: 700;
+  gap: 9px;
+  line-height: 1.3;
+}
+.table-feedback > svg {
+  flex: none;
+}
+.table-pause .table-feedback {
+  position: static;
+  margin: 12px auto 0;
+  transform: none;
+  box-shadow: none;
+}
+.table-feedback .session-feedback {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
 .table-menu .table-menu-tools,
 .table-menu .table-menu-state,
 .table-menu .room-actions,

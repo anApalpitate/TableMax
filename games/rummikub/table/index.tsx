@@ -313,7 +313,9 @@ function Turn({ game, host, root, scope, saved, box }: TurnProps) {
         : waiting
           ? last
           : !changed
-            ? '试拼仅你可见，提交后才出牌'
+            ? self?.opened
+              ? '可重组桌面，至少出 1 张手牌'
+              : '选手牌再点「拼新组」，首出满 30 点'
             : check.issue ||
               '出 ' + count + ' 张，余 ' + draft.rack.length + ' 张';
   const firstError = check.errors.keys().next().value;

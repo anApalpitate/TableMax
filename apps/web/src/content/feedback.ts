@@ -40,6 +40,7 @@ const classifiedKeys: Partial<Record<FeedbackKind, readonly FeedbackKey[]>> = {
   connection: [
     'session.connecting',
     'session.reconnecting',
+    'session.tableReconnect',
     'session.syncFailed',
     'session.connectionFailed',
     'session.connectionUnconfirmed',

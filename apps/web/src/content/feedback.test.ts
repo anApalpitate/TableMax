@@ -20,6 +20,7 @@ it('keeps known connection states persistent', () => {
   const keys: FeedbackKey[] = [
     'session.connecting',
     'session.reconnecting',
+    'session.tableReconnect',
     'session.syncFailed',
     'session.connectionFailed',
     'session.connectionUnconfirmed',

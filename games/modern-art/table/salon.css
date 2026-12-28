@@ -949,3 +949,20 @@
 .ma-salon .ma-patron[data-self='true'] {
   box-shadow: inset 0 -4px #ffda82;
 }
+
+.ma-work-number {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ma-label .ma-artist {
+  text-wrap: balance;
+  line-height: 1.12;
+}
+@container exhibit (width<300px) {
+  .ma-label .ma-work-number {
+    font-size: 16px;
+  }
+  .ma-hall .ma-label .ma-artist {
+    font-size: 16px;
+  }
+}

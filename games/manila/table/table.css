@@ -1488,3 +1488,35 @@
     margin-block: 8px;
   }
 }
+
+.mh-mast .mh-actor .mh-position {
+  display: none;
+}
+@container harbor (max-width: 900px) {
+  .mh-mast .mh-actor[data-long='true'] strong {
+    display: none;
+  }
+  .mh-mast .mh-actor[data-long='true'] .mh-position {
+    display: inline;
+    white-space: nowrap;
+    font-size: 18px;
+    color: #fff3ca;
+  }
+}
+@container harbor (max-width: 700px) {
+  .mh-mast .mh-actor {
+    flex: none;
+  }
+  .mh-mast .mh-actor .mh-position {
+    display: inline;
+    white-space: nowrap;
+    font-size: 18px;
+    color: #fff3ca;
+  }
+  .mh-mast .mh-actor strong {
+    display: none;
+  }
+  .mh-plain .mh-lane .mh-seal > span {
+    white-space: nowrap;
+  }
+}

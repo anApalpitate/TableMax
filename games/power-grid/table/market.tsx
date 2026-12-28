@@ -155,7 +155,7 @@ export function Auction() {
         <div className="kw-dial">
           <div className="kw-spot">
             <Person seat={leader} />
-            <span>当前最高</span>
+            <span>领先</span>
           </div>
           <div className="kw-price">
             <strong>{a.amount}</strong> 电币
@@ -218,7 +218,7 @@ export function Auction() {
             <span>现金不足，无法加价</span>
           )}
           <Confirm action={choices('pass')[0]} kind="metal">
-            退出竞拍
+            放弃这座
           </Confirm>
         </div>
       )}

@@ -77,7 +77,7 @@ export function actualCost(g: ManilaView, s: SpaceView) {
 }
 export function payoutHint(g: ManilaView, b: BoatView) {
   const n = b.crew.length + 1;
-  return '进港 ' + n + ' 人各分 ' + cargo(g, b.cargo).payout / n;
+  return '按当前人数，进港每人分 ' + cargo(g, b.cargo).payout / n;
 }
 export function risk(g: ManilaView, space: SpaceView) {
   const boat = g.boats.find((b) => b.cargo === space.cargo);
@@ -99,7 +99,9 @@ export function risk(g: ManilaView, space: SpaceView) {
     case 'pilot':
       return '末掷前可调 ' + (space.index + 1) + ' 格';
     case 'pirate':
-      return g.movement < 2 ? '二掷登船  末掷掠夺' : '末掷停在 13 可掠夺';
+      return g.movement < 2
+        ? '二掷停在 13 可登船，末掷可掠夺'
+        : '末掷停在 13 可掠夺';
   }
 }
 export const signed = (n: number) => (n > 0 ? '+' + n : String(n));

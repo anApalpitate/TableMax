@@ -8,7 +8,7 @@
 
 ## 开发与体验进度
 
-[多端适配和验证](../reports/layout-rollout-20261226.md)已完成盒子及八款源码迁移。原记录对应早期布局；[横屏对局与双端 3D](game-3d-adaptation.md)已进入八款正式桌面。最新进度见[八款操作与规则可读性复核](../reports/table-readability-20261228.md)。
+[多端适配和验证](../reports/layout-rollout-20261226.md)已完成盒子及八款源码迁移。原记录对应早期布局；[横屏对局与双端 3D](game-3d-adaptation.md)已进入八款正式桌面。[八款操作与规则可读性复核](../reports/table-readability-20261228.md)完成后，继续检查[行动、暂停与结算](../reports/turns-and-results-20261228.md)。
 
 [八款游戏三端检查](../reports/tabletop-av-2026-12-24.md#联合验收)已完成。[平台专项](product-upgrade.md)保留 WinForms，[本轮启动指标](architecture-optimization.md#体积与性能门槛)已通过。[真人与实机体验](README.md#真人与实机体验)只保留一项，条件具备时集中记录，不占开发排期。
 

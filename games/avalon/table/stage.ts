@@ -31,8 +31,12 @@ export function geometry(w: number, h: number, host: boolean, count: number) {
   const foot = host ? Math.round(limit(h * 0.091, 46, 94)) : 0;
   const top = route + bar;
   const height = (h - foot - top) / rows;
-  const plate = Math.round(
-    limit(height * 0.246, limit(h * 0.077, 43, 101), Math.max(53, h * 0.099)),
+  const column = (width * 0.962) / Math.ceil(count / rows);
+  const plate = Math.max(
+    column >= 145 && column < 227 && height >= 159 ? 60 : 0,
+    Math.round(
+      limit(height * 0.246, limit(h * 0.077, 43, 101), Math.max(53, h * 0.099)),
+    ),
   );
   const slots = Array.from({ length: count }, (_, i) => {
     const first = Math.ceil(count / rows),

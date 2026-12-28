@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  MenuIcon,
   useScenePreference,
   useSoundPreference,
   useSoundVolume,
@@ -106,7 +107,7 @@ export function TableDisplay({ view, client, table, session }: DisplayProps) {
         target.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(frame);
-  }, [obscured]);
+  }, [obscured, paused]);
   useLayoutEffect(() => {
     blocked.current = locked;
     return () => {
@@ -226,32 +227,9 @@ export function TableDisplay({ view, client, table, session }: DisplayProps) {
       {!table.hideSaveReceipt && (
         <SessionFeedback session={session} mode="toolbar-save" />
       )}
-      {!menu && (
-        <div className="table-feedback">
-          <SessionFeedback session={session} mode="messages" />
-        </div>
-      )}
-      {paused && !menu && (
-        <div className="table-notice">
-          {home}
-          <strong role="status">
-            {view.botError || (view.restored ? '已恢复上次存档' : '游戏已暂停')}
-          </strong>
-          {session.canControl ? (
-            <button
-              type="button"
-              disabled={session.locked}
-              onClick={() => session.command({ type: 'resume' })}
-            >
-              继续游戏
-            </button>
-          ) : (
-            <span>等待房主继续</span>
-          )}
-          <button type="button" className="secondary" onClick={openMenu}>
-            游戏菜单
-          </button>
-        </div>
+      {!paused && !menu && <TableMessages session={session} />}
+      {paused && !menu && !obscured && (
+        <TablePause session={session} view={view} home={home} menu={openMenu} />
       )}
       {menu && (
         <TableMenu
@@ -263,6 +241,127 @@ export function TableDisplay({ view, client, table, session }: DisplayProps) {
       )}
       <PlayModeControl session={session} />
     </main>
+  );
+}
+
+function TableMessages({ session }: { session: RoomSession }) {
+  const reconnecting =
+    !session.connected && session.messageKind === 'connection';
+  return (
+    <div className="table-feedback" data-reconnecting={reconnecting}>
+      {reconnecting && (
+        <svg
+          width="28"
+          height="28"
+          viewBox="0 0 32 32"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="3"
+          strokeLinecap="round"
+          aria-hidden="true"
+        >
+          <path d="M3 11q9-8 19-5M27 9l2 2M8 16q5-5 10-4M22 14l2 2M13 21q3-3 6 0" />
+          <circle cx="16" cy="26" r="2" fill="currentColor" stroke="none" />
+          <path d="M6 27 27 4" stroke="#ffb985" />
+        </svg>
+      )}
+      <SessionFeedback session={session} mode="messages" />
+    </div>
+  );
+}
+
+// The log or a private hand may already have opened a modal dialog. The
+// pause notice must own the top layer, even above a game-owned dialog.
+function TablePause({
+  session,
+  view,
+  home,
+  menu,
+}: {
+  session: RoomSession;
+  view: RoomView;
+  home: ReactNode;
+  menu(): void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    dialog.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
+    return () => dialog.close();
+  }, []);
+  const title = view.botError
+    ? '电脑玩家已暂停'
+    : view.restored
+      ? '已恢复上次存档'
+      : '游戏已暂停';
+  return (
+    <dialog
+      className="table-notice table-pause"
+      ref={ref}
+      aria-labelledby="table-pause-title"
+      onCancel={(e) => {
+        e.preventDefault();
+        menu();
+      }}
+    >
+      <header>
+        <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true">
+          <circle
+            cx="24"
+            cy="24"
+            r="22"
+            fill="#123634"
+            stroke="#cc9953"
+            strokeWidth="2"
+          />
+          <circle
+            cx="24"
+            cy="24"
+            r="18"
+            fill="#f8d38a"
+            stroke="#fff2bb"
+            strokeWidth="2"
+          />
+          <path
+            d="M19 16v16m10-16v16"
+            stroke="#27554c"
+            strokeWidth="5"
+            strokeLinecap="round"
+          />
+        </svg>
+        <div>
+          <h2 id="table-pause-title" tabIndex={-1}>
+            {title}
+          </h2>
+          {view.botError && <p role="alert">{view.botError}</p>}
+          {!session.canControl && <p>等待房主或管理员继续</p>}
+        </div>
+      </header>
+      <TableMessages session={session} />
+      <div className="table-pause-actions">
+        {home}
+        <button type="button" className="secondary" onClick={menu}>
+          <MenuIcon /> 游戏菜单
+        </button>
+        {session.canControl && (
+          <button
+            type="button"
+            className="table-resume"
+            disabled={session.locked}
+            onClick={() => session.command({ type: 'resume' })}
+          >
+            <svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M5 4Q5 2 7 3L21 11Q22 12 21 13L7 21Q5 22 5 20Z"
+                fill="#ffe2a2"
+              />
+            </svg>
+            继续游戏
+          </button>
+        )}
+      </div>
+    </dialog>
   );
 }
 

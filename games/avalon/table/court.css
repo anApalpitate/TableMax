@@ -1095,9 +1095,6 @@
   .avl-top [aria-label='查看身份'] svg {
     display: none;
   }
-  .avl-top .avl-mine span {
-    display: none;
-  }
 }
 
 .avl .avl-seat .avl-rank {
@@ -1105,6 +1102,12 @@
   gap: 5px;
   align-items: center;
   justify-content: center;
+}
+.avl-seat[data-compact='false'] .avl-name span {
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  white-space: normal;
+  line-height: 1.04;
 }
 .avl-seat:not([data-compact='true']) .avl-name {
   font: 700 clamp(16px, 1.3cqw, 31px)/1.15 var(--tm-ui);
@@ -1135,7 +1138,17 @@
   min-width: 0;
 }
 .avl .avl-top .avl-mine span {
-  max-width: min(18vw, 13em);
+  max-width: 13em;
+}
+.avl-seat[data-compact='true'] .avl-name img {
+  width: 1.15em;
+  height: 1.15em;
+  border: 1px solid #916133;
+}
+@container (max-width: 1040px) {
+  .avl-top .avl-mine span {
+    display: none;
+  }
 }
 @media (max-width: 675px) {
   .avl-record .avl-route-book b {

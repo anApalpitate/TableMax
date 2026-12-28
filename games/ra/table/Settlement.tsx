@@ -152,7 +152,7 @@ export function Handover({
         onClick={() => flip('seats')}
       >
         <Portrait t={t} p={seat} />
-        <b>{label}</b>
+        <b data-table-hint={label}>{label}</b>
       </button>
       <div
         className="sun-anchor sun-total"
@@ -176,6 +176,7 @@ export function Handover({
       </div>
       <section
         className="sun-tally"
+        data-ranking={shown === 'seats'}
         aria-label={
           final
             ? '整局结算'
@@ -183,9 +184,9 @@ export function Handover({
         }
         style={{
           left: l.w * tableLeft,
-          top: l.gallery ? l.h * 0.405 : l.bar + 11,
+          top: l.gallery ? l.h * 0.405 : l.bar + (l.compact ? 1 : 11),
           right: l.w * 0.016,
-          bottom: l.h * 0.026,
+          bottom: l.compact ? 2 : l.h * 0.026,
         }}
       >
         <nav aria-label="查看交接依据">
@@ -244,7 +245,7 @@ export function Handover({
                 >
                   <Portrait t={t} p={p} />
                   <strong>{t.who(p.seat)}</strong>
-                  <span>
+                  <span className="sun-position">
                     {final
                       ? p.seat === t.game.winner
                         ? '获胜'
@@ -256,7 +257,10 @@ export function Handover({
                         : '保留 ' + p.held.length + ' 枚'}
                   </span>
                   {final && ranks.find((r) => r.seat === p.seat)?.tied && (
-                    <span>
+                    <span
+                      className="sun-tie"
+                      data-table-hint="同分时，最大的太阳盘决定名次"
+                    >
                       最高盘 {ranks.find((r) => r.seat === p.seat)?.highest}
                     </span>
                   )}

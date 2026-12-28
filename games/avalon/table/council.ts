@@ -193,7 +193,7 @@ export function headline(t: Council) {
     case 'vote':
       return '队伍表决 ' + g.submittedSeats.length + '/' + g.seatOrder.length;
     case 'quest':
-      return '密交任务牌 ' + g.submittedSeats.length + '/' + size;
+      return '匿名交牌 ' + g.submittedSeats.length + '/' + size;
     case 'assassinate':
       return (
         (g.assassin === t.me ? '你是刺客' : number(g.assassin!) + ' 席刺客') +

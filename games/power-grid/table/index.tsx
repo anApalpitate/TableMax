@@ -163,6 +163,11 @@ function Brief() {
       {result && (
         <button
           key={result.id}
+          aria-label={
+            (result.actor ? seat(result.actor).name + ' ' : '') +
+            eventText(result) +
+            '，查看记录'
+          }
           onClick={() => open('history')}
           title={
             (result.actor ? seat(result.actor).name + ' ' : '') +
@@ -173,6 +178,7 @@ function Brief() {
             <b style={ink(seat(result.actor).color)}>{seat(result.actor).no}</b>
           )}
           <span>{brief(result)}</span>
+          <Icon name="history" />
         </button>
       )}
     </div>

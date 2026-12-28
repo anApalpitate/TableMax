@@ -13,6 +13,8 @@
 - [八款可读性](platform/verify-table-readability.mjs) 使用全范围版本 2 Node 计划和 `--import=tsx`，依次传任务 ID 和全新轮名。默认检查 47 个合成席位、三端、长昵称、短横屏的菜单、设置、图文规则与记录。另设 `TABLEMAX_REVIEW_PROGRESS=1` 检查实际保存后的局中记录与缩放，`TABLEMAX_SCENE_SET` 可传以逗号分隔的游戏 ID 进行定向复验。分别记录滚动区边界、控件命中和文字裁切提示。
 - [八款菜单与画质](platform/verify-table-kit.mjs) 用版本 2 Node 计划，传 `--import=tsx`、任务 ID 和新轮名。检查本地字体、设备背景音乐默认值与实际音源启停、开关两端、图文目录定位、个人轻量与管理标准同局、各游戏记录入口及无额外提交。另有[港湾多航次](games/manila/verify-spatial-table.mjs)和[太阳船三时代](games/ra/verify-sun-boat.mjs)。
 - [六款双端操作](platform/verify-table-actions.mjs) 使用版本 2 Node 计划，范围包含盒子、共享、工具与该六款。传 `--import=tsx`、任务 ID 和新轮名。从大厅逐款在管理与手机间实际操作，另验受阻写入、同步、切换和重进。
+- [暂停与重连](platform/verify-table-interruptions.mjs) 同样传任务 ID 和全新轮名。只在本轮创建的回环服务断开一个合成玩家连接并临时拦截该页面的重连请求。恢复后检查记录窗上方的暂停、普通玩家权限、键盘、竖屏提示与横屏恢复，核对整个过程的命令数。
+- [整局中的玩家决策](platform/verify-full-table.mjs) 在下述快速整局计划的 `envKeys` 中登记并设置 `TABLEMAX_REVIEW_TURNS=1`，会改用合规边界昵称，检查管理端和首位玩家暂停、同一玩家不同阶段首次遇到的至多八类决策、结算及原班再开。额外的 568×320 测量包含点击区中心、三列计分对齐、得分表末行与底部操作区。策略只依赖行动席本人可见的信息。同一种子仍可能出现不同的动作组合、终局或赢家，按场景和命中次数解释结果。
 - [快速整局](platform/verify-full-table.mjs) 使用 `full` 范围的 Node 计划，`nodeArgs` 为 `["--import=tsx"]`。`args` 依次给任务 ID、全新轮名和 `--match=manila-3` 一类的组合。人数与种子以脚本入口为准。只让默认策略看到本人信息，使用原房间命令和 SQLite，管理与一个手机页面检查开始、同步及终局。终局后用房主手机实际重玩，验证回到准备页、座位保持、准备状态和历史清空。电力公司新桌面也可用 `--match=power-grid-6`。新版轻量操作见[电网首轮](games/power-grid/verify-atlas.mjs)、[画廊四轮](games/modern-art/verify-salon.mjs)、[十席圆桌](games/avalon/verify-roundtable.mjs)和[切档撤销](games/rummikub/verify-workshop.mjs)。旧轻量 DOM 专项只在对应旧版本执行。
 - [WebKit 验证](platform/verify-webkit-tables.mjs) 用相同 Node 参数和 `full` 范围，只传任务 ID 和全新轮名。按锁定 Playwright 准备 WebKit，显式指定工作区 `PLAYWRIGHT_BROWSERS_PATH`。安卓与 iPhone 的浏览器标识只用于布局模拟。Windows 版 WebKit 与真实 Safari 单列。检查换桌、降级和性能时同时核对实际截图和浏览器警告。
 

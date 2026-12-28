@@ -1032,9 +1032,9 @@
   margin-left: -15%;
 }
 .ma-receipts button .ma-name {
-  text-overflow: ellipsis;
-  overflow: hidden;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  line-height: 1.15;
 }
 .ma-awards h2 {
   padding: 0.28em 0;
@@ -1254,5 +1254,42 @@
   }
   .ma-wait > strong {
     display: none;
+  }
+}
+
+@container salon (width < 750px) {
+  .ma-receipts button:has(strong) {
+    grid-template-columns: max-content minmax(0, 1fr) 2.8em 6em;
+    grid-template-rows: auto auto;
+    padding-block: 0;
+    gap: 0 5px;
+    font-size: 16px;
+    line-height: 1.15;
+  }
+  .ma-receipts button:has(strong) > :is(.ma-name, .ma-paddle, .ma-set + span) {
+    grid-row: 1 / -1;
+  }
+  .ma-receipts button:has(strong) > :is([data-payout], strong) {
+    grid-column: 4;
+    justify-self: end;
+    white-space: nowrap;
+  }
+  .ma-receipts button:has(strong) > strong {
+    font-size: 18px;
+  }
+}
+@container salon (height < 365px) {
+  .ma-settle .ma-awards:has(.ma-ranks > :only-child) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+    padding-block: 4px;
+    margin-block: 4px 8px;
+  }
+  .ma-awards:has(.ma-ranks > :only-child) .ma-receipts {
+    grid-column: 1 / -1;
+  }
+  .ma-ranks:has(> :only-child) {
+    margin: 1px 0;
   }
 }

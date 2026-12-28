@@ -986,3 +986,85 @@
     box-shadow: inset 0 -4px #ac6427;
   }
 }
+
+/* Keep seat, rank and a tie-break disk readable in the same row. */
+.sun-bank .sun-parties strong,
+.sun-bank .sun-result-name b[data-table-hint] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  line-height: 1.15;
+}
+.sun-bank .sun-parties button {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  gap: 0 6px;
+  align-items: center;
+}
+.sun-bank .sun-parties button:has(.sun-tie) {
+  grid-template-rows: 1fr 1fr;
+}
+.sun-bank .sun-parties button:has(.sun-tie) > :is(.sun-person, strong, b) {
+  grid-row: 1 / 3;
+}
+.sun-bank .sun-parties button > b {
+  grid-column: 4;
+  font-size: max(18px, 1.05em);
+}
+.sun-bank .sun-parties :is(.sun-position, .sun-tie) {
+  grid-column: 3;
+  line-height: 1.12;
+  text-align: right;
+}
+/* The lower ledge is only a quarter of the seat diameter. Keep the
+   disk values above it in view, including in the five-seat layout. */
+.sun-bank .sun-patron > span[data-long='true']:not([data-narrow='true']) {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: center;
+  padding-block: 1px;
+  gap: 0 6px;
+  line-height: 1.04;
+  margin-bottom: -3px;
+  border-radius: 14px 5px;
+}
+.sun-bank .sun-patron > span[data-long='true']:not([data-narrow='true']) b {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+.sun-bank .sun-patron > span[data-long='true'] .sun-person:has(img) {
+  height: 1.3em;
+}
+.sun-bank .sun-patron > span[data-long='true'] .sun-person img {
+  width: 1.17em;
+  height: 1.17em;
+}
+.sun-bank .sun-patron > span[data-narrow='true'] b {
+  display: none;
+}
+.sun-bank .sun-patron > span[data-narrow='true'] {
+  font-size: 16px;
+  padding: 2px 1px;
+  gap: 2px;
+}
+@container (width < 700px) {
+  .sun-bank .sun-result-name {
+    padding: 3px 5px;
+  }
+  .sun-bank .sun-result-name b[data-table-hint] {
+    font-size: 16px;
+  }
+  .sun-bank .sun-parties button {
+    padding-inline: 0;
+    gap: 0 5px;
+  }
+}
+@container (height < 355px) {
+  .sun-bank .sun-tally[data-ranking='true'] .sun-pages {
+    padding: 0 6px;
+  }
+  .sun-bank .sun-parties button {
+    padding-block: 1px;
+    min-height: 44px;
+  }
+}

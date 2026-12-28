@@ -246,7 +246,11 @@ export function Header({ ctx }: { ctx: Props }) {
           {final ? (
             <>
               <Portrait t={t} p={t.get(g.winner) ?? self} />
-              <span title={t.who(g.winner)}>{t.who(g.winner)}</span>
+              <span data-table-hint={t.who(g.winner)}>
+                {l.compact && [...t.who(g.winner)].length > 4
+                  ? t.seat(g.winner)
+                  : t.who(g.winner)}
+              </span>
               <b>获胜</b>
             </>
           ) : t.finished ? (
@@ -268,7 +272,13 @@ export function Header({ ctx }: { ctx: Props }) {
           )}
         </strong>
         <span>
-          {t.finished ? (final ? '查看名次与分项' : '试玩结束') : priority}
+          {t.finished
+            ? final
+              ? l.compact
+                ? ''
+                : '点名次查看分项'
+              : '试玩结束'
+            : priority}
         </span>
       </div>
       <button
@@ -381,8 +391,8 @@ function BidTray({ ctx }: { ctx: Props }) {
         const selected = choose?.type === 'bid' && choose.disk === v;
         const description = spent
           ? '已停用'
-          : !bid && t.auction
-            ? '须高于 ' + t.lead?.disk
+          : !bid && t.auction && t.lead
+            ? '须高于 ' + t.lead.disk
             : '可用';
         const label = bid ? '出价 ' + v : '太阳盘 ' + v + '，' + description;
         return (
@@ -461,7 +471,7 @@ function BidTray({ ctx }: { ctx: Props }) {
               className="sun-anchor sun-tell"
               style={where(...left, width)}
             >
-              不得跳过
+              你发起，须出盘
             </strong>
           )}
           <span className="sun-anchor sun-tell" style={where(...right, width)}>
@@ -801,7 +811,7 @@ function StageNotes({ ctx }: { ctx: Props }) {
           </span>
         </Note>
         <Note ctx={ctx} side={1}>
-          <b>换回中央盘 {current.center}</b>
+          <b>拍下换回 {current.center} 号盘</b>
           <span>本时代不能再用</span>
         </Note>
       </>
@@ -883,7 +893,9 @@ function StageNotes({ ctx }: { ctx: Props }) {
             ? disasterText(current.pending.tile)
             : current.lot.every(Boolean)
               ? '全跳过，清空拍品'
-              : '全跳过，喊拉者须出价'}
+              : t.turn
+                ? '别人全过，你须出盘'
+                : '别人全过，喊拉者出盘'}
         </span>
       </Note>
     </>
@@ -922,7 +934,10 @@ export function Audience({ ctx }: { ctx: Props }) {
             }}
             onClick={() => open({ page: 'seats', seat: owner.seat })}
           >
-            <span>
+            <span
+              data-long={[...t.who(owner.seat)].length > 4}
+              data-narrow={d < 162}
+            >
               <Portrait t={t} p={owner} />
               <b>{t.who(owner.seat)}</b>
               <em>{text}</em>

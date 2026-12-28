@@ -161,24 +161,38 @@ function Caption({ c, seat, b }: { c: CampProps; seat: string; b: Board }) {
           >
             <Badge t={t} id={seat} picture={c.avatar(seat)} />
             <b>{t.name(seat)}</b>
-            {score && <strong>{score.total} 分</strong>}
-            {t.dealt && t.game.initialDone.includes(seat) && (
-              <span className="pk-done">已翻</span>
-            )}
-            <Stars count={t.game.winsBySeat[seat]!} />
+            <span className="pk-tally">
+              {score && <strong>{score.total} 分</strong>}
+              {t.dealt && t.game.initialDone.includes(seat) && (
+                <span className="pk-done">已翻</span>
+              )}
+              <Stars count={t.game.winsBySeat[seat]!} />
+            </span>
           </span>
         </button>
       )}
       {score && !t.publicTable && (
-        <div className="pk-columns" style={style(b.caption)}>
+        <div
+          className="pk-columns"
+          style={{
+            ...style(b.caption),
+            paddingInline: b.slots[0]!.x - b.frame.x - 1,
+            columnGap: b.slots[1]!.x - b.slots[0]!.x - b.slots[0]!.w - 2,
+          }}
+        >
           {score.columns.map((total, i) => (
             <span
               key={i}
               className="pk-column"
+              data-table-hint={
+                score.values[i] === score.values[i + 3]
+                  ? '上下同分，配对计 0 分'
+                  : '第 ' + (i + 1) + ' 列共 ' + total + ' 分'
+              }
               data-match={score.values[i] === score.values[i + 3]}
             >
               {score.values[i] === score.values[i + 3]
-                ? '配对 0'
+                ? '配对0'
                 : total + ' 分'}
             </span>
           ))}
@@ -440,7 +454,7 @@ function Prize({ c }: { c: CampProps }) {
         <strong>{c.finished ? '三胜冠军' : '最低 ' + low + ' 分'}</strong>
         <div>
           {t.winners.map((id) => (
-            <span key={id} title={t.name(id)}>
+            <span key={id} data-table-hint={t.name(id)}>
               <Badge t={t} id={id} picture={c.avatar(id)} />
               {t.winners.length <= 2 && <b>{t.who(id)}</b>}
             </span>
@@ -484,16 +498,16 @@ function hint(c: CampProps) {
   if (t.passing && actor)
     return t.lastPass
       ? '最后一棒，换出的牌放到弃牌堆底'
-      : '换出的牌传给 ' + t.short(t.next(actor));
+      : '选一格，把旧牌传给 ' + t.short(t.next(actor));
   if (!t.playing) {
     const recent = game.events.at(-1);
     return recent ? t.recount(recent) : '';
   }
   switch (phase) {
     case 'mew-other':
-      return '选朋友的一张牌';
+      return '先选对手，再选一张牌';
     case 'mew-self':
-      return '选自己的位置换入，能力不触发';
+      return '选自己的一格换入，不发动能力';
     case 'charizard-choice':
       return '选一张自己的暗牌';
     case 'charizard-view':
@@ -503,21 +517,21 @@ function hint(c: CampProps) {
     case 'rocket-pikachu':
       return '选一格，每人都要换掉这格的牌';
     case 'rocket-meowth':
-      return '必须换入火箭队';
+      return '选一格换入火箭队，不能弃掉';
     case 'place': {
       const incoming = game.held?.categoryId ?? '';
       const skill = ability(incoming);
       if (skill)
         return incoming === 'special-ditto'
           ? '结算时复制邻牌'
-          : '换入可' + skill;
+          : '换入后可' + skill;
       return t.find('discard-held')
-        ? '换入一格或弃掉'
+        ? '选一格替换，或直接弃掉'
         : '从弃牌顶取牌，必须换入';
     }
     case 'draw':
       return game.deckCount
-        ? '弃牌顶取到的牌必须换入'
+        ? '从牌库摸牌，或拿弃牌换入'
         : '从牌库取牌将重洗弃牌堆';
   }
   return '';

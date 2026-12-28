@@ -479,11 +479,13 @@
     height: min(53cqh, 40cqw);
   }
 }
-@container (max-width:820px) {
-  .rm-table .rm-stage[data-role='player'] .rm-last {
+@container (max-width:980px) {
+  .rm-table .rm-actor strong > span {
     display: none;
   }
-  .rm-table .rm-actor strong > span {
+}
+@container (max-width:820px) {
+  .rm-table .rm-stage[data-role='player'] .rm-last {
     display: none;
   }
   .rm-table .rm-actor strong {

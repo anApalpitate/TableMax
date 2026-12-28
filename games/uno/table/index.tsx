@@ -296,13 +296,15 @@ function Finish({ ctx }: { ctx: Controls }) {
         </b>
         <strong>+{result.points} 分</strong>
       </section>
-      <section className="u8-bill">
+      <section className="u8-bill" aria-label="剩牌计分">
         <h2>剩牌计分</h2>
         <div className="u8-receipts">
           <div>
             <span>席位</span>
-            <span>剩牌分</span>
-            <span>本局得分</span>
+            <span>余牌分</span>
+            <span>
+              本局<span className="u8-earn">得分</span>
+            </span>
             <span>累计</span>
           </div>
           {order.map((id) => (

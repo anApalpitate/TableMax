@@ -57,10 +57,14 @@ function Top({ p, t, show }: Pick<Play, 'p' | 't' | 'show'>) {
         <MenuIcon />
       </button>
       {seat ? (
-        <span className="avl-mine">
+        <span
+          className="avl-mine"
+          data-table-hint={seat.name}
+          aria-label={t.who(seat.id)}
+        >
           {p.avatarFor && <img src={p.avatarFor(seat.avatarId)} alt="" />}
           <b>{t.number(seat.id)} 席</b>
-          <span data-table-hint={seat.name}>{seat.name}</span>
+          <span>{seat.name}</span>
         </span>
       ) : (
         <strong>阿瓦隆</strong>
@@ -186,6 +190,19 @@ function Knight({ id, play }: { id: string; play: Play }) {
     .filter(Boolean)
     .join('，');
   const compact = place.w < 145;
+  // Keep a complete identity on narrow plaques. A stable seat number and
+  // portrait distinguish long names even when they share a prefix.
+  const self = id === t.me && compact;
+  const portrait =
+    !!p.avatarFor &&
+    (!compact ||
+      (!self &&
+        [...s.name].length > Math.max(2, Math.floor((place.w - 34) / 16))));
+  const badgeOnly = portrait && compact && !self;
+  const rank =
+    compact && g.phase === 'ended' && g.revealedRoles?.[id] === 'servant'
+      ? '忠臣'
+      : state;
   const selectable = t.selecting && (selected || t.canPick(id, picks));
   const target = g.assassinationTarget === id;
   const reason = selected ? '撤下' : t.targets.length ? '指认' : '提名';
@@ -213,14 +230,14 @@ function Knight({ id, play }: { id: string; play: Play }) {
       <span className="avl-plaque" style={{ height: f.plate }}>
         <span className="avl-name">
           <b>{n}</b>
-          {!compact && p.avatarFor && (
+          {portrait && p.avatarFor && (
             <img alt="" src={p.avatarFor(s.avatarId)} />
           )}
-          <span>{id === t.me && compact ? '你' : s.name}</span>
+          {!badgeOnly && <span>{self ? '你' : s.name}</span>}
         </span>
         <span className="avl-rank">
           <ControlMark bot={s.controller === 'bot'} online={s.online} />
-          {state ||
+          {rank ||
             (!s.online && s.controller === 'human'
               ? '离线'
               : id === t.me
@@ -379,8 +396,8 @@ function Command(play: Play) {
         {g.phase === 'reveal'
           ? '已确认身份'
           : g.phase === 'quest'
-            ? '任务牌已密封'
-            : '表决已密封'}
+            ? '已交牌，等队友'
+            : '已投票，等揭晓'}
       </strong>
     );
   if (p.finished)
@@ -393,7 +410,7 @@ function Command(play: Play) {
           : g.winners.length + ' 人获胜'}
       </strong>
     );
-  if (g.phase === 'quest') return <strong>等队员交牌</strong>;
+  if (g.phase === 'quest') return <strong>等待队员交牌</strong>;
   if (g.phase === 'discussion')
     return (
       <strong>
@@ -450,7 +467,7 @@ function Dock(play: Play) {
         <b>
           {play.p.finished
             ? '最终裁决'
-            : '任务 ' + g.questNumber + ' · ' + t.size + ' 人'}
+            : '任务 ' + g.questNumber + '　' + t.size + ' 人'}
         </b>
         <span>{aim}</span>
       </div>
@@ -458,12 +475,14 @@ function Dock(play: Play) {
         {t.selecting && (
           <span>
             {picks.length
-              ? '预选 ' + picks.map(t.number).join('·') + ' 席'
+              ? '预选 ' + picks.map(t.number).join('、') + ' 席'
               : '点选骑士'}
           </span>
         )}
         {!t.selecting && g.phase === 'vote' && t.actions.length > 0 && (
-          <span>投票后不能改</span>
+          <span>
+            {g.rejectedTeams === 4 ? '再否决，邪恶胜' : '投票后不能改'}
+          </span>
         )}
         <Command {...play} />
       </div>

@@ -43,6 +43,7 @@
     "submitting": "正在提交…",
     "connecting": "正在连接本地服务…",
     "tableChanged": "牌桌已变化，请按当前状态重新选择。",
+    "tableReconnect": "正在重连，连上后可继续操作",
     "reconnecting": "连接已断开，正在重新同步。",
     "syncFailed": "连接确认失败，正在重新同步。",
     "saveUnconfirmed": "尚未收到保存确认，请重试确认。",

@@ -98,7 +98,7 @@ export function Ledger({
       <thead>
         <tr>
           <th scope="col">玩家</th>
-          <th scope="col">{ended ? '余牌点数' : '手牌'}</th>
+          <th scope="col">{ended ? '余牌分' : '手牌'}</th>
           <th scope="col">{ended ? '本局' : '首出'}</th>
           <th scope="col">胜局</th>
           <th scope="col">累计分</th>
@@ -170,14 +170,19 @@ export function Honours({ scene }: { scene: Scene }) {
             {final ? ' 赢得整场' : ' 赢得本局'}
           </strong>
           <span>
-            {final ? '按胜局、累计分排名　' : ''}
-            {result.reason === 'blocked'
-              ? '堵局，余牌点数最低者胜'
-              : '清空牌架'}
-            {final &&
-              '　' +
-                result.winners.map((id) => name(scene, id)).join('、') +
-                ' 赢得本局'}
+            {final ? (
+              <span className="rm-ranking">先比胜局，同胜局比累计分</span>
+            ) : null}
+            {final && (
+              <span className="rm-last-winner">
+                本局 {result.winners.map((id) => name(scene, id)).join('、')} 胜
+              </span>
+            )}
+            <span className="rm-end-reason">
+              {result.reason === 'blocked'
+                ? '堵局，余牌点数最低者胜'
+                : '清空牌架'}
+            </span>
           </span>
         </div>
       </header>

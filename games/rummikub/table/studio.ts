@@ -294,7 +294,7 @@ export function reviewTurn(
       },
       table,
     );
-    if (!action) issue = '百搭原组须有合法替代';
+    if (!action) issue = '换下百搭后，原组的牌也要拼好';
   }
   return { action, issue, count, points, errors };
 }

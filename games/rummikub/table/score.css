@@ -462,3 +462,56 @@
     text-wrap: balance;
   }
 }
+
+.rm-table .rm-honours header div > span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3em 1em;
+}
+.rm-table .rm-last-winner {
+  color: #ffe097;
+}
+@container (max-height:430px) {
+  .rm-table .rm-honours header {
+    margin-bottom: 5px;
+  }
+  .rm-table .rm-honours header div {
+    align-items: center;
+    flex-direction: column;
+    gap: 1px;
+    line-height: 1.18;
+  }
+  .rm-table .rm-honours strong {
+    font-size: 20px;
+    text-align: center;
+  }
+  .rm-table .rm-honours .rm-ledger tbody th {
+    width: 47%;
+    font-size: 16px;
+  }
+  .rm-table .rm-honours .rm-ledger th div {
+    gap: 7px;
+  }
+  .rm-table .rm-honours .rm-ledger td,
+  .rm-table .rm-honours .rm-ledger th {
+    padding-block: 0.13em;
+  }
+  .rm-table .rm-honours header div > span {
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    gap: 0.2em 0.72em;
+  }
+}
+@container (max-width:740px) {
+  .rm-table .rm-honours .rm-ledger td,
+  .rm-table .rm-honours .rm-ledger th {
+    padding-inline: 0.16em;
+  }
+  .rm-table .rm-honours .rm-ledger tbody th {
+    width: 49%;
+  }
+  .rm-table .rm-honours header .rm-ranking {
+    max-width: 14em;
+  }
+}
