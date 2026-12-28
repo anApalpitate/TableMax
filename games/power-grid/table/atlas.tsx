@@ -30,7 +30,7 @@ import {
   type Point,
   type Size,
 } from './geography';
-import { paint } from './paint';
+import { paint, discardGround, regionOutline } from './paint';
 
 function useTerrain() {
   const [images, setImages] = useState<HTMLImageElement[]>([]);
@@ -80,6 +80,8 @@ export function Atlas({ study = false }: { study?: boolean }) {
   const [manual, pan] = useState<Camera | null>(null);
   const [size, resize] = useState<Size>({ width: 1, height: 1 });
   const canvas = useRef<HTMLCanvasElement>(null);
+  const painted = useRef('');
+  const [epoch, refresh] = useState(0);
   const labels = useRef<ReturnType<typeof paint>>([]);
   const hit = (p: Point) =>
     labels.current.find(
@@ -166,11 +168,52 @@ export function Atlas({ study = false }: { study?: boolean }) {
       if (width && height) resize({ width, height });
     });
     observer.observe(node);
-    return () => observer.disconnect();
+    const invalidate = () => {
+      painted.current = '';
+      refresh((n) => n + 1);
+    };
+    node.addEventListener('contextrestored', invalidate);
+    document.fonts?.addEventListener('loadingdone', invalidate);
+    return () => {
+      observer.disconnect();
+      node.removeEventListener('contextrestored', invalidate);
+      document.fonts?.removeEventListener('loadingdone', invalidate);
+      const ctx = node.getContext('2d');
+      if (ctx) discardGround(ctx);
+      painted.current = '';
+    };
   }, []);
   useLayoutEffect(() => {
     const c = canvas.current!.getContext('2d');
-    if (!c || size.width <= 1) return;
+    if (!c || size.width <= 1 || c.isContextLost?.()) return;
+    // New room projections can contain exactly the same public geography.
+    // Invalidate both drawing and hit regions together on camera/ownership changes.
+    const signature = JSON.stringify([
+      epoch,
+      window.devicePixelRatio,
+      props.light,
+      size.width,
+      size.height,
+      camera.x,
+      camera.y,
+      camera.scale,
+      terrain.map((image) => [
+        image.currentSrc,
+        image.naturalWidth,
+        image.naturalHeight,
+      ]),
+      grid.regions,
+      grid.seatOrder.map((id) => [id, grid.players[id]!.cities]),
+      grid.step,
+      color,
+      regions,
+      choosing,
+      selected,
+      path,
+      leg,
+      hover,
+    ]);
+    if (painted.current === signature) return;
     labels.current = paint(c, {
       light: props.light,
       map,
@@ -186,6 +229,7 @@ export function Atlas({ study = false }: { study?: boolean }) {
       focus: leg,
       hover,
     });
+    painted.current = signature;
   });
   const local = (e: { clientX: number; clientY: number }) => {
     const rect = canvas.current!.getBoundingClientRect();
@@ -265,7 +309,7 @@ export function Atlas({ study = false }: { study?: boolean }) {
       ctx.save();
       ctx.resetTransform();
       const region = REGIONS.find((r) =>
-        ctx.isPointInPath(new Path2D(r.path), world.y, 1200 - world.x),
+        ctx.isPointInPath(regionOutline(r.path), world.y, 1200 - world.x),
       );
       ctx.restore();
       if (region) toggle(region.id);

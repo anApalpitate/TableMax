@@ -242,6 +242,80 @@ export interface PaintOptions {
   focus: number | null;
   hover: string | null;
 }
+// A fixed view of the illustrated terrain is independent of bids, cash,
+// hovered cities and chosen regions. Retain at most one raster per visible
+// map, bounded to 16 MiB. Very large maps and light mode avoid a second surface.
+type Ground = { canvas: HTMLCanvasElement; key: string };
+const terrainTiles = new WeakMap<Brush, Ground>();
+const outlines = new Map<string, Path2D>();
+export function regionOutline(path: string) {
+  let shape = outlines.get(path);
+  if (!shape) {
+    shape = new Path2D(path);
+    outlines.set(path, shape);
+  }
+  return shape;
+}
+export function discardGround(c: Brush) {
+  const item = terrainTiles.get(c);
+  if (item) {
+    item.canvas.width = item.canvas.height = 0;
+    terrainTiles.delete(c);
+  }
+}
+function paintGround(c: Brush, o: PaintOptions, density: number) {
+  const { width, height } = c.canvas;
+  if (
+    o.light ||
+    width * height > 4_194_304 ||
+    !o.terrain.some((img) => img.naturalWidth)
+  ) {
+    discardGround(c);
+    terrainLayer(c, o);
+    return;
+  }
+  const key = JSON.stringify([
+    width,
+    height,
+    density,
+    o.size.width,
+    o.size.height,
+    o.camera.x,
+    o.camera.y,
+    o.camera.scale,
+    o.terrain.map((img) => [
+      img.currentSrc,
+      img.naturalWidth,
+      img.naturalHeight,
+    ]),
+  ]);
+  const tile = terrainTiles.get(c) ?? {
+    canvas: document.createElement('canvas'),
+    key: '',
+  };
+  if (tile.key !== key) {
+    const surface = tile.canvas;
+    if (surface.width !== width) surface.width = width;
+    if (surface.height !== height) surface.height = height;
+    const ctx = surface.getContext('2d');
+    if (!ctx || ctx.isContextLost?.()) {
+      discardGround(c);
+      terrainLayer(c, o);
+      return;
+    }
+    ctx.resetTransform();
+    ctx.clearRect(0, 0, width, height);
+    ctx.setTransform(density, 0, 0, density, 0, 0);
+    terrainLayer(ctx, o);
+    tile.key = key;
+    terrainTiles.set(c, tile);
+  }
+  c.save();
+  c.resetTransform();
+  c.drawImage(tile.canvas, 0, 0);
+  c.restore();
+}
+
 export function paint(c: Brush, o: PaintOptions) {
   const {
     size,
@@ -277,7 +351,7 @@ export function paint(c: Brush, o: PaintOptions) {
   c.textAlign = 'center';
   c.textBaseline = 'middle';
   c.lineCap = 'round';
-  terrainLayer(c, o);
+  paintGround(c, o, density);
   c.save();
   const origin = screen({ x: 1200, y: 0 });
   c.translate(origin.x, origin.y);
@@ -287,7 +361,7 @@ export function paint(c: Brush, o: PaintOptions) {
   c.fillStyle = 'rgba(252,218,141,.12)';
   c.fillRect(-225, -300, 1350, 1800);
   for (const reg of REGIONS) {
-    const shape = new Path2D(reg.path);
+    const shape = regionOutline(reg.path);
     const active = regions.includes(reg.id);
     c.fillStyle = active
       ? choosing

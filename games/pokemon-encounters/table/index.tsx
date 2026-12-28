@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -8,7 +9,8 @@ import {
   type PointerEvent,
 } from 'react';
 import { useGuidancePreference, type TableProps } from '@tablemax/web-host';
-import { field, identity, type Choice, type Action } from './field';
+import { cardArt } from '../../../assets/games/pokemon-encounters/catalog';
+import { animals, field, identity, type Choice, type Action } from './field';
 import { Camp, Spotlight, type Page, type CampProps } from './Camp';
 import { Journal } from './Journal';
 import { Tile } from './Pieces';
@@ -75,6 +77,32 @@ interface Carry {
 export default function Meadow(props: TableProps) {
   const { view, act, finished, menu, avatarFor, locked } = props;
   const [auto] = useAutoViewPreference();
+  // Warm the public field guide in its fixed order, never from a hidden
+  // deck or a seat's next move. Do not compete with the initial board.
+  useEffect(() => {
+    if (!view.self.seatId || props.light) return;
+    let stopped = false;
+    let index = 0;
+    const warm = async () => {
+      while (!stopped && !document.hidden && index < animals.length) {
+        const url = cardArt(animals[index++]!.categoryId).image;
+        if (!url) continue;
+        const picture = new Image();
+        picture.fetchPriority = 'low';
+        picture.decoding = 'async';
+        picture.src = url;
+        await picture.decode().catch(() => {});
+      }
+    };
+    const start = window.setTimeout(() => {
+      void warm();
+      void warm();
+    }, 350);
+    return () => {
+      stopped = true;
+      window.clearTimeout(start);
+    };
+  }, [view.self.seatId, props.light]);
   const [guidance] = useGuidancePreference('pokemon-encounters');
   const root = useRef<HTMLDivElement>(null);
   const [[w, h], resize] = useState<[number, number]>([0, 0]);
@@ -115,9 +143,10 @@ export default function Meadow(props: TableProps) {
   const returnOpener = useRef<HTMLElement | null>(null);
 
   const leaveWhole = useCallback((focusDecision: boolean) => {
-    book(undefined);
     showWhole(false);
     requestAnimationFrame(() => {
+      // An automatic seat switch must not steal focus from a reader.
+      if (root.current?.querySelector('.pk-journal')) return;
       const node =
         (focusDecision &&
           root.current?.querySelector<HTMLElement>(
@@ -173,9 +202,21 @@ export default function Meadow(props: TableProps) {
   useLayoutEffect(() => {
     drop();
     if (stamp !== draft?.stamp) pick(undefined);
-    book(undefined);
     fail(undefined);
   }, [stamp]);
+  // A new deal/turn invalidates picks, not the player's reading session.
+  // A change of room, branch or seat does invalidate that session.
+  const readerScope = identity(view);
+  const reader = useRef(readerScope);
+  useLayoutEffect(() => {
+    if (reader.current !== readerScope) {
+      reader.current = readerScope;
+      book(undefined);
+      showWhole(false);
+      opener.current = null;
+      returnOpener.current = null;
+    }
+  }, [readerScope]);
   useLayoutEffect(() => {
     const previous = lastDecision.current;
     if (previous.timeline !== timeline) {
@@ -349,7 +390,7 @@ export default function Meadow(props: TableProps) {
     >
       {!!w && (
         <>
-          {!props.light && <Garden layout={l} draw={draw} />}
+          {!props.light && <Garden layout={l} draw={draw || publicTable} />}
           {whole && t.me ? (
             <WholeTable
               seats={t.order.map((id) => ({

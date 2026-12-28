@@ -1,4 +1,5 @@
 import './journal.css';
+import { ActionLine } from './ActionLine';
 import { abilityDescriptions } from './ability-descriptions';
 import { cardArt } from '../../../assets/games/pokemon-encounters/catalog';
 import { AbilityIcon } from '../ui/AbilityIcon';
@@ -167,31 +168,19 @@ function ExpeditionLog({ c }: { c: CampProps }) {
   return (
     <ol className="pk-events" aria-label="探险记录">
       {entries.map((entry, i) => {
-        const action = entry.action;
-        const creature = action?.cardCategory;
         return (
           <li
             key={entry.id}
             data-latest={i === 0}
             data-result={entry.kind === 'round-result'}
           >
-            <span className="pk-log-mark" aria-hidden="true">
-              {action?.actor ? (
-                <Badge
-                  t={t}
-                  id={action.actor}
-                  picture={c.avatar(action.actor)}
-                />
-              ) : (
-                <span className="pk-emblem" />
-              )}
-            </span>
             <div className="pk-log-entry">
               {i === 0 && <b className="pk-log-latest">最新</b>}
-              <strong>{t.recount(entry)}</strong>
+              <strong>
+                <ActionLine t={t} entry={entry} avatar={c.avatar} />
+              </strong>
               {entry.kind === 'round-result' && <span>小局结算</span>}
             </div>
-            {creature && <Portrait id={creature} />}
           </li>
         );
       })}
@@ -373,6 +362,8 @@ export function Journal({
   const active = useRef<HTMLButtonElement>(null);
   const { t } = c;
   const focus = t.peek ? undefined : t.focus?.categoryId;
+  const pages = useRef<HTMLDivElement>(null);
+  const lastHeight = useRef(0);
   useLayoutEffect(() => {
     const root = panel.current;
     if (!root) return;
@@ -381,11 +372,20 @@ export function Journal({
     if (body) body.scrollTop = 0;
   }, [page]);
   useLayoutEffect(() => {
-    if (page === 'cards' && focus)
+    if (page === 'cards')
       panel.current
         ?.querySelector('[data-current="true"]')
         ?.scrollIntoView({ block: 'nearest' });
-  }, [page, focus]);
+  }, [page]);
+  useLayoutEffect(() => {
+    const box = pages.current;
+    if (!box) return;
+    // Logs are newest first. A reader at the top follows live updates,
+    // while a reader further down keeps the same item in sight.
+    if (page === 'events' && box.scrollTop > 1 && lastHeight.current > 0)
+      box.scrollTop += box.scrollHeight - lastHeight.current;
+    lastHeight.current = page === 'events' ? box.scrollHeight : 0;
+  }, [page, t.game.events.at(-1)?.id]);
   function keys(e: KeyboardEvent) {
     if (e.key === 'Escape') {
       e.preventDefault();
@@ -445,7 +445,7 @@ export function Journal({
             ×
           </button>
         </div>
-        <div className="pk-pages" tabIndex={0}>
+        <div className="pk-pages" tabIndex={0} ref={pages} data-reading={page}>
           {page === 'boards' ? (
             <Notebook c={c} close={close} />
           ) : page === 'piles' ? (

@@ -12,7 +12,15 @@ import {
   points,
   species,
 } from './field';
-import { mid, base, style, type Layout, type Board } from './layout';
+import {
+  mid,
+  base,
+  style,
+  standContact,
+  type Layout,
+  type Board,
+} from './layout';
+import { ActionLine } from './ActionLine';
 import { Badge, Laurel, Portrait, Stars, Tile } from './Pieces';
 
 export type Page = 'boards' | 'events' | 'cards' | 'piles';
@@ -403,6 +411,12 @@ function Hero({ c }: { c: CampProps }) {
       ? '先手 · ' + t.name(role)
       : t.name(role);
   const label = t.peek ? '仅你可见 · ' + slots[t.peek.slot] : owner;
+  const photo = t.member(role)?.avatarId.startsWith('custom-');
+  const size = Math.min(
+    l.stage.h * (photo ? 0.54 : 0.7),
+    l.stage.w * (photo ? 0.55 : 0.81),
+  );
+  const contact = standContact(l);
   const art = hero ? (
     <Portrait id={hero.categoryId} />
   ) : portrait ? (
@@ -414,13 +428,35 @@ function Hero({ c }: { c: CampProps }) {
     <div
       className="pk-hero"
       style={style(l.stage)}
+      data-pawn={hero ? undefined : photo ? 'photo' : 'figure'}
       data-inspecting={!!t.peek}
       data-comparing={selected}
     >
-      <div className="pk-shadow" />
+      <div
+        className="pk-shadow"
+        style={
+          !hero
+            ? {
+                top: contact,
+                width: size * (photo ? 0.88 : 0.71),
+                height: size * 0.13,
+              }
+            : undefined
+        }
+      />
       <button
         type="button"
         className="pk-standee"
+        style={
+          !hero
+            ? {
+                width: size,
+                height: size,
+                top: contact - size * (photo ? 1 : 0.977),
+                left: (l.stage.w - size) / 2,
+              }
+            : undefined
+        }
         aria-label={
           t.peek
             ? '本人私看 ' + describe(hero)
@@ -505,7 +541,7 @@ function hint(c: CampProps) {
       : '选一格，把旧牌传给 ' + t.short(t.next(actor));
   if (!t.playing) {
     const recent = game.events.at(-1);
-    return recent ? t.recount(recent) : '';
+    return recent ? <ActionLine t={t} entry={recent} avatar={c.avatar} /> : '';
   }
   switch (phase) {
     case 'mew-other':
@@ -662,7 +698,7 @@ export function Camp({ c }: { c: CampProps }) {
         <Trails key={c.moving.id} t={t} l={l} event={c.moving} />
       )}
       {(c.posting || c.failed) && (
-        <div className="pk-alert" role="status">
+        <div className="pk-alert" data-sending={c.posting} role="status">
           {c.posting ? '正在保存' : '未能提交，请重试'}
         </div>
       )}

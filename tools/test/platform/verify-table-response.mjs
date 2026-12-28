@@ -89,6 +89,14 @@ async function setup(client, mode) {
       };
     }
     const seen = new Map();
+    let clicked;
+    window.addEventListener(
+      'click',
+      () => {
+        clicked = performance.now();
+      },
+      true,
+    );
     const root = document.querySelector('.room-root');
     new MutationObserver(() => {
       const revision = Number(root.dataset.roomRevision);
@@ -111,6 +119,12 @@ async function setup(client, mode) {
               ms: performance.now() - (receipt?.at ?? arrived),
               domMs: arrived - (receipt?.at ?? arrived),
               received: !!receipt,
+              inputMs:
+                clicked !== undefined && receipt
+                  ? receipt.at - clicked
+                  : undefined,
+              clickToFrame:
+                clicked !== undefined ? performance.now() - clicked : undefined,
             });
           }
         }),
@@ -184,7 +198,16 @@ await verifyTable('catalog', async (env) => {
             ? ['林溪', '青屿', '江岸']
             : ['杏子', '桃子', '青柠', '小栗', '向日葵', '橘子'],
         },
-        async ({ open, view, host, send, hostToken, tokens, submissions }) => {
+        async ({
+          open,
+          view,
+          host,
+          send,
+          hostToken,
+          tokens,
+          submissions,
+          service,
+        }) => {
           if (host().paused) await send(hostToken, { type: 'resume' });
           const token = tokens.find(
             (t) =>
@@ -255,6 +278,18 @@ await verifyTable('catalog', async (env) => {
               const end = await state();
               assert.equal(submissions(), start + 6);
               assert(wire.counts().down >= 6);
+              // A cold decode can invalidate one frame. Room-only updates
+              // have no reason to repaint the map after images are ready.
+              if (grid) {
+                assert(
+                  end.paints - picks.paints <= 1,
+                  'Unrelated broadcasts redrew the map',
+                );
+                assert(
+                  picks.images - initial.images <= 24,
+                  'Selections repeated terrain strips',
+                );
+              }
               metrics.push({
                 id,
                 mode,
@@ -282,7 +317,27 @@ await verifyTable('catalog', async (env) => {
             const actual = performance.now() - now;
             assert(actual >= 175);
             assert(wire.counts().up && wire.counts().down);
-            metrics.at(-1).savedMs = Math.round(actual);
+            const confirmed = await page.evaluate(
+              (n) => window.readTableProbe(n),
+              host().revision,
+            );
+            assert(
+              confirmed.inputMs >= 165 &&
+                confirmed.clickToFrame >= confirmed.inputMs,
+            );
+            const measures = service.syncDiagnostics().metrics;
+            Object.assign(metrics.at(-1), {
+              savedMs: Math.round(actual),
+              clickToReceiveMs: Math.round(confirmed.inputMs),
+              clickToFrameMs: Math.round(confirmed.clickToFrame),
+              receiveToFrameMs: Math.round(confirmed.ms),
+              requestToReplyMs: Math.round(
+                measures.commandReply.samplesMs.at(-1),
+              ),
+              saveToBroadcastMs: Math.round(
+                measures.saveToBroadcast.samplesMs.at(-1),
+              ),
+            });
             await client.capture('committed', (root) => ({
               width: root.clientWidth,
             }));

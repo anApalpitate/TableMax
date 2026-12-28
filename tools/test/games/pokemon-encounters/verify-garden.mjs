@@ -281,6 +281,30 @@ await verifyTable('pokemon-encounters', async (env) => {
           .getByRole('button', { name: '关闭面板', exact: true })
           .tap();
       };
+      const position = await admin.frame
+        .locator('.pk-hero[data-pawn=figure]')
+        .evaluate((el) => {
+          const face = el
+            .querySelector('.pk-standee img')
+            .getBoundingClientRect();
+          const shade = el.querySelector('.pk-shadow').getBoundingClientRect();
+          const label = el
+            .querySelector('.pk-hero-name')
+            .getBoundingClientRect();
+          return {
+            contact: Math.abs(
+              face.top + face.height * 0.977 - shade.top - shade.height * 0.47,
+            ),
+            label: label.top - face.bottom,
+            ratio: face.width / face.height,
+          };
+        });
+      assert(
+        position.contact < 2 &&
+          Math.abs(position.ratio - 1) < 0.02 &&
+          position.label > -5,
+        JSON.stringify(position),
+      );
       const earlier = submissions();
       await phone.frame
         .getByRole('button', { name: '全桌场地', exact: true })
@@ -320,9 +344,33 @@ await verifyTable('pokemon-encounters', async (env) => {
       await phone.page.setViewportSize({ width: 844, height: 390 });
       await browse.getByRole('button', { name: '游戏菜单' }).tap();
       await phone.frame.getByRole('button', { name: '关闭面板' }).tap();
+
       await other.waitFor();
+      await recordButton.tap();
+      await journal.getByRole('button', { name: '图鉴', exact: true }).tap();
+      const ability = journal.getByRole('button', {
+        name: '能力牌',
+        exact: true,
+      });
+      await ability.tap();
+      await ability.focus();
+      const scroll = journal.locator('.pk-pages');
+      const y = await scroll.evaluate((e) => {
+        e.scrollTop = 78;
+        return e.scrollTop;
+      });
+      assert(y > 0);
       await slot(desk, 1).click();
       await save(desk, confirm(desk));
+      assert(await journal.isVisible());
+      assert.equal(await ability.getAttribute('aria-pressed'), 'true');
+      assert(await ability.evaluate((e) => e === document.activeElement));
+      assert.equal(await scroll.evaluate((e) => e.scrollTop), y);
+      await phone.capture('reading-through-turn', () => [
+        innerWidth,
+        innerHeight,
+      ]);
+      await journal.getByRole('button', { name: '关闭手册' }).tap();
       assert.equal(submissions(), earlier + 1);
       assert.equal(await other.locator('.pk-back').count(), 5);
       assert.equal(await other.locator('.pk-front').count(), 1);
@@ -347,11 +395,18 @@ await verifyTable('pokemon-encounters', async (env) => {
       await whole(phone)
         .getByRole('button', { name: '返回个人视角' })
         .waitFor();
+      await recordButton.tap();
+      await journal.getByRole('button', { name: '图鉴', exact: true }).tap();
+      await ability.tap();
       for (const t of tokens)
         if (t !== current && t !== next)
           await act(t, { type: 'initial-flip', slot: 1 });
       await sync();
       await whole(phone).waitFor({ state: 'detached' });
+      assert(await journal.isVisible());
+      assert.equal(await ability.getAttribute('aria-pressed'), 'true');
+      await phone.page.keyboard.press('Escape');
+      await journal.waitFor({ state: 'detached' });
       await toggleAuto(false);
       assert.equal(table().phase, 'draw');
       assert.equal(table().deckCount, 19);
@@ -443,6 +498,24 @@ await verifyTable('pokemon-encounters', async (env) => {
       // Only the host receives the full discarded pile, others see the top.
       assert(table().discardCount > 1);
       const beforeJournal = submissions();
+      const action = admin.frame.locator('.pk-controls [data-verb="replace"]');
+      await action.waitFor();
+      assert.equal(await action.locator('.pk-event-seat img').count(), 1);
+      assert.equal(
+        await action
+          .locator('.pk-event-card img')
+          .getAttribute('data-portrait'),
+        'special-snorlax',
+      );
+      assert.match(await action.getAttribute('aria-label'), /卡比兽.*下中/);
+      await admin.capture('after-replace', () => [innerWidth, innerHeight]);
+      await desk.frame
+        .getByRole('button', { name: '记录', exact: true })
+        .click();
+      const moves = desk.frame.locator('.pk-journal .pk-events');
+      await moves.locator('[data-verb=replace]').waitFor();
+      await desk.capture('steps', () => [innerWidth, innerHeight]);
+      await desk.frame.getByRole('button', { name: '关闭手册' }).click();
       for (const c of clients) {
         const click = (button) => (c === phone ? button.tap() : button.click());
         await click(

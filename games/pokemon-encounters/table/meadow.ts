@@ -1,5 +1,5 @@
 import { Mesh, Material as M, tau } from './geometry';
-import { base, mid, type Layout, type Rect } from './layout';
+import { base, mid, standCentre, type Layout, type Rect } from './layout';
 
 export function terrain(layout: Layout, draw: boolean) {
   const mesh = new Mesh();
@@ -358,7 +358,7 @@ export function terrain(layout: Layout, draw: boolean) {
   if (!draw || layout.publicTable)
     stand(
       mid(stage),
-      stage.y + stage.h * (layout.score ? 0.665 : 0.827),
+      stage.y + standCentre(layout),
       Math.min(stage.w * 0.448, stage.h * 0.56),
       layout.score,
     );

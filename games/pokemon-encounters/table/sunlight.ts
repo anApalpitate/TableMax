@@ -129,7 +129,23 @@ export function sunlight(canvas: HTMLCanvasElement) {
  precision highp float;
  void main(){}`,
   );
-  const buffer = gl.createBuffer();
+  // Only the pile/centre arrangement alternates on a given player table.
+  // Keep at most two meshes on the GPU. A resize or context change replaces both.
+  let current: Layout | undefined;
+  type Layer = {
+    buffer: WebGLBuffer;
+    vertices: number;
+    foreground: number;
+    w: number;
+    h: number;
+    tilt: number;
+    lift: number;
+  };
+  const variants = new Map<boolean, Layer>();
+  const clear = () => {
+    for (const { buffer } of variants.values()) gl.deleteBuffer(buffer);
+    variants.clear();
+  };
   const atlas = gl.createTexture();
   const frame = gl.createFramebuffer();
   const edge = Math.min(1536, gl.getParameter(gl.MAX_TEXTURE_SIZE) as number);
@@ -157,15 +173,6 @@ export function sunlight(canvas: HTMLCanvasElement) {
   if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
     throw Error('Depth texture unavailable');
   gl.enable(gl.DEPTH_TEST);
-  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-  for (const [attribute, length, offset] of [
-    [0, 3, 0],
-    [1, 1, 12],
-    [2, 1, 16],
-  ] as const) {
-    gl.enableVertexAttribArray(attribute);
-    gl.vertexAttribPointer(attribute, length, gl.FLOAT, false, 20, offset);
-  }
   return {
     paint(layout: Layout, draw: boolean) {
       const scale = Math.min(
@@ -173,14 +180,46 @@ export function sunlight(canvas: HTMLCanvasElement) {
         2.25,
         Math.sqrt(4100000 / (layout.w * layout.h)),
       );
-      canvas.width = Math.round(layout.w * scale);
-      canvas.height = Math.round(layout.h * scale);
-      const { mesh, foreground, w, h, tilt, lift } = terrain(layout, draw);
-      gl.bufferData(
-        gl.ARRAY_BUFFER,
-        mesh.data.subarray(0, mesh.size),
-        gl.STATIC_DRAW,
-      );
+      const width = Math.round(layout.w * scale),
+        height = Math.round(layout.h * scale);
+      if (canvas.width !== width) canvas.width = width;
+      if (canvas.height !== height) canvas.height = height;
+      if (layout !== current) {
+        clear();
+        current = layout;
+      }
+      let layer = variants.get(draw);
+      if (!layer) {
+        const { mesh, foreground, w, h, tilt, lift } = terrain(layout, draw);
+        const buffer = gl.createBuffer();
+        if (!buffer) throw Error('Meadow vertex buffer unavailable');
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+        gl.bufferData(
+          gl.ARRAY_BUFFER,
+          mesh.data.subarray(0, mesh.size),
+          gl.STATIC_DRAW,
+        );
+        layer = {
+          buffer,
+          vertices: mesh.size / 5,
+          foreground,
+          w,
+          h,
+          tilt,
+          lift,
+        };
+        variants.set(draw, layer);
+      }
+      const { buffer, vertices, foreground, w, h, tilt, lift } = layer;
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      for (const [attribute, length, offset] of [
+        [0, 3, 0],
+        [1, 1, 12],
+        [2, 1, 16],
+      ] as const) {
+        gl.enableVertexAttribArray(attribute);
+        gl.vertexAttribPointer(attribute, length, gl.FLOAT, false, 20, offset);
+      }
       for (const shadow of [true, false]) {
         const program = shadow ? shade : lit;
         gl.useProgram(program);
@@ -199,20 +238,20 @@ export function sunlight(canvas: HTMLCanvasElement) {
           shadow ? 1 : 0,
         );
         if (!shadow) gl.uniform1i(gl.getUniformLocation(program, 'shadow'), 0);
-        if (shadow) gl.drawArrays(gl.TRIANGLES, 0, mesh.size / 5);
+        if (shadow) gl.drawArrays(gl.TRIANGLES, 0, vertices);
         else {
           // Keep distant hills and trees behind the raised playing surfaces.
           // They still cast shadows, but cannot clip a rim or a nameplate.
           gl.drawArrays(gl.TRIANGLES, 0, foreground);
           gl.clear(gl.DEPTH_BUFFER_BIT);
-          gl.drawArrays(gl.TRIANGLES, foreground, mesh.size / 5 - foreground);
+          gl.drawArrays(gl.TRIANGLES, foreground, vertices - foreground);
         }
       }
     },
     dispose() {
       gl.deleteFramebuffer(frame);
       gl.deleteTexture(atlas);
-      gl.deleteBuffer(buffer);
+      clear();
       gl.deleteProgram(lit);
       gl.deleteProgram(shade);
     },

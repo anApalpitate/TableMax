@@ -12,6 +12,13 @@ const box = (cx: number, cy: number, w: number, h: number): Rect => ({
   h,
 });
 export const mid = (r: Rect) => r.x + r.w / 2;
+// Project the wooden platform and portrait from the same anchor. The
+// visible cap is six world units above the drum's construction plane.
+export const standCentre = (l: Layout) => l.stage.h * (l.score ? 0.665 : 0.827);
+export const standContact = (l: Layout) =>
+  standCentre(l) -
+  6 * l.unit * Math.sqrt(1 - (l.publicTable ? 0.744 : 0.653) ** 2);
+
 export const base = (r: Rect) => r.y + r.h;
 export const style = (r: Rect) => ({
   left: r.x,
