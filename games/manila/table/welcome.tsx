@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import { LobbyButton, MenuIcon } from '@tablemax/web-host';
 import {
   actualCost,
@@ -40,20 +40,17 @@ export function Mast({
         : '行动席';
   return (
     <header className="mh-mast">
-      <button
+      <span
         className="mh-actor"
-        type="button"
-        aria-label="查看同桌与行情"
-        data-table-hint={title + ' ' + p.label(current) + '，查看同桌与行情'}
+        data-table-hint={title + ' ' + p.label(current)}
         data-long={[...p.label(current)].length > 4}
-        onClick={() => open('table')}
       >
         {current && <Seat id={current} />}
         <span className="mh-actor-label">{title}</span>
         <strong>{p.label(current)}</strong>
         {current && <span className="mh-position">{p.seat(current)}</span>}
         {(p.acting || (p.result && p.me)) && <em>我</em>}
-      </button>
+      </span>
       <h2>{p.name}</h2>
       <span className="mh-journal">第 {g.voyage} 航次</span>
       {g.boats.length > 0 && (
@@ -93,6 +90,7 @@ export function Mast({
       <button
         type="button"
         aria-label="航次账册"
+        data-journal
         className="mh-top-button"
         onClick={() =>
           open(
@@ -223,7 +221,7 @@ function Bid({ send }: { send: Send }) {
   );
 }
 
-function Confirm({ name, text }: { name: string; text: string }) {
+function Confirm({ name, text }: { name: string; text: ReactNode }) {
   const { d, commit, edit, pending } = useChart();
   return (
     <>
@@ -318,12 +316,22 @@ function PlayerActions({ send, near }: { send: Send; near: string }) {
       const place = p.spaces.find((s) => (s.cargo ?? s.id) === target);
       if (place) {
         const nominal = actualCost(g, place);
-        const amount =
-          nominal < place.cost ? '盲乘付 ' + nominal : '付 ' + nominal;
-        const caption =
-          (place.kind === 'insurance' ? '免费' : amount + credit(nominal)) +
-          '  ' +
-          risk(g, place);
+        const caption = (
+          <span className="mh-placement">
+            <span className="mh-cost">
+              {place.kind === 'insurance' ? (
+                '免费'
+              ) : (
+                <>
+                  {nominal < place.cost ? '盲乘' : '付'}
+                  <Peso amount={nominal} />
+                  {credit(nominal)}
+                </>
+              )}
+            </span>
+            <span>{risk(g, place)}</span>
+          </span>
+        );
         return near ? (
           <span>
             {postName(place)} {caption}
@@ -336,7 +344,7 @@ function PlayerActions({ send, near }: { send: Send; near: string }) {
         <>
           <span>待派 {g.players[p.me!]!.availableWorkers} 人</span>
           <span className="mh-guide">
-            {p.spaces.length ? '点岗位或拖同伙' : '没有可派岗位'}
+            {p.spaces.length ? '点选岗位' : '没有可派岗位'}
           </span>
           <button
             type="button"

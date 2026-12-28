@@ -195,7 +195,7 @@ export function Plaques() {
                   {out
                     ? '弃拍'
                     : g.auction.highBidder === id
-                      ? '领先 ' + g.auction.bid
+                      ? '出价 ' + g.auction.bid
                       : g.turnSeat === id
                         ? '竞价中'
                         : '等出价'}

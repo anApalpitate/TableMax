@@ -20,7 +20,7 @@ import {
 } from './voyage';
 import './table.css';
 
-type Tab = { tab: WindowTab; id: string; scope: string };
+type Tab = { tab: WindowTab; id: string; session: string };
 type Receipt = { key: string; state: 'sending' | 'accepted' | 'error' };
 
 export default function Manila({
@@ -50,7 +50,12 @@ export default function Manila({
   );
   const d = scratch?.scope === scope ? scratch.value : initialDraft(g);
   const [sheet, show] = useState<Tab | null>(null);
-  const book = sheet?.scope === scope ? sheet : null;
+  // Reading public information is independent of a decision. Draft actions
+  // still expire as soon as the decision changes.
+  const book =
+    sheet?.session === p.session && (sheet.tab !== 'receipts' || p.records)
+      ? sheet
+      : null;
   const [proof, stamp] = useState<Receipt | null>(null);
   const inflight = useRef<Receipt | null>(null);
   const [status, statusChanged] = useState<'loading' | 'ready' | 'fallback'>(
@@ -87,6 +92,11 @@ export default function Manila({
       ? paint
       : null;
   const anchors = aligned ? paint!.frame : (freeze?.frame ?? null);
+  const rendering = anchors
+    ? 'stage'
+    : light || art === 'fallback'
+      ? 'plain'
+      : 'chart';
   const onStage = freeze ?? { p, d, model };
   useFoley(p, muted || !pilotAudio);
   useLayoutEffect(() => {
@@ -95,8 +105,8 @@ export default function Manila({
   }, [p, animate]);
   useLayoutEffect(() => {
     if (locked || book) setHint(null);
-    if (locked && book && !saving) show(null);
-  }, [locked, book, saving]);
+    if (sheet && (!book || (locked && !saving))) show(null);
+  }, [locked, sheet, book, saving]);
   function edit(patch: Partial<Draft>) {
     if (pending) return;
     store({ scope, value: { ...d, ...patch } });
@@ -109,7 +119,7 @@ export default function Manila({
   function open(tab: WindowTab, id?: string) {
     if (tab !== 'shares' && g.phase !== 'financing' && d.title)
       edit({ title: '' });
-    show({ tab, scope, id: id ?? p.me ?? g.seatOrder[0]! });
+    show({ tab, session: p.session, id: id ?? p.me ?? g.seatOrder[0]! });
   }
   async function send(action: Action) {
     if (
@@ -131,6 +141,8 @@ export default function Manila({
     }
     if (inflight.current !== now) return;
     if (!ok) inflight.current = null;
+    else if (book?.tab === 'shares')
+      show((current) => (current === book ? null : current));
     stamp({ key: version, state: ok ? 'accepted' : 'error' });
   }
   function commit(key: string) {
@@ -152,8 +164,34 @@ export default function Manila({
   }
   const receive = useCallback(
     (markers: Record<string, unknown>) => {
-      if (markers.key === model.key && markers.tags)
-        display({ frame: markers as Anchors, p, d, model });
+      if (markers.key !== model.key || !markers.tags) return;
+      // A post-draw signal without the positions for this fleet is not usable.
+      const tags = markers.tags as Anchors['tags'];
+      const prefix =
+        p.page === 'result'
+          ? 'route-'
+          : p.page === 'board' && !p.host
+            ? 'board-'
+            : ['coast', 'setup', 'pilot', 'board'].includes(p.page)
+              ? 'lane-'
+              : null;
+      if (
+        prefix &&
+        model.boats.some((boat) => {
+          const rect = tags[prefix + boat.id];
+          return (
+            !Array.isArray(rect) ||
+            rect.length !== 4 ||
+            !rect.every(Number.isFinite) ||
+            rect[2] <= 0 ||
+            rect[3] <= 0
+          );
+        })
+      ) {
+        display(null);
+        return;
+      }
+      display({ frame: markers as Anchors, p, d, model });
     },
     [p, d, model],
   );
@@ -189,7 +227,7 @@ export default function Manila({
     >
       <Chart value={chart}>
         <Mast menu={menu} art={art} />
-        <div className="mh-view" data-render={anchors ? 'stage' : 'plain'}>
+        <div className="mh-view" data-render={rendering}>
           {!light && (
             <GodotStage
               pack={pack}

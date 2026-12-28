@@ -1,9 +1,11 @@
 import {
+  Fragment,
   useLayoutEffect,
   useRef,
   type CSSProperties,
   type ReactNode,
 } from 'react';
+import { Vessel } from './Vessel';
 import { account, insurers, priceChange, route } from './accounts';
 import { BookMark, Peso, Post, Seat, useChart, type WindowTab } from './signs';
 import {
@@ -63,15 +65,20 @@ function Sources({ record, id }: { record: VoyageResult; id: string }) {
   return (
     <>
       <div className="mh-cash-head">
-        <strong>{id === p.me ? '我的收支' : p.label(id)}</strong>
+        <strong>
+          <Seat id={id} />
+          {id === p.me ? '我的收支' : p.label(id)}
+        </strong>
         <b>
-          期末 <Peso amount={a.entry.closingCash} />
+          结余 <Peso amount={a.entry.closingCash} />
         </b>
       </div>
       <div className="mh-change">
-        <span>期初 {a.entry.openingCash}</span>
+        <span>
+          出航 <Peso amount={a.entry.openingCash} />
+        </span>
         <b className={a.net < 0 ? 'mh-negative' : 'mh-positive'}>
-          净变 {signed(a.net)}
+          变化 {signed(a.net)}
         </b>
       </div>
       <div className="mh-lines">
@@ -195,13 +202,22 @@ export function Ledger() {
   return (
     <>
       {g.boats.map((b) => (
-        <Post id={'route-' + b.cargo} key={b.cargo} className="mh-route">
-          <b>
-            {names[b.cargo]} {destination(b)}
-          </b>
-          <span>
-            {b.plundered ? '掠后股价 ' : '股价 '}
-            {priceChange(g, record, b.cargo)}
+        <Post
+          id={'route-' + b.cargo}
+          key={b.cargo}
+          className={
+            'mh-route' + (b.destination === 'port' ? ' mh-arrived' : '')
+          }
+        >
+          <Vessel id={b.cargo} />
+          <span className="mh-route-label">
+            <b>
+              {names[b.cargo]} <span>{destination(b)}</span>
+            </b>
+            <span>
+              {b.plundered ? '掠后股价 ' : '股价 '}
+              <strong>{priceChange(g, record, b.cargo)}</strong>
+            </span>
           </span>
         </Post>
       ))}
@@ -209,10 +225,10 @@ export function Ledger() {
         {p.ended ? (
           <FinalWealth compact />
         ) : p.me ? (
-          <>
+          <div className="mh-voyage-note">
             <Sources record={record} id={p.me} />
             <PaidRoutes id={p.me} />
-          </>
+          </div>
         ) : (
           <Totals record={record} />
         )}
@@ -237,6 +253,9 @@ function FinalWealth({ compact = false }: { compact?: boolean }) {
           return (
             <article key={id} data-winner={winner}>
               <div className="mh-rank">
+                <span className="mh-rank-place">
+                  {order.findIndex((seat) => scores[seat] === scores[id]) + 1}
+                </span>
                 <Seat id={id} full />
                 {winner && (
                   <span className="mh-rank-mark">
@@ -277,43 +296,75 @@ function Table() {
   return (
     <>
       {g.latest && <p className="mh-log-stamp">{g.latest}</p>}
-      <div className="mh-list">
-        {g.seatOrder.map((id) => {
-          const player = g.players[id]!;
-          const status =
-            g.phase === 'auction' && g.auction.passed.includes(id)
+      <table className="mh-list mh-roster" aria-label="同桌">
+        <thead>
+          <tr>
+            {['席位', '现金', '股份', '质押', '待派', '状态'].map((name) => (
+              <th scope="col" key={name}>
+                {name}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {g.seatOrder.map((id) => {
+            const player = g.players[id]!;
+            const passed =
+              g.phase === 'auction' && g.auction.passed.includes(id);
+            const status = passed
               ? '已弃拍'
               : player.passed
                 ? '已收手'
                 : g.turnSeat === id
                   ? '行动中'
                   : '';
-          return (
-            <section className="mh-line" key={id}>
-              <Seat id={id} full />
-              {g.harborMaster === id && g.phase !== 'auction' && <b>港务长</b>}
-              <Peso amount={player.cash} />
-              <span>股份 {player.shareCount}</span>
-              <span>质押 {player.mortgageCount}</span>
-              <span>待派 {player.availableWorkers} 人</span>
-              {status && <b>{status}</b>}
-              {player.revealedShares.length > 0 && (
-                <span>
-                  公开{' '}
-                  {player.revealedShares
-                    .map((s) => names[s.cargo] + (s.mortgaged ? '（押）' : ''))
-                    .join('、')}
-                </span>
-              )}
-              {g.scores && (
-                <b>
-                  {g.winners.includes(id) ? '胜出 ' : ''}财富 {g.scores[id]}
-                </b>
-              )}
-            </section>
-          );
-        })}
-      </div>
+            const chief = g.harborMaster === id && g.phase !== 'auction';
+            const exposed = player.revealedShares;
+            return (
+              <Fragment key={id}>
+                <tr data-current={g.turnSeat === id}>
+                  <th scope="row">
+                    <Seat id={id} full />
+                  </th>
+                  <td>
+                    <Peso amount={player.cash} />
+                  </td>
+                  <td>{player.shareCount}</td>
+                  <td>{player.mortgageCount}</td>
+                  <td>{player.availableWorkers}</td>
+                  <td>
+                    {chief && <span>港务长</span>}
+                    {status && <b>{status}</b>}
+                  </td>
+                </tr>
+                {(exposed.length > 0 || g.scores) && (
+                  <tr className="mh-roster-detail">
+                    <td colSpan={6}>
+                      {exposed.length > 0 && (
+                        <span>
+                          公开{' '}
+                          {exposed
+                            .map(
+                              (s) =>
+                                names[s.cargo] + (s.mortgaged ? '（押）' : ''),
+                            )
+                            .join('、')}
+                        </span>
+                      )}
+                      {g.scores && (
+                        <b>
+                          {g.winners.includes(id) ? '胜出 ' : ''}财富{' '}
+                          {g.scores[id]}
+                        </b>
+                      )}
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
+            );
+          })}
+        </tbody>
+      </table>
       <h3>四货行情</h3>
       <div className="mh-list">
         {g.cargos.map((c) => (
@@ -606,7 +657,7 @@ export function Logbook({
                 onClick={() => open(k)}
               >
                 <BookMark kind={k} />
-                {tabs[k]}
+                <span>{tabs[k]}</span>
               </button>
             ))}
           <button

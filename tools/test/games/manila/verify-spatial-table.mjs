@@ -4,6 +4,113 @@ import { bot, rules } from '../../../../games/manila/index.ts';
 import { withBlockedSave } from '../../support/blocked-save.mjs';
 import { verifyTable, withTable } from '../../support/source-table.mjs';
 
+async function sampleHarbor(client, label, mode) {
+  const view = client.frame.locator('.mh-view[data-render=' + mode + ']');
+  await view.waitFor({ timeout: 42000 });
+  if (mode === 'stage')
+    await view
+      .locator('[data-frame=ready][data-drawn=yes]')
+      .waitFor({ timeout: 42000 });
+  const layout = await client.capture(label, () => {
+    const deck = document.querySelector('.mh-view');
+    const box = deck.getBoundingClientRect();
+    const fares = [...deck.querySelectorAll('.mh-fare .mh-money')];
+    const signs = [...deck.querySelectorAll('.mh-lane, .mh-post')];
+    const boats = [...deck.querySelectorAll('.mh-hull')];
+    const bounds = signs.map((el) => el.getBoundingClientRect());
+    const top = Math.min(...bounds.map((r) => r.top)) - box.top;
+    const bottom = box.bottom - Math.max(...bounds.map((r) => r.bottom));
+    return {
+      rows: signs.length,
+      fares: fares.length,
+      boats: boats.length,
+      clearances: [top, bottom],
+      height: box.height,
+      visible: signs.every((el) => {
+        const r = el.getBoundingClientRect(),
+          ink = el.querySelector('.mh-seal');
+        return (
+          r.left >= box.left - 1 &&
+          r.right <= box.right + 1 &&
+          r.top >= box.top - 1 &&
+          r.bottom <= box.bottom + 1 &&
+          ink.scrollHeight <= ink.clientHeight + 1 &&
+          ink.scrollWidth <= ink.clientWidth + 1
+        );
+      }),
+      fleet: boats.map((el) => {
+        const r = el.getBoundingClientRect();
+        return [el.parentElement.dataset.vessel, r.width, r.height];
+      }),
+      hit: [...deck.querySelectorAll('.mh-seal:enabled')].every((el) => {
+        const r = el.getBoundingClientRect();
+        return (
+          r.height >= 43.9 &&
+          r.width >= 43.9 &&
+          el.contains(
+            document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2),
+          )
+        );
+      }),
+    };
+  });
+  assert.equal(layout.rows, 14);
+  assert.equal(layout.boats, mode === 'stage' ? 0 : 3);
+  assert(
+    layout.fares >= 10 && layout.visible && layout.hit,
+    JSON.stringify(layout),
+  );
+  assert(layout.fleet.every(([, w, h]) => w >= 48 && h >= 32));
+  assert(
+    Math.abs(layout.clearances[0] - layout.clearances[1]) <
+      layout.height * 0.09,
+    JSON.stringify(layout),
+  );
+}
+async function delayedFleet(open, token, host, submissions) {
+  const snapshot = [host().revision, submissions()];
+  const reader = await open('phone', token, { surface: 'spatial' });
+  const page = reader.page;
+  let release;
+  const gate = new Promise((ok) => {
+    release = ok;
+  });
+  const source = '**/scene-worker.js*';
+  let waits = 0;
+  const hold = async (route) => {
+    waits++;
+    await gate;
+    await route.continue();
+  };
+  await page.route(source, hold);
+  try {
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await reader.sync();
+    await sampleHarbor(reader, 'waiting-for-engine', 'chart');
+    assert.equal(waits, 1);
+  } finally {
+    release();
+  }
+  await sampleHarbor(reader, 'harbor', 'stage');
+  await page.unroute(source, hold);
+  await page.setViewportSize({ width: 568, height: 320 });
+  await sampleHarbor(reader, 'harbor-short', 'stage');
+  await page.locator('.mh-view[data-render=stage] [data-choice=silk]').tap();
+  await page.locator('[data-act=confirm]').waitFor();
+  await reader.capture('choose-stage', () => true);
+  await page.locator('[data-act=cancel]').tap();
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'WebGL2RenderingContext', {
+      value: undefined,
+      configurable: true,
+    });
+  });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await reader.sync();
+  await reader.frame.locator('.mh-table[data-art=fallback]').waitFor();
+  await sampleHarbor(reader, 'no-webgl', 'plain');
+  assert.deepEqual([host().revision, submissions()], snapshot);
+}
 const game = {
   bot,
   rules: {
@@ -125,6 +232,38 @@ await verifyTable('manila', async (env) => {
             action.cargos.join() === 'silk,ginseng,jade' &&
             action.positions.join() === '3,3,3',
         );
+        if (voyage === 1) {
+          await player.sync();
+          await sampleHarbor(player, 'chart', 'plain');
+
+          assert.equal(actor(), opening);
+          const stamp = [host().revision, submissions()];
+          await player.page.setViewportSize({ width: 568, height: 320 });
+          await sampleHarbor(player, 'chart-short', 'plain');
+          await player.frame.locator('[data-choice="silk"]').tap();
+          assert(await player.frame.locator('.mh-cost .mh-money').isVisible());
+          await player.capture('choose-cargo', () => true);
+          await control(player, 'cancel').tap();
+          assert.deepEqual([host().revision, submissions()], stamp);
+          await player.frame.locator('[data-journal]').tap();
+          await play((action) => action.type === 'pass');
+          await player.sync();
+          const tabs = player.frame.locator('.mh-paper');
+          await tabs.waitFor();
+          assert(
+            await tabs.evaluate(
+              (el) =>
+                el.querySelector('.mh-paper-body').clientHeight >=
+                innerHeight * 0.9,
+            ),
+          );
+          await tabs.getByRole('button', { name: '合上账册' }).tap();
+          await player.page.setViewportSize({ width: 844, height: 390 });
+          const fresh = tokens.find((t) => t !== opening && t !== guest);
+          if (actor() !== fresh) await play((action) => action.type === 'pass');
+          assert.equal(actor(), fresh);
+          await delayedFleet(open, fresh, host, submissions);
+        }
         while (host().gameView.phase === 'place')
           await play((action) => action.type === 'pass');
         await Promise.all(
@@ -146,6 +285,13 @@ await verifyTable('manila', async (env) => {
         assert.ok(
           host().lifecycleActions.some(({ type }) => type === 'next-voyage'),
         );
+        if (voyage === 1) {
+          await player.capture('voyage', () => true);
+          await admin.frame
+            .locator('.mh-view[data-render=stage] .mh-ledger')
+            .waitFor();
+          await admin.capture('voyage', () => true);
+        }
         if (voyage <= 2) {
           const director = voyage === 1 ? admin : player;
           await director.commit(control(director, 'next'), { observer: admin });

@@ -1,6 +1,7 @@
 import { Fragment } from 'react';
 import { nextGrade } from './accounts';
-import { Post, Seal, useChart } from './signs';
+import { Vessel } from './Vessel';
+import { Peso, Post, Seat, Seal, useChart } from './signs';
 import {
   actualCost,
   adjust,
@@ -70,7 +71,16 @@ function Exchange() {
             <strong>
               {g.auction.bid} <small>比索</small>
             </strong>
-            <b>{lead ? p.label(lead) + ' 领先' : '无人出价'}</b>
+            <b>
+              {lead ? (
+                <>
+                  <Seat id={lead} />
+                  {p.label(lead)}
+                </>
+              ) : (
+                '无人出价'
+              )}
+            </b>
           </>
         ) : (
           <>
@@ -131,8 +141,19 @@ function Course({ b }: { b: BoatView }) {
             {names[id]} {b.destination === 'sea' ? b.position : ''}
             {!anchors && tick && <span className="mh-last-die">骰 {tick}</span>}
           </b>
-          <span>{line}</span>
+          {place &&
+          b.destination === 'sea' &&
+          vacant > 0 &&
+          fee !== undefined ? (
+            <span className="mh-fare" aria-label={line}>
+              <Peso amount={fee} />
+              <span>均分{pay}</span>
+            </span>
+          ) : (
+            <span>{line}</span>
+          )}
         </Seal>
+        <Vessel id={id} />
       </Post>
       {ruler && (
         <Post id={'ruler-' + id} className="mh-ruler">
@@ -172,9 +193,28 @@ function Place({ s }: { s: SpaceView }) {
     >
       <Seal id={s.id} tip={name + '，' + rate + (gain ? '，' + gain : '')}>
         <b>{name}</b>
-        <span>
-          {rate}
-          {gain ? ' ' + gain : ''}
+        <span
+          className="mh-fare"
+          data-blind={blind}
+          aria-label={rate + (gain ? ' ' + gain : '')}
+        >
+          {s.occupant ? (
+            <>
+              <Seat id={s.occupant} />
+              {p.avatar(s.occupant) && p.index(s.occupant) + 1}
+            </>
+          ) : s.kind === 'insurance' ? (
+            <>
+              先收
+              <Peso amount={10} />
+            </>
+          ) : (
+            <>
+              {blind && '盲乘'}
+              <Peso amount={fee} />
+            </>
+          )}
+          {gain && <span>{gain}</span>}
         </span>
       </Seal>
     </Post>
@@ -189,10 +229,20 @@ function Harbor() {
         <Course key={b.cargo} b={b} />
       ))}
       {p.g.spaces
-        .filter((s) => s.kind !== 'cargo')
+        .filter((s) => s.kind === 'port' || s.kind === 'shipyard')
         .map((s) => (
           <Place key={s.id} s={s} />
         ))}
+      <div className="mh-services">
+        {p.g.spaces
+          .filter(
+            (s) =>
+              s.kind !== 'cargo' && s.kind !== 'port' && s.kind !== 'shipyard',
+          )
+          .map((s) => (
+            <Place key={s.id} s={s} />
+          ))}
+      </div>
     </>
   );
 }
@@ -213,6 +263,7 @@ function Loading() {
               <b>{names[id]}</b>
               <span>⇄ 换货</span>
             </Seal>
+            <Vessel id={id} />
           </Post>
           <Post id={'steps-' + i} className="mh-steps">
             {Array.from({ length: 6 }, (_, n) => (
@@ -266,6 +317,7 @@ function Crossing() {
                 {names[id]}
                 {landed ? '' : ' ' + b.position + ' 格'}
               </b>
+              <Vessel id={id} />
               <span>{state}</span>
             </Seal>
           </Post>

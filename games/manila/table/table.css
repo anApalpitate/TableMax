@@ -351,7 +351,7 @@
 .mh-view:has(.tm-pilot-stage[data-drawn='no']) .mh-signs:not(.mh-plain) {
   visibility: hidden;
 }
-.mh-view[data-render='plain'] .tm-pilot-stage {
+.mh-view:not([data-render='stage']) .tm-pilot-stage {
   visibility: hidden;
 }
 .mh-signs {
@@ -954,7 +954,7 @@
   min-height: 2.3em;
 }
 
-/* The paper edition is also complete before the first WebGL frame. */
+/* The paper chart uses the same controls and projection as the 3D harbor. */
 .mh-signs.mh-plain {
   position: absolute;
   display: grid;
@@ -1301,9 +1301,7 @@
 .mh-plain[data-layout='board'] .mh-stay {
   grid-column: 2/4;
 }
-.mh-plain[data-layout='result'] {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
+
 .mh-plain .mh-ledger {
   min-height: 0;
 }
@@ -1396,18 +1394,6 @@
   font-size: var(--text);
   color: #fff2c8;
 }
-.mh-signs.mh-plain {
-  background:
-    linear-gradient(#004345c9, #00343cd6),
-    url('../../../assets/games/manila/harbor-v1.webp') center/cover;
-  gap: clamp(5px, 0.83cqh, 14px);
-  padding: clamp(5px, 1.3cqh, 20px);
-}
-.mh-plain .mh-plaque {
-  box-shadow:
-    inset 0 0 0 1px #efc4818c,
-    0 2px 0 #4728027c;
-}
 .mh-plain [data-spot$='-silk'] {
   --merchandise: url('../../../assets/games/manila/cargo-silk-v2.webp');
 }
@@ -1419,14 +1405,6 @@
 }
 .mh-plain [data-spot$='-nutmeg'] {
   --merchandise: url('../../../assets/games/manila/cargo-nutmeg-v2.webp');
-}
-.mh-plain .mh-offer::before,
-.mh-plain .mh-boarding .mh-seal::before {
-  content: '';
-  width: 72%;
-  height: clamp(32px, 13cqh, 172px);
-  background: var(--merchandise) center/contain no-repeat;
-  filter: drop-shadow(0 4px 4px #04161877);
 }
 .mh-plain[data-layout='auction'] {
   grid-template-rows: minmax(58px, 0.55fr) minmax(112px, 1.55fr);
@@ -1562,8 +1540,730 @@
   .mh-ledger .mh-rank .mh-money {
     font-size: 18px;
   }
-  .mh-plain[data-layout='result']:has(.mh-final-ranks) {
-    grid-template-rows: auto minmax(min-content, 1fr);
+}
+/* Keep non-interactive seats distinct from the wallet and the ship's log. */
+.mh-mast .mh-wallet,
+.mh-mast [data-journal] {
+  background: linear-gradient(155deg, #28615f, #103844);
+  color: #ffedba;
+  box-shadow:
+    inset 0 0 0 1px #d4ac62,
+    inset 0 -3px #072b36;
+  border-radius: 14px 6px;
+  padding-inline: 0.5em !important;
+}
+.mh-mast [data-journal] svg {
+  color: #ffda79;
+}
+.mh-mast [data-journal]:hover,
+.mh-mast .mh-wallet:hover {
+  background: #226e71;
+}
+.mh-cash-head > strong,
+.mh-change > span {
+  display: flex;
+  align-items: center;
+  gap: 0.26em;
+  min-width: 0;
+}
+.mh-lead.mh-bidding > b {
+  display: block;
+  text-overflow: ellipsis;
+}
+.mh-lead.mh-bidding .mh-seat {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-inline-end: 0.26em;
+}
+.mh-lead.mh-bidding .mh-seat b {
+  font-size: var(--text);
+}
+.mh-cash-head strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.mh-cash-head strong .mh-seat {
+  flex: none;
+}
+
+.mh-fare,
+.mh-placement,
+.mh-cost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  gap: 0.26em;
+}
+.mh-placement {
+  gap: 0.6em;
+  flex-wrap: wrap;
+  line-height: 1.24;
+}
+.mh-placement .mh-cost {
+  background: #123f4a;
+  color: #ffecbb;
+  border-radius: 20px;
+  padding: 0.17em 0.53em 0.17em 0.42em;
+  white-space: nowrap;
+  box-shadow: inset 0 -2px #083341;
+}
+.mh-cost .mh-money svg {
+  width: 1.24em;
+  height: 1.24em;
+}
+.mh-fare {
+  font-size: var(--text);
+  color: #fff9d9;
+}
+.mh-fare .mh-money {
+  color: #ffda77;
+  gap: 2px;
+}
+.mh-fare .mh-money svg {
+  width: 1.05em;
+  height: 1.05em;
+}
+.mh-fare .mh-seat > b {
+  width: 1.09em;
+  height: 1.09em;
+  font-size: inherit;
+}
+.mh-fare > span:not(.mh-money, .mh-seat) {
+  color: #a1f1d4;
+  border-left: 1px solid #f0d59391;
+  padding-left: 0.28em;
+}
+.mh-fare[data-blind='true'] .mh-money svg {
+  display: none;
+}
+.mh-plaque button.mh-seal[aria-pressed='true'] .mh-fare,
+.mh-plaque button.mh-seal[aria-pressed='true'] .mh-fare > span {
+  color: #4f280d;
+  border-color: #9b6114;
+}
+.mh-post button.mh-seal,
+.mh-lane button.mh-seal {
+  background: linear-gradient(150deg, #135f5b6b, #1038434f);
+  box-shadow: inset 0 0 0 1px #ffeaa982;
+}
+.mh-fare .mh-money,
+.mh-fare span {
+  white-space: nowrap;
+}
+.mh-seal:not(button) .mh-fare > span:not(.mh-money, .mh-seat) {
+  color: #d9f7f2;
+}
+@container harbor (width<700px) {
+  .mh-mast [data-journal] {
+    padding-inline: 0 !important;
+  }
+  .mh-mast .mh-wallet {
+    padding-inline: 0.36em !important;
+  }
+  .mh-fare {
+    gap: 3px;
+  }
+  .mh-fare > span:not(.mh-money, .mh-seat) {
+    padding-left: 3px;
+  }
+  .mh-placement {
+    gap: 2px 6px;
+    font-size: 16px;
+  }
+  .mh-placement .mh-cost {
+    font-size: 18px;
+  }
+}
+
+/* The same three lanes stay visible during loads, resizes and GPU fallback.
+ * Boat positions are from the current projection. Only the nameplates act. */
+
+.mh-view .mh-plain {
+  --gutter: clamp(4px, 0.82cqh, 12px);
+  padding: clamp(5px, 1.45cqh, 20px) clamp(6px, 1.1cqw, 28px);
+  gap: var(--gutter);
+  background:
+    linear-gradient(0deg, #0b333aa8, #16464e6b 46%, #0a3c40b5),
+    url('../../../assets/games/manila/harbor-v1.webp') center/cover;
+  box-shadow: inset 0 0 12px #06202c82;
+}
+.mh-plain .mh-plaque {
+  box-shadow:
+    inset 0 0 0 1px #ebbf7eaa,
+    0 2px 0 #4728027c;
+}
+.mh-plain .mh-offer::before,
+.mh-plain .mh-cargo-label::before {
+  content: '';
+  width: 70%;
+  height: clamp(34px, 14cqh, 188px);
+  background: var(--merchandise) center/contain no-repeat;
+  filter: drop-shadow(0 4px 4px #04161877);
+}
+.mh-plain .mh-plaque.mh-offer,
+.mh-plain .mh-cargo-label {
+  background: linear-gradient(165deg, #175454e8, #0a2a3cf2);
+  border-radius: 16px 7px;
+  gap: 0.2em;
+}
+.mh-plain .mh-plaque.mh-offer > b,
+.mh-plain .mh-cargo-label > b {
+  color: #ffd980;
+}
+.mh-plain .mh-bidding {
+  background: linear-gradient(90deg, #0c353dd6, #215857f0, #0c353dd6);
+  color: #fff3cb;
+  border-radius: 16px 7px;
+}
+.mh-plain[data-layout='coast'],
+.mh-table[data-role='host'] .mh-plain[data-layout='board'] {
+  grid-template-columns: minmax(0, 1fr) repeat(2, max(98px, 12.5%));
+  grid-template-rows: repeat(3, minmax(44px, 1fr)) minmax(44px, 0.82fr);
+}
+.mh-plain .mh-lane {
+  grid-column: 1;
+}
+.mh-plain[data-layout='pilot'] {
+  grid-template-columns: 2.5fr minmax(142px, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+}
+
+.mh-plain .mh-post[data-spot^='port-'] {
+  grid-column: 2;
+}
+.mh-plain .mh-post[data-spot^='shipyard-'] {
+  grid-column: 3;
+}
+.mh-plain .mh-post:is([data-spot='port-0'], [data-spot='shipyard-0']) {
+  grid-row: 1;
+}
+.mh-plain .mh-post:is([data-spot='port-1'], [data-spot='shipyard-1']) {
+  grid-row: 2;
+}
+.mh-plain .mh-post:is([data-spot='port-2'], [data-spot='shipyard-2']) {
+  grid-row: 3;
+}
+.mh-plain .mh-plaque:is(.mh-lane, .mh-route, .mh-load, .mh-boarding) {
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  background:
+    repeating-radial-gradient(
+      ellipse at 80% -40%,
+      #ffffff0c,
+      #fff0 2px,
+      #fff0 11px
+    ),
+    linear-gradient(164deg, #0d6570, #068989 52%, #075165);
+}
+.mh-plain .mh-post {
+  padding: 0;
+}
+.mh-plain .mh-post button.mh-seal,
+.mh-plain .mh-lane button.mh-seal,
+.mh-plain .mh-load button.mh-seal {
+  background: linear-gradient(143deg, #226c64, #103e48 83%);
+  color: #fff2c8;
+  box-shadow:
+    inset 0 0 0 1px #ffe1a4,
+    inset 0 -3px #041a297d;
+}
+.mh-plain .mh-plaque button.mh-seal[aria-pressed='true'] {
+  background: linear-gradient(#fff3b5, #ffc353);
+  color: #3d2516;
+  box-shadow:
+    inset 0 0 0 2px #ffea80,
+    inset 0 -3px #ae601d;
+}
+.mh-plain .mh-plaque .mh-seal[aria-pressed='true'] .mh-last-die {
+  color: #fff2c8;
+}
+.mh-plain .mh-lane .mh-seal,
+.mh-plain .mh-load .mh-seal {
+  flex: 0 0 max(8.5em, 24%);
+  background: linear-gradient(140deg, #134452, #0c3844);
+  border-inline-end: 1px solid #efca7e9e;
+}
+.mh-plain .mh-load .mh-seal {
+  flex: 0 0 max(76px, 41%);
+}
+.mh-plain[data-layout='setup'] {
+  grid-template-columns: minmax(85px, 0.53fr) minmax(0, 1.14fr) minmax(
+      276px,
+      1.7fr
+    );
+  grid-template-rows: repeat(3, minmax(44px, 1fr));
+}
+.mh-plain[data-layout='setup'] .mh-steps {
+  padding: 0;
+}
+.mh-water {
+  position: relative;
+  display: block;
+  min-width: 0;
+  flex: 1;
+  height: 100%;
+  max-height: 100%;
+  background: radial-gradient(ellipse at 50% 90%, #d9f2c718, transparent 65%);
+  overflow: hidden;
+  pointer-events: none;
+}
+.mh-water:before {
+  content: '';
+  position: absolute;
+  inset: 54% 5% auto 5%;
+  height: 2px;
+  background: repeating-linear-gradient(
+    90deg,
+    #f9eed961 0 8px,
+    transparent 8px 13px
+  );
+}
+.mh-hull {
+  position: absolute;
+  top: 51%;
+  left: calc(2% + var(--wake) * 96%);
+  transform: translate(calc(var(--wake) * -100%), -50%);
+  height: 98%;
+  width: auto;
+  max-width: 76%;
+  aspect-ratio: 104/55;
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 2px 1px #07334461);
+}
+.mh-hull svg {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+.mh-hull i {
+  position: absolute;
+  left: 35%;
+  top: 0;
+  width: 47%;
+  height: 56%;
+  background: var(--merchandise) center/contain no-repeat;
+  filter: drop-shadow(0 2px 1px #281c1380);
+}
+.mh-plain .mh-boarding .mh-water {
+  width: 100%;
+  min-height: 2.4em;
+}
+.mh-plain .mh-boarding .mh-seal {
+  background: linear-gradient(
+    0deg,
+    #093d4e 0 18%,
+    transparent 34% 65%,
+    #093d4e 83% 100%
+  );
+}
+.mh-plain .mh-boarding.mh-can-board .mh-seal {
+  background: linear-gradient(
+    0deg,
+    #ffde9c 0 16%,
+    transparent 30% 70%,
+    #ffde9c 83% 100%
+  );
+}
+@container harbor (height<420px) {
+  .mh-plain[data-layout='coast'],
+  .mh-table[data-role='host'] .mh-plain[data-layout='board'] {
+    padding: 4px 6px;
+    gap: 3px;
+  }
+  .mh-plain[data-layout='coast'] .mh-post {
+    gap: 1px;
+  }
+  .mh-plain .mh-plaque .mh-seal {
+    gap: 1px;
+  }
+}
+
+/* Keep the ledger on the right and the three arrivals beside it, even while
+ * the harbour is being reprojected. The slip uses the final saved amounts. */
+.mh-plain[data-layout='result'] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.14fr);
+  grid-template-rows: repeat(3, minmax(44px, 1fr));
+}
+.mh-plain[data-layout='result'] .mh-ledger {
+  grid-column: 2;
+  grid-row: 1/4;
+  min-width: 0;
+  color: #3e281a;
+  background: linear-gradient(148deg, #fff7d6, #f5d39a);
+  box-shadow:
+    inset 0 0 0 2px #f7ca75,
+    inset 0 0 0 4px #a5672a40,
+    0 2px 3px #062535a1;
+  padding: 0.38em 0.54em;
+}
+.mh-plain .mh-route {
+  grid-column: 1;
+  flex-direction: row;
+}
+.mh-route-label {
+  display: grid;
+  place-items: center;
+  gap: 0.2em;
+  font-size: var(--text);
+  width: 100%;
+}
+.mh-route-label b {
+  color: #fff2cf;
+  white-space: normal;
+  text-wrap: balance;
+}
+.mh-route-label strong {
+  color: #ffdf8c;
+}
+.mh-arrived .mh-route-label strong {
+  color: #a2ffce;
+}
+.mh-plain .mh-route-label {
+  width: max(8.1em, 54%);
+  height: 100%;
+  place-content: center;
+  background: linear-gradient(150deg, #783e2b, #4f2920);
+  box-shadow: inset 0 0 0 1px #ddac62;
+  border-radius: 8px;
+}
+.mh-plain .mh-arrived .mh-route-label {
+  background: linear-gradient(160deg, #104b52, #112f40);
+}
+.mh-rank-place {
+  display: grid;
+  place-items: center;
+  width: 1.25em;
+  height: 1.25em;
+  background: #15575b;
+  color: #fff7d7;
+  font-family: Georgia, serif;
+  font-weight: 800;
+  border-radius: 4px 4px 45% 45%;
+}
+.mh-rank-mark {
+  color: #813c16;
+  gap: 0.24em;
+}
+.mh-final-ranks article {
+  border-radius: 12px 5px;
+  box-shadow: 0 2px 2px #6b3b1212;
+}
+.mh-final-ranks article[data-winner='true'] {
+  background: linear-gradient(110deg, #f5ce79, #fff1b5 50%, #ffcf69);
+  border-color: #a75c1b;
+  box-shadow:
+    0 2px #b47321,
+    inset 0 1px #fff9dc;
+}
+.mh-final-ranks article[data-winner='true'] .mh-rank-place {
+  color: #fff9d8;
+  background: #803f1f;
+}
+.mh-ledger .mh-final {
+  display: flex;
+  height: 100%;
+  align-items: safe center;
+}
+.mh-ledger .mh-final-ranks {
+  flex: 1;
+  max-width: 100%;
+  height: min(100%, 17em);
+  align-content: stretch;
+  grid-auto-rows: minmax(min-content, 1fr);
+}
+.mh-ledger .mh-final-ranks article {
+  display: grid;
+  align-items: center;
+  min-width: 0;
+}
+.mh-ledger .mh-rank {
+  min-width: 0;
+}
+.mh-ledger .mh-money {
+  font-size: var(--call);
+  color: #412412;
+}
+.mh-table[data-role='player'] .mh-ledger:not(:has(.mh-final)) {
+  padding: 0.4em 0.75em;
+  background:
+    repeating-linear-gradient(2deg, #de9e2006 0 2px, transparent 3px 6px),
+    linear-gradient(170deg, #fff4d4, #f5d79c);
+}
+.mh-table[data-role='player'] .mh-ledger .mh-cash-head {
+  background: linear-gradient(130deg, #124657, #146257);
+  padding: 0.28em 0.5em;
+  border-radius: 13px 5px;
+  color: #fff4d2;
+  box-shadow: 0 2px #a86b2a;
+}
+.mh-table[data-role='player'] .mh-ledger .mh-cash-head .mh-money {
+  color: #ffdf83;
+}
+.mh-ledger .mh-change {
+  border-top: 0;
+  margin-top: 0.25em;
+}
+.mh-ledger .mh-lines {
+  line-height: 1.28;
+  gap: 0.35em 1em;
+}
+.mh-ledger .mh-subtotals {
+  color: #754221;
+}
+@container harbor (height<=500px) {
+  .mh-table[data-role='player'] .mh-ledger:not(:has(.mh-final)) {
+    padding: 0.26em 0.48em;
+  }
+  .mh-plain[data-layout='result'] .mh-ledger {
+    padding: 4px 7px;
+  }
+  .mh-ledger .mh-rank {
+    gap: 0.3em;
+    font-size: 18px;
+  }
+  .mh-ledger .mh-rank-mark {
+    font-size: 16px;
+  }
+  .mh-ledger .mh-rank .mh-rank-mark svg {
+    width: 21px;
+    height: 21px;
+  }
+  .mh-ledger .mh-rank .mh-money svg {
+    width: 1.15em;
+    height: 1.15em;
+  }
+  .mh-ledger .mh-change {
+    padding: 0.18em 0;
+  }
+  .mh-ledger .mh-change .mh-money {
+    font-size: 16px;
+  }
+  .mh-ledger .mh-cash-head strong {
+    gap: 0.2em;
+  }
+  .mh-ledger .mh-lines {
+    font-size: 16px;
+  }
+  .mh-ledger .mh-subtotals {
+    padding: 0.2em 0;
+  }
+  .mh-ledger .mh-rank-place {
+    width: 1.17em;
+    height: 1.17em;
+  }
+  .mh-ledger .mh-rank .mh-seat {
+    gap: 0.22em;
+  }
+  .mh-ledger .mh-rank .mh-seat > span {
+    font-size: 16px;
+  }
+}
+@container harbor (height<=500px) and (width>=530px) {
+  .mh-paper {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 126px;
+    grid-template-rows: minmax(0, 1fr) auto;
+    height: calc(100cqh - 18px);
+  }
+  .mh-tabs {
+    grid-column: 2;
+    grid-row: 1/-1;
+    flex-flow: column nowrap;
+    justify-content: start;
+    gap: 4px;
+    padding: 5px;
+    overflow: auto;
+    border-left: 3px double #e6a552;
+  }
+  .mh-tabs button {
+    font-size: 16px;
+    padding: 0;
+    width: 100%;
+    border: 1px solid #f8d6849c;
+    background: #225862;
+    color: #fff2ce;
+    border-radius: 12px 5px;
+    flex: none;
+    gap: 4px;
+  }
+  .mh-tabs button svg {
+    color: #ffda83;
+    width: 22px;
+    height: 22px;
+  }
+  .mh-tabs button[aria-pressed='true'] svg {
+    color: #754421;
+  }
+  .mh-tabs .mh-x {
+    order: -1;
+    margin: 0 auto;
+    width: 44px;
+    border-radius: 50%;
+    background: #773b23;
+  }
+  .mh-paper-body {
+    min-width: 0;
+  }
+  .mh-paper-body .mh-list > div {
     row-gap: 3px;
+    padding-block: 5px;
+    column-gap: 0.52em;
+  }
+  .mh-paper-body .mh-log-stamp {
+    margin: 0 0 0.37em;
+  }
+  .mh-paper .mh-controls {
+    grid-column: 1;
+    flex-wrap: wrap;
+  }
+}
+.mh-paper-body .mh-roster {
+  display: table;
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.18;
+  text-align: center;
+}
+.mh-roster th,
+.mh-roster td {
+  padding: 0.43em 0.17em;
+  border-bottom: 1px solid #99531c47;
+}
+.mh-roster thead th {
+  color: #6f3e22;
+  font-size: var(--text);
+  white-space: nowrap;
+  border-bottom: 2px solid #b1773b;
+}
+.mh-roster th:first-child {
+  text-align: left;
+}
+.mh-roster .mh-seat {
+  display: flex;
+}
+.mh-roster .mh-seat > span {
+  font-size: inherit;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.mh-roster .mh-money svg {
+  width: 1.16em;
+  height: 1.16em;
+}
+.mh-roster tr[data-current='true'] {
+  background: #ffce6a54;
+}
+.mh-roster td:last-child > * {
+  display: block;
+  white-space: nowrap;
+}
+.mh-roster tr[data-current='true'] b {
+  color: #0b5952;
+}
+.mh-roster .mh-roster-detail td {
+  text-align: left;
+  line-height: 1.6;
+  background: #fff5cf82;
+}
+.mh-roster .mh-roster-detail td > span {
+  display: inline;
+  white-space: normal;
+}
+.mh-roster .mh-roster-detail b {
+  color: #763214;
+  float: right;
+}
+.mh-table[data-role='player'] .mh-ledger .mh-cash-head {
+  min-height: 2.1em;
+}
+.mh-ledger .mh-subtotals {
+  flex-wrap: wrap;
+}
+.mh-voyage-note {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  gap: 0.35em;
+  min-height: 100%;
+  align-items: stretch;
+}
+.mh-ledger .mh-voyage-note .mh-change {
+  padding-block: 0.38em;
+}
+.mh-ledger .mh-voyage-note .mh-change b {
+  padding: 0.15em 0.4em;
+  border-radius: 8px;
+  background: #fff4c7;
+}
+.mh-ledger .mh-voyage-note .mh-lines {
+  background: #ffffff58;
+  padding: 0.49em;
+  border-radius: 8px;
+  margin: 0.12em 0;
+}
+.mh-ledger .mh-voyage-note .mh-lines > div {
+  gap: 0.5em;
+}
+.mh-ledger .mh-voyage-note .mh-lines b {
+  white-space: nowrap;
+}
+.mh-view .mh-plain .mh-services {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-column: 1/-1;
+  grid-row: 4;
+  gap: inherit;
+}
+.mh-services {
+  display: contents;
+}
+@container harbor (width>=740px) {
+  .mh-plain .mh-services [data-spot^='pirate'] {
+    --token: url('../../../assets/games/manila/site-pirate-v2.webp');
+  }
+  .mh-plain .mh-services [data-spot^='pilot'] {
+    --token: url('../../../assets/games/manila/site-pilot-v2.webp');
+  }
+  .mh-plain .mh-services [data-spot='insurance'] {
+    --token: url('../../../assets/games/manila/site-insurance-v2.webp');
+  }
+  .mh-plain .mh-services .mh-seal {
+    position: relative;
+    padding-left: 23%;
+  }
+  .mh-plain .mh-services .mh-seal::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 5%;
+    width: 23%;
+    background: var(--token) no-repeat center/contain;
+    filter: drop-shadow(0 2px 2px #13272977);
+  }
+}
+@container harbor (height<=500px) {
+  .mh-roster .mh-seat {
+    gap: 0.2em;
+  }
+  .mh-roster th,
+  .mh-roster td {
+    padding: 0.45em 0.08em;
+  }
+  .mh-ledger .mh-voyage-note .mh-change {
+    padding-block: 0.15em;
+  }
+  .mh-ledger .mh-voyage-note .mh-lines {
+    padding: 0.3em;
+    line-height: 1.15;
+  }
+  .mh-ledger .mh-voyage-note {
+    gap: 0.12em;
+    white-space: normal;
   }
 }
