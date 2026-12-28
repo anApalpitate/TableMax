@@ -387,6 +387,43 @@ await verifyTable('catalog', async (env) => {
       ]) {
         await phone.page.setViewportSize({ width, height });
         const m = await phone.capture('ready-' + width + 'x' + height, measure);
+        assert.equal(
+          await phone.frame.locator('.room-capacity .room-status').innerText(),
+          '已满座',
+        );
+        const roster = await phone.frame
+          .locator('.room-table__name')
+          .evaluateAll((list) =>
+            list.map((el) => {
+              const range = document.createRange();
+              range.selectNodeContents(el);
+              const tile = el.closest('article');
+              const bounds = tile.getBoundingClientRect();
+              const status = tile
+                .querySelector('.room-table__identity')
+                .getBoundingClientRect();
+              return [...range.getClientRects()].map((r) => ({
+                left: r.left - bounds.left,
+                right: bounds.right - r.right,
+                gap: status.top - r.bottom,
+                inside:
+                  r.top >= bounds.top - 1 && r.bottom <= bounds.bottom + 1,
+              }));
+            }),
+          );
+        assert(
+          roster.length === 5 &&
+            roster.every(
+              (rows) =>
+                rows.length > 0 &&
+                rows.every(
+                  (c) =>
+                    c.inside && Math.min(c.left, c.right) >= -1 && c.gap >= -3,
+                ),
+            ),
+          JSON.stringify({ width, roster }),
+        );
+
         assert.ok(m.overflow <= 1);
         assert(
           m.seats.every(

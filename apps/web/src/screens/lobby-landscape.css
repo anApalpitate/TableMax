@@ -230,6 +230,12 @@
   [data-player-root]
     .box-screen.player[data-box-world]
     .room-heading
+    .room-heading__title {
+    flex: none;
+  }
+  [data-player-root]
+    .box-screen.player[data-box-world]
+    .room-heading
     .room-capacity {
     display: inline-flex;
     gap: 6px;
@@ -681,9 +687,11 @@
     height: auto;
     min-height: 0;
     max-height: none;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    overflow: hidden;
+    text-overflow: clip;
+    white-space: normal;
+    word-break: break-all;
+    text-wrap: balance;
+    overflow: visible;
     font-size: 16px;
     text-align: left;
     line-height: 1.25;
@@ -698,7 +706,7 @@
     .room-table
     .room-table__seat:has(.room-table__remove)
     .room-table__name {
-    padding-right: 34px;
+    padding-right: 26px;
   }
   [data-player-root]
     .box-screen.player[data-box-world]
@@ -993,5 +1001,75 @@
     > .room-table__ready {
     grid-area: 3/2;
     justify-self: center;
+  }
+}
+.box-screen .owner-badge .owner-seat {
+  display: none;
+}
+@media (max-width: 762px), (max-height: 381px) {
+  [data-player-root]
+    .box-screen.player[data-box-world]
+    .grid
+    .stage
+    .room-table[data-capacity]
+    .room-table__seats
+    > .room-table__seat--occupied {
+    padding: 0 4px;
+    column-gap: 4px;
+    row-gap: 0;
+  }
+  [data-player-root]
+    .box-screen.player[data-box-world]
+    .grid
+    .stage
+    .room-table[data-capacity]
+    .room-table__seat
+    .room-table__name {
+    line-height: 1.18;
+  }
+  [data-player-root]
+    .box-screen.player[data-box-world]
+    .grid
+    .stage
+    .room-table[data-capacity]
+    .room-table__seat
+    :is(.room-table__identity, .room-table__identity span, .room-table__ready) {
+    line-height: 1.14;
+  }
+  [data-player-root]
+    .box-screen.player[data-box-world]
+    .grid
+    .stage
+    .room-table[data-capacity]
+    .room-table__seats {
+    grid-auto-rows: minmax(57px, auto);
+    align-content: stretch;
+  }
+  [data-player-root]
+    .box-screen.player[data-box-world]
+    .grid
+    .stage
+    .box-player-dock
+    .player-profile
+    strong {
+    word-break: break-all;
+    text-wrap: balance;
+  }
+}
+@media (max-width: 842px) {
+  [data-player-root]
+    .box-screen.player[data-box-world]
+    .room-heading
+    .owner-badge
+    .owner-seat {
+    display: inline;
+    flex: none;
+  }
+  [data-player-root]
+    .box-screen.player[data-box-world]
+    .room-heading
+    .owner-badge
+    .owner-name {
+    display: none;
   }
 }

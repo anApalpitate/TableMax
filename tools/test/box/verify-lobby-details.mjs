@@ -77,6 +77,17 @@ await verifyTable('catalog', async (env) => {
           return {
             gearRight: innerWidth - gear.right,
             gearTop: gear.top,
+            ownerVisible: [...document.querySelectorAll('.owner-badge strong')]
+              .filter((el) => el.offsetWidth > 0)
+              .some((el) => {
+                const v = el.getBoundingClientRect(),
+                  p = el.closest('.room-heading__meta').getBoundingClientRect();
+                return (
+                  v.left >= p.left - 1 &&
+                  v.right <= p.right + 1 &&
+                  el.scrollWidth <= el.clientWidth + 1
+                );
+              }),
             profileLeft: profile.left,
             profileTop: profile.top,
             tableRight: table.right,
@@ -93,7 +104,8 @@ await verifyTable('catalog', async (env) => {
           };
         });
         assert(
-          geometry.gearRight <= 22 &&
+          geometry.ownerVisible &&
+            geometry.gearRight <= 22 &&
             geometry.gearTop < 36 &&
             geometry.hit === '设置',
           JSON.stringify(geometry),

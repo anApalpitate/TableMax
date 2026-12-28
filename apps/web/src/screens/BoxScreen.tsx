@@ -147,7 +147,9 @@ function BoxScreenContent({ session }: { session: RoomSession }) {
     width: 1600,
     max: 1.85,
   });
-  const owner = view?.seats.find((seat) => seat.id === view.ownerSeatId);
+  const ownerPosition =
+    view?.seats.findIndex((seat) => seat.id === view.ownerSeatId) ?? -1;
+  const owner = view?.seats[ownerPosition];
   const position = self
     ? view?.seats.findIndex((seat) => seat.id === self.id)
     : undefined;
@@ -177,9 +179,11 @@ function BoxScreenContent({ session }: { session: RoomSession }) {
   const roomStatus = !view
     ? '正在同步牌桌'
     : lobby
-      ? view.joinOpen
-        ? '开放入座'
-        : '已关闭入座'
+      ? view.game && view.seats.length >= view.game.max
+        ? '已满座'
+        : view.joinOpen
+          ? '开放入座'
+          : '已关闭入座'
       : view.status === 'ended'
         ? '对局已结束'
         : view.paused || view.botError
@@ -329,9 +333,22 @@ function BoxScreenContent({ session }: { session: RoomSession }) {
               </div>
               {owner && (
                 <div className="room-heading__meta">
-                  <p className="owner-badge">
+                  <p
+                    className="owner-badge"
+                    role="group"
+                    aria-label={
+                      '房主 ' +
+                      owner.name +
+                      '，' +
+                      (ownerPosition + 1) +
+                      ' 号位'
+                    }
+                  >
                     <span>房主</span>
-                    <strong>{owner.name}</strong>
+                    <strong className="owner-name">{owner.name}</strong>
+                    <strong className="owner-seat" title={owner.name}>
+                      {ownerPosition + 1}号
+                    </strong>
                   </p>
                 </div>
               )}
