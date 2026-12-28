@@ -1,5 +1,9 @@
 # 本地资源、卡牌映射与声音
 
+## 现行火箭队插画（2026-12-29）
+
+[红色搪瓷火箭](../../../assets/games/pokemon-encounters/tabletop/rocket-enamel-porthole-v1.webp)为 ImageGen 原创无角色插画，透明 WebP，768×768，73,820 字节。[制作清单](../../../assets/games/pokemon-encounters/tabletop/rocket-enamel-porthole-v1.json)保存原件身份、提示词、核验结果和舷窗位置。外部原件位于素材工作区的 `originals/turnsignals-0ba972db9e/`。旧群像的透明提取与人物重绘均被工具拒绝，没有输出可用的人物新图。[牌面组件](../../../games/pokemon-encounters/table/Pieces.tsx)将已有群像原图放入舷窗，较小的事件标记只用圆形群像。下文的青色矩形与旧版特效属于历史说明。
+
 ## 主动能力角标与弃牌轨迹（2026-10-20）
 
 减少动态时只在当前可见弃牌目标显示蓝绿色静态落点环，不画移动路径；保存失败、重复事件、恢复及回退不补播。

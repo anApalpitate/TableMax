@@ -11,6 +11,8 @@
 - [玩家横屏入口](box/verify-landscape.mjs) 使用版本 2 Node 计划，传 `--import=tsx`、任务 ID 和独占轮名。移动玩家从竖放遮罩进入，实测五种横屏尺寸、昵称草稿、选角、加入和准备。电脑玩家检查无子框、头像转向、返回大厅与图鉴。程序更新使用本地模拟桥接验证进度、取消和局中禁用重启，不下载更新。
 - [大厅到牌桌](box/verify-living-room.mjs) 实测游戏库筛选、座位、封面、断载重试、手机转屏、返回大厅及再次进入。配合[跨端设置](box/verify-table-preferences.mjs)验证当前游戏的个性选项、切换时的规则草稿、只读权限、持久化和短屏触控。均使用版本 2 Node 计划，范围 `full`，参数依次是任务 ID 和独占轮名。
 - [大厅细节](box/verify-lobby-details.mjs) 验证同桌重名、预设眨眼、头像保存失败与成功、房主座号、设置位置、同一列中的准备和开局。宽度变化时核对可见与命中，头像失败保留裁切。唯一性权威校验另见[入座测试](../../packages/platform-core/src/admission.test.ts)。
+- [技能演出](games/pokemon-encounters/verify-skills.mjs)用场景计划 `--only=skills`，范围 `shared,game:pokemon-encounters`。以六人局观察实际帧变化、受阻写入、舷窗与硬币位置、减弱动态和预览可见性。私看与交换另用 `--only=garden`。
+- [复合事件声](platform/verify-compound-sounds.mjs)用 `--only=compound-sounds`，范围 `shared,game:manila,game:ra,game:power-grid`。比对浏览器实际开始播放的字节摘要、保存修订和先后次序。马尼拉固定低点骰制造赔付，太阳神和电力公司用种子开局。
 - [提交与渲染延迟](platform/verify-table-response.mjs) 用同一套版本 2 Node 参数，检查宝可梦奇遇和电力公司。WebSocket 和轮询各取 0、单向 90 毫秒两档，分别记录本机预选、房间更新、实际提交到回执和画面的时间。连续两次帧回调只表示浏览器绘制机会。用 6 次无关广播、12 次选区切换监测地图重画与底图调用。两项都可用 `full`、`--import=tsx`、任务 ID 和独占轮名。
 - [八款可读性](platform/verify-table-readability.mjs) 使用全范围版本 2 Node 计划和 `--import=tsx`，依次传任务 ID 和全新轮名。默认检查 47 个合成席位、三端、长昵称、短横屏的菜单、设置、图文规则与记录。另设 `TABLEMAX_REVIEW_PROGRESS=1` 检查实际保存后的局中记录与缩放，`TABLEMAX_SCENE_SET` 可传以逗号分隔的游戏 ID 进行定向复验。分别记录滚动区边界、控件命中和文字裁切提示。用可滚区域内的原元素核对居中滚入后的命中与边界，再还原滚动位置。
 - [八款菜单与画质](platform/verify-table-kit.mjs) 用版本 2 Node 计划，传 `--import=tsx`、任务 ID 和新轮名。检查本地字体、设备背景音乐默认值与实际音源启停、开关两端、图文目录定位、个人轻量与管理标准同局、各游戏记录入口及无额外提交。另有[港湾多航次](games/manila/verify-spatial-table.mjs)和[太阳船三时代](games/ra/verify-sun-boat.mjs)。
