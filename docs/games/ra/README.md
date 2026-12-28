@@ -2,6 +2,8 @@
 
 2026-11-16，用户确认《太阳神》（Ra）为 TableMax 下一款制作游戏。采用 25th Century Games 英文普通版第三印的 2–5 人基础游戏。开发入口见[规则与开发规格](spec.md)，原文、逐项对照和本地资料见[来源与核对表](sources.md)。
 
+现行源码提供 2–5 人完整对局，见[回环验收](#25-人完整对局验收)。2026-12-29 [复合事件声专项](../../reports/turn-signals-20261229.md#同一次保存后的真实播放)在同一次保存中观察到成交 `won` 后播放自动灾难 `disaster`，已比对加载文件的哈希。该项只验证本机静音浏览器的播放顺序。
+
 ## 出版沿革
 
 Reiner Knizia 设计，Franz Vohwinkel 绘制早期版本。1999 年《Ra》与《Chinatown》同为 Ravensburger 旗下 alea 的首批作品。《Ra》同年已有 Rio Grande 英文版，并在德国游戏大奖获得第二名。作者目录列有 2005 年 Uberplay、2009 年 Abacus／Rio Grande、2010 年新天鹅堡中文版、2016 年 Windrider 英文版。25th Century Games 2022 年发起重制众筹，由 Ian O’Toole 重绘，作者目录亦登记同系原石中文版。另有 Codito 2010 年 iOS 改编，可追溯发行，当前可用性未核定。[出版证据](sources.md#出版沿革与版次)

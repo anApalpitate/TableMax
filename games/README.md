@@ -1,19 +1,20 @@
 # 游戏模块
 
-当前源码及马尼拉本地候选包含七款游戏、八个玩法；公开1.0.7及正式current1.0.7.2仍是六款游戏。每款游戏的规则、策略、网页、样式与资源独立维护，由模块清单参与增量构建；`games/template/` 是内部验证模板，不进入正式游戏库。游戏采用版本与来源从[游戏文档索引](../docs/games/README.md)进入，当前本地交付与设备边界见[验收记录](../docs/reference/acceptance.md#当前源码与本地交付)。
+源码有 8 个正式模块，每款开放 1 个玩法。按各目录的 `game-module.json` 核对 `internal`、`catalog`、`variants`、`entries` 与 `compatibility`。下表按清单中的展示顺序排列。人数表示真人与人机的合计，管理员不占座。
 
-| 模块                                      | 采用范围与文档                                                                                                  |
-| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-宝可梦奇遇保留原版六格玩法，见[游戏规格](../docs/games/pokemon-encounters/README.md)。
-| [现代艺术](modern-art/index.ts)           | 3–5人，70卡、五种拍卖、四轮估值与隐藏现金；[游戏主题](../docs/games/modern-art/README.md)                       |
-| [电力公司](power-grid/index.ts)           | 2–6人，仅经典德国修正版，42城／六区／83边；[游戏主题](../docs/games/power-grid/README.md)                       |
-| [拉密](rummikub/index.ts)                 | 经典2–4人，106张牌、私有牌架、整回合桌面重组与百搭释放；[游戏主题](../docs/games/rummikub/README.md)            |
-| [UNO](uno/index.ts)                       | Mattel G7942经典108牌，平台2–6人；[游戏主题](../docs/games/uno/README.md)                                       |
-| [阿瓦隆](avalon/index.ts)                 | 2012经典原版角色，平台5–10人，新局只用`configured`人数表；[游戏主题](../docs/games/avalon/README.md)            |
-| [马尼拉](manila/index.ts)                 | 2005经典3–5人，航运投资、拍卖、海盗与贷款；[游戏主题](../docs/games/manila/README.md)；本地候选通过，未公开发布 |
+| 模块清单                                                          | 人数 | 规则入口                                  | 生产策略入口                              | 网页入口                                 |
+| ----------------------------------------------------------------- | ---- | ----------------------------------------- | ----------------------------------------- | ---------------------------------------- |
+| [宝可梦奇遇：皮卡丘和朋友们](pokemon-encounters/game-module.json) | 2–6  | [规则](pokemon-encounters/rules/index.ts) | [3](pokemon-encounters/bot/production.ts) | [网页](pokemon-encounters/web/index.tsx) |
+| [现代艺术](modern-art/game-module.json)                           | 3–5  | [规则](modern-art/rules/index.ts)         | [1.3.0](modern-art/bot/production.ts)     | [网页](modern-art/web/index.tsx)         |
+| [电力公司](power-grid/game-module.json)                           | 2–6  | [规则](power-grid/rules/index.ts)         | [1.2.0](power-grid/bot/production.ts)     | [网页](power-grid/web/index.tsx)         |
+| [拉密](rummikub/game-module.json)                                 | 2–4  | [规则](rummikub/rules/index.ts)           | [1.3.0](rummikub/bot/production.ts)       | [网页](rummikub/web/index.tsx)           |
+| [UNO](uno/game-module.json)                                       | 2–6  | [规则](uno/rules/index.ts)                | [1.2.0](uno/bot/production.ts)            | [网页](uno/web/index.tsx)                |
+| [阿瓦隆](avalon/game-module.json)                                 | 5–10 | [规则](avalon/rules/index.ts)             | [1.3.0](avalon/bot/production.ts)         | [网页](avalon/web/index.tsx)             |
+| [马尼拉](manila/game-module.json)                                 | 3–5  | [规则](manila/rules/index.ts)             | [1.3.0](manila/bot/production.ts)         | [网页](manila/web/index.tsx)             |
+| [太阳神](ra/game-module.json)                                     | 2–5  | [规则](ra/rules/index.ts)                 | [1.3.0](ra/bot/production.ts)             | [网页](ra/web/index.tsx)                 |
 
-规则只依赖SDK和纯数据，不依赖React、通信或数据库；状态保持普通JSON。平台负责身份、授权、动作校验、串行保存、随机及checkpoint恢复，三档本地策略只使用本人授权信息并返回合法意图，不直接修改状态或代真人行动。网页和策略分别通过版本化入口加载，运行资源在`assets/games/<id>/`，来源与替换记录从[资源入口](../assets/README.md)进入。
+策略列显示清单的 `strategyVersion`，与游戏版本、规则版本和程序版本分别管理。可选难度取决于人数、玩法、配置及已核验的模型。人机只使用该席获准的视图与合法动作，不能接管掉线真人。规则和策略由游戏维护，平台负责身份、动作校验、串行保存和决策点回退。
 
-新局使用本EXE经验证的当前发行映射。历史模块仓库保留于可替换`app/`目录之外，供旧存档按精确`releaseRef`或规则版本恢复；非当前发行标记`restoreOnly`，不能成为新局默认选择。旧局内下一轮继续原发行，旧大厅开局及结束后再玩切至当前发行。用户侧游戏下载、离线包导入和独立更新已经取消，内部签名载荷与缓存继续服务于预装、修复和兼容。
+《宝可梦奇遇》声明 `original`，阿瓦隆声明 `configured`。其他六款没有单列 `variants`，[游戏注册表](../packages/platform-core/src/game-registry.ts)直接加载该游戏。统计可开局的玩法时，这六款各计一个。[幸运骰子](template/index.ts)仅用于内部验证。保留的退役目录不代表游戏库可开新局。具体版次、项目采用项与证据见[游戏规格索引](../docs/games/README.md)。
 
-[幸运骰子模板](template/index.ts)用于规则、策略、切换与恢复契约验证，不作为正式游戏。源码接入、模块清单、SDK、策略替换和适用验证见[游戏开发指南](../docs/reference/game-development.md)。采用职责内聚、组合优先的封装；纯规则和计分不强制改成类，不为尚未实施的插件、多房间或新难度建立空层级。
+新局使用完整 EXE 核验后的预装映射。续局按[原发行和兼容基线](../docs/games/README.md#模块交付与旧局恢复)判定。旧包所含玩法以[该构建的验收记录](../docs/reference/acceptance.md#当前源码与本地交付)为准。接入步骤见[游戏开发指南](../docs/reference/game-development.md)，离线媒体和来源见[资源入口](../assets/README.md)。

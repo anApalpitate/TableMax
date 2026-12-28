@@ -1,5 +1,7 @@
 # 拉密本地资源
 
+[现行牌桌](../../../games/rummikub/table/feedback.ts)按[保存事件](../../../games/rummikub/ui/saved-audio.ts)选择本地 FLAC。进入下一局使用 `rack.flac`，普通放牌使用 `place-v1.flac`。开门、重组、摸牌、跳过、封局与获胜另有音源。进入结算时优先选择封局或获胜。这里记录源码分支，新增音源的解码与离线页播放见[牌桌复验](../../reports/table-polish-20261229.md)，该轮未在对局中逐项触发所有音源。
+
 资源统一归 [assets/games/rummikub](../../../assets/games/rummikub/)，仅引用本地文件。采用浅色实体数字牌与四色形状辅助辨识；属于[交互规格](interaction.md)的实现选择，非用户指定固定材质。所有新增资源为项目原创，不复制官方标识或图片。
 
 2026-10-11牌架整理与操作稳定性修订复用全部既有图像、牌件与音效，没有新增位图或音频。常用控件的原创 SVG 路径集中在 `games/rummikub/ui/ControlIcon.tsx`，属于代码组件，保存反馈仍使用既有音效事件。

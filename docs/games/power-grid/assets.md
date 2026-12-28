@@ -20,7 +20,9 @@
 
 原六个工业音效 v2 由 [generate-power-grid-audio.mjs](../../../tools/assets/games/power-grid/generate-power-grid-audio.mjs) 可复现合成，总计 **180,634 字节**，对应竞价、燃料采购、建城、购厂、电厂启动和终局；独立波形、节奏和声部与六类保存后视觉反馈配合。手机静音，电脑遵循平台声音归属、静音、暂停、断线与退出处理；首次同步、刷新、回退不补播，终局的新保存反馈可播放。参数、峰值、RMS、哈希和时长证据在 `artifacts/maintenance/v1.0.2/power-grid-debug-20261004/rules-audio/generation-v2.json`。旧 v1 WAV 与生成记录保留，运行文件沿用下文的无损派生。
 
-2026-12-24 新增第七段供电结算音效 `supply-v3.flac`，0.83 秒、32 kHz 单声道、10,929 字节。[合成工具](../../../tools/assets/games/power-grid/prepare-supply-audio.mjs)生成开关声及双音，参数与 PCM 哈希见清单 `savedSupply`。电厂启动沿用 `run-v2.flac`。仅在已保存事件上响应，[解码与播放边界](../../reports/tabletop-relief-2026-12-24.md#电力公司)和真人试听分别验收。
+2026-12-24 [供电结算音效的早期验证](../../reports/tabletop-relief-2026-12-24.md#电力公司)对应当时的 `supply-v3.flac`。原记录的 0.83 秒、10,929 字节仅供追溯。
+
+2026-12-29 核对[资源清单](../../../assets/games/power-grid/manifest.json)与[当前供电音效](../../../assets/games/power-grid/audio/supply-v3.flac)。`audio.files` 有 15 项。当前同名 FLAC 为 32 kHz 单声道，0.5533125 秒、21,608 字节。[复合事件声专项](../../reports/turn-signals-20261229.md#同一次保存后的真实播放)在同一保存修订中记录到供电到账 `supply-v3` 后播放第三阶段 `step`，并比对加载文件的哈希。未验收真人听感。
 
 历史五张规则配图 v2 来自当时实际 React 区域渲染：电厂市场 306×927、横向网络 378×723、公司牌 272×509、本轮顺序 378×326、燃料价区 269×1038。运行使用无损 WebP，合计 **421,250 字节**；原 PNG 与旧 v1 图保留。当前来源、SHA-256 和逐 RGB 像素核验结果由资源清单及 `artifacts/maintenance/v1.0.2/power-grid-debug-20261004/rules-compression.json` 维护。规则正文的流程图与价格示意使用本游戏代码排版，不能把它们写成实物截图。
 

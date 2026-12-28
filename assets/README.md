@@ -14,6 +14,8 @@
 | `games/rummikub/`                     | 拉密牌面、桌面、封面与离线声音；数字、颜色和百搭标记由代码绘制，来源见[资源页](../docs/games/rummikub/assets.md)                                  |
 | `games/avalon/`                       | 原创复古亚瑟王画卷、六角色图集、透明圣杯／宝剑／乌鸦与独立离线音效，来源见 [资源页](../docs/games/avalon/assets.md)                               |
 | `games/manila/`                       | 原创写实港湾沙盘、透明木船和游戏库封面；来源、提示词、尺寸、透明度、SHA与导入状态见[清单](games/manila/manifest.json)，规则位置与数值由代码绘制。 |
+| `games/ra/`                           | 太阳神板块、太阳盘和离线音效，见[资源清单](games/ra/manifest.json)与[美术核验边界](../docs/games/ra/README.md#美术审阅与后续核验)                 |
+| `platform/music/`                     | [循环音乐清单](platform/music/manifest.json)记录 8 首 MP3 的来源、拼接、时长和哈希。清单时长为 141.45–143.54 秒。                                 |
 
 ## 规则图解与历史截图
 
@@ -23,14 +25,14 @@
 
 源截图捕获入口、分游戏限定与 PNG→WebP 操作集中维护在 [开发环境：图文规则维护与验证](../docs/reference/development.md#图文规则维护与验证)。统一转换脚本为 `tools/assets/rules/compress-rule-captures.py`，生成后核对解码尺寸与像素字节完全一致，再同步游戏清单和 UI 引用、构建并验证；资产页只维护素材职责和来源，不另复制操作流程。
 
-现代艺术音效 v2 的 16 个本地 WAV 分别表达五类入场及其他保存结果，v1 资料保留。
+《现代艺术》的[运行入口](../games/modern-art/table/Effects.tsx)读取本地 FLAC。[音频目录](games/modern-art/audio/)中有 19 个 FLAC 文件。文件数与单次保存实际触发的事件数应分开统计。
 
-## 替换
+## 宝可梦奇遇的卡图与技能插画
 
-每类牌对应独立角色文件；同类实体牌复用该卡面。统一右上角分值、左上角能力标与名称由 `CardFace` 排版，取值来自已采用的卡牌定义，不把文字或分值烘焙到插画里。替换角色图只需新增版本文件、更新 `catalog.ts` 映射和对应清单；保持类别 ID，不能借换图修改规则。牌框及翻牌由游戏 CSS 管理。
+同类实体牌复用卡图。[牌面组件](../games/pokemon-encounters/table/Pieces.tsx)和[桌面样式](../games/pokemon-encounters/table/meadow.css)负责分值、能力标与名称的显示。换图需更新 `catalog.ts` 映射及来源清单，保持类别 ID 和规则数据不变。火箭队演出使用[新绘的红色火箭](games/pokemon-encounters/tabletop/rocket-enamel-porthole-v1.json)，舷窗内沿用原人物群像。生成范围见[资源记录](../docs/games/pokemon-encounters/assets.md)。
 
 各目录的 `manifest*.json` 保存来源、版本、哈希与核验。`characters/manifest-official.json` 是官方图鉴原图导入记录；`manifest-a/b/c.json` 记录独立 imagegen 尝试，只有百变怪生成成功，其余明确失败。导入角色图不能标成生成原创。官方图鉴 PNG 保留白色柔边；深棕牌心显示为轻微光晕，使用 contain 与内距保留完整角色。
 
 2026-10-02 已清理 19 张退出引用的旧卡面、牌背和硬币 WebP；原始 PNG 保留在 `artifacts/phase-05/imagegen/source/`，历史文件与来源在游戏 `manifest.json` 的 `retiredAssets`，压缩副本可从 Git 历史恢复。未采用的等待背景原图与清单归档在 [theme-preparation](../artifacts/phase-02/theme-preparation/manifest.json)，不留在运行资源目录。
 
-已生成、已核验、已导入 UI 分别记录；替换后验证全部 16 类、角标对比、窄卡名称及实际手机／公共屏。维护方法见 [资源规格](../docs/games/pokemon-encounters/assets.md) 与 [维护规则](../docs/reference/maintenance.md#子-agent-与素材记录维护)。
+生成、核验和导入 UI 分别记录。换图后检查全部 16 类、角标对比、窄卡名称及管理兼展示端和玩家端的效果。模拟视口和实体设备分别注明。维护方法见[资源规格](../docs/games/pokemon-encounters/assets.md)与[维护规则](../docs/reference/maintenance.md#子-agent-与素材记录维护)。
