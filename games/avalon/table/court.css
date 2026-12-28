@@ -1173,3 +1173,102 @@
 .avl-book .avl-chapters button:focus-visible {
   outline-color: #122b35;
 }
+
+.avl .avl-plaque .avl-name img {
+  flex: none;
+  background: linear-gradient(#fff7d5, #e2b16d);
+  box-shadow: 0 0 0 1px #855b32;
+}
+.avl .avl-seat[data-compact='true'] .avl-name {
+  gap: 3px;
+  padding-inline: 2px;
+}
+.avl .avl-seat .avl-rank .avl-seen {
+  width: 1.28em;
+  height: 1.28em;
+  display: block;
+  flex: none;
+}
+.avl .avl-seat .avl-rank:has(.avl-seen) {
+  overflow: visible;
+}
+.avl .avl-confirmed {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.avl .avl-person {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  gap: 0.32em;
+  white-space: normal;
+  text-align: left;
+  vertical-align: middle;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.avl .avl-person > img {
+  flex: none;
+  width: 1.74em;
+  height: 1.74em;
+  object-fit: cover;
+  border: 1px solid #ac804b;
+  border-radius: 50%;
+  background: linear-gradient(#fff5d5, #ecc48e);
+  box-shadow: 0 1px 2px #5a310d38;
+}
+.avl .avl-person > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.avl .avl-book .avl-people {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32em 0.48em;
+  max-width: 100%;
+  flex-wrap: wrap;
+  vertical-align: middle;
+}
+.avl .avl-people .avl-person {
+  border: 1px solid #ccaa6b;
+  border-radius: 18px;
+  background: #fff6dd;
+  padding: 2px 0.55em 2px 2px;
+  color: #402b18;
+}
+.avl .avl-yea .avl-person {
+  border-color: #60947e;
+  background: #ebf3d9;
+  color: #164334;
+}
+.avl .avl-nay .avl-person {
+  border-color: #be8065;
+  background: #ffe8dd;
+  color: #69261f;
+}
+.avl .avl-book .avl-seats-book .avl-person img {
+  width: 2em;
+  height: 2em;
+}
+.avl .avl-book .avl-seats-book .avl-presence {
+  margin-left: 2.65em;
+}
+.avl .avl-book .avl-speaker {
+  display: inline-block;
+  vertical-align: middle;
+  margin: 3px;
+}
+.avl .avl-book header > b:has(.avl-person) {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 0.35em;
+}
+.avl .avl-secret .avl-people {
+  margin-block: 3px;
+}
+.avl .avl-choices .avl-confirmed svg {
+  flex: none;
+}

@@ -126,6 +126,18 @@ await verifyTable('avalon', async (env) => {
       await phone.page.setViewportSize({ width: 568, height: 320 });
       await sync();
       await privateAbsent();
+      for (const client of clients) {
+        assert.equal(
+          await client.frame
+            .locator('.avl-seat .avl-seen[data-ready=false]')
+            .count(),
+          names.length,
+        );
+        assert.equal(
+          await client.frame.locator('.avl-seat .avl-name img').count(),
+          names.length,
+        );
+      }
       await snap(phone, 'reveal');
       await snap(admin, 'reveal');
 
@@ -133,6 +145,26 @@ await verifyTable('avalon', async (env) => {
         const identity = phone.frame.getByRole('dialog', { name: '查看身份' });
         await press(phone, button(phone, '查看并确认身份'));
         await identity.waitFor();
+        const clues = view(leader).gameView.self.knowledge;
+        const permitted = [...clues.merlinCandidates, ...clues.evilSeats];
+        assert.equal(
+          await identity.locator('header .avl-person img').count(),
+          1,
+        );
+        assert.equal(
+          await identity.locator('.avl-secret .avl-person img').count(),
+          permitted.length,
+        );
+        // Only a Boolean leaves the secret panel. Do not export its contents.
+        assert(
+          await identity
+            .locator('.avl-secret .avl-person')
+            .evaluateAll((chips) =>
+              chips.every(
+                (c) => c.textContent.trim() && c.querySelector('img'),
+              ),
+            ),
+        );
         assert.ok(
           (await identity.locator('.avl-secret h2').textContent())?.trim(),
         );
@@ -155,6 +187,10 @@ await verifyTable('avalon', async (env) => {
           identity.getByRole('button', { name: '收起并确认身份' }),
         );
         assert.equal(table().submittedSeats.length, 1);
+        assert.equal(
+          await admin.frame.locator('.avl-seen[data-ready=true]').count(),
+          1,
+        );
       } catch (error) {
         if (!phone.page.isClosed()) await phone.page.close();
         throw error;
@@ -179,6 +215,40 @@ await verifyTable('avalon', async (env) => {
           action.team.includes(seatId(saboteur)),
       );
       assert(first, 'No legal team for the planned first mission');
+      // Inspect playback on the public display, with the browser muted.
+      await button(admin, '游戏菜单').first().click();
+      await button(admin, '关闭面板').last().click();
+      await admin.frame.evaluate(() => {
+        window.councilSample = [];
+        const play = HTMLMediaElement.prototype.play;
+        HTMLMediaElement.prototype.play = function () {
+          const revision = Number(
+            document.querySelector('.room-root').dataset.roomRevision,
+          );
+          const res = play.call(this);
+          res.then(
+            () =>
+              window.councilSample.push({
+                revision,
+                length: Math.round(this.duration * 1000),
+              }),
+            () => {},
+          );
+          return res;
+        };
+      });
+      async function cue(length) {
+        const revision = host().revision;
+        await admin.frame.waitForFunction(
+          ({ revision, length }) =>
+            window.councilSample.some(
+              (s) => s.revision === revision && Math.abs(s.length - length) < 3,
+            ),
+          { revision, length },
+          { timeout: 4000 },
+        );
+        (env.report.playedMs ??= []).push(length);
+      }
       const preview = phone.checkpoint();
       const proposal = button(phone, /^确认提名/);
       assert.equal(
@@ -196,6 +266,7 @@ await verifyTable('avalon', async (env) => {
       await phone.commit(proposal, { observer: admin });
       await sync();
       assert.equal(table().phase, 'discussion');
+      await cue(790);
       assert.deepEqual(table().team, first.team);
       assert.deepEqual(committed().team, first.team);
       checks.push(
@@ -227,11 +298,13 @@ await verifyTable('avalon', async (env) => {
           await privateAbsent();
           await snap(admin, 'sealed-vote');
         }
-        for (const token of tokens)
+        for (const token of tokens) {
+          if (token === tokens.at(-1)) await sync();
           if (real && token === watcher)
             await measuredSecret(desk, button(desk, '赞成'));
           else if (!real || token !== leader)
             await act(token, { type: 'vote-team', vote: 'approve' });
+        }
         await sync();
         assert.equal(table().phase, 'quest');
         assert.equal(table().history.length, history + 1);
@@ -246,6 +319,7 @@ await verifyTable('avalon', async (env) => {
 
       await discuss(true);
       await vote(true);
+      await cue(1680);
       checks.push('touch and mouse ballots, revealed only after all ten votes');
       const missionClient =
         saboteur === leader
@@ -280,9 +354,12 @@ await verifyTable('avalon', async (env) => {
       assert(uninvolved);
       assert.ok(view(uninvolved).gameView.self.questCard === null);
       for (const id of first.team)
-        if (id !== seatId(saboteur))
+        if (id !== seatId(saboteur)) {
+          await sync();
           await act(bySeat(id), { type: 'quest-card', card: 'success' });
+        }
       await sync();
+      await cue(1270);
       assert.equal(table().quests.at(-1).failCount, 1);
       assert.equal(table().quests.at(-1).succeeded, false);
       assert.equal(Object.hasOwn(table().quests.at(-1), 'cards'), false);
@@ -303,8 +380,12 @@ await verifyTable('avalon', async (env) => {
         await act(token, nomination);
         await discuss(false);
         await vote(false);
-        for (const id of nomination.team)
+        for (const id of nomination.team) {
+          if (id === nomination.team.at(-1)) await sync();
           await act(bySeat(id), { type: 'quest-card', card: 'success' });
+        }
+        await sync();
+        await cue(1200);
       }
       await sync();
       assert.equal(table().successCount, 3);

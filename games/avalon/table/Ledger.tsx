@@ -39,11 +39,32 @@ function Portrait({ role }: { role: Role }) {
     />
   );
 }
+// A seat portrait is public. The caller selects which seats the current
+// viewer may link to a role; a public ledger never infers hidden roles.
+function Person({ t, id }: { t: Council; id: string }) {
+  const src = t.portrait(id);
+  return (
+    <span className="avl-person">
+      {src && <img src={src} alt="" />}
+      <span>{t.who(id)}</span>
+    </span>
+  );
+}
+function People({ t, ids }: { t: Council; ids: readonly string[] }) {
+  return ids.length ? (
+    <span className="avl-people">
+      {ids.map((id) => (
+        <Person key={id} t={t} id={id} />
+      ))}
+    </span>
+  ) : (
+    <>无</>
+  );
+}
 function Identity({ t, submit, close }: Props) {
   const self = t.self!;
   const know = self.knowledge;
   const ack = t.actions.find((a) => a.type === 'acknowledge');
-  const names = (ids: string[]) => ids.map(t.who).join('、');
   const special = configuredRoles(t.g.seatOrder.length);
   const note = know.merlinCandidates.length
     ? '梅林与莫甘娜不分先后'
@@ -61,9 +82,15 @@ function Identity({ t, submit, close }: Props) {
         </h2>
         <p>{note}</p>
         {!!know.merlinCandidates.length && (
-          <strong>{names(know.merlinCandidates)}</strong>
+          <strong>
+            <People t={t} ids={know.merlinCandidates} />
+          </strong>
         )}
-        {!!know.evilSeats.length && <strong>{names(know.evilSeats)}</strong>}
+        {!!know.evilSeats.length && (
+          <strong>
+            <People t={t} ids={know.evilSeats} />
+          </strong>
+        )}
         {self.role === 'merlin' && special.includes('mordred') && (
           <p>
             莫德雷德对你隐身。
@@ -118,7 +145,7 @@ function Mission({ t, submit }: Props) {
 }
 
 function Attendance({ t }: { t: Council }) {
-  const { g, who } = t;
+  const { g } = t;
   const rolesInPlay = configuredRoles(g.seatOrder.length);
   return (
     <article className="avl-record">
@@ -152,7 +179,9 @@ function Attendance({ t }: { t: Council }) {
             <li key={id}>
               {role && <Portrait role={role} />}
               <div>
-                <b>{who(id)}</b>
+                <b>
+                  <Person t={t} id={id} />
+                </b>
                 <span className="avl-presence">
                   {s.controller === 'bot'
                     ? '电脑'
@@ -175,19 +204,19 @@ function Attendance({ t }: { t: Council }) {
         <>
           <h3>本轮发言顺序</h3>
           <p>
-            {g.discussion.order
-              .map(
-                (id) =>
-                  who(id) +
-                  (g.discussion!.skipped.includes(id)
-                    ? '（跳过）'
-                    : g.discussion!.completed.includes(id)
-                      ? '（完成）'
-                      : g.discussion!.current === id
-                        ? '（发言中）'
-                        : ''),
-              )
-              .join(' → ')}
+            {g.discussion.order.map((id, i) => (
+              <span key={id} className="avl-speaker">
+                {i > 0 && ' → '}
+                <Person t={t} id={id} />
+                {g.discussion!.skipped.includes(id)
+                  ? '（跳过）'
+                  : g.discussion!.completed.includes(id)
+                    ? '（完成）'
+                    : g.discussion!.current === id
+                      ? '（发言中）'
+                      : ''}
+              </span>
+            ))}
           </p>
         </>
       )}
@@ -196,7 +225,7 @@ function Attendance({ t }: { t: Council }) {
 }
 
 function History({ t }: { t: Council }) {
-  const { g, who } = t;
+  const { g } = t;
   return (
     <article className="avl-record">
       <h2>
@@ -231,7 +260,11 @@ function History({ t }: { t: Council }) {
       </ol>
       {g.team.length > 0 &&
         g.phase !== 'ended' &&
-        g.phase !== 'assassinate' && <p>本队 {g.team.map(who).join('、')}</p>}
+        g.phase !== 'assassinate' && (
+          <p>
+            本队 <People t={t} ids={g.team} />
+          </p>
+        )}
       <h3>公开决议</h3>
       {!g.history.length && (
         <p>全员投票后可查每席赞成或反对。任务牌只公开失败张数。</p>
@@ -240,11 +273,14 @@ function History({ t }: { t: Council }) {
         const quest = g.quests.find(
           (m) => m.proposalNumber === q.proposalNumber,
         );
-        const seats = (yes: boolean) =>
-          g.seatOrder
-            .filter((id) => (q.votes[id] === 'approve') === yes)
-            .map(who)
-            .join('、') || '无';
+        const seats = (yes: boolean) => (
+          <People
+            t={t}
+            ids={g.seatOrder.filter(
+              (id) => (q.votes[id] === 'approve') === yes,
+            )}
+          />
+        );
         return (
           <section
             className="avl-decree"
@@ -256,7 +292,8 @@ function History({ t }: { t: Council }) {
               <em>{q.approved ? '通过' : '否决'}</em> {teamCount(q)}
             </b>
             <p>
-              队长 {who(q.leader)} 提名 {q.team.map(who).join('、')}
+              队长 <Person t={t} id={q.leader} /> 提名{' '}
+              <People t={t} ids={q.team} />
             </p>
             <p className="avl-yea">
               <b>赞成</b> {seats(true)}
@@ -323,7 +360,15 @@ export function Ledger(props: Props) {
     >
       <div>
         <header>
-          <b>{secret ? t.who(t.me!) + ' 仅自己可见' : title}</b>
+          <b>
+            {secret ? (
+              <>
+                <Person t={t} id={t.me!} /> · 仅自己可见
+              </>
+            ) : (
+              title
+            )}
+          </b>
           {!secret && (
             <div className="avl-chapters">
               <button aria-pressed={!roster} onClick={() => showRoster(false)}>

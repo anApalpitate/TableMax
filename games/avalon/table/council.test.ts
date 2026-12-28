@@ -8,7 +8,7 @@ import {
   reveal,
 } from '../rules/test-fixtures';
 import { decisions, legalActions, project, type State } from '../rules';
-import { council, savedCue, type Room } from './council';
+import { council, eventSounds, savedCue, type Room } from './council';
 
 function room(s: State, id?: string): Room {
   const decision = id ? decisions(s).find((d) => d.seatId === id) : undefined;
@@ -128,6 +128,22 @@ describe('圆桌授权与确认', () => {
     for (const n of [2, 3, 3]) s = quest(approve(s, s.seats.slice(0, n)));
     const who = (role: string) => s.seats.find((id) => s.roles[id] === role)!;
     const t = council(room(s, who('assassin')));
+    expect(eventSounds('finale', t.g)).toEqual(['quest-success', 'finale']);
+    const before = {
+      instance: t.instance,
+      resync: 0,
+      serial: t.g.latest!.serial - 1,
+    };
+    expect(
+      savedCue(before, { ...before, serial: before.serial + 1 }, t.g),
+    ).toBe('finale');
+    expect(
+      savedCue(
+        before,
+        { ...before, resync: 1, serial: before.serial + 1 },
+        t.g,
+      ),
+    ).toBeUndefined();
     const unknown = who('oberon');
     expect(t.pick(unknown, [])).toEqual([unknown]);
     expect(t.pick(who('morgana'), [])).toEqual([]);

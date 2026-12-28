@@ -4,15 +4,15 @@ import {
   trackPlaybackVolume,
   type TableProps,
 } from '@tablemax/web-host';
-import { savedCue, type Council, type Stamp } from './council';
+import { eventSounds, savedCue, type Council, type Stamp } from './council';
 import type { Cue } from './stage';
 import pledge from '../../../assets/games/avalon/audio/pledge-v1.flac?url';
-import team from '../../../assets/games/avalon/audio/team-v1.flac?url';
+import team from '../../../assets/games/avalon/audio/nominate-v2.flac?url';
 import ballot from '../../../assets/games/avalon/audio/ballot-v1.flac?url';
-import approved from '../../../assets/games/avalon/audio/approved-v1.flac?url';
+import approved from '../../../assets/games/avalon/audio/depart-v2.flac?url';
 import rejected from '../../../assets/games/avalon/audio/rejected-v1.flac?url';
-import success from '../../../assets/games/avalon/audio/quest-success-v1.flac?url';
-import fail from '../../../assets/games/avalon/audio/quest-fail-v1.flac?url';
+import success from '../../../assets/games/avalon/audio/quest-triumph-v2.flac?url';
+import fail from '../../../assets/games/avalon/audio/quest-setback-v2.flac?url';
 import evil from '../../../assets/games/avalon/audio/evil-win-v1.flac?url';
 import survived from '../../../assets/games/avalon/audio/assassination-good-v1.flac?url';
 import slain from '../../../assets/games/avalon/audio/assassination-evil-v1.flac?url';
@@ -35,6 +35,10 @@ const sounds = {
   warning,
   finale,
 };
+function silence(voice: HTMLAudioElement) {
+  voice.onended = null;
+  voice.pause();
+}
 export function useSaved(
   t: Council,
   { resync = 0, muted, reducedMotion }: TableProps,
@@ -43,14 +47,20 @@ export function useSaved(
   const mark: Stamp = { instance, resync, serial: g.latest?.serial ?? 0 };
   const prev = useRef({ mark, leader: g.leader });
   const [event, change] = useState<(Cue & { mark: Stamp }) | null>(null);
-  const media = useRef<HTMLAudioElement | null>(null);
+  const media = useRef<{
+    event: HTMLAudioElement;
+    action: HTMLAudioElement;
+  } | null>(null);
   useLayoutEffect(() => {
-    const audio = new Audio();
-    const untrack = trackPlaybackVolume(audio);
-    audio.preload = 'none';
-    media.current = audio;
+    // A player's next ballot must not cancel departure or the quest result.
+    const channels = { action: new Audio(), event: new Audio() };
+    const playback = Object.values(channels);
+    const listeners = playback.map((voice) => trackPlaybackVolume(voice));
+    for (const voice of playback) voice.preload = 'none';
+    media.current = channels;
     function stop() {
-      audio.pause();
+      silence(channels.event);
+      silence(channels.action);
       change(null);
     }
     document.addEventListener('visibilitychange', stop);
@@ -58,8 +68,8 @@ export function useSaved(
     return () => {
       document.removeEventListener('visibilitychange', stop);
       window.removeEventListener('pagehide', stop);
-      audio.pause();
-      untrack();
+      for (const voice of playback) silence(voice);
+      listeners.forEach((remove) => remove());
       media.current = null;
     };
   }, []);
@@ -67,14 +77,17 @@ export function useSaved(
     const previous = prev.current;
     const cue = savedCue(previous.mark, mark, g);
     prev.current = { mark, leader: g.leader };
-    const sound = media.current;
+    const channels = media.current;
     if (
-      muted ||
-      instance !== previous.mark.instance ||
-      resync !== previous.mark.resync ||
-      mark.serial < previous.mark.serial
-    )
-      sound?.pause();
+      channels &&
+      (muted ||
+        instance !== previous.mark.instance ||
+        resync !== previous.mark.resync ||
+        mark.serial < previous.mark.serial)
+    ) {
+      silence(channels.event);
+      silence(channels.action);
+    }
     if (!cue || document.hidden) return;
     if (!reducedMotion)
       change({
@@ -84,16 +97,29 @@ export function useSaved(
         actor: g.latest?.actor ?? null,
         previous: previous.leader,
       });
-    if (sound && !muted) {
-      sound.pause();
-      sound.src = sounds[cue];
-      setPlaybackVolume(
-        sound,
-        cue === 'ballot' || cue === 'pledge' ? 0.34 : 0.56,
-      );
-      if (reducedMotion && (cue === 'survived' || cue === 'slain'))
-        sound.currentTime = 1.1;
-      void sound.play().catch(() => undefined);
+    if (channels && !muted) {
+      const small = cue === 'ballot' || cue === 'pledge';
+      const sound = small ? channels.action : channels.event;
+      silence(sound);
+      if (!small) silence(channels.action);
+      const [first, tail] = eventSounds(cue, g);
+      const start = (clip: keyof typeof sounds) => {
+        if (document.hidden || media.current !== channels) return;
+        sound.src = sounds[clip];
+        setPlaybackVolume(
+          sound,
+          small ? 0.34 : clip === 'quest-fail' ? 0.43 : 0.55,
+        );
+        if (reducedMotion && (clip === 'survived' || clip === 'slain'))
+          sound.currentTime = 1.1;
+        void sound.play().catch(() => undefined);
+      };
+      if (tail)
+        sound.onended = () => {
+          sound.onended = null;
+          start(tail);
+        };
+      start(first);
     }
   });
   return event &&

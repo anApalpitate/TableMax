@@ -16,7 +16,7 @@ export type Room = Pick<
   | 'branch'
   | 'seats'
 >;
-export function council(view: Room) {
+export function council(view: Room, avatarFor?: TableProps['avatarFor']) {
   const projected = view.gameView as AvalonView;
   const self =
     view.self.role === 'player' && view.self.seatId === projected.self?.seatId
@@ -105,6 +105,7 @@ export function council(view: Room) {
     targets,
     number,
     seat,
+    portrait: (id: string) => avatarFor?.(seat(id).avatarId),
     who,
     ids,
     instance,
@@ -266,4 +267,19 @@ export function savedCue(prev: Stamp, now: Stamp, g: AvalonView) {
     case 'assassination':
       return g.winner === 'good' ? 'survived' : 'slain';
   }
+}
+
+type SavedSound = NonNullable<ReturnType<typeof savedCue>>;
+/** Keep the quest result audible even when the action opens a finale. */
+export function eventSounds(
+  cue: SavedSound,
+  game: AvalonView,
+): [SavedSound, SavedSound?] {
+  const result = game.latest?.verb;
+  if (
+    (result === 'quest-success' || result === 'quest-fail') &&
+    (cue === 'finale' || cue === 'evil')
+  )
+    return [result, cue];
+  return [cue];
 }

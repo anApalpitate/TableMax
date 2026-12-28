@@ -193,12 +193,12 @@ function Knight({ id, play }: { id: string; play: Play }) {
   // Keep a complete identity on narrow plaques. A stable seat number and
   // portrait distinguish long names even when they share a prefix.
   const self = id === t.me && compact;
-  const portrait =
-    !!p.avatarFor &&
-    (!compact ||
-      (!self &&
-        [...s.name].length > Math.max(2, Math.floor((place.w - 34) / 16))));
-  const badgeOnly = portrait && compact && !self;
+  const portrait = !!p.avatarFor;
+  const badgeOnly =
+    portrait &&
+    compact &&
+    (place.w < 96 ||
+      (!self && [...s.name].length > Math.floor((place.w - 61) / 16)));
   const rank =
     compact && g.phase === 'ended' && g.revealedRoles?.[id] === 'servant'
       ? '忠臣'
@@ -237,12 +237,16 @@ function Knight({ id, play }: { id: string; play: Play }) {
         </span>
         <span className="avl-rank">
           <ControlMark bot={s.controller === 'bot'} online={s.online} />
-          {rank ||
+          {g.phase === 'reveal' ? (
+            <Seen done={g.submittedSeats.includes(id)} />
+          ) : (
+            rank ||
             (!s.online && s.controller === 'human'
               ? '离线'
               : id === t.me
                 ? '本人'
-                : '')}
+                : '')
+          )}
         </span>
       </span>
     </>
@@ -292,6 +296,46 @@ function Knight({ id, play }: { id: string; play: Play }) {
     <div {...common} role="group" aria-label={label}>
       {name}
     </div>
+  );
+}
+function Seen({ done }: { done: boolean }) {
+  return (
+    <svg
+      role="img"
+      className="avl-seen"
+      aria-label={done ? '已确认' : '待确认'}
+      data-ready={done}
+      width="23"
+      height="23"
+      viewBox="0 0 26 26"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {done ? (
+        <>
+          <circle
+            cx="13"
+            cy="13"
+            r="11"
+            fill="#126045"
+            stroke="#fcdf8e"
+            strokeWidth="1.7"
+          />
+          <path
+            d="m6.5 13 4.4 4.5 8.7-9"
+            fill="none"
+            stroke="#fff6cd"
+            strokeWidth="3"
+          />
+        </>
+      ) : (
+        <g stroke="#613914" strokeWidth="1.95" fill="#ffca60">
+          <path d="M5 8 2 6Q4 1 8 3L9 5M17 5l1-2q4-2 6 3l-3 2M7 21l-2 2m14-2 2 2" />
+          <circle cx="13" cy="14" r="9" fill="#fff1b8" />
+          <path strokeWidth="2.4" fill="none" d="M13 9v5l3 2" />
+        </g>
+      )}
+    </svg>
   );
 }
 function commitName(t: Council, picks: string[]) {
@@ -393,11 +437,16 @@ function Command(play: Play) {
   if (self?.submitted)
     return (
       <strong>
-        {g.phase === 'reveal'
-          ? '已确认身份'
-          : g.phase === 'quest'
-            ? '已交牌，等队友'
-            : '已投票，等揭晓'}
+        {g.phase === 'reveal' ? (
+          <span className="avl-confirmed">
+            <Seen done />
+            等其他人
+          </span>
+        ) : g.phase === 'quest' ? (
+          '已交牌，等队友'
+        ) : (
+          '已投票，等揭晓'
+        )}
       </strong>
     );
   if (p.finished)
@@ -521,7 +570,7 @@ function Banner({ t, f }: Play) {
 }
 export default function RoundTable(p: TableProps) {
   const { view } = p;
-  const t = council(view);
+  const t = council(view, p.avatarFor);
   const { scope, g } = t;
   const [open, turn] = useState<{ page: Page; key: string }>();
   const [draft, write] = useState<{ scope: string; seats: string[] }>();
