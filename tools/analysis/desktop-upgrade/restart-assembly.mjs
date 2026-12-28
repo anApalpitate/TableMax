@@ -9,6 +9,7 @@ import {
   rmdir,
 } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { restartAssemblyKey } from '../../maintenance/task-outputs.mjs';
 import { digest, localFile } from '../../test/runner/evidence.mjs';
 
 // Only the benchmark's immutable program files can be shared. A crash or an
@@ -42,9 +43,7 @@ export async function leaseRestartAssembly({
     }
   }
   assert.ok(files.size);
-  const key = digest(
-    JSON.stringify([...files].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
-  );
+  const key = restartAssemblyKey(members);
   await mkdir(base, { recursive: true });
   const runtime = localFile(base, host + '-' + key);
   const lock = runtime + '.lock';

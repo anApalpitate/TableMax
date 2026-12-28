@@ -19,6 +19,7 @@ import {
   activeTask,
   recordOutputs,
   recordRuntime,
+  restartAssemblyKey,
   recordPilotEntry,
   recordTestWebCopy,
   recordTestShell,
@@ -112,6 +113,74 @@ function fixture(t, id = 'alpha') {
   };
 }
 
+test('task-scoped restart copies bind the complete input list, never adjacent profiles', (t) => {
+  const { root, id, work, close, put, has } = fixture(t);
+  const records = ['web/index.html', 'package.json'].map((path) => ({
+    path,
+    bytes: 2,
+    sha256: hash('ok'),
+  }));
+  const dir = 'desktop/.assemblies/tauri-' + restartAssemblyKey(records);
+  const prefix = work + '/' + dir + '/';
+  for (const r of records) put(prefix + r.path);
+  put(prefix + 'profile');
+  assert.throws(
+    () => recordRuntime(root, id, dir, records.slice(0, 1)),
+    /fingerprint/,
+  );
+  assert.throws(() =>
+    recordRuntime(
+      root,
+      id,
+      dir,
+      records.map((r) => ({ ...r, bytes: 3 })),
+    ),
+  );
+  const profile = [{ path: 'profile', bytes: 2, sha256: hash('ok') }];
+  assert.throws(
+    () =>
+      recordRuntime(
+        root,
+        id,
+        'desktop/.assemblies/tauri-' + restartAssemblyKey(profile),
+        profile,
+      ),
+    /Unrecognized/,
+  );
+  recordRuntime(root, id, dir, records.reverse());
+  close();
+  assert(has(prefix + 'profile'));
+  assert(!has(prefix + 'web/index.html'));
+  assert(!has(prefix + 'package.json'));
+});
+test('scene tool ownership cannot include a different archive, editor, cache or neighbour', (t) => {
+  const { root, id, work, put, close, has } = fixture(t);
+  for (const name of [
+    'godot.zip',
+    'editor/Godot_v4.8-stable_win64.exe',
+    'editor/Godot_v4.8-stable_win64_console.exe',
+    'editor/other.exe',
+    'other.zip',
+    'editor/_sc_',
+  ]) {
+    const path = work + '/' + name;
+    put(path, 'not the official compiler');
+    assert.throws(
+      () => recordOutputs(root, id, 'scene-tool', [path]),
+      /Unverified scene compiler|Unrecognized scene-tool/,
+    );
+  }
+  assert.throws(
+    () =>
+      recordOutputs(root, id, 'scene-tool', [
+        '.cache/godot-web/4.8-stable/Godot_v4.8-stable_win64.exe',
+      ]),
+    /Unrecognized/,
+  );
+  close();
+  assert(has(work + '/godot.zip'));
+  assert(has(work + '/editor/other.exe'));
+});
 test('touched scratch tools require explicit protection, never retirement', (t) => {
   const { root, path, close, register, has } = fixture(t);
   register();
@@ -467,7 +536,6 @@ test('direct scenes without a selection require matching scope, round, arguments
     };
     put(file, { version: 2, tests: [item] });
     put(report, { result: 'passed' });
-    recordOutputs(root, id, 'plan', [file]);
     const run = '11111111-1111-1111-1111-111111111111';
     const base = 'artifacts/maintenance/test-history/runs/' + run + '/';
     const scope = 'full';
@@ -494,6 +562,8 @@ test('direct scenes without a selection require matching scope, round, arguments
           command: [variant === 'wrong-scope' ? '--scope=box' : '--scope=full'],
         },
       );
+    // Register after the producer. Validation must not depend on journal order.
+    recordOutputs(root, id, 'plan', [file]);
     if (variant === 'exact') close();
     else assert.throws(() => close(), /Unexpected scene plan/);
     assert.equal(has(file), variant !== 'exact');

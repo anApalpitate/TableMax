@@ -209,7 +209,23 @@ const installerInputs = [
     (n) => 'candidate/' + n + '.exe.AssemblyInfo.cs',
   ),
 ];
-export function allowed(task, kind, path) {
+// Per-task, disposable copies of the official Windows 4.8 editor only.
+// The persistent tool cache and the web templates are never task outputs.
+const sceneTools = new Map([
+  [
+    'godot.zip',
+    'a7e86c1dcbf8a1846f5f26c3d35a2bdd222459b5fc74c52f13f4422941e38001',
+  ],
+  [
+    'editor/Godot_v4.8-stable_win64.exe',
+    '8c7728414c31641c0ce9411dc0e00f2f06915890d7fbf94e63b6592379ee491c',
+  ],
+  [
+    'editor/Godot_v4.8-stable_win64_console.exe',
+    'ed6b4ff9746751385a42427bc2000307002a220d3672a9aed9c0fea44669527e',
+  ],
+]);
+export function allowed(task, kind, path, sha256) {
   if (kind === 'coordinator') return path === task.output + '/coordinator.json';
   if (kind === 'verification')
     return /^artifacts\/maintenance\/test-history\/runs\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\/(?:(?:prepared|selection|scope|results)\.json|(?:\d+\/|\d+-)?(?:stdout|stderr)\.log|\d+\/execution\.json)$/.test(
@@ -335,6 +351,10 @@ export function allowed(task, kind, path) {
   if (!path.startsWith(task.work + '/')) return false;
   const name = path.slice(task.work.length + 1);
   switch (kind) {
+    case 'scene-tool':
+      return (
+        sceneTools.has(name) && (!sha256 || sceneTools.get(name) === sha256)
+      );
     case 'reuse':
       return /^reuse\/[a-f0-9]{64}\.json$/.test(name);
     case 'internal-preview':
@@ -407,6 +427,9 @@ function isSceneEngineMember(name) {
   );
 }
 function runtimeMember(name) {
+  const restart =
+    /^desktop\/\.assemblies\/(?:tauri|winforms)-[a-f0-9]{64}\/(.+)$/.exec(name);
+  if (restart) return staticProgram(restart[1]);
   const match = /^(source-runtime|delivery-session)-[a-zA-Z0-9]{6}\/(.+)$/.exec(
     name,
   );
@@ -639,11 +662,36 @@ export function recordTestWebCopy(root, id, directory) {
   );
 }
 
+export function restartAssemblyKey(records) {
+  const entries = records.map(({ path, sha256 }) => [path, sha256]);
+  assert.equal(
+    new Set(entries.map(([path]) => path.toLowerCase())).size,
+    entries.length,
+    'Duplicate assembly member',
+  );
+  return hash(
+    JSON.stringify(entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
+  );
+}
+
 // Producers submit a verified member list, never a recursive claim on a work tree.
 export function recordRuntime(root, id, directory, records) {
   const task = activeTask(root, id);
   if (!task) return;
-  assert(/^(source-runtime|delivery-session)-[a-zA-Z0-9]{6}$/.test(directory));
+  const assembly =
+    /^desktop\/\.assemblies\/(?:tauri|winforms)-([a-f0-9]{64})$/.exec(
+      directory,
+    );
+  if (assembly)
+    assert.equal(
+      restartAssemblyKey(records),
+      assembly[1],
+      'Assembly fingerprint mismatch',
+    );
+  else
+    assert(
+      /^(source-runtime|delivery-session)-[a-zA-Z0-9]{6}$/.test(directory),
+    );
   const prefix = task.work + '/' + directory + '/';
   const expected = new Map(records.map((f) => [prefix + f.path, f]));
   assert(
@@ -1115,6 +1163,11 @@ function register(root, id, kind, paths, details, verify) {
       'Unrecognized ' + kind + ' output: ' + path,
     );
     const file = snapshot(root, path);
+    if (kind === 'scene-tool')
+      assert(
+        allowed(task, kind, path, file.sha256),
+        'Unverified scene compiler',
+      );
     verify?.(file);
     return file;
   });

@@ -193,7 +193,12 @@ function journals(root, task) {
       assert(
         entry.version === 1 &&
           entry.nonce === task.owner.nonce &&
-          entry.files.every((f) => allowed(task, entry.kind, f.path)),
+          entry.files.every(
+            (f) =>
+              (entry.kind !== 'scene-tool' ||
+                (typeof f.sha256 === 'string' && f.sha256.length === 64)) &&
+              allowed(task, entry.kind, f.path, f.sha256),
+          ),
         'Unexpected task record',
       );
       return { ...entry, receipt };
@@ -411,7 +416,13 @@ function collect(root, task, kept) {
         ),
       'Move review and resources to delivery/ before close: ' + p,
     );
-  for (const e of entries) {
+  // Journal filenames are random. Validate plans against the original receipts
+  // before examining their results, regardless of filesystem enumeration order.
+  const checks = [
+    ...entries.filter((e) => e.kind === 'plan'),
+    ...entries.filter((e) => e.kind !== 'plan'),
+  ];
+  for (const e of checks) {
     if (e.kind === 'scene') e.files.push(...playback(root, task, e));
     // Capturing succeeded before the rest of the check finished. A missing,
     // interrupted or failing parent run never grants permission to retire it.

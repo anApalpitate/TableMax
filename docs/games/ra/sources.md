@@ -12,7 +12,7 @@
 ## 规则原文
 
 - **RA-R1** [25th Century Games《Pharaoh Edition》英文规则公开镜像](https://bghub.org/r/ra.pdf)。8 页，印刷署名为 Knizia 1999–2025，PDF 封装来自镜像。p1 配件，p2 设置，p3 行动及拉轨，p4 拍卖和灾难，p5 开始新纪元及终局太阳圆盘，p6–7 分类计分，末页速查。用作本轮已核正文。
-- **RA-R2** [发行人上传的规则文件页](https://boardgamegeek.com/filepage/256798/english-edition-rulebooks-25th-century-games)。其列普通版第三印 `Ra Rules RETAIL v17 ART`、豪华版第二印 `Ra Rules DELUXE v12 ART`。Chad Elkins 于 2025-04-18 回复，重印仅调整措辞。普通版第三印的实体身份为 2025 年英文 TFC20000，[版次档](https://boardgamegeek.com/boardgameversion/781044/25th-century-games-english-retail-edition-third-pr)抄录盒底 Third Printing。BGG 原始附件当前返回 403。
+- **RA-R2** [发行人上传的规则文件页](https://boardgamegeek.com/filepage/256798/english-edition-rulebooks-25th-century-games)。其列普通版第三印 `Ra Rules RETAIL v17 ART`、豪华版第二印 `Ra Rules DELUXE v12 ART`。Chad Elkins 于 2025-04-18 回复，重印仅调整措辞。普通版第三印的实体身份为 2025 年英文 TFC20000，[版次档](https://boardgamegeek.com/boardgameversion/781044/25th-century-games-english-retail-edition-third-pr)抄录盒底 Third Printing。此前获取 BGG 原始附件返回 403。2026-12-29 复查文件页仍列出普通版第三印，未取得该 PDF 原始字节，印刷图表与文件哈希待核。
 - **RA-R3** [2016 Windrider KN27 英文规则（Asmodee）](https://images-cdn.asmodee.us/filer_public/4b/69/4b694353-dfc0-47c1-aca1-68c18597145a/kn27_ra_rulebook_eng.pdf)。用于对照公开拍卖、实体拉轨和分类计分。在 p6 法老条目第二句把最低并列误写为最高，并列扣分按其条目第一句、全等分支以及 RA-R1 的明确表述理解。此订正只记录到研究层。
 - **RA-R4** [1999 alea 德文规则公开镜像](https://www.ggnf.de/spielanleitungen/ra/ra.pdf)。保留早期术语、太阳圆盘分配与时代对照，首版 3–5 人和后版 2–5 人设置分开核对。
 - **RA-R5** [Hobby World 2023 俄文规则](https://media.lavkaigr.ru/uploads/ra_rules.pdf)。有 Ian O’Toole 版组件和流程图，p4 与末页可交叉核对三类开拍后的过牌结果。不同语言和印次的措辞以各自文件为准。

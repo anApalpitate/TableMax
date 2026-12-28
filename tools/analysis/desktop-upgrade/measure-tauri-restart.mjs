@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { assertWorkspaceRoot } from '../../shared/workspace-root.mjs';
 import { localFile } from '../../test/runner/evidence.mjs';
 import { launchDesktop } from '../../test/support/desktop-test.mjs';
-import { activeTask } from '../../maintenance/task-outputs.mjs';
+import { activeTask, recordRuntime } from '../../maintenance/task-outputs.mjs';
 import { leaseRestartAssembly } from './restart-assembly.mjs';
 import { isShutdownDiagnostic } from './shutdown-diagnostic.mjs';
 import {
@@ -161,11 +161,12 @@ const expected = new Map(shared.map((item) => [item.path, item.sha256]));
 expected.set('node.exe', node.sha256);
 const members = [];
 for (const path of names) {
-  const sha256 = await hash(localFile(source, path));
+  const original = await readFile(localFile(source, path));
+  const sha256 = createHash('sha256').update(original).digest('hex');
   if (expectedWindowsMembers.size)
     assert.equal(sha256, expectedWindowsMembers.get(path), path);
   if (expected.has(path)) assert.equal(sha256, expected.get(path), path);
-  members.push({ path, sha256 });
+  members.push({ path, sha256, bytes: original.length });
 }
 const lease =
   assembly === 'task'
@@ -500,7 +501,16 @@ try {
       closeP95Ms: p95((t) => t.first.closeMs),
     });
   }
-  if (lease) await lease.finish();
+  if (lease) {
+    if (!lease.stats.reused)
+      recordRuntime(
+        root,
+        task,
+        'desktop/.assemblies/' + basename(lease.runtime),
+        members,
+      );
+    await lease.finish();
+  }
   report.result = 'passed';
 } finally {
   report.finishedUtc = new Date().toISOString();

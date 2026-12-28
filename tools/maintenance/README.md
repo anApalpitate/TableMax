@@ -212,6 +212,7 @@ Remove-Item Env:TABLEMAX_TASK_ID
 - `begin` 独占新目录并检查已有中断记录。启动时只处理允许提前回收的精确成员。`recover` 只做同样的恢复检查，不启动新任务。其他工程仍在运行时保留并报告。
 - `preview` 只读。`close` 自带预览与复核。用 `-Keep $paths -KeepReason "指定读者及失效条件"` 显式保留精确文件，仅用于有明确后续读者的必要材料。每次预览和收尾传入相同的保留列表和理由。动态依赖要主动声明，不将整轮检查作为默认保留项。不要把别的任务的输入写进工作目录。
 - 只读运行 `./tools/maintenance/task-close.ps1 review` 查看可退役摘要、到期复审项和未登记目录提示。未登记项只展示最早发现的 32 条路径和总数。使用 `begin` 或 `recover` 时在互斥和空闲保护内处理到期的普通成功摘要，禁止重用已消耗的 ID。[期限与例外](../../docs/reference/workspace-maintenance.md#验证与维护产物的期限)适用于新记录。
+- 临时取用 Godot 4.8 Windows 标准编辑器时，先核对官方发布压缩包 SHA-512。任务内的 `godot.zip` 及 `editor/` 下对应的两个 EXE 可用 `recordOutputs(root,id,'scene-tool',paths)` 登记。只接受[已核对文件名与 SHA-256](task-outputs.mjs)，不包含编辑器缓存、项目配置、场景包与其他文件。
 - 临时服务器测试页可用 `recordTestShell(root, id, path)` 登记，仅接受同步、头像上传和现代艺术测试目录的已知静态短模板。并发构建的完整暂存副本可用 `recordTestWebCopy(root, id, directory)` 对照同任务已登记的网页包，逐成员核验路径与摘要。独立试玩的 `scratch/web` 须先登记入口，副本与 `build/pilot/web` 完全一致后才登记其余资源。真实评审页仍须交付到独立目录。
 - 复验服务端头像和大厅时，`recordServerTest(root, id, run, data, web)` 每次登记一对已知的测试库、静态桩。传本任务通过的验证轮编号及 `scratch/` 下本次测试新建的两个直属目录名。核对对应套件、归属、产生时间、停止记录、库标记、SQLite 文件及侧文件、桩内容。未核实的目录、额外文件、非空预写日志与实际用户资料保持原位。
 - [登记接口](task-outputs.mjs)只接受受控生成物。一次性文本工具与输出可写入 `tmp/<id>/scratch/`，生成后由生产者调用 `recordOutputs(process.cwd(), id, 'scratch', paths)`，逐项列出本次创建的仓库相对路径。不可登记用户资料、凭证、交付或仍供其他任务使用的文件。

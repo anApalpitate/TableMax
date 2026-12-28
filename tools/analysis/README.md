@@ -11,6 +11,8 @@
 - [封存容量复核](package-upgrade/capacity-report.mjs)用 `node --import=tsx`，范围 `tooling`。传入相同候选的 `--candidate`、`--proof` 和全新 `--report` 路径。逐层对账外层 ZIP 与游戏归档，压缩字节不可跨层累加，也不能推算安装器的实际差额。
 - [源码容量对照](package-upgrade/source-capacity.mjs)用 Node，范围 `tooling`。传 `--games=modern-art,ra`、`--report=artifacts/maintenance/<任务ID>/<新文件>.json`，复测另传 `--compare=<同游戏基线报告>`。使用生产配方和内容缓存构建指定游戏单元及正式策略、Worker，逐文件复核并单独计算 Deflate 字节。保持输入集合及环境一致，核对配方变化后再归因。
 
+重启对照默认 `--assembly=isolated`。对不会修改程序目录的连续测量，可在已登记的同一任务内设置 `TABLEMAX_TASK_ID` 与 `--task` 一致，并用 `--assembly=task`。按壳类型和完整成员摘要隔离，同一份装配串行独占，使用前后校验。配置和数据库仍归各系列，只有同一对启动复用自己的配置。缺件、额外文件、内容变化、已有锁会中止。中断后保留现场，不手工解锁继续复用。涉及安装、修复、程序目录写入及独立路径证明时保持隔离。见[装配对照](../../docs/reference/project-slimming.md#同任务装配与隔离缓存2026-12-29)。
+
 ## 只读盘点与运行测试的区别
 
 [空间分析](storage/README.md)为明确的只读审计入口，默认不覆盖报告，也不删除内容。预算报告使用 `node tools/analysis/budgets/game-budget-report.mjs`；`--initialize` 会改写游戏 `game-module.json`，仅在预算初始化任务使用。
