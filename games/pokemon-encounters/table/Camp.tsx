@@ -767,7 +767,7 @@ export function Camp({ c }: { c: CampProps }) {
     <>
       <Header c={c} />
       {c.moving && !t.result && (
-        <SkillScene key={c.moving.id} entry={c.moving} layout={l} />
+        <SkillScene key={'skill-' + c.moving.id} entry={c.moving} layout={l} />
       )}
       {l.boards.map((b, i) => (
         <Grid
@@ -785,7 +785,7 @@ export function Camp({ c }: { c: CampProps }) {
         (t.publicTable ||
           (c.moving.action?.verb === 'swap' &&
             c.moving.action.actor === t.me)) && (
-          <Trails key={c.moving.id} t={t} l={l} event={c.moving} />
+          <Trails key={'trail-' + c.moving.id} t={t} l={l} event={c.moving} />
         )}
       {(c.posting || c.failed) && (
         <div className="pk-alert" data-sending={c.posting} role="status">

@@ -54,6 +54,15 @@ export const reasons = {
 export function cargo(g: ManilaView, id: CargoId) {
   return g.cargos.find((c) => c.id === id)!;
 }
+// Physical opening on a public boat. Only the actor's legal actions authorise a move.
+export function boardingSlot(g: ManilaView, b: BoatView) {
+  return g.phase === 'board' &&
+    b.destination === 'sea' &&
+    b.position === 13 &&
+    b.crew.length < cargo(g, b.cargo).costs.length
+    ? b.crew.length
+    : -1;
+}
 export function occupier(g: ManilaView, id: string) {
   return g.spaces.find((s) => s.id === id)?.occupant ?? null;
 }
@@ -384,6 +393,7 @@ export function stageModel(p: Passage, d: Draft, show: boolean) {
           end: b.destination,
           die: g.dice.at(-1)?.values[b.cargo] ?? 0,
           crew: b.crew.map(index),
+          boardingSlot: boardingSlot(g, b),
           target: b.cargo,
         }));
   if (page === 'setup') live.push(...d.setup.cargos);

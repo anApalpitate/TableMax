@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import * as game from '../../../../games/pokemon-encounters/index.ts';
 import { verifyTable, withTable } from '../../support/source-table.mjs';
+import { listenForClips } from '../../support/playing-clips.mjs';
 import { withBlockedSave } from '../../support/blocked-save.mjs';
 
 const players = ['茶茶', '木棉', '青竹', '松果', '双叶', '柠檬'];
@@ -76,6 +77,7 @@ async function sample(c, category) {
 }
 await verifyTable('pokemon-encounters', async (env) => {
   env.report.skills = [];
+  env.report.sounds = [];
   for (const [scene, seed, coin] of [
     ['rocket', 15, 'pikachu'],
     ['mew', 4],
@@ -108,6 +110,15 @@ await verifyTable('pokemon-encounters', async (env) => {
         const admin = await open('host', undefined, { surface: 'spatial' });
         const phone = await open('phone', who, { surface: 'flat' });
         const quiet = scene === 'meowth';
+        const audio =
+          scene === 'mew'
+            ? await listenForClips(
+                admin,
+                'pokemon-encounters',
+                ['mew-v1', 'replace-v1'],
+                env.report,
+              )
+            : null;
         await phone.page.setViewportSize({ width: 568, height: 320 });
         for (const c of [admin, phone]) {
           const reduce = quiet && c === phone;
@@ -258,10 +269,62 @@ await verifyTable('pokemon-encounters', async (env) => {
           await logCard(admin, 'rocket-refill', category);
           await admin.capture('record', () => [innerWidth, innerHeight]);
         } else if (scene === 'mew') {
+          await audio.check(host().revision, ['mew-v1']);
+          // Detect even a transient second entrance during either placement.
+          for (const client of [admin, phone])
+            await client.frame.evaluate(() => {
+              const starts = (window.mewStarts = []);
+              const observer = new MutationObserver((records) => {
+                for (const r of records)
+                  for (const node of r.addedNodes) {
+                    if (
+                      node instanceof Element &&
+                      (node.matches('.pk-skill-layer') ||
+                        node.querySelector('.pk-skill-layer'))
+                    )
+                      starts.push(
+                        document.querySelector('.room-root').dataset
+                          .roomRevision,
+                      );
+                  }
+              });
+              observer.observe(document.body, {
+                subtree: true,
+                childList: true,
+              });
+            });
+          const checkPlacement = async () => {
+            await audio.check(host().revision, ['replace-v1']);
+            for (const client of [admin, phone]) {
+              const after = await client.measureScreen((root) => ({
+                revision: Number(root.dataset.roomRevision),
+                starts: window.mewStarts,
+                layers: document.querySelectorAll('.pk-skill-layer').length,
+                active: [...document.querySelectorAll('.pk-burst')].map(
+                  (el) => [el.tagName, el.dataset.effect],
+                ),
+              }));
+              assert.deepEqual(
+                after,
+                {
+                  revision: host().revision,
+                  starts: [],
+                  layers: 0,
+                  active: [],
+                },
+                client.device + ' ' + JSON.stringify(after),
+              );
+            }
+          };
           await phone.frame.locator('.pk-friends button').first().tap();
           await slot(phone, 4).tap();
           assert.equal(submissions(), count);
           await phone.commit(confirm(phone), { observer: admin });
+          await checkPlacement();
+          await slot(phone, 3).tap();
+          await phone.commit(confirm(phone), { observer: admin });
+          await checkPlacement();
+          assert.equal(current().phase, 'draw');
           await logCard(admin, 'mew-target', category);
           assert.equal(
             await admin.frame

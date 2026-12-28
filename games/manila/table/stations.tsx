@@ -7,6 +7,7 @@ import {
   adjust,
   atPosition,
   berths,
+  boardingSlot,
   cargo,
   destination,
   names,
@@ -112,12 +113,12 @@ function Course({ b }: { b: BoatView }) {
   const pay = cargo(g, id).payout;
   const tick = g.dice.at(-1)?.values[id];
   const loc = b.destination === 'sea' ? b.position + ' 格' : destination(b);
-  const canBoard = g.phase === 'board' && b.position === 13 && vacant > 0;
+  const slot = boardingSlot(g, b);
   const line =
     b.destination !== 'sea'
       ? destination(b)
-      : canBoard
-        ? '可登船'
+      : slot >= 0
+        ? '可登 ' + (slot + 1) + ' 号舱'
         : !vacant
           ? '舱满'
           : place
@@ -294,13 +295,14 @@ function Crossing() {
       {g.boats.map((b) => {
         const id = b.cargo;
         const board = model.live.includes(id);
+        const slot = boardingSlot(g, b);
         const free = cargo(g, id).costs.length - b.crew.length;
         const landed = b.destination !== 'sea';
         const state = landed
           ? destination(b)
           : free
-            ? board
-              ? '免费登船'
+            ? slot >= 0
+              ? slot + 1 + ' 号舱免费'
               : '空 ' + free + ' 舱'
             : '舱满';
         return (
@@ -311,7 +313,15 @@ function Crossing() {
           >
             <Seal
               id={id}
-              tip={'登' + names[id] + '船，第 ' + b.position + ' 格，免费'}
+              tip={
+                '登' +
+                names[id] +
+                '船，第 ' +
+                b.position +
+                ' 格，' +
+                (slot + 1) +
+                ' 号舱免费'
+              }
             >
               <b>
                 {names[id]}

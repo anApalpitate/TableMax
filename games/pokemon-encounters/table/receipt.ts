@@ -35,7 +35,7 @@ function sfx(t: Field, e: Entry) {
   if (a?.verb === 'peek') return 'charizard-v1';
   if (a?.verb === 'decline') return 'decline';
   if (a?.verb === 'close-peek') return 'effect-complete-v1';
-  if (a?.verb === 'mew-target') return 'mew-v1';
+  // Mew has already sounded on draw. Both placements move a card.
   if (a?.verb === 'zapdos-pass') return 'zapdos-v1';
   return 'replace-v1';
 }

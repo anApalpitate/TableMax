@@ -56,6 +56,35 @@ static func hull(parent: Node3D, cargo: String) -> Node3D:
 static func socket(i:int, cargo:String)->Vector3:
 	return Vector3((0.033 if cargo=="pirate" else -0.108)+i*0.211,0.209,0.063)
 
+# A ring on the actual free socket. Keep it outside the hull stamp so another
+# voyage, or two pirates boarding successively, cannot inherit the old berth.
+static func boarding_mark(ship:Node3D, seat:Vector3, overview:bool)->Node3D:
+	var base:=A.node(ship,seat)
+	A.disc(base,Vector3.UP*0.017,0.097,0.027,INK,-1,24)
+	A.hoop(base,Vector3.UP*0.038,0.077,0.022,"fffbd8",24)
+	for i in 4:
+		var band:=Vector3.RIGHT.rotated(Vector3.UP,i*PI/2)
+		A.box(base,band*0.076+Vector3.UP*0.039,Vector3(0.048,0.047,0.048),"ff4826")
+	# A lookout's pennant frames the correct ship on the three-lane table.
+	if overview:
+		var tip:=Vector3(0.726-seat.x,0.474,-0.042)
+		A.spar(base,Vector3(tip.x,0.002,-0.042),tip,0.014,A.gold())
+		A.ball(base,tip,Vector3.ONE*0.054,GOLD,10)
+		A.box(base,tip+Vector3(0.134,-0.098,0),Vector3(0.265,0.148,0.024),"f35124")
+		A.box(base,tip+Vector3(0.134,-0.098,0.016),Vector3(0.074,0.148,0.013),"fff5cf")
+	A.batch(base)
+	return base
+
+# An unoccupied arrival marker, never a preview of a committed player piece.
+static func sight(parent:Node3D, focused:bool)->Node3D:
+	var pointer:=A.node(parent)
+	for side in [-1,1]:
+		var end:=Vector3(side*0.114,0.116,0)
+		A.spar(pointer,Vector3.ZERO,end,0.049,INK,-1,10)
+		A.spar(pointer,Vector3.BACK*0.027,end+Vector3.BACK*0.027,0.038,"fff5b2" if not focused else "ff9521",-1,10)
+	A.batch(pointer)
+	return pointer
+
 static func chest(parent:Node3D, at:Vector3, factor:float)->void:
 	var body := A.node(parent,at)
 	body.scale=Vector3.ONE*factor

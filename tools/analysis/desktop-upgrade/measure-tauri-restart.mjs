@@ -12,6 +12,8 @@ import { fileURLToPath } from 'node:url';
 import { assertWorkspaceRoot } from '../../shared/workspace-root.mjs';
 import { localFile } from '../../test/runner/evidence.mjs';
 import { launchDesktop } from '../../test/support/desktop-test.mjs';
+import { activeTask } from '../../maintenance/task-outputs.mjs';
+import { leaseRestartAssembly } from './restart-assembly.mjs';
 import { isShutdownDiagnostic } from './shutdown-diagnostic.mjs';
 import {
   measurementMembers,
@@ -31,6 +33,7 @@ const { values: options } = parseArgs({
       'prototype',
       'node-sha256',
       'pairs',
+      'assembly',
       'scheduling',
       'observe',
       'children',
@@ -38,7 +41,20 @@ const { values: options } = parseArgs({
   ),
 });
 const { task, series, host } = options;
+const assembly = options.assembly ?? 'isolated';
+assert.ok(['isolated', 'task'].includes(assembly));
 assert.match(task, /^[a-zA-Z0-9_-]+$/);
+if (assembly === 'task') {
+  assert.equal(
+    process.env.TABLEMAX_TASK_ID,
+    task,
+    'Share only inside this measurement task',
+  );
+  assert.ok(
+    activeTask(root, task),
+    'An active task is required for assembly reuse',
+  );
+}
 assert.match(series, /^[a-zA-Z0-9_-]+$/);
 assert.ok(['tauri', 'winforms'].includes(host));
 const pairs = Number(options.pairs ?? 16);
@@ -132,32 +148,45 @@ assert.deepEqual(
   JSON.parse(await readFile(mapping, 'utf8')).releaseIds,
   manifest.releaseIds,
 );
-for (const member of shared)
-  assert.equal(
-    await hash(localFile(source, member.path)),
-    member.sha256,
-    member.path,
-  );
 await mkdir(resolve(work, '..'), { recursive: true });
 await mkdir(work);
 await mkdir(evidence, { recursive: true });
-const runtime = join(work, 'runtime');
-await mkdir(runtime);
-const nativeFiles = tauri ? [] : winFormsMembers;
-for (const name of [
+const names = [
   ...shared.map((item) => item.path),
   'node.exe',
   'package.json',
-  ...nativeFiles,
-]) {
-  const original = localFile(source, name);
-  const copied = localFile(runtime, name);
-  await mkdir(resolve(copied, '..'), { recursive: true });
-  await copyFile(original, copied);
-  const actual = await hash(copied);
-  assert.equal(actual, await hash(original), name);
+  ...(tauri ? [] : winFormsMembers),
+];
+const expected = new Map(shared.map((item) => [item.path, item.sha256]));
+expected.set('node.exe', node.sha256);
+const members = [];
+for (const path of names) {
+  const sha256 = await hash(localFile(source, path));
   if (expectedWindowsMembers.size)
-    assert.equal(actual, expectedWindowsMembers.get(name), name);
+    assert.equal(sha256, expectedWindowsMembers.get(path), path);
+  if (expected.has(path)) assert.equal(sha256, expected.get(path), path);
+  members.push({ path, sha256 });
+}
+const lease =
+  assembly === 'task'
+    ? await leaseRestartAssembly({
+        directory: localFile(root, 'tmp/' + task + '/desktop/.assemblies'),
+        host,
+        source,
+        members,
+      })
+    : null;
+const runtime = lease?.runtime ?? join(work, 'runtime');
+if (!lease) {
+  await mkdir(runtime);
+  for (const { path, sha256 } of members) {
+    const original = localFile(source, path);
+    const copied = localFile(runtime, path);
+    await mkdir(resolve(copied, '..'), { recursive: true });
+    await copyFile(original, copied);
+    assert.equal(await hash(copied), sha256, path);
+    assert.equal(await hash(original), sha256, path);
+  }
 }
 const csc = join(
   process.env.SystemRoot,
@@ -196,6 +225,7 @@ const report = {
   mapping: await record(mapping),
   sharedManifest: await record(manifestFile),
   sharedFileCount: shared.length,
+  assembly: lease?.stats ?? { reused: false, members: members.length },
   gameBuild: manifest.sourceRelease.buildVersion,
   compilerSha256: await hash(csc),
   cpu: cpus()[0].model,
@@ -470,6 +500,7 @@ try {
       closeP95Ms: p95((t) => t.first.closeMs),
     });
   }
+  if (lease) await lease.finish();
   report.result = 'passed';
 } finally {
   report.finishedUtc = new Date().toISOString();

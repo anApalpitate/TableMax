@@ -211,6 +211,9 @@ func ship(boat:Dictionary,x:float,y:float,width:float,turn:=0.0)->Node3D:
 		var seat:=int(boat.crew[i])
 		if seat>=0:
 			pawn(vessel,post+"-"+str(i),S.socket(i,id),seat,1.226)
+	var slot:=int(boat.get("boardingSlot",-1))
+	if m.page=="board" and slot>=0:
+		S.boarding_mark(vessel,S.socket(slot,id),m.host)
 	var base:=vessel.position
 	var shade_parent:=A.node(vessel,Vector3(0,-0.017,0))
 	var keel:=A.disc(shade_parent,Vector3.ZERO,0.877,0.009,"075068",-1,42)
@@ -220,6 +223,8 @@ func ship(boat:Dictionary,x:float,y:float,width:float,turn:=0.0)->Node3D:
 		wake.rotation.y=0.1*i
 	A.batch(shade_parent)
 	boats[id]={"node":vessel,"base":base,"turn":turn,"width":width}
+	if m.page=="board" and slot>=0:
+		boats[id].berth=S.socket(slot,id)
 	var action:=str(boat.get("target",""))
 	if permit(action):
 		target(action,vessel,AABB(Vector3(-0.98,-0.045,-0.337),Vector3(1.96,0.81,0.674)),Rect2(x-width*0.55,y-width*0.346,width*1.1,maxf(44.0,width*0.512)),true)
@@ -298,6 +303,17 @@ func gesture(kind:String, point:Vector2)->void:
 func _preview()->void:
 	if preview:preview.free()
 	preview=A.node(stage)
+	for id in boats:
+		var boat:Dictionary=boats[id]
+		if not boat.has("berth"):continue
+		var selected:bool=not m.host and permit(id) and (hovered==id or (hovered=="" and m.selected==id))
+		var vessel:Node3D=boat.node
+		if boat.has("pointer"):
+			if boat.focused==selected:continue
+			boat.pointer.free()
+		boat.pointer=S.sight(vessel,selected)
+		boat.pointer.position=boat.berth+Vector3.UP*0.135
+		boat.focused=selected
 	for key in hits:
 		if key.begins_with("#"):continue
 		var item:Dictionary=hits[key]
@@ -308,7 +324,16 @@ func _preview()->void:
 			var halo:=A.hoop(preview,base-Vector3.UP*0.012,1.012,0.028 if strong else 0.015,"fff19c" if strong else "f9b544",56)
 			halo.rotation.y=boats["pirate" if key=="stay" else key].turn
 			halo.scale=vessel.scale*Vector3(1.0,1.0,0.39)
-			if strong:
+			if strong and m.page=="board" and boats.has(key) and boats[key].has("berth"):
+				# Approach from the bow so the free-place sign stays readable.
+				var berth:Vector3=boats[key].berth
+				var mouth:=vessel.to_global(berth+Vector3(0.73,0.053,0.24))
+				var end:=vessel.to_global(berth+Vector3.UP*0.057)
+				for i in 9:
+					var f:=float(i)/9.0
+					var knot:=mouth.lerp(end,f)+Vector3.UP*sin(f*PI)*vessel.scale.x*0.116
+					A.ball(preview,knot,Vector3.ONE*0.043*vessel.scale.x,S.GOLD,8)
+			elif strong and m.page!="board":
 				var to:=project(base)
 				for i in 11:
 					var f:=(i+1)/12.0
@@ -421,6 +446,10 @@ func _pose(_delta:float)->void:
 	for id in boats:
 		var item:Dictionary=boats[id]
 		var piece:Node3D=item.node
+		if item.has("pointer"):
+			var lift:=0.133 if still else 0.146+0.049*sin(t*4.25)
+			item.pointer.position=item.berth+Vector3.UP*lift
+			item.pointer.scale=Vector3.ONE*(1.29 if item.focused else 1.0)
 		var phase:=t*1.7+piece.position.x
 		piece.position=item.base
 		if item.has("from"):

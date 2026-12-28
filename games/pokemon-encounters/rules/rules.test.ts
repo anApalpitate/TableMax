@@ -186,6 +186,89 @@ describe('Pokemon adopted rules V00–V11', () => {
     expect(s.phase).toBe('round-result');
     expect(s.held).toBeNull();
   });
+  describe('Mew follows the physical card, not the previous use of the ability', () => {
+    const first = 'special-mew#01';
+    const second = 'special-mew#02';
+
+    function table() {
+      const s = fixture('V03');
+      // Keep another slot hidden so the second placement does not end the round.
+      s.boards.S2![4]!.faceUp = false;
+      expect(s.deck.at(-1)).toBe(first);
+      return s;
+    }
+    function takeOther(s: State) {
+      expect(s.phase).toBe('mew-other');
+      const next = apply(s, { type: 'mew-target', seat: 'S2', slot: 5 });
+      expect(next.phase).toBe('mew-self');
+      expect(next.boards.S2![5]!.instanceId).toBe(first);
+      expect(next.held).toBe(s.boards.S2![5]!.instanceId);
+      return next;
+    }
+    it('exchanging for the other Mew never chains another draw or another target', () => {
+      const s = table();
+      const index = s.deck.indexOf(second);
+      expect(index).toBeGreaterThanOrEqual(0);
+      s.deck[index] = s.boards.S2![5]!.instanceId;
+      s.boards.S2![5]!.instanceId = second;
+      const held = takeOther(draw(s));
+      expect(held.held).toBe(second);
+      expect(() =>
+        apply(held, { type: 'mew-target', seat: 'S2', slot: 0 }),
+      ).toThrow('Illegal action');
+      const next = apply(held, { type: 'replace', slot: 1 });
+      expect(next.boards.S1![1]!.instanceId).toBe(second);
+      expect(next.phase).toBe('draw');
+      expect(next.turnSeat).toBe('S2');
+      expect(next.held).toBeNull();
+    });
+    it('consecutive deck draws may trigger two different copies', () => {
+      const s = table();
+      const index = s.deck.indexOf(second);
+      expect(index).toBeGreaterThanOrEqual(0);
+      s.deck.splice(index, 1);
+      s.deck.splice(-1, 0, second);
+      const next = draw(
+        apply(takeOther(draw(s)), { type: 'replace', slot: 1 }),
+      );
+      expect(next.phase).toBe('mew-other');
+      expect(next.held).toBe(second);
+      expect(next.boards.S2![5]!.instanceId).toBe(first);
+    });
+    it.each(['discard', 'deck'] as const)(
+      'restarts only after the same copy leaves play and is drawn from %s',
+      (source) => {
+        const s = table();
+        if (source === 'deck')
+          s.discard.push(...s.deck.splice(0, s.deck.length - 1));
+        const end = apply(takeOther(draw(s)), { type: 'replace', slot: 1 });
+        const other = apply(end, { type: 'draw', source: 'discard' });
+        expect(other.phase).toBe('place');
+        const returned = apply(other, { type: 'replace', slot: 5 });
+        expect(returned.discard.at(-1)).toBe(first);
+        expect(returned.turnSeat).toBe('S1');
+        const restored = rules.validateState(
+          JSON.parse(JSON.stringify(returned)),
+          s.seatOrder,
+        ) as State;
+        // Fisher-Yates leaves each card in place for this controlled stream.
+        const random = new RandomSource(1);
+        let calls = 0;
+        random.next = () => {
+          calls++;
+          return 0.99999;
+        };
+        const again = apply(restored, { type: 'draw', source }, 'S1', random);
+        expect(calls).toBe(source === 'deck' ? returned.discard.length - 1 : 0);
+        expect(again.drawSource).toBe(source);
+        expect(again.phase).toBe('mew-other');
+        expect(again.held).toBe(first);
+        expect(again.discard).not.toContain(first);
+        expect(again.deck).not.toContain(first);
+        expect(again.boards.S2![5]!.instanceId).not.toBe(first);
+      },
+    );
+  });
   it('V04 coin is saved before selection and Meowth completes the replacement', () => {
     const base = fixture('V04');
     const random = { next: () => 0.1 };

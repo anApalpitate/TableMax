@@ -1,3 +1,4 @@
+import { seed, names, sequence, voyageGame } from './voyage-fixture.mjs';
 import { checkBidEntry } from '../../support/bid-entry.mjs';
 import assert from 'node:assert/strict';
 import { bot, rules } from '../../../../games/manila/index.ts';
@@ -124,6 +125,141 @@ const game = {
 };
 
 await verifyTable('manila', async (env) => {
+  await withTable(
+    env,
+    { game: voyageGame(176592), scene: 'boarding', seed, names },
+    async ({ open, host, hostToken, send, view, tokens, act, committed }) => {
+      if (host().paused) await send(hostToken, { type: 'resume' });
+      const actor = () => tokens.find((t) => view(t).actions.length);
+      const play = async (predicate) => {
+        const token = actor();
+        const move = view(token).actions.find(predicate);
+        assert.ok(move, host().gameView.phase);
+        await act(token, move);
+      };
+      await play((a) => a.type === 'bid' && a.amount === 1);
+      while (host().gameView.phase === 'auction')
+        await play((a) => a.type === 'pass');
+      await play((a) => a.type === 'skip-share');
+      await play(
+        (a) =>
+          a.type === 'setup' &&
+          a.cargos.join() === 'silk,jade,ginseng' &&
+          a.positions.join() === '5,3,1',
+      );
+      for (const space of [...sequence, 'cargo-ginseng-1'])
+        await play((a) => a.type === 'place' && a.space === space);
+      const before = committed();
+      assert.equal(before.phase, 'board');
+      assert.deepEqual(
+        before.boats.map((b) => b.position),
+        [14, 13, 7],
+      );
+      const seat = actor();
+      const pirate = view(seat).self.seatId;
+      assert.equal(pirate, host().gameView.turnSeat);
+      const revision = host().revision;
+      const admin = await open('host', hostToken, { surface: 'spatial' });
+      const player = await open('phone', seat, { surface: 'spatial' });
+      const ready = async (client) =>
+        client.frame
+          .locator(
+            '.mh-view[data-render=stage] [data-frame=ready][data-drawn=yes] canvas[data-renderer]',
+          )
+          .waitFor({ timeout: 45000 });
+      await Promise.all([ready(admin), ready(player)]);
+      const jade = player.frame.locator('[data-choice=jade]');
+      await jade.waitFor();
+      assert.equal(await admin.frame.locator('[data-choice=jade]').count(), 0);
+      assert.match(await jade.textContent(), /3 号舱免费/);
+      assert.match(
+        await admin.frame.locator('[data-spot=lane-jade]').textContent(),
+        /可登 3 号舱/,
+      );
+      assert.equal(
+        await player.frame
+          .locator('[data-choice=silk],[data-choice=ginseng]')
+          .count(),
+        0,
+      );
+      await admin.capture('public', () => true);
+      await player.page.emulateMedia({ reducedMotion: 'no-preference' });
+      await player.capture('options', () => true);
+      await jade.tap();
+      const confirm = player.frame.locator('[data-act=confirm]');
+      await confirm.waitFor();
+      await player.page.waitForTimeout(320);
+      await player.capture('preview', () => true);
+      const guard = player.page.locator(
+        '.phone-orientation-guard[open][data-turn-to=landscape]',
+      );
+      await player.page.setViewportSize({ width: 320, height: 568 });
+      await guard.waitFor();
+      await player.page.locator('[data-player-root][inert]').waitFor();
+      await player.page.setViewportSize({ width: 568, height: 320 });
+      await guard.waitFor({ state: 'hidden' });
+      await ready(player);
+      await confirm.waitFor();
+      assert.equal(await jade.getAttribute('aria-pressed'), 'true');
+      const bounds = await player.capture('compact', (root) =>
+        [
+          ...root.querySelectorAll(
+            '.mh-boarding button,.mh-stay button,[data-act=confirm],[data-act=cancel]',
+          ),
+        ].map((el) => {
+          const r = el.getBoundingClientRect();
+          return {
+            hit: el.contains(
+              document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2),
+            ),
+            width: r.width,
+            height: r.height,
+            over: el.scrollWidth - el.clientWidth,
+          };
+        }),
+      );
+      assert.equal(bounds.length, 4);
+      assert.ok(
+        bounds.every(
+          (b) => b.width >= 43.9 && b.height >= 43.9 && b.hit && b.over <= 1,
+        ),
+        JSON.stringify(bounds),
+      );
+      assert.equal(host().revision, revision);
+      await player.page.setViewportSize({ width: 844, height: 390 });
+      await ready(player);
+      await player.frame.locator('[data-act=cancel]').tap();
+      assert.equal(await jade.getAttribute('aria-pressed'), 'false');
+      assert.equal(host().revision, revision);
+      await jade.focus();
+      await jade.press('Enter');
+      await confirm.waitFor();
+      assert.deepEqual(committed(), before);
+      await withBlockedSave(env, 'boarding', async () => {
+        await confirm.tap();
+        await player.frame
+          .getByRole('alert')
+          .filter({ hasText: '未保存，可重试' })
+          .waitFor();
+        assert.equal(host().revision, revision);
+        assert.deepEqual(committed(), before);
+        assert.equal(await jade.getAttribute('aria-pressed'), 'true');
+      });
+      await player.commit(confirm, { observer: admin });
+      assert.equal(host().revision, revision + 1);
+      const after = committed();
+      assert.deepEqual(after.boats[1].crew, [...before.boats[1].crew, pirate]);
+      await Promise.all([ready(admin), ready(player)]);
+      await admin.page.waitForTimeout(1100);
+      await admin.capture('moored', () => true);
+      await player.capture('aboard', () => true);
+      env.report.boarding = {
+        positions: before.boats.map((b) => b.position),
+        revision,
+        crew: after.boats[1].crew.length,
+      };
+    },
+  );
   const scene = 'spatial-voyages';
   await withTable(
     env,
