@@ -306,6 +306,51 @@ await verifyTable('catalog', async (env) => {
         );
         await p.capture('characters', () => [innerWidth, innerHeight]);
       });
+      // Only this isolated browser tab loses Canvas export. Its normal
+      // desktop counterpart has already exercised the original drawing path.
+      await d.page.addInitScript(() => {
+        const exportImage = HTMLCanvasElement.prototype.toDataURL;
+        HTMLCanvasElement.prototype.toDataURL = function (...args) {
+          if (this.width === 192 && this.height === 192)
+            throw new Error('Canvas export unavailable');
+          return exportImage.apply(this, args);
+        };
+      });
+      await d.page.reload();
+      await d.sync();
+      const began = performance.now();
+      await visit(d, '更换头像', '选择头像', async (page) => {
+        const images = page.locator('.avatar-choice[data-avatar-id] img');
+        await images.last().waitFor();
+        const stats = await images.evaluateAll(async (imgs) => {
+          await Promise.all(imgs.map((img) => img.decode()));
+          const sources = new Set(imgs.map((img) => img.currentSrc));
+          return {
+            total: imgs.length,
+            distinct: sources.size,
+            dataBytes: [...sources].reduce((sum, src) => sum + src.length, 0),
+            dimensions: imgs.every(
+              (img) => img.naturalWidth === 192 && img.naturalHeight === 192,
+            ),
+            local: [...sources].every((src) =>
+              src.startsWith('data:image/png;base64,'),
+            ),
+            standalone: performance
+              .getEntriesByType('resource')
+              .filter((r) => /\/avatar-\d+[-.].*webp/.test(r.name)).length,
+          };
+        });
+        assert.equal(stats.total, 26);
+        assert.equal(stats.distinct, 26);
+        assert(stats.local && stats.dimensions);
+        assert.equal(stats.standalone, 0);
+        assert(stats.dataBytes < 5_200_000);
+        env.report.portraits = {
+          ...stats,
+          dialogAndDecodeMs: Math.round(performance.now() - began),
+        };
+        await d.capture('fallback', () => [innerWidth, innerHeight]);
+      });
       const catalog = host().catalog.filter((g) => !g.planned);
       assert.equal(catalog.length, 8);
       const guides = [];

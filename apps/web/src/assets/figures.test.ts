@@ -1,8 +1,30 @@
+import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import { AVATAR_PRESETS } from '@tablemax/protocol';
 import { figureURL, renderFigure } from './figures';
 import { avatarFor } from './avatars';
+import { portraitPng } from './portrait-png';
+
+// Decode independently with the project's locked avatar image reader.
+const { PNG } = createRequire(
+  new URL('../../../server/package.json', import.meta.url),
+)('pngjs') as {
+  PNG: {
+    sync: {
+      read(
+        data: Buffer,
+        options: { checkCRC: boolean },
+      ): { width: number; height: number; data: Buffer };
+    };
+  };
+};
+function decode(url: string) {
+  expect(url.startsWith('data:image/png;base64,')).toBe(true);
+  return PNG.sync.read(Buffer.from(url.split(',')[1]!, 'base64'), {
+    checkCRC: true,
+  });
+}
 
 afterEach(() => vi.unstubAllGlobals());
 describe('table pieces for preset portraits', () => {
@@ -31,7 +53,7 @@ describe('table pieces for preset portraits', () => {
     expect(avatarFor('avatar-999')).toBe('');
     expect(avatarFor('avatar-01')).toBe('');
   });
-  it('falls back to the original icon if a browser cannot export the drawing', () => {
+  it('keeps original seat identity and exact model pixels when canvas export fails', () => {
     const toDataURL = vi.fn(() => {
       throw new Error('unavailable');
     });
@@ -48,6 +70,44 @@ describe('table pieces for preset portraits', () => {
     });
     const fallback = avatarFor('avatar-1');
     expect(toDataURL).toHaveBeenCalledOnce();
-    expect(fallback).toMatch(/avatar-1[^/]*\.webp|^data:image\/webp/);
+    expect(
+      decode(fallback).data.equals(Buffer.from(renderFigure(1, -0.115, 192))),
+    ).toBe(true);
+    expect(avatarFor('avatar-1') === fallback).toBe(true);
+    expect(toDataURL).toHaveBeenCalledOnce();
+  });
+  it('preserves alpha, colour and rotation for every preset without a canvas context', () => {
+    vi.stubGlobal('document', {
+      createElement: () => ({ getContext: () => null }),
+    });
+    const variants = new Set<string>();
+    for (const preset of AVATAR_PRESETS) {
+      const n = Number(preset.id.slice(7));
+      for (const turn of [0, -3, 3]) {
+        const url = avatarFor(preset.id, turn);
+        const { width, height, data } = decode(url);
+        expect([width, height]).toEqual([192, 192]);
+        expect(
+          data.equals(Buffer.from(renderFigure(n, -0.115 + turn * 0.13, 192))),
+        ).toBe(true);
+        variants.add(createHash('sha256').update(data).digest('hex'));
+      }
+    }
+    expect(variants.size).toBe(26 * 3);
+  });
+  it('stores complete scanlines across deflate block boundaries and rejects bad dimensions', () => {
+    for (const size of [1, 127, 128, 181, 192]) {
+      const pixels = Uint8ClampedArray.from(
+        { length: size * size * 4 },
+        (_, i) => (i * 31) % 256,
+      );
+      expect(
+        decode(portraitPng(pixels, size)).data.equals(Buffer.from(pixels)),
+      ).toBe(true);
+    }
+    for (const size of [0, 1.5, 2, 193])
+      expect(() => portraitPng(new Uint8ClampedArray(4), size)).toThrow(
+        RangeError,
+      );
   });
 });

@@ -88,6 +88,7 @@ async function inventory(game) {
       'tools/test/support/scene-sweep.mjs',
       'tools/test/box/verify-living-room.mjs',
       'tools/test/box/verify-landscape.mjs',
+      'tools/test/box/verify-table-preferences.mjs',
       'tools/test/platform/verify-scene-frames.mjs',
       'tools/test/platform/verify-table-readability.mjs',
       'tools/test/platform/verify-table-interruptions.mjs',
@@ -616,7 +617,10 @@ export async function withTable(
         if (report.audit) await current.evaluate(countSceneInputs, origin);
       };
       await sync();
-      const seat = admin ? 0 : tokens.indexOf(token) + 1;
+      // Only the lobby's uncredentialled entry viewport has no seat.
+      // Never count this guest as the administrator or a registered player.
+      const joining = token === null && lobby && phone && entryPortrait;
+      const seat = joining ? null : admin ? 0 : tokens.indexOf(token) + 1;
       const clientNumber = report.audit?.clients.push({
         seat,
         scene,
@@ -675,10 +679,34 @@ export async function withTable(
             location,
             'Scene changed while capturing ' + name,
           );
-          assert(
-            admin ? seat === 0 : seat > 0 && seat <= names.length,
-            'Unregistered scene viewer',
-          );
+          if (joining) {
+            const entry = view(token);
+            assert.equal(snapshot.status, 'lobby');
+            assert.equal(entry.self.role, 'public');
+            assert.equal(entry.self.seatId, null);
+            assert.equal(entry.gameView, null);
+            assert.deepEqual(entry.actions, []);
+            assert(
+              !entry.capabilities.control &&
+                !entry.capabilities.manage &&
+                !entry.capabilities.manageSeats,
+            );
+            assert(await frame.locator('#nickname').isVisible());
+            assert(
+              await frame.evaluate(
+                () =>
+                  !localStorage.getItem('tablemax-player') &&
+                  !sessionStorage.getItem('tablemax-host') &&
+                  !document.querySelector('main[data-table-active]'),
+              ),
+            );
+          } else {
+            assert(
+              admin ? seat === 0 : seat > 0 && seat <= names.length,
+              'Unregistered scene viewer',
+            );
+            if (!admin) assert.equal(view(token).self.seatId, expectedSeat);
+          }
           report.audit.pngBytes += png.length;
         }
         report.captures.push({

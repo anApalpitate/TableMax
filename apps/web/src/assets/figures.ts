@@ -1,3 +1,5 @@
+import { portraitPng } from './portrait-png';
+
 // A small orthographic renderer for painted wooden figures. All dimensions
 // are world coordinates. The same surface can be viewed from either side.
 type Part = [
@@ -480,9 +482,11 @@ export function renderFigure(n: number, yaw: number, size: number) {
 }
 
 const images = new Map<string, string>();
+// Keep one straight-on image per seat. In the fallback only the hovered
+// piece turns. Avoid retaining all seven uncompressed views of all 26 seats.
+let lastPose: { key: string; url: string } | undefined;
 export function figureURL(id: string, turn = 0) {
-  if (typeof document === 'undefined' || !/^avatar-[1-9]\d?$/.test(id))
-    return '';
+  if (!/^avatar-[1-9]\d?$/.test(id)) return '';
   const n = Number(id.slice(7));
   if (!coats[n - 1]) return '';
   turn = Number.isFinite(turn)
@@ -491,21 +495,30 @@ export function figureURL(id: string, turn = 0) {
   const key = n + '/' + turn;
   const cached = images.get(key);
   if (cached) return cached;
-  try {
-    const canvas = document.createElement('canvas');
-    const size = 192;
-    canvas.width = canvas.height = size;
-    const context = canvas.getContext('2d');
-    if (!context) return '';
-    const frame = context.createImageData(size, size);
-    frame.data.set(renderFigure(n, -0.115 + turn * 0.13, size));
-    context.putImageData(frame, 0, 0);
-    const image = canvas.toDataURL('image/webp', 0.95);
-    if (!image.startsWith('data:image/')) return '';
-    images.set(key, image);
-    return image;
-  } catch {
-    // Privacy settings and memory pressure can disable canvas export.
-    return '';
+  if (lastPose?.key === key) return lastPose.url;
+  const size = 192;
+  const pixels = renderFigure(n, -0.115 + turn * 0.13, size);
+  if (typeof document !== 'undefined') {
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = size;
+      const context = canvas.getContext('2d');
+      if (context) {
+        const frame = context.createImageData(size, size);
+        frame.data.set(pixels);
+        context.putImageData(frame, 0, 0);
+        const image = canvas.toDataURL('image/webp', 0.95);
+        if (image.startsWith('data:image/')) {
+          images.set(key, image);
+          return image;
+        }
+      }
+    } catch {
+      // No canvas export. Reuse only the model pixels already in memory.
+    }
   }
+  const url = portraitPng(pixels, size);
+  if (turn) lastPose = { key, url };
+  else images.set(key, url);
+  return url;
 }
