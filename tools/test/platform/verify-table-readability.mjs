@@ -267,6 +267,31 @@ await verifyTable('catalog', async (env) => {
               .closest('.table-guide')
               .querySelector('.panel-heading h2');
             const pixels = getComputedStyle(title);
+            const controls = title.parentElement.getBoundingClientRect();
+            const rail = root
+              .querySelector('.tm-contents')
+              .getBoundingClientRect();
+            const actions = [...title.parentElement.querySelectorAll('button')];
+            if (
+              actions.length !== 2 ||
+              controls.width > rail.width + 2 ||
+              controls.left < view.right - 1 ||
+              view.height < innerHeight * 0.8 ||
+              !actions.every((b) => {
+                const r = b.getBoundingClientRect();
+                return (
+                  r.width >= 43.9 &&
+                  r.height >= 43.9 &&
+                  b.contains(
+                    document.elementFromPoint(
+                      r.x + r.width / 2,
+                      r.y + r.height / 2,
+                    ),
+                  )
+                );
+              })
+            )
+              return false;
             const fromTop = Math.max(view.top, first.top);
             return (
               pixels.fontSize &&

@@ -104,7 +104,7 @@ async function audio(frame, s, host) {
       const nodes = window.roomSources;
       if (
         nodes.length !== 1 ||
-        !(nodes[0].buffer.duration >= 25 && nodes[0].buffer.duration <= 36) ||
+        !(nodes[0].buffer.duration >= 140 && nodes[0].buffer.duration <= 145) ||
         nodes[0].context.state !== 'running'
       )
         throw Error('Missing looped soundtrack');

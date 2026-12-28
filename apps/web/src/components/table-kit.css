@@ -539,3 +539,109 @@ body .table-playfield header :is(button:enabled, a[href]):active {
 .tm-enlarged[open] .interaction-layer {
   display: none;
 }
+
+/* Keep the reading column full height. On players the two navigation
+   actions live directly over the chapter index, outside the scrolling text. */
+html:has([data-player-root])
+  .table-menu
+  .menu-subpage-content.table-guide:has(.tm-guide) {
+  --guide-index: clamp(164px, 27%, 240px);
+  position: relative;
+}
+html:has([data-player-root])
+  .table-menu
+  .menu-subpage-content.table-guide:has(.tm-guide)
+  > .box-overlay-panel__content {
+  height: min(
+    calc(76dvh + 72px),
+    738px,
+    calc(95dvh - 2 * var(--box-panel-inset, 14px) - 3px)
+  );
+  padding: 0;
+}
+html:has([data-player-root])
+  body
+  .table-menu
+  .menu-subpage-content.table-guide:has(.tm-guide)
+  > .panel-heading:not([hidden]) {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: var(--guide-index);
+  min-height: 50px;
+  height: 50px;
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 2px 5px;
+  border-radius: 13px;
+  z-index: 2;
+}
+html:has([data-player-root]) .table-menu .table-guide .tm-guide {
+  grid-template-columns: minmax(0, 1fr) var(--guide-index);
+  gap: clamp(7px, 1.15vw, 12px);
+}
+html:has([data-player-root]) .table-menu .table-guide .tm-guide article {
+  grid-area: 1/1;
+  padding: 1px 3px 4px 1px;
+}
+html:has([data-player-root]) .table-menu .table-guide .tm-contents {
+  grid-area: 1/2;
+  padding-top: 56px;
+}
+html:has([data-player-root]) .table-menu .table-guide .tm-index {
+  padding-inline: 1px;
+  gap: 5px;
+}
+html:has([data-player-root]) .table-menu .table-guide .tm-page-turn {
+  margin: 0 1px 1px;
+}
+html:has([data-player-root])
+  body
+  .table-menu
+  .menu-subpage-content.table-guide
+  .panel-heading
+  h2 {
+  font: 800 20px/1.15 var(--tm-ui);
+  text-align: center;
+  white-space: nowrap;
+}
+html:has([data-player-root])
+  body
+  .table-menu
+  .menu-subpage-content.table-guide
+  .panel-heading
+  h2::before {
+  display: none;
+}
+@media (max-width: 1170px), (max-height: 540px) {
+  html:has([data-player-root])
+    body
+    .table-menu
+    .menu-subpage-content.table-guide:has(.tm-guide)
+    > .panel-heading:not([hidden]) {
+    padding-right: calc(4px + var(--interaction-orb-inset, 0px));
+    justify-content: space-around;
+  }
+  html:has([data-player-root])
+    body
+    .table-menu
+    .menu-subpage-content.table-guide:has(.tm-guide)
+    .panel-heading
+    h2 {
+    position: absolute;
+    clip-path: inset(50%);
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+@media (min-width: 1171px) and (min-height: 541px) {
+  html:has([data-player-root])
+    .table-menu
+    .menu-subpage-content.table-guide:has(.tm-guide) {
+    --guide-index: clamp(210px, 25%, 250px);
+  }
+}
