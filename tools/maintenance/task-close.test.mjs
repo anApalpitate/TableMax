@@ -22,6 +22,7 @@ import {
   recordPilotEntry,
   recordTestWebCopy,
   recordTestShell,
+  recordServerTest,
   recordFixtureProgram,
   recordSignedCheck,
   recordWizardChecks,
@@ -313,6 +314,61 @@ test('avatar upload fixtures keep neighbouring files and reject an edited entry 
   recordOutputs(root, id, 'service', [data]);
   close();
   assert(!has(page) && !has(data) && has(unknown));
+});
+
+test('only the verified server fixture pair in a passing local test run is retired', (t) => {
+  const { root, id, work, put, has, close } = fixture(t);
+  const run = '12345678-1111-1111-1111-111111111111';
+  const report =
+    'artifacts/maintenance/test-history/runs/' + run + '/results.json';
+  const started = new Date(Date.now() - 2000).toISOString();
+  const data = 'tablemax-avatar-data-test00',
+    web = 'tablemax-avatar-web-test01';
+  const base = work + '/scratch/' + data + '/',
+    page = work + '/scratch/' + web + '/index.html';
+  put(page, '<html>local avatar fixture</html>');
+  put(base + '.tablemax-data.json', {
+    schemaVersion: 1,
+    foundationFormat: 2,
+    roomFormat: 3,
+    buildSha256: '1'.repeat(64),
+  });
+  const log = base + 'logs/service.log';
+  put(log, { event: 'service-stopped', at: new Date().toISOString() });
+  for (const file of ['room.sqlite', 'foundation.sqlite'])
+    put(base + file, 'SQLite format 3\0');
+  put(report, {
+    run: {
+      id: run,
+      state: 'passed',
+      started,
+      finished: new Date(Date.now() + 2000).toISOString(),
+    },
+    cases: [{ file: 'apps/server/src/avatar.test.ts', status: 'passed' }],
+  });
+  const claim = () => recordServerTest(root, id, run, data, web);
+  assert.throws(claim, /Unregistered/);
+  recordOutputs(root, id, 'verification', [report], { run, state: 'passed' });
+  assert.throws(() =>
+    recordServerTest(root, id, run, data, 'tablemax-web-test00'),
+  );
+  assert.throws(() =>
+    recordOutputs(root, id, 'server-test', [base + 'room.sqlite']),
+  );
+  put(log, { event: 'service-ready', at: started });
+  assert.throws(claim);
+  put(log, { event: 'service-stopped', at: started });
+  put(page, '<html>review</html>');
+  assert.throws(claim);
+  put(page, '<html>local avatar fixture</html>');
+  const wal = base + 'room.sqlite-wal';
+  put(wal, 'not empty');
+  put(base + 'room.sqlite-shm', '0'.repeat(32768));
+  assert.throws(claim);
+  put(wal, '');
+  claim();
+  close();
+  assert(!has(page) && !has(log) && !has(wal) && !has(base + 'room.sqlite'));
 });
 
 test('only inert server shells and exact registered staging copies may be retired', (t) => {

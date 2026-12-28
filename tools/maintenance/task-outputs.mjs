@@ -366,8 +366,12 @@ export function allowed(task, kind, path) {
         (/^web-[a-f0-9]{64}\//.test(name) &&
           isSceneEngineMember(name.slice(69)))
       );
+    case 'server-test':
+      return /^scratch\/tablemax-(?:avatar-data|platform)-[a-zA-Z0-9]{6}\/(?:\.tablemax-data\.json|foundation\.sqlite|room\.sqlite(?:-shm|-wal)?|logs\/service\.log)$/.test(
+        name,
+      );
     case 'test-shell':
-      return /^(?:modern-art-web-|scratch\/(?:(?:tablemax-open|room-sync)-web|tablemax-avatar-page)-)[a-zA-Z0-9]{6}\/index\.html$/.test(
+      return /^(?:modern-art-web-|scratch\/(?:(?:tablemax(?:-open|-avatar)?|room-sync)-web|tablemax-avatar-page)-)[a-zA-Z0-9]{6}\/index\.html$/.test(
         name,
       );
     case 'web-copy': {
@@ -473,9 +477,111 @@ export function recordTestShell(root, id, path) {
     ? '<html>room sync fixture</html>'
     : path.includes('/tablemax-avatar-page-')
       ? '<html>avatar upload</html>'
-      : '<html>local</html>';
+      : path.includes('/tablemax-avatar-web-')
+        ? '<html>local avatar fixture</html>'
+        : '<html>local</html>';
   register(root, id, 'test-shell', [path], {}, (f) =>
     assert.equal(f.sha256, hash(html)),
+  );
+}
+
+// These two Vitest suites create a fresh local web stub beside every service.
+// Require an exact pair, stopped service, and a passing receipt owned by this
+// task. A name, a database header or an empty WAL alone cannot identify it.
+export function recordServerTest(root, id, run, data, web) {
+  const task = activeTask(root, id);
+  assert(task);
+  const info = /^tablemax-(platform|avatar-data)-[A-Za-z0-9]{6}$/.exec(data);
+  assert(info && /^tablemax-(?:avatar-)?web-[A-Za-z0-9]{6}$/.test(web));
+  const avatar = info[1] === 'avatar-data';
+  assert.equal(avatar, web.startsWith('tablemax-avatar-web-'));
+  const suite =
+    'apps/server/src/' + (avatar ? 'avatar' : 'platform') + '.test.ts';
+  const base = task.work + '/scratch/';
+  const dir = base + data,
+    stub = base + web,
+    html = stub + '/index.html';
+  const report = historyRun(run) + '/results.json';
+  const digest = snapshot(root, report);
+  const known = readdirSync(safe(root, task.control))
+    .filter((n) => /^[a-f0-9-]{36}\.json$/.test(n))
+    .some((n) => {
+      const receipt = JSON.parse(
+        readFileSync(safe(root, task.control + '/' + n)),
+      );
+      return (
+        receipt.nonce === task.owner.nonce &&
+        receipt.kind === 'verification' &&
+        receipt.details.run === run &&
+        receipt.details.state === 'passed' &&
+        receipt.files.some(
+          (f) => f.path === report && f.sha256 === digest.sha256,
+        )
+      );
+    });
+  assert(known, 'Unregistered server verification');
+  const result = JSON.parse(readFileSync(safe(root, report)));
+  assert(
+    result.run.id === run &&
+      result.run.state === 'passed' &&
+      result.cases.some((c) => c.file === suite && c.status === 'passed'),
+  );
+  const start = Date.parse(result.run.started),
+    end = Date.parse(result.run.finished);
+  const during = (t) => t >= start && t <= end + 1;
+  const stats = (p) => lstatSync(safe(root, p));
+  assert(
+    during(stats(dir).birthtimeMs) &&
+      during(stats(stub).birthtimeMs) &&
+      Math.abs(stats(dir).birthtimeMs - stats(stub).birthtimeMs) < 1000,
+  );
+  assert.deepEqual(members(root, stub), [html]);
+  const names = [
+    '.tablemax-data.json',
+    'foundation.sqlite',
+    'room.sqlite',
+    'logs/service.log',
+  ];
+  if (existsSync(safe(root, dir + '/room.sqlite-wal')))
+    names.push('room.sqlite-wal', 'room.sqlite-shm');
+  const files = names.map((n) => dir + '/' + n);
+  assert.deepEqual(members(root, dir).sort(), [...files].sort());
+  const expected = new Map(
+    files.map((p) => {
+      assert(during(stats(p).birthtimeMs) && during(stats(p).mtimeMs));
+      return [p, snapshot(root, p)];
+    }),
+  );
+  const read = (n) => readFileSync(safe(root, dir + '/' + n));
+  const marker = JSON.parse(read('.tablemax-data.json'));
+  assert(
+    marker.schemaVersion === 1 &&
+      /^[a-f0-9]{64}$/.test(marker.buildSha256) &&
+      marker.foundationFormat === 2 &&
+      marker.roomFormat === 3,
+  );
+  const log = read('logs/service.log')
+    .toString()
+    .trim()
+    .split(/\r?\n/)
+    .map((x) => JSON.parse(x));
+  assert(
+    log.at(-1).event === 'service-stopped' &&
+      log.every(
+        (e) =>
+          during(Date.parse(e.at)) &&
+          ['service-ready', 'service-stopped'].includes(e.event),
+      ),
+  );
+  for (const n of ['room.sqlite', 'foundation.sqlite'])
+    assert.equal(read(n).subarray(0, 16).toString(), 'SQLite format 3\0');
+  if (names.includes('room.sqlite-wal')) {
+    assert.equal(read('room.sqlite-wal').length, 0);
+    assert.equal(read('room.sqlite-shm').length, 32768);
+  }
+  recordTestShell(root, id, html);
+  register(root, id, 'server-test', files, { run, suite }, (f) =>
+    assert.deepEqual(f, expected.get(f.path)),
   );
 }
 
@@ -557,7 +663,7 @@ export function recordRuntime(root, id, directory, records) {
 
 export function recordOutputs(root, id, kind, paths, details = {}) {
   assert(
-    !['web-copy', 'test-shell'].includes(kind),
+    !['web-copy', 'test-shell', 'server-test'].includes(kind),
     'Use verified test web registration',
   );
   assert.notEqual(kind, 'pilot-entry', 'Use verified pilot entry registration');
