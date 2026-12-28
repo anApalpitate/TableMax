@@ -322,26 +322,20 @@ export function Counter({
           <Icon name="plus" />
         </button>
       </span>
-      {price &&
-        (invalid ? (
-          <span className="kw-limit" id={hint} role="status">
-            填 {min} 到 {max} 的整数
-          </span>
-        ) : (
-          <Money cost={value} />
-        ))}
+      {price && invalid && (
+        <span className="kw-limit" id={hint} role="status">
+          填 {min} 到 {max} 的整数
+        </span>
+      )}
     </>
   );
 }
 export function Money({ cost }: { cost: number }) {
-  const { me, grid } = useGrid();
+  const { me } = useGrid();
   return (
     me && (
       <span className="kw-spend">
-        {cost > me.cash
-          ? '还差 ' + (cost - me.cash)
-          : (grid.phase === 'auction' ? '成交后余 ' : '余 ') +
-            (me.cash - cost)}{' '}
+        {cost > me.cash ? '还差 ' + (cost - me.cash) : '余 ' + (me.cash - cost)}{' '}
         电币
       </span>
     )

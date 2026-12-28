@@ -249,6 +249,10 @@ await verifyTable('power-grid', async (env) => {
                 number(client, '起拍价'),
                 button(client, '发起竞拍'),
               );
+            assert.equal(
+              await client.frame.locator('.kw-market .kw-spend').count(),
+              0,
+            );
             target = actionButton(client, 'offer');
             break;
           }
@@ -261,7 +265,12 @@ await verifyTable('power-grid', async (env) => {
                 client.frame.locator('.kw-bidding .kw-console .kw-go'),
               );
               await number(client, '报价').fill(String(bid.amount));
+              assert.equal(
+                await client.frame.locator('.kw-bidding .kw-spend').count(),
+                0,
+              );
               target = actionButton(client, 'bid');
+              assert.equal(await target.innerText(), '出价');
               raised = true;
             } else target = actionButton(client, 'pass');
             break;

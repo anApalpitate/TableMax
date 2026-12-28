@@ -87,6 +87,8 @@ async function inventory(game) {
       ...(review?.inputs ?? []),
       'tools/test/support/scene-sweep.mjs',
       'tools/test/box/verify-living-room.mjs',
+      'tools/test/box/verify-lobby-details.mjs',
+      'tools/test/platform/verify-table-response.mjs',
       'tools/test/box/verify-landscape.mjs',
       'tools/test/box/verify-table-preferences.mjs',
       'tools/test/platform/verify-scene-frames.mjs',

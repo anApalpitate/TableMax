@@ -170,6 +170,23 @@
   color: #ffc648;
   filter: drop-shadow(0 2px 0 #6d3b18);
 }
+@container kw (min-width:1000px) {
+  .kw-head .kw-actor .kw-person[data-long='true'] strong {
+    white-space: normal;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+    line-height: 1.32;
+    padding-block: 0.16em;
+  }
+  .kw-head .kw-actor .kw-person[data-long='true'] {
+    max-width: none;
+  }
+}
+@container kw (width < 1390px) {
+  .kw-head:has(.kw-actor .kw-person[data-long='true']) .kw-brand strong {
+    display: none;
+  }
+}
 .kw-cycle {
   display: grid;
   flex: none;

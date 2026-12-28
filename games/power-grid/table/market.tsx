@@ -215,7 +215,7 @@ export function Auction() {
                 set={bid}
                 price={price}
               />
-              <Confirm action={action}>出价 {action?.amount ?? '—'}</Confirm>
+              <Confirm action={action}>出价</Confirm>
             </>
           ) : (
             <span>现金不足，无法加价</span>

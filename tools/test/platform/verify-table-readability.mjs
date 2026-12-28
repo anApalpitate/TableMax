@@ -197,6 +197,35 @@ await verifyTable('catalog', async (env) => {
           await Promise.all([admin, desk, user].map((c) => c.sync()));
           await snap(admin, 'midgame');
           await snap(desk, 'midgame');
+          if (id === 'power-grid') {
+            const actor = desk.frame.locator('.kw-actor .kw-person strong');
+            if (await actor.count()) {
+              const bounds = await actor.evaluate((el) => {
+                const text = document.createRange();
+                text.selectNodeContents(el);
+                const node = el.getBoundingClientRect();
+                return {
+                  w: el.clientWidth,
+                  h: el.clientHeight,
+                  sw: el.scrollWidth,
+                  sh: el.scrollHeight,
+                  fits: [...text.getClientRects()].every(
+                    (r) =>
+                      r.left >= node.left - 1 &&
+                      r.right <= node.right + 1 &&
+                      r.top >= node.top - 1 &&
+                      r.bottom <= node.bottom + 1,
+                  ),
+                };
+              });
+              assert(
+                bounds.fits &&
+                  bounds.sw <= bounds.w + 1 &&
+                  bounds.sh <= bounds.h + 1,
+                'power grid full active name ' + JSON.stringify(bounds),
+              );
+            }
+          }
           await snap(user, 'midgame');
           const current = [host().revision, submissions()];
           await user.page.setViewportSize({ width: 568, height: 320 });
