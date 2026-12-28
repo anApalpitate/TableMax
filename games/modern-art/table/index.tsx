@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { LobbyButton, MenuIcon, type TableProps } from '@tablemax/web-host';
 import type { Action, CardFace } from '../ui/view';
 import type { PaintingSort } from '../ui/sorting';
@@ -7,7 +7,7 @@ import { Museum, useMuseum } from './cabinet';
 import {
   auctionName,
   cardName,
-  names,
+  pigments,
   currentArt,
   isOwn,
   type Game,
@@ -113,9 +113,7 @@ function Header() {
         ) : lot ? (
           <>
             <Seat id={lot.seller} />
-            主拍 <AuctionMark kind={lot.kind} />
-            <span className="ma-full-kind">{auctionName(lot.kind)}</span>
-            <span className="ma-short-kind">{names[lot.kind]}</span>
+            主拍
           </>
         ) : game.turnSeat ? (
           <>
@@ -192,6 +190,7 @@ function Centre({ selected }: { selected: CardFace | undefined }) {
   const works = lot?.cards ?? (!selected ? sale?.cards : undefined) ?? [];
   const show = selected ? [...works, selected] : works;
   const paired = show.length > 1 || lot?.kind === 'double';
+  const method = lot?.kind ?? selected?.auctionKind;
   const artist = show.length ? currentArt(game, show[0]!.artistId) : null;
   const stopped = view.paused || view.botError || finished;
   return (
@@ -264,11 +263,24 @@ function Centre({ selected }: { selected: CardFace | undefined }) {
           </div>
         )}
       </div>
-      <div className="ma-label">
+      <div
+        className="ma-label"
+        style={
+          artist
+            ? ({ '--ma-pigment': pigments[artist.id] } as CSSProperties)
+            : undefined
+        }
+      >
         {artist && (
           <>
             <div>
-              <Painter id={artist.id} />
+              {method && (
+                <span className="ma-auction-kind" data-method={method}>
+                  <AuctionMark kind={method} />
+                  {auctionName(method)}
+                </span>
+              )}
+              <Painter id={artist.id} short={!!lot || !!selected} />
               <span className="ma-work-number">
                 {show
                   .map((card) => String(card.artIndex).padStart(2, '0'))
@@ -278,9 +290,7 @@ function Centre({ selected }: { selected: CardFace | undefined }) {
             {selected ? (
               <Forecast card={selected} />
             ) : (
-              <div>
-                上拍 {artist.playedCount} 幅 暂估 {artist.currentValue} / 幅
-              </div>
+              <div>已上拍 {artist.playedCount} 幅</div>
             )}
           </>
         )}

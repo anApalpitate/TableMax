@@ -245,6 +245,85 @@ await verifyTable('catalog', async (env) => {
         const p = user.frame;
         await p.setViewportSize({ width: 568, height: 320 });
         await snap(user, 'short');
+        if (id === 'uno') {
+          const state = host().gameView;
+          for (const end of [p, desk.frame]) {
+            const counters = await end
+              .locator('.u8-rival')
+              .evaluateAll((nodes) =>
+                nodes.map((node) => {
+                  const label = node.querySelector('.u8-remaining b');
+                  const r = label.getBoundingClientRect(),
+                    gate = node.getBoundingClientRect();
+                  return {
+                    seat: Number(node.dataset.seat),
+                    count: Number(label.textContent),
+                    visible:
+                      r.height >= 16 &&
+                      r.width > 0 &&
+                      r.x >= gate.x - 1 &&
+                      r.right <= gate.right + 2 &&
+                      label.contains(
+                        document.elementFromPoint(
+                          r.x + r.width / 2,
+                          r.y + r.height / 2,
+                        ),
+                      ),
+                  };
+                }),
+              );
+            assert.equal(counters.length, n - 1);
+            assert.equal(new Set(counters.map((o) => o.seat)).size, n - 1);
+            for (const counter of counters) {
+              assert(counter.visible, JSON.stringify(counter));
+              assert.equal(
+                counter.count,
+                state.players[state.seatOrder[counter.seat - 1]].handCount,
+              );
+            }
+            assert.equal(
+              await end
+                .locator('.u8-hood button[aria-label="本局记录"]')
+                .count(),
+              1,
+            );
+            assert.match(
+              await end.locator('.u8-number').innerText(),
+              /第\s*1\s*局/,
+            );
+            assert.equal(
+              await end
+                .locator(
+                  'button:is(.u8-flow,.u8-line,.u8-discard),button:has(.u8-rival)',
+                )
+                .count(),
+              0,
+            );
+            for (const hint of ['.u8-flow', '.u8-line', '.u8-discard'])
+              await end.locator(hint).evaluate((el) => el.click());
+            assert.equal(await end.locator('dialog.u8-files[open]').count(), 0);
+          }
+          assert.equal(
+            await admin.frame.locator('.u8-marker .u8-remaining svg').count(),
+            n,
+          );
+          assert.equal(
+            await admin.frame.locator('.u8-marker .u8-total svg').count(),
+            n,
+          );
+        }
+        if (id === 'rummikub') {
+          assert.equal(
+            await p.locator('.rm-actor:is(button,[role=button])').count(),
+            0,
+          );
+          await control(p, '展开桌面').tap();
+          await control(p, '显示牌架').tap();
+          assert.equal(
+            await p.locator('.rm-flat.rm-scores svg rect').count(),
+            3,
+          );
+        }
         const menu = control(p, '游戏菜单').first();
         await menu.click();
         const dialog = p.locator('dialog.table-menu[open]');

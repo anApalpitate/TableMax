@@ -375,7 +375,7 @@ export function draw(d: Driver, now: number) {
         live = legal.has(card.id),
         lift = focused === card.id || held?.id === card.id;
       if (held?.id === card.id) continue;
-      const step = lift ? -0.155 : live ? -0.037 : 0.04;
+      const step = lift ? -0.142 : live ? -0.08 : 0.043;
       const rotation = (i - (cards.length - 1) / 2) * 0.014;
       const seat = lens.seat(
         pos.x,
@@ -386,7 +386,7 @@ export function draw(d: Driver, now: number) {
         rotation,
       );
       if (live) scene.put(halo, seat);
-      scene.put(face(card), seat, lift ? 0.32 : live ? 0 : -0.31);
+      scene.put(face(card), seat, lift ? 0.32 : live ? 0.12 : -0.37);
     }
     if (held) {
       const card = g.self?.hand.find((x) => x.id === held.id);

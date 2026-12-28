@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { paintingImage } from '../../../assets/games/modern-art/catalog';
 import { ArtistMark, AuctionMark } from '../ui/painting-display';
 import { getArtist } from '../data/catalog';
@@ -52,7 +52,12 @@ export function Print({ card }: { card: CardFace }) {
   const i = card.artIndex - 1;
   const [lost, failed] = useState('');
   return (
-    <span className="ma-print" role="img" aria-label={cardName(card)}>
+    <span
+      className="ma-print"
+      role="img"
+      aria-label={cardName(card)}
+      style={{ '--ma-pigment': pigments[card.artistId] } as CSSProperties}
+    >
       {!url || lost === url ? (
         <span>{card.title}</span>
       ) : (

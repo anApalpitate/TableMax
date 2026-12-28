@@ -22,8 +22,8 @@ export const sheet = K.cache((index: number) =>
   }),
 );
 export const halo = mesh((b) => {
-  b.slab(0, -0.114, 0, 1.122, 0.061, 1.488, brass, 0.11, 0.02, gold);
-  b.slab(0, -0.05, 0, 1.096, 0.028, 1.468, glow(0xffdf7e), 0.105, 0.011);
+  b.slab(0, -0.114, 0, 1.139, 0.061, 1.512, brass, 0.11, 0.02, gold);
+  b.slab(0, -0.05, 0, 1.106, 0.028, 1.485, glow(0xffed6a), 0.105, 0.011);
 });
 export const stack = mesh((b) => {
   for (let i = 0; i < 9; i++) {

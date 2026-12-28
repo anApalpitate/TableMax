@@ -360,14 +360,13 @@ function Turn({ game, host, root, scope, saved, box }: TurnProps) {
             <MenuIcon />
           </button>
           <strong className="rm-round">
-            第 {game.gameNumber}/{game.gameCount} 局
+            {game.gameNumber} / {game.gameCount} 局
           </strong>
           {actor && (
-            <button
+            <div
               className="rm-actor"
-              onClick={() => show('各家战绩')}
               data-rm-seat={self && !active ? actor : undefined}
-              title={name(scene, actor) + ' 行动中'}
+              data-table-hint={name(scene, actor) + ' 行动中'}
             >
               <Medal scene={scene} id={actor} />
               <strong>
@@ -379,24 +378,33 @@ function Turn({ game, host, root, scope, saved, box }: TurnProps) {
                   </>
                 )}
               </strong>
-            </button>
+            </div>
           )}
-          <strong className="rm-stage-name" aria-live="polite">
+          <strong
+            className="rm-stage-name"
+            data-waiting={!!self && waiting}
+            aria-live="polite"
+          >
             {stage}
           </strong>
-          {playing && event && (!self || active) && (
+          {playing && event && !self && (
             <span className="rm-last" data-rm-actor={event?.actor}>
               {last}
             </span>
           )}
-          <span className="rm-pool">
+          <span
+            className="rm-pool"
+            role="img"
+            aria-label={'牌池剩 ' + game.poolCount + ' 张'}
+            data-table-hint="牌池余量"
+          >
             <Deck />
             <span className="rm-pool-label">牌池 </span>
             {game.poolCount}
           </span>
           {self && playing && (
             <button
-              className="rm-flat"
+              className="rm-flat rm-extend"
               aria-pressed={expanded}
               aria-label={expanded ? '显示牌架' : '展开桌面'}
               title={expanded ? '显示牌架' : '展开桌面'}
@@ -410,7 +418,18 @@ function Turn({ game, host, root, scope, saved, box }: TurnProps) {
                 strokeLinecap="round"
                 aria-hidden="true"
               >
+                <rect
+                  x="6"
+                  y="6"
+                  width="12"
+                  height="12"
+                  rx="2"
+                  fill={expanded ? '#ffcb61' : '#5bcab9'}
+                  stroke="#286472"
+                  strokeWidth="1.5"
+                />
                 <path
+                  stroke="#174f5b"
                   d={
                     expanded
                       ? 'M3 9H9V3M15 3V9H21M3 15H9V21M15 21V15H21'
@@ -421,7 +440,7 @@ function Turn({ game, host, root, scope, saved, box }: TurnProps) {
             </button>
           )}
           <button
-            className="rm-flat"
+            className="rm-flat rm-scores"
             aria-label="各家战绩"
             title="各家战绩"
             onClick={() => show('各家战绩')}
@@ -434,7 +453,33 @@ function Turn({ game, host, root, scope, saved, box }: TurnProps) {
               strokeLinejoin="round"
               aria-hidden="true"
             >
-              <path d="M3 21V11H9V21M9 21V4H17V21M17 21V14H23V21M1 22H25" />
+              <g stroke="#5f3e2c" strokeWidth="1.7">
+                <rect
+                  x="2"
+                  y="11"
+                  width="6"
+                  height="11"
+                  rx="1"
+                  fill="#5cbdb6"
+                />
+                <rect
+                  x="9.5"
+                  y="4"
+                  width="7"
+                  height="18"
+                  rx="1"
+                  fill="#ffcf56"
+                />
+                <rect
+                  x="18"
+                  y="14"
+                  width="6"
+                  height="8"
+                  rx="1"
+                  fill="#f68b63"
+                />
+                <path d="M2 23H24M12 8h2" strokeLinecap="round" />
+              </g>
             </svg>
           </button>
         </header>

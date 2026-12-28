@@ -9,8 +9,6 @@ import {
   matchPrice,
   movePrice,
   names,
-  preview,
-  signed,
   type Lot,
   type Money,
 } from './catalogue';
@@ -142,9 +140,6 @@ export function Forecast({ card }: { card: CardFace }) {
       ) : (
         <span>上拍后 {artist.playedCount + 1} 幅</span>
       )}
-      <span>
-        {closing ? '将兑付' : '暂估'} {preview(game, artist.id)} / 幅
-      </span>
     </span>
   );
 }
@@ -180,7 +175,7 @@ function Price({ lot }: { lot: Lot }) {
       return lot.highBidder ? (
         <>
           <Seat id={lot.highBidder} />
-          领先 <b>{lot.currentBid}</b>
+          出价 <b>{lot.currentBid}</b>
         </>
       ) : (
         <>无人出价</>
@@ -262,12 +257,7 @@ export function Watching({ lot }: { lot: Lot }) {
   const { game } = useMuseum();
   const self = game.self;
   const submitted = self && lot.kind === 'sealed' && self.sealedBid !== null;
-  const waiting =
-    !submitted && self && lot.highBidder === self.seatId
-      ? '你暂时领先'
-      : self && lot.passes.includes(self.seatId)
-        ? '你暂不加价'
-        : null;
+  const passed = !!self && lot.passes.includes(self.seatId);
   return (
     <div className="ma-apparatus" data-kind={lot.kind}>
       <Device lot={lot} />
@@ -280,32 +270,15 @@ export function Watching({ lot }: { lot: Lot }) {
             {self.sealedBid ? '我的暗标 ' + self.sealedBid : '我不投标'}
           </strong>
         ) : (
-          waiting && <strong>{waiting}</strong>
+          passed && (
+            <strong>{lot.kind === 'open' ? '你已不加价' : '你已放弃'}</strong>
+          )
         )}
         <span>
           <Detail lot={lot} />
         </span>
       </div>
     </div>
-  );
-}
-
-function Difference({ lot, amount }: { lot: Lot; amount: number }) {
-  const { game } = useMuseum();
-  const total =
-    currentArt(game, lot.cards[0]!.artistId).currentValue * lot.cards.length;
-  const before = game.self!.cash;
-  if (lot.kind === 'sealed' && amount === 0) return <>出 0 就点「不投标」</>;
-  return (
-    <>
-      {lot.kind === 'fixed' && lot.fixedPrice === null
-        ? '自购后剩'
-        : '买下后剩'}{' '}
-      {before - amount}{' '}
-      <span data-costly={amount > total}>
-        估价减出价 {signed(total - amount)}
-      </span>
-    </>
   );
 }
 
@@ -326,11 +299,10 @@ function Raise({ lot, amounts }: { lot: Lot; amounts: Money[] }) {
       ? '挂价'
       : lot.kind === 'once'
         ? '报价'
-        : '举牌';
+        : '出价';
   const pass = sealed
     ? amounts.find((a) => a.amount === 0)
     : legal.find((a) => a.type === 'pass');
-  const amount = chosen !== undefined ? ' ' + chosen.amount : '';
   return (
     <>
       <div className="ma-dial">
@@ -397,20 +369,18 @@ function Raise({ lot, amounts }: { lot: Lot; amounts: Money[] }) {
         id={helpId}
         aria-live="polite"
       >
-        {chosen ? (
-          <Difference lot={lot} amount={chosen.amount} />
-        ) : /^\d+$/.test(raw) && Number(raw) < min ? (
-          '至少出 ' + min + '，点「最低」跟价'
-        ) : (
-          '填 ' + min + ' 到 ' + max + ' 的整数'
-        )}
+        {chosen
+          ? sealed && chosen.amount === 0
+            ? '出 0 请点「不投标」'
+            : null
+          : /^\d+$/.test(raw) && Number(raw) < min
+            ? '至少出 ' + min + '，点「最低」跟价'
+            : '填 ' + min + ' 到 ' + max + ' 的整数'}
       </div>
       <div className="ma-decide">
         {!fixed && (
           <FooterAction
-            label={
-              sealed ? '不投标' : lot.kind === 'open' ? '确认不加价' : '放弃'
-            }
+            label={sealed ? '不投标' : lot.kind === 'open' ? '不加价' : '放弃'}
             action={pass}
           />
         )}
@@ -422,7 +392,6 @@ function Raise({ lot, amounts }: { lot: Lot; amounts: Money[] }) {
           data-bid={lot.kind}
         >
           {primary}
-          {amount}
         </button>
       </div>
     </>
@@ -439,7 +408,7 @@ export function BidDesk({ lot }: { lot: Lot }) {
       : lot.kind === 'fixed' && lot.fixedPrice === null
         ? '无人买须自购'
         : lot.kind === 'once'
-          ? '只可报价一次'
+          ? '每人报价一次'
           : null;
   return (
     <div className="ma-bid" data-kind={lot.kind}>
@@ -468,9 +437,7 @@ export function BidDesk({ lot }: { lot: Lot }) {
         ) : (
           <>
             <div className="ma-consequence">
-              {buy ? (
-                <Difference lot={lot} amount={lot.fixedPrice!} />
-              ) : (
+              {buy ? null : (
                 <>
                   现金 {game.self!.cash}，不足以
                   {lot.kind === 'fixed' ? '买入' : '加价'}
@@ -479,16 +446,10 @@ export function BidDesk({ lot }: { lot: Lot }) {
             </div>
             <div className="ma-decide">
               <FooterAction
-                label={lot.kind === 'open' ? '确认不加价' : '放弃'}
+                label={lot.kind === 'open' ? '不加价' : '放弃'}
                 action={legal.find((a) => a.type === 'pass')}
               />
-              {buy && (
-                <FooterAction
-                  label={'买入 ' + lot.fixedPrice}
-                  action={buy}
-                  primary
-                />
-              )}
+              {buy && <FooterAction label="买入" action={buy} primary />}
             </div>
           </>
         )}

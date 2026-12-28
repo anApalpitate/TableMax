@@ -458,6 +458,10 @@ await verifyTable('catalog', async (env) => {
         return route.abort('failed');
       };
       await admin.page.route(entry, interrupt);
+      await phone.page.route(entry, async (route) => {
+        await held;
+        return route.continue();
+      });
       await admin.frame
         .getByRole('button', { name: '开始游戏', exact: true })
         .click();
@@ -470,6 +474,34 @@ await verifyTable('catalog', async (env) => {
         await busy.waitFor();
         await busy.locator('img').evaluate((img) => img.decode());
         await admin.capture('opening', measure);
+        const opening = phone.page.locator('.game-loading[aria-busy=true]');
+        await opening.waitFor();
+        const oldSize = phone.page.viewportSize();
+        for (const box of [
+          { width: 568, height: 320 },
+          { width: 844, height: 390 },
+        ]) {
+          await phone.page.setViewportSize(box);
+          await opening.locator('img').evaluate((img) => img.decode());
+          await phone.capture('opening-' + box.width, measure);
+          const position = await opening.evaluate((el) => {
+            const r = el.getBoundingClientRect();
+            return {
+              y: Math.abs((r.top + r.bottom - innerHeight) / 2),
+              x: Math.abs((r.left + r.right - innerWidth) / 2),
+              gap: Math.min(r.top, innerHeight - r.bottom),
+              inside: el.scrollHeight <= el.clientHeight + 1,
+            };
+          });
+          assert(
+            position.inside &&
+              position.gap >= 16 &&
+              position.y < 2 &&
+              position.x < 2,
+            JSON.stringify(position),
+          );
+        }
+        await phone.page.setViewportSize(oldSize);
         assert.equal(await palette(busy), activeColor);
         assert.equal(submissions(), starts + 1);
       } finally {

@@ -760,3 +760,56 @@
   top: 100%;
   border-top-color: #ffe294;
 }
+
+.rm-table .rm-rail .rm-flat:is(.rm-extend, .rm-scores) {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 3px;
+  border-radius: 13px;
+  border: 1px solid #94b7b0;
+  background: linear-gradient(#effdfc, #cde7e5);
+  box-shadow:
+    inset 0 -3px #90b2ad,
+    inset 0 1px white;
+}
+.rm-table .rm-rail .rm-flat.rm-scores {
+  background: linear-gradient(#fff8dd, #fbe1a6);
+  border-color: #c39352;
+  box-shadow:
+    inset 0 -3px #d3a66a,
+    inset 0 1px #fff;
+}
+.rm-table .rm-rail .rm-flat.rm-extend[aria-pressed='true'] {
+  background: #a3d6cf;
+  border-color: #216456;
+  box-shadow: inset 0 3px #72afa5;
+}
+.rm-table .rm-rail .rm-flat:is(.rm-extend, .rm-scores):hover {
+  filter: brightness(1.065);
+}
+.rm-table .rm-rail .rm-flat:is(.rm-extend, .rm-scores) svg {
+  width: clamp(29px, 4.5cqh, 50px);
+  height: auto;
+}
+.rm-table .rm-rail .rm-actor {
+  cursor: default;
+}
+.rm-table .rm-stage[data-role='player'] .rm-stage-name[data-waiting='true'] {
+  display: none;
+}
+.rm-table .rm-stage[data-role='player'] .rm-pool-label {
+  display: none;
+}
+.rm-table .rm-stage[data-role='player'] .rm-actor {
+  justify-content: center;
+  flex: 1 1 auto;
+  max-width: none;
+}
+.rm-table .rm-stage[data-role='player'] .rm-rail {
+  gap: clamp(4px, 1.4cqw, 26px);
+}
+.rm-table
+  .rm-stage[data-role='player']
+  .rm-stage-name:not([data-waiting='true']) {
+  font-variant-numeric: tabular-nums;
+}

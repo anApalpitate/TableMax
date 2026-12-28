@@ -58,13 +58,59 @@ async function chooseAction(
       break;
     }
     case 'pass':
-      control = button(desk, auction.kind === 'open' ? '确认不加价' : '放弃');
+      control = button(desk, auction.kind === 'open' ? '不加价' : '放弃');
       break;
     case 'buy':
-      control = button(desk, '买入 ' + auction.fixedPrice);
+      assert.equal(
+        await desk.locator('.ma-post strong>b:not(.ma-paddle)').innerText(),
+        String(auction.fixedPrice),
+      );
+      control = button(desk, '买入');
       break;
     default:
       assert.fail('Unexpected player action ' + action.type);
+  }
+  assert.equal(
+    await stage.getByText(/自购后剩|买下后剩|估价减出价|暂时领先/).count(),
+    0,
+  );
+  if (auction) {
+    assert.equal(
+      await stage
+        .locator(
+          '.ma-nav .ma-auction-kind,.ma-nav .ma-full-kind,.ma-nav .ma-short-kind',
+        )
+        .count(),
+      0,
+    );
+    const marker = stage.locator('.ma-hall .ma-label .ma-auction-kind');
+    assert.equal(await marker.getAttribute('data-method'), auction.kind);
+    const visible = await marker.evaluate((el) => {
+      const mark = el.getBoundingClientRect(),
+        photo = el.closest('.ma-hall').querySelector('.ma-portals .ma-print'),
+        art = photo.getBoundingClientRect(),
+        box = photo.closest('.ma-hall').getBoundingClientRect();
+      return {
+        inside:
+          mark.left >= box.left - 1 &&
+          mark.right <= box.right + 1 &&
+          mark.top > art.bottom - 1 &&
+          mark.bottom <= box.bottom + 1,
+        border: getComputedStyle(photo, '::after').backgroundImage.includes(
+          'gradient',
+        ),
+      };
+    });
+    assert.deepEqual(
+      visible,
+      { inside: true, border: true },
+      'visible auction label and pigment ' + auction.kind,
+    );
+    if (
+      ['bid', 'sealed-bid', 'set-price'].includes(action.type) &&
+      action.amount
+    )
+      assert(!/\d/.test(await control.innerText()));
   }
   await beforeSave(control);
   await client.commit(control, { observer: admin });
@@ -136,6 +182,7 @@ await verifyTable('modern-art', async (env) => {
       );
 
       const modes = new Set();
+      const photographed = new Set();
       const rounds = [];
       const sealedDraft = new Map();
       let steps = 0;
@@ -189,6 +236,14 @@ await verifyTable('modern-art', async (env) => {
           gameView.self,
           auction,
           async (control) => {
+            const label = auction?.kind ?? 'preview';
+            if (!photographed.has(label)) {
+              photographed.add(label);
+              await client.capture('auction-' + label, () => [
+                innerWidth,
+                innerHeight,
+              ]);
+            }
             assert.deepEqual(
               admin.checkpoint(),
               unchanged,

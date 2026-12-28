@@ -864,16 +864,7 @@
   }
 }
 
-.ma-short-kind {
-  display: none;
-}
 @container salon (width < 680px) {
-  .ma-nav .ma-full-kind {
-    display: none;
-  }
-  .ma-nav .ma-short-kind {
-    display: inline;
-  }
   .ma-nav .ma-round {
     font-size: 16px;
   }

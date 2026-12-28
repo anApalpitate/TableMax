@@ -91,9 +91,9 @@ export function seatStatus(game: Game, id: string) {
       : game.latest?.winner === id
         ? '入藏'
         : '候场';
-  if (a.highBidder === id) return '领拍 ' + a.currentBid;
-  if (a.submitted.includes(id)) return '已封';
-  if (a.passes.includes(id)) return '已确认';
+  if (a.highBidder === id) return '出价 ' + a.currentBid;
+  if (a.submitted.includes(id)) return '已投标';
+  if (a.passes.includes(id)) return a.kind === 'open' ? '不加价' : '已放弃';
   if (a.actingSeats.includes(id)) {
     if (a.kind === 'fixed') return a.fixedPrice === null ? '定价' : '选购';
     return a.kind === 'double' ? '补画' : a.kind === 'sealed' ? '待投' : '报价';

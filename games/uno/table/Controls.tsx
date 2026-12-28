@@ -54,12 +54,74 @@ export function DriverFlag({ t, id }: { t: Position; id: string }) {
   const n = t.g.seatOrder.indexOf(id);
   const face = t.portrait(id);
   return (
-    <span className="u8-driver" style={idStyle(n)}>
+    <span className="u8-driver" data-number={n + 1} style={idStyle(n)}>
       {face && <img src={face} alt="" />}
       {n + 1}
     </span>
   );
 }
+function HandTotal({ n }: { n: number }) {
+  return (
+    <span
+      className="u8-remaining"
+      data-low={n < 3}
+      aria-label={'剩余' + n + '张'}
+    >
+      <svg
+        viewBox="0 0 26 26"
+        width="23"
+        height="23"
+        aria-hidden="true"
+        fill="none"
+        stroke="#193544"
+        strokeWidth="1.45"
+      >
+        <rect
+          x="4"
+          y="6"
+          width="13"
+          height="17"
+          rx="2.5"
+          transform="rotate(-16 10 15)"
+          fill="#f47c66"
+        />
+        <rect
+          x="9"
+          y="3"
+          width="13"
+          height="18"
+          rx="2.5"
+          transform="rotate(9 16 12)"
+          fill="#fffbdb"
+        />
+        <path d="m16 7 3 5-4 5-3-5Z" fill="#1fa798" stroke="none" />
+      </svg>
+      <b>{n}</b>
+    </span>
+  );
+}
+function ScoreTotal({ n }: { n: number }) {
+  return (
+    <span className="u8-total" aria-label={n + '分'}>
+      <svg
+        width="22"
+        height="22"
+        viewBox="0 0 24 24"
+        fill="#ffd46f"
+        stroke="#884409"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M7 5H2Q2 13 9 13M17 5H22Q22 13 15 13" />
+        <path d="M6 3h12c0 7-1 11-6 12-5-1-6-5-6-12ZM10 15h4v4l4 2H6l4-2Z" />
+        <path stroke="#fff6cd" d="m9 5 .8 4" />
+      </svg>
+      <b>{n}</b>
+    </span>
+  );
+}
+
 export function Hood({ ctx }: { ctx: Controls }) {
   const {
       d: { g, f },
@@ -68,6 +130,11 @@ export function Hood({ ctx }: { ctx: Controls }) {
       open,
     } = ctx,
     holder = g.turnSeat ?? g.results.at(-1)?.winner;
+  const rivals =
+    t.me && g.phase === 'playing'
+      ? g.seatOrder.filter((id) => id !== t.me)
+      : [];
+  const direction = g.direction === 1 ? '顺时针' : '逆时针';
   return (
     <header className="u8-hood" style={{ height: f.bar }}>
       <LobbyButton />
@@ -79,64 +146,111 @@ export function Hood({ ctx }: { ctx: Controls }) {
       >
         <MenuIcon />
       </button>
-      <button
-        onClick={() => open('seats')}
-        aria-label="查看席位和比分"
-        className="u8-number"
-      >
-        第 {g.roundNumber} 局
-      </button>
-      <div className="u8-headline">
-        {holder && <DriverFlag t={t} id={holder} />}
-        <b data-table-hint={t.status}>
-          {f.w < 740 &&
-          !t.myTurn &&
-          g.phase === 'playing' &&
-          t.status.length > 6
-            ? t.instruction
-            : t.status}
-        </b>
-      </div>
-      <button
+      {rivals.length ? (
+        <div className="u8-rivals" role="group" aria-label="其他人的手牌数">
+          {rivals.map((id) => {
+            const rival = g.players[id]!;
+            const desc =
+              t.name(id) +
+              '，剩 ' +
+              rival.handCount +
+              ' 张' +
+              (rival.uno ? '，已喊 UNO' : '') +
+              (holder === id ? '，行动中' : '');
+            return (
+              <span
+                className="u8-rival"
+                key={id}
+                role="img"
+                aria-label={desc}
+                data-table-hint={desc}
+                data-current={holder === id}
+                data-seat={g.seatOrder.indexOf(id) + 1}
+              >
+                <DriverFlag t={t} id={id} />
+                <HandTotal n={rival.handCount} />
+              </span>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="u8-headline">
+          {holder && <DriverFlag t={t} id={holder} />}
+          <b data-table-hint={t.status}>
+            {f.w < 740 &&
+            !t.myTurn &&
+            g.phase === 'playing' &&
+            t.status.length > 6
+              ? t.instruction
+              : t.status}
+          </b>
+        </div>
+      )}
+      <span
         className="u8-flow"
-        aria-label="座次与行牌方向"
-        onClick={() => open('seats')}
+        role="img"
+        aria-label={direction}
+        data-table-hint={direction}
       >
-        <b aria-hidden="true">{g.direction === 1 ? '↻' : '↺'}</b>
-        {g.direction === 1 ? '顺时针' : '逆时针'}
-      </button>
+        <svg
+          viewBox="0 0 32 32"
+          width="31"
+          height="31"
+          aria-hidden="true"
+          fill="none"
+          stroke="#78e3d7"
+          strokeWidth="3.1"
+          strokeLinecap="round"
+        >
+          <g
+            transform={
+              g.direction === 1 ? undefined : 'translate(32 0) scale(-1 1)'
+            }
+          >
+            <path d="M5 16a11 11 0 0 1 21-5M27 16a11 11 0 0 1-21 5" />
+            <path
+              d="m19 12 9 2 1-10M13 20l-9-2-1 10"
+              fill="#ffe288"
+              stroke="none"
+            />
+          </g>
+        </svg>
+        <span>{direction}</span>
+      </span>
       <button
         type="button"
-        onClick={() => open('history')}
-        className="u8-words"
+        className="u8-number"
         aria-label="本局记录"
+        title={'第 ' + g.roundNumber + ' 局，查看记录'}
+        onClick={() => open('history')}
       >
         <svg
           width="25"
           height="25"
           aria-hidden="true"
           viewBox="0 0 24 24"
-          stroke="currentColor"
-          strokeWidth="2"
-          fill="none"
+          stroke="#653516"
+          strokeWidth="1.75"
+          fill="#fffbdf"
+          strokeLinejoin="round"
         >
-          <path d="M5 22V3m0 1 7-2 7 2v11l-7-2-7 2" />
+          <path d="M5 21V3m0 1 7-2 7 2v11l-7-2-7 2Z" />
           <path
-            fill="currentColor"
+            fill="#372a29"
             stroke="none"
             d="M6 5h4v4H6zm4 4h4v4h-4zm4-4h4v4h-4Z"
           />
         </svg>
-        <span>记录</span>
+        <span>第 {g.roundNumber} 局</span>
       </button>
     </header>
   );
 }
+
 export function PublicTrack({ ctx }: { ctx: Controls }) {
   const {
     t,
     d: { f, g },
-    open,
   } = ctx;
   const slots = markerPositions(f);
   return (
@@ -149,9 +263,17 @@ export function PublicTrack({ ctx }: { ctx: Controls }) {
           ? Math.max(f.bar + 27, p.y - 0.129 * f.inner)
           : Math.min(f.h - Math.max(29, 0.048 * f.h), p.y + 0.085 * f.inner);
         return (
-          <button
+          <div
             key={id}
-            onClick={() => open('seats')}
+            role="group"
+            aria-label={
+              t.name(id) +
+              '，剩 ' +
+              seat.handCount +
+              ' 张，' +
+              seat.score +
+              ' 分'
+            }
             className="u8-float u8-marker"
             data-table-hint={t.name(id)}
             data-lower={!top}
@@ -160,14 +282,14 @@ export function PublicTrack({ ctx }: { ctx: Controls }) {
           >
             <DriverFlag t={t} id={id} />
             <strong>{t.name(id)}</strong>
-            <span>{seat.handCount} 张</span>
-            <span className="u8-total">{seat.score} 分</span>
+            <HandTotal n={seat.handCount} />
+            <ScoreTotal n={seat.score} />
             {seat.uno ? (
               <b className="u8-shout">UNO!</b>
             ) : g.unoWindow?.seatId === id ? (
               <b className="u8-shout">漏喊</b>
             ) : null}
-          </button>
+          </div>
         );
       })}
       <div className="u8-float u8-object" style={hit(f.draw)}>
@@ -198,13 +320,13 @@ export function PublicTrack({ ctx }: { ctx: Controls }) {
           累计补 <b>{t.cost}</b> 张
         </div>
       )}
-      <button
+      <div
+        role="status"
         className="u8-float u8-news"
-        onClick={() => open('history')}
         style={at(f.w * 0.5, f.h - Math.max(27, f.inner * 0.045))}
       >
         {t.raw || '已经发牌'}
-      </button>
+      </div>
     </>
   );
 }
@@ -362,11 +484,7 @@ function Response({ ctx }: { ctx: Controls }) {
         >
           留牌并过牌
         </button>
-      ) : (
-        <button className="u8-stats" onClick={() => open('seats')}>
-          座次与比分
-        </button>
-      )}
+      ) : null}
       {t.cost && t.myTurn && t.plays.length ? (
         <span>也可出 {g.stage === 'draw-four' ? '+4' : '+2 或 +4'}</span>
       ) : proof ? (
@@ -387,7 +505,6 @@ export function Cockpit({ ctx }: { ctx: Controls }) {
     t,
     locked,
     submit,
-    open,
     wait,
   } = ctx;
   const draw = t.find('draw'),
@@ -427,15 +544,14 @@ export function Cockpit({ ctx }: { ctx: Controls }) {
           </b>
         </span>
       </button>
-      <button
-        className="u8-float u8-object"
-        title={describe(g.topCard)}
+      <div
+        role="img"
+        className="u8-float u8-object u8-discard"
         style={hit(f.topCard)}
-        onClick={() => open('history')}
-        aria-label={'弃牌 ' + describe(g.topCard) + '，查看记录'}
+        aria-label={'弃牌 ' + describe(g.topCard)}
       >
         <Paper card={g.topCard} />
-      </button>
+      </div>
       {color && (
         <span className="u8-float u8-active" style={at(f.w * 0.673, f.top)}>
           {COLOR_LABELS[color]}
@@ -461,14 +577,14 @@ export function Cockpit({ ctx }: { ctx: Controls }) {
         >
           可出 {ctx.d.legal.size}
         </button>
-        <button
+        <div
+          role="status"
           className="u8-line"
-          onClick={() => open('history')}
           data-table-hint={reminder ? t.raw : undefined}
           data-rule={!!reminder}
         >
           {reminder || t.raw || '已发牌'}
-        </button>
+        </div>
         {shout ? (
           <button
             className="u8-alert"
@@ -603,23 +719,23 @@ function Fan({ ctx }: { ctx: Controls }) {
   }
   return (
     <div role="group" aria-label="我的手牌" className="u8-palm">
-      <button
-        className="u8-float u8-shelf"
-        style={at(f.side * 0.5, f.laneY)}
-        aria-label={n > f.count ? '上一组手牌' : '我的分数'}
-        disabled={n > f.count && !start}
-        onClick={() =>
-          n > f.count ? page(start - f.count) : ctx.open('seats')
-        }
-      >
-        {n > f.count ? (
-          '‹'
-        ) : (
-          <>
-            <b>{g.players[t.me!]!.score}</b>分
-          </>
-        )}
-      </button>
+      {n > f.count ? (
+        <button
+          type="button"
+          className="u8-float u8-shelf"
+          data-step="previous"
+          style={at(f.side * 0.5, f.laneY)}
+          aria-label="上一组手牌"
+          disabled={!start}
+          onClick={() => page(start - f.count)}
+        >
+          ‹
+        </button>
+      ) : (
+        <span className="u8-float u8-shelf" style={at(f.side * 0.5, f.laneY)}>
+          <ScoreTotal n={g.players[t.me!]!.score} />
+        </span>
+      )}
       {cards.map((card, i) => {
         const b = f.cardBox(i),
           active = legal.has(card.id);
@@ -629,6 +745,8 @@ function Fan({ ctx }: { ctx: Controls }) {
             className="u8-float u8-held"
             data-u="card"
             data-legal={active}
+            data-lifted={ctx.d.focused === card.id}
+            data-dragging={ctx.d.held?.id === card.id}
             data-drawn={card.id === t.self?.drawnCardId}
             style={at(b.x, b.y, Math.max(44, Math.min(b.w, f.step)), b.h)}
             aria-label={describe(card) + (active ? '，可出' : '，不可出')}
@@ -680,23 +798,26 @@ function Fan({ ctx }: { ctx: Controls }) {
           </button>
         );
       })}
-      <button
-        className="u8-float u8-shelf"
-        style={at(f.w - f.side * 0.5, f.laneY)}
-        aria-label={n > f.count ? '下一组手牌' : '当前牌数'}
-        disabled={n > f.count && start + f.count >= n}
-        onClick={() =>
-          n > f.count ? page(start + f.count) : ctx.open('seats')
-        }
-      >
-        {n > f.count ? (
-          '›'
-        ) : (
-          <>
-            <b>{n}</b>张
-          </>
-        )}
-      </button>
+      {n > f.count ? (
+        <button
+          type="button"
+          className="u8-float u8-shelf"
+          data-step="next"
+          style={at(f.w - f.side * 0.5, f.laneY)}
+          aria-label="下一组手牌"
+          disabled={start + f.count >= n}
+          onClick={() => page(start + f.count)}
+        >
+          ›
+        </button>
+      ) : (
+        <span
+          className="u8-float u8-shelf"
+          style={at(f.w - f.side * 0.5, f.laneY)}
+        >
+          <HandTotal n={n} />
+        </span>
+      )}
     </div>
   );
 }

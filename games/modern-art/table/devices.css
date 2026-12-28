@@ -255,9 +255,7 @@
   text-align: center;
   line-height: 1.45;
 }
-.ma-consequence [data-costly='true'] {
-  color: #991e26;
-}
+
 .ma-types {
   display: grid;
   grid-template-columns: auto auto minmax(70px, 1fr) auto auto;
@@ -1319,4 +1317,148 @@
 .ma-types input[aria-invalid='true'] {
   background: #ffeed2;
   color: #8c281b;
+}
+
+/* The artist's pigment stays on the frame and wall label rather than
+   tinting the picture. Every method remains legible without relying on hue. */
+.ma-print::after {
+  background:
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--ma-pigment) 87%, transparent),
+      transparent 6%
+    ),
+    linear-gradient(
+      0deg,
+      color-mix(in srgb, var(--ma-pigment) 75%, transparent),
+      transparent 10%
+    );
+  box-shadow:
+    inset 0 0 0 clamp(2px, 0.12em, 5px) var(--ma-pigment),
+    inset 0 0 0 clamp(3px, 0.2em, 7px) #fff1b595;
+}
+.ma-work:has(.ma-print) {
+  position: relative;
+}
+.ma-hall .ma-label:has(.ma-artist) {
+  background:
+    linear-gradient(
+      99deg,
+      color-mix(in srgb, var(--ma-pigment) 24%, transparent),
+      transparent 52%
+    ),
+    var(--panel);
+  border-inline-start: clamp(5px, 0.43em, 12px) solid var(--ma-pigment);
+}
+.ma-hall .ma-auction-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.24em;
+  white-space: nowrap;
+  color: #fff8dd;
+  background: linear-gradient(120deg, #103e44, #1f635d);
+  border-radius: 5px;
+  padding: 0.15em 0.45em;
+  font-weight: 800;
+  box-shadow:
+    inset 0 0 0 1px #64482a45,
+    0 1px #fff;
+}
+.ma-hall .ma-label .ma-auction-kind svg {
+  width: 1.32em;
+  height: 1.32em;
+  color: #ffe2a4;
+  flex: none;
+}
+.ma-hall .ma-label > div:first-child:has(.ma-auction-kind) {
+  gap: 0.53em;
+}
+.ma-hall .ma-label .ma-work-number {
+  color: #745134;
+  font: 700 max(16px, 0.94em)/1 var(--tm-digits);
+}
+.ma-hall .ma-label:has(.ma-auction-kind) > :nth-child(2) {
+  margin-top: 0.18em;
+}
+.ma-instrument .ma-consequence:empty {
+  display: none;
+}
+.ma-salon .ma-desk .ma-post strong > b:not(.ma-paddle) {
+  font-variant-numeric: tabular-nums;
+}
+.ma-salon .ma-bid .ma-instrument {
+  gap: clamp(8px, 3cqh, 30px);
+}
+.ma-salon .ma-bid .ma-decide .ma-go {
+  min-width: clamp(90px, 27cqw, 175px);
+}
+.ma-salon .ma-desk .ma-wait {
+  justify-content: center;
+  align-items: center;
+  gap: 2cqh;
+}
+.ma-salon .ma-desk .ma-wait .ma-pricelist {
+  margin: 0;
+  box-shadow:
+    0 0 0 2px #92542c,
+    0 3px 0 2px #4b2722,
+    0 8px 16px #041e2d55;
+}
+@container desk (height<340px) {
+  .ma-salon .ma-desk .ma-wait {
+    padding-block: clamp(9px, 4cqh, 20px);
+  }
+  .ma-salon .ma-desk .ma-wait .ma-pricelist {
+    font-size: 16px;
+    padding: 0.34em 0.6em;
+  }
+  .ma-salon .ma-desk .ma-wait .ma-prices {
+    padding-block: clamp(2px, 1.27cqh, 6px);
+  }
+  .ma-salon .ma-bid .ma-instrument {
+    gap: clamp(5px, 2.7cqh, 9px);
+  }
+}
+@container desk (height<270px) {
+  .ma-salon .ma-bid .ma-instrument {
+    gap: 5px;
+  }
+  .ma-salon .ma-desk .ma-wait > strong {
+    display: none;
+  }
+  .ma-salon .ma-desk .ma-wait .ma-prices {
+    padding-block: 0.12em;
+  }
+  .ma-salon .ma-bid .ma-instrument:has(.ma-consequence[data-invalid='true']) {
+    gap: 3px;
+  }
+}
+@container exhibit (width<465px) {
+  .ma-hall .ma-label:has(.ma-auction-kind) {
+    padding-inline: 0.45em;
+  }
+  .ma-hall .ma-label .ma-auction-kind {
+    font-size: 16px;
+  }
+  .ma-hall .ma-label .ma-auction-kind svg {
+    width: 18px;
+    height: 18px;
+  }
+  .ma-hall .ma-label > div:first-child:has(.ma-auction-kind) {
+    gap: 0.36em;
+  }
+}
+@container exhibit (width<352px) {
+  .ma-hall .ma-label:has(.ma-auction-kind) .ma-work-number {
+    display: none;
+  }
+  .ma-hall .ma-label .ma-auction-kind {
+    padding: 0.17em 0.25em;
+  }
+  .ma-hall .ma-label:has(.ma-auction-kind) {
+    font-size: 16px;
+  }
+  .ma-hall .ma-label:has(.ma-auction-kind) .ma-artist {
+    font-size: 16px;
+  }
 }
