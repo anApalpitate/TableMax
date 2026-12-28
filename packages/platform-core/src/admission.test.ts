@@ -88,13 +88,13 @@ it('normalizes new names before duplicate checks and preserves normalized names 
   const key = token();
   const original = await room.join('  爸爸  ', key);
   expect(room.view(original.token).seats[0]!.name).toBe('儿子');
-  const duplicate = await room.join('儿子');
-  expect(duplicate.duplicateName).toBe(true);
-  expect(room.view().seats.map((seat) => seat.name)).toEqual(['儿子', '儿子']);
+  const before = room.view();
+  await expect(room.join('儿子')).rejects.toThrow('name-taken');
+  expect(room.view()).toEqual(before);
   room = new RoomCoordinator(rules, bot, repository);
   expect(room.view(original.token).seats[0]!.name).toBe('儿子');
   expect(await room.join('  爸爸  ', key)).toEqual(original);
-  expect(room.view().seats).toHaveLength(2);
+  expect(room.view().seats).toHaveLength(1);
   expect(room.view().seats[0]!.name).toBe('儿子');
 });
 it('rejects legacy bindings without altering them and restores valid current phone identity', async () => {
@@ -217,4 +217,51 @@ it('keeps the finished match intact when replay storage fails', async () => {
     reason: 'save-or-action-failed',
   });
   expect(room.view(a.token)).toEqual(before);
+});
+
+it('claims the displayed name once across concurrent joins, offline seats, bots and renames', async () => {
+  const repository = new Repository();
+  const room = new RoomCoordinator(rules, bot, repository);
+  const key = token();
+  const [winner, other] = await Promise.allSettled([
+    room.join('Lily', key),
+    room.join(' ｌＩＬＹ ', token()),
+  ]);
+  expect(winner.status).toBe('fulfilled');
+  expect(other).toMatchObject({
+    status: 'rejected',
+    reason: { message: 'name-taken' },
+  });
+  expect(room.view().seats).toHaveLength(1);
+  const a = await room.join('Lily', key);
+  const b = await room.join('月亮');
+  const first = room.view(a.token).self.seatId!;
+  const second = room.view(b.token).self.seatId!;
+  const before = room.view();
+  for (const command of [
+    { type: 'set-seat-name', seatId: second, name: 'LILY' },
+    { type: 'set-seat-name', seatId: first, name: ' 月亮 ' },
+    { type: 'add-bot', name: 'Lily' },
+  ] as const)
+    expect(await run(room, command)).toEqual({
+      ok: false,
+      reason: 'name-taken',
+    });
+  expect(room.view()).toEqual(before);
+  expect(
+    (await run(room, { type: 'set-seat-name', seatId: first, name: 'lily' }))
+      .ok,
+  ).toBe(true);
+  expect((await run(room, { type: 'add-bot', name: '水獭' })).ok).toBe(true);
+  const seat = room.view().seats.find((s) => s.controller === 'bot')!;
+  const saved = room.view();
+  expect(
+    await run(room, { type: 'set-bot-name', seatId: seat.id, name: '月亮' }),
+  ).toEqual({ ok: false, reason: 'name-taken' });
+  await expect(room.join('水獭')).rejects.toThrow('name-taken');
+  expect(room.view()).toEqual(saved);
+  expect((await run(room, { type: 'remove-seat', seatId: second })).ok).toBe(
+    true,
+  );
+  expect((await room.join('月亮')).duplicateName).toBe(false);
 });

@@ -106,11 +106,7 @@ export function useAdmission(
           if (mounted.current) {
             setPending(null);
             setCredential(reply.token);
-            setMessage(
-              reply.duplicateName
-                ? feedbackText('admission.duplicateName')
-                : feedbackText('admission.joined'),
-            );
+            setMessage(feedbackText('admission.joined'));
           }
         } else {
           // A storage failure may follow an earlier committed but lost response.

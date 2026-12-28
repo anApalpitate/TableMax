@@ -347,6 +347,18 @@ export function InteractionLayer({ session }: { session: RoomSession }) {
     const button = orbButton.current;
     if (!button) return;
     const placement = orb.defaultPosition && !wheel ? readOrbPlacement() : null;
+    const slot =
+      surface === document.body &&
+      placement &&
+      !dragging &&
+      document
+        .querySelector('.box-screen.player .player-orb-slot')
+        ?.getBoundingClientRect();
+    if (slot && slot.width >= 44 && slot.height >= 44) {
+      button.style.left = String(slot.left + slot.width / 2) + 'px';
+      button.style.top = String(slot.top + slot.height / 2) + 'px';
+      return;
+    }
     const point =
       wheel ??
       restingInteractionOrb(

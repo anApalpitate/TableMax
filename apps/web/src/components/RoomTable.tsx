@@ -1,6 +1,6 @@
 import { ScenePlane } from '@tablemax/web-host';
 import type { RoomView } from '@tablemax/protocol';
-import { avatarFor } from '../assets/avatars';
+import { Portrait } from './Portrait';
 import './room-table.css';
 
 import { botDifficultyNames } from '../content/bot-difficulty';
@@ -65,11 +65,7 @@ export function RoomTable({
                 ×
               </button>
             )}
-            <img
-              className="room-table__avatar"
-              src={avatarFor(seat.avatarId)}
-              alt=""
-            />
+            <Portrait className="room-table__avatar" id={seat.avatarId} />
             <h3 className="room-table__name" title={seat.name}>
               {seat.name}
             </h3>

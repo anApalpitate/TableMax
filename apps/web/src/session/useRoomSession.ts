@@ -882,7 +882,10 @@ export function useRoomSession(role: ScreenRole) {
     if (!envelope) return Promise.resolve(false);
     return new Promise((resolve) => send(envelope, resolve));
   }
-  function command(value: Command['command']) {
+  function command(
+    value: Command['command'],
+    onResult?: (saved: boolean) => void,
+  ) {
     if (
       !view ||
       locked ||
@@ -890,13 +893,16 @@ export function useRoomSession(role: ScreenRole) {
       !readyForAction.current()
     )
       return;
-    send({
-      actionId: randomId(),
-      instanceId: view.instanceId,
-      revision: view.revision,
-      branch: view.branch,
-      command: value,
-    });
+    send(
+      {
+        actionId: randomId(),
+        instanceId: view.instanceId,
+        revision: view.revision,
+        branch: view.branch,
+        command: value,
+      },
+      onResult,
+    );
   }
   useEffect(() => {
     sendRef.current = send;
@@ -950,7 +956,7 @@ export function useRoomSession(role: ScreenRole) {
     join: (avatarId?: AvatarId, avatarImage?: string) =>
       admission.join(name, avatarId, avatarImage),
     admissionAvatarImage: admission.avatarImage,
-    uploadAvatar: (image: string) => {
+    uploadAvatar: (image: string, onResult?: (saved: boolean) => void) => {
       if (!view || locked || pending.current.envelope || !self) return;
       const envelope: Command = {
         actionId: randomId(),
@@ -969,7 +975,7 @@ export function useRoomSession(role: ScreenRole) {
         return;
       }
       pendingImage.current = image;
-      send(envelope);
+      send(envelope, onResult);
     },
     retry: () => {
       const envelope = pending.current.envelope;

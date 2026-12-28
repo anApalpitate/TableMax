@@ -515,6 +515,11 @@ const verificationScopes = {
     'game:uno',
     'game:pokemon-encounters',
   ],
+  'tools/test/box/verify-lobby-details.mjs': [
+    'box',
+    'shared',
+    'game:pokemon-encounters',
+  ],
   'tools/test/box/verify-landscape.mjs': [
     'box',
     'shared',
@@ -682,6 +687,12 @@ const verificationScopes = {
   'tools/test/games/avalon/verify-roundtable.mjs': ['game:avalon', 'shared'],
   'tools/test/games/modern-art/verify-salon.mjs': ['game:modern-art', 'shared'],
   'tools/test/games/power-grid/verify-atlas.mjs': ['game:power-grid', 'shared'],
+  'tools/test/platform/verify-table-response.mjs': [
+    'shared',
+    'box',
+    'game:pokemon-encounters',
+    'game:power-grid',
+  ],
   'tools/test/platform/verify-table-readability.mjs': [
     'shared',
     'box',

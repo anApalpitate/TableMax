@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { AvatarId, RoomView } from '@tablemax/protocol';
-import { avatarChoices, avatarFor } from '../assets/avatars';
+import { avatarChoices } from '../assets/avatars';
+import { Portrait } from './Portrait';
 import { feedbackText } from '../content/feedback';
 import './box-overlays.css';
 import './avatar-picker.css';
@@ -92,15 +93,9 @@ export function AvatarPicker({
               onClick={() => onSelect(avatar.id)}
             >
               <span className="avatar-option__portrait">
-                <img
-                  src={
-                    pose?.id === avatar.id
-                      ? avatarFor(avatar.id, pose.angle)
-                      : avatar.src || undefined
-                  }
-                  alt=""
-                  width="112"
-                  height="112"
+                <Portrait
+                  id={avatar.id}
+                  turn={pose?.id === avatar.id ? pose.angle : 0}
                 />
                 {(occupied || current || selected) && (
                   <span className="avatar-option__mark" aria-hidden="true">

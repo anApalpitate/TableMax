@@ -10,6 +10,7 @@ import {
   CommandSchema,
   DEFAULT_COUNTDOWN_SECONDS,
   normalizePlayerName,
+  playerNameTaken,
   playerNameError,
   type AvatarId,
   type Command,
@@ -638,7 +639,7 @@ export class RoomCoordinator {
       const credential = token();
       const next = copySave(this.data);
       const normalizedName = normalizePlayerName(name);
-      const duplicateName = next.seats.some((s) => s.name === normalizedName);
+      requireThat(!playerNameTaken(normalizedName, next.seats), 'name-taken');
       const seatId = randomUUID();
       const selectedAvatar = this.availableAvatar(avatarId, undefined, image);
       if (
@@ -654,14 +655,7 @@ export class RoomCoordinator {
         ready: false,
         tokenHash: hash(credential),
       });
-      this.rememberSession(
-        next,
-        requestKey,
-        fingerprint,
-        seatId,
-        credential,
-        duplicateName,
-      );
+      this.rememberSession(next, requestKey, fingerprint, seatId, credential);
       next.revision++;
       this.updateWindows(next);
       this.commit(
@@ -671,7 +665,7 @@ export class RoomCoordinator {
         this.game,
         image ? { avatars: [image] } : undefined,
       );
-      return { token: credential, duplicateName };
+      return { token: credential, duplicateName: false };
     });
   }
   requestTransfer(seatId: string, requestKey: string) {
@@ -826,7 +820,9 @@ export class RoomCoordinator {
       transientBotError: this.transientBotError,
       botModels: this.botModels,
     });
-    return identity.role === 'host' && this.learning
+    return identity.role === 'host' &&
+      projection.game?.id === 'uno' &&
+      this.learning
       ? { ...projection, botLearning: this.learning.status() }
       : projection;
   }
@@ -1108,6 +1104,10 @@ export class RoomCoordinator {
     const manageSeats = () =>
       requireThat(this.managesSeats(identity), 'unauthorized');
     const lobby = () => requireThat(next.status === 'lobby', 'not-in-lobby');
+    const availableName = (name: string, exceptId?: string) => {
+      requireThat(!playerNameTaken(name, next.seats, exceptId), 'name-taken');
+      return normalizePlayerName(name);
+    };
     let events: PublicEvent[] = [];
     const learningBefore = this.data;
     let extras: SaveExtras | undefined = image
@@ -1124,7 +1124,10 @@ export class RoomCoordinator {
     switch (c.type) {
       case 'set-bot-learning': {
         host();
-        requireThat(this.learning, 'invalid-setting');
+        requireThat(
+          this.learning && this.game?.rules.manifest.id === 'uno',
+          'invalid-setting',
+        );
         this.learning.update(c.options, this.learningPosition(learningBefore));
         this.notify();
         return { ok: true, revision: next.revision, branch: next.branch };
@@ -1303,7 +1306,7 @@ export class RoomCoordinator {
         );
         next.seats.push({
           id: randomUUID(),
-          name: normalizePlayerName(c.name),
+          name: availableName(c.name),
           avatarId: this.availableAvatar(),
           controller: 'bot',
           ready: true,
@@ -1335,7 +1338,7 @@ export class RoomCoordinator {
         manageSeats();
         const seat = next.seats.find((s) => s.id === c.seatId);
         requireThat(seat, 'invalid-seat');
-        seat.name = normalizePlayerName(c.name);
+        seat.name = availableName(c.name, seat.id);
         break;
       }
       case 'set-bot-name': {
@@ -1345,7 +1348,7 @@ export class RoomCoordinator {
           (s) => s.id === c.seatId && s.controller === 'bot',
         );
         requireThat(seat, 'invalid-seat');
-        seat.name = normalizePlayerName(c.name);
+        seat.name = availableName(c.name, seat.id);
         break;
       }
       case 'remove-seat':

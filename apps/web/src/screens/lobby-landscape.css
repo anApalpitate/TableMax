@@ -1,7 +1,9 @@
 /* The tabletop and the local controls share one landscape viewport. Only
    long rosters and the local dock scroll. The join form stays accessible
    when the keyboard reduces the visual viewport. */
-@media (max-width: 959px), (max-height: 630px) {
+@media (max-width: 959px),
+  (max-height: 630px),
+  (pointer: coarse) and (max-width: 1199px) {
   [data-player-root] .box-screen.player[data-box-world] {
     --dock: clamp(202px, 31vw, 348px);
     display: grid;
@@ -868,7 +870,9 @@
   }
 }
 
-@media (max-width: 959px), (max-height: 630px) {
+@media (max-width: 959px),
+  (max-height: 630px),
+  (pointer: coarse) and (max-width: 1199px) {
   @container roster (min-width:475px) {
     [data-player-root]
       .box-screen.player[data-box-world]

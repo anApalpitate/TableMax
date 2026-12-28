@@ -111,3 +111,16 @@ describe('table pieces for preset portraits', () => {
       );
   });
 });
+
+it('changes only face details on a blink and keeps every base planted', () => {
+  for (const preset of AVATAR_PRESETS) {
+    const n = Number(preset.id.slice(7)),
+      a = renderFigure(n, -0.115, 96),
+      b = renderFigure(n, -0.115, 96, true);
+    expect(a.slice(96 * 4 * 69)).toEqual(b.slice(96 * 4 * 69));
+    let delta = 0;
+    for (let i = 0; i < a.length; i += 4) if (a[i] !== b[i]) delta++;
+    expect(delta).toBeGreaterThan(6);
+    expect(delta).toBeLessThan(600);
+  }
+});

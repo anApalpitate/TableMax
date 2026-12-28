@@ -45,7 +45,7 @@ const coats = [
   0xffcd42,
   0xdce9e4,
 ];
-export function miniatureParts(n: number) {
+export function miniatureParts(n: number, blink = false) {
   const body = coats[n - 1];
   if (!body) return [];
   const pieces: Part[] = [];
@@ -296,8 +296,12 @@ export function miniatureParts(n: number) {
     }
     if (n === 4) ball(x, eyes, 0.46, 0.176, 0xf7bd55);
     const z = n === 24 ? 0.606 : n === 4 ? 0.601 : 0.528;
-    oval(x, eyes, z, radius, radius * 1.27, 0.068, ink);
-    ball(x - 0.018, eyes - 0.032, z + 0.059, radius * 0.32, 0xfffefa);
+    if (blink) {
+      oval(x, eyes + 0.014, z, radius * 1.18, 0.019, 0.039, ink, -s * 0.045);
+    } else {
+      oval(x, eyes, z, radius, radius * 1.27, 0.068, ink);
+      ball(x - 0.018, eyes - 0.032, z + 0.059, radius * 0.32, 0xfffefa);
+    }
     if (![4, 9, 16, 18].includes(n))
       oval(0.385 * s, 0.09, 0.427, 0.077, 0.042, 0.032, 0xf39777);
   });
@@ -395,8 +399,13 @@ export function miniatureParts(n: number) {
 
 // Intersect the viewing ray with each transformed ellipsoid. A shared
 // depth buffer hides back surfaces, including the ears behind the head.
-export function renderFigure(n: number, yaw: number, size: number) {
-  const parts = miniatureParts(n);
+export function renderFigure(
+  n: number,
+  yaw: number,
+  size: number,
+  blink = false,
+) {
+  const parts = miniatureParts(n, blink);
   const pixels = new Uint8ClampedArray(size * size * 4);
   const depths = new Float32Array(size * size).fill(-3);
   const C = Math.cos(yaw),
@@ -485,19 +494,19 @@ const images = new Map<string, string>();
 // Keep one straight-on image per seat. In the fallback only the hovered
 // piece turns. Avoid retaining all seven uncompressed views of all 26 seats.
 let lastPose: { key: string; url: string } | undefined;
-export function figureURL(id: string, turn = 0) {
+export function figureURL(id: string, turn = 0, blink = false) {
   if (!/^avatar-[1-9]\d?$/.test(id)) return '';
   const n = Number(id.slice(7));
   if (!coats[n - 1]) return '';
   turn = Number.isFinite(turn)
     ? Math.max(-3, Math.min(3, Math.round(turn)))
     : 0;
-  const key = n + '/' + turn;
+  const key = n + '/' + turn + (blink ? '/closed' : '');
   const cached = images.get(key);
   if (cached) return cached;
   if (lastPose?.key === key) return lastPose.url;
   const size = 192;
-  const pixels = renderFigure(n, -0.115 + turn * 0.13, size);
+  const pixels = renderFigure(n, -0.115 + turn * 0.13, size, blink);
   if (typeof document !== 'undefined') {
     try {
       const canvas = document.createElement('canvas');

@@ -45,7 +45,7 @@ const classifiedKeys: Partial<Record<FeedbackKind, readonly FeedbackKey[]>> = {
     'session.connectionFailed',
     'session.connectionUnconfirmed',
   ],
-  success: ['admission.joined', 'admission.duplicateName'],
+  success: ['admission.joined'],
 };
 
 /** Classification follows stable keys, so editing copy does not change behavior. */

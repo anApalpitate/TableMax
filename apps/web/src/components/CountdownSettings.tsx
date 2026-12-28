@@ -64,7 +64,11 @@ export function Settings({
   const Local = role === 'player' ? client?.table?.Preferences : undefined;
   const local =
     localGamePreferences ?? (Local ? <Local role={role} /> : children);
-  const learning = session.isHost && role === 'host' && !!view?.botLearning;
+  const learning =
+    session.isHost &&
+    role === 'host' &&
+    game?.id === 'uno' &&
+    !!view?.botLearning;
   const loading = requested && !!game && !selected;
   const hasGameSetup = view?.game?.setup !== undefined;
   return (

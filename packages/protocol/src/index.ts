@@ -5,6 +5,7 @@ export * from './interactions';
 export {
   normalizePlayerName,
   playerNameError,
+  playerNameTaken,
   playerNameLength,
   PLAYER_NAME_LIMIT_HINT,
   PLAYER_NAME_MAX_UNITS,

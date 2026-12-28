@@ -187,6 +187,21 @@ export function RoomManagement({
       )}
       {confirmation && isHost && (
         <ConfirmationDialog
+          confirmLabel={
+            confirmation === 'clear' ? (
+              <>
+                {' '}
+                <BoxSymbol name="broom" />
+                确认清空
+              </>
+            ) : (
+              <>
+                {' '}
+                <BoxSymbol name="stop" />
+                确认结束
+              </>
+            )
+          }
           title={confirmation === 'end' ? '结束游戏' : '清空牌桌'}
           cancel={() => setConfirmation(null)}
           disabled={
@@ -214,7 +229,13 @@ export function RoomManagement({
             </p>
           )}
           {confirmation === 'clear' && (
-            <p>{feedbackText('management.confirmClear')}</p>
+            <div className="room-clear-summary">
+              <BoxSymbol name="table" />
+              <div>
+                <strong>清空当前 {view.seats.length} 个座位</strong>
+                <p>{feedbackText('management.confirmClear')}</p>
+              </div>
+            </div>
           )}
         </ConfirmationDialog>
       )}

@@ -1,6 +1,7 @@
 import {
   normalizePlayerName,
   playerNameError,
+  playerNameTaken,
   PLAYER_NAME_INPUT_LIMIT,
   type BotDifficulty,
 } from '@tablemax/protocol';
@@ -9,7 +10,7 @@ import type { RoomSession } from '../session/useRoomSession';
 import { OverlayPanel } from './OverlayPanel';
 import { feedbackText } from '../content/feedback';
 import { useNotifications } from './notifications/context';
-import { avatarFor } from '../assets/avatars';
+import { Portrait } from './Portrait';
 import {
   botDifficultyNames,
   availableBotDifficulties,
@@ -31,6 +32,12 @@ export function SeatSettings({
   const [draftName, setDraftName] = useState('');
   const nameInput = useRef<HTMLInputElement>(null);
   const nameError = playerNameError(draftName);
+  const taken = playerNameTaken(
+    draftName,
+    view?.seats ?? [],
+    selectedId ?? undefined,
+  );
+  const changes = useRef(0);
   const { client } = useGameClient(
     view?.game?.id,
     view?.game?.variantId,
@@ -51,6 +58,7 @@ export function SeatSettings({
     command({ type: 'order', seats: ids });
   };
   const close = () => {
+    changes.current++;
     setSelectedId(null);
     setNameRejected(false);
   };
@@ -71,11 +79,7 @@ export function SeatSettings({
             data-seat-id={seat.id}
           >
             <div className="seat-settings-portrait">
-              <img
-                className="seat-settings-avatar"
-                src={avatarFor(seat.avatarId)}
-                alt=""
-              />
+              <Portrait className="seat-settings-avatar" id={seat.avatarId} />
               <span className="seat-manager__number">{index + 1}</span>
               {view.ownerSeatId === seat.id && (
                 <span
@@ -215,20 +219,27 @@ export function SeatSettings({
             className="seat-settings-rename-form"
             onSubmit={(event) => {
               event.preventDefault();
-              if (nameError) {
+              if (taken || nameError) {
                 setNameRejected(true);
-                notifications?.show(nameError, 'error');
+                notifications?.show(
+                  nameError ?? feedbackText('sessionErrors.name-taken'),
+                  'error',
+                );
                 return;
               }
               const name = normalizePlayerName(draftName);
               if (!locked && name) {
-                if (name !== selected.name)
-                  command({
-                    type: 'set-seat-name',
-                    seatId: selected.id,
-                    name,
-                  });
-                close();
+                if (name === selected.name) {
+                  close();
+                  return;
+                }
+                const request = ++changes.current;
+                command(
+                  { type: 'set-seat-name', seatId: selected.id, name },
+                  (saved) => {
+                    if (saved && changes.current === request) close();
+                  },
+                );
               }
             }}
           >
@@ -240,13 +251,19 @@ export function SeatSettings({
               aria-description={feedbackText('seats.nameNormalization')}
               value={draftName}
               maxLength={PLAYER_NAME_INPUT_LIMIT}
-              aria-invalid={nameRejected}
+              aria-invalid={nameRejected || taken}
+              aria-describedby={taken ? 'seat-name-taken' : undefined}
               disabled={locked}
               onChange={(event) => {
                 setNameRejected(Boolean(playerNameError(event.target.value)));
                 setDraftName(event.target.value);
               }}
             />
+            {taken && (
+              <p id="seat-name-taken" className="seat-name-error" role="status">
+                {feedbackText('sessionErrors.name-taken')}
+              </p>
+            )}
             <div className="dialog-actions">
               <button type="button" className="secondary" onClick={close}>
                 取消
@@ -254,6 +271,7 @@ export function SeatSettings({
               <button
                 disabled={
                   locked ||
+                  taken ||
                   Boolean(nameError) ||
                   !draftName.trim() ||
                   draftName.trim() === selected.name

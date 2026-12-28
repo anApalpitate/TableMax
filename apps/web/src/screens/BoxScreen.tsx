@@ -1,16 +1,17 @@
 import { useGameDetails } from '../game-clients/details';
-import { useState, useId, type CSSProperties } from 'react';
+import { useState, useRef, useId, type CSSProperties } from 'react';
 import { tableWorkspace, useViewportSnapshot } from '@tablemax/web-host';
 import { useCoverTone } from '../assets/cover-tone';
 import {
   AVATAR_PRESETS,
   playerNameError,
+  playerNameTaken,
   PLAYER_NAME_INPUT_LIMIT,
   type AvatarId,
   type BotDifficulty,
 } from '@tablemax/protocol';
 import { gameCover } from '../assets/game-covers';
-import { avatarFor } from '../assets/avatars';
+import { Portrait } from '../components/Portrait';
 import appIcon from '../../../../assets/platform/app-icon-180.png';
 import { ScreenLink } from '../components/ScreenLink';
 import {
@@ -44,6 +45,7 @@ import { useDeviceTransfer } from '../session/useDeviceTransfer';
 import { DeviceTransfer } from '../components/DeviceTransfer';
 import { RepositoryLink } from '../components/RepositoryLink';
 import { ApplicationUpdate } from '../components/ApplicationUpdate';
+import { botNickname } from '../content/bot-names';
 import { feedbackText } from '../content/feedback';
 import { useNotifications } from '../components/notifications/context';
 import { navigate } from '../navigation';
@@ -58,6 +60,7 @@ import './box-tabletop.css';
 import './scene-world.css';
 import './lobby-landscape.css';
 import './box-controls.css';
+import './lobby-finish.css';
 import { BoxSymbol } from '../components/BoxSymbol';
 import { RulebookIcon } from '@tablemax/web-host';
 
@@ -98,7 +101,22 @@ function BoxScreenContent({ session }: { session: RoomSession }) {
     join,
     connected,
   } = session;
-  const nameError = playerNameError(name);
+  const nameError =
+    playerNameError(name) ??
+    (playerNameTaken(name, view?.seats ?? [], self?.id)
+      ? feedbackText('sessionErrors.name-taken')
+      : null);
+  const avatarRequest = useRef(0);
+  function closeAvatar() {
+    avatarRequest.current++;
+    setPanel((current) => (current === 'avatars' ? null : current));
+  }
+  function whenAvatarSaved() {
+    const key = ++avatarRequest.current;
+    return (saved: boolean) => {
+      if (saved && avatarRequest.current === key) closeAvatar();
+    };
+  }
   const game = view?.game;
   const levels = availableBotDifficulties(game, true);
   const currentLevels = availableBotDifficulties(game);
@@ -210,6 +228,9 @@ function BoxScreenContent({ session }: { session: RoomSession }) {
           admissionPending={session.admissionPending}
           awaitingConfirmation={session.awaitingConfirmation}
         />
+        {role === 'player' && (
+          <span className="player-orb-slot" aria-hidden="true" />
+        )}
         <div className="header-status" role="group" aria-label="牌桌设置">
           <PlayModeBadge mode={view?.playMode} />
           {isHost && <ApplicationUpdate playing={view?.status === 'playing'} />}
@@ -340,7 +361,11 @@ function BoxScreenContent({ session }: { session: RoomSession }) {
               )}
             </div>
           </div>
-          <div className="box-player-dock">
+          <div
+            className="box-player-dock"
+            data-joined={!!self}
+            data-controls={canControl}
+          >
             {self && game && (
               <div
                 className={`player-actions${lobby ? '' : ' player-actions--identity-only'}`}
@@ -353,7 +378,7 @@ function BoxScreenContent({ session }: { session: RoomSession }) {
                   disabled={avatarLocked}
                   onClick={() => setPanel('avatars')}
                 >
-                  <img src={avatarFor(self.avatarId)} alt="" />
+                  <Portrait id={self.avatarId} />
                   <span className="profile-avatar__edit" aria-hidden="true">
                     <svg viewBox="0 0 20 20" width="18" height="18">
                       <path
@@ -370,7 +395,10 @@ function BoxScreenContent({ session }: { session: RoomSession }) {
                 <div className="player-profile">
                   <strong title={self.name}>{self.name}</strong>
                   {position !== undefined && position >= 0 && (
-                    <span>{position + 1} 号位</span>
+                    <span>
+                      <BoxSymbol name="seat" />
+                      {position + 1} 号位
+                    </span>
                   )}
                 </div>
                 {lobby && (
@@ -382,6 +410,7 @@ function BoxScreenContent({ session }: { session: RoomSession }) {
                       command({ type: 'ready', ready: !self.ready })
                     }
                   >
+                    <BoxSymbol name={self.ready ? 'unready' : 'ready'} />
                     {self.ready ? '取消准备' : '我准备好了'}
                   </button>
                 )}
@@ -424,9 +453,7 @@ function BoxScreenContent({ session }: { session: RoomSession }) {
                         alt=""
                       />
                     ) : (
-                      chosenAvatar && (
-                        <img src={avatarFor(chosenAvatar)} alt="" />
-                      )
+                      chosenAvatar && <Portrait id={chosenAvatar} />
                     )}
                     <span className="profile-avatar__edit" aria-hidden="true">
                       <svg viewBox="0 0 20 20" width="18" height="18">
@@ -574,20 +601,9 @@ function BoxScreenContent({ session }: { session: RoomSession }) {
                           locked || !game || view.seats.length >= game.max
                         }
                         onClick={() => {
-                          const prefix =
-                            selectedDifficulty === 'default'
-                              ? '人机'
-                              : botDifficultyNames[selectedDifficulty];
-                          let number = 1;
-                          while (
-                            view.seats.some(
-                              (seat) => seat.name === `${prefix}${number}`,
-                            )
-                          )
-                            number++;
                           command({
                             type: 'add-bot',
-                            name: `${prefix}${number}`,
+                            name: botNickname(view.seats),
                             difficulty: selectedDifficulty,
                           });
                         }}
@@ -693,7 +709,7 @@ function BoxScreenContent({ session }: { session: RoomSession }) {
         <OverlayPanel
           className="avatar-panel"
           title="选择头像"
-          close={() => setPanel(null)}
+          close={closeAvatar}
         >
           {session.awaitingConfirmation && (
             <button
@@ -707,7 +723,7 @@ function BoxScreenContent({ session }: { session: RoomSession }) {
           <AvatarUpload
             disabled={avatarLocked}
             onConfirm={(image) => {
-              if (self) session.uploadAvatar(image);
+              if (self) session.uploadAvatar(image, whenAvatarSaved());
               else {
                 setDraftImage(image);
                 setPanel(null);
@@ -723,7 +739,8 @@ function BoxScreenContent({ session }: { session: RoomSession }) {
             onSelect={(avatarId) => {
               if (self) {
                 if (avatarId !== self.avatarId)
-                  command({ type: 'set-avatar', avatarId });
+                  command({ type: 'set-avatar', avatarId }, whenAvatarSaved());
+                else closeAvatar();
               } else {
                 setDraftImage(null);
                 setDraftAvatar(avatarId);

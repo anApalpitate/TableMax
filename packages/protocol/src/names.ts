@@ -20,6 +20,7 @@ export function playerNameError(input: string): string | null {
     playerNameLength(input) > PLAYER_NAME_MAX_UNITS
   )
     return `${PLAYER_NAME_LIMIT_HINT}（中文、全角符号和表情计2，半角计1）。`;
+  if (!nameKey(input)) return '请输入昵称。';
   if (playerNameLength(normalizePlayerName(input)) > PLAYER_NAME_MAX_UNITS)
     return '称呼转换后的昵称过长，请缩短后再确认。';
   return null;
@@ -141,4 +142,24 @@ export function normalizePlayerName(input: string): string {
       match
     );
   });
+}
+
+// Compare what the table displays. Keep spelling in the seat and never
+// rewrite names on restore. The caller may be renaming an existing seat.
+const nameKey = (name: string) =>
+  normalizePlayerName(name)
+    .normalize('NFKC')
+    .replace(/[\u200b\u2060\ufeff]/gu, '')
+    .trim()
+    .toLowerCase();
+
+export function playerNameTaken(
+  input: string,
+  seats: readonly { id: string; name: string }[],
+  exceptId?: string,
+): boolean {
+  const key = nameKey(input);
+  return seats.some(
+    (seat) => seat.id !== exceptId && nameKey(seat.name) === key,
+  );
 }

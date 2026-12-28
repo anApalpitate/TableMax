@@ -152,8 +152,8 @@ describe('real room invariants', () => {
     const repository = new MemoryRepository();
     const room = new RoomCoordinator(rules, bot, repository);
     const first = await room.join('同名');
-    const second = await room.join('同名');
-    expect(second.duplicateName).toBe(true);
+    await expect(room.join('同名')).rejects.toThrow('name-taken');
+    await room.join('另一位');
     expect(
       await room.command(
         first.token,
@@ -181,7 +181,9 @@ describe('real room invariants', () => {
     ).toBe(true);
     expect(room.view(first.token).self.seatId).toBe(id);
     for (let i = 0; i < 3; i++)
-      await host(room, { type: 'add-bot', name: '电脑' });
+      expect((await host(room, { type: 'add-bot', name: '电脑' + i })).ok).toBe(
+        true,
+      );
     await expect(room.join('超员')).rejects.toThrow('room-full');
     expect(await host(room, { type: 'add-bot', name: '超员' })).toEqual({
       ok: false,

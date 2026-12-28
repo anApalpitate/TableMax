@@ -1,4 +1,24 @@
 const symbols = {
+  ready: (
+    <>
+      <circle cx="12" cy="12" r="9.7" fill="#ffdf80" />
+      <path d="m6.8 11.5 3.6 3.8 6.9-7" stroke="#185246" strokeWidth="2.7" />
+    </>
+  ),
+  unready: (
+    <>
+      <path d="M6 7h8a7 7 0 0 1 .5 14H10" stroke="#185246" strokeWidth="2.45" />
+      <path d="m3 7 7-5v10Z" fill="#ffd27c" />
+    </>
+  ),
+  save: (
+    <>
+      <path fill="#72bfae" d="M3 3H17L21 7V21H3Z" />
+      <path fill="#fff9df" d="M7 3H16V9H7ZM6 20V12H18V20Z" />
+      <path d="M11 5H14M9 15H15" />
+    </>
+  ),
+
   table: (
     <>
       <path fill="#e49445" d="m5 12-1 9h3l1-9m11 0 1 9h-3l-1-9" />

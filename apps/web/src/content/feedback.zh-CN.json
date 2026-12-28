@@ -18,6 +18,7 @@
     "session-request-conflict": "入座请求不一致，请联系电脑管理员检查原座位。",
     "session-request-expired": "入座确认已超过一天，请联系管理员检查原座位。",
     "session-request-limit": "入座请求过多，请联系电脑管理员检查座位。",
+    "name-taken": "这个昵称已有人用，请换一个。",
     "invalid-name": "昵称最多8个中文字或16个半角字符，混合计长。",
     "invalid-message": "请求内容无效，请重新选择。",
     "invalid-avatar": "请选择一个可用头像。",
@@ -58,7 +59,6 @@
   "admission": {
     "joining": "正在入座…",
     "joined": "已入座",
-    "duplicateName": "已有同名朋友，以座位编号区分。",
     "failed": "入座未完成，请联系电脑管理员检查牌桌。",
     "unconfirmed": "尚未收到入座确认。可重试原请求，刷新也不会重复占座。",
     "storageFailed": "浏览器无法保存身份，请在系统浏览器中打开。",
@@ -164,7 +164,7 @@
     "resumeJoining": "恢复加入",
     "confirmEnd": "当前游戏将立即结束，所有玩家停止行动。",
     "endEffect": "已保存状态和历史保留。结束后可原班重新准备，选择其他游戏，或回退后恢复。",
-    "confirmClear": "将清除全部座位、玩家身份、当前牌桌状态和有效历史。",
+    "confirmClear": "所有人都要重新入座，当前对局和记录也会清除。",
     "ownerCapabilities": "房主可开局、续局、暂停／恢复，移除其他座位和修改玩家名称。"
   },
   "applicationUpdate": {

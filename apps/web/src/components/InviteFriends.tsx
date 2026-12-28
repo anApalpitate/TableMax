@@ -210,7 +210,9 @@ export function InviteFriends({ session }: { session: RoomSession }) {
                       <option key={a} value={a}>
                         {adapter?.name}（{a}）
                         {adapter?.kind === 'loopback'
-                          ? '（仅本机）'
+                          ? adapter.name === '本机'
+                            ? ''
+                            : '（仅本机）'
                           : adapter?.kind === 'virtual'
                             ? '（虚拟／VPN）'
                             : a.startsWith('169.254.')
@@ -315,6 +317,7 @@ export function InviteFriends({ session }: { session: RoomSession }) {
                 </div>
                 <div className="connection-help__external-actions">
                   <button type="submit" disabled={saving || !draftUrl.trim()}>
+                    <BoxSymbol name="save" />
                     {saving ? feedbackText('common.saving') : '保存外部入口'}
                   </button>
                   {(externalJoinUrl || draftUrl) && (
@@ -324,6 +327,7 @@ export function InviteFriends({ session }: { session: RoomSession }) {
                       disabled={saving}
                       onClick={() => void saveExternal(null)}
                     >
+                      <BoxSymbol name="signal" />
                       使用局域网
                     </button>
                   )}

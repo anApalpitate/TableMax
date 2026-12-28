@@ -368,8 +368,15 @@ it('validates actual socket identities, personalized wire messages, duplicate AC
     const publicClient = await connect(origin);
     clients.push(host, publicClient);
     const a = await joinPlayer(service);
-    const b = await joinPlayer(service);
-    expect(b.duplicateName).toBe(true);
+    const taken = await service.app.inject({
+      method: 'POST',
+      url: '/api/session/join',
+      payload: { name: '朋友' },
+    });
+    expect(taken.statusCode).toBe(409);
+    expect(taken.json()).toEqual({ ok: false, reason: 'name-taken' });
+    const b = await joinPlayer(service, '新朋友');
+    expect(b.duplicateName).toBe(false);
     const player = await connect(origin, a.token);
     const other = await connect(origin, b.token);
     clients.push(player, other);

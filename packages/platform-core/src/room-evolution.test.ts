@@ -794,10 +794,17 @@ it('limits owner seat management, renames bots after ending, and removes into a 
   await send(room, { type: 'end' });
   const ended = room.view(owner.token);
   expect(
+    await send(
+      room,
+      { type: 'set-bot-name', seatId: botSeat.id, name: '朋友' },
+      owner.token,
+    ),
+  ).toEqual({ ok: false, reason: 'name-taken' });
+  expect(
     (
       await send(
         room,
-        { type: 'set-bot-name', seatId: botSeat.id, name: '朋友' },
+        { type: 'set-bot-name', seatId: botSeat.id, name: '牌友' },
         owner.token,
       )
     ).ok,
@@ -826,7 +833,7 @@ it('limits owner seat management, renames bots after ending, and removes into a 
   expect(after.ownerSeatId).toBe(ownerSeat);
   expect(after.seats.map((seat) => [seat.id, seat.name, seat.ready])).toEqual([
     [ownerSeat, '房主', false],
-    [botSeat.id, '朋友', true],
+    [botSeat.id, '牌友', true],
   ]);
   expect(after.seats.map((seat) => seat.avatarId)).toEqual(
     beforeRemoval.seats

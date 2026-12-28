@@ -29,9 +29,11 @@ it('keeps known connection states persistent', () => {
     expect(feedbackKind(feedbackText(key))).toBe('connection');
 });
 
-it('shows successful admission and duplicate-name notices as success', () => {
+it('distinguishes admission from a duplicate-name rejection', () => {
   expect(feedbackKind(feedbackText('admission.joined'))).toBe('success');
-  expect(feedbackKind(feedbackText('admission.duplicateName'))).toBe('success');
+  expect(feedbackKind(feedbackReason('name-taken', 'admission.failed'))).toBe(
+    'error',
+  );
 });
 
 it('treats admission rejection and unknown replies as errors', () => {
