@@ -9,35 +9,14 @@ import {
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { RoomFeedback } from '@tablemax/web-host';
 import type { PowerGridView } from '../types';
-import bid from '../../../assets/games/power-grid/audio/bid-v2.flac';
-import offer from '../../../assets/games/power-grid/audio/offer.flac';
-import step from '../../../assets/games/power-grid/audio/step.flac';
-import retire from '../../../assets/games/power-grid/audio/retire.flac';
-import fuel from '../../../assets/games/power-grid/audio/fuel-v2.flac';
-import build from '../../../assets/games/power-grid/audio/build-v2.flac';
-import plant from '../../../assets/games/power-grid/audio/plant-v2.flac';
-import run from '../../../assets/games/power-grid/audio/run-v2.flac';
-import supply from '../../../assets/games/power-grid/audio/supply-v3.flac';
-import end from '../../../assets/games/power-grid/audio/end-v2.flac';
-import './audio-effects.css';
+import { sources } from './sources';
 import {
+  resourceCues,
   classifySaved,
   soundAllowed,
   type SavedPresentation,
 } from './saved-presentation';
 
-const sources = {
-  bid,
-  fuel,
-  build,
-  plant,
-  run,
-  supply,
-  end,
-  offer,
-  step,
-  retire,
-};
 type Cue = keyof typeof sources;
 function feedbackKey(feedback: RoomFeedback | null) {
   return feedback
@@ -178,7 +157,7 @@ export function PowerGridSoundControl({
     unlocking.current = true;
     queued.current = null;
     audio.pause();
-    audio.src = bid;
+    audio.src = sources.bid;
     audio.currentTime = 0;
     setPlaybackVolume(audio, 0);
     void audio.play().then(
@@ -318,8 +297,9 @@ export function PowerGridSavedEffects({
     previousView.current = game;
     if (!item) return;
     // Audio differentiates these cases without changing the visual themes.
-    const cue =
-      item.cue === 'step'
+    const cue = Object.hasOwn(resourceCues, item.theme)
+      ? 'fuel'
+      : item.cue === 'step' || item.cue === 'regions'
         ? 'run'
         : item.cue === 'offer' || item.cue === 'retire'
           ? 'bid'

@@ -510,33 +510,26 @@ function BidTray({ ctx }: { ctx: Props }) {
 }
 
 function CoinRack({ ctx }: { ctx: Props }) {
-  const { t, l, open } = ctx;
+  const { t, l } = ctx;
   const p = t.me!;
   const min = l.coins[0]!,
     max = l.coins.at(-1)!;
   const x = (min.x + max.x) * 0.5;
   return (
-    <>
-      <Hit
-        ctx={ctx}
-        id="wallet"
-        label="我的太阳盘与藏品"
-        run={() => open({ page: 'seats', seat: p.seat })}
-        style={where(
-          x,
-          min.y,
-          Math.max(90, max.x - min.x + min.w),
-          Math.max(48, min.h * 1.21),
-        )}
-      />
-      <span
-        className="sun-anchor sun-caption"
-        style={where(x, Math.min(l.base + min.h * 0.66, l.h - 14))}
-      >
-        {p.disks.length ? '可用 ' + p.disks.length + ' 盘' : '本时代已用完'}
-        {p.spent > 0 && p.disks.length > 0 ? '　停用 ' + p.spent : ''}
-      </span>
-    </>
+    <span
+      className="sun-anchor sun-caption"
+      aria-label={
+        '我的太阳盘 ' +
+        t.disks(p).join('、') +
+        '，可用 ' +
+        p.disks.length +
+        ' 盘'
+      }
+      style={where(x, Math.min(l.base + min.h * 0.66, l.h - 14))}
+    >
+      {p.disks.length ? '可用 ' + p.disks.length + ' 盘' : '本时代已用完'}
+      {p.spent > 0 && p.disks.length > 0 ? '　停用 ' + p.spent : ''}
+    </span>
   );
 }
 function Draw({ ctx }: { ctx: Props }) {
@@ -795,7 +788,6 @@ function StageNotes({ ctx }: { ctx: Props }) {
     draft?.kind === 'god' && draft.slot !== undefined
       ? current.lot[draft.slot]
       : undefined;
-  const history = () => open({ page: 'history' });
   if (l.mode === 'loss') {
     const detail = current.disasterDecision!;
     return (
@@ -827,7 +819,7 @@ function StageNotes({ ctx }: { ctx: Props }) {
   if (auction)
     return (
       <>
-        <Note ctx={ctx} side={-1} onClick={() => open({ page: 'auction' })}>
+        <Note ctx={ctx} side={-1}>
           <b>
             {t.lead ? t.seat(t.lead.seat) + ' 出价 ' + t.lead.disk : '尚未出价'}
           </b>
@@ -876,7 +868,7 @@ function StageNotes({ ctx }: { ctx: Props }) {
           <span>直接结算，不开拍</span>
         </Note>
       ) : sale ? (
-        <Note ctx={ctx} side={-1} onClick={history}>
+        <Note ctx={ctx} side={-1}>
           <b>
             {sale.winner
               ? t.seat(sale.winner) +
@@ -975,7 +967,7 @@ export function Audience({ ctx }: { ctx: Props }) {
   );
 }
 export function Controls({ ctx }: { ctx: Props }) {
-  const { l, t, receipt, open } = ctx;
+  const { l, t, receipt } = ctx;
   const summary = t.game.pending
     ? '等待弃置'
     : t.auction
@@ -992,7 +984,7 @@ export function Controls({ ctx }: { ctx: Props }) {
       {l.treasury && (
         <>
           {l.stores.map(({ kind, cards, spot }) => (
-            <button
+            <div
               className="sun-anchor sun-store"
               style={where(
                 spot.x,
@@ -1001,12 +993,11 @@ export function Controls({ ctx }: { ctx: Props }) {
                 spot.w * 1.66,
               )}
               key={kind}
-              onClick={() => open({ page: 'seats', seat: t.viewer! })}
             >
               <span>
                 {families[kind]} {cards.length}
               </span>
-            </button>
+            </div>
           ))}
         </>
       )}
@@ -1019,16 +1010,15 @@ export function Controls({ ctx }: { ctx: Props }) {
       {l.mode === 'watch' && (
         <>
           <CoinRack ctx={ctx} />
-          <button
+          <div
             className="sun-anchor sun-tell sun-wait"
             style={where(l.w * 0.739, l.base, l.w * 0.44)}
-            onClick={() => open({ page: 'seats', seat: t.game.actor! })}
           >
             <strong>
               <Who t={t} />
             </strong>
             <span>{summary}</span>
-          </button>
+          </div>
         </>
       )}
       {l.mode === 'show' && (

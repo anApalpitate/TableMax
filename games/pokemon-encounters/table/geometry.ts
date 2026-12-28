@@ -90,6 +90,24 @@ export class Mesh {
       row = next;
     }
   }
+  ellipsoid(
+    project: (x: number, y: number, z: number) => Point,
+    color: number,
+    n: number,
+  ) {
+    let prev: Point[] = [];
+    for (let j = 0; j <= n / 2; j++) {
+      const a = tau * (j / n - 0.25),
+        r = Math.cos(a);
+      const row: Point[] = [];
+      for (let i = 0; i < n; i++) {
+        const b = (tau * i) / n;
+        row.push(project(r * Math.cos(b), Math.sin(a), r * Math.sin(b)));
+      }
+      if (j) this.band(prev, row, color, Material.plain);
+      prev = row;
+    }
+  }
   drum(
     x: number,
     y: number,

@@ -10,6 +10,7 @@ import {
   type GameHost,
 } from '@tablemax/web-host';
 import type { RummikubView } from '../types';
+import rack from '../../../assets/games/rummikub/audio/rack.flac';
 import place from '../../../assets/games/rummikub/audio/place-v1.flac';
 import draw from '../../../assets/games/rummikub/audio/draw-v1.flac';
 import win from '../../../assets/games/rummikub/audio/win-v1.flac';
@@ -20,6 +21,7 @@ import blockedSound from '../../../assets/games/rummikub/audio/blocked.flac';
 import { savedTileSound } from './saved-audio';
 
 const sources = {
+  rack,
   place,
   draw,
   win,

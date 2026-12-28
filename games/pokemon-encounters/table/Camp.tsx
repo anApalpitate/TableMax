@@ -41,7 +41,7 @@ export interface CampProps {
   avatar(id: string): string | undefined;
   menu(): void;
   replay: (() => void) | undefined;
-  take: PointerEventHandler<HTMLButtonElement>;
+  take: PointerEventHandler<HTMLElement>;
 }
 
 function Header({ c }: { c: CampProps }) {
@@ -145,15 +145,14 @@ function Caption({ c, seat, b }: { c: CampProps; seat: string; b: Board }) {
   return (
     <>
       {t.publicTable && (
-        <button
-          type="button"
+        <div
+          role="group"
           className="pk-seat"
           style={{
             ...style(b.caption),
             height: Math.max(44, b.caption.h),
             top: base(b.caption) - Math.max(44, b.caption.h),
           }}
-          onClick={() => c.show('boards')}
           aria-label={
             t.name(seat) +
             '的场地，' +
@@ -177,7 +176,7 @@ function Caption({ c, seat, b }: { c: CampProps; seat: string; b: Board }) {
               <Stars count={t.game.winsBySeat[seat]!} />
             </span>
           </span>
-        </button>
+        </div>
       )}
       {score && !t.publicTable && (
         <div
@@ -339,25 +338,48 @@ function Piles({ c }: { c: CampProps }) {
           ' 张' +
           (card ? '，' + describe(card) : '');
         const empty = i && !card;
+        const deck = (
+          <span className="pk-deck">
+            {empty ? (
+              <span>空</span>
+            ) : (
+              <Tile face={card} large={r.w >= 118 && r.h >= 157} />
+            )}
+          </span>
+        );
+        if (!action)
+          return (
+            <div
+              className="pk-source"
+              key={name}
+              data-legal={false}
+              data-empty={!!empty}
+              style={style(r)}
+            >
+              {deck}
+              <button
+                className="pk-tag"
+                type="button"
+                aria-label={label}
+                onClick={() => c.show('piles')}
+              >
+                {name} {count}
+              </button>
+            </div>
+          );
         return (
           <button
             key={name}
             aria-label={label}
             type="button"
             className="pk-source"
-            data-legal={!!action}
+            data-legal
             data-empty={!!empty}
             style={style(r)}
-            disabled={!!action && c.blocked}
-            onClick={() => (action ? c.send(action) : c.show('piles'))}
+            disabled={c.blocked}
+            onClick={() => c.send(action)}
           >
-            <span className="pk-deck">
-              {empty ? (
-                <span>空</span>
-              ) : (
-                <Tile face={card} large={r.w >= 118 && r.h >= 157} />
-              )}
-            </span>
+            {deck}
             <span className="pk-tag">
               {name} {count}
             </span>
@@ -444,8 +466,8 @@ function Hero({ c }: { c: CampProps }) {
             : undefined
         }
       />
-      <button
-        type="button"
+      <div
+        role="img"
         className="pk-standee"
         style={
           !hero
@@ -461,15 +483,14 @@ function Hero({ c }: { c: CampProps }) {
           t.peek
             ? '本人私看 ' + describe(hero)
             : hero
-              ? '查看' + hero.name + '图鉴'
+              ? describe(hero)
               : owner + '的场地'
         }
-        onClick={() => c.show(hero ? 'cards' : 'boards')}
         onPointerDown={held ? c.take : undefined}
         data-held={held}
       >
         {art}
-      </button>
+      </div>
       {rocket && t.game.coin && <Coin side={t.game.coin} />}
       {selected ? (
         <Refill c={c} />
@@ -521,6 +542,18 @@ function Friends({ c }: { c: CampProps }) {
   );
 }
 
+function SeatMark({ c, id }: { c: CampProps; id: string }) {
+  return (
+    <span
+      className="pk-event-seat"
+      role="img"
+      aria-label={c.t.who(id)}
+      data-table-hint={c.t.who(id)}
+    >
+      <Badge t={c.t} id={id} picture={c.avatar(id)} />
+    </span>
+  );
+}
 function hint(c: CampProps) {
   const { t } = c,
     { phase, actor, game } = t;
@@ -531,14 +564,22 @@ function hint(c: CampProps) {
         ? '选自己的任意一格。首翻不会发动能力'
         : '选一张翻开'
       : '等待其他人翻牌';
-  if (t.passing && actor && !t.playing)
-    return t.lastPass
-      ? t.short(actor) + ' 接最后一棒'
-      : t.short(actor) + ' 换牌后传给 ' + t.short(t.next(actor));
   if (t.passing && actor)
-    return t.lastPass
-      ? '最后一棒，换出的牌放到弃牌堆底'
-      : '选一格，把旧牌传给 ' + t.short(t.next(actor));
+    return (
+      <span className="pk-event-action" data-verb="relay">
+        {!t.playing && <SeatMark c={c} id={actor} />}
+        {t.recipient ? (
+          <>
+            {t.playing ? '选一格，把旧牌传给' : '换牌后传给'}
+            <SeatMark c={c} id={t.recipient} />
+          </>
+        ) : t.playing ? (
+          '最后一棒，换出的牌放到弃牌堆底'
+        ) : (
+          '接最后一棒'
+        )}
+      </span>
+    );
   if (!t.playing) {
     const recent = game.events.at(-1);
     return recent ? <ActionLine t={t} entry={recent} avatar={c.avatar} /> : '';
@@ -584,11 +625,19 @@ function Controls({ c }: { c: CampProps }) {
   const action = (a: Action, label: string, style = 'primary') => (
     <button
       type="button"
+      aria-label={label}
       className={'pk-action pk-' + style}
       disabled={blocked}
       onClick={() => c.send(a)}
     >
-      {label}
+      {a.type === 'mew-target' ? (
+        <span className="pk-event-action">
+          换<SeatMark c={c} id={a.seat} />
+          {slots[a.slot]}
+        </span>
+      ) : (
+        label
+      )}
     </button>
   );
   let group;
@@ -627,7 +676,16 @@ function Controls({ c }: { c: CampProps }) {
   } else if (d.first !== undefined && t.playing) {
     group = (
       <>
-        <span className="pk-message">{t.outcome(d)}</span>
+        <span className="pk-message">
+          {t.recipient ? (
+            <span className="pk-event-action">
+              {t.outcome(d)}
+              <SeatMark c={c} id={t.recipient} />
+            </span>
+          ) : (
+            t.outcome(d)
+          )}
+        </span>
         {chosen && action(chosen, t.confirm(d))}
         <button
           type="button"

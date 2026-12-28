@@ -250,8 +250,8 @@
     "Sixteen facility illustrations cover seven fuel families; 42 cards do not have 42 separately reproduced original interiors."
   ],
   "audio": {
-    "version": 3,
-    "source": "OpenAI Sound, local edit (2026-12-24)",
+    "version": 4,
+    "source": "Individual sources and processing are recorded per file.",
     "files": [
       {
         "id": "bid",
@@ -491,6 +491,121 @@
           "seconds": 0.27578125,
           "peak": 0.599182,
           "rms": 0.023754
+        }
+      },
+      {
+        "id": "transfer",
+        "file": "transfer.flac",
+        "source": "Original procedural foley, TableMax 2026-12-28",
+        "description": "燃料转存 · 滑槽与卡扣",
+        "sampleRate": 32000,
+        "channels": 1,
+        "bytes": 20442,
+        "sha256": "b5acb9c86dda22f7647354a906b14c1d88770b555bc10a0edd1ade30df848904",
+        "seconds": 0.39,
+        "peak": 0.558883,
+        "rms": 0.088,
+        "original": "power-grid_transfer.wav",
+        "originalSha256": "a478bb3a0e5f1183f7c915844426b5cabccfc80cad5ef11972d2f7c276167a44",
+        "decodedPcmSha256": "635bea25e7f5a3b8748c1fe87cea1c84413ae1a6b688703b166da14f715b97a3",
+        "cue": "transfer",
+        "path": "transfer.flac",
+        "durationSeconds": 0.39,
+        "measurements": {
+          "peak": 0.558883,
+          "rms": 0.088
+        }
+      },
+      {
+        "id": "exchange",
+        "file": "exchange.flac",
+        "source": "Original procedural foley, TableMax 2026-12-28",
+        "description": "燃料交换 · 轻重两次咬合",
+        "sampleRate": 32000,
+        "channels": 1,
+        "bytes": 19571,
+        "sha256": "ed834e1f8bc4d344e5f1f51c7436eef6bf7f477ed90dbe5fd7c9fa2f5f02bcaa",
+        "seconds": 0.42,
+        "peak": 0.498332,
+        "rms": 0.088,
+        "original": "power-grid_exchange.wav",
+        "originalSha256": "535a282415af4811aaccb847761f7441d3d59944078a25ab3d341ef78d08274a",
+        "decodedPcmSha256": "f7322cc8fa93307e990a90363b99ee1611c4178e9b7b5cb8fcd986ad043e05ec",
+        "cue": "exchange",
+        "path": "exchange.flac",
+        "durationSeconds": 0.42,
+        "measurements": {
+          "peak": 0.498332,
+          "rms": 0.088
+        }
+      },
+      {
+        "id": "salvage",
+        "file": "salvage.flac",
+        "source": "Original procedural foley, TableMax 2026-12-28",
+        "description": "回收安置 · 碎件入仓后锁定",
+        "sampleRate": 32000,
+        "channels": 1,
+        "bytes": 20473,
+        "sha256": "87597ad6d25192917cd8fa99b103d3785efef3f8522ce7fc3f735af793f6265f",
+        "seconds": 0.54,
+        "peak": 0.636163,
+        "rms": 0.088,
+        "original": "power-grid_salvage.wav",
+        "originalSha256": "f3410065341b44cec6dcf2fad792def02bfeab927b003bb8f088a2e0c69e7d93",
+        "decodedPcmSha256": "8cca72888e925bd7131496f132ccc01c758f38fdb29b4bfd7fdce2760feebe98",
+        "cue": "salvage",
+        "path": "salvage.flac",
+        "durationSeconds": 0.54,
+        "measurements": {
+          "peak": 0.636163,
+          "rms": 0.088
+        }
+      },
+      {
+        "id": "scrap",
+        "file": "scrap.flac",
+        "source": "Original procedural foley, TableMax 2026-12-28",
+        "description": "丢弃燃料 · 落入废料斗",
+        "sampleRate": 32000,
+        "channels": 1,
+        "bytes": 22798,
+        "sha256": "ce229c6542e96b306c1a22b257b640745fdb385ae019d80e46a1d04f7849213b",
+        "seconds": 0.46,
+        "peak": 0.508947,
+        "rms": 0.088,
+        "original": "power-grid_scrap.wav",
+        "originalSha256": "fa79cdc923db73f02f2cbff50798e76bfa25e70c3ec88c2b930db3f2d5c3593f",
+        "decodedPcmSha256": "8a6d00ee7dd33a4c90c420595f274d15c05b41a0f6b5656704574b380af28f3c",
+        "cue": "scrap",
+        "path": "scrap.flac",
+        "durationSeconds": 0.46,
+        "measurements": {
+          "peak": 0.508947,
+          "rms": 0.088
+        }
+      },
+      {
+        "id": "regions",
+        "file": "regions.flac",
+        "source": "Original procedural foley, TableMax 2026-12-28",
+        "description": "选区完成 · 展开地图并盖章",
+        "sampleRate": 32000,
+        "channels": 1,
+        "bytes": 24178,
+        "sha256": "dfb295a225c1493b01f9b42137df10d09f68ec556fba457d80d31b4e83c314bd",
+        "seconds": 0.58,
+        "peak": 0.577355,
+        "rms": 0.088,
+        "original": "power-grid_regions.wav",
+        "originalSha256": "05b85805dabe2970738e49a0585325b1a657e76babb260d0093d8864c3229ae2",
+        "decodedPcmSha256": "f35a0db983f5474de1014b819b769841f6894a756121fdcb7f918c26f90cc566",
+        "cue": "regions",
+        "path": "regions.flac",
+        "durationSeconds": 0.58,
+        "measurements": {
+          "peak": 0.577355,
+          "rms": 0.088
         }
       }
     ]

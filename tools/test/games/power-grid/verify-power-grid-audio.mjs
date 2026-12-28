@@ -357,7 +357,8 @@ function cue(events) {
   if (events.some(event => event.kind === 'game-ended') || verbs.includes('end')) return 'end';
   if (verbs.some(verb => ['purchase-plant', 'discard-plant'].includes(verb))) return 'plant';
   if (verbs.includes('build')) return 'build';
-  if (verbs.some(verb => ['buy-resource', 'transfer', 'swap-resources', 'salvage', 'discard-salvage'].includes(verb))) return 'fuel';
+  const resource={'buy-resource':'fuel',transfer:'transfer','swap-resources':'exchange',salvage:'salvage','discard-salvage':'scrap'};
+  for(const verb of verbs) if(resource[verb]) return resource[verb];
   if (verbs.some(verb => ['run', 'supply', 'round', 'step'].includes(verb))) return 'run';
   if (verbs.some(verb => ['offer', 'bid'].includes(verb))) return 'bid';
   return null;
@@ -655,13 +656,18 @@ async function assetsAndDecode() {
     'bid',
     'build',
     'end',
+    'exchange',
     'fuel',
     'offer',
     'plant',
+    'regions',
     'retire',
     'run',
+    'salvage',
+    'scrap',
     'step',
     'supply',
+    'transfer',
   ]);
   const legacyAssetRoot = join(dirname(executablePath), 'web/assets');
   const moduleAssetRoot = join(

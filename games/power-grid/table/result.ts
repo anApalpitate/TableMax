@@ -3,32 +3,21 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { TableProps } from '@tablemax/web-host';
 import type { PowerGridLog, PowerGridView } from '../types';
 import { snapshot, newResult } from './model';
-import offer from '../../../assets/games/power-grid/audio/offer.flac?url';
-import bid from '../../../assets/games/power-grid/audio/bid-v2.flac?url';
-import plant from '../../../assets/games/power-grid/audio/plant-v2.flac?url';
-import fuel from '../../../assets/games/power-grid/audio/fuel-v2.flac?url';
-import build from '../../../assets/games/power-grid/audio/build-v2.flac?url';
-import run from '../../../assets/games/power-grid/audio/run-v2.flac?url';
-import retire from '../../../assets/games/power-grid/audio/retire.flac?url';
-import supply from '../../../assets/games/power-grid/audio/supply-v3.flac?url';
-import step from '../../../assets/games/power-grid/audio/step.flac?url';
-import end from '../../../assets/games/power-grid/audio/end-v2.flac?url';
+import { sources } from '../ui/sources';
+import { resourceCues } from '../ui/saved-presentation';
 
-const sounds: Record<string, string> = {
-  offer,
-  bid,
-  'purchase-plant': plant,
-  'buy-resource': fuel,
-  build,
-  run,
-  supply,
-  step,
-  end,
-  'discard-plant': retire,
-  transfer: fuel,
-  'swap-resources': fuel,
-  salvage: fuel,
-  regions: step,
+const sounds: Record<string, keyof typeof sources> = {
+  ...resourceCues,
+  offer: 'offer',
+  bid: 'bid',
+  'purchase-plant': 'plant',
+  build: 'build',
+  run: 'run',
+  supply: 'supply',
+  step: 'step',
+  end: 'end',
+  'discard-plant': 'retire',
+  regions: 'regions',
 };
 export function useResult(props: TableProps, grid: PowerGridView) {
   const now = snapshot(props, grid);
@@ -49,24 +38,15 @@ export function useResult(props: TableProps, grid: PowerGridView) {
     if (prior.revision === now.revision) return;
     const event = newResult(prior, now, grid.history);
     show(event);
-    const src = event && sounds[event.verb];
+    const cue = event && sounds[event.verb];
+    const src = cue && sources[cue];
     if (!quiet && src && document.visibilityState === 'visible') {
       audio.current?.pause();
       const next = new Audio(src);
       untrack.current?.();
-      const rates: Record<string, number> = {
-        transfer: 1.14,
-        'swap-resources': 0.85,
-        salvage: 0.74,
-        regions: 0.89,
-      };
-      next.preservesPitch = false;
-      next.playbackRate = rates[event.verb] ?? 1;
       setPlaybackVolume(
         next,
-        ['transfer', 'swap-resources', 'buy-resource'].includes(event.verb)
-          ? 0.34
-          : 0.48,
+        Object.hasOwn(resourceCues, event.verb) ? 0.34 : 0.48,
       );
       untrack.current = trackPlaybackVolume(next);
       audio.current = next;

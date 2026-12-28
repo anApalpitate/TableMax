@@ -30,20 +30,21 @@ function SignedScore({ value }: { value: number }) {
   );
 }
 
-export function Seats({ scene, open }: { scene: Scene; open: () => void }) {
+export function Seats({ scene }: { scene: Scene }) {
   const { game } = scene;
   return (
     <div className="rm-seats" aria-label="各家牌架">
       {game.seatOrder.map((id) => {
         const player = game.players[id]!;
         return (
-          <button
+          <div
+            role="group"
+            aria-label={name(scene, id)}
             className="rm-seat"
             title={name(scene, id)}
             key={id}
             data-rm-seat={id}
             data-active={game.turnSeat === id}
-            onClick={open}
           >
             <span className="rm-seated">
               <Medal scene={scene} id={id} />
@@ -68,7 +69,7 @@ export function Seats({ scene, open }: { scene: Scene; open: () => void }) {
                 <SignedScore value={player.score} /> 分
               </span>
             </span>
-          </button>
+          </div>
         );
       })}
     </div>

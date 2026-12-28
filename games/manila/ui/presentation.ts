@@ -53,6 +53,10 @@ export type ManilaCue =
   | 'setup'
   | 'wood'
   | 'coin'
+  | 'raise'
+  | 'premium'
+  | 'claim'
+  | 'voyage'
   | 'dice'
   | 'water'
   | 'bell'
@@ -73,15 +77,19 @@ export function cueFor(motion: string[]): ManilaCue | null {
   // This single track already contains the settlement bell. A payment alone
   // must never imply that another boat has reached the shipyard.
   if (has('result') && has('repair')) return 'yard-result';
-  if (has('result') || has('voyage')) return 'bell';
+  if (has('result')) return 'bell';
+  if (has('voyage')) return 'voyage';
   if (has('auction')) return 'auction';
   if (has('setup')) return 'setup';
   if (has('sail')) return 'dice';
   if (has('arrive')) return 'dock';
-  if (has('repair') || has('insurance-pay')) return 'repair';
+  if (has('repair')) return 'repair';
+  if (has('insurance-pay')) return 'claim';
   if (has('board')) return 'boarding';
   if (has('pilot')) return 'water';
-  if (has('trade') || has('bid') || has('insurance-income')) return 'coin';
+  if (has('insurance-income')) return 'premium';
+  if (has('bid')) return 'raise';
+  if (has('trade')) return 'coin';
   return has('place') ? 'wood' : null;
 }
 

@@ -2,7 +2,12 @@ import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import { AVATAR_PRESETS } from '@tablemax/protocol';
-import { figureURL, renderFigure } from './figures';
+import {
+  avatarParts,
+  miniatureParts,
+  figureURL,
+  renderFigure,
+} from './figures';
 import { avatarFor } from './avatars';
 import { portraitPng } from './portrait-png';
 
@@ -48,6 +53,12 @@ describe('table pieces for preset portraits', () => {
   });
   it('leaves custom portraits on the server path and declines unknown ids', () => {
     const custom = 'custom-' + 'a'.repeat(64);
+    for (const preset of AVATAR_PRESETS) {
+      expect(avatarParts(preset.id)).toEqual(
+        miniatureParts(Number(preset.id.slice(7))).slice(2),
+      );
+    }
+    expect(avatarParts(custom)).toEqual([]);
     expect(avatarFor(custom)).toBe('/api/avatars/' + custom);
     expect(figureURL(custom)).toBe('');
     expect(avatarFor('avatar-999')).toBe('');

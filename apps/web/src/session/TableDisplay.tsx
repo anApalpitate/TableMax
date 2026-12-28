@@ -20,6 +20,7 @@ import {
 import type { RoomView } from '@tablemax/protocol';
 import { TableHomeContext } from '@tablemax/web-host/platform';
 import { ScreenLink } from '../components/ScreenLink';
+import { avatarParts } from '../assets/figures';
 import { avatarFor } from '../assets/avatars';
 import { PlayModeControl } from '../components/PlayModeControl';
 import { SessionFeedback } from '../components/SessionFeedback';
@@ -209,6 +210,7 @@ export function TableDisplay({ view, client, table, session }: DisplayProps) {
                   resync={session.resync + rotations}
                   finished={finished}
                   avatarFor={avatarFor}
+                  avatarParts={avatarParts}
                   menu={openMenu}
                   {...(finished && session.canControl
                     ? {

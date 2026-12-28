@@ -1,6 +1,6 @@
 {
-  "version": 3,
-  "source": "OpenAI Sound, local edit (2026-12-24)",
+  "version": 4,
+  "source": "Individual sources and processing are recorded per file.",
   "files": [
     {
       "id": "place",
@@ -162,7 +162,30 @@
       "rate": 32000,
       "samples": 19641,
       "bits": 16
+    },
+    {
+      "id": "rack",
+      "file": "rack.flac",
+      "source": "Original procedural foley, TableMax 2026-12-28",
+      "description": "新一局 · 洗牌后牌架落桌",
+      "sampleRate": 32000,
+      "channels": 1,
+      "bytes": 36545,
+      "sha256": "2197bc273a929493fb49184d1dc0db9819ba68edd28c42718a5b4a14f8fd435b",
+      "seconds": 0.84,
+      "peak": 0.68,
+      "rms": 0.085677,
+      "original": "rummikub_rack.wav",
+      "originalSha256": "a9be107aefa99427764c80ce61e3741c8cd3e34191a77961c3c3dc6e1ef13e9c",
+      "decodedPcmSha256": "67b6039b9ad9ada384696ad9016be5df3fb8b82892c140147de9569107713598",
+      "runtime": "assets/games/rummikub/audio/rack.flac",
+      "runtimeBytes": 36545,
+      "runtimeSha256": "2197bc273a929493fb49184d1dc0db9819ba68edd28c42718a5b4a14f8fd435b",
+      "durationSeconds": 0.84,
+      "rate": 32000,
+      "samples": 26880,
+      "bits": 16
     }
   ],
-  "totalRuntimeBytes": 77804
+  "totalRuntimeBytes": 114349
 }

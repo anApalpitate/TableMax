@@ -20,6 +20,10 @@ import {
   type ManilaCue,
 } from './presentation';
 import wood from '../../../assets/games/manila/audio/wood-v1.flac';
+import raise from '../../../assets/games/manila/audio/raise.flac';
+import premium from '../../../assets/games/manila/audio/premium.flac';
+import claim from '../../../assets/games/manila/audio/claim.flac';
+import voyage from '../../../assets/games/manila/audio/voyage.flac';
 import coin from '../../../assets/games/manila/audio/coin-v1.flac';
 import dice from '../../../assets/games/manila/audio/dice-v1.flac';
 import water from '../../../assets/games/manila/audio/water-v1.flac';
@@ -44,6 +48,10 @@ const sources: Record<ManilaCue, string> = {
   setup,
   wood,
   coin,
+  raise,
+  premium,
+  claim,
+  voyage,
   dice,
   water,
   bell,

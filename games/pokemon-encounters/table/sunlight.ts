@@ -1,5 +1,5 @@
 import type { Layout } from './layout';
-import { terrain } from './meadow';
+import { terrain, figureMesh, type Figure } from './meadow';
 
 const vertex = `#version 300 es
 precision highp float;
@@ -142,7 +142,11 @@ export function sunlight(canvas: HTMLCanvasElement) {
     lift: number;
   };
   const variants = new Map<boolean, Layer>();
+  let pawn:
+    { parts: Figure; buffer: WebGLBuffer; vertices: number } | undefined;
   const clear = () => {
+    if (pawn) gl.deleteBuffer(pawn.buffer);
+    pawn = undefined;
     for (const { buffer } of variants.values()) gl.deleteBuffer(buffer);
     variants.clear();
   };
@@ -174,7 +178,7 @@ export function sunlight(canvas: HTMLCanvasElement) {
     throw Error('Depth texture unavailable');
   gl.enable(gl.DEPTH_TEST);
   return {
-    paint(layout: Layout, draw: boolean) {
+    paint(layout: Layout, draw: boolean, parts: Figure | undefined) {
       const scale = Math.min(
         Math.max(1, window.devicePixelRatio),
         2.25,
@@ -211,16 +215,38 @@ export function sunlight(canvas: HTMLCanvasElement) {
         variants.set(draw, layer);
       }
       const { buffer, vertices, foreground, w, h, tilt, lift } = layer;
-      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-      for (const [attribute, length, offset] of [
-        [0, 3, 0],
-        [1, 1, 12],
-        [2, 1, 16],
-      ] as const) {
-        gl.enableVertexAttribArray(attribute);
-        gl.vertexAttribPointer(attribute, length, gl.FLOAT, false, 20, offset);
+      if (parts?.length && pawn?.parts !== parts) {
+        const mesh = figureMesh(layout, parts, tilt, lift);
+        const handle = pawn?.buffer ?? gl.createBuffer();
+        if (!handle) throw Error('Miniature buffer unavailable');
+        gl.bindBuffer(gl.ARRAY_BUFFER, handle);
+        gl.bufferData(
+          gl.ARRAY_BUFFER,
+          mesh.data.subarray(0, mesh.size),
+          gl.DYNAMIC_DRAW,
+        );
+        pawn = { parts, buffer: handle, vertices: mesh.size / 5 };
       }
+      const bind = (handle: WebGLBuffer) => {
+        gl.bindBuffer(gl.ARRAY_BUFFER, handle);
+        for (const [attribute, length, offset] of [
+          [0, 3, 0],
+          [1, 1, 12],
+          [2, 1, 16],
+        ] as const) {
+          gl.enableVertexAttribArray(attribute);
+          gl.vertexAttribPointer(
+            attribute,
+            length,
+            gl.FLOAT,
+            false,
+            20,
+            offset,
+          );
+        }
+      };
       for (const shadow of [true, false]) {
+        bind(buffer);
         const program = shadow ? shade : lit;
         gl.useProgram(program);
         gl.bindFramebuffer(gl.FRAMEBUFFER, shadow ? frame : null);
@@ -245,6 +271,10 @@ export function sunlight(canvas: HTMLCanvasElement) {
           gl.drawArrays(gl.TRIANGLES, 0, foreground);
           gl.clear(gl.DEPTH_BUFFER_BIT);
           gl.drawArrays(gl.TRIANGLES, foreground, vertices - foreground);
+        }
+        if (parts?.length && pawn) {
+          bind(pawn.buffer);
+          gl.drawArrays(gl.TRIANGLES, 0, pawn.vertices);
         }
       }
     },

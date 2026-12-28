@@ -4,6 +4,8 @@ import {
   JoinSchema,
   playerNameError,
   playerNameLength,
+  playerNameTaken,
+  normalizePlayerName,
 } from './index';
 
 describe('player nickname length', () => {
@@ -40,6 +42,43 @@ describe('player nickname length', () => {
         }).success,
       ).toBe(valid);
     }
+  });
+  it('ignores invisible characters only for comparison and rejects empty spellings', () => {
+    const seats = [{ id: 'a', name: '小明' }];
+    for (const gap of [
+      '\u0000',
+      '\u0001',
+      '\u007f',
+      '\u0085',
+      '\u200b',
+      '\u200c',
+      '\u200d',
+      '\u00ad',
+      '\u2060',
+      '\ufeff',
+      '\ufe0f',
+      '\u034f',
+      '\u202e',
+      '\u3164',
+      '\u2800',
+      '\u{E0100}',
+    ]) {
+      expect(JoinSchema.safeParse({ name: ' ' + gap + ' ' }).success).toBe(
+        false,
+      );
+      expect(playerNameTaken('小' + gap + '明', seats)).toBe(true);
+      expect(
+        playerNameTaken('小明', [{ id: 'a', name: '小' + gap + '明' }]),
+      ).toBe(true);
+      expect(playerNameTaken('小' + gap + '明', seats, 'a')).toBe(false);
+    }
+    expect(normalizePlayerName('👨‍👩‍👧‍👦')).toBe('👨‍👩‍👧‍👦');
+    expect(playerNameTaken('e\u200d\u0301', [{ id: 'a', name: 'É' }])).toBe(
+      true,
+    );
+    expect(playerNameTaken('爸\u00ad爸', [{ id: 'a', name: '儿子' }])).toBe(
+      true,
+    );
   });
   it('also checks expansion caused by generation reversal', () => {
     expect(playerNameLength('dad dad dad dad')).toBe(15);

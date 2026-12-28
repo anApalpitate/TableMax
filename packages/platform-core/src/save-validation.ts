@@ -3,8 +3,7 @@ import {
   AvatarIdSchema,
   BotDifficultySchema,
   CountdownSecondsSchema,
-  normalizePlayerName,
-  playerNameError,
+  isStoredPlayerName,
 } from '@tablemax/protocol';
 import type { Save, Snapshot } from './model';
 import { requireThat } from './errors';
@@ -125,8 +124,7 @@ export function validateSave(
     requireThat(
       typeof s.id === 'string' &&
         typeof s.name === 'string' &&
-        playerNameError(s.name) === null &&
-        normalizePlayerName(s.name) === s.name &&
+        isStoredPlayerName(s.name) &&
         ['human', 'bot'].includes(s.controller) &&
         typeof s.ready === 'boolean' &&
         (s.controller === 'human'

@@ -26,6 +26,19 @@ export interface TableProps {
   menu(): void;
   replay?: () => void;
   avatarFor?: (id: string) => string;
+  /** Unmounted miniature in portrait coordinates (+Y down, +Z toward viewer). */
+  avatarParts?: (
+    id: string,
+  ) => readonly [
+    x: number,
+    y: number,
+    z: number,
+    rx: number,
+    ry: number,
+    rz: number,
+    rgb: number,
+    roll: number,
+  ][];
   /** Changes when a fresh snapshot replaces a disconnected or hidden view. */
   resync?: number;
 }

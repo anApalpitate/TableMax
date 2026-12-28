@@ -305,6 +305,19 @@ await verifyTable('pokemon-encounters', async (env) => {
           position.label > -5,
         JSON.stringify(position),
       );
+      const stage = admin.frame.locator('.pk-hero[data-pawn=figure]');
+      assert.equal(await stage.locator('button').count(), 0);
+      assert.equal(await stage.locator('.pk-standee img').isVisible(), false);
+      assert.equal(
+        await admin.frame
+          .locator('[data-garden=valley][data-miniature=true]')
+          .count(),
+        1,
+      );
+      await stage.click();
+      assert.equal(await admin.frame.locator('dialog[open]').count(), 0);
+      assert.equal(await admin.frame.locator('button.pk-seat').count(), 0);
+      await admin.capture('miniature', () => [innerWidth, innerHeight]);
       const earlier = submissions();
       await phone.frame
         .getByRole('button', { name: '全桌场地', exact: true })
@@ -890,6 +903,107 @@ await verifyTable('pokemon-encounters', async (env) => {
         rollback: true,
         muted: true,
       };
+    },
+  );
+  // Use an ordinary three-seat deal whose first draw starts a relay.
+  await withTable(
+    { ...env, matrix: true },
+    { scene: 'relay', game, seed: 9, names: ['晚风', '茶茶', '山雀'] },
+    async ({ open, host, tokens, act, view, submissions }) => {
+      const board = () => host().gameView;
+      const token = tokens.find(
+        (t) => view(t).self.seatId === board().turnSeat,
+      );
+      const admin = await open('host', undefined, { surface: 'spatial' });
+      const phone = await open('phone', token, { surface: 'flat' });
+      await admin.frame.locator('.pk-meadow[data-garden=valley]').waitFor();
+      await phone.page.setViewportSize({ width: 568, height: 320 });
+      await admin.frame
+        .getByRole('button', { name: '游戏菜单', exact: true })
+        .click();
+      await admin.frame
+        .getByRole('button', { name: '关闭面板', exact: true })
+        .click();
+      await admin.frame.locator('.pk-meadow').evaluate(() => {
+        const play = HTMLMediaElement.prototype.play;
+        window.openingFlip = [];
+        HTMLMediaElement.prototype.play = function () {
+          const result = play.call(this);
+          result.then(
+            () => {
+              if (!this.muted && !this.loop)
+                window.openingFlip.push(Math.round(this.duration * 1000));
+            },
+            () => {},
+          );
+          return result;
+        };
+      });
+      for (const [i, t] of tokens.entries()) {
+        await act(t, { type: 'initial-flip', slot: 0 });
+        if (!i)
+          await admin.frame.waitForFunction(
+            () => window.openingFlip.includes(380),
+            undefined,
+            { timeout: 5000 },
+          );
+      }
+      await act(token, { type: 'draw', source: 'deck' });
+      assert.equal(board().phase, 'zapdos-self');
+      for (const c of [admin, phone]) {
+        await c.sync();
+        const marks = c.frame.locator('[data-verb=relay] .pk-event-seat img');
+        await marks.first().waitFor();
+        assert.equal(await marks.count(), c === admin ? 2 : 1);
+        assert(
+          await marks.evaluateAll((els) =>
+            els.every((e) => e.complete && e.naturalWidth > 0),
+          ),
+        );
+      }
+      for (const c of [admin, phone]) {
+        assert(
+          await c.frame.locator('.pk-hero').evaluate((el) => {
+            const art = el
+              .querySelector('.pk-standee img')
+              .getBoundingClientRect();
+            const box = el.getBoundingClientRect();
+            return art.bottom < box.bottom && art.width <= box.width + 1;
+          }),
+        );
+      }
+      await admin.capture('passing', () => [innerWidth, innerHeight]);
+      const prev = submissions();
+      await phone.frame.locator('.pk-standee').tap();
+      assert.equal(await phone.frame.locator('.pk-journal').count(), 0);
+      await phone.frame.locator('button.pk-slot[data-spot="1"]').tap();
+      const receiver = phone.frame.locator('.pk-message .pk-event-seat');
+      await receiver.waitFor();
+      assert.equal(
+        await receiver.getAttribute('aria-label'),
+        host().seats.find(
+          (s) =>
+            s.id ===
+            board().seatOrder[
+              (board().seatOrder.indexOf(board().turnSeat) + 1) % 3
+            ],
+        ).name,
+      );
+      await phone.capture('recipient', () => [innerWidth, innerHeight]);
+      assert.equal(submissions(), prev);
+      await phone.commit(
+        phone.frame.locator('.pk-controls button.pk-primary'),
+        { observer: admin },
+      );
+      assert.equal(board().phase, 'zapdos-receive');
+      const next = tokens.find((t) => view(t).actions.length);
+      await act(next, { type: 'replace', slot: 1 });
+      await admin.sync();
+      await admin.frame.getByText(/接最后一棒/).waitFor();
+      assert.equal(
+        await admin.frame.locator('[data-verb=relay] .pk-event-seat').count(),
+        1,
+      );
     },
   );
 });

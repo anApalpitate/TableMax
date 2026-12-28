@@ -3,6 +3,7 @@ export { default as DEFAULT_SERVICE_PORT } from './default-service-port.json';
 import { playerNameError, PLAYER_NAME_INPUT_LIMIT } from './names';
 export * from './interactions';
 export {
+  isStoredPlayerName,
   normalizePlayerName,
   playerNameError,
   playerNameTaken,

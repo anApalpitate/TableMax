@@ -1,17 +1,14 @@
 import type { RoomFeedback } from '@tablemax/web-host';
 import type { PowerGridView } from '../types';
 
-export type SoundCue =
-  | 'bid'
-  | 'fuel'
-  | 'build'
-  | 'plant'
-  | 'run'
-  | 'supply'
-  | 'end'
-  | 'offer'
-  | 'step'
-  | 'retire';
+export type SoundCue = keyof typeof import('./sources').sources;
+export const resourceCues = {
+  'buy-resource': 'fuel',
+  transfer: 'transfer',
+  'swap-resources': 'exchange',
+  salvage: 'salvage',
+  'discard-salvage': 'scrap',
+} as const satisfies Record<string, SoundCue>;
 export type SavedPresentation = {
   theme: string;
   cue: SoundCue | null;
@@ -32,15 +29,16 @@ const themes: Record<string, [SoundCue | null, number, string]> = {
   build: ['build', 60, '电网连接'],
   offer: ['offer', 50, '电厂开拍'],
   run: ['run', 40, '电厂启动'],
-  'buy-resource': ['fuel', 30, '燃料入库'],
-  transfer: ['fuel', 30, '燃料转存'],
-  'swap-resources': ['fuel', 30, '燃料交换'],
-  salvage: ['fuel', 30, '燃料安置'],
-  'discard-salvage': ['fuel', 30, '燃料丢弃'],
+  'buy-resource': [resourceCues['buy-resource'], 30, '燃料入库'],
+  transfer: [resourceCues['transfer'], 30, '燃料转存'],
+  'swap-resources': [resourceCues['swap-resources'], 30, '燃料交换'],
+  salvage: [resourceCues['salvage'], 30, '燃料安置'],
+  'discard-salvage': [resourceCues['discard-salvage'], 30, '燃料丢弃'],
   bid: ['bid', 20, '报价更新'],
   'discard-plant': ['retire', 20, '淘汰旧厂'],
   round: [null, 10, '新一轮'],
-  'select-regions': [null, 10, '区域已确认'],
+  regions: ['regions', 10, '区域已确认'],
+  'select-regions': ['regions', 10, '区域已确认'],
   pass: [null, 5, '退出竞拍'],
   'pass-round': [null, 5, '本轮不买'],
 };
@@ -110,6 +108,11 @@ export function soundAllowed(
   if (!item.cue) return false;
   if (!previous) return true;
   if (now < previous.until && item.priority < previous.priority) return false;
-  const interval = item.theme === 'bid' ? 500 : item.cue === 'fuel' ? 650 : 0;
+  const interval =
+    item.theme === 'bid'
+      ? 500
+      : Object.hasOwn(resourceCues, item.theme)
+        ? 650
+        : 0;
   return now - previous.time >= interval;
 }

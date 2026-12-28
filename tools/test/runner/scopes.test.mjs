@@ -398,6 +398,9 @@ test('the cross-game bot picker requires the full source catalog scope', () => {
 test('box selection excludes game and shared checks, while exact avatar filters remain available', () => {
   const selected = selectUnitTests(root, 'box');
   assert.ok(
+    selected.selected.includes('apps/web/src/content/bot-names.test.ts'),
+  );
+  assert.ok(
     selected.selected.includes('apps/server/src/avatar-upload.test.ts'),
   );
   assert.equal(

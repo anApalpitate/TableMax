@@ -1,7 +1,8 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { LobbyButton, MenuIcon, type TableProps } from '@tablemax/web-host';
 import type { Action } from '../types';
-import { council, account, headline, standing, type Council } from './council';
+import { Seal, Company, Account, Headline } from './Notices';
+import { council, standing, type Council } from './council';
 import { Court } from './Court';
 import { Ledger, type Page } from './Ledger';
 import { useSaved } from './effects';
@@ -365,9 +366,9 @@ function Command(play: Play) {
   if (selecting) {
     const ready = t.confirm(picks);
     const wording = ready
-      ? picks.length > 2
-        ? '确认提名'
-        : commitName(t, picks)
+      ? t.targets.length
+        ? '确认刺杀'
+        : '确认提名'
       : t.targets.length
         ? '选择刺杀目标'
         : '再选 ' + (t.size - picks.length) + ' 人';
@@ -441,7 +442,7 @@ function Command(play: Play) {
         disabled={locked}
         onClick={() => submit(skip)}
       >
-        跳过 {t.number(skip.target)} 席发言
+        跳过 <Seal t={t} id={skip.target} /> 发言
       </button>
     );
   if (self?.submitted)
@@ -489,18 +490,24 @@ function Dock(play: Play) {
   if (f.host)
     return (
       <footer className="avl-base" style={{ height: f.foot }}>
-        <span>{account(t)}</span>
+        <span>
+          <Account t={t} />
+        </span>
         {t.skip || play.p.finished ? (
           <Command {...play} />
         ) : (
           <b>
-            {g.phase === 'assassinate'
-              ? '刺中梅林则邪恶胜'
-              : g.phase === 'team' && g.rejectedTeams === 4
-                ? '再否决一队，邪恶胜'
-                : g.phase === 'discussion'
-                  ? '队长 ' + t.number(g.leader) + ' 席'
-                  : t.needed + ' 张失败牌即失败'}
+            {g.phase === 'assassinate' ? (
+              '刺中梅林则邪恶胜'
+            ) : g.phase === 'team' && g.rejectedTeams === 4 ? (
+              '再否决一队，邪恶胜'
+            ) : g.phase === 'discussion' ? (
+              <>
+                队长 <Seal t={t} id={g.leader} />
+              </>
+            ) : (
+              t.needed + ' 张失败牌即失败'
+            )}
           </b>
         )}
       </footer>
@@ -533,9 +540,14 @@ function Dock(play: Play) {
       <div className="avl-choices" style={{ minHeight: f.control }}>
         {t.selecting && (
           <span>
-            {picks.length
-              ? '预选 ' + picks.map(t.number).join('、') + ' 席'
-              : '点选骑士'}
+            {picks.length ? (
+              <>
+                {t.targets.length ? '目标' : '预选'}{' '}
+                <Company t={t} ids={picks} />
+              </>
+            ) : (
+              '点选骑士'
+            )}
           </span>
         )}
         {!t.selecting && g.phase === 'vote' && t.actions.length > 0 && (
@@ -551,16 +563,24 @@ function Dock(play: Play) {
 function Banner({ t, f }: Play) {
   const { g } = t;
   const group =
-    g.team.length && ['discussion', 'vote', 'quest'].includes(g.phase)
-      ? '出征 ' + t.ids(g.team) + ' 席'
-      : '';
+    g.team.length && ['discussion', 'vote', 'quest'].includes(g.phase) ? (
+      <>
+        出征 <Company t={t} ids={g.team} />
+      </>
+    ) : (
+      ''
+    );
   const message =
     group ||
-    (!f.host && g.phase !== 'reveal'
-      ? g.phase === 'team' && !t.last && t.selecting
-        ? '再点可撤下'
-        : account(t)
-      : '');
+    (!f.host && g.phase !== 'reveal' ? (
+      g.phase === 'team' && !t.last && t.selecting ? (
+        '再点可撤下'
+      ) : (
+        <Account t={t} />
+      )
+    ) : (
+      ''
+    ));
   return (
     <div
       className="avl-banner"
@@ -573,7 +593,9 @@ function Banner({ t, f }: Play) {
           任务 {g.questNumber} 第 {g.proposalNumber} 队
         </span>
       )}
-      <b>{headline(t)}</b>
+      <b>
+        <Headline t={t} />
+      </b>
       {message && <span>{message}</span>}
     </div>
   );

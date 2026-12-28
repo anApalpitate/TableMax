@@ -30,6 +30,27 @@ function feedback(verbs: string[]): RoomFeedback {
   };
 }
 describe('Power Grid saved presentation', () => {
+  it('uses distinct cues for all saved resource operations while preserving throttling', () => {
+    const game = view();
+    const events = [
+      'buy-resource',
+      'transfer',
+      'swap-resources',
+      'salvage',
+      'discard-salvage',
+    ].map((v) => classifySaved(feedback([v]), game, game)!);
+    expect(events.map((e) => e.cue)).toEqual([
+      'fuel',
+      'transfer',
+      'exchange',
+      'salvage',
+      'scrap',
+    ]);
+    for (const event of events)
+      expect(
+        soundAllowed({ time: 1000, until: 1200, priority: 30 }, event, 1649),
+      ).toBe(false);
+  });
   it('prioritizes actual purchase, supply and ending in compound saved results', () => {
     const game = view();
     expect(

@@ -27,6 +27,32 @@ await verifyTable('catalog', async (env) => {
         p = player.page;
       const revision = host().revision;
       const before = submissions();
+      const picker = a.locator('#bot-difficulty');
+      if (
+        await a.evaluate(
+          () =>
+            CSS.supports('appearance', 'base-select') &&
+            CSS.supports('selector(select::picker(select))'),
+        )
+      ) {
+        const value = await picker.inputValue();
+        await picker.click();
+        await a.locator('#bot-difficulty:open').waitFor();
+        assert(
+          await picker.evaluate((el) =>
+            [...el.options].every(
+              (o) => o.getBoundingClientRect().height >= 44,
+            ),
+          ),
+        );
+        await manager.capture('picker', measure);
+        await a.keyboard.press('Escape');
+        assert.equal(await picker.inputValue(), value);
+        assert.equal(
+          await picker.evaluate((el) => document.activeElement === el),
+          true,
+        );
+      }
       await button(a, '设置').click();
       const settings = modal(a, '设置');
       await button(settings, '游戏').click();
@@ -128,6 +154,9 @@ await verifyTable('catalog', async (env) => {
       await button(seats, '逗号编辑名称').click();
       const edit = modal(a, '修改名称'),
         entry = edit.locator('input');
+      await entry.fill('豆\u200d沙包');
+      await edit.getByText(/这个昵称已有人用/).waitFor();
+      assert(await button(edit, '保存名称').isDisabled());
       await entry.fill('豆沙包');
       await edit.getByText(/这个昵称已有人用/).waitFor();
       assert(await button(edit, '保存名称').isDisabled());

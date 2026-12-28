@@ -764,7 +764,7 @@ function Turn({
             }}
           />
         ) : !self && playing ? (
-          <Seats scene={scene} open={openLedger} />
+          <Seats scene={scene} />
         ) : null}
       </main>
       {overlay && (

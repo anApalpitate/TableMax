@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { TableProps } from '@tablemax/web-host';
 import type { RummikubView } from '../types';
 import { savedTileSound } from '../ui/saved-audio';
+import rack from '../../../assets/games/rummikub/audio/rack.flac';
 import place from '../../../assets/games/rummikub/audio/place-v1.flac?url';
 import draw from '../../../assets/games/rummikub/audio/draw-v1.flac?url';
 import win from '../../../assets/games/rummikub/audio/win-v1.flac?url';
@@ -11,7 +12,7 @@ import regroup from '../../../assets/games/rummikub/audio/regroup.flac?url';
 import pass from '../../../assets/games/rummikub/audio/pass.flac?url';
 import blocked from '../../../assets/games/rummikub/audio/blocked.flac?url';
 
-const sounds = { place, draw, win, opening, regroup, pass, blocked };
+const sounds = { rack, place, draw, win, opening, regroup, pass, blocked };
 type Cue = keyof typeof sounds;
 type Snapshot = {
   instance: string;

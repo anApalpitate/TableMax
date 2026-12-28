@@ -327,6 +327,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.sun-bank button.sun-note {
+  background: linear-gradient(#21766e, #104951);
+  border: 2px solid #ffe092;
+}
 .sun-bank button.sun-note:hover {
   background: #135964;
 }
@@ -1057,7 +1061,8 @@
 }
 
 @container (height < 620px) {
-  .sun-bank[data-role='player'] .sun-paper {
+  .sun-bank[data-role] .sun-paper,
+  .sun-bank[data-role] .sun-paper[data-page='goods'] {
     display: grid;
     grid-template-columns: minmax(0, 1fr) clamp(98px, 16cqw, 108px);
     grid-template-rows: minmax(0, 1fr);
@@ -1078,6 +1083,9 @@
   }
   .sun-bank .sun-paper header div {
     display: contents;
+  }
+  .sun-bank[data-role='host'] .sun-paper header h2 {
+    font-size: 20px;
   }
   .sun-bank .sun-paper header h2 {
     text-wrap: balance;

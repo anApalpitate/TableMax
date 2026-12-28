@@ -60,6 +60,7 @@ const unitScopes = {
   'apps/web/src/assets/figures.test.ts': ['box', 'shared'],
   'apps/web/src/assets/cover-tone.test.ts': ['box'],
   'apps/web/src/components/game-library/filter.test.ts': ['box'],
+  'apps/web/src/content/bot-names.test.ts': ['box'],
   'apps/web/src/content/feedback.test.ts': ['box', 'shared'],
   'apps/web/src/components/notifications/notification-center.test.ts': ['box'],
   'apps/desktop/src/audio-controller.test.ts': ['shared'],
@@ -353,7 +354,7 @@ const verificationScopes = {
   },
   'tools/test/games/ra/verify-sun-boat.mjs': {
     scopes: ['game:ra', 'shared'],
-    scene: 'epochs auctions disasters boat',
+    scene: 'sun-boat auctions disasters boat',
   },
   'tools/test/games/manila/verify-spatial-table.mjs': {
     scopes: ['game:manila', 'shared'],

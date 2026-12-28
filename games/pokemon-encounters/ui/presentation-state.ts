@@ -24,6 +24,8 @@ const originalGrid = topology(original.layout);
 export type EffectTheme = 'mew' | 'zapdos' | 'snorlax' | 'charizard' | 'rocket';
 export type SoundCue =
   | 'draw'
+  | 'flip'
+  | 'decline'
   | 'replace'
   | 'effect-complete'
   | 'discard'
@@ -132,6 +134,8 @@ export function soundRecipe(
         3,
       ),
     ];
+  if (action?.verb === 'initial-flip') return [cue('flip', 'effect', 1)];
+  if (action?.verb === 'decline') return [cue('decline', 'effect', 1)];
   if (action?.verb === 'deal' || action?.verb === 'discard')
     return [cue(action.verb, 'effect', 1)];
   if (effects.coin) {

@@ -32,6 +32,35 @@ it('rejects oversized names and unsupported stored names without changing seats'
   );
   expect(repository.value).toEqual(before);
 });
+it('restores names accepted at the previous validation boundary without admitting new invisible names', async () => {
+  const repository = new Repository();
+  let room = new RoomCoordinator(rules, bot, repository);
+  const key = token();
+  const original = await room.join('旧名', key);
+  const seat = repository.value!.seats[0]!;
+  for (const spelling of ['\u200d', 'd\u00adad', '小\u200c明']) {
+    seat.name = spelling;
+    const before = structuredClone(repository.value);
+    room = new RoomCoordinator(rules, bot, repository);
+    expect(room.view(original.token).seats[0]!.name).toBe(spelling);
+    expect(await room.join('旧名', key)).toEqual(original);
+    if (spelling === '\u200d')
+      await expect(room.join(spelling, token())).rejects.toThrow(
+        'invalid-name',
+      );
+    else
+      await expect(
+        room.join(spelling === '小\u200c明' ? '小明' : '儿子'),
+      ).rejects.toThrow('name-taken');
+    expect(repository.value).toEqual(before);
+  }
+  for (const invalid of ['\u200b', '爸爸', ' 旧名 ']) {
+    seat.name = invalid;
+    expect(() => new RoomCoordinator(rules, bot, repository)).toThrow(
+      'damaged-save',
+    );
+  }
+});
 function run(
   room: RoomCoordinator,
   command: Command['command'],
@@ -235,6 +264,16 @@ it('claims the displayed name once across concurrent joins, offline seats, bots 
   expect(room.view().seats).toHaveLength(1);
   const a = await room.join('Lily', key);
   const b = await room.join('月亮');
+  for (const name of ['月\u200d亮', '月\u200c亮', '月\u00ad亮']) {
+    await expect(room.join(name)).rejects.toThrow('name-taken');
+    expect(
+      await run(room, {
+        type: 'set-seat-name',
+        seatId: room.view(a.token).self.seatId!,
+        name,
+      }),
+    ).toMatchObject({ ok: false, reason: 'name-taken' });
+  }
   const first = room.view(a.token).self.seatId!;
   const second = room.view(b.token).self.seatId!;
   const before = room.view();

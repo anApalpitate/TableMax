@@ -154,8 +154,8 @@ export function Patrons() {
         const status = active || live ? seatStatus(game, id) : '候场';
         const brief = work.slice(-4);
         return (
-          <button
-            type="button"
+          <div
+            role="group"
             key={id}
             data-buyer={id}
             data-table-hint={person.name}
@@ -175,11 +175,15 @@ export function Patrons() {
               work.length +
               ' 幅'
             }
-            onClick={() => open({ seat: id })}
           >
-            <div className="ma-portrait">
+            <button
+              type="button"
+              className="ma-portrait"
+              aria-label={'查看' + person.name + '的馆藏'}
+              onClick={() => open({ seat: id })}
+            >
               {avatarFor && <img src={avatarFor(person.avatarId)} alt="" />}
-            </div>
+            </button>
             <div className="ma-identity">
               <Seat id={id} full />
               {game.self?.seatId === id && <span>我</span>}
@@ -197,7 +201,7 @@ export function Patrons() {
               <span>藏 {work.length}</span>
               <span>手 {game.players[id]!.handCount}</span>
             </div>
-          </button>
+          </div>
         );
       })}
     </div>

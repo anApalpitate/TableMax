@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { Action, Role } from '../types';
 import { ROLE_NAMES, configuredRoles } from '../config';
-import { alignment, teamCount, account, type Council } from './council';
+import { Account } from './Notices';
+import { alignment, teamCount, type Council } from './council';
 import roles from '../../../assets/games/avalon/roles.webp?url';
 import mordred from '../../../assets/games/avalon/mordred.webp?url';
 import oberon from '../../../assets/games/avalon/oberon.webp?url';
@@ -229,13 +230,15 @@ function History({ t }: { t: Council }) {
   return (
     <article className="avl-record">
       <h2>
-        {g.winner
-          ? account(t)
-          : '第 ' +
-            g.questNumber +
-            ' 次任务 · 连续否决 ' +
-            g.rejectedTeams +
-            ' 队'}
+        {g.winner ? (
+          <Account t={t} />
+        ) : (
+          '第 ' +
+          g.questNumber +
+          ' 次任务 · 连续否决 ' +
+          g.rejectedTeams +
+          ' 队'
+        )}
       </h2>
       <ol className="avl-route-book">
         {g.questSizes.map((n, i) => {

@@ -29,7 +29,7 @@ export function savedTileSound(
   if (!event) return null;
   if (game.phase !== 'playing' || event.verb === 'game-ended')
     return game.results.at(-1)?.reason === 'blocked' ? 'blocked' : 'win';
-  if (event.verb === 'next-game') return 'place';
+  if (event.verb === 'next-game') return 'rack';
   if (event.verb !== 'submit-turn') return event.verb;
   if (
     previous &&

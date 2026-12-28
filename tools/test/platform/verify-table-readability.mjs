@@ -142,6 +142,35 @@ await verifyTable('catalog', async (env) => {
         for (const c of [admin, desk, user]) {
           await checkTablePaint(c.frame, id, c.device);
           await snap(c, 'table');
+          const status = {
+            'pokemon-encounters': '.pk-seat,.pk-hero',
+            'modern-art': '.ma-patron',
+            ra: '.sun-wait,.sun-store',
+            rummikub: '.rm-seat',
+          }[id];
+          if (status) {
+            const passive = c.frame.locator(status);
+            assert(
+              await passive.evaluateAll((nodes) =>
+                nodes.every((n) => !n.matches('button,[role=button],a[href]')),
+              ),
+            );
+            if (await passive.count()) {
+              const notice = passive.first();
+              const rect = await notice.boundingBox();
+              await notice.click({
+                position: { x: rect.width * 0.67, y: rect.height * 0.5 },
+              });
+              assert.equal(
+                await c.frame
+                  .locator(
+                    '.table-playfield [role=dialog]:visible, .table-playfield dialog[open]',
+                  )
+                  .count(),
+                0,
+              );
+            }
+          }
         }
         if (process.env.TABLEMAX_REVIEW_PROGRESS === '1') {
           const memory = new Map(),

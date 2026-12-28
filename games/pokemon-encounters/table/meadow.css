@@ -566,6 +566,8 @@
   box-shadow: 0 0 4px #64fc98;
 }
 .pk-meadow .pk-seat {
+  display: flex;
+  justify-content: center;
   container-type: size;
   align-items: end;
   z-index: 2;
@@ -652,11 +654,19 @@
   background: radial-gradient(ellipse, #654e26a1, transparent 70%);
   pointer-events: none;
 }
+.pk-meadow[data-miniature='true'][data-garden='valley']
+  .pk-hero[data-pawn='figure']
+  :is(.pk-standee, .pk-shadow) {
+  visibility: hidden;
+}
 .pk-meadow .pk-standee {
+  display: flex;
+  justify-content: center;
+  align-items: center;
   position: absolute;
-  inset: 0 0 11%;
+  inset: 0 0 17%;
   width: 100%;
-  height: 89%;
+  height: 83%;
 }
 .pk-standee img {
   width: 100%;
@@ -806,6 +816,16 @@
 .pk-meadow .pk-source {
   border-radius: 12%;
   align-items: end;
+}
+.pk-meadow div.pk-source {
+  display: flex;
+  justify-content: center;
+}
+.pk-meadow .pk-source button.pk-tag {
+  background: var(--pk-board);
+  border: 2px solid #ffd47c;
+  font-size: var(--pk-small);
+  padding-inline: 0.4em;
 }
 .pk-source .pk-tag {
   position: absolute;

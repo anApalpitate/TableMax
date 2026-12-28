@@ -323,6 +323,21 @@ describe('saved effects follow actions as well as visible changes', () => {
     expect(soundCues('draw', draw, after)).toEqual(['rocket', 'meowth']);
     expect(savedChanges(after, structuredClone(after))).toEqual([]);
   });
+  it('distinguishes opening flips from ordinary draws and declining an ability', () => {
+    expect(
+      soundCues('draw', action('initial-flip', 'ordinary-6'), view()),
+    ).toEqual(['flip']);
+    expect(soundCues('draw', action('draw', 'ordinary-6'), view())).toEqual([
+      'draw',
+    ]);
+    expect(
+      soundCues(
+        'effect-complete',
+        action('decline', 'special-snorlax'),
+        view(),
+      ),
+    ).toEqual(['decline']);
+  });
   it('prioritizes a winner cue over the final action theme', () => {
     const game = view();
     game.matchWinners = ['S1', 'S2'];

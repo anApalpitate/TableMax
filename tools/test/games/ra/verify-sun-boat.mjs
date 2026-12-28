@@ -135,6 +135,47 @@ await verifyTable('ra', async (env) => {
           );
         }),
       );
+      const original = admin.page.viewportSize();
+      await board(admin).locator('.sun-progress').click();
+      const hostLog = board(admin).locator('.sun-paper[data-page=recent]');
+      await hostLog.waitFor();
+      for (const [width, height] of [
+        [960, 540],
+        [712, 336],
+      ]) {
+        await admin.page.setViewportSize({ width, height });
+        await admin.frame.waitForFunction((w) => innerWidth === w, width);
+        const metrics = await admin.capture('records-' + width, () => {
+          const paper = document.querySelector('.sun-paper');
+          const header = paper.querySelector('header');
+          const body = paper
+            .querySelector('.sun-pages')
+            .getBoundingClientRect();
+          const close = paper
+            .querySelector('.sun-close')
+            .getBoundingClientRect();
+          return {
+            room: body.height / innerHeight,
+            gap: header.getBoundingClientRect().left - body.right,
+            overflow: header.scrollHeight - header.clientHeight,
+            hit: !!document
+              .elementFromPoint(
+                close.x + close.width / 2,
+                close.y + close.height / 2,
+              )
+              ?.closest('.sun-close'),
+          };
+        });
+        assert(
+          metrics.room >= 0.91 &&
+            metrics.gap >= -1 &&
+            metrics.overflow <= 1 &&
+            metrics.hit,
+          JSON.stringify(metrics),
+        );
+      }
+      await hostLog.locator('.sun-close').click();
+      await admin.page.setViewportSize(original);
       let readDuringTurn = false,
         enlargedTile = false;
       const eras = [current().epoch];

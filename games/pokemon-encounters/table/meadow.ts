@@ -1,5 +1,45 @@
+import type { TableProps } from '@tablemax/web-host';
 import { Mesh, Material as M, tau } from './geometry';
 import { base, mid, standCentre, type Layout, type Rect } from './layout';
+
+export type Figure = ReturnType<NonNullable<TableProps['avatarParts']>>;
+
+export function figureMesh(
+  layout: Layout,
+  parts: Figure,
+  tilt: number,
+  lift: number,
+) {
+  const mesh = new Mesh();
+  const { stage, unit } = layout;
+  const x0 = mid(stage) / unit;
+  const y0 = ((stage.y + standCentre(layout)) / unit + 31 * lift) / tilt;
+  // Set the shoulders into the actual cap. Tilt the face toward the camera
+  // while keeping the pivot at the contact point, independent of seat count.
+  const scale = Math.min(stage.w * 0.41, stage.h * 0.38) / unit;
+  const pitch = Math.asin(tilt) * 0.76,
+    c = Math.cos(pitch),
+    s = Math.sin(pitch);
+  for (const [x, y, z, rx, ry, rz, color, roll] of parts) {
+    const cos = Math.cos(roll),
+      sin = Math.sin(roll);
+    mesh.ellipsoid(
+      (a, b, d) => {
+        const right = x + a * rx * cos - b * ry * sin;
+        const up = 0.76 - y - a * rx * sin - b * ry * cos;
+        const front = z + d * rz;
+        return [
+          x0 + right * scale,
+          y0 + (front * c - up * s) * scale,
+          37 + (up * c + front * s) * scale,
+        ];
+      },
+      color,
+      Math.max(rx, ry, rz) > 0.3 ? 28 : 14,
+    );
+  }
+  return mesh;
+}
 
 export function terrain(layout: Layout, draw: boolean) {
   const mesh = new Mesh();

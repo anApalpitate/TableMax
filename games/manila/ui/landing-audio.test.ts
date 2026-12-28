@@ -8,7 +8,13 @@ it('plays at most one destination after sailing and respects higher results', ()
     expect(landingAfterRoll([...dock, 'manila:' + kind])).toBeNull();
   expect(cueFor(['manila:auction'])).toBe('auction');
   expect(cueFor(['manila:setup'])).toBe('setup');
-  expect(cueFor(['manila:voyage'])).toBe('bell');
+  expect(cueFor(['manila:voyage'])).toBe('voyage');
+  expect(cueFor(['manila:trade'])).toBe('coin');
+  expect(cueFor(['manila:bid'])).toBe('raise');
+  expect(cueFor(['manila:place:insurance', 'manila:insurance-income'])).toBe(
+    'premium',
+  );
+  expect(cueFor(['manila:bid', 'manila:auction'])).toBe('auction');
 });
 
 it('distinguishes an actual shipyard landing from an insurance payment', () => {
@@ -19,6 +25,6 @@ it('distinguishes an actual shipyard landing from an insurance payment', () => {
   expect(cueFor([...finalRoll, 'manila:ended'])).toBe('celebration');
   expect(cueFor([...finalRoll, 'manila:plunder:silk'])).toBe('pirate');
   expect(cueFor(['manila:result', 'manila:insurance-pay'])).toBe('bell');
-  expect(cueFor(['manila:insurance-pay'])).toBe('repair');
+  expect(cueFor(['manila:insurance-pay'])).toBe('claim');
   expect(cueFor(['manila:result', 'manila:arrive:silk'])).toBe('bell');
 });

@@ -17,6 +17,7 @@ function sfx(t: Field, e: Entry) {
     a = e.action;
   if (t.result)
     return t.phase === 'match-result' ? 'match-result-v1' : 'round-result-v1';
+  if (a?.verb === 'initial-flip') return 'flip';
   if (a?.verb === 'deal') return 'deal';
   if (a?.verb === 'discard') return 'discard';
   if (a?.verb === 'draw') {
@@ -31,11 +32,10 @@ function sfx(t: Field, e: Entry) {
   if (a?.ability === 'special-team-rocket') return 'rocket-return-v1';
   if (a?.verb === 'swap') return 'snorlax-v1';
   if (a?.verb === 'peek') return 'charizard-v1';
-  if (a?.verb === 'close-peek' || a?.verb === 'decline')
-    return 'effect-complete-v1';
+  if (a?.verb === 'decline') return 'decline';
+  if (a?.verb === 'close-peek') return 'effect-complete-v1';
   if (a?.verb === 'mew-target') return 'mew-v1';
   if (a?.verb === 'zapdos-pass') return 'zapdos-v1';
-  if (a?.verb === 'initial-flip') return 'draw-v1';
   return 'replace-v1';
 }
 type Moment = { id: string; entry: Entry; sound: string };
@@ -76,9 +76,14 @@ export function useReceipt(t: Field, props: TableProps) {
     if (!file) return;
     const voice = new Audio(file);
     // Keep routine card movements below character and result cues.
-    const mechanical = ['deal', 'discard', 'draw-v1', 'replace-v1'].includes(
-      moment.sound,
-    );
+    const mechanical = [
+      'deal',
+      'flip',
+      'decline',
+      'discard',
+      'draw-v1',
+      'replace-v1',
+    ].includes(moment.sound);
     setPlaybackVolume(voice, mechanical ? 0.32 : SOUND_PLAYBACK_VOLUME);
     const untrack = trackPlaybackVolume(voice);
     void voice.play().catch(() => {});

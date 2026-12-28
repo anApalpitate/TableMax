@@ -618,5 +618,41 @@
     "originalSha256": "332e218fb5913c7c3efa23a24afd283b624e1574f4c2288eb88cf28dffb954af",
     "decodedPcmSha256": "365f5224600732d7d513db061bf40abc7ade9eace261d062b4c1390353999c3d",
     "verification": "artifacts/maintenance/v1.0.3/pokemon-final-revision/lossless-audio.json"
+  },
+  {
+    "id": "pokemon-encounters/audio/flip",
+    "file": "flip.flac",
+    "source": "Original procedural foley, TableMax 2026-12-28",
+    "description": "首翻 · 纸牌翻面轻弹",
+    "sampleRate": 32000,
+    "channels": 1,
+    "bytes": 20494,
+    "sha256": "85f02b40e838c5048a991c3ff25eafa734d128370d9ce8bfd31e03b935f493f8",
+    "seconds": 0.38,
+    "peak": 0.68,
+    "rms": 0.074624,
+    "original": "pokemon-encounters_flip.wav",
+    "originalSha256": "79041b8fbc575d1f36f9c3f847833699c8efda1a66e1cdaf04b855af568c8bd6",
+    "decodedPcmSha256": "7438879279a40af98df7ae1f832ed282f8ecf6e31fbd3f16c59a14af4d26de6c",
+    "path": "flip.flac",
+    "encoding": "FLAC PCM16"
+  },
+  {
+    "id": "pokemon-encounters/audio/decline",
+    "file": "decline.flac",
+    "source": "Original procedural foley, TableMax 2026-12-28",
+    "description": "放弃能力 · 短促收回声",
+    "sampleRate": 32000,
+    "channels": 1,
+    "bytes": 15834,
+    "sha256": "906571e4558bed886326277b5966f121b20741bbdbe7e11573c2bce0838d6c86",
+    "seconds": 0.25,
+    "peak": 0.5211,
+    "rms": 0.088,
+    "original": "pokemon-encounters_decline.wav",
+    "originalSha256": "82fe46bf11261ce8dae1d2ab70dc23f49dabb190824e4727eba97edee2f6000d",
+    "decodedPcmSha256": "071b10b0b44f75caba97cf09720b53106e716842cc2f08470ebb50e708aca167",
+    "path": "decline.flac",
+    "encoding": "FLAC PCM16"
   }
 ]

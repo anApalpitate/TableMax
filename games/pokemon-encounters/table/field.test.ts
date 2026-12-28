@@ -46,6 +46,23 @@ function table(s: State, id?: string) {
   } as unknown as TableProps['view']);
 }
 describe('Meadow table', () => {
+  it('shows the correct public relay recipient until the last pass', () => {
+    let s = startWith('special-zapdos');
+    for (let i = 0; i < seats.length; i++) {
+      const active = actor(s);
+      const t = table(s, active);
+      const recipient =
+        i === seats.length - 1
+          ? undefined
+          : seats[(seats.indexOf(active) + 1) % seats.length];
+      expect(t.recipient).toBe(recipient);
+      expect(table(s).recipient).toBe(recipient);
+      expect(t.outcome({ first: 1 })).toBe(
+        recipient ? '暗牌 → ' : '暗牌 → 弃牌堆底',
+      );
+      s = apply(s, { type: 'replace', slot: 1 });
+    }
+  });
   it('uses the specific authorized Mew target and completes the second replacement', () => {
     let state = startWith('special-mew');
     const seat = actor(state),

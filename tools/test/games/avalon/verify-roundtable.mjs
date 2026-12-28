@@ -267,6 +267,14 @@ await verifyTable('avalon', async (env) => {
       );
       for (const id of first.team) await press(phone, seatButton(phone, id));
       assert.deepEqual(phone.checkpoint(), preview);
+      assert.equal(
+        await phone.frame.locator('.avl-choices .avl-seal img').count(),
+        first.team.length,
+      );
+      assert.equal(
+        await admin.frame.locator('.avl-banner b .avl-seal img').count(),
+        1,
+      );
       assert.equal((await snap(phone, 'draft')).selected, first.team.length);
       assert.equal((await snap(admin, 'waiting')).selected, 0);
       assert.equal(
@@ -277,6 +285,17 @@ await verifyTable('avalon', async (env) => {
       await sync();
       assert.equal(table().phase, 'discussion');
       await cue(790);
+      for (const client of clients) {
+        assert.equal(
+          await client.frame.locator('.avl-banner .avl-company img').count(),
+          first.team.length,
+        );
+        assert.equal(
+          await client.frame.locator('.avl-banner b .avl-seal img').count(),
+          1,
+        );
+      }
+      await snap(admin, 'speaker');
       assert.deepEqual(table().team, first.team);
       assert.deepEqual(committed().team, first.team);
       checks.push(
@@ -430,6 +449,10 @@ await verifyTable('avalon', async (env) => {
       );
       assert.equal(table().assassinationTarget, null);
       assert.equal(table().revealedRoles, null);
+      assert.equal(
+        await player.frame.locator('.avl-choices .avl-seal img').count(),
+        1,
+      );
       await player.commit(button(player, /^确认刺杀/), { observer: admin });
       await sync();
       assert.equal(table().phase, 'ended');

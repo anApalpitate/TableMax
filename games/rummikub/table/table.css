@@ -456,9 +456,7 @@
       .rm-draw,
       .rm-sort,
       .rm-join,
-      .rm-gap,
-      .rm-actor,
-      .rm-seat
+      .rm-gap
     ):hover {
     filter: brightness(1.11);
   }

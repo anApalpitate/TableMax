@@ -45,7 +45,12 @@ const coats = [
   0xffcd42,
   0xdce9e4,
 ];
-export function miniatureParts(n: number, blink = false) {
+export function avatarParts(id: string) {
+  return /^avatar-[1-9]\d?$/.test(id)
+    ? miniatureParts(Number(id.slice(7)), false, false)
+    : [];
+}
+export function miniatureParts(n: number, blink = false, mounted = true) {
   const body = coats[n - 1];
   if (!body) return [];
   const pieces: Part[] = [];
@@ -77,8 +82,8 @@ export function miniatureParts(n: number, blink = false) {
   const base = n === 17 ? 0.92 : 1;
   const earTone = n === 8 ? 0x302932 : n === 13 || n === 21 ? 0x74442e : body;
   // Plinth, shoulders, collar, brass clasp.
-  oval(0, 0.85, 0, 0.66, 0.13, 0.48, 0x653827);
-  oval(0, 0.79, 0, 0.64, 0.11, 0.47, 0xecad4f);
+  if (mounted) oval(0, 0.85, 0, 0.66, 0.13, 0.48, 0x653827);
+  if (mounted) oval(0, 0.79, 0, 0.64, 0.11, 0.47, 0xecad4f);
   oval(0, 0.6, 0, 0.49, 0.26, 0.4, body);
   oval(0, 0.63, 0.23, 0.29, 0.2, 0.24, cream);
   both((s) => oval(0.376 * s, 0.625, 0.05, 0.125, 0.224, 0.19, body, 0.54 * s));

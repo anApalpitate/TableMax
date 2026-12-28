@@ -16,6 +16,8 @@ import {
 } from './presentation-state';
 import { SavedSoundPlayer } from './sound-player';
 import { SOUND_MAX_LATE_MS } from './sound-timing';
+import flip from '../../../assets/games/pokemon-encounters/audio/flip.flac';
+import decline from '../../../assets/games/pokemon-encounters/audio/decline.flac';
 import draw from '../../../assets/games/pokemon-encounters/audio/draw-v1.flac';
 import discard from '../../../assets/games/pokemon-encounters/audio/discard.flac';
 import deal from '../../../assets/games/pokemon-encounters/audio/deal.flac';
@@ -42,6 +44,8 @@ const sources: Record<SoundCue, string> = {
   discard,
   deal,
   draw,
+  flip,
+  decline,
   replace,
   'effect-complete': effect,
   'round-result': result,

@@ -67,7 +67,6 @@ export function field(view: View) {
   const member = (id: string) => view.seats.find((s) => s.id === id);
   const name = (id: string) => member(id)?.name || number(id) + ' 号';
   const who = (id: string) => (id === me ? '你' : name(id));
-  const short = (id: string) => (id === me ? '你' : number(id) + ' 号');
   const next = (id: string) => order[number(id) % order.length]!;
   const result = game.roundResult;
   const winners =
@@ -93,6 +92,7 @@ export function field(view: View) {
   const looking = phase === 'charizard-choice';
   const passing = phase === 'zapdos-receive' || phase === 'zapdos-self';
   const lastPass = passing && actor && next(actor) === turnSeat;
+  const recipient = passing && actor && !lastPass ? next(actor) : undefined;
   const focus =
     peek?.card ??
     held ??
@@ -159,8 +159,7 @@ export function field(view: View) {
     if (dealt) return '翻开后全桌可见';
     if (targets.length) return brief + ' 将交给你';
     if (phase === 'rocket-pikachu') return '每人弃掉这格的牌，补一张明牌';
-    if (passing && actor)
-      return brief + ' → ' + (lastPass ? '弃牌堆底' : short(next(actor)));
+    if (passing) return brief + (recipient ? ' → ' : ' → 弃牌堆底');
     return brief + ' → 弃牌堆顶';
   }
   function confirm(d: Choice) {
@@ -237,15 +236,13 @@ export function field(view: View) {
     member,
     number,
     name,
-    short,
+    recipient,
     who,
-    next,
     targets,
     swap,
     looking,
     dealt,
     passing,
-    lastPass,
     actions,
     playing,
     find,

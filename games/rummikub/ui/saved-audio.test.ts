@@ -73,5 +73,5 @@ it('classifies committed table changes independently of ordering', () => {
       { ...view, latest: { ...view.latest!, verb: 'next-game' } },
       before,
     ),
-  ).toBe('place');
+  ).toBe('rack');
 });

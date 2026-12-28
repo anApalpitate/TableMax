@@ -15,13 +15,22 @@ import { Camp, Spotlight, type Page, type CampProps } from './Camp';
 import { Journal } from './Journal';
 import { Tile } from './Pieces';
 import { landscape, type Layout } from './layout';
+import type { Figure } from './meadow';
 import { sunlight } from './sunlight';
 import { useReceipt } from './receipt';
 import { useAutoViewPreference } from './view-preference';
 import { WholeTable } from './WholeTable';
 import './meadow.css';
 
-function Garden({ layout, draw }: { layout: Layout; draw: boolean }) {
+function Garden({
+  layout,
+  draw,
+  parts,
+}: {
+  layout: Layout;
+  draw: boolean;
+  parts: Figure | undefined;
+}) {
   const node = useRef<HTMLCanvasElement>(null);
   const scene = useRef<ReturnType<typeof sunlight>>(undefined);
   const [version, refresh] = useState(0);
@@ -54,7 +63,7 @@ function Garden({ layout, draw }: { layout: Layout; draw: boolean }) {
     const canvas = node.current!;
     if (lostContext.current) return;
     try {
-      scene.current?.paint(layout, draw);
+      scene.current?.paint(layout, draw, parts);
       canvas.parentElement?.setAttribute(
         'data-garden',
         scene.current ? 'valley' : 'paper',
@@ -62,7 +71,7 @@ function Garden({ layout, draw }: { layout: Layout; draw: boolean }) {
     } catch {
       canvas.parentElement?.setAttribute('data-garden', 'paper');
     }
-  }, [layout, draw, version]);
+  }, [layout, draw, version, parts]);
   return <canvas className="pk-world" aria-hidden="true" ref={node} />;
 }
 
@@ -109,6 +118,14 @@ export default function Meadow(props: TableProps) {
   const t = useMemo(() => field(view), [view]);
   const { publicTable, stamp } = t;
   const draw = t.dealt || t.phase === 'draw';
+  const pawnId =
+    !props.light && !t.focus && !t.result && (!draw || publicTable)
+      ? t.member(t.actor ?? t.turnSeat)?.avatarId
+      : undefined;
+  const parts = useMemo(
+    () => (pawnId ? props.avatarParts?.(pawnId) : undefined),
+    [pawnId, props.avatarParts],
+  );
   const l = useMemo(
     () => landscape(w, h, t.order.length, publicTable, !!t.result),
     [w, h, t.order.length, publicTable, t.result !== null],
@@ -281,7 +298,7 @@ export default function Meadow(props: TableProps) {
       post(false);
     }
   }
-  function take(e: PointerEvent<HTMLButtonElement>) {
+  function take(e: PointerEvent<HTMLElement>) {
     if (blocked || e.button !== 0 || !e.isPrimary || !t.playing) return;
     const spot = e.currentTarget.dataset.spot;
     dragging.current = {
@@ -356,6 +373,7 @@ export default function Meadow(props: TableProps) {
       data-role={publicTable ? 'host' : 'player'}
       data-mode={l.mode}
       data-garden={props.light ? 'paper' : undefined}
+      data-miniature={!!parts?.length}
       data-quality={props.light ? 'light' : 'standard'}
       data-still={props.reducedMotion}
       data-phase={t.phase}
@@ -390,7 +408,9 @@ export default function Meadow(props: TableProps) {
     >
       {!!w && (
         <>
-          {!props.light && <Garden layout={l} draw={draw || publicTable} />}
+          {!props.light && (
+            <Garden parts={parts} layout={l} draw={draw || publicTable} />
+          )}
           {whole && t.me ? (
             <WholeTable
               seats={t.order.map((id) => ({

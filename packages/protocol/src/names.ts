@@ -108,48 +108,70 @@ const english: Readonly<Record<string, string>> = {
   yeye: '孙子',
   stepfather: '继子',
 };
-const gap = '[\\s\\u200b-\\u200d\\u2060\\ufeff·・._-]*';
-const chinesePattern = [...Object.keys(chinese), ...excludedTerms]
-  .sort((a, b) => b.length - a.length)
-  .map((word) => [...word].join(gap))
-  .join('|');
-const englishPattern = Object.keys(english)
-  .sort((a, b) => b.length - a.length)
-  .map((word) =>
-    [...word]
-      .map(
-        (letter) =>
-          `[${letter}${String.fromCharCode(letter.charCodeAt(0) + 0xfee0)}]`,
-      )
-      .join(gap),
-  )
-  .join('|');
-const matcher = new RegExp(
-  `${chinesePattern}|(?<![a-zａ-ｚ])(?:${englishPattern})(?![a-zａ-ｚ])`,
-  'giu',
-);
-const stripGaps = (value: string) =>
-  value.replace(/[\s\u200b-\u200d\u2060\ufeff·・._-]/gu, '');
+function makeNormalizer(separators: RegExp) {
+  const gap = separators.source + '*';
+  const chinesePattern = [...Object.keys(chinese), ...excludedTerms]
+    .sort((a, b) => b.length - a.length)
+    .map((word) => [...word].join(gap))
+    .join('|');
+  const englishPattern = Object.keys(english)
+    .sort((a, b) => b.length - a.length)
+    .map((word) =>
+      [...word]
+        .map(
+          (letter) =>
+            `[${letter}${String.fromCharCode(letter.charCodeAt(0) + 0xfee0)}]`,
+        )
+        .join(gap),
+    )
+    .join('|');
+  const matcher = new RegExp(
+    `${chinesePattern}|(?<![a-zａ-ｚ])(?:${englishPattern})(?![a-zａ-ｚ])`,
+    'giu',
+  );
+  return (input: string) =>
+    input.trim().replace(matcher, (match) => {
+      const key = match.replace(separators, '');
+      return (
+        chinese[key as keyof typeof chinese] ??
+        english[key.normalize('NFKC').toLowerCase()] ??
+        match
+      );
+    });
+}
 
-/** Applied on explicit name submission only. Restoring a save keeps its original names. */
-export function normalizePlayerName(input: string): string {
-  const trimmed = input.trim();
-  return trimmed.replace(matcher, (match) => {
-    const key = stripGaps(match);
-    return (
-      chinese[key as keyof typeof chinese] ??
-      english[key.normalize('NFKC').toLowerCase()] ??
-      match
-    );
-  });
+// Only the comparison key drops these characters. Keep joined emoji intact.
+const ignored = '\\p{Default_Ignorable_Code_Point}\\p{Cf}\\p{Cc}\\u2800';
+const invisible = new RegExp('[' + ignored + ']', 'gu');
+export const normalizePlayerName = makeNormalizer(
+  new RegExp('[' + ignored + '\\s·・._-]', 'gu'),
+);
+
+// A saved seat must already be canonical under the current or previous
+// submission rules. Never use the older rules for a new name or rewrite a seat.
+const priorNormalizer = makeNormalizer(/[\s\u200b-\u200d\u2060\ufeff·・._-]/gu);
+export function isStoredPlayerName(input: string): boolean {
+  if (
+    input.length > PLAYER_NAME_INPUT_LIMIT ||
+    playerNameLength(input) > PLAYER_NAME_MAX_UNITS
+  )
+    return false;
+  if (normalizePlayerName(input) === input && nameKey(input)) return true;
+  return (
+    priorNormalizer(input) === input &&
+    !!input
+      .normalize('NFKC')
+      .replace(/[\u200b\u2060\ufeff]/gu, '')
+      .trim()
+  );
 }
 
 // Compare what the table displays. Keep spelling in the seat and never
 // rewrite names on restore. The caller may be renaming an existing seat.
 const nameKey = (name: string) =>
   normalizePlayerName(name)
+    .replace(invisible, '')
     .normalize('NFKC')
-    .replace(/[\u200b\u2060\ufeff]/gu, '')
     .trim()
     .toLowerCase();
 
