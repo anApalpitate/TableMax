@@ -435,6 +435,72 @@ test('only exact signed test plans owned by this task can be retired', (t) => {
   }
 });
 
+test('direct scenes without a selection require matching scope, round, arguments and owned evidence', (t) => {
+  for (const variant of [
+    'exact',
+    'other-task',
+    'other-round',
+    'other-evidence',
+    'wrong-scope',
+    'changed-args',
+    'missing-receipt',
+    'failed',
+  ]) {
+    const { root, id, work, output, put, close, has } = fixture(t);
+    const file = work + '/direct.json';
+    const report = output + '/ui/first/report.json';
+    const item = {
+      id: 'lobby',
+      runtime: 'node',
+      nodeArgs: ['--import=tsx'],
+      script: 'tools/test/box/verify-lobby-details.mjs',
+      args: [
+        variant === 'other-task' ? 'beta' : id,
+        variant === 'other-round' ? 'second' : 'first',
+      ],
+      evidence: [
+        report,
+        (variant === 'other-evidence'
+          ? 'artifacts/maintenance/other'
+          : output) + '/ui/first/inputs.json',
+      ],
+    };
+    put(file, { version: 2, tests: [item] });
+    put(report, { result: 'passed' });
+    recordOutputs(root, id, 'plan', [file]);
+    const run = '11111111-1111-1111-1111-111111111111';
+    const base = 'artifacts/maintenance/test-history/runs/' + run + '/';
+    const scope = 'full';
+    const state = variant === 'failed' ? 'failed' : 'passed';
+    put(base + 'prepared.json', {
+      scope,
+      tests: [
+        {
+          ...item,
+          args: variant === 'changed-args' ? [id, 'alien'] : item.args,
+        },
+      ],
+    });
+    put(base + 'results.json', { run: { id: run, state }, scope });
+    if (variant !== 'missing-receipt')
+      recordOutputs(
+        root,
+        id,
+        'verification',
+        [base + 'prepared.json', base + 'results.json'],
+        {
+          run,
+          state,
+          command: [variant === 'wrong-scope' ? '--scope=box' : '--scope=full'],
+        },
+      );
+    if (variant === 'exact') close();
+    else assert.throws(() => close(), /Unexpected scene plan/);
+    assert.equal(has(file), variant !== 'exact');
+    assert(has(report));
+  }
+});
+
 test('component plan retirement requires an owned run and never claims its output', (t) => {
   for (const variant of [
     'exact',

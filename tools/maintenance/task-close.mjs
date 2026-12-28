@@ -70,16 +70,46 @@ function isSignedPlan(task, plan, path) {
   );
 }
 
-// Component probes use --task=tmp/<id> instead of positional scene IDs.
-// Match the runner's exact invocation, including its scope, before retiring
-// the registered plan file. This does not claim any fixture or report files.
-function componentPlanScope(root, task, plan, entries) {
+// Hand-written v2 plans have no generator selection. Bind their scope to the
+// owned runner receipt, never to a default. This covers the plan file only.
+function isDirectScene(task, test) {
+  if (!Array.isArray(test.args) || test.args.length !== 2) return false;
+  const [id, round] = test.args;
+  if (
+    id !== task.id ||
+    typeof round !== 'string' ||
+    !/^[a-z][a-z0-9-]{0,69}$/.test(round)
+  )
+    return false;
+  const prefix = task.output + '/ui/' + round + '/';
+  return (
+    /^tools\/test\/(games\/[a-z0-9-]+|box|platform)\/verify-[a-z0-9-]+\.mjs$/.test(
+      test.script,
+    ) &&
+    isDeepStrictEqual(test.nodeArgs, ['--import=tsx']) &&
+    isDeepStrictEqual(test.evidence, [
+      prefix + 'report.json',
+      prefix + 'inputs.json',
+    ])
+  );
+}
+
+function receiptPlanScope(root, task, plan, entries) {
   if (plan.version !== 2 || !Array.isArray(plan.tests) || !plan.tests.length)
     return;
   const ids = new Set();
+  const direct = plan.tests.every((test) => isDirectScene(task, test));
   for (const test of plan.tests) {
     if (
       test.runtime !== 'node' ||
+      typeof test.id !== 'string' ||
+      !/^[a-z][a-z0-9-]*$/.test(test.id) ||
+      ids.has(test.id)
+    )
+      return;
+    ids.add(test.id);
+    if (direct) continue;
+    if (
       !/^tools\/test\/(games\/[a-z0-9-]+|platform)\/[a-z0-9-]+\.mjs$/.test(
         test.script,
       ) ||
@@ -94,13 +124,9 @@ function componentPlanScope(root, task, plan, entries) {
           /^(?:[a-z0-9-]+\/)+report\.json$/.test(
             file.slice(task.output.length + 1),
           ),
-      ) ||
-      typeof test.id !== 'string' ||
-      !/^[a-z][a-z0-9-]*$/.test(test.id) ||
-      ids.has(test.id)
+      )
     )
       return;
-    ids.add(test.id);
     const flags = test.args.filter(
       (v) => v === '--task' || v.startsWith('--task='),
     );
@@ -118,6 +144,14 @@ function componentPlanScope(root, task, plan, entries) {
     if (!Array.isArray(command)) continue;
     const dir = historyRun(run);
     const file = dir + '/prepared.json';
+    if (
+      direct &&
+      (state !== 'passed' ||
+        ![file, dir + '/results.json'].every((path) =>
+          receipt.files.some((f) => f.path === path),
+        ))
+    )
+      continue;
     if (!existsSync(safe(root, file))) continue;
     const prepared = read(root, file);
     if (
@@ -393,24 +427,23 @@ function collect(root, task, kept) {
         const plan = read(root, f.path);
         const { selection, tests } = plan;
         const signed = isSignedPlan(task, plan, f.path);
-        const component =
-          !signed &&
-          !selection &&
-          componentPlanScope(root, task, plan, entries);
+        const verifiedScope =
+          !signed && !selection && receiptPlanScope(root, task, plan, entries);
         assert(
           Array.isArray(tests) &&
             (signed ||
-              component ||
-              tests.every(
-                (t) =>
-                  t.args?.[0] === task.id &&
-                  /^tools\/test\/[\w/-]+\.mjs$/.test(t.script),
-              )),
+              verifiedScope ||
+              (selection?.scope &&
+                tests.every(
+                  (t) =>
+                    t.args?.[0] === task.id &&
+                    /^tools\/test\/[\w/-]+\.mjs$/.test(t.script),
+                ))),
           'Unexpected scene plan',
         );
         runs.push({
           plan: f.path,
-          scope: signed ? 'full' : component || selection.scope,
+          scope: signed ? 'full' : verifiedScope || selection.scope,
           tests: tests.map(({ id, script, args }) => ({ id, script, args })),
         });
       }
