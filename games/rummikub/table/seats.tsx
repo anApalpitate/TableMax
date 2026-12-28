@@ -128,7 +128,11 @@ export function Ledger({
                 ) : (
                   <>
                     {p.rackCount} 张
-                    {game.turnSeat === id && <b className="rm-now">行动中</b>}
+                    {game.turnSeat === id && (
+                      <b className="rm-now">
+                        {id === game.self?.seatId ? '轮到你' : '行动中'}
+                      </b>
+                    )}
                   </>
                 )}
               </td>

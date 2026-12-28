@@ -473,6 +473,10 @@ await verifyTable('rummikub', async (env) => {
       await menu.sound(false).waitFor();
       await menu.close();
       equal(await draft(), proposal, 'Opening the menu lost the draft');
+      await button(desk, '各家战绩').click();
+      const ledger = desk.frame.getByRole('dialog', { name: '各家战绩' });
+      const body = ledger.locator('.rm-panel-body');
+      const originalBody = await body.elementHandle();
       await phone.commit(submit, { revision: rev, observer: admin });
       await sync();
       assert.equal(host().revision, rev + 1);
@@ -491,6 +495,13 @@ await verifyTable('rummikub', async (env) => {
       assert.equal(host().gameView.latest.actor, turn);
       assert.equal(host().gameView.latest.placedTileIds.length, 3);
       assert.equal(host().gameView.turnSeat, following);
+      await ledger.locator('.rm-now').filter({ hasText: '轮到你' }).waitFor();
+      assert(
+        await originalBody.evaluate((el) => el.isConnected),
+        'rival action dismissed the public standings',
+      );
+      await ledger.getByRole('button', { name: '关闭', exact: true }).click();
+      await ledger.waitFor({ state: 'detached' });
       assert.equal(
         await field(phone).evaluate(
           (root) =>

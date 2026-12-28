@@ -356,6 +356,9 @@ await verifyTable('catalog', async (env) => {
                 .count(),
               0,
             );
+            const quick = end.locator('.u8-locate');
+            if (await quick.count())
+              assert.match(await quick.innerText(), /可出 [1-9]/);
             for (const hint of ['.u8-flow', '.u8-line', '.u8-discard'])
               await end.locator(hint).evaluate((el) => el.click());
             assert.equal(await end.locator('dialog.u8-files[open]').count(), 0);

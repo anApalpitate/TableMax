@@ -1,8 +1,7 @@
-// This suite exercises the retained light table and its own controls.
+// Six human fixtures on the current public track, spatial and light player tables.
 import assert from 'node:assert/strict';
 import { isDeepStrictEqual } from 'node:util';
-import { join } from 'node:path';
-import { captureBrowserScreenshot } from '../../support/screenshots.mjs';
+import { Lens } from '../../../../packages/web-host/src/miniature/space.ts';
 import * as game from '../../../../games/uno/index.ts';
 import {
   checkDraftRotation,
@@ -13,24 +12,139 @@ import { beginFrameSample } from '../../support/frame-sample.mjs';
 import { beginPlaybackSample } from '../../support/playback-sample.mjs';
 import { withBlockedSave } from '../../support/blocked-save.mjs';
 
+// Sample the public render only. The local visual clock is stepped during a
+// saved effect so even a slow WebGL backend renders the same points on its
+// path. The service clock, action windows and player clocks run normally.
+async function observeMotion(admin) {
+  await admin.frame.evaluate(() => {
+    const now = performance.now.bind(performance);
+    const native = WebGL2RenderingContext.prototype.bufferData;
+    const probe = (window.motion = {
+      at: null,
+      elapsed: 0,
+      poses: [],
+      arm() {
+        this.at = now();
+        this.elapsed = 0;
+        this.poses = [];
+      },
+      release() {
+        this.at = null;
+        this.poses = [];
+      },
+    });
+    performance.now = () =>
+      probe.at === null ? now() : probe.at + probe.elapsed;
+    WebGL2RenderingContext.prototype.bufferData = function (...args) {
+      const [target, items, usage] = args;
+      if (
+        probe.at !== null &&
+        this.canvas.classList.contains('u8-lacquer') &&
+        target === this.ARRAY_BUFFER &&
+        usage === this.STREAM_DRAW &&
+        items instanceof Float32Array &&
+        items.length % 13 === 0
+      ) {
+        for (let i = 0; i < items.length; i += 13) {
+          // Miniature uploads a pose as three axes, an origin, then emphasis.
+          const y = items[i + 10];
+          if (y === 155 || (y >= 135 && y <= 140)) {
+            probe.poses.push([items[i + 9], y, items[i + 11]]);
+            if (probe.poses.length > 100) probe.poses.shift();
+          }
+        }
+      }
+      return native.apply(this, args);
+    };
+  });
+  const at = async (ms, width = 0) => {
+    const shot = await admin.frame.evaluate(
+      async ([ms, width]) => {
+        const el = document.querySelector('.u8-table');
+        const top = el.querySelectorAll(':scope > .u8-object')[1];
+        const p = window.motion;
+        for (let i = 0; i < 60; i++) {
+          if (!width || el.clientWidth === width) break;
+          await new Promise((done) => requestAnimationFrame(done));
+        }
+        p.elapsed = ms;
+        p.poses = [];
+        for (let i = 0; i < 3; i++)
+          await new Promise((done) => requestAnimationFrame(done));
+        const rect = top.getBoundingClientRect(),
+          r = el.getBoundingClientRect();
+        return {
+          w: el.clientWidth,
+          h: el.clientHeight,
+          poses: p.poses,
+          destination: [
+            ((rect.x + rect.width / 2 - r.x) * el.clientWidth) / r.width,
+            ((rect.y + rect.height / 2 - r.y) * el.clientHeight) / r.height,
+          ],
+        };
+      },
+      [ms, width],
+    );
+    if (width) assert.equal(shot.w, width);
+    return shot;
+  };
+  return {
+    arm: () => admin.frame.evaluate(() => window.motion.arm()),
+    release: () => admin.frame.evaluate(() => window.motion.release()),
+    reframeStatic: () => at(300),
+    async flight(ms, copies) {
+      const shot = await at(ms);
+      const levels = new Set(shot.poses.map((p) => p[1]));
+      for (let n = 0; n < copies; n++)
+        assert(
+          levels.has(135 + n),
+          'Missing public draw ' + (n + 1) + ' at ' + ms + 'ms',
+        );
+      const play = shot.poses.findLast((p) => p[1] === 155);
+      if (!copies) assert(play, 'No public card in flight');
+      return shot;
+    },
+    async reframe(width, height) {
+      await admin.page.setViewportSize({ width, height });
+      const shot = await at(401, width);
+      const pose = shot.poses.findLast((p) => p[1] === 155);
+      assert(pose, 'No saved card after resize');
+      const [x, y] = new Lens(shot.w, shot.h, 0.99).screen(pose);
+      const distance = Math.hypot(
+        x - shot.destination[0],
+        y - shot.destination[1],
+      );
+      assert(
+        distance < 1,
+        JSON.stringify({
+          width,
+          height,
+          x,
+          y,
+          expected: shot.destination,
+          distance,
+        }),
+      );
+      return { width, height, distance };
+    },
+  };
+}
 function layout(root) {
-  const seats = [...root.querySelectorAll('.uno-seat')].map((el) =>
+  const seats = [...root.querySelectorAll('.u8-marker, .u8-rival')].map((el) =>
     el.getBoundingClientRect(),
   );
   const stacks = [
-    ...root.querySelectorAll(
-      '.uno-piles .uno-card, .uno-pile-label,.uno-active-color,.uno-table-pending',
-    ),
+    ...root.querySelectorAll('.u8-object,.u8-active,.u8-levy,.u8-signal'),
   ].map((el) => el.getBoundingClientRect());
   const hits = (a, b) =>
     a.left < b.right &&
     a.top < b.bottom &&
     b.left < a.right &&
     b.top < a.bottom;
-  const direction = root.querySelector('.uno-play-direction');
-  const table = root.querySelector('.uno-table')?.getBoundingClientRect();
+  const direction = root.querySelector('.u8-flow');
+  const table = root.querySelector('.u8-hood')?.getBoundingClientRect();
   const ring = direction?.getBoundingClientRect();
-  const faces = [...root.querySelectorAll('.uno-hand-card')]
+  const faces = [...root.querySelectorAll('.u8-held')]
     .map((el) => el.getBoundingClientRect())
     .filter((b) => b.width);
   const orb = root.ownerDocument
@@ -70,9 +184,11 @@ function layout(root) {
       seats.reduce((n, s) => n + s.width * s.height, 0),
     ),
     direction: direction?.getAttribute('aria-label'),
-    seats: seats.length,
-    hand: root.querySelectorAll('.uno-hand-card').length,
-    evidence: root.querySelectorAll('.uno-challenge-result').length,
+    seats:
+      seats.length +
+      (root.querySelector('.u8-table[data-role=player]') ? 1 : 0),
+    hand: root.querySelectorAll('.u8-held').length,
+    evidence: root.querySelectorAll('.u8-proof-cards').length,
     overflow: document.documentElement.scrollWidth - innerWidth,
   };
 }
@@ -103,7 +219,7 @@ await verifyTable('uno', async (env) => {
       const tokenFor = (id) => tokens.find((t) => view(t).self.seatId === id);
       const [challenger, wildSeat, twoSeat, reverseSeat] = tokens;
       assert.equal(tokenFor(table().turnSeat), reverseSeat);
-      const admin = await open('host'),
+      const admin = await open('host', hostToken, { surface: 'spatial' }),
         phone = await open('phone', reverseSeat),
         desk = await open('desktop', twoSeat);
       const clients = [admin, desk, phone];
@@ -134,206 +250,170 @@ await verifyTable('uno', async (env) => {
         );
         assert.equal(
           m.direction,
-          table().direction === 1 ? '顺时针行牌' : '逆时针行牌',
+          table().direction === 1 ? '顺时针' : '逆时针',
         );
       };
       const card = (c, id) =>
-        c.frame.locator('.uno-hand-card[data-card-id="' + id + '"]');
-      const waitCue = async (cue) =>
-        admin.frame
-          .locator('[data-uno-cue="' + cue + '"]')
-          .waitFor({ state: 'attached' });
-      const inMotion = async (cue) => {
-        await waitCue(cue);
-        await admin.page.waitForFunction((key) => {
-          const symbol = document.querySelector(
-            '[data-uno-cue="' + key + '"] .uno-effect-symbol',
-          );
-          return symbol
-            ?.getAnimations()
-            .some((a) => a.playState === 'running' && a.currentTime >= 300);
-        }, cue);
-        const name = 'circle-host-action-' + cue + '.png';
-        await captureBrowserScreenshot(admin.page, {
-          path: join(env.output, name),
-          animations: 'allow',
-        });
-        (env.report.motion ??= []).push({
-          name,
-          cue,
-          revision: host().revision,
-        });
+        c.frame.locator('.u8-held[data-card-id="' + id + '"]');
+      const hand = phone.frame.locator('.u8-held');
+      const order = (c) =>
+        c.frame
+          .locator('.u8-held')
+          .evaluateAll((els) => els.map((el) => el.dataset.cardId));
+      const move = async (c, run) => {
+        const input = await c.page.context().newCDPSession(c.page);
+        const touch = (type, x, y) =>
+          input.send('Input.dispatchTouchEvent', {
+            type,
+            touchPoints: x === undefined ? [] : [{ x, y, id: 1 }],
+          });
+        try {
+          await run(touch);
+        } finally {
+          await input.detach();
+        }
       };
-      await admin.frame.locator('.uno-table').waitFor();
+      const warm = async (c) => {
+        const f = c.frame;
+        const menu = f.locator('.table-menu[open]');
+        await f
+          .locator('.u8-hood')
+          .getByRole('button', { name: '游戏菜单' })
+          .click();
+        await menu.waitFor();
+        return {
+          menu,
+          close: () => menu.getByRole('button', { name: '关闭面板' }).click(),
+        };
+      };
+      await admin.frame.locator('.u8-table[data-art=painted] canvas').waitFor();
+      await admin.frame.locator('.u8-table[data-quiet=false]').waitFor();
+      await desk.frame.locator('.u8-table[data-art=paper]').waitFor();
+      await phone.frame.locator('.u8-table[data-quiet=true]').waitFor();
       for (const c of clients) await snap(c, 'start');
       const start = submissions();
-      const stripStart = phone.frame.locator('.uno-hand-scroll');
-      const hand = stripStart.locator('[data-card-id]');
-      const ids = () =>
-        hand.evaluateAll((nodes) => nodes.map((n) => n.dataset.cardId));
-      const initial = await ids();
-      const input = await phone.page.context().newCDPSession(phone.page);
-      const touch = (type, x, y) =>
-        input.send('Input.dispatchTouchEvent', {
-          type,
-          touchPoints: x === undefined ? [] : [{ x, y, id: 1 }],
-        });
-      // Seven cards can all fit in the wider landscape hand. Exercise the
-      // swipe on a real short viewport where cards extend beyond the well.
-      await phone.page.setViewportSize({ width: 660, height: 390 });
-      await stripStart.scrollIntoViewIfNeeded();
-      assert(
-        await stripStart.evaluate((el) => el.scrollWidth > el.clientWidth),
-        'The swipe probe needs a hand wider than its viewport',
+      const initial = await order(phone);
+      assert.equal(initial.length, 7);
+      const count = phone.frame.locator('.u8-locate');
+      const legal = new Set(
+        view(reverseSeat)
+          .actions.filter((a) => a.type === 'play')
+          .map((a) => a.cardId),
       );
-      const handle = await hand.nth(4).boundingBox();
-      const x = handle.x + 18,
-        y = handle.y + 48;
-      await touch('touchStart', x, y);
-      for (const delta of [18, 46, 80, 106])
-        await touch('touchMove', x - delta, y);
-      await touch('touchEnd');
-      assert(await stripStart.evaluate((el) => el.scrollLeft > 0));
-      assert.deepEqual(await ids(), initial);
+      assert.equal(await count.innerText(), '可出 ' + legal.size);
+      assert.equal(
+        await hand.evaluateAll(
+          (items) =>
+            items.filter(
+              (e) =>
+                e.dataset.legal === 'true' &&
+                getComputedStyle(e, '::after').content !== 'none',
+            ).length,
+        ),
+        legal.size,
+      );
+      await count.tap();
       assert.equal(submissions(), start);
-      await phone.page.setViewportSize({ width: 844, height: 390 });
-      await phone.measureScreen(layout);
-      await hand.first().press('Home');
-      const first = await hand.first().boundingBox();
-      await touch('touchStart', first.x + 16, first.y + 48);
-      await phone.frame.locator('.uno-hand-card--dragging').waitFor();
-      await touch('touchMove', first.x + 110, first.y + 48);
-      await touch('touchCancel');
-      await phone.frame
-        .locator('.uno-hand-card--dragging')
-        .waitFor({ state: 'detached' });
-      assert.deepEqual(await ids(), initial);
-      await touch('touchStart', first.x + 16, first.y + 48);
-      await phone.frame.locator('.uno-hand-card--dragging').waitFor();
-      await touch('touchMove', first.x + 90, first.y + 48);
-      await phone.page.setViewportSize({ width: 660, height: 390 });
-      await phone.frame
-        .locator('.uno-hand-card--dragging')
-        .waitFor({ state: 'detached' });
-      await touch('touchEnd');
-      await phone.page.setViewportSize({ width: 844, height: 390 });
-      assert.deepEqual(await ids(), initial);
-      assert.equal(submissions(), start);
+      assert.equal(await desk.frame.locator('.u8-locate').count(), 0);
+      const held = phone.frame.locator('.u8-held[data-dragging=true]');
+      await move(phone, async (touch) => {
+        const b = await hand.first().boundingBox(),
+          x = b.x + b.width / 2,
+          y = b.y + b.height / 2;
+        // A rapid sweep of a hand that already fits must not reorder or submit.
+        await touch('touchStart', x, y);
+        await touch('touchMove', x + 98, y);
+        await touch('touchEnd');
+        assert.deepEqual(await order(phone), initial);
+        await touch('touchStart', x, y);
+        await held.waitFor();
+        await touch('touchMove', x + 90, y);
+        await touch('touchCancel');
+        await held.waitFor({ state: 'detached' });
+        assert.deepEqual(await order(phone), initial);
+        await touch('touchStart', x, y);
+        await held.waitFor();
+        await touch('touchMove', x + 90, y);
+        await phone.page.setViewportSize({ width: 660, height: 390 });
+        await held.waitFor({ state: 'detached' });
+        await touch('touchEnd');
+        await phone.page.setViewportSize({ width: 844, height: 390 });
+        await phone.measureScreen(layout);
+        assert.deepEqual(await order(phone), initial);
+      });
       await hand.first().press('Alt+ArrowRight');
-      assert.deepEqual(await ids(), [
-        initial[1],
-        initial[0],
-        ...initial.slice(2),
-      ]);
-      await hand.nth(1).press('Alt+ArrowLeft');
-      assert.deepEqual(await ids(), initial);
-      await input.detach();
-      assert.equal(submissions(), start);
+      const arranged = [initial[1], initial[0], ...initial.slice(2)];
+      assert.deepEqual(await order(phone), arranged);
       await phone.page.reload();
-      await phone.frame.locator('.uno-hand-card').first().waitFor();
-      assert.deepEqual(await ids(), initial);
+      await phone.sync();
+      await hand.first().waitFor();
+      assert.deepEqual(await order(phone), arranged);
+      await hand.nth(1).press('Alt+ArrowLeft');
+      assert.deepEqual(await order(phone), initial);
+      assert.equal(submissions(), start);
       env.report.hand = {
-        swipe: true,
         cancel: true,
         keyboard: true,
         resume: true,
         submissions: submissions() - start,
       };
+      const menu = await warm(admin);
+      await menu.menu
+        .getByRole('button', { name: '关闭声音', exact: true })
+        .waitFor();
+      await menu.close();
       const samples = await Promise.all(clients.map(beginFrameSample));
       const hear = await beginPlaybackSample(admin);
+      const motion = await observeMotion(admin);
+      await motion.arm();
       await save(phone, card(phone, 'blue-reverse-b'));
-      await waitCue('reverse');
-      const reverse = admin.frame.locator('[data-uno-cue="reverse"]');
-      assert.equal(await reverse.getAttribute('data-uno-direction'), '-1');
-      assert.equal(
-        await reverse.locator('.uno-cue-caption').innerText(),
-        '逆时针',
+      const origin = await motion.flight(120, 0);
+      assert.equal(table().direction, -1);
+      const reverse = admin.frame.locator('.u8-flow');
+      assert.equal(await reverse.getAttribute('aria-label'), '逆时针');
+      assert.match(
+        await reverse.locator('svg g').getAttribute('transform'),
+        /scale\(-1 1\)/,
       );
-      const symbols = await reverse
-        .locator('.uno-cue-emblem')
-        .evaluate((el) => getComputedStyle(el).scale);
-      assert.match(symbols, /^-1/);
-      const flight = reverse.locator('[data-flight=play]');
-      const originalFlight = await flight.elementHandle();
+      assert.equal(tokenFor(table().turnSeat), twoSeat);
+      const canvas = await admin.frame.locator('.u8-lacquer').elementHandle();
+      const path = await motion.flight(300, 0);
+      const center = (row) => row.poses.find((p) => p[1] === 155);
+      assert.notDeepEqual(center(origin), center(path));
+      await snap(admin, 'reverse');
+      env.report.flightTrace = [];
       for (const [width, height] of [
         [1464, 824],
         [1280, 720],
       ]) {
-        await admin.page.setViewportSize({ width, height });
-        const path = await admin.page
-          .waitForFunction(
-            () => {
-              const flight = document.querySelector(
-                '.uno-saved-effect[data-uno-cue="reverse"] [data-flight="play"]',
-              );
-              const top = document
-                .querySelector('.uno-discard-pile > .uno-card')
-                ?.getBoundingClientRect();
-              if (!flight || !top) return false;
-              const trace = (window.sceneFlightTrace ??= []);
-              trace.push([
-                innerWidth,
-                performance.now(),
-                flight.hidden,
-                getComputedStyle(flight).visibility,
-                flight.style.getPropertyValue('--to-x'),
-                flight.style.getPropertyValue('--to-y'),
-                top.x + top.width / 2,
-                top.y + top.height / 2,
-              ]);
-              if (
-                flight.hidden ||
-                getComputedStyle(flight).visibility !== 'visible'
-              )
-                return false;
-              const value = (axis) =>
-                parseFloat(flight.style.getPropertyValue('--to-' + axis));
-              return (
-                Math.hypot(
-                  value('x') - top.x - top.width / 2,
-                  value('y') - top.y - top.height / 2,
-                ) < 1
-              );
-            },
-            null,
-            { timeout: 950 },
-          )
-          .finally(async () => {
-            env.report.flightTrace = await admin.page.evaluate(
-              () => window.sceneFlightTrace,
-            );
-          });
-        await path.dispose();
-        assert(await originalFlight.evaluate((node) => node.isConnected));
+        env.report.flightTrace.push(await motion.reframe(width, height));
+        assert(await canvas.evaluate((el) => el.isConnected));
       }
-      await originalFlight.dispose();
-      env.report.reframed = 'reverse';
-      await inMotion('reverse');
+      await canvas.dispose();
+      await motion.release();
       assert.equal(
         await phone.frame
-          .locator('.uno-drawing-card:visible,.uno-flying-card:visible')
+          .locator('.u8-table[data-quiet=true][data-art=paper]')
           .count(),
-        0,
+        1,
       );
-      assert.equal(table().direction, -1);
-      assert.equal(tokenFor(table().turnSeat), twoSeat);
-      await snap(admin, 'reverse');
+      assert.equal(await phone.frame.locator('.u8-table canvas').count(), 0);
       await snap(desk, 'turn');
       await save(desk, card(desk, 'blue-draw-two-b'));
-      await waitCue('draw-two');
+      await admin.frame.locator('.u8-levy').waitFor();
       assert.equal(table().drawPenalty.count, 2);
       assert.equal(tokenFor(table().turnSeat), wildSeat);
       const wild = await open('phone', wildSeat);
       clients.push(wild);
       const choose = card(wild, 'wild-draw-four-3');
-      const green = wild.frame.locator('.uno-color-choice--green');
+      const green = wild.frame.locator('[data-u="color-green"]');
       const before = committed();
       await choose.tap();
       await snap(wild, 'choose');
       await checkDraftRotation(env, scene, wild, submissions, () =>
-        wild.frame.locator('.uno-wild-selection').innerText(),
+        wild.frame.locator('.u8-dial').innerText(),
       );
-      await wild.frame.getByRole('button', { name: '取消', exact: true }).tap();
+      await wild.frame.locator('[data-u=cancel]').tap();
       assert.deepEqual(committed(), before);
       await choose.tap();
       const audioAt = (await hear()).length;
@@ -344,7 +424,7 @@ await verifyTable('uno', async (env) => {
         assert.equal(host().revision, rev);
         assert.deepEqual(committed(), before);
         await snap(wild, 'rejected');
-        const hits = await wild.frame.locator('.uno-color-choice').evaluateAll(
+        const hits = await wild.frame.locator('.u8-knob').evaluateAll(
           (nodes) =>
             nodes.filter((node) => {
               const r = node.getBoundingClientRect();
@@ -365,6 +445,7 @@ await verifyTable('uno', async (env) => {
         assert(await green.isVisible());
         assert.equal((await hear()).length, audioAt);
       });
+      await motion.arm();
       await save(wild, green);
       await retryLast(wildSeat, {
         type: 'play',
@@ -373,29 +454,28 @@ await verifyTable('uno', async (env) => {
       });
       assert.equal(host().revision, rev + 1);
       assert.equal(table().drawPenalty.count, 6);
-      await inMotion('draw-four');
-      assert.equal(
-        await admin.frame
-          .locator('[data-uno-cue="draw-four"] .uno-cue-caption')
-          .innerText(),
-        '累计补 6 张',
+      await motion.flight(300, 0);
+      assert.match(
+        await admin.frame.locator('.u8-levy').innerText(),
+        /累计补\s*6\s*张/,
       );
       assert.equal(table().activeColor, 'green');
       assert.equal(tokenFor(table().turnSeat), challenger);
+      await snap(admin, 'chain');
+      await motion.release();
       const reply = await open('desktop', challenger);
       clients.push(reply);
-      await snap(admin, 'chain');
+      await reply.frame
+        .locator('.u8-table[data-role=player] [data-u=challenge]:enabled')
+        .waitFor();
       await snap(reply, 'challenge');
       const pending = committed();
       try {
-        await save(
-          reply,
-          reply.frame.getByRole('button', { name: '质疑 +4', exact: true }),
-        );
+        await motion.arm();
+        await save(reply, reply.frame.locator('[data-u=challenge]'));
         assert.equal(table().latest.drawCount, 6);
         assert.deepEqual(table().latest.targets, [view(wildSeat).self.seatId]);
         assert.equal(table().self, null);
-        await reply.frame.locator('.uno-challenge-result').waitFor();
         for (const t of tokens)
           assert.equal(
             Boolean(view(t).gameView.self.challengeEvidence),
@@ -403,40 +483,68 @@ await verifyTable('uno', async (env) => {
           );
         for (const c of clients.filter((c) => c !== reply))
           assert.equal(
-            await c.frame.locator('.uno-challenge-result').count(),
+            await c.frame.locator('[data-u=proof],.u8-proof-cards').count(),
             0,
           );
-        await inMotion('challenge-success');
+        await motion.flight(300, 6);
         await snap(admin, 'verdict');
-        await reply.frame.getByRole('button', { name: '关闭质疑证据' }).click();
+        await motion.release();
+        const evidence = view(challenger).gameView.self.challengeEvidence;
+        await reply.frame.locator('[data-u=proof]').click();
+        assert.equal(
+          await reply.frame.locator('.u8-proof-cards b').count(),
+          evidence.cards.length,
+        );
+        await reply.frame.getByRole('button', { name: '关闭赛况' }).click();
       } catch (error) {
         await reply.page.close();
         throw error;
       }
-      const overview = wild.frame.getByRole('slider', { name: '浏览长手牌' });
-      const strip = wild.frame.locator('.uno-hand-scroll');
-      await overview.scrollIntoViewIfNeeded();
-      const box = await overview.boundingBox();
-      assert(box && box.height >= 44);
-      const position = () => strip.evaluate((n) => n.scrollLeft);
-      await overview.press('Home');
-      const atStart = await position();
-      const prior = host().revision;
-      await overview.tap({ position: { x: box.width - 7, y: box.height / 2 } });
-      await strip.evaluate(
-        () =>
-          new Promise((resolve) =>
-            requestAnimationFrame(() => requestAnimationFrame(resolve)),
-          ),
+      const prior = host().revision,
+        beforeSwipe = submissions();
+      await wild.page.setViewportSize({ width: 568, height: 320 });
+      await wild.measureScreen(layout);
+      const forward = wild.frame.locator('.u8-palm [data-step=next]');
+      await forward.waitFor();
+      const box = await forward.boundingBox();
+      assert(box && box.height >= 43.9 && box.width >= 43.9);
+      const handAfter = wild.frame.locator('.u8-held');
+      const pos = async () =>
+        Number(await handAfter.first().getAttribute('data-pos'));
+      await handAfter.first().press('Home');
+      const begin = await pos();
+      const cards = await order(wild);
+      await move(wild, async (touch) => {
+        const handle = await handAfter.nth(4).boundingBox();
+        const x = handle.x + handle.width / 2,
+          y = handle.y + handle.height / 2;
+        await touch('touchStart', x, y);
+        for (const dx of [18, 46, 80, 120]) await touch('touchMove', x - dx, y);
+        await touch('touchEnd');
+      });
+      await wild.frame
+        .locator('.u8-held[data-pos="0"]')
+        .waitFor({ state: 'detached' });
+      assert((await pos()) > begin);
+      await handAfter.first().press('Home');
+      assert.deepEqual(await order(wild), cards);
+      await forward.tap();
+      const end = await pos();
+      assert(end > begin);
+      const seenPositions = await handAfter.evaluateAll((nodes) =>
+        nodes.map((el) => Number(el.dataset.pos)),
       );
-      const atEnd = await position();
-      assert(atEnd > atStart + 44);
+      const total = view(wildSeat).gameView.self.hand.length;
+      assert.equal(seenPositions.at(-1), total - 1);
+      assert.equal(new Set([...cards, ...(await order(wild))]).size, total);
       assert.equal(host().revision, prior);
-      assert.equal(await wild.frame.locator('.uno-wild-selection').count(), 0);
+      assert.equal(submissions(), beforeSwipe);
+      assert.equal(await wild.frame.locator('.u8-dial').count(), 0);
       env.report.overview = {
-        cards: await strip.locator('.uno-hand-card').count(),
-        atStart,
-        atEnd,
+        cards: total,
+        atStart: begin,
+        atEnd: end,
+        swipe: true,
         revisionUnchanged: true,
       };
       env.report.frames = await Promise.all(samples.map((f) => f()));
@@ -454,26 +562,31 @@ await verifyTable('uno', async (env) => {
         isDeepStrictEqual(committed(), pending),
         'Must restore the exact pending six-card challenge',
       );
-      assert.equal(await admin.frame.locator('.uno-saved-effect').count(), 0);
+      await motion.arm();
+      const staticFrame = await motion.reframeStatic();
+      assert.equal(staticFrame.poses.length, 0);
+      await motion.release();
       await reply.page.reload();
       await reply.sync();
+      await reply.frame.locator('.u8-table[data-role=player]').waitFor();
       assert.equal(
-        await reply.frame.locator('.uno-challenge-result').count(),
+        await reply.frame.locator('[data-u=proof],.u8-proof-cards').count(),
         0,
       );
       assert.deepEqual(await hear(), sounds);
       assert(host().paused);
-      await save(
-        admin,
-        admin.frame.getByRole('button', { name: '恢复', exact: true }),
-      );
+      await save(admin, admin.frame.locator('.table-resume'));
       assert(!host().paused);
       assert.deepEqual(await hear(), sounds);
-      await admin.frame.getByRole('button', { name: /提示音已开启/ }).click();
-      await save(
-        reply,
-        reply.frame.getByRole('button', { name: '接受摸 6 张' }),
-      );
+      const settings = await warm(admin);
+      await settings.menu
+        .getByRole('button', { name: '关闭声音', exact: true })
+        .click();
+      await settings.menu
+        .getByRole('button', { name: '开启声音', exact: true })
+        .waitFor();
+      await settings.close();
+      await save(reply, reply.frame.locator('[data-u=accept]'));
       assert.equal(table().latest.drawCount, 6);
       let moves = 0;
       while (!table().unoWindow && moves < 70) {
@@ -488,19 +601,19 @@ await verifyTable('uno', async (env) => {
       assert(table().unoWindow);
       const offender = table().unoWindow.seatId;
       assert.equal(table().players[offender].handCount, 1);
-      const caller = clients[tokenFor(offender) === reverseSeat ? 1 : 2];
-      const catchButton = caller.frame.getByRole('button', {
-        name: '质疑漏喊 UNO',
-        exact: true,
-      });
+      const caller = clients[tokenFor(offender) === reverseSeat ? 1 : 2],
+        catchButton = caller.frame.locator('[data-u=catch]');
       await catchButton.waitFor();
       await snap(caller, 'catch-open');
+      await motion.arm();
       await save(caller, catchButton);
-      await inMotion('catch-uno');
+      await motion.flight(300, 2);
       assert.equal(table().latest.drawCount, 2);
       assert.equal(table().players[offender].handCount, 3);
       await snap(admin, 'caught');
+      await motion.release();
       assert.deepEqual(await hear(), sounds);
+
       env.report.checks = {
         reverse: true,
         chain: 6,

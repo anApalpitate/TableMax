@@ -1,4 +1,5 @@
 import {
+  useLayoutEffect,
   useRef,
   type CSSProperties,
   type KeyboardEvent,
@@ -559,24 +560,26 @@ export function Cockpit({ ctx }: { ctx: Controls }) {
       )}
       <Response ctx={ctx} />
       <div className="u8-belt" style={{ bottom: f.tray + 2 }}>
-        <button
-          className="u8-locate"
-          data-u="locate"
-          onClick={() => {
-            const i = ctx.ordered.findIndex(
-              (c, i) =>
-                ctx.d.legal.has(c.id) &&
-                i > ctx.ordered.findIndex((q) => q.id === ctx.d.focused),
-            );
-            const index =
-              i < 0 ? ctx.ordered.findIndex((c) => ctx.d.legal.has(c.id)) : i;
-            if (index >= 0) ctx.page(index - Math.floor(f.max / 2), index);
-          }}
-          disabled={!t.plays.length}
-          title="定位到下一张可出的牌"
-        >
-          可出 {ctx.d.legal.size}
-        </button>
+        {t.plays.length > 0 ? (
+          <button
+            className="u8-locate"
+            data-u="locate"
+            onClick={() => {
+              const i = ctx.ordered.findIndex(
+                (c, i) =>
+                  ctx.d.legal.has(c.id) &&
+                  i > ctx.ordered.findIndex((q) => q.id === ctx.d.focused),
+              );
+              const index =
+                i < 0 ? ctx.ordered.findIndex((c) => ctx.d.legal.has(c.id)) : i;
+              if (index >= 0) ctx.page(index - Math.floor(f.max / 2), index);
+            }}
+            disabled={locked}
+            title="定位到下一张可出的牌"
+          >
+            可出 {ctx.d.legal.size}
+          </button>
+        ) : null}
         <div
           role="status"
           className="u8-line"
@@ -609,7 +612,12 @@ export function Cockpit({ ctx }: { ctx: Controls }) {
                   : t.name(caught.type === 'catch-uno' ? caught.target : ''))}
           </button>
         ) : (
-          <button data-u="sort" onClick={ctx.sort}>
+          <button
+            data-u="sort"
+            title="按数字或颜色整理"
+            disabled={locked}
+            onClick={ctx.sort}
+          >
             整理 {t.self?.hand.length}
           </button>
         )}
@@ -639,7 +647,9 @@ function Fan({ ctx }: { ctx: Controls }) {
         x: number;
         y: number;
         id: string;
-        when: number;
+        timer: number;
+        sorting: boolean;
+        owner: HTMLButtonElement;
         source: string;
         moving: boolean;
       }
@@ -647,6 +657,29 @@ function Fan({ ctx }: { ctx: Controls }) {
   >(undefined);
   const suppress = useRef(false);
   const n = ordered.length;
+  const reset = useRef(drag);
+  useLayoutEffect(() => {
+    reset.current = drag;
+  });
+  useLayoutEffect(() => {
+    const cancel = () => {
+      const old = press.current;
+      if (!old) return;
+      press.current = undefined;
+      window.clearTimeout(old.timer);
+      suppress.current = true;
+      if (old.owner.hasPointerCapture(old.pointer))
+        old.owner.releasePointerCapture(old.pointer);
+      reset.current(null);
+    };
+    window.addEventListener('blur', cancel);
+    document.addEventListener('visibilitychange', cancel);
+    return () => {
+      window.removeEventListener('blur', cancel);
+      document.removeEventListener('visibilitychange', cancel);
+      cancel();
+    };
+  }, [f.w, f.h, key, locked]);
   function point(e: PointerEvent<HTMLButtonElement>) {
     const host = e.currentTarget.closest<HTMLElement>('.u8-table')!;
     const r = host.getBoundingClientRect();
@@ -659,11 +692,14 @@ function Fan({ ctx }: { ctx: Controls }) {
     const p = press.current;
     if (!p || p.pointer !== e.pointerId) return;
     press.current = undefined;
+    window.clearTimeout(p.timer);
     const [x, y] = point(e);
     drag(null);
-    suppress.current = cancel || key !== p.source || p.moving || locked;
+    suppress.current =
+      cancel || key !== p.source || p.moving || p.sorting || locked;
     if (cancel || key !== p.source || locked || !p.moving) return;
     if (
+      !p.sorting &&
       Math.hypot(
         (x - f.topCard.x) / f.topCard.w,
         (y - f.topCard.y) / f.topCard.h,
@@ -678,9 +714,8 @@ function Fan({ ctx }: { ctx: Controls }) {
       x < f.w &&
       y < f.h
     ) {
-      if (performance.now() - p.when >= 380 || n <= f.max)
-        arrangeto(p.id, Math.round((x - p.x) / f.step));
-      else
+      if (p.sorting) arrangeto(p.id, Math.round((x - p.x) / f.step));
+      else if (n > f.max)
         page(
           start +
             Math.sign(p.x - x) *
@@ -695,7 +730,7 @@ function Fan({ ctx }: { ctx: Controls }) {
     }
     const absolute = start + i,
       delta = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
-    if (delta && e.shiftKey) {
+    if (delta && (e.shiftKey || e.altKey)) {
       e.preventDefault();
       arrangeto(ordered[absolute]!.id, delta);
       return;
@@ -743,6 +778,7 @@ function Fan({ ctx }: { ctx: Controls }) {
           <button
             key={card.id}
             className="u8-float u8-held"
+            data-card-id={card.id}
             data-u="card"
             data-legal={active}
             data-lifted={ctx.d.focused === card.id}
@@ -755,7 +791,8 @@ function Fan({ ctx }: { ctx: Controls }) {
             data-pos={start + i}
             onKeyDown={(e) => keys(e, i)}
             onPointerDown={(e) => {
-              if (e.button !== 0 || !e.isPrimary || locked) return;
+              if (e.button !== 0 || !e.isPrimary || locked || press.current)
+                return;
               const [x, y] = point(e);
               suppress.current = false;
               press.current = {
@@ -763,12 +800,20 @@ function Fan({ ctx }: { ctx: Controls }) {
                 x,
                 y,
                 id: card.id,
-                when: performance.now(),
+                owner: e.currentTarget,
+                sorting: false,
+                timer: window.setTimeout(() => {
+                  const active = press.current;
+                  if (!active || active.id !== card.id || active.moving) return;
+                  active.sorting = true;
+                  drag({ id: card.id, x, y });
+                }, 320),
                 source: key,
                 moving: false,
               };
               e.currentTarget.setPointerCapture(e.pointerId);
             }}
+            onContextMenu={(e) => e.preventDefault()}
             onPointerUp={(e) => released(e)}
             onLostPointerCapture={(e) => released(e, true)}
             onPointerCancel={(e) => released(e, true)}
@@ -777,8 +822,10 @@ function Fan({ ctx }: { ctx: Controls }) {
               if (!p || p.pointer !== e.pointerId || p.source !== key) return;
               const [x, y] = point(e);
               if (!p.moving && Math.hypot(x - p.x, y - p.y) < 9) return;
+              window.clearTimeout(p.timer);
               p.moving = true;
-              drag({ id: p.id, x, y });
+              if (p.sorting || n <= f.max || Math.abs(y - p.y) > f.tray * 0.33)
+                drag({ id: p.id, x, y });
             }}
             onFocus={() => focus(card.id)}
             onBlur={() => focus('')}

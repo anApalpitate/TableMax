@@ -8,7 +8,13 @@ import {
   type CSSProperties,
 } from 'react';
 import type { TableProps } from '@tablemax/web-host';
-import { COLORS, type Action } from '../types';
+import type { Action } from '../types';
+import {
+  readOrder,
+  reconcileOrder,
+  sortedHand,
+  type HandOrder,
+} from '../ui/hand-order';
 import { COLOR_LABELS } from '../data/catalog';
 import { fitted, pileOrder, type Panel } from './layout';
 import {
@@ -33,7 +39,7 @@ import type { Drag } from './circuit';
 import './circuit.css';
 
 type Draft = { key: string; card: string };
-type Rack = { key: string; ids: string[]; offset: number };
+type Rack = HandOrder & { key: string; offset: number };
 const empty: Draft = { key: '', card: '' };
 export default function Circuit(p: TableProps) {
   const { view } = p,
@@ -46,7 +52,7 @@ export default function Circuit(p: TableProps) {
   const [dossier, show] = useState<{ tab: Page; key: string }>();
   const [focus, setFocus] = useState('');
   const [grab, drag] = useState<{ key: string; grab: Drag } | null>(null);
-  const [rack, order] = useState<Rack>({ key: '', ids: [], offset: 0 });
+  const [rack, order] = useState<Rack>();
   const [failed, fail] = useState('');
   const busy = useRef(false);
   const [sent, changing] = useState(false);
@@ -55,16 +61,52 @@ export default function Circuit(p: TableProps) {
   const wait = useCatchWait(p);
   const seatKey = [view.instanceId, view.branch, g.roundNumber, me].join('/');
   const tab = dossier?.key === seatKey ? dossier.tab : null;
-  const held = grab?.key === key && !p.locked ? grab.grab : null;
+  const held = grab?.key === key && !p.locked && !tab ? grab.grab : null;
   const chosen =
     draft.key === key && t.plays.some((a) => a.cardId === draft.card)
       ? draft.card
       : '';
   const locked = p.locked || sent || view.paused;
-  const hand = useMemo(
-    () => pileOrder(self?.hand ?? [], rack.key === seatKey ? rack.ids : []),
-    [self, rack, seatKey],
+  // Only this seat and round may restore a local arrangement. New cards
+  // join a manually ordered hand at the end, independent of playability.
+  const storage = 'uno-hand:' + seatKey;
+  const legal = new Set(t.plays.map((a) => a.cardId));
+  const current = rack?.key === seatKey ? rack : undefined;
+  const arrangement = useMemo(
+    () =>
+      me
+        ? readOrder(storage)
+        : { ids: [], mode: 'color' as const, manual: false },
+    [storage, me],
   );
+  const sorted = reconcileOrder(
+    current ?? arrangement,
+    self?.hand ?? [],
+    legal,
+  );
+  const original = current?.ids;
+  const offset = current?.offset ?? 0;
+  if (
+    me &&
+    (!original ||
+      original.length !== sorted.ids.length ||
+      original.some((id, i) => id !== sorted.ids[i]))
+  )
+    order({ ...sorted, key: seatKey, offset });
+  const serialized = JSON.stringify({
+    ids: sorted.ids,
+    mode: sorted.mode,
+    manual: sorted.manual,
+  });
+  useEffect(() => {
+    if (!me) return;
+    try {
+      sessionStorage.setItem(storage, serialized);
+    } catch {
+      /* Still usable without storage. */
+    }
+  }, [storage, serialized, me]);
+  const hand = pileOrder(self?.hand ?? [], sorted.ids);
   const must = !!t.find('choose-color');
   const panel: Panel =
     g.phase !== 'playing'
@@ -91,16 +133,13 @@ export default function Circuit(p: TableProps) {
   const initial = activeDrawn ? hand.findIndex((c) => c.id === activeDrawn) : 0;
   const max = Math.max(0, hand.length - f.max);
   const forced = initial >= f.max ? max : 0;
-  const start = Math.max(
-    0,
-    Math.min(max, rack.key === seatKey ? rack.offset : forced),
-  );
+  const start = Math.max(0, Math.min(max, current?.offset ?? forced));
   const visibleStart =
     activeDrawn && (initial < start || initial >= start + f.count)
       ? Math.min(max, Math.max(0, initial))
       : start;
   const cards = hand.slice(visibleStart, visibleStart + f.count);
-  const legal = new Set(t.plays.map((a) => a.cardId));
+
   useLayoutEffect(() => {
     const n = root.current!;
     function measure() {
@@ -116,8 +155,8 @@ export default function Circuit(p: TableProps) {
   }, []);
   const page = (offset: number, index?: number) => {
     order({
+      ...sorted,
       key: seatKey,
-      ids: hand.map((c) => c.id),
       offset: Math.max(0, Math.min(max, offset)),
     });
     if (index !== undefined) {
@@ -193,6 +232,7 @@ export default function Circuit(p: TableProps) {
       drag(d ? { grab: d, key } : null);
     },
     arrangeto(id, delta) {
+      if (locked || tab) return;
       const ids = hand.map((c) => c.id),
         i = ids.indexOf(id);
       if (i < 0 || !delta) return;
@@ -200,25 +240,24 @@ export default function Circuit(p: TableProps) {
       ids.splice(i, 1);
       ids.splice(pos, 0, id);
       order({
+        ...sorted,
         key: seatKey,
+        manual: true,
         ids,
         offset: Math.max(0, Math.min(pos, Math.max(pos - f.count + 1, start))),
       });
       setFocus(id);
     },
     sort() {
-      const ids = [...hand]
-        .sort((a, b) => {
-          const i = a.color ? COLORS.indexOf(a.color) : 4,
-            j = b.color ? COLORS.indexOf(b.color) : 4;
-          return (
-            i - j ||
-            (a.value ?? 10) - (b.value ?? 10) ||
-            a.kind.localeCompare(b.kind)
-          );
-        })
-        .map((c) => c.id);
-      order({ key: seatKey, ids, offset: 0 });
+      if (locked || tab) return;
+      const mode = sorted.mode === 'color' ? 'number' : 'color';
+      order({
+        key: seatKey,
+        ids: sortedHand(hand, legal, mode),
+        offset: 0,
+        manual: false,
+        mode,
+      });
     },
   };
   useEffect(() => {

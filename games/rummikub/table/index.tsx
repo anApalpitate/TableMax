@@ -68,6 +68,37 @@ export default function TileTable(host: TableProps) {
   }, [view.gameView, view.self.role, view.self.seatId]);
   const box = useSize(root);
   const saved = useSavedResult(host, game, root);
+  const scene = { host, game };
+  const event = game.latest;
+  const last = event?.actor
+    ? name(scene, event.actor) +
+      (event.verb === 'draw'
+        ? ' 摸了 1 张'
+        : event.verb === 'pass'
+          ? ' 过牌'
+          : (saved?.cue === 'opening'
+              ? ' 首出 '
+              : saved?.cue === 'regroup'
+                ? ' 重组并出 '
+                : ' 打出 ') +
+            event.placedTileIds.length +
+            ' 张')
+    : game.turnSeat
+      ? name(scene, game.turnSeat) + ' 先手'
+      : '';
+
+  // Keep the public standings mounted when the private turn editor is replaced.
+  const bookId = JSON.stringify([
+    view.instanceId,
+    view.branch,
+    view.self.role,
+    game.self?.seatId,
+    game.gameNumber,
+    game.phase,
+  ]);
+  const [book, read] = useState<string>();
+  const reading = book === bookId;
+  const openLedger = () => read(bookId);
   const scope =
     game.gameNumber +
     ':' +
@@ -81,7 +112,28 @@ export default function TileTable(host: TableProps) {
       data-reduced={host.reducedMotion}
       data-light={host.light}
     >
-      <Turn key={scope} {...{ game, host, root, saved, scope, box }} />
+      <Turn
+        key={scope}
+        {...{ game, host, root, saved, scope, box, last, reading, openLedger }}
+      />
+      {reading && (
+        <Panel title="各家战绩" close={() => read(undefined)}>
+          <Ledger scene={scene} />
+          {last && (
+            <p className="rm-last-move">
+              <b>最近行动</b>
+              {last}
+            </p>
+          )}
+          {game.self && game.phase === 'playing' && (
+            <p>
+              {game.self.opened
+                ? '重组桌面时，至少要打出一张自己的手牌。'
+                : '首出只能用自己的牌，合计至少 30 点。完成首出后的下一回合才能重组桌面。'}
+            </p>
+          )}
+        </Panel>
+      )}
       <span className="rm-flying-back" aria-hidden="true">
         <Deck />
       </span>
@@ -92,12 +144,24 @@ export default function TileTable(host: TableProps) {
 type TurnProps = Scene & {
   root: RefObject<HTMLDivElement | null>;
   scope: string;
+  last: string;
+  reading: boolean;
+  openLedger: () => void;
   saved: ReturnType<typeof useSavedResult>;
   box: ReturnType<typeof useSize>;
 };
-type Overlay =
-  '各家战绩' | '整理牌架' | '指定百搭' | '换下百搭' | '放弃本次试拼';
-function Turn({ game, host, root, scope, saved, box }: TurnProps) {
+type Overlay = '整理牌架' | '指定百搭' | '换下百搭' | '放弃本次试拼';
+function Turn({
+  game,
+  host,
+  root,
+  scope,
+  saved,
+  box,
+  last,
+  reading,
+  openLedger,
+}: TurnProps) {
   const { view } = host;
   const scene = { game, host };
   const self = game.self;
@@ -225,35 +289,39 @@ function Turn({ game, host, root, scope, saved, box }: TurnProps) {
       busy.current = false;
     }
   }
-  const grip = useGrip(root, locked || !!overlay, (id, { zone, target }) => {
-    if (zone === 'rack' && draft.rack.includes(id)) {
-      shuffle(id, target);
-      return;
-    }
-    if (!mine || zone === 'read') return;
-    const ids = picked.includes(id) ? picked : [id];
-    if (zone === 'new' || zone === 'rack') {
-      place(ids, zone);
-      return;
-    }
-    const group = draft.groups.find((g) => g.id === zone);
-    if (
-      !group ||
-      (group.tiles.includes(id) && ids.every((t) => group.tiles.includes(t)))
-    )
-      return;
-    const swap = exchanges(game, draft, context, ids).find(
-      (choice) => choice.id === target,
-    );
-    if (swap) {
-      trade(swap);
-      return;
-    }
-    place(ids, {
-      group: group.id,
-      index: target ? group.tiles.indexOf(target) : group.tiles.length,
-    });
-  });
+  const grip = useGrip(
+    root,
+    locked || reading || !!overlay,
+    (id, { zone, target }) => {
+      if (zone === 'rack' && draft.rack.includes(id)) {
+        shuffle(id, target);
+        return;
+      }
+      if (!mine || zone === 'read') return;
+      const ids = picked.includes(id) ? picked : [id];
+      if (zone === 'new' || zone === 'rack') {
+        place(ids, zone);
+        return;
+      }
+      const group = draft.groups.find((g) => g.id === zone);
+      if (
+        !group ||
+        (group.tiles.includes(id) && ids.every((t) => group.tiles.includes(t)))
+      )
+        return;
+      const swap = exchanges(game, draft, context, ids).find(
+        (choice) => choice.id === target,
+      );
+      if (swap) {
+        trade(swap);
+        return;
+      }
+      place(ids, {
+        group: group.id,
+        index: target ? group.tiles.indexOf(target) : group.tiles.length,
+      });
+    },
+  );
   const surface = {
     game,
     context,
@@ -272,22 +340,6 @@ function Turn({ game, host, root, scope, saved, box }: TurnProps) {
     }),
   };
   const event = game.latest;
-  const last = event?.actor
-    ? name(scene, event.actor) +
-      (event.verb === 'draw'
-        ? ' 摸了 1 张'
-        : event.verb === 'pass'
-          ? ' 过牌'
-          : (saved?.cue === 'opening'
-              ? ' 首出 '
-              : saved?.cue === 'regroup'
-                ? ' 重组并出 '
-                : ' 打出 ') +
-            event.placedTileIds.length +
-            ' 张')
-    : game.turnSeat
-      ? name(scene, game.turnSeat) + ' 先手'
-      : '';
   const count = check.count;
   const waiting = !active && playing;
   const actor = game.turnSeat;
@@ -333,7 +385,7 @@ function Turn({ game, host, root, scope, saved, box }: TurnProps) {
         data-role={self ? 'player' : 'host'}
         data-result={result}
         data-expanded={expanded}
-        inert={!!overlay}
+        inert={reading || !!overlay}
         onKeyDown={(event) => {
           if (locked) return;
           if (event.key === 'Escape' && picked.length) {
@@ -444,7 +496,7 @@ function Turn({ game, host, root, scope, saved, box }: TurnProps) {
             className="rm-flat rm-scores"
             aria-label="各家战绩"
             title="各家战绩"
-            onClick={() => show('各家战绩')}
+            onClick={openLedger}
           >
             <svg
               viewBox="0 0 26 26"
@@ -712,29 +764,11 @@ function Turn({ game, host, root, scope, saved, box }: TurnProps) {
             }}
           />
         ) : !self && playing ? (
-          <Seats scene={scene} open={() => show('各家战绩')} />
+          <Seats scene={scene} open={openLedger} />
         ) : null}
       </main>
       {overlay && (
         <Panel title={overlay} close={() => show(null)}>
-          {overlay === '各家战绩' && (
-            <>
-              <Ledger scene={scene} />
-              {last && (
-                <p className="rm-last-move">
-                  <b>最近行动</b>
-                  {last}
-                </p>
-              )}
-              {self && playing && (
-                <p>
-                  {self.opened
-                    ? '重组桌面时，至少要打出一张自己的手牌。'
-                    : '首出只能用自己的牌，合计至少 30 点。完成首出后的下一回合才能重组桌面。'}
-                </p>
-              )}
-            </>
-          )}
           {overlay === '整理牌架' && (
             <>
               <div className="rm-options">

@@ -328,10 +328,38 @@
     0 3px #553022;
   font-size: clamp(18px, 2.7cqh, 46px);
 }
-.u8-belt > button:not(.u8-line) {
+
+.u8-belt > button {
   flex: none;
-  color: #ffe294;
 }
+.u8-table .u8-belt :is(button.u8-locate, button[data-u='sort']) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 0.62em;
+  color: #ffe8ae;
+  border-radius: 12px 5px;
+  background: linear-gradient(#315466, #113849);
+  box-shadow:
+    inset 0 1px 0 #91b4c3,
+    inset 0 -3px #092533;
+  border: 1px solid #cee6ff69;
+}
+.u8-table .u8-belt button.u8-locate {
+  color: #4c2d15;
+  background: linear-gradient(#fff6bc, #ffc35e);
+  border-color: #fff3ba;
+  box-shadow: inset 0 -3px #b3731a;
+}
+.u8-table .u8-belt :is(button.u8-locate, button[data-u='sort']):enabled:hover {
+  filter: brightness(1.16);
+}
+@container (max-width:700px) {
+  .u8-table .u8-belt :is(button.u8-locate, button[data-u='sort']) {
+    padding-inline: 0.34em;
+  }
+}
+
 .u8-belt .u8-line {
   min-width: 0;
   flex: 1;
@@ -378,6 +406,11 @@
   font-weight: 900;
   border-radius: 8px;
   padding: 0 0.26em;
+}
+.u8-table:not([data-art='painted']) .u8-held[data-dragging='true'] .u8-paper {
+  outline: 3px solid #ffcf4a;
+  transform: translateY(-13%);
+  filter: brightness(1.1);
 }
 .u8-table .u8-held:active {
   cursor: grabbing;
