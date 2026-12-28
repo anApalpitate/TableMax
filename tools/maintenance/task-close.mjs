@@ -356,6 +356,7 @@ function collect(root, task, kept) {
               'test-shell',
               'web-copy',
               'wizard-check',
+              'fixture-program',
             ].includes(e.kind) && e.files.some((f) => f.path === p),
         ) ||
         entries.some(
@@ -515,7 +516,13 @@ function collect(root, task, kept) {
   // Pin an entire baseline if any of its declared files is still referenced.
   for (const e of entries)
     if (
-      ['scene', 'runtime', 'resource-probe', 'wizard-check'].includes(e.kind) &&
+      [
+        'scene',
+        'runtime',
+        'resource-probe',
+        'wizard-check',
+        'fixture-program',
+      ].includes(e.kind) &&
       e.files.some((f) => retained.includes(f.path))
     ) {
       for (const f of e.files) {

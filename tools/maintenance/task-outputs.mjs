@@ -221,6 +221,28 @@ export function allowed(task, kind, path) {
     )
   )
     return false;
+  if (kind === 'fixture-program') {
+    if (!/^installation-user-[0-9a-f]{32}$/.test(task.id)) return false;
+    const proof = task.output + '/standard/verified-runtime/';
+    if (path.startsWith(proof)) {
+      const asset = path.slice(proof.length);
+      return asset === '.tablemax-release.json' || staticProgram(asset);
+    }
+    if (!path.startsWith(task.work + '/')) return false;
+    const local = path.slice(task.work.length + 1);
+    const m =
+      /^installation-verify-[a-zA-Z0-9]{6}\/程序 目录\/(?:data\/\.installation-transactions\/[a-f0-9-]{36}\/next-files\/)?(.+)$/.exec(
+        local,
+      );
+    if (!m) return false;
+    return (
+      /^(?:TableMax\.exe|Updater\.exe|UpdateHelper\.exe|data\/app\/(?:\.tablemax-release\.json|uninstaller\.ico))$/.test(
+        m[1],
+      ) ||
+      (m[1].startsWith('data/app/') &&
+        staticProgram(m[1].slice('data/app/'.length)))
+    );
+  }
   if (kind === 'wizard-check') {
     // Only copies named by a passing isolated harness, never an installed
     // product, the export itself or a whole temporary user profile.
@@ -231,6 +253,13 @@ export function allowed(task, kind, path) {
     }
     if (!path.startsWith(task.work + '/')) return false;
     const member = path.slice(task.work.length + 1);
+    if (member.startsWith('fixture-native/'))
+      return (
+        /^installation-user-[0-9a-f]{32}$/.test(task.id) &&
+        /^fixture-native\/(?:payload\.zip|obj\/Release\/TableMax\.exe|app\/(?:TableMax\.exe(?:\.config)?|Microsoft\.Web\.WebView2\.(?:Core|WinForms)\.dll|(?:runtimes\/win-x64\/native\/)?WebView2Loader\.dll))$/.test(
+          member,
+        )
+      );
     if (
       /^installer-wizard-[A-Za-z0-9]{6}\/(?:InstallerWizardHarness\.exe|installer\.log|plan\.json|result\.json|captures\/\d\d-[a-z0-9-]+\.png|安装包 目录\/(?:TableMax-installation-fixture\.exe|朋友资料\.txt)|(?:原配置 目录|安装包 目录\/TableMax)\/(?:仅向导输入\.txt|TableMax\.config\.json))$/.test(
         member,
@@ -311,7 +340,12 @@ export function allowed(task, kind, path) {
     case 'internal-preview':
       return /^(?:ui|matrix)\/[a-z0-9-]+\/preview\.html$/.test(name);
     case 'service':
-      return service.test(name);
+      return (
+        service.test(name) ||
+        /^scratch\/tablemax-avatar-upload-[a-zA-Z0-9]{6}\/(?:\.tablemax-data\.json|(?:room|foundation)\.sqlite|logs\/service\.log)$/.test(
+          name,
+        )
+      );
     case 'runtime':
       return runtimeMember(name);
     case 'resource-probe':
@@ -333,7 +367,7 @@ export function allowed(task, kind, path) {
           isSceneEngineMember(name.slice(69)))
       );
     case 'test-shell':
-      return /^(?:modern-art-web-|scratch\/(?:tablemax-open|room-sync)-web-)[a-zA-Z0-9]{6}\/index\.html$/.test(
+      return /^(?:modern-art-web-|scratch\/(?:(?:tablemax-open|room-sync)-web|tablemax-avatar-page)-)[a-zA-Z0-9]{6}\/index\.html$/.test(
         name,
       );
     case 'web-copy': {
@@ -437,7 +471,9 @@ export function recordTestShell(root, id, path) {
   assert(task && allowed(task, 'test-shell', path), 'Not a server fixture');
   const html = path.includes('/room-sync-web-')
     ? '<html>room sync fixture</html>'
-    : '<html>local</html>';
+    : path.includes('/tablemax-avatar-page-')
+      ? '<html>avatar upload</html>'
+      : '<html>local</html>';
   register(root, id, 'test-shell', [path], {}, (f) =>
     assert.equal(f.sha256, hash(html)),
   );
@@ -529,10 +565,147 @@ export function recordOutputs(root, id, kind, paths, details = {}) {
   assert.notEqual(kind, 'wizard-check', 'Use verified wizard registration');
   assert.notEqual(
     kind,
+    'fixture-program',
+    'Use verified fixture program registration',
+  );
+  assert.notEqual(
+    kind,
     'signed-check',
     'Use verified signed check registration',
   );
   register(root, id, kind, paths, details);
+}
+
+// The installation verifier places a program copy below a new random root.
+// Claim only exact application files from the test product. Never infer that
+// a save, a web profile, or other data belongs to us from its parent path.
+export function recordFixtureProgram(root, id, folder, reportFolder) {
+  const task = activeTask(root, id);
+  assert(task && /^installation-user-[0-9a-f]{32}$/.test(id));
+  assert.match(folder, /^installation-verify-[a-zA-Z0-9]{6}$/);
+  assert.match(reportFolder, /^[a-z][a-z0-9-]{0,40}$/);
+  const output = task.output + '/' + reportFolder + '/';
+  const base = task.work + '/' + folder + '/';
+  const install = base + '程序 目录/';
+  const fixtureId = '{ABFDE9A8-48D2-48D5-BC51-2A2D03F0D4F5}';
+  const read = (p) => JSON.parse(readFileSync(safe(root, p), 'utf8'));
+  const exact = (actual, expected) =>
+    assert.equal(relative(actual, safe(root, expected)), '');
+  const claims = new Map();
+  const claim = (prefix, records) => {
+    assert(
+      records.length && records.some((f) => f.path.endsWith('web/index.html')),
+    );
+    for (const f of records) {
+      const path = prefix + f.path;
+      assert(!claims.has(path) && allowed(task, 'fixture-program', path));
+      claims.set(path, f);
+    }
+  };
+  const success = reportFolder === 'standard';
+  const manifest = read(
+    install + 'data/' + (success ? '.uninstalled.json' : '.install.json'),
+  );
+  assert.equal(manifest.productId, fixtureId);
+  exact(manifest.root, install.slice(0, -1));
+  exact(manifest.boxRoot, install + 'data');
+  assert(
+    !readdirSync(safe(root, install.slice(0, -1))).some((name) =>
+      /^unins\d+\.exe$/i.test(name),
+    ),
+  );
+  assert.equal(
+    hash(readFileSync(safe(root, install + '朋友资料.txt'))),
+    hash('Preserved unrelated original\n'),
+  );
+  const log = read(output + 'installer-logs/index.json');
+  exact(log.logs.install.sourcePath, base + 'install.log');
+  const receipt = read(install + 'data/.installer-receipt.json');
+  assert.equal(receipt.productId, fixtureId);
+  assert.equal(receipt.sha256, log.installerSha256);
+  assert.equal(receipt.installationId, manifest.installationId);
+  assert.equal(
+    snapshot(root, base + 'install.log').sha256,
+    log.logs.install.sha256,
+  );
+  if (success) {
+    const proof = read(output + 'proof.json'),
+      post = proof.postUninstallReinstall;
+    assert(
+      proof.fixture === true &&
+        !proof.isolatedWindows &&
+        proof.result === 'passed' &&
+        proof.uninstalled === true,
+    );
+    assert.equal(proof.productId, fixtureId);
+    assert.equal(proof.installerSha256, receipt.sha256);
+    assert.equal(proof.verifiedRuntime.executableSha256, proof.installerSha256);
+    assert.equal(post.result, 'passed');
+    assert(post.finalUninstalled);
+    assert.equal(post.installationId, manifest.installationId);
+    exact(proof.installRoot, install.slice(0, -1));
+    const target = output + 'verified-runtime/';
+    exact(proof.verifiedRuntime.path, target.slice(0, -1));
+    const app = manifest.files
+      .filter(
+        (f) =>
+          f.path.startsWith('data/app/') &&
+          f.path !== 'data/app/uninstaller.ico',
+      )
+      .map((f) => ({ ...f, path: f.path.slice('data/app/'.length) }));
+    const sort = (files) =>
+      [...files].sort((a, b) => a.path.localeCompare(b.path));
+    assert.deepEqual(sort(app), sort(proof.verifiedRuntime.files));
+    assert.equal(
+      manifest.payloadManifestSha256,
+      proof.verifiedRuntime.payloadManifestSha256,
+    );
+    claim(target, app);
+  } else {
+    // A failed install does not automatically make a disposable tree. Require
+    // the original test-only installer and the independently verified manifest.
+    const local = relative(root, log.sourceExecutable).replaceAll('\\', '/');
+    assert(
+      local.startsWith(task.work + '/') &&
+        /^wizard-fixture-[a-zA-Z0-9]{6}\/TableMax-installation-fixture\.exe$/.test(
+          local.slice(task.work.length + 1),
+        ),
+    );
+    assert.equal(snapshot(root, local).sha256, receipt.sha256);
+    assert.equal(log.logs.install.process.result, 'failed');
+    assert([4, 7].includes(log.logs.install.process.code));
+    const frozen = read(dirname(local) + '/installation-fixture-manifest.json');
+    assert.equal(frozen.productId, fixtureId);
+    assert.equal(frozen.payloadManifestSha256, manifest.payloadManifestSha256);
+    assert.deepEqual(frozen.files, manifest.files);
+    claim(install, manifest.files);
+    const tx = install + 'data/.installation-transactions';
+    const names = readdirSync(safe(root, tx));
+    assert.equal(names.length, 1);
+    assert.match(names[0], /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/);
+    const dir = tx + '/' + names[0] + '/';
+    const state = read(dir + 'state.json');
+    const staging = log.logs.install.process.code === 7;
+    assert.equal(state.phase, staging ? 'health-failed' : 'completed');
+    exact(state.root, install.slice(0, -1));
+    exact(state.dataDirectory, install + 'data');
+    assert.deepEqual(read(dir + 'target.json'), manifest);
+    assert.deepEqual(read(dir + 'target-receipt.json'), receipt);
+    assert.equal(existsSync(safe(root, dir + 'next-files')), staging);
+    if (staging) claim(dir + 'next-files/', manifest.files);
+  }
+  register(
+    root,
+    id,
+    'fixture-program',
+    [...claims.keys()],
+    { folder, reportFolder, testOnly: true },
+    (f) => {
+      const source = claims.get(f.path);
+      assert.equal(f.sha256, source.sha256);
+      assert.equal(f.bytes, source.bytes);
+    },
+  );
 }
 
 // A wizard-only fixture is disposable after every reader has finished.
@@ -670,6 +843,33 @@ export function recordWizardChecks(root, id, runs) {
     for (const f of manifest.files) {
       assert(!f.path.includes('..') && !f.path.startsWith('/'));
       member(dir + '/' + f.path, f);
+    }
+    // A native test build may have a dedicated archive. Ignore source
+    // payloads and normal release inputs even if their hash is the same.
+    const native = task.work + '/fixture-native/';
+    if (
+      delivery.archivePath &&
+      local(delivery.archivePath) === native + 'payload.zip'
+    ) {
+      const archive = member(native + 'payload.zip');
+      assert.equal(hash(readFileSync(archive)), exe.payloadSha256);
+      for (const app of [
+        'app/TableMax.exe',
+        'app/TableMax.exe.config',
+        'app/Microsoft.Web.WebView2.Core.dll',
+        'app/Microsoft.Web.WebView2.WinForms.dll',
+        'app/WebView2Loader.dll',
+        'app/runtimes/win-x64/native/WebView2Loader.dll',
+        'obj/Release/TableMax.exe',
+      ]) {
+        const path = native + app;
+        if (!existsSync(safe(root, path))) continue;
+        const record = manifest.files.find(
+          (f) => f.path === 'data/app/' + app.split('/').at(-1),
+        );
+        assert(record);
+        member(path, record);
+      }
     }
     for (const file of installerInputs) member(build + file);
     const script = readFileSync(

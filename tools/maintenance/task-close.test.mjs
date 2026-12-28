@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
-import { resolve, dirname } from 'node:path';
+import { resolve, dirname, relative } from 'node:path';
 import {
   existsSync,
   mkdirSync,
@@ -22,11 +22,13 @@ import {
   recordPilotEntry,
   recordTestWebCopy,
   recordTestShell,
+  recordFixtureProgram,
   recordSignedCheck,
   recordWizardChecks,
   recordScene,
   hash,
   taskPaths,
+  safe,
   snapshot,
 } from './task-outputs.mjs';
 import { closeTask, recoverTasks } from './task-close.mjs';
@@ -36,15 +38,19 @@ import { auditTaskDelivery } from './task-delivery.mjs';
 import { EvidenceIndex, keyOf } from '../test/runner/evidence.mjs';
 import { captureReportScreenshot } from '../test/support/report-screenshots.mjs';
 
-function fixture(t) {
-  const base = resolve('tmp');
+function fixture(t, id = 'alpha') {
+  const relativeBase = relative(
+    process.cwd(),
+    resolve(process.env.TABLEMAX_TASK_TMP ?? 'tmp'),
+  ).replaceAll('\\', '/');
+  assert.match(relativeBase, /^tmp(?:\/[a-z][a-z0-9-]{0,69})?$/);
+  const base = safe(process.cwd(), relativeBase);
   mkdirSync(base, { recursive: true });
   const root = mkdtempSync(base + '/task-close-test-');
   t.after(() => {
     assert.equal(dirname(root), base);
     rmSync(root, { recursive: true, force: true });
   });
-  const id = 'alpha';
   beginTask(root, id);
   const { work, output, control } = taskPaths(id);
   const put = (p, text = 'ok') => {
@@ -128,6 +134,185 @@ test('touched scratch tools require explicit protection, never retirement', (t) 
     /Retained tool changed/,
   );
   assert(other.has(other.path));
+});
+
+test('fixture program disposal enforces identity, path and all member digests', (t) => {
+  const { root, id, work, output, put, close, has } = fixture(
+    t,
+    'installation-user-' + 'a'.repeat(32),
+  );
+  const folder = 'installation-verify-x6kbYH',
+    base = work + '/' + folder + '/',
+    target = base + '程序 目录/',
+    proof = output + '/standard/';
+  const app = proof + 'verified-runtime/';
+  const fixtureId = '{ABFDE9A8-48D2-48D5-BC51-2A2D03F0D4F5}';
+  const path = 'web/index.html',
+    marker = target + 'data/.uninstalled.json';
+  const record = { path, bytes: 2, sha256: hash('ok') };
+  const manifest = {
+    root: resolve(root, target),
+    boxRoot: resolve(root, target + 'data'),
+    installationId: 'new',
+    payloadManifestSha256: hash('payload'),
+    files: [{ ...record, path: 'data/app/' + path }],
+  };
+  put(base + 'install.log');
+  put(target + '朋友资料.txt', 'Preserved unrelated original\n');
+  put(target + 'data/.installer-receipt.json', {
+    productId: fixtureId,
+    installationId: 'new',
+    sha256: hash('installer'),
+  });
+  put(proof + 'installer-logs/index.json', {
+    installerSha256: hash('installer'),
+    logs: {
+      install: {
+        sourcePath: resolve(root, base + 'install.log'),
+        sha256: hash('ok'),
+      },
+    },
+  });
+  put(proof + 'proof.json', {
+    result: 'passed',
+    fixture: true,
+    isolatedWindows: false,
+    productId: fixtureId,
+    uninstalled: true,
+    postUninstallReinstall: {
+      result: 'passed',
+      installationId: 'new',
+      finalUninstalled: true,
+    },
+    installerSha256: hash('installer'),
+    installRoot: manifest.root,
+    verifiedRuntime: {
+      executableSha256: hash('installer'),
+      path: resolve(root, app),
+      files: [record],
+      payloadManifestSha256: hash('payload'),
+    },
+  });
+  const bind = () => recordFixtureProgram(root, id, folder, 'standard');
+  put(app + path);
+  put(marker, {
+    ...manifest,
+    productId: '{DB749B9D-7D43-4F50-9FBD-551C9E8EF48D}',
+  });
+  assert.throws(bind);
+  put(marker, { ...manifest, productId: fixtureId });
+  put(app + path, 'changed');
+  assert.throws(bind);
+  assert.throws(() => recordOutputs(root, id, 'fixture-program', [app + path]));
+  assert.throws(() =>
+    recordFixtureProgram(root, id, '../untrusted', 'standard'),
+  );
+  put(app + path);
+  put(target + 'unins000.exe');
+  assert.throws(bind);
+  unlinkSync(resolve(root, target + 'unins000.exe'));
+  put(app + 'additional.txt');
+  bind();
+  close();
+  assert(!has(app + path) && has(app + 'additional.txt') && has(marker));
+});
+
+for (const code of [4, 7])
+  test(
+    'failed test install requires one matching transaction, code ' + code,
+    (t) => {
+      const { root, id, work, output, put, close, has } = fixture(
+        t,
+        'installation-user-' + 'b'.repeat(32),
+      );
+      const folder = 'installation-verify-E3gyuP';
+      const base = work + '/' + folder + '/';
+      const install = base + '程序 目录/';
+      const transaction =
+        install +
+        'data/.installation-transactions/11111111-1111-1111-1111-111111111111/';
+      const wizard = work + '/wizard-fixture-g1hBjT/';
+      const productId = '{ABFDE9A8-48D2-48D5-BC51-2A2D03F0D4F5}';
+      const path = 'data/app/web/index.html';
+      const manifest = {
+        root: resolve(root, install),
+        boxRoot: resolve(root, install + 'data'),
+        productId,
+        installationId: 'x',
+        payloadManifestSha256: hash('payload'),
+        files: [{ path, bytes: 2, sha256: hash('ok') }],
+      };
+      const receipt = {
+        productId,
+        installationId: 'x',
+        sha256: hash('fixture'),
+      };
+      const executable = wizard + 'TableMax-installation-fixture.exe';
+      put(wizard + 'installation-fixture-manifest.json', manifest);
+      put(base + 'install.log');
+      put(install + '朋友资料.txt', 'Preserved unrelated original\n');
+      put(install + 'data/.install.json', manifest);
+      put(install + 'data/.installer-receipt.json', receipt);
+      put(install + path);
+      put(output + '/failed/installer-logs/index.json', {
+        sourceExecutable: resolve(root, executable),
+        installerSha256: receipt.sha256,
+        logs: {
+          install: {
+            sourcePath: resolve(root, base + 'install.log'),
+            sha256: hash('ok'),
+            process: { result: 'failed', code },
+          },
+        },
+      });
+      const bind = () => recordFixtureProgram(root, id, folder, 'failed');
+      const state = {
+        root: manifest.root,
+        dataDirectory: manifest.boxRoot,
+        phase: code === 7 ? 'health-failed' : 'completed',
+      };
+      put(transaction + 'state.json', { ...state, phase: 'installing' });
+      put(transaction + 'target.json', manifest);
+      put(transaction + 'target-receipt.json', receipt);
+      if (code === 7) put(transaction + 'next-files/' + path);
+      put(executable, 'fixture');
+      assert.throws(bind);
+      put(transaction + 'state.json', state);
+      put(executable, 'other installer');
+      assert.throws(bind);
+      put(executable, 'fixture');
+      put(transaction + 'target-receipt.json', {
+        ...receipt,
+        installationId: 'other',
+      });
+      assert.throws(bind);
+      put(transaction + 'target-receipt.json', receipt);
+      bind();
+      close();
+      assert(!has(install + path) && !has(transaction + 'next-files/' + path));
+      assert(
+        has(executable) &&
+          has(install + 'data/.install.json') &&
+          has(install + '朋友资料.txt'),
+      );
+    },
+  );
+test('avatar upload fixtures keep neighbouring files and reject an edited entry page', (t) => {
+  const { root, id, work, put, close, has } = fixture(t);
+  const page = work + '/scratch/tablemax-avatar-page-u12Hv3/index.html';
+  const base = work + '/scratch/tablemax-avatar-upload-h6ak3x/';
+  const data = base + 'room.sqlite';
+  const unknown = base + 'another.sqlite';
+  put(page, '<html>not the fixture</html>');
+  assert.throws(() => recordTestShell(root, id, page));
+  put(page, '<html>avatar upload</html>');
+  recordTestShell(root, id, page);
+  put(data);
+  put(unknown);
+  assert.throws(() => recordOutputs(root, id, 'service', [unknown]));
+  recordOutputs(root, id, 'service', [data]);
+  close();
+  assert(!has(page) && !has(data) && has(unknown));
 });
 
 test('only inert server shells and exact registered staging copies may be retired', (t) => {
@@ -886,7 +1071,10 @@ test('only the fully matched and explicitly retained installer can protect its e
 });
 
 test('wizard checks accept only verified test copies and leave unrelated files alone', (t) => {
-  const { root, id, work, output, put, has, close } = fixture(t);
+  const { root, id, work, output, put, has, close } = fixture(
+    t,
+    'installation-user-' + 'c'.repeat(32),
+  );
   const base = output + '/wizard-ui-absent/',
     stage = work + '/installation-package-Ag01jR/',
     workdir = work + '/installer-wizard-DLeGF4/',
@@ -909,7 +1097,13 @@ test('wizard checks accept only verified test copies and leave unrelated files a
   const manifest = {
     productId: testId,
     payloadManifestSha256: doc.sha256,
-    files: [{ ...html, path: page }],
+    files: [
+      { ...html, path: page },
+      {
+        ...rec(stage + 'candidate/data/app/TableMax.exe'),
+        path: 'data/app/TableMax.exe',
+      },
+    ],
   };
   const info = rec(dir + 'installation-fixture-manifest.json', manifest);
   put(stage + 'candidate/installation-manifest.json', manifest);
@@ -926,8 +1120,12 @@ test('wizard checks accept only verified test copies and leave unrelated files a
     put(stage + f);
   const build = stage + 'inno-recipe/build-config.iss';
   put(build, '#define ProductId "' + testId + '"\n#define FixtureBuild 1\n');
+  const native = work + '/fixture-native/';
+  const zip = rec(native + 'payload.zip', 'archive');
   const record = rec(dir + 'fixture-delivery.json', {
+    archivePath: zip.path,
     executable: {
+      payloadSha256: zip.sha256,
       ...original,
       installation: {
         productId: testId,
@@ -988,6 +1186,13 @@ test('wizard checks accept only verified test copies and leave unrelated files a
   put(stage + 'candidate/' + page, 'changed');
   assert.throws(() => verify());
   put(stage + 'candidate/' + page, 'abc');
+  put(native + 'payload.zip', 'other archive');
+  assert.throws(() => verify());
+  put(native + 'payload.zip', 'archive');
+  put(native + 'app/TableMax.exe', 'wrong executable');
+  assert.throws(() => verify());
+  put(native + 'app/TableMax.exe', 'abc');
+  put(native + 'app/other.exe');
   const unrelated = workdir + 'saved-game.sqlite';
   put(unrelated, 'never registered');
   verify();
@@ -995,6 +1200,11 @@ test('wizard checks accept only verified test copies and leave unrelated files a
   close();
   assert(has(unrelated));
   assert(!has(stage + 'candidate/' + page) && !has(workdir + copyName));
+  assert(
+    !has(native + 'payload.zip') &&
+      !has(native + 'app/TableMax.exe') &&
+      has(native + 'app/other.exe'),
+  );
 });
 
 test('a changed extraction blocks the whole close before consumption', (t) => {
