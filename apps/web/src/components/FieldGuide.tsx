@@ -76,37 +76,72 @@ export function FieldGuide({
 
   return (
     <div className="tm-guide" data-theme={theme}>
-      <div
-        className="tm-index"
-        ref={index}
-        role="navigation"
-        aria-label="规则目录"
-      >
-        {pages.map(([, name], i) => (
-          <button
-            key={i}
-            type="button"
-            aria-current={current === i ? 'location' : undefined}
-            aria-controls={id + '-part-' + i}
-            onClick={() => reveal(i)}
-            onKeyDown={(e) => {
-              if (e.altKey || e.ctrlKey || e.metaKey) return;
-              const target = (
-                {
-                  ArrowDown: i + 1,
-                  ArrowUp: i - 1,
-                  Home: 0,
-                  End: pages.length - 1,
-                } as Record<string, number>
-              )[e.key];
-              if (target === undefined) return;
-              e.preventDefault();
-              entry(target)?.focus();
-            }}
-          >
-            {name}
-          </button>
-        ))}
+      <div className="tm-contents">
+        <div
+          className="tm-index"
+          ref={index}
+          role="navigation"
+          aria-label="规则目录"
+        >
+          {pages.map(([, name], i) => (
+            <button
+              key={i}
+              type="button"
+              aria-current={current === i ? 'location' : undefined}
+              aria-controls={id + '-part-' + i}
+              onClick={() => reveal(i)}
+              onKeyDown={(e) => {
+                if (e.altKey || e.ctrlKey || e.metaKey) return;
+                const target = (
+                  {
+                    ArrowDown: i + 1,
+                    ArrowUp: i - 1,
+                    Home: 0,
+                    End: pages.length - 1,
+                  } as Record<string, number>
+                )[e.key];
+                if (target === undefined) return;
+                e.preventDefault();
+                entry(target)?.focus();
+              }}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+        {pages.length > 1 && (
+          <div className="tm-page-turn" role="group" aria-label="切换章节">
+            <button
+              type="button"
+              aria-label="上一节"
+              disabled={current === 0}
+              onClick={() => reveal(current - 1)}
+            >
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="m6 15 6-6 6 6" />
+              </svg>
+            </button>
+            <span
+              aria-label={
+                '第 ' + (current + 1) + ' 节，共 ' + pages.length + ' 节'
+              }
+            >
+              {current + 1}
+              <span aria-hidden="true">/</span>
+              {pages.length}
+            </span>
+            <button
+              type="button"
+              aria-label="下一节"
+              disabled={current === pages.length - 1}
+              onClick={() => reveal(current + 1)}
+            >
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </button>
+          </div>
+        )}
       </div>
       <article
         ref={body}
@@ -153,7 +188,7 @@ export function FieldGuide({
                 className="tm-figure"
                 type="button"
                 aria-haspopup="dialog"
-                aria-label={'放大示意图 · ' + name}
+                aria-label={'放大示意图，' + name}
                 onClick={() => enlarge(page)}
               >
                 <img src={src} alt="" />

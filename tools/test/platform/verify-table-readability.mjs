@@ -279,6 +279,38 @@ await verifyTable('catalog', async (env) => {
         );
         const chapters = guide.locator('.tm-index button');
         const sections = guide.locator('article section');
+        const previous = control(guide, '上一节'),
+          next = control(guide, '下一节');
+        for (const b of [next, previous]) {
+          const bounds = await b.evaluate((el) => {
+            const r = el.getBoundingClientRect(),
+              p = el
+                .closest('.box-overlay-panel__content')
+                .getBoundingClientRect();
+            return [
+              r.left - p.left,
+              r.top - p.top,
+              p.right - r.right,
+              p.bottom - r.bottom,
+            ];
+          });
+          assert(
+            Math.min(...bounds) >= -1,
+            id + ' chapter controls ' + JSON.stringify(bounds),
+          );
+        }
+        assert(await previous.isDisabled());
+        await next.tap();
+        await sections.nth(1).locator('h3').waitFor();
+        assert.equal(
+          await chapters.nth(1).getAttribute('aria-current'),
+          'location',
+        );
+        await previous.tap();
+        assert.equal(
+          await chapters.first().getAttribute('aria-current'),
+          'location',
+        );
         await chapters.first().press('End');
         assert(
           await chapters
@@ -296,6 +328,7 @@ await verifyTable('catalog', async (env) => {
           await sections.last().evaluate((el) => document.activeElement === el),
           id + ' opened chapter',
         );
+        assert(await next.isDisabled());
         await sections.last().press('ArrowLeft');
         assert(
           await chapters.last().evaluate((el) => document.activeElement === el),

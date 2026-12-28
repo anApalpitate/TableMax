@@ -23,11 +23,22 @@ import {
   useGrid,
 } from './pieces';
 
+function useAskingPrice(initial: number) {
+  const [text, edit] = useState(String(initial));
+  // Retain the entry, even when it is out of range. Only an explicit
+  // increment or decrement may round a draft to a permitted value.
+  return {
+    amount: /^\d+$/.test(text) ? Number(text) : NaN,
+    price: { text, edit },
+    bid: (amount: number) => edit(String(amount)),
+  };
+}
+
 export function Market({ readOnly = false }: { readOnly?: boolean }) {
   const { grid, owner, choices, pending, open } = useGrid();
   const offers = choices('offer');
   const [picked, select] = useState<number | null>(null);
-  const [amount, bid] = useState(0);
+  const { amount, bid, price } = useAskingPrice(0);
   const auction = grid.auction;
   const selling = grid.phase === 'offer' && owner && !readOnly;
   const chosen = auction?.plantId ?? picked;
@@ -120,12 +131,8 @@ export function Market({ readOnly = false }: { readOnly?: boolean }) {
                 value={amount}
                 max={offers.filter((a) => a.plantId === picked).at(-1)!.amount}
                 set={bid}
+                price={price}
               />
-              {amount >= picked ? (
-                <Money cost={amount} />
-              ) : (
-                <span>至少 {picked}</span>
-              )}
               <Confirm action={offer}>发起竞拍</Confirm>
             </>
           ) : (
@@ -145,7 +152,7 @@ export function Auction() {
   const { grid, owner, choices, seat, seats, open } = useGrid();
   const a = grid.auction!;
   const bids = choices('bid');
-  const [amount, bid] = useState(a.amount + 1);
+  const { amount, bid, price } = useAskingPrice(a.amount + 1);
   const action = bids.find((b) => b.amount === amount);
   const leader = seat(a.highBidder);
   return (
@@ -206,13 +213,9 @@ export function Auction() {
                 min={a.amount + 1}
                 max={bids.at(-1)!.amount}
                 set={bid}
+                price={price}
               />
-              {amount > a.amount ? (
-                <Money cost={amount} />
-              ) : (
-                <span>至少 {a.amount + 1}</span>
-              )}
-              <Confirm action={action}>出价 {amount}</Confirm>
+              <Confirm action={action}>出价 {action?.amount ?? '—'}</Confirm>
             </>
           ) : (
             <span>现金不足，无法加价</span>

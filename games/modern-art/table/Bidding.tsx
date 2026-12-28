@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { Action, CardFace } from '../ui/view';
 import { closingOffer } from '../ui/market-value';
 import { AuctionMark } from '../ui/painting-display';
@@ -313,6 +313,7 @@ function Raise({ lot, amounts }: { lot: Lot; amounts: Money[] }) {
   const { locked, legal, send } = useMuseum();
   const min = amounts[0]!.amount,
     max = amounts.at(-1)!.amount;
+  const helpId = useId();
   const [raw, edit] = useState(String(min));
   const chosen = matchPrice(amounts, raw);
   const bump = (step: number) => edit(String(movePrice(raw, step, min, max)));
@@ -355,6 +356,7 @@ function Raise({ lot, amounts }: { lot: Lot; amounts: Money[] }) {
             autoComplete="off"
             spellCheck={false}
             value={raw}
+            aria-describedby={helpId}
             aria-invalid={!chosen}
             aria-label={label}
             onFocus={(e) => e.target.select()}
@@ -389,13 +391,18 @@ function Raise({ lot, amounts }: { lot: Lot; amounts: Money[] }) {
           onChange={(e) => edit(e.target.value)}
         />
       </div>
-      <div className="ma-consequence" aria-live="polite">
+      <div
+        className="ma-consequence"
+        data-invalid={!chosen}
+        id={helpId}
+        aria-live="polite"
+      >
         {chosen ? (
           <Difference lot={lot} amount={chosen.amount} />
-        ) : Number(raw) < min ? (
+        ) : /^\d+$/.test(raw) && Number(raw) < min ? (
           '至少出 ' + min + '，点「最低」跟价'
         ) : (
-          '请输入 ' + min + ' 至 ' + max + ' 的整数'
+          '填 ' + min + ' 到 ' + max + ' 的整数'
         )}
       </div>
       <div className="ma-decide">

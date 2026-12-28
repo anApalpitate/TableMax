@@ -112,7 +112,7 @@ type Setup = Extract<Action, { type: 'setup' }>;
 type Pilot = Extract<Action, { type: 'pilot' }>;
 export type Draft = {
   selected: string;
-  bid: number;
+  bid: string;
   setup: Setup;
   moves: Pilot['moves'];
   title: string;
@@ -120,7 +120,7 @@ export type Draft = {
 export function initialDraft(g: ManilaView): Draft {
   return {
     selected: '',
-    bid: g.auction.bid + 1,
+    bid: String(g.auction.bid + 1),
     setup: {
       type: 'setup',
       cargos: ['silk', 'ginseng', 'jade'],

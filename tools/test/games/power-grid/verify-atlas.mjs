@@ -1,3 +1,4 @@
+import { checkBidEntry } from '../../support/bid-entry.mjs';
 import assert from 'node:assert/strict';
 import * as game from '../../../../games/power-grid/index.ts';
 import { getPlant } from '../../../../games/power-grid/data/catalog.ts';
@@ -221,12 +222,23 @@ await verifyTable('power-grid', async (env) => {
               await number(client, '起拍价').inputValue(),
               String(offer.amount),
             );
+            if (!plantsBought)
+              await checkBidEntry(
+                client,
+                number(client, '起拍价'),
+                button(client, '发起竞拍'),
+              );
             target = actionButton(client, 'offer');
             break;
           }
           case 'auction': {
             const bid = actions.find(({ type }) => type === 'bid');
             if (!raised && bid) {
+              await checkBidEntry(
+                client,
+                number(client, '报价'),
+                client.frame.locator('.kw-bidding .kw-console .kw-go'),
+              );
               await number(client, '报价').fill(String(bid.amount));
               target = actionButton(client, 'bid');
               raised = true;

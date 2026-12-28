@@ -1520,3 +1520,50 @@
     white-space: nowrap;
   }
 }
+
+.mh-mast .mh-actor .mh-position {
+  flex: none;
+}
+.mh-price input[aria-invalid='true'] {
+  box-shadow: inset 0 0 0 2px #ab3324;
+  background: #ffe5ce;
+  color: #802111;
+}
+.mh-price-limit {
+  line-height: 1.17;
+  font-size: max(16px, var(--text));
+  font-weight: 800;
+  color: #8d2515;
+  text-wrap: balance;
+}
+@container harbor (max-width:560px) {
+  .mh-controls:has(.mh-price-limit)
+    .mh-price
+    > span:is(:first-child, :last-child) {
+    display: none;
+  }
+}
+
+@container harbor (max-height:400px) {
+  .mh-ledger .mh-final-ranks {
+    gap: 2px;
+  }
+  .mh-ledger .mh-final-ranks article {
+    padding: 1px 7px;
+  }
+  .mh-ledger .mh-rank {
+    line-height: 1.13;
+    font-size: 18px;
+  }
+  .mh-ledger .mh-rank .mh-seat b {
+    width: 1.22em;
+    height: 1.22em;
+  }
+  .mh-ledger .mh-rank .mh-money {
+    font-size: 18px;
+  }
+  .mh-plain[data-layout='result']:has(.mh-final-ranks) {
+    grid-template-rows: auto minmax(min-content, 1fr);
+    row-gap: 3px;
+  }
+}

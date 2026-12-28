@@ -1,3 +1,4 @@
+import { checkBidEntry } from '../../support/bid-entry.mjs';
 import assert from 'node:assert/strict';
 import * as game from '../../../../games/modern-art/index.ts';
 import { cardName } from '../../../../games/modern-art/table/catalogue.ts';
@@ -7,6 +8,7 @@ const board = (client) => client.frame.locator('.ma-salon');
 const button = (scope, name) =>
   scope.getByRole('button', { name, exact: true });
 
+const checkedPrices = new Set();
 async function chooseAction(
   client,
   admin,
@@ -43,6 +45,10 @@ async function chooseAction(
           { sealed: '密封金额', fixed: '挂牌金额' }[auction.kind] ?? '出价金额',
         exact: true,
       });
+      if (!checkedPrices.has(auction.kind)) {
+        await checkBidEntry(client, field, desk.locator('.ma-go[data-bid]'));
+        checkedPrices.add(auction.kind);
+      }
       await field.fill(String(action.amount));
       assert.equal(await field.inputValue(), String(action.amount));
       control =

@@ -1,6 +1,7 @@
 import {
   createContext,
   useContext,
+  useId,
   type CSSProperties,
   type ReactNode,
 } from 'react';
@@ -262,47 +263,74 @@ export function Counter({
   min,
   max,
   set,
+  price,
 }: {
   label: string;
   value: number;
   min: number;
   max: number;
   set: (n: number) => void;
+  price?: { text: string; edit: (value: string) => void };
 }) {
   const { pending } = useGrid();
+  const hint = useId();
+  const invalid = !Number.isSafeInteger(value) || value < min || value > max;
+  const adjust = (step: number) => {
+    const start = Number.isFinite(value) ? Math.trunc(value) + step : min;
+    set(Math.max(min, Math.min(max, start)));
+  };
   return (
-    <span className="kw-counter" role="group" aria-label={label}>
-      <button
-        aria-label={label + '减一'}
-        disabled={pending || value <= min}
-        onClick={() => set(value - 1)}
-      >
-        <Icon name="minus" />
-      </button>
-      <input
-        aria-label={label}
-        inputMode="numeric"
-        type="number"
-        value={value}
-        min={min}
-        max={max}
-        disabled={pending}
-        onFocus={(e) => e.currentTarget.select()}
-        onChange={(e) =>
-          set(Math.min(max, Math.max(0, Math.floor(+e.currentTarget.value))))
-        }
-        onBlur={() => {
-          if (value < min) set(min);
-        }}
-      />
-      <button
-        aria-label={label + '加一'}
-        disabled={pending || value >= max}
-        onClick={() => set(Math.max(min, value + 1))}
-      >
-        <Icon name="plus" />
-      </button>
-    </span>
+    <>
+      <span className="kw-counter" role="group" aria-label={label}>
+        <button
+          aria-label={label + '减一'}
+          disabled={pending || value <= min}
+          onClick={() => adjust(-1)}
+        >
+          <Icon name="minus" />
+        </button>
+        <input
+          aria-label={label}
+          inputMode="numeric"
+          type="number"
+          value={price?.text ?? value}
+          aria-invalid={!!price && invalid}
+          aria-describedby={price && invalid ? hint : undefined}
+          min={min}
+          max={max}
+          disabled={pending}
+          onFocus={(e) => e.currentTarget.select()}
+          onChange={(e) =>
+            price
+              ? price.edit(e.currentTarget.value)
+              : set(
+                  Math.min(
+                    max,
+                    Math.max(0, Math.floor(+e.currentTarget.value)),
+                  ),
+                )
+          }
+          onBlur={() => {
+            if (!price && value < min) set(min);
+          }}
+        />
+        <button
+          aria-label={label + '加一'}
+          disabled={pending || value >= max}
+          onClick={() => adjust(1)}
+        >
+          <Icon name="plus" />
+        </button>
+      </span>
+      {price &&
+        (invalid ? (
+          <span className="kw-limit" id={hint} role="status">
+            填 {min} 到 {max} 的整数
+          </span>
+        ) : (
+          <Money cost={value} />
+        ))}
+    </>
   );
 }
 export function Money({ cost }: { cost: number }) {

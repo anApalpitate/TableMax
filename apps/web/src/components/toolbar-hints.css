@@ -63,6 +63,10 @@ body .table-playfield [aria-label='游戏菜单'] svg.tm-emblem {
   flex: none;
   filter: drop-shadow(0 1px 0 #ffffff6b);
 }
+.spatial-table header :is(a.tm-home, button[aria-label]),
+.table-pause-actions a.tm-home {
+  -webkit-touch-callout: none;
+}
 body .spatial-table .tm-home {
   display: inline-grid;
   place-items: center;

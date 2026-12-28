@@ -1290,6 +1290,33 @@
     grid-column: 1 / -1;
   }
   .ma-ranks:has(> :only-child) {
-    margin: 1px 0;
+    margin: 0;
   }
+  .ma-ranks > span:only-child {
+    display: flex;
+    align-items: center;
+    line-height: 1.15;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  .ma-awards:has(.ma-ranks > :only-child) h2 {
+    font-size: 20px;
+    line-height: 1.15;
+  }
+  .ma-awards:has(.ma-ranks > :only-child) .ma-receipts > button {
+    line-height: 1.06;
+  }
+}
+
+.ma-consequence[data-invalid='true'] {
+  color: #8d2515;
+  font-weight: 800;
+  background: #ffdfb5;
+  border-radius: 5px;
+  padding-inline: 4px;
+  line-height: 1.32;
+}
+.ma-types input[aria-invalid='true'] {
+  background: #ffeed2;
+  color: #8c281b;
 }

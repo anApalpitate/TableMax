@@ -724,3 +724,39 @@
     font-size: 16px;
   }
 }
+
+/* A position marker in the felt edge, outside tile drop targets. */
+.rm-field .rm-scroll-meter {
+  position: absolute;
+  inset: 19px 3px 19px auto;
+  width: 5px;
+  border-radius: 4px;
+  background: #032e2d;
+  pointer-events: none;
+  z-index: 1;
+  box-shadow: 0 0 0 1px #d8c17885;
+}
+.rm-scroll-meter i {
+  position: absolute;
+  left: 0;
+  top: var(--offset);
+  height: var(--visible);
+  width: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #fff6b1, #eead3a);
+}
+.rm-scroll-meter[data-above='true']::before,
+.rm-scroll-meter[data-below='true']::after {
+  content: '';
+  position: absolute;
+  left: -3px;
+  border: 5.5px solid transparent;
+}
+.rm-scroll-meter[data-above='true']::before {
+  bottom: 100%;
+  border-bottom-color: #ffe294;
+}
+.rm-scroll-meter[data-below='true']::after {
+  top: 100%;
+  border-top-color: #ffe294;
+}

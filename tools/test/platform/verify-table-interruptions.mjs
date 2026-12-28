@@ -4,6 +4,60 @@ import { withTable, verifyTable } from '../support/source-table.mjs';
 import { measureTableReading, names } from '../support/table-readability.mjs';
 import { checkTablePaint } from '../support/table-scene.mjs';
 
+async function inspectIconHints(client) {
+  const p = client.page;
+  const home = p.getByRole('link', { name: '返回大厅', exact: true });
+  const menu = p
+    .locator('.table-playfield header')
+    .getByRole('button', { name: '游戏菜单', exact: true });
+  const tooltip = p.locator('#tm-toolbar-hint');
+  const gesture = await p.context().newCDPSession(p);
+  const before = client.checkpoint();
+  try {
+    for (const button of [home, menu]) {
+      const rect = await button.boundingBox();
+      const pt = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+      await gesture.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [pt],
+      });
+      try {
+        await tooltip.waitFor();
+      } finally {
+        await gesture.send('Input.dispatchTouchEvent', {
+          type: 'touchEnd',
+          touchPoints: [],
+        });
+      }
+      await tooltip.waitFor();
+      if (button === home) {
+        assert.equal(await tooltip.textContent(), '返回大厅');
+        await client.capture('hold', measureTableReading);
+      }
+      assert(await home.isVisible());
+      assert.equal(await p.locator('.table-menu[open]').count(), 0);
+      await p.keyboard.press('Escape');
+      await tooltip.waitFor({ state: 'detached' });
+      assert.equal(await p.locator('.table-menu[open]').count(), 0);
+    }
+    await menu.tap();
+    await p.locator('.table-menu[open]').waitFor();
+    await p.getByRole('button', { name: '关闭面板' }).last().tap();
+    await p.locator('.table-menu[open]').waitFor({ state: 'detached' });
+    await home.hover();
+    await tooltip.waitFor();
+    const r = await tooltip.boundingBox();
+    await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2, { steps: 8 });
+    await p.waitForTimeout(175);
+    assert(await tooltip.isVisible(), 'Pointer can rest over the label');
+    await p.keyboard.press('Escape');
+    assert.equal(await p.locator('.table-menu[open]').count(), 0);
+    assert.deepEqual(client.checkpoint(), before);
+  } finally {
+    await gesture.detach();
+  }
+}
+
 function visibility(root) {
   const check = (selector) => {
     const node = root.querySelector(selector);
@@ -89,6 +143,7 @@ await verifyTable('catalog', async (env) => {
             .locator('.table-feedback .feedback')
             .waitFor({ state: 'detached', timeout: 25000 });
           await c.capture('restored', measureTableReading);
+          await inspectIconHints(c);
         }
         const header = p.locator('.table-playfield header');
         if (id === 'power-grid')

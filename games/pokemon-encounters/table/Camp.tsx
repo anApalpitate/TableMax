@@ -192,7 +192,7 @@ function Caption({ c, seat, b }: { c: CampProps; seat: string; b: Board }) {
               data-match={score.values[i] === score.values[i + 3]}
             >
               {score.values[i] === score.values[i + 3]
-                ? '配对0'
+                ? '配对 0'
                 : total + ' 分'}
             </span>
           ))}
@@ -495,6 +495,10 @@ function hint(c: CampProps) {
         ? '选自己的任意一格。首翻不会发动能力'
         : '选一张翻开'
       : '等待其他人翻牌';
+  if (t.passing && actor && !t.playing)
+    return t.lastPass
+      ? t.short(actor) + ' 接最后一棒'
+      : t.short(actor) + ' 换牌后传给 ' + t.short(t.next(actor));
   if (t.passing && actor)
     return t.lastPass
       ? '最后一棒，换出的牌放到弃牌堆底'
@@ -505,7 +509,7 @@ function hint(c: CampProps) {
   }
   switch (phase) {
     case 'mew-other':
-      return '先选对手，再选一张牌';
+      return c.d.target ? '点选对手场上的一张牌' : '先选对手，再选一张牌';
     case 'mew-self':
       return '选自己的一格换入，不发动能力';
     case 'charizard-choice':

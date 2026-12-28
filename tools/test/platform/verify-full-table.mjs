@@ -157,6 +157,71 @@ await verifyTable(
                 JSON.stringify(col),
               );
           }
+          if (gameId === 'power-grid' && client === player && count === 6) {
+            const list = client.frame.locator('.kw-leaderboard');
+            const active = list.locator('[aria-pressed=true]');
+            const original = await active.textContent();
+            const checkpoint = client.checkpoint();
+            const page = client.frame.locator('.kw-rank-turn');
+            await page.waitFor();
+            for (
+              let i = 0;
+              i < count &&
+              (await page.getAttribute('data-direction')) === 'down';
+              i++
+            ) {
+              const offset = await list.evaluate((el) => el.scrollTop);
+              await page.tap();
+              await client.measureScreen(() => true);
+              assert((await list.evaluate((el) => el.scrollTop)) > offset);
+            }
+            assert.equal(await page.getAttribute('data-direction'), 'up');
+            assert(
+              await list.evaluate(
+                (el) => el.scrollTop + el.clientHeight >= el.scrollHeight - 1,
+              ),
+            );
+            await page.tap();
+            await client.measureScreen(() => true);
+            assert.equal(await list.evaluate((el) => el.scrollTop), 0);
+            assert.equal(await active.textContent(), original);
+            assert.deepEqual(client.checkpoint(), checkpoint);
+          }
+          if (gameId === 'modern-art' && client === player) {
+            const receipts = client.frame.locator('.ma-receipts');
+            assert.equal(await receipts.locator('[data-buyer]').count(), count);
+            assert(
+              await receipts.evaluate((el) => {
+                const full = [...el.querySelectorAll('[data-buyer]')];
+                return full.every((row) => {
+                  const box = row.getBoundingClientRect();
+                  return (
+                    box.top >= el.getBoundingClientRect().top - 1 &&
+                    box.bottom <= el.getBoundingClientRect().bottom + 1 &&
+                    box.height >= 43.9
+                  );
+                });
+              }),
+              'All five final auction entries visible at their touch size',
+            );
+          }
+          if (gameId === 'manila' && client === player) {
+            const rows = client.frame.locator(
+              '.mh-ledger .mh-final-ranks article',
+            );
+            assert.equal(await rows.count(), count);
+            assert(
+              await rows.evaluateAll((elements) => {
+                const limit = document
+                  .querySelector('.mh-rail')
+                  .getBoundingClientRect().top;
+                return elements.every(
+                  (el) => el.getBoundingClientRect().bottom <= limit + 1,
+                );
+              }),
+              'All wealth rows above the rail',
+            );
+          }
           if (['uno', 'rummikub'].includes(gameId)) {
             assert.equal(m.finalScores?.rows, count);
             assert.equal(

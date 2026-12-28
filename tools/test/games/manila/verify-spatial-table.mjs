@@ -1,3 +1,4 @@
+import { checkBidEntry } from '../../support/bid-entry.mjs';
 import assert from 'node:assert/strict';
 import { bot, rules } from '../../../../games/manila/index.ts';
 import { withBlockedSave } from '../../support/blocked-save.mjs';
@@ -84,9 +85,9 @@ await verifyTable('manila', async (env) => {
 
       const last = committed();
       const revision = host().revision;
-      await player.frame
-        .getByRole('spinbutton', { name: '出价金额' })
-        .fill('40');
+      const amount = player.frame.getByRole('spinbutton', { name: '出价金额' });
+      await checkBidEntry(player, amount, control(player, 'bid'));
+      await amount.fill('40');
       let rejected = submissions();
       await withBlockedSave(env, scene, async () => {
         await control(player, 'bid').tap();

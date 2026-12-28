@@ -895,12 +895,10 @@
 }
 .pk-finalist > div > span {
   display: flex;
+  max-width: 100%;
   min-width: 0;
   align-items: center;
   gap: 0.3em;
-}
-.pk-finalist > div > span {
-  max-width: 100%;
 }
 .pk-finalist b {
   max-width: none;
@@ -929,6 +927,7 @@
   box-shadow: var(--pk-rim);
 }
 .pk-column[data-match='true'] {
+  word-spacing: -0.12em;
   background: #fbda68;
   color: var(--pk-ink);
 }

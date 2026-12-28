@@ -1,4 +1,9 @@
-import { useRef, type ButtonHTMLAttributes, type CSSProperties } from 'react';
+import {
+  useLayoutEffect,
+  useRef,
+  type ButtonHTMLAttributes,
+  type CSSProperties,
+} from 'react';
 import type { RummikubView } from '../types';
 import type { DraftContext, DraftGroup } from '../ui/draft';
 import type { RackOrder } from '../ui/rack-order';
@@ -39,6 +44,42 @@ export function Felt({
     enabled: !forced && editable(group, game, context),
     count: group.tiles.length,
   }));
+  const track = useRef<HTMLSpanElement>(null);
+  const hasSets = sets.length > 0;
+  useLayoutEffect(() => {
+    const area = ref.current!,
+      meter = track.current!;
+    const groups = area.querySelector('.rm-melds');
+    if (!groups) {
+      meter.hidden = true;
+      return;
+    }
+    const update = () => {
+      const limit = area.scrollHeight - area.clientHeight;
+      meter.hidden = limit <= 1;
+      if (meter.hidden) return;
+      const fraction = Math.max(0.1, area.clientHeight / area.scrollHeight);
+      meter.style.setProperty('--visible', 100 * fraction + '%');
+      meter.style.setProperty(
+        '--offset',
+        100 *
+          (1 - fraction) *
+          Math.max(0, Math.min(1, area.scrollTop / limit)) +
+          '%',
+      );
+      meter.dataset.above = String(area.scrollTop > 1);
+      meter.dataset.below = String(area.scrollTop < limit - 1);
+    };
+    const resize = new ResizeObserver(update);
+    resize.observe(area);
+    resize.observe(groups);
+    area.addEventListener('scroll', update, { passive: true });
+    update();
+    return () => {
+      resize.disconnect();
+      area.removeEventListener('scroll', update);
+    };
+  }, [hasSets]);
   const size = tableSize(width, height, sets, !!game.self);
   const acting = !forced && game.self?.seatId === game.turnSeat;
   return (
@@ -182,6 +223,9 @@ export function Felt({
           </div>
         )}
       </div>
+      <span className="rm-scroll-meter" ref={track} aria-hidden="true" hidden>
+        <i />
+      </span>
     </section>
   );
 }

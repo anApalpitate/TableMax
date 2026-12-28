@@ -672,3 +672,37 @@
     text-align: center;
   }
 }
+
+.kw-winners .kw-rank-turn {
+  flex: none;
+  margin-left: auto;
+  padding: 0;
+  width: 44px;
+  color: #ffe596;
+  border: 1px solid #c4a059;
+  background: #0c3b3b;
+}
+.kw-winners .kw-rank-turn[data-direction='up'] svg {
+  transform: rotate(180deg);
+}
+.kw-winners .kw-rank-turn:hover {
+  background: #255e56;
+}
+.kw-leaderboard > div:first-child {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #ffefc9;
+  box-shadow: 0 1px #b9905b;
+}
+.kw-leaderboard > button {
+  scroll-margin-top: max(46px, 6cqh);
+}
+@container kw (width<900px) or (height<500px) {
+  .kw-leaderboard > button {
+    scroll-margin-top: 28px;
+  }
+  .kw-winners .kw-rank-turn {
+    align-self: center;
+  }
+}

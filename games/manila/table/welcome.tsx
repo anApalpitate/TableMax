@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { LobbyButton, MenuIcon } from '@tablemax/web-host';
 import {
   actualCost,
@@ -127,9 +128,17 @@ function Bid({ send }: { send: Send }) {
   const { bids } = p;
   const low = bids.at(0)?.amount ?? 0,
     high = bids.at(-1)?.amount ?? 0;
-  const selected = bids.find((a) => a.amount === d.bid);
+  const errorId = useId();
+  const amount = /^\d+$/.test(d.bid) ? Number(d.bid) : NaN;
+  const selected = bids.find((a) => a.amount === amount);
   function modify(amount: number) {
-    edit({ bid: Math.min(high, Math.max(low, Math.floor(amount))) });
+    edit({
+      bid: String(
+        Number.isFinite(amount)
+          ? Math.min(high, Math.max(low, Math.trunc(amount)))
+          : low,
+      ),
+    });
   }
   return (
     <>
@@ -145,9 +154,15 @@ function Bid({ send }: { send: Send }) {
         <span>额度不足，无法加价</span>
       ) : (
         <>
-          <span className="mh-cap" data-table-hint="含可抵押股份的借款额度">
-            最多出 {high}
-          </span>
+          {selected ? (
+            <span className="mh-cap" data-table-hint="含可抵押股份的借款额度">
+              最多出 {high}
+            </span>
+          ) : (
+            <span id={errorId} className="mh-price-limit" role="status">
+              填 {low} 到 {high} 的整数
+            </span>
+          )}
           <div className="mh-price">
             {[-5, -1, 1, 5].map((step) => (
               <span key={step}>
@@ -158,28 +173,30 @@ function Bid({ send }: { send: Send }) {
                     aria-label="出价金额"
                     min={low}
                     max={high}
-                    value={d.bid || ''}
+                    value={d.bid}
+                    aria-invalid={!selected}
+                    aria-describedby={!selected ? errorId : undefined}
                     disabled={pending}
-                    onBlur={() => modify(d.bid)}
-                    onChange={(e) =>
-                      edit({
-                        bid: Math.min(
-                          high,
-                          Math.max(0, Math.floor(Number(e.target.value))),
-                        ),
-                      })
-                    }
+                    onFocus={(e) => e.currentTarget.select()}
+                    onChange={(e) => edit({ bid: e.currentTarget.value })}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter' && selected) send(selected);
+                      if (
+                        e.key === 'Enter' &&
+                        selected &&
+                        !pending &&
+                        !e.repeat &&
+                        !e.nativeEvent.isComposing
+                      )
+                        send(selected);
                     }}
                   />
                 )}
                 <button
                   type="button"
                   disabled={
-                    pending || (step > 0 ? d.bid >= high : d.bid <= low)
+                    pending || (step > 0 ? amount >= high : amount <= low)
                   }
-                  onClick={() => modify(d.bid + step)}
+                  onClick={() => modify(amount + step)}
                 >
                   {signed(step)}
                 </button>
@@ -193,11 +210,11 @@ function Bid({ send }: { send: Send }) {
             disabled={pending || !selected}
             onClick={() => selected && send(selected)}
           >
-            出价 {d.bid || '…'}
+            出价 {selected?.amount ?? '—'}
           </button>
-          {d.bid > (p.self?.cash ?? 0) && (
+          {selected && amount > (p.self?.cash ?? 0) && (
             <span className="mh-on-credit">
-              中标须抵押 {Math.ceil((d.bid - p.self!.cash) / 12)} 股
+              中标须抵押 {Math.ceil((amount - p.self!.cash) / 12)} 股
             </span>
           )}
         </>

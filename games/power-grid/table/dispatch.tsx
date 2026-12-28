@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { getPlant, totalStock } from '../data/catalog';
 import { income } from '../data/economy';
 import { recipe, stockText } from './model';
@@ -167,6 +167,33 @@ export function Settlement() {
   const [selected, choose] = useState(me?.seatId ?? grid.winners[0]!);
   const item = grid.finalResults.find((r) => r.seatId === selected)!;
   const company = seat(item.seatId);
+  const list = useRef<HTMLDivElement>(null);
+  const [direction, setDirection] = useState<'down' | 'up' | null>(null);
+  useLayoutEffect(() => {
+    const pane = list.current!;
+    const update = () => {
+      const limit = pane.scrollHeight - pane.clientHeight;
+      setDirection(
+        limit <= 1 ? null : pane.scrollTop < limit - 1 ? 'down' : 'up',
+      );
+    };
+    const observer = new ResizeObserver(update);
+    observer.observe(pane);
+    for (const row of pane.children) observer.observe(row);
+    pane.addEventListener('scroll', update, { passive: true });
+    update();
+    return () => {
+      observer.disconnect();
+      pane.removeEventListener('scroll', update);
+    };
+  }, []);
+  const page = () => {
+    const pane = list.current!;
+    pane.scrollTop =
+      direction === 'up'
+        ? 0
+        : pane.scrollTop + Math.max(44, pane.clientHeight - 60);
+  };
   return (
     <div className="kw-final">
       <section className="kw-premium">
@@ -176,8 +203,31 @@ export function Settlement() {
             <span>{grid.winners.length > 1 ? '共同获胜' : '电网冠军'}</span>
             <h2>{grid.winners.map((id) => seat(id).name).join('、')}</h2>
           </div>
+          {direction && (
+            <button
+              type="button"
+              className="kw-rank-turn"
+              onClick={page}
+              aria-label={direction === 'up' ? '返回排名顶部' : '查看后面名次'}
+              data-direction={direction}
+            >
+              <svg
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                fill="none"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M5 5.5 12 12 19 5.5M5 12.5 12 19 19 12.5" />
+              </svg>
+            </button>
+          )}
         </div>
-        <div className="kw-leaderboard kw-paper">
+        <div ref={list} className="kw-leaderboard kw-paper">
           <div>
             <b>公司</b>
             <b>供电</b>
