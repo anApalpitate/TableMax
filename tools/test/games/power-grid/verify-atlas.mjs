@@ -133,6 +133,21 @@ await verifyTable('power-grid', async (env) => {
       assert.equal(await admin.frame.locator('.kw-purse').count(), 0);
       assert.equal(host().gameView.self, null);
       const entered = new Set();
+      const reads = clients.find(
+        (c) =>
+          c !==
+          clients[
+            tokens.findIndex(
+              (t) => view(t).self.seatId === host().gameView.actor,
+            )
+          ],
+      );
+      const reading = reads.frame.locator('.kw-book');
+      await reads.frame.locator('.kw-actor').click();
+      assert.equal(await reading.count(), 0);
+      await reads.frame.locator('.kw-open-history').click();
+      await reading.locator('.kw-log').waitFor();
+      let stayed = false;
       const connected = new Set();
       const supplied = new Set();
       let raised = false;
@@ -157,6 +172,12 @@ await verifyTable('power-grid', async (env) => {
         const company = grid.players[seat];
         const cash = grid.self.cash;
         await client.sync();
+        if (!stayed && client === reads) {
+          assert(await reading.locator('.kw-log').isVisible());
+          assert(await reading.locator('button[data-return=true]').isVisible());
+          await reading.getByRole('button', { name: '关闭资料' }).click();
+          stayed = true;
+        }
         assert.equal(
           await client.frame.locator('.kw-purse > b').textContent(),
           String(cash),
@@ -424,6 +445,7 @@ await verifyTable('power-grid', async (env) => {
         }
       }
       assert.deepEqual([...entered].sort(), [...stages].sort());
+      assert(stayed);
       assert.ok(raised);
       assert.equal(plantsBought, 3);
       assert.equal(purchases, 3);

@@ -54,7 +54,12 @@ function Head() {
         <Cog />
         <strong>电力公司</strong>
       </div>
+      <span className="kw-cycle">
+        <b>第 {grid.round} 轮</b>
+        <span>每城 {grid.step} 家</span>
+      </span>
       <button
+        aria-label="查看收益表"
         className="kw-progress"
         onClick={() => open('income')}
         title={
@@ -67,24 +72,22 @@ function Head() {
           ' 家公司。查看收益表'
         }
       >
-        <span>第 {grid.round} 轮</span>
-        <span>每城 {grid.step} 家</span>
+        <Icon name="income" />
       </button>
       <h1>
         {stage > 0 && <span>第 {stage} 阶段</span>}
         {title}
       </h1>
       {actor && (
-        <button
+        <div
           className="kw-actor"
           data-mine={owner}
-          onClick={() => open('business')}
           style={ink(actor.color)}
           title={actor.name + ' 行动'}
         >
           <Person seat={actor} label={!owner} />
           {owner ? '轮到你' : <span>行动</span>}
-        </button>
+        </div>
       )}
       <Clock clock={props.view.decisionClock} />
       <Brief />
@@ -157,18 +160,12 @@ function brief(event: PowerGridLog) {
   }
 }
 function Brief() {
-  const { result, open, seat } = useGrid();
+  const { result, seat } = useGrid();
   return (
     <div className="kw-brief" role="status">
       {result && (
-        <button
+        <span
           key={result.id}
-          aria-label={
-            (result.actor ? seat(result.actor).name + ' ' : '') +
-            eventText(result) +
-            '，查看记录'
-          }
-          onClick={() => open('history')}
           title={
             (result.actor ? seat(result.actor).name + ' ' : '') +
             eventText(result)
@@ -178,20 +175,19 @@ function Brief() {
             <b style={ink(seat(result.actor).color)}>{seat(result.actor).no}</b>
           )}
           <span>{brief(result)}</span>
-          <Icon name="history" />
-        </button>
+        </span>
       )}
     </div>
   );
 }
 function Latest({ item }: { item: PowerGridLog }) {
-  const { seat, open } = useGrid();
+  const { seat } = useGrid();
   return (
-    <button className="kw-latest" onClick={() => open('history')}>
+    <div className="kw-latest" role="status">
       {item.actor && <Person seat={seat(item.actor)} />}
       {item.resource && <FuelPiece r={item.resource} />}
       <span>{eventText(item)}</span>
-    </button>
+    </div>
   );
 }
 function Effects() {
@@ -333,8 +329,8 @@ function Frame(props: TableProps) {
     active.current = decision;
     guard.current = false;
     post(false);
-    if (owner || props.finished || page === 'depot') open(null);
-  }, [decision, owner, props.finished, page]);
+    if (props.finished || page === 'depot') open(null);
+  }, [decision, props.finished, page]);
   const send = (action: Action) => {
     if (
       !owner ||

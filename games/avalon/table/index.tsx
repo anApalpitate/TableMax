@@ -81,7 +81,12 @@ function Top({ p, t, show }: Pick<Play, 'p' | 't' | 'show'>) {
         </span>
       </div>
       {me && !p.finished && (
-        <button onClick={() => show('identity')} aria-label="查看身份">
+        <button
+          className="avl-entry"
+          title="查看身份"
+          onClick={() => show('identity')}
+          aria-label="查看身份"
+        >
           <svg
             aria-hidden="true"
             viewBox="0 0 24 24"
@@ -92,10 +97,15 @@ function Top({ p, t, show }: Pick<Play, 'p' | 't' | 'show'>) {
             <path d="M3 5q9 3 18 0v9q-5 8-9 2-4 6-9-2Z" />
             <path d="m6 10 4 2m4 0 4-2" />
           </svg>
-          身份
+          <span>身份</span>
         </button>
       )}
-      <button onClick={() => show('record')} aria-label="圆桌纪事">
+      <button
+        className="avl-entry"
+        title="圆桌纪事"
+        onClick={() => show('record')}
+        aria-label="圆桌纪事"
+      >
         <svg
           aria-hidden
           viewBox="0 0 24 24"
@@ -107,12 +117,12 @@ function Top({ p, t, show }: Pick<Play, 'p' | 't' | 'show'>) {
         >
           <path d="M4 3h15v15H7a2 2 0 0 0 0 4h13M4 3v17M8 8h8M8 12h6" />
         </svg>
-        纪事
+        <span>纪事</span>
       </button>
     </header>
   );
 }
-function Route({ t, f, show }: Play) {
+function Route({ t, f }: Play) {
   if (!f.route) return null;
   const { g } = t;
   return (
@@ -143,22 +153,22 @@ function Route({ t, f, show }: Play) {
               ' 张失败牌'
             : '');
         return (
-          <button
+          <div
             key={i}
             className="avl-station"
+            role="img"
             aria-label={title}
             title={title}
             aria-current={here ? 'step' : undefined}
             data-done={
               result ? (result.succeeded ? 'success' : 'fail') : undefined
             }
-            onClick={() => show('record')}
           >
             <span>
               <b>{i + 1}</b>
               {stamp}
             </span>
-          </button>
+          </div>
         );
       })}
     </div>
@@ -581,11 +591,17 @@ export default function RoundTable(p: TableProps) {
   const box = useRef<HTMLDivElement>(null);
   const [size, resize] = useState<[number, number]>([0, 0]);
   const close = useCallback(() => turn(undefined), []);
-  const key = JSON.stringify([scope, p.resync]);
+  // A public record follows the session. Private panels still expire on
+  // every change of decision, reconnect, identity or branch.
+  const readingKey = (page: Page) =>
+    JSON.stringify([page === 'record' ? t.instance : scope, p.resync]);
   const locked = p.locked || view.paused || sending;
-  const page = open?.key === key && !locked ? open.page : undefined;
+  const page =
+    open && open.key === readingKey(open.page) && !locked
+      ? open.page
+      : undefined;
   const show = (page: Page) => {
-    if (!locked) turn({ page, key });
+    if (!locked) turn({ page, key: readingKey(page) });
   };
   const picks = draft?.scope === scope && t.selecting ? draft.seats : none;
   const submit = async (a: Action) => {

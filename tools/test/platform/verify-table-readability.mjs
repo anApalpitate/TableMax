@@ -247,6 +247,32 @@ await verifyTable('catalog', async (env) => {
         const p = user.frame;
         await p.setViewportSize({ width: 568, height: 320 });
         await snap(user, 'short');
+        if (id === 'power-grid') {
+          for (const width of [568, 660, 740, 844]) {
+            await p.setViewportSize({
+              width,
+              height: width === 568 ? 320 : 390,
+            });
+            const info = await user.measureScreen(() => {
+              const header = document.querySelector('.kw-head');
+              const visible = [...header.children].filter(
+                (el) => el.clientWidth,
+              );
+              const over = visible
+                .filter((el) => el.scrollWidth > el.clientWidth + 1)
+                .map((el) => el.className);
+              const last = visible.at(-1).getBoundingClientRect();
+              return { over, right: last.right, width: innerWidth };
+            });
+            assert(
+              info.right <= info.width && info.over.length === 0,
+              JSON.stringify(info),
+            );
+            assert(await p.locator('.kw-head .kw-progress').isVisible());
+            assert(await p.locator('.kw-head .kw-open-history').isVisible());
+          }
+          await p.setViewportSize({ width: 568, height: 320 });
+        }
         if (id === 'uno') {
           const state = host().gameView;
           for (const end of [p, desk.frame]) {

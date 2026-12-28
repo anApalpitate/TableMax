@@ -142,16 +142,18 @@ function Header() {
       </span>
       <button
         type="button"
+        className="ma-browser"
         aria-label="行情"
         title="行情"
         onClick={() => open('market')}
       >
         <CabinetIcon name="market" />
-        行情
+        <span>行情</span>
       </button>
       {self && (
         <button
           type="button"
+          className="ma-browser"
           aria-label="手牌"
           title="手牌"
           onClick={() => open('hand')}
@@ -162,6 +164,7 @@ function Header() {
       )}
       <button
         type="button"
+        className="ma-browser"
         aria-label="馆藏"
         title="馆藏"
         onClick={() => open('collections')}
@@ -171,12 +174,13 @@ function Header() {
       </button>
       <button
         type="button"
+        className="ma-browser"
         aria-label="记录"
         title="记录"
         onClick={() => open('record')}
       >
         <CabinetIcon name="record" />
-        记录
+        <span>记录</span>
       </button>
     </header>
   );

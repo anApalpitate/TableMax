@@ -162,7 +162,7 @@ export function Auction() {
         <div className="kw-dial">
           <div className="kw-spot">
             <Person seat={leader} />
-            <span>领先</span>
+            <span>出价</span>
           </div>
           <div className="kw-price">
             <strong>{a.amount}</strong> 电币

@@ -38,7 +38,8 @@ export function seatStatus(
   if (grid.phase === 'ended') return grid.winners.includes(id) ? '获胜' : '';
   if (grid.actor === id) return '行动';
   if (['offer', 'auction', 'replace'].includes(grid.phase)) {
-    if (grid.auction?.highBidder === id) return grid.auction.amount + ' 币领先';
+    if (grid.auction?.highBidder === id)
+      return '出价 ' + grid.auction.amount + ' 币';
     if (grid.auction?.passes.includes(id)) return '本次退出';
     if (grid.bought.includes(id)) return '已购';
     if (grid.passed.includes(id)) return '本轮跳过';
@@ -147,7 +148,9 @@ function Companies({ start }: { start: string | undefined }) {
         <p>采购和建城按逆序进行。加价按座号顺时针进行。</p>
       </div>
       <div className="kw-profile kw-paper" key={current}>
-        <h2>{order.find((s) => s.id === current)!.name}</h2>
+        <h2>
+          <Person seat={order.find((s) => s.id === current)!} />
+        </h2>
         <div className="kw-counts">
           <b>城市 {p.cities.length}</b>
           <b>额定产能 {p.capacity} 城</b>
@@ -268,7 +271,7 @@ export function Ledger({
   close: () => void;
   start: string | undefined;
 }) {
-  const { open, choices, props } = useGrid();
+  const { open, choices, props, owner } = useGrid();
   const root = useRef<HTMLDivElement>(null);
   const move = choices('transfer').length + choices('swap-resources').length;
   useLayoutEffect(() => {
@@ -328,7 +331,12 @@ export function Ledger({
           <button title="游戏菜单" onClick={props.menu}>
             菜单
           </button>
-          <button aria-label="关闭资料" onClick={close}>
+          <button
+            aria-label="关闭资料"
+            data-return={owner}
+            title={owner ? '轮到你，返回牌桌' : '关闭资料'}
+            onClick={close}
+          >
             <Icon name="close" />
           </button>
         </nav>

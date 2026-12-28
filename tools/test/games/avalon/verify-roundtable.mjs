@@ -195,10 +195,20 @@ await verifyTable('avalon', async (env) => {
         if (!phone.page.isClosed()) await phone.page.close();
         throw error;
       }
+      await button(desk, '圆桌纪事').click();
+      const ledger = desk.frame.getByRole('dialog', { name: '圆桌纪事' });
+      await ledger.getByRole('button', { name: '席位发言' }).click();
       for (const token of tokens)
         if (token !== leader) await act(token, { type: 'acknowledge' });
       await sync();
       assert.equal(table().phase, 'team');
+      assert(await ledger.locator('.avl-seats-book').isVisible());
+      await ledger.getByRole('button', { name: '关闭', exact: true }).click();
+      assert.equal(await admin.frame.locator('button.avl-station').count(), 0);
+      assert.equal(
+        await admin.frame.locator('.avl-station[aria-label]').count(),
+        5,
+      );
       await privateAbsent();
       checks.push(
         'explicit identity reveal, blur dismissal and public isolation',
