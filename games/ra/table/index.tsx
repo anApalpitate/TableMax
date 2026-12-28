@@ -104,9 +104,7 @@ export default function Sun(props: TableProps & { pilot?: boolean }) {
     if (finished) show(undefined);
     inspect(undefined);
   }, [finished]);
-  useLayoutEffect(() => {
-    if (table.turn && !locked) show(undefined);
-  }, [key]);
+
   function set(d: Draft) {
     if (!denied && version === current.current) pick({ key, draft: d });
   }

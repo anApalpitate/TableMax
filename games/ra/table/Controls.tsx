@@ -212,23 +212,49 @@ export function Header({ ctx }: { ctx: Props }) {
       {t.finished ? (
         <span className="sun-end">{note}</span>
       ) : (
-        <button
+        <div
           className={
-            'sun-progress' + (g.raDrawn === g.limit - 1 ? ' sun-last' : '')
-          }
-          onClick={() => open({ page: 'recent' })}
-          title="查看本机记录"
-          aria-label={
-            '第 ' +
-            g.epoch +
-            ' 时代，拉 ' +
-            g.raDrawn +
-            ' / ' +
-            g.limit +
-            '，查看本机记录'
+            'sun-cycle' + (g.raDrawn === g.limit - 1 ? ' sun-last' : '')
           }
         >
-          <span>{eraLabel(g.epoch, l.compact)}</span>
+          <button
+            className="sun-progress"
+            onClick={() => open({ page: 'recent' })}
+            title="查看本机记录"
+            aria-label={
+              '第 ' +
+              g.epoch +
+              ' 时代，拉 ' +
+              g.raDrawn +
+              ' / ' +
+              g.limit +
+              '，查看本机记录'
+            }
+          >
+            <svg
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinejoin="round"
+              strokeLinecap="round"
+            >
+              <path
+                fill="#ffd881"
+                stroke="#633211"
+                d="M6 3h14v15l-3 3H5l2-3V5z"
+              />
+              <path stroke="#ffdc8c" d="M7 9H3V5a2 2 0 0 1 4 0v12" />
+              <path stroke="#87430d" d="M10 8h7m-7 4h5" />
+              <path
+                stroke="#ebac43"
+                fill="#a86024"
+                d="M17 20a3 3 0 0 1-2-4H3v2a3 3 0 0 0 3 3h11z"
+              />
+            </svg>
+            <span>{eraLabel(g.epoch, l.compact)}</span>
+          </button>
           {l.wide && (
             <span className="sun-track" aria-hidden="true">
               {Array.from({ length: g.limit }, (_, i) => (
@@ -239,7 +265,7 @@ export function Header({ ctx }: { ctx: Props }) {
           <b>
             拉 {g.raDrawn}/{g.limit}
           </b>
-        </button>
+        </div>
       )}
       <div className="sun-now" aria-live="polite">
         <strong>
@@ -803,7 +829,7 @@ function StageNotes({ ctx }: { ctx: Props }) {
       <>
         <Note ctx={ctx} side={-1} onClick={() => open({ page: 'auction' })}>
           <b>
-            {t.lead ? t.seat(t.lead.seat) + ' 领先 ' + t.lead.disk : '尚未出价'}
+            {t.lead ? t.seat(t.lead.seat) + ' 出价 ' + t.lead.disk : '尚未出价'}
           </b>
           <span>
             {t.seat(auction.caller)}

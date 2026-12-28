@@ -226,7 +226,9 @@ await verifyTable('catalog', async (env) => {
             if (id === 'power-grid') await control(book, '记录').click();
             if (id === 'ra' && host().gameView.lastAuction) {
               const sale = host().gameView.lastAuction;
-              const digest = book.locator('.sun-digest button');
+              const digest = book.locator('.sun-digest .sun-last-sale');
+              assert(await control(book, '上场拍卖').isVisible());
+              assert.equal(await book.locator('.sun-digest button').count(), 0);
               assert(
                 await digest.isVisible(),
                 'public sale summary is missing',

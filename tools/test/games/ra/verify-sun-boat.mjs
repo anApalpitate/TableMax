@@ -118,6 +118,25 @@ await verifyTable('ra', async (env) => {
       await active.sync();
       assert.equal(await disk.getAttribute('aria-pressed'), 'false');
 
+      await phone.sync();
+      const log = board(phone).locator('.sun-paper[data-page=recent]');
+      await board(phone).locator('.sun-cycle b').tap();
+      assert.equal(await log.count(), 0);
+      await board(phone).locator('.sun-progress').tap();
+      await log.waitFor();
+      assert(
+        await log.evaluate((el) => {
+          const page = el.querySelector('.sun-pages').getBoundingClientRect(),
+            header = el.querySelector('header');
+          return (
+            page.height >= innerHeight * 0.91 &&
+            page.right <= header.getBoundingClientRect().left + 1 &&
+            header.scrollHeight <= header.clientHeight + 1
+          );
+        }),
+      );
+      let readDuringTurn = false,
+        enlargedTile = false;
       const eras = [current().epoch];
       let steps = 0;
       let disasters = 0;
@@ -140,6 +159,51 @@ await verifyTable('ra', async (env) => {
         if (action.type === 'discard') disasters++;
         await act(t, action);
         steps++;
+        if (!readDuringTurn && actor() === start) {
+          await phone.sync();
+          await log.locator('.sun-your-turn').waitFor({ timeout: 4000 });
+          await phone.capture('ledger-during-turn', () => ({
+            height: document.querySelector('.sun-paper .sun-pages')
+              .clientHeight,
+          }));
+          await log.getByRole('button', { name: '关闭' }).tap();
+          readDuringTurn = true;
+        }
+        if (
+          !enlargedTile &&
+          current().lot.some(Boolean) &&
+          current().phase === 'turn'
+        ) {
+          await admin.sync();
+          const tile = board(admin).locator('[data-object^=tile-]').first();
+          if (await tile.count()) {
+            await tile.click();
+            const rule = board(admin).locator('.sun-paper[data-page=goods]');
+            await rule.waitFor({ timeout: 4000 });
+            const size = await admin.capture('enlarged-tile', () => {
+              const img = document.querySelector('.sun-rule img'),
+                r = img.getBoundingClientRect(),
+                p = img.closest('.sun-pages');
+              return {
+                width: r.width,
+                height: r.height,
+                ready: img.complete && img.naturalWidth > 0,
+                visible:
+                  p.scrollWidth <= p.clientWidth + 1 &&
+                  p.scrollHeight <= p.clientHeight + 1,
+              };
+            });
+            assert(
+              size.width >= 255 &&
+                size.height >= 248 &&
+                size.ready &&
+                size.visible,
+              JSON.stringify(size),
+            );
+            await rule.getByRole('button', { name: '关闭' }).click();
+            enlargedTile = true;
+          }
+        }
         privacy(host(), tokens.map(view));
         if (current().scenes.some((cue) => cue.kind === 'won')) exchanges++;
         if (!eras.includes(current().epoch)) {
@@ -153,6 +217,7 @@ await verifyTable('ra', async (env) => {
         }
       }
       assert.deepEqual(eras, [1, 2, 3]);
+      assert(enlargedTile && readDuringTurn);
       assert.equal(current().phase, 'ended');
       assert(disasters > 0 && exchanges > 0);
       const final = current();

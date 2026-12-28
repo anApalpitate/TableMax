@@ -167,8 +167,8 @@ function Bidding({
   return (
     <>
       <h3>
-        {t.who(sale.caller)}
-        {reason(sale.cause)}
+        <Portrait t={t} p={t.get(sale.caller)!} />
+        {t.who(sale.caller)} {reason(sale.cause)}
       </h3>
       <div className="sun-bids">
         {bids.map((b) => (
@@ -187,7 +187,10 @@ function History({ t, sale }: { t: Table; sale: Sale }) {
     <>
       {sale.winner ? (
         <>
-          <h3>{t.who(sale.winner)} 拍得</h3>
+          <h3>
+            <Portrait t={t} p={t.get(sale.winner)!} />
+            {t.who(sale.winner)} 拍得
+          </h3>
           <div className="sun-exchange" aria-label="成交换盘明细">
             <div>
               <b>{paid(sale)}</b>
@@ -282,12 +285,18 @@ export function Ledger({
     >
       <div
         className="sun-paper"
+        data-page={page.page}
         role="dialog"
         aria-modal="true"
         aria-label={title}
       >
         <header>
-          <h2>{title}</h2>
+          <h2>{page.page === 'goods' ? '石板详解' : title}</h2>{' '}
+          {t.turn && !t.finished && (
+            <strong className="sun-your-turn" role="status">
+              轮到你
+            </strong>
+          )}
           <div>
             {page.page !== 'seats' && (
               <button onClick={() => open({ page: 'seats', seat: panel.seat })}>
@@ -322,7 +331,8 @@ export function Ledger({
             <div className="sun-rule">
               <img src={art(page.item.face)} alt="" />
               <div>
-                <h3>{fate(page.item)}</h3>
+                <h3>{glyph(page.item)}</h3>
+                <span>{fate(page.item)}</span>
                 <p>{tileRule(page.item)}</p>
               </div>
             </div>
@@ -355,10 +365,11 @@ export function Ledger({
                 </h3>
                 <span>中央盘 {t.game.center}</span>
                 {t.last && (
-                  <button onClick={() => open({ page: 'history' })}>
-                    <b>上场拍卖</b>
+                  <div className="sun-last-sale">
+                    <b>上场</b>
                     {t.last.winner ? (
                       <span>
+                        <Portrait t={t} p={t.get(t.last.winner)!} />{' '}
                         {t.who(t.last.winner)} 出 {paid(t.last)}，换回{' '}
                         {t.last.received}
                         {t.last.tiles?.length
@@ -372,14 +383,13 @@ export function Ledger({
                           : '全员跳过，拍品保留'}
                       </span>
                     )}
-                    <span aria-hidden="true">›</span>
-                  </button>
+                  </div>
                 )}
               </div>
               <p className="sun-record-note">
                 {activity.length
-                  ? '本机收到的行动 · 最新在前'
-                  : '本机从进入牌桌起记录公开行动。下一次有人行动时，记录会出现在这里。'}
+                  ? '入桌后记录 · 最新在前'
+                  : '入桌后还没有公开行动。'}
               </p>
               {activity.map((event, index) => (
                 <div className="sun-entry" key={index} data-gap={event.gap}>
@@ -401,7 +411,10 @@ export function Ledger({
             (t.auction ? (
               <>
                 <Bidding t={t} sale={t.auction} />
-                <h3>轮到 {t.who(t.game.actor)} 出价</h3>
+                <h3>
+                  {t.actor && <Portrait t={t} p={t.actor} />}轮到{' '}
+                  {t.who(t.game.actor)} 出价
+                </h3>
                 {t.game.players.map((p) => (
                   <Account key={p.seat} t={t} p={p} />
                 ))}
