@@ -21,17 +21,24 @@ export function ActionLine({
       <Badge t={t} id={id} picture={avatar(id)} />
     </span>
   );
-  const cell = target?.slots.map((n) => slots[n]).join('、');
+  const privateLook = a.verb === 'peek' || a.verb === 'close-peek';
+  const cell = !privateLook && target?.slots.map((n) => slots[n]).join('、');
   const position = cell ? <b className="pk-address">{cell}</b> : null;
-  const face =
-    a.verb === 'peek' || a.verb === 'close-peek'
-      ? undefined
-      : species(a.cardCategory);
-  const card = face ? (
-    <span className="pk-event-card" data-table-hint={face.name}>
-      <Portrait id={face.categoryId} />
-    </span>
-  ) : null;
+  // Only the public ability emblem may accompany a peek. No slot, face or
+  // other information can come from the viewer's private peek projection.
+  const icon = (category?: string | null) => {
+    const face = species(category);
+    return face ? (
+      <span className="pk-event-card" data-table-hint={face.name}>
+        <Portrait id={face.categoryId} />
+      </span>
+    ) : null;
+  };
+  const card = privateLook
+    ? icon('special-charizard')
+    : icon(a.cardCategory ?? a.ability);
+  const skill =
+    a.ability && a.ability !== a.cardCategory ? icon(a.ability) : null;
   const coin = entry.text.includes('硬币为')
     ? entry.text.split('硬币为')[1]?.replace('。', '')
     : undefined;
@@ -55,12 +62,14 @@ export function ActionLine({
       case 'replace':
         return (
           <>
+            {skill}
             {card}换到{position}
           </>
         );
       case 'zapdos-pass':
         return (
           <>
+            {skill}
             {card}换到{position}，接力
           </>
         );
@@ -72,15 +81,23 @@ export function ActionLine({
           </>
         );
       case 'rocket-refill':
-        return <>选了{position}，全桌换牌</>;
+        return (
+          <>
+            {card}全桌换{position}
+          </>
+        );
       case 'swap':
-        return <>交换{position}</>;
+        return (
+          <>
+            {card}交换{position}
+          </>
+        );
       case 'discard':
         return <>弃掉{card}</>;
       case 'peek':
-        return <>正在私看暗牌</>;
+        return <>{card}正在私看暗牌</>;
       case 'close-peek':
-        return <>收起暗牌</>;
+        return <>{card}收起暗牌</>;
       case 'decline':
         return <>不发动{card}的能力</>;
       default:

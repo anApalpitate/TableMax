@@ -10,16 +10,18 @@ import {
   slots,
   describe,
   points,
-  species,
 } from './field';
 import {
   mid,
   base,
   style,
+  rocketPose,
+  type Rect,
   standContact,
   type Layout,
   type Board,
 } from './layout';
+import { SkillScene } from './SkillScene';
 import { ActionLine } from './ActionLine';
 import { Badge, Laurel, Portrait, Stars, Tile } from './Pieces';
 
@@ -267,6 +269,9 @@ function Grid({ c, b, seat }: { c: CampProps; b: Board; seat: string }) {
           'data-move': movable,
           'data-over': c.bumped === i,
           'data-saved': !!arrived,
+          'data-skill': effects?.slots.includes(i)
+            ? moving?.action?.ability
+            : undefined,
         };
         return movable ? (
           <button
@@ -389,12 +394,11 @@ function Piles({ c }: { c: CampProps }) {
     </>
   );
 }
-function Coin({ side }: { side: 'meowth' | 'pikachu' }) {
+function Coin({ side, area }: { side: 'meowth' | 'pikachu'; area: Rect }) {
   const label = side === 'meowth' ? '喵喵' : '皮卡丘';
   return (
-    <span className="pk-coin">
+    <span className="pk-coin" style={style(area)}>
       <img alt={label + '面'} src={coinArt[side]} draggable={false} />
-      <b>{label}面</b>
     </span>
   );
 }
@@ -402,17 +406,21 @@ function Refill({ c }: { c: CampProps }) {
   const { d, t } = c;
   if (t.phase !== 'rocket-pikachu' || d.first === undefined) return null;
   return (
-    <div className="pk-replace" aria-label="同位换出">
+    <div className="pk-replace" role="group" aria-label="同位换出">
       {t.order.map((id) => {
-        const card = t.game.boards[id]![d.first!]!.card;
+        const slot = t.game.boards[id]![d.first!]!;
+        const card = slot.faceUp ? slot.card : null;
         return (
           <span
             key={id}
+            role="img"
             title={t.name(id) + ' ' + describe(card)}
             aria-label={t.name(id) + ' ' + describe(card)}
           >
-            <b>{t.number(id)}</b>
-            {card ? points(card.value) : '暗'}
+            <Badge t={t} id={id} picture={c.avatar(id)} />
+            <strong data-covered={!card}>
+              {card ? points(card.value) : '暗'}
+            </strong>
           </span>
         );
       })}
@@ -439,6 +447,7 @@ function Hero({ c }: { c: CampProps }) {
     l.stage.w * (photo ? 0.55 : 0.81),
   );
   const contact = standContact(l);
+  const pose = rocket ? rocketPose(l, selected) : null;
   const art = hero ? (
     <Portrait id={hero.categoryId} />
   ) : portrait ? (
@@ -452,32 +461,43 @@ function Hero({ c }: { c: CampProps }) {
       style={style(l.stage)}
       data-pawn={hero ? undefined : photo ? 'photo' : 'figure'}
       data-inspecting={!!t.peek}
+      data-rocket={rocket}
       data-comparing={selected}
+      data-flame={!!t.peek && c.moving?.action?.verb === 'peek'}
     >
       <div
         className="pk-shadow"
         style={
-          !hero
+          pose
             ? {
-                top: contact,
-                width: size * (photo ? 0.88 : 0.71),
-                height: size * 0.13,
+                top: pose.group.y + pose.group.h * 0.94,
+                left: pose.group.x + pose.group.w * 0.09,
+                width: pose.group.w * 0.82,
+                height: pose.group.h * 0.1,
               }
-            : undefined
+            : !hero
+              ? {
+                  top: contact,
+                  width: size * (photo ? 0.88 : 0.71),
+                  height: size * 0.13,
+                }
+              : undefined
         }
       />
       <div
         role="img"
         className="pk-standee"
         style={
-          !hero
-            ? {
-                width: size,
-                height: size,
-                top: contact - size * (photo ? 1 : 0.977),
-                left: (l.stage.w - size) / 2,
-              }
-            : undefined
+          pose
+            ? style(pose.group)
+            : !hero
+              ? {
+                  width: size,
+                  height: size,
+                  top: contact - size * (photo ? 1 : 0.977),
+                  left: (l.stage.w - size) / 2,
+                }
+              : undefined
         }
         aria-label={
           t.peek
@@ -491,11 +511,16 @@ function Hero({ c }: { c: CampProps }) {
       >
         {art}
       </div>
-      {rocket && t.game.coin && <Coin side={t.game.coin} />}
+      {pose && t.game.coin && <Coin area={pose.coin} side={t.game.coin} />}
       {selected ? (
         <Refill c={c} />
       ) : (
-        <span className="pk-hero-name">{label}</span>
+        <span className="pk-hero-name">
+          {label}
+          {pose && t.game.coin && (
+            <b>{t.game.coin === 'pikachu' ? '皮卡丘面' : '喵喵面'}</b>
+          )}
+        </span>
       )}
     </div>
   );
@@ -741,6 +766,9 @@ export function Camp({ c }: { c: CampProps }) {
   return (
     <>
       <Header c={c} />
+      {c.moving && !t.result && (
+        <SkillScene key={c.moving.id} entry={c.moving} layout={l} />
+      )}
       {l.boards.map((b, i) => (
         <Grid
           key={i}
@@ -752,9 +780,13 @@ export function Camp({ c }: { c: CampProps }) {
       {(draw || t.publicTable) && !t.result && <Piles c={c} />}
       {t.result ? <Prize c={c} /> : (!draw || t.publicTable) && <Hero c={c} />}
       <Controls c={c} />
-      {c.moving && t.publicTable && !t.result && (
-        <Trails key={c.moving.id} t={t} l={l} event={c.moving} />
-      )}
+      {c.moving &&
+        !t.result &&
+        (t.publicTable ||
+          (c.moving.action?.verb === 'swap' &&
+            c.moving.action.actor === t.me)) && (
+          <Trails key={c.moving.id} t={t} l={l} event={c.moving} />
+        )}
       {(c.posting || c.failed) && (
         <div className="pk-alert" data-sending={c.posting} role="status">
           {c.posting ? '正在保存' : '未能提交，请重试'}
@@ -768,7 +800,7 @@ function Trails({ t, l, event }: { t: Field; l: Layout; event: Entry }) {
   const a = event.action;
   if (!a) return null;
   const at = (seat: string, slot: number) =>
-    l.boards[t.order.indexOf(seat)]!.slots[slot]!;
+    l.boards[t.publicTable ? t.order.indexOf(seat) : 0]!.slots[slot]!;
   const routes = (event.effect?.discardSources ?? []).map((s) => ({
     from: s === '@held' ? l.stage : at(s.seat, s.slot),
     to: l.sources[1]!,
@@ -780,6 +812,12 @@ function Trails({ t, l, event }: { t: Field; l: Layout; event: Entry }) {
     ['replace', 'mew-target', 'zapdos-pass', 'swap'].includes(a.verb)
   ) {
     const second = first.slots[1];
+    if (second !== undefined && a.verb === 'swap')
+      routes.push({
+        from: at(first.seat, first.slots[0]!),
+        to: at(first.seat, second),
+        discarded: false,
+      });
     routes.push({
       from: second === undefined ? l.stage : at(first.seat, second),
       to: at(first.seat, first.slots[0]!),
@@ -790,6 +828,7 @@ function Trails({ t, l, event }: { t: Field; l: Layout; event: Entry }) {
   return (
     <svg
       className="pk-traces"
+      data-skill={a.ability}
       aria-hidden="true"
       viewBox={'0 0 ' + l.w + ' ' + l.h}
     >
@@ -798,34 +837,28 @@ function Trails({ t, l, event }: { t: Field; l: Layout; event: Entry }) {
           y = from.y + from.h * 0.5,
           u = to.x + to.w * 0.5,
           v = to.y + to.h * 0.5;
+        const arc = a.verb === 'swap' ? 0.17 : 0.2;
+        const bend = a.verb === 'swap' ? (i === 0 ? -1 : 1) : -1;
+        const across = a.verb === 'swap' && Math.abs(v - y) > Math.abs(x - u);
         return (
           <path
             key={i}
             pathLength="100"
-            d={`M ${x} ${y} Q ${(x + u) / 2} ${(y + v) / 2 - l.h * 0.2} ${u} ${v}`}
-            stroke={discarded ? '#fc704a' : '#ffdb47'}
+            d={`M ${x} ${y} Q ${(x + u) / 2 + (across ? bend * l.h * arc : 0)} ${(y + v) / 2 + (across ? 0 : bend * l.h * arc)} ${u} ${v}`}
+            stroke={
+              discarded
+                ? '#fc704a'
+                : a.verb === 'swap'
+                  ? i
+                    ? '#85fff1'
+                    : '#deff88'
+                  : a.verb === 'mew-target'
+                    ? '#fface3'
+                    : '#ffdb47'
+            }
           />
         );
       })}
     </svg>
-  );
-}
-export function Spotlight({ entry }: { entry: Entry }) {
-  const item =
-    entry.action?.verb === 'draw'
-      ? species(entry.action.cardCategory)
-      : undefined;
-  if (
-    !item ||
-    !['special-team-rocket', 'special-zapdos', 'special-mew'].includes(
-      item.categoryId,
-    )
-  )
-    return null;
-  return (
-    <div aria-hidden="true" className="pk-burst" data-effect={item.categoryId}>
-      <Portrait id={item.categoryId} />
-      <strong>{item.name}</strong>
-    </div>
   );
 }

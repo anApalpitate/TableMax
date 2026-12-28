@@ -117,6 +117,11 @@ export function useReceipt(
     sounded.current = id;
     if (muted || document.hidden) return;
     const voice = new Audio(audio(saved.kind));
+    // A won lot (or a god exchange) can resolve its disasters automatically
+    // in the very same save. One accent covers the entire disaster queue.
+    const disaster =
+      saved.kind !== 'disaster' &&
+      saved.scene.game.scenes.some((s) => s.kind === 'disaster');
     const gain =
       saved.kind === 'draw' || saved.kind === 'bid'
         ? 0.4
@@ -128,6 +133,7 @@ export function useReceipt(
     let stopped = false;
     function stop() {
       stopped = true;
+      voice.onended = null;
       voice.pause();
     }
     function hide() {
@@ -136,7 +142,16 @@ export function useReceipt(
     document.addEventListener('visibilitychange', hide);
     void (async () => {
       const granted = pilot || (await claimAudioEvent('ra/' + id));
-      if (granted && !stopped && !document.hidden) await voice.play();
+      if (!granted || stopped || document.hidden) return;
+      if (disaster)
+        voice.onended = () => {
+          voice.onended = null;
+          if (stopped || document.hidden) return;
+          voice.src = audio('disaster');
+          setPlaybackVolume(voice, 0.55);
+          void voice.play().catch(() => undefined);
+        };
+      await voice.play();
     })().catch(() => {});
     return () => {
       stop();

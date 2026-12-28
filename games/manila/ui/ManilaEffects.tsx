@@ -13,7 +13,8 @@ import {
 } from '@tablemax/web-host';
 import type { ManilaView } from '../rules/view';
 import {
-  cueFor,
+  cueSequence,
+  playSequence,
   landingAfterRoll,
   feedbackKey,
   SavedFeedback,
@@ -356,7 +357,8 @@ export function ManilaEffects({ session }: { session: GameHost }) {
       (player && !unlocked)
     )
       return;
-    const cue = cueFor(motion);
+    const tracks = cueSequence(motion);
+    const cue = tracks[0];
     if (!cue || !feedback) return;
     const permit = ++generation.current;
     const play = () => {
@@ -373,54 +375,39 @@ export function ManilaEffects({ session }: { session: GameHost }) {
             document.hidden
           )
             return;
-          audio.pause();
           const landing = landingAfterRoll(motion);
-          // The docking mix includes the dice. Starting it on dice.onended
-          // would repeat the roll and shift the contact behind the hull.
-          const track = landing === 'dock' ? 'dock' : cue;
-          audio.onended =
-            landing === 'repair'
-              ? () => {
-                  audio.onended = null;
-                  if (
-                    permit !== generation.current ||
-                    document.hidden ||
-                    media.current !== audio
-                  )
-                    return;
-                  audio.src = sources[landing];
-                  audio.playbackRate = 1;
-                  setPlaybackVolume(audio, 0.36);
-                  void audio.play().catch(() => {
-                    if (permit === generation.current) setBlocked(true);
-                  });
-                }
-              : null;
-          audio.src = sources[track];
-          audio.playbackRate =
-            track === 'dock' || track === 'yard-result'
-              ? landingRate(activeLegs.current, motion, track)
-              : 1;
-          // Pilot moves without a roll skip the embedded 526 ms dice intro.
-          if (track === 'dock' && landing !== 'dock') audio.currentTime = 0.54;
-          setPlaybackVolume(
+          playSequence(
             audio,
-            cue === 'wood'
-              ? 0.3
-              : cue === 'coin' || cue === 'water'
-                ? 0.39
-                : cue === 'celebration'
-                  ? 0.55
-                  : 0.49,
-          );
-          audio.muted = false;
-          void audio.play().then(
-            () => {
-              if (permit === generation.current) setBlocked(false);
+            tracks,
+            () =>
+              permit === generation.current &&
+              media.current === audio &&
+              !document.hidden,
+            (track) => {
+              audio.src = sources[track];
+              audio.playbackRate =
+                track === 'dock' || track === 'yard-result'
+                  ? landingRate(activeLegs.current, motion, track)
+                  : 1;
+              // A pilot move has no die roll.
+              if (track === 'dock' && landing !== 'dock')
+                audio.currentTime = 0.54;
+              setPlaybackVolume(
+                audio,
+                track === 'wood'
+                  ? 0.3
+                  : track === 'repair'
+                    ? 0.36
+                    : track === 'coin' || track === 'water'
+                      ? 0.39
+                      : track === 'celebration'
+                        ? 0.55
+                        : 0.49,
+              );
+              audio.muted = false;
+              return audio.play();
             },
-            () => {
-              if (permit === generation.current) setBlocked(true);
-            },
+            setBlocked,
           );
         })
         .catch(() => undefined);

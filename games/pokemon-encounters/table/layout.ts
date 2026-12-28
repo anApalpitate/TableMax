@@ -11,6 +11,24 @@ const box = (cx: number, cy: number, w: number, h: number): Rect => ({
   w,
   h,
 });
+// The illustration, impact rosette and coin must share one projection.
+// Reserve the caption or two preview rows before centering the whole pair.
+export function rocketPose({ stage, unit }: Layout, preview = false) {
+  const footer = preview ? Math.max(80, unit * 82) : Math.max(44, unit * 47);
+  const room = Math.max(1, stage.h - footer);
+  const size = Math.min(room * 0.97, stage.w * 0.8);
+  const hull = size * 0.72;
+  const diameter = Math.min(stage.w * 0.31, room * 0.53);
+  const gap = Math.min(stage.w * 0.065, size * 0.13);
+  const left = (stage.w - hull - gap - diameter) / 2;
+  const centerY = room * 0.5;
+  // The window centre is at 47.331% of the artwork height.
+  const eye = centerY - (0.5 - 0.47331) * size;
+  return {
+    group: box(left + hull / 2, centerY, hull, size),
+    coin: box(left + hull + gap + diameter / 2, eye, diameter, diameter),
+  };
+}
 export const mid = (r: Rect) => r.x + r.w / 2;
 // Project the wooden platform and portrait from the same anchor. The
 // visible cap is six world units above the drum's construction plane.

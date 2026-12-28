@@ -210,23 +210,6 @@
   filter: drop-shadow(0 2px 2px #422d293d);
 }
 
-.pk-specimen:has([data-portrait='special-team-rocket']) {
-  background: linear-gradient(140deg, #3eabb7, #379ba5);
-}
-.pk-meadow .pk-dex .pk-specimen img[data-portrait='special-team-rocket'] {
-  inset: 15% auto auto 50%;
-  transform: translateX(-50%);
-  width: auto;
-  height: 84%;
-  aspect-ratio: 0.64;
-  border-radius: 8px;
-  filter: none;
-}
-.pk-specimen:has([data-portrait='special-team-rocket']) .pk-value {
-  left: -0.24em;
-  top: -0.24em;
-}
-
 .pk-specimen .pk-value {
   position: absolute;
   top: -0.15em;
@@ -292,7 +275,7 @@
   justify-items: center;
   text-align: center;
 }
-.pk-album img {
+.pk-album .pk-animal {
   width: 100%;
   height: max(100px, calc(118 * var(--pk-size)));
   object-fit: contain;
@@ -786,11 +769,6 @@
   top: 1px;
   left: 1px;
   font-size: clamp(16px, 1.5cqw, 24px);
-}
-.pk-whole-seats[data-detail='false']
-  .pk-mini-slot
-  img[data-portrait='special-team-rocket'] {
-  --portrait-head: 21px;
 }
 @container meadow (width < 740px) or (height < 345px) {
   .pk-whole-seats[data-detail='false'] .pk-whole-avatar {

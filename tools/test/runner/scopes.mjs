@@ -376,6 +376,10 @@ const verificationScopes = {
     scopes: ['game:uno', 'shared'],
     scene: 'circle direction hand pile',
   },
+  'tools/test/games/pokemon-encounters/verify-skills.mjs': {
+    scopes: ['game:pokemon-encounters', 'shared'],
+    scene: 'skills relay swap rocket',
+  },
   'tools/test/games/pokemon-encounters/verify-garden.mjs': {
     scopes: ['game:pokemon-encounters', 'shared'],
     scene: 'garden slots trail peek',
@@ -688,6 +692,10 @@ const verificationScopes = {
   'tools/test/games/avalon/verify-roundtable.mjs': ['game:avalon', 'shared'],
   'tools/test/games/modern-art/verify-salon.mjs': ['game:modern-art', 'shared'],
   'tools/test/games/power-grid/verify-atlas.mjs': ['game:power-grid', 'shared'],
+  'tools/test/platform/verify-compound-sounds.mjs': {
+    scopes: ['shared', 'game:manila', 'game:ra', 'game:power-grid'],
+    scene: 'compound-sounds payout disaster step',
+  },
   'tools/test/platform/verify-table-response.mjs': [
     'shared',
     'box',

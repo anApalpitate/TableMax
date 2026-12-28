@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "purpose": "Original character-free tabletop rocket prop. The porthole is designed for runtime content.",
+  "mode": "built-in ImageGen generation",
+  "references": [],
+  "prompt": "Create one completely original isolated 2D illustration of a toy rocket prop for a bright family tabletop game. Square canvas, genuine transparent background, no ground, no lettering or insignia. Viewed from straight in front, nose pointing upright, broad and short with a charming retro enamel design. Make the silhouette precisely balanced and left-right symmetrical: rounded red enamel perimeter, two small ivory cream fins, symmetrical sparse golden rivets, bottom with a small compact golden flame. The highest priority is a single very large, precisely circular, solid teal porthole centered both horizontally and vertically on the rocket's main body, about 65 percent of its width. The porthole is flat teal near #40AAB6, with a thin cream and brass bezel and no reflections, markings, gradients, texture or design inside the glass. It will be composited with UI content later. Let the exterior have gently modeled red enamel, clean hand-painted contour and warm highlights, legible at game-card scale. The rocket fills the center of the square frame with concise optically balanced margins around the entire silhouette, from nose to full flame. No letters, no trademarks, no people, no animals, no characters, no labels, no separate shadow, no backdrop.",
+  "source": {
+    "path": "originals/turnsignals-0ba972db9e/rocket-enamel-porthole-imagegen-v1.png",
+    "sha256": "699d8b6386e357b14b825bdb879cff887d30679e9e1704366c4c2a194b299ba8",
+    "bytes": 1205403,
+    "size": [1254, 1254]
+  },
+  "output": {
+    "path": "assets/games/pokemon-encounters/tabletop/rocket-enamel-porthole-v1.webp",
+    "sha256": "6f7102cd874393b995467d94b1236f526e6d0e497d0a684a44cd3f056c602008",
+    "bytes": 73820,
+    "size": [768, 768],
+    "alphaMatchesScaledSource": true,
+    "fullyTransparentPixels": 347843,
+    "semitransparentPixels": 240876,
+    "opaqueSubjectBounds": [108, 21, 651, 756]
+  },
+  "porthole": {
+    "bounds": [227, 209, 532, 518],
+    "centerPx": [379.5, 363.5],
+    "centerFraction": [0.494140625, 0.4733072916666667],
+    "diameterPx": 307.0,
+    "diameterFraction": 0.3997395833333333,
+    "windowToHullWidth": 0.7057471264367816,
+    "centerColor": [28, 122, 134],
+    "interiorMedian": [52, 160, 176]
+  },
+  "inspection": {
+    "method": "ImageGen output is only resampled and encoded into WebP. Alpha preservation was checked byte per pixel after decoding. Window bounds are measured from matching teal pixels."
+  },
+  "usage": "Rocket card, display stage and field guide. Existing group art in the window is separate and unchanged."
+}

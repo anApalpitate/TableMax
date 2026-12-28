@@ -154,8 +154,17 @@ await verifyTable('catalog', async (env) => {
       await button(seats, '逗号编辑名称').click();
       const edit = modal(a, '修改名称'),
         entry = edit.locator('input');
-      await entry.fill('豆\u200d沙包');
-      await edit.getByText(/这个昵称已有人用/).waitFor();
+      for (const name of [
+        '豆\u200d沙包',
+        '豆  沙包',
+        '豆\t沙包',
+        '豆\u3000沙包',
+      ]) {
+        await entry.fill(name);
+        await edit.getByText(/这个昵称已有人用/).waitFor();
+        assert(await button(edit, '保存名称').isDisabled());
+      }
+      await entry.fill('\u200d\u200b\u0301');
       assert(await button(edit, '保存名称').isDisabled());
       await entry.fill('豆沙包');
       await edit.getByText(/这个昵称已有人用/).waitFor();

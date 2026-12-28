@@ -263,8 +263,18 @@ it('claims the displayed name once across concurrent joins, offline seats, bots 
   });
   expect(room.view().seats).toHaveLength(1);
   const a = await room.join('Lily', key);
+  for (const name of ['\t\u200b\u2066 ', '\u0001\u0000', '\u0301\u200c']) {
+    await expect(room.join(name, token())).rejects.toThrow('invalid-name');
+  }
   const b = await room.join('月亮');
-  for (const name of ['月\u200d亮', '月\u200c亮', '月\u00ad亮']) {
+  for (const name of [
+    '月  亮',
+    '月\t亮',
+    '月 \u0000\u3000亮',
+    '月\u200d亮',
+    '月\u200c亮',
+    '月\u00ad亮',
+  ]) {
     await expect(room.join(name)).rejects.toThrow('name-taken');
     expect(
       await run(room, {

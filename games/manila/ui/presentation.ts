@@ -93,6 +93,51 @@ export function cueFor(motion: string[]): ManilaCue | null {
   return has('place') ? 'wood' : null;
 }
 
+// A payout is recorded only alongside a result. Preserve the settlement mix
+// (or finale) after the cash drawer, never infer a claim from a shipyard.
+export function cueSequence(motion: string[]): ManilaCue[] {
+  const cue = cueFor(motion);
+  if (!cue) return [];
+  const landing = landingAfterRoll(motion);
+  const tracks: ManilaCue[] = [landing === 'dock' ? 'dock' : cue];
+  if (landing === 'repair') tracks.push('repair');
+  if (cue !== 'claim' && motion.includes('manila:insurance-pay'))
+    tracks.unshift('claim');
+  return tracks;
+}
+
+// One media slot, one playback grant per revision. Ignore an ended event or
+// failed promise from a track that was superseded while it was loading.
+export function playSequence(
+  audio: HTMLAudioElement,
+  tracks: ManilaCue[],
+  current: () => boolean,
+  start: (track: ManilaCue) => Promise<void>,
+  blocked?: (value: boolean) => void,
+) {
+  const play = (index: number) => {
+    const track = tracks[index];
+    if (!track || !current()) return;
+    audio.pause();
+    const advance = () => {
+      if (!current() || audio.onended !== advance) return;
+      audio.onended = null;
+      play(index + 1);
+    };
+    audio.onended = index + 1 < tracks.length ? advance : null;
+    void start(track).then(
+      () => {
+        if (current()) blocked?.(false);
+      },
+      () => {
+        if (current()) blocked?.(true);
+        advance();
+      },
+    );
+  };
+  play(0);
+}
+
 export function landingAfterRoll(motion: string[]) {
   if (cueFor(motion) !== 'dice') return null;
   if (motion.some((m) => m.startsWith('manila:repair:'))) return 'repair';

@@ -94,7 +94,7 @@ function isDirectScene(task, test) {
   );
 }
 
-function receiptPlanScope(root, task, plan, entries) {
+function receiptPlanScope(root, task, plan, entries, keepPlan) {
   if (plan.version !== 2 || !Array.isArray(plan.tests) || !plan.tests.length)
     return;
   const ids = new Set();
@@ -144,8 +144,13 @@ function receiptPlanScope(root, task, plan, entries) {
     if (!Array.isArray(command)) continue;
     const dir = historyRun(run);
     const file = dir + '/prepared.json';
+    // A failed run has no retireable files. Its exact plan can stay pinned
+    // with the failed evidence, but must never qualify for removal.
+    const preserveFailure =
+      keepPlan && state === 'failed' && receipt.files.length === 0;
     if (
       direct &&
+      !preserveFailure &&
       (state !== 'passed' ||
         ![file, dir + '/results.json'].every((path) =>
           receipt.files.some((f) => f.path === path),
@@ -428,7 +433,9 @@ function collect(root, task, kept) {
         const { selection, tests } = plan;
         const signed = isSignedPlan(task, plan, f.path);
         const verifiedScope =
-          !signed && !selection && receiptPlanScope(root, task, plan, entries);
+          !signed &&
+          !selection &&
+          receiptPlanScope(root, task, plan, entries, kept.includes(f.path));
         assert(
           Array.isArray(tests) &&
             (signed ||

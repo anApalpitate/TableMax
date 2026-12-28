@@ -21,14 +21,19 @@ const sounds: Record<string, keyof typeof sources> = {
 };
 export function useResult(props: TableProps, grid: PowerGridView) {
   const now = snapshot(props, grid);
-  const last = useRef(now);
+  const last = useRef({ stamp: now, step: grid.step });
   const [effect, show] = useState<PowerGridLog | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
   const untrack = useRef<(() => void) | undefined>(undefined);
   const quiet = props.muted || props.view.paused;
   useLayoutEffect(() => {
-    const prior = last.current;
-    last.current = now;
+    const { stamp: prior, step } = last.current;
+    last.current = { stamp: now, step: grid.step };
+    if (
+      audio.current &&
+      (prior.revision !== now.revision || prior.resync !== now.resync || quiet)
+    )
+      audio.current.onended = null;
     if (prior.resync !== now.resync || props.view.paused || quiet)
       audio.current?.pause();
     if (prior.resync !== now.resync || props.view.paused) {
@@ -38,7 +43,14 @@ export function useResult(props: TableProps, grid: PowerGridView) {
     if (prior.revision === now.revision) return;
     const event = newResult(prior, now, grid.history);
     show(event);
-    const cue = event && sounds[event.verb];
+    // Step 3 can take effect inside another action without its own log.
+    const changedStep =
+      prior.instanceId === now.instanceId &&
+      prior.branch === now.branch &&
+      prior.revision + 1 === now.revision &&
+      grid.step > step &&
+      event?.verb !== 'end';
+    const cue = (event && sounds[event.verb]) ?? (changedStep ? 'step' : null);
     const src = cue && sources[cue];
     if (!quiet && src && document.visibilityState === 'visible') {
       audio.current?.pause();
@@ -46,10 +58,18 @@ export function useResult(props: TableProps, grid: PowerGridView) {
       untrack.current?.();
       setPlaybackVolume(
         next,
-        Object.hasOwn(resourceCues, event.verb) ? 0.34 : 0.48,
+        event && Object.hasOwn(resourceCues, event.verb) ? 0.34 : 0.48,
       );
       untrack.current = trackPlaybackVolume(next);
       audio.current = next;
+      if (changedStep && cue !== 'step')
+        next.onended = () => {
+          next.onended = null;
+          if (document.hidden || audio.current !== next) return;
+          next.src = sources.step;
+          setPlaybackVolume(next, 0.48);
+          void next.play().catch(() => undefined);
+        };
       void next.play().catch(() => {});
     }
   });
@@ -61,6 +81,7 @@ export function useResult(props: TableProps, grid: PowerGridView) {
   useEffect(() => {
     const hide = () => {
       if (document.hidden) {
+        if (audio.current) audio.current.onended = null;
         audio.current?.pause();
         show(null);
       }
@@ -71,6 +92,7 @@ export function useResult(props: TableProps, grid: PowerGridView) {
       untrack.current = undefined;
       document.removeEventListener('visibilitychange', hide);
       audio.current?.pause();
+      audio.current = null;
     };
   }, []);
   return effect;

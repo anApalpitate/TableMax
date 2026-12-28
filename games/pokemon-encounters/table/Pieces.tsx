@@ -9,6 +9,22 @@ export function Totem() {
   return <span className="pk-emblem" aria-hidden="true" />;
 }
 export function Portrait({ id }: { id: string }) {
+  if (id === 'special-team-rocket')
+    return (
+      <span className="pk-animal pk-rocket-picture">
+        <span className="pk-capsule">
+          <span className="pk-porthole">
+            <img
+              alt=""
+              data-portrait={id}
+              src={cardArt(id).image}
+              draggable={false}
+            />
+          </span>
+        </span>
+      </span>
+    );
+
   return (
     <img
       alt=""

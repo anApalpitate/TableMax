@@ -11,7 +11,7 @@ import {
 import { useGuidancePreference, type TableProps } from '@tablemax/web-host';
 import { cardArt } from '../../../assets/games/pokemon-encounters/catalog';
 import { animals, field, identity, type Choice, type Action } from './field';
-import { Camp, Spotlight, type Page, type CampProps } from './Camp';
+import { Camp, type Page, type CampProps } from './Camp';
 import { Journal } from './Journal';
 import { Tile } from './Pieces';
 import { landscape, type Layout } from './layout';
@@ -151,7 +151,13 @@ export default function Meadow(props: TableProps) {
   const saving = useRef(false);
   const opener = useRef<HTMLElement | null>(null);
   const d = draft?.stamp === stamp && t.playing ? draft.choice : {};
-  const moving = useReceipt(t, props);
+  // A saved projection can arrive while the submit button is still locked.
+  // The lock alone is not an open reader or a reason to lose its effect.
+  const moving = useReceipt(
+    t,
+    props,
+    !!page || whole || d.first !== undefined || !!d.target || !!carry,
+  );
   const blocked = locked || posting || view.paused;
   const timeline = [identity(view), props.resync].join('/');
   const own = t.playing && !finished;
@@ -465,7 +471,6 @@ export default function Meadow(props: TableProps) {
               />
             </div>
           )}
-          {moving && !whole && <Spotlight key={moving.id} entry={moving} />}
           {page && <Journal page={page} c={c} close={close} />}
         </>
       )}

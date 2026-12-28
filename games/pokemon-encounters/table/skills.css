@@ -1,0 +1,97 @@
+/* The header, choices and already-rendered card stay above the effects. */
+.pk-ground .pk-burst {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+}
+.pk-ground .pk-hero {
+  z-index: 3;
+}
+.pk-hero[data-flame='true'] .pk-standee::after {
+  content: '';
+  position: absolute;
+  inset: 1% 15%;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 -8px 6px #ffdc5e,
+    0 6px 10px #ff490f;
+  animation: pk-ember 650ms ease-out both;
+}
+@keyframes pk-ember {
+  from {
+    opacity: 0;
+    transform: translateY(10%) scale(0.55);
+  }
+  30% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-8%) scale(1.18);
+  }
+}
+.pk-skill-layer {
+  display: contents;
+}
+.pk-skill-layer[data-effect='rocket'] ~ .pk-hero .pk-coin {
+  animation: pk-toss 1200ms both;
+}
+@keyframes pk-toss {
+  0% {
+    transform: translate(-12%, 38%) rotateY(0turn) scale(0.55);
+    animation-timing-function: cubic-bezier(0.2, 0.67, 0.37, 1);
+  }
+  47% {
+    transform: translate(-5%, -39%) rotateY(1.5turn) scale(1.1);
+    animation-timing-function: cubic-bezier(0.66, 0, 0.86, 0.49);
+  }
+  87% {
+    transform: translate(0, 5%) rotateY(3turn);
+    animation-timing-function: ease-out;
+  }
+  94% {
+    transform: translateY(-8%) rotate(-6deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+.pk-traces[data-skill='special-snorlax'] {
+  animation-duration: 550ms;
+  stroke-width: max(5px, calc(7 * var(--pk-size)));
+}
+.pk-slot[data-skill='special-snorlax'] .pk-tile {
+  animation: pk-trade 550ms ease-out both;
+}
+.pk-slot[data-skill='special-team-rocket'] .pk-tile {
+  animation: pk-refill 580ms ease-out both;
+}
+@keyframes pk-trade {
+  0% {
+    transform: translateY(0);
+  }
+  36% {
+    transform: translateY(-6%) rotate(3deg);
+    box-shadow:
+      0 0 0 5px #95ffed,
+      0 10px 20px #086f68;
+  }
+  73% {
+    transform: translateY(2%) rotate(-1deg);
+  }
+}
+@keyframes pk-refill {
+  from {
+    transform: perspective(470px) rotateY(82deg);
+    filter: brightness(1.6);
+  }
+  60% {
+    transform: perspective(470px) rotateY(-9deg);
+    box-shadow:
+      0 0 0 4px #ffe58c,
+      0 0 16px #fc5645;
+  }
+}

@@ -687,53 +687,84 @@
   cursor: grab;
 }
 
-/* The original group is in the right two thirds of the wide illustration. */
-.pk-meadow img[data-portrait='special-team-rocket'] {
-  object-fit: cover;
-  object-position: 72% 50%;
-  border-radius: 10%;
-  aspect-ratio: 5/7;
+/* Keep the complete group in the window. Its optical centre in the
+   original 1154 x 649 artwork is near x=624, not the rectangle midpoint. */
+.pk-rocket-picture {
+  display: grid;
+  place-items: center;
+  container-type: size;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
-
-.pk-tile:has(img[data-portrait='special-team-rocket']) {
-  --portrait-head: max(17%, 26px);
-  --portrait-foot: 4%;
-  background: linear-gradient(135deg, #2e8188, #43abb7 50%, #3799a5);
-  border-color: #f6d58e;
+.pk-capsule {
+  display: block;
+  position: relative;
+  width: min(100cqw, 100cqh);
+  aspect-ratio: 1;
+  background: url('../../../assets/games/pokemon-encounters/tabletop/rocket-enamel-porthole-v1.webp')
+    center / contain no-repeat;
+  transform: translateX(0.586%);
+  filter: drop-shadow(0 3px 2px #41102c55);
 }
-.pk-tile:has(img[data-portrait='special-team-rocket'])::before {
-  background: none;
-  border-color: #92e0e4;
+.pk-porthole {
+  display: block;
+  position: absolute;
+  overflow: hidden;
+  left: 49.414%;
+  top: 47.331%;
+  transform: translate(-50%, -50%);
+  width: 39.6%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #40abb7;
 }
-.pk-tile:has(.pk-cardname) img[data-portrait='special-team-rocket'] {
-  --portrait-foot: max(10%, 23px);
-}
-.pk-meadow .pk-tile.pk-front img[data-portrait='special-team-rocket'] {
-  inset: var(--portrait-head) auto auto 50%;
-  transform: translateX(-50%);
+.pk-meadow .pk-capsule .pk-porthole img[data-portrait] {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  height: 83%;
   width: auto;
-  max-width: 95%;
-  height: calc(100% - var(--portrait-head) - var(--portrait-foot));
-  aspect-ratio: 0.64;
-  object-position: 72% 50%;
+  max-width: none;
+  border-radius: 0;
+  transform: translate(-54%, -50%);
+  filter: none;
+  animation: none;
+}
+.pk-standee .pk-rocket-picture {
+  grid-template-columns: minmax(0, 1fr);
+}
+.pk-standee .pk-capsule {
+  width: 100cqh;
+}
+.pk-event-card .pk-capsule {
+  transform: none;
+  background: radial-gradient(
+    circle,
+    #39a7b5 58%,
+    #fff5ca 59% 62%,
+    #a62b47 64% 69%,
+    transparent 70%
+  );
   filter: none;
 }
-.pk-mini-slot .pk-tile img[data-portrait='special-team-rocket'] {
-  --portrait-head: 3%;
+.pk-event-card .pk-porthole {
+  left: 50%;
+  top: 50%;
+  width: 85%;
 }
-.pk-standee img[data-portrait='special-team-rocket'] {
-  width: auto;
-  max-width: 78%;
-  height: 93%;
-  border: 3px solid #fff2b2;
-  margin-right: 21%;
-  aspect-ratio: 0.65;
+.pk-hero[data-rocket='true'] .pk-hero-name {
+  background: linear-gradient(#972643, #631b39);
+  border-color: #ffdda1;
+  gap: 0.5em;
+  padding-inline: 0.6em;
+  max-width: 100%;
 }
-.pk-burst img[data-portrait='special-team-rocket'] {
-  width: auto;
-  height: 70%;
-  aspect-ratio: 0.65;
-  border: 5px solid #ffdb74;
+.pk-hero[data-rocket='true'] .pk-hero-name b {
+  font-size: var(--pk-small);
+  padding-left: 0.5em;
+  border-left: 1px solid #ffcf89;
+  color: #ffebae;
 }
 .pk-hero-name,
 .pk-replace {
@@ -748,28 +779,35 @@
   pointer-events: none;
   white-space: nowrap;
 }
-.pk-replace {
+.pk-hero .pk-replace {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
-  flex-wrap: wrap;
-  padding: 0.24em 0.37em;
+  width: min(100%, 15em);
+  padding: 4px;
+  border-radius: 17px;
 }
 .pk-replace > span {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 3px;
+  padding: 1px 2px;
+  border-radius: 14px;
+  background: #032e34b8;
 }
-.pk-replace b {
-  display: grid;
-  place-items: center;
-  width: 1.4em;
-  height: 1.4em;
+.pk-replace .pk-badge {
+  width: clamp(23px, 1.35em, 50px);
+}
+.pk-replace strong {
+  color: #ffe090;
+  min-width: 1.3em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.pk-replace strong[data-covered='true'] {
+  color: #c0e7df;
   font-size: var(--pk-small);
-  background: var(--pk-gold);
-  color: var(--pk-ink);
-  border-radius: 50%;
-}
-.pk-hero[data-comparing='true'] .pk-standee {
-  height: 68%;
 }
 .pk-hero[data-inspecting='true'] .pk-shadow {
   background: radial-gradient(ellipse, #ff6d3eb0, transparent 72%);
@@ -779,11 +817,6 @@
 }
 .pk-coin {
   position: absolute;
-  right: 0;
-  top: 22%;
-  width: 29%;
-  max-height: 65%;
-  aspect-ratio: 1;
   display: grid;
   place-items: center;
   border-radius: 50%;
@@ -803,15 +836,6 @@
   width: 79%;
   height: 79%;
   object-fit: contain;
-}
-.pk-coin b {
-  position: absolute;
-  bottom: -0.58em;
-  background: #823928;
-  padding: 0.1em 0.35em;
-  border-radius: 99px;
-  font-size: var(--pk-small);
-  white-space: nowrap;
 }
 .pk-meadow .pk-source {
   border-radius: 12%;
@@ -1114,50 +1138,6 @@
     animation: pk-hover 3s ease-in-out infinite;
   }
 }
-.pk-burst {
-  position: absolute;
-  inset: 0;
-  z-index: 7;
-  display: grid;
-  place-items: center;
-  pointer-events: none;
-  animation: pk-burst 0.89s both;
-  overflow: hidden;
-}
-.pk-burst::before {
-  content: '';
-  position: absolute;
-  inset: -50%;
-  background:
-    repeating-conic-gradient(
-      #ffa80c00 0 5deg,
-      #ffb63399 5.2deg 6deg,
-      #ffdc77bf 6.1deg 8.2deg
-    ),
-    radial-gradient(#ffe996 11%, transparent 62%);
-}
-.pk-burst[data-effect='special-mew']::before {
-  filter: hue-rotate(260deg);
-}
-.pk-burst[data-effect='special-team-rocket']::before {
-  filter: hue-rotate(320deg);
-}
-.pk-burst img {
-  object-fit: contain;
-  position: absolute;
-  width: 78%;
-  height: 78%;
-  filter: drop-shadow(0 7px 8px #451d3370);
-}
-.pk-burst strong {
-  position: absolute;
-  bottom: 14%;
-  font-size: clamp(28px, 8cqh, 92px);
-  font-weight: 950;
-  text-shadow:
-    0 3px 0 #51283e,
-    0 5px 10px #6a3e33;
-}
 @keyframes pk-land {
   0% {
     transform: translateY(-10%) rotateX(28deg);
@@ -1200,22 +1180,6 @@
     transform: translateY(-2.4%);
   }
 }
-@keyframes pk-burst {
-  0% {
-    opacity: 0;
-    transform: scale(0.8);
-  }
-  22%,
-  62% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.15);
-  }
-}
-
 .pk-sign > b {
   font: 700 clamp(16px, 6.15cqw, 32px)/1.18 var(--tm-ui);
   max-width: none;

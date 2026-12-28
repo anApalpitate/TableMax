@@ -3,7 +3,7 @@ import type { TableProps } from '@tablemax/web-host';
 import { rules, type Action } from '../rules';
 import { actor, type State } from '../rules/state';
 import { field } from './field';
-import { landscape } from './layout';
+import { landscape, rocketPose } from './layout';
 
 const seats = ['a', 'b', 'c', 'd', 'e', 'f'];
 const context = { seats, random: { next: () => 0.1 } };
@@ -46,6 +46,29 @@ function table(s: State, id?: string) {
   } as unknown as TableProps['view']);
 }
 describe('Meadow table', () => {
+  it('aligns the group and the coin as one pair above either footer', () => {
+    for (const [w, h] of [
+      [568, 320],
+      [740, 360],
+      [844, 390],
+      [1280, 720],
+      [3840, 2160],
+    ] as const) {
+      for (const host of [false, true]) {
+        for (const preview of [false, true]) {
+          const l = landscape(w, h, 6, host, false);
+          const { group, coin } = rocketPose(l, preview);
+          expect(group.x).toBeCloseTo(l.stage.w - coin.x - coin.w);
+          expect(group.x + group.w).toBeLessThan(coin.x);
+          expect(group.y + group.h * 0.47331).toBeCloseTo(coin.y + coin.h / 2);
+          expect(group.y).toBeGreaterThanOrEqual(0);
+          expect(group.y + group.h).toBeLessThanOrEqual(
+            l.stage.h - (preview ? 78 : 39),
+          );
+        }
+      }
+    }
+  });
   it('shows the correct public relay recipient until the last pass', () => {
     let s = startWith('special-zapdos');
     for (let i = 0; i < seats.length; i++) {

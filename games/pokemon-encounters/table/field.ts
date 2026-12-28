@@ -209,15 +209,15 @@ export function field(view: View) {
       case 'zapdos-pass':
         return base + '把' + face + '换入' + pos + '，接力传牌';
       case 'rocket-refill':
-        return base + '选定' + pos + '，全员同位补牌';
+        return base + '用火箭队选定' + pos + '，全员同位补牌';
       case 'swap':
-        return base + '交换了' + pos + '的牌';
+        return base + '用卡比兽交换了' + pos + '的牌';
       case 'discard':
         return base + '弃掉' + face;
       case 'peek':
-        return base + '正在私看暗牌';
+        return base + '用喷火龙私看暗牌';
       case 'close-peek':
-        return base + '收起暗牌';
+        return base + '结束喷火龙私看';
       case 'decline':
         return base + '放弃发动' + face + '的能力';
       default:

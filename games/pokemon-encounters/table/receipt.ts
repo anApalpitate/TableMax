@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { TableProps } from '@tablemax/web-host';
 import { identity, type Entry, type Field } from './field';
 import { SOUND_PLAYBACK_VOLUME } from '../ui/sound-timing';
+import { abilityEntrances } from '../variants/original-presentation';
 import { creatureCries, creatureThemes } from '../shared/presentation';
 
 const effects = import.meta.glob<string>(
@@ -38,8 +39,16 @@ function sfx(t: Field, e: Entry) {
   if (a?.verb === 'zapdos-pass') return 'zapdos-v1';
   return 'replace-v1';
 }
-type Moment = { id: string; entry: Entry; sound: string };
-export function useReceipt(t: Field, props: TableProps) {
+export function entrance(entry: Entry) {
+  const action = entry.action;
+  if (action?.verb !== 'draw' || !action.cardCategory) return;
+  const theme = creatureThemes[action.cardCategory];
+  return theme === 'mew' || theme === 'zapdos' || theme === 'rocket'
+    ? abilityEntrances[theme]
+    : undefined;
+}
+type Moment = { id: string; entry: Entry; sound: string; animate: boolean };
+export function useReceipt(t: Field, props: TableProps, reading: boolean) {
   const { view, resync, muted, reducedMotion } = props;
   const [moment, set] = useState<Moment>();
   const stream = [identity(view), resync].join('/');
@@ -60,8 +69,18 @@ export function useReceipt(t: Field, props: TableProps) {
       view.paused
     )
       return;
-    set({ id, entry, sound: sfx(t, entry) });
-  }, [t, revision, stream, entry, id, view.paused]);
+    set({
+      id,
+      entry,
+      sound: sfx(t, entry),
+      animate: !reducedMotion && !reading,
+    });
+  }, [t, revision, stream, entry, id, view.paused, reducedMotion, reading]);
+  // Closing a reader or cancelling a draft must not replay a previous intro.
+  useLayoutEffect(() => {
+    if (reading || reducedMotion)
+      set((old) => (old?.animate ? { ...old, animate: false } : old));
+  }, [reading, reducedMotion]);
   const sounded = useRef('');
   useEffect(() => {
     if (moment?.id !== id || sounded.current === id) return;
@@ -97,8 +116,18 @@ export function useReceipt(t: Field, props: TableProps) {
   }, [moment, id, muted]);
   useEffect(() => {
     if (!moment) return;
-    const timer = window.setTimeout(() => set(undefined), 1350);
-    return () => clearTimeout(timer);
+    const clear = () => set(undefined);
+    const timer = window.setTimeout(
+      clear,
+      entrance(moment.entry)?.duration ?? 1350,
+    );
+    document.addEventListener('visibilitychange', clear);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', clear);
+    };
   }, [moment]);
-  return !reducedMotion && moment?.id === id ? moment.entry : undefined;
+  return !reading && !reducedMotion && moment?.id === id && moment.animate
+    ? moment.entry
+    : undefined;
 }

@@ -1,0 +1,286 @@
+import assert from 'node:assert/strict';
+import * as game from '../../../../games/pokemon-encounters/index.ts';
+import { verifyTable, withTable } from '../../support/source-table.mjs';
+import { withBlockedSave } from '../../support/blocked-save.mjs';
+
+const players = ['茶茶', '木棉', '青竹', '松果', '双叶', '柠檬'];
+const button = (c, name) => c.frame.getByRole('button', { name, exact: true });
+const slot = (c, n) => c.frame.locator('button.pk-slot[data-spot="' + n + '"]');
+const confirm = (c) => c.frame.locator('.pk-controls .pk-primary');
+async function logCard(c, verb, id) {
+  await button(c, '记录').click();
+  const line = c.frame.locator('.pk-events [data-verb="' + verb + '"]').first();
+  await line.waitFor();
+  assert.equal(
+    await line
+      .locator('.pk-event-card img[data-portrait="' + id + '"]')
+      .count(),
+    1,
+  );
+  assert(
+    await line.locator('.pk-event-card img').evaluateAll(async (images) => {
+      await Promise.all(images.map((i) => i.decode()));
+      return images.every(
+        (i) => i.naturalWidth > 0 && i.getBoundingClientRect().width > 0,
+      );
+    }),
+  );
+  assert((await line.locator('.pk-event-seat img').count()) >= 1);
+  if (verb === 'peek' || verb === 'close-peek') {
+    assert.equal(await line.locator('.pk-address').count(), 0);
+    assert.equal(await line.locator('.pk-event-card').count(), 1);
+    assert.doesNotMatch(
+      await line.getAttribute('aria-label'),
+      /右下|下中|左下|上中/,
+    );
+  }
+}
+async function sample(c, category) {
+  const canvas = c.frame.locator(
+    'canvas.pk-burst[data-effect="' + category + '"]',
+  );
+  await canvas.waitFor({ timeout: 4500 });
+  const check = await canvas.evaluate(async (el) => {
+    const ctx = el.getContext('2d');
+    const signature = () => {
+      // Sample aggregate painted values only, never card or identity data.
+      let sum = 0;
+      for (let k = 1; k <= 5; k++) {
+        const line = ctx.getImageData(
+          0,
+          Math.floor((el.height * k) / 6),
+          el.width,
+          1,
+        ).data;
+        for (let i = 0; i < line.length; i += 16)
+          sum += line[i] + line[i + 2] + line[i + 3];
+      }
+      return sum;
+    };
+    const values = [];
+    for (let i = 0; i < 5; i++) {
+      await new Promise((done) => requestAnimationFrame(done));
+      values.push(signature());
+    }
+    return {
+      changes: new Set(values).size,
+      ink: Math.max(...values),
+      transparent: getComputedStyle(el).pointerEvents === 'none',
+    };
+  });
+  assert(
+    check.transparent && check.ink > 0 && check.changes >= 3,
+    JSON.stringify(check),
+  );
+  return check.changes;
+}
+await verifyTable('pokemon-encounters', async (env) => {
+  env.report.skills = [];
+  for (const [scene, seed, coin] of [
+    ['rocket', 15, 'pikachu'],
+    ['mew', 4],
+    ['zapdos', 26],
+    ['meowth', 15, 'meowth'],
+  ]) {
+    const source = coin
+      ? {
+          ...game,
+          rules: {
+            ...game.rules,
+            apply: (s, a, id, ctx) =>
+              game.rules.apply(s, a, id, {
+                ...ctx,
+                random: { next: () => (coin === 'pikachu' ? 0.8 : 0.2) },
+              }),
+          },
+        }
+      : game;
+    await withTable(
+      env,
+      { scene, game: source, seed, names: players },
+      async ({ host, view, open, tokens, act, submissions }) => {
+        const current = () => host().gameView;
+        for (const [i, k] of tokens.entries())
+          await act(k, { type: 'initial-flip', slot: i % 3 });
+        const who = tokens.find(
+          (k) => view(k).self.seatId === current().turnSeat,
+        );
+        const admin = await open('host', undefined, { surface: 'spatial' });
+        const phone = await open('phone', who, { surface: 'flat' });
+        const quiet = scene === 'meowth';
+        await phone.page.setViewportSize({ width: 568, height: 320 });
+        for (const c of [admin, phone]) {
+          const reduce = quiet && c === phone;
+          await c.page.emulateMedia({
+            reducedMotion: reduce ? 'reduce' : 'no-preference',
+          });
+          await c.frame
+            .locator('.pk-meadow[data-still="' + reduce + '"]')
+            .waitFor({ timeout: 10000 });
+        }
+        const deck = phone.frame.getByRole('button', { name: /^从牌库取牌/ });
+        const category = coin ? 'special-team-rocket' : 'special-' + scene;
+        const before = host().revision;
+        if (scene === 'rocket') {
+          await withBlockedSave(env, scene, async () => {
+            await deck.tap();
+            await phone.frame.getByText(/未能提交/).waitFor();
+            assert.equal(host().revision, before);
+            for (const c of [admin, phone])
+              assert.equal(await c.frame.locator('.pk-burst').count(), 0);
+          });
+        }
+        await deck.tap();
+        await Promise.all([admin.sync(), phone.sync()]);
+        assert.equal(host().revision, before + 1);
+        assert.equal(current().held.categoryId, category);
+        if (coin) assert.equal(current().coin, coin);
+        const measured = await Promise.all(
+          (quiet ? [admin] : [admin, phone]).map((c) => sample(c, category)),
+        );
+        if (quiet)
+          assert.equal(await phone.frame.locator('.pk-burst').count(), 0);
+        if (scene === 'rocket') {
+          const rotating = await phone.frame
+            .locator('.pk-coin')
+            .evaluate((el) =>
+              el
+                .getAnimations()
+                .some(
+                  (a) =>
+                    a.animationName === 'pk-toss' && a.playState === 'running',
+                ),
+            );
+          assert(rotating);
+        }
+        if (!quiet)
+          await Promise.all(
+            [phone, admin].map((c) =>
+              c.capture('skill', () => [innerWidth, innerHeight]),
+            ),
+          );
+        env.report.skills.push({ scene, measured, reducedPhone: quiet });
+        const count = submissions();
+        if (scene === 'rocket') {
+          await slot(phone, 0).tap();
+          const list = phone.frame.locator('.pk-replace');
+          await list.waitFor();
+          assert.equal(await list.locator('.pk-badge img').count(), 6);
+          const rows = await phone.frame
+            .locator('.pk-replace > span')
+            .evaluateAll((rows) =>
+              rows.map((el) => {
+                const b = el.getBoundingClientRect();
+                return {
+                  covered:
+                    el.querySelector('strong').dataset.covered === 'true',
+                  hidden:
+                    el.querySelectorAll('img').length === 1 &&
+                    el.querySelector('strong').textContent === '暗',
+                  inside:
+                    b.left >= 0 &&
+                    b.right <= innerWidth &&
+                    b.bottom <=
+                      document
+                        .querySelector('.pk-controls')
+                        .getBoundingClientRect().top +
+                        2,
+                };
+              }),
+            );
+          assert.equal(rows.length, 6);
+          await Promise.all(
+            [admin, phone].map(async (client) => {
+              const aligned = await client.frame
+                .locator('.pk-hero')
+                .evaluate((el) => {
+                  const box = el.getBoundingClientRect(),
+                    left = el
+                      .querySelector('.pk-standee')
+                      .getBoundingClientRect(),
+                    coin = el.querySelector('.pk-coin');
+                  // Measure the stable anchor, independently of the airborne transform.
+                  const windowRect = el
+                    .querySelector('.pk-porthole')
+                    .getBoundingClientRect();
+                  const right = {
+                    left: box.left + coin.offsetLeft,
+                    top: box.top + coin.offsetTop,
+                    right: box.left + coin.offsetLeft + coin.offsetWidth,
+                    bottom: box.top + coin.offsetTop + coin.offsetHeight,
+                  };
+                  return {
+                    balance: Math.abs(
+                      left.left - box.left - (box.right - right.right),
+                    ),
+                    centers: Math.abs(
+                      left.top +
+                        left.height * 0.47331 -
+                        (right.top + right.bottom) / 2,
+                    ),
+                    windowX: Math.abs(
+                      windowRect.left +
+                        windowRect.width / 2 -
+                        (left.left + left.width / 2),
+                    ),
+                    windowY: Math.abs(
+                      windowRect.top +
+                        windowRect.height / 2 -
+                        (right.top + right.bottom) / 2,
+                    ),
+                    gap: right.left - left.right,
+                  };
+                });
+              assert(
+                aligned.balance <= 1 &&
+                  aligned.centers <= 1 &&
+                  aligned.gap > 0 &&
+                  aligned.windowX <= 1 &&
+                  aligned.windowY <= 1,
+                JSON.stringify(aligned),
+              );
+            }),
+          );
+          assert(
+            rows.every(
+              (r, i) =>
+                r.inside &&
+                r.covered === (i % 3 !== 0) &&
+                (!r.covered || r.hidden),
+            ),
+            JSON.stringify(rows),
+          );
+          assert.equal(await admin.frame.locator('.pk-replace').count(), 0);
+          assert.equal(submissions(), count);
+          await phone.capture('preview', () => [innerWidth, innerHeight]);
+          await phone.commit(confirm(phone), { observer: admin });
+          assert.equal(current().events.at(-1).action.verb, 'rocket-refill');
+          await logCard(admin, 'rocket-refill', category);
+          await admin.capture('record', () => [innerWidth, innerHeight]);
+        } else if (scene === 'mew') {
+          await phone.frame.locator('.pk-friends button').first().tap();
+          await slot(phone, 4).tap();
+          assert.equal(submissions(), count);
+          await phone.commit(confirm(phone), { observer: admin });
+          await logCard(admin, 'mew-target', category);
+          assert.equal(
+            await admin.frame
+              .locator('.pk-events [data-verb=mew-target] .pk-event-seat img')
+              .count(),
+            2,
+          );
+        } else {
+          for (const client of [admin, phone]) {
+            await client.frame
+              .locator('.pk-burst')
+              .waitFor({ state: 'detached', timeout: 3500 });
+            assert.equal(await client.frame.locator('.pk-burst').count(), 0);
+          }
+          await slot(phone, 3).tap();
+          await phone.commit(confirm(phone), { observer: admin });
+          await logCard(admin, coin ? 'replace' : 'zapdos-pass', category);
+        }
+      },
+    );
+  }
+});

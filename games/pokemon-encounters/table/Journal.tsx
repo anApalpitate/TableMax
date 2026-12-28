@@ -12,7 +12,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 import type { Page, CampProps } from './Camp';
-import { animals, describe, points, slots, type Field } from './field';
+import { animals, describe, points, slots } from './field';
 import { Badge, Portrait, Stars, Tile } from './Pieces';
 
 const tabs: Record<Page, string> = {
@@ -106,13 +106,14 @@ function Notebook({ c, close }: { c: CampProps; close: () => void }) {
                 <button
                   type="button"
                   className="pk-action pk-primary"
+                  aria-label={'选择' + t.number(id) + '号场地'}
                   disabled={c.blocked}
                   onClick={() => {
                     c.select({ target: id });
                     close();
                   }}
                 >
-                  选择{t.number(id)}号场地
+                  <Badge t={t} id={id} picture={c.avatar(id)} /> 选择场地
                 </button>
               )}
             </article>
@@ -122,7 +123,8 @@ function Notebook({ c, close }: { c: CampProps; close: () => void }) {
     </>
   );
 }
-function PileList({ t }: { t: Field }) {
+function PileList({ c }: { c: CampProps }) {
+  const { t } = c;
   const { game: g } = t;
   const list =
     t.publicTable && g.discard
@@ -135,7 +137,16 @@ function PileList({ t }: { t: Field }) {
       <h3>
         <span>牌库 {g.deckCount} 张</span> <span>弃牌 {g.discardCount} 张</span>
       </h3>
-      {g.held && <p>当前暂持 {describe(g.held)}</p>}
+      {g.held && (
+        <p className="pk-event-action">
+          {t.actor && <Badge t={t} id={t.actor} picture={c.avatar(t.actor)} />}
+          暂持
+          <span className="pk-event-card">
+            <Portrait id={g.held.categoryId} />
+          </span>
+          {describe(g.held)}
+        </p>
+      )}
       {list.length === 0 ? (
         <p>弃牌堆为空</p>
       ) : (
@@ -454,7 +465,7 @@ export function Journal({
                 <JournalIcon page="piles" />
                 牌堆
               </h3>
-              <PileList t={t} />
+              <PileList c={c} />
             </>
           ) : page === 'events' ? (
             <ExpeditionLog c={c} />

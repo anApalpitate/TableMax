@@ -501,6 +501,47 @@ test('direct scenes without a selection require matching scope, round, arguments
   }
 });
 
+test('a failed direct run can only keep its exact plan, never dispose of it or its receipts', (t) => {
+  const { root, id, work, output, put, close, has } = fixture(t);
+  const file = work + '/direct.json';
+  const item = {
+    id: 'lobby',
+    runtime: 'node',
+    nodeArgs: ['--import=tsx'],
+    script: 'tools/test/box/verify-lobby-details.mjs',
+    args: [id, 'first'],
+    evidence: ['report.json', 'inputs.json'].map(
+      (n) => output + '/ui/first/' + n,
+    ),
+  };
+  put(file, { version: 2, tests: [item] });
+  recordOutputs(root, id, 'plan', [file]);
+  const run = '11111111-1111-1111-1111-111111111111';
+  const base = 'artifacts/maintenance/test-history/runs/' + run + '/';
+  const scope = 'box,shared,game:pokemon-encounters';
+  put(base + 'results.json', { scope, run: { id: run, state: 'failed' } });
+  recordOutputs(root, id, 'verification', [], {
+    run,
+    state: 'failed',
+    command: ['--scope=' + scope],
+  });
+  const keep = {
+    keep: [file],
+    reason: 'Review with failed record until triage',
+  };
+  put(base + 'prepared.json', {
+    scope,
+    tests: [{ ...item, args: [id, 'other'] }],
+  });
+  assert.throws(() => close(keep), /Unexpected scene plan/);
+  put(base + 'prepared.json', { scope, tests: [item] });
+  assert.throws(() => close(), /Unexpected scene plan/);
+  close(keep);
+  assert(
+    has(file) && has(base + 'results.json') && has(base + 'prepared.json'),
+  );
+});
+
 test('component plan retirement requires an owned run and never claims its output', (t) => {
   for (const variant of [
     'exact',

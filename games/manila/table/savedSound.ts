@@ -24,7 +24,7 @@ import repair from '../../../assets/games/manila/audio/repair-v1.flac';
 import pirate from '../../../assets/games/manila/audio/pirate-v1.flac';
 import celebration from '../../../assets/games/manila/audio/celebration-v1.flac';
 import { presentationChanges } from '../shared/presentation';
-import { cueFor, landingAfterRoll, type ManilaCue } from '../ui/presentation';
+import { cueSequence, playSequence, type ManilaCue } from '../ui/presentation';
 import type { ManilaView } from '../rules/view';
 
 const sources: Record<ManilaCue, string> = {
@@ -48,6 +48,7 @@ const sources: Record<ManilaCue, string> = {
 };
 
 export function useSavedSound({ view, muted, resync }: TableProps) {
+  const generation = useRef(0);
   const media = useRef<HTMLAudioElement | null>(null);
   const previous = useRef<{
     view: TableProps['view'];
@@ -61,7 +62,11 @@ export function useSavedSound({ view, muted, resync }: TableProps) {
     media.current = audio;
     const stopTracking = trackPlaybackVolume(audio);
     const hide = () => {
-      if (document.hidden) audio.pause();
+      if (document.hidden) {
+        generation.current++;
+        audio.onended = null;
+        audio.pause();
+      }
     };
     document.addEventListener('visibilitychange', hide);
     return () => {
@@ -99,61 +104,55 @@ export function useSavedSound({ view, muted, resync }: TableProps) {
     const before = last?.view;
     const audio = media.current;
     if (!audio || !before || before === view) return;
-    if (
-      muted ||
-      document.hidden ||
-      last.resync !== resync ||
-      before.instanceId !== view.instanceId ||
-      before.branch !== view.branch ||
-      before.self.role !== view.self.role ||
-      before.self.seatId !== view.self.seatId ||
-      before.revision + 1 !== view.revision ||
-      before.restored !== view.restored ||
-      before.paused ||
-      view.paused
-    ) {
+    const continuous =
+      !muted &&
+      !document.hidden &&
+      last.resync === resync &&
+      before.instanceId === view.instanceId &&
+      before.branch === view.branch &&
+      before.self.role === view.self.role &&
+      before.self.seatId === view.self.seatId &&
+      before.restored === view.restored &&
+      !before.paused &&
+      !view.paused;
+    if (continuous && before.revision === view.revision) return;
+    const ticket = ++generation.current;
+    audio.onended = null;
+    if (!continuous || before.revision + 1 !== view.revision) {
       audio.pause();
       return;
     }
-
     const motion = presentationChanges(
       before.gameView as ManilaView,
       view.gameView as ManilaView,
     );
-    const cue = cueFor(motion);
-    if (!cue) return;
-    const landing = landingAfterRoll(motion);
-    let current = true;
+    const tracks = cueSequence(motion);
+    if (!tracks.length) return;
     const present = () =>
-      current && media.current === audio && !document.hidden;
-    const play = (track: ManilaCue, level: number) => {
-      if (!present()) return;
-      audio.pause();
+      ticket === generation.current &&
+      media.current === audio &&
+      !document.hidden;
+    const start = (track: ManilaCue) => {
       audio.src = sources[track];
       audio.muted = false;
-      setPlaybackVolume(audio, level);
-      void audio.play().catch(() => undefined);
+      setPlaybackVolume(
+        audio,
+        track === 'wood'
+          ? 0.3
+          : track === 'repair'
+            ? 0.36
+            : track === 'celebration'
+              ? 0.55
+              : 0.44,
+      );
+      return audio.play();
     };
     const key = `manila:${view.instanceId}:${view.branch}:${view.revision}`;
     const permit = view.self.role === 'player' || claimAudioEvent(key);
     void Promise.resolve(permit)
       .then((accepted) => {
-        if (!accepted || !present()) return;
-        audio.onended =
-          landing === 'repair'
-            ? () => {
-                audio.onended = null;
-                play('repair', 0.36);
-              }
-            : null;
-        const level =
-          cue === 'wood' ? 0.3 : cue === 'celebration' ? 0.55 : 0.44;
-        play(landing === 'dock' ? 'dock' : cue, level);
+        if (accepted) playSequence(audio, tracks, present, start);
       })
       .catch(() => undefined);
-    return () => {
-      current = false;
-      audio.onended = null;
-    };
   }, [view, muted, resync]);
 }

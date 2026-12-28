@@ -639,6 +639,21 @@ await verifyTable('pokemon-encounters', async (env) => {
       assert.deepEqual(b[4], a[1]);
       assert.equal(table().turnSeat, view(next).self.seatId);
       await snap(admin, 'swapped');
+      const swap = admin.frame.locator('.pk-controls [data-verb=swap]');
+      assert.equal(
+        await swap.locator('img[data-portrait=special-snorlax]').count(),
+        1,
+      );
+      await admin.frame
+        .getByRole('button', { name: '记录', exact: true })
+        .click();
+      await admin.frame
+        .locator(
+          '.pk-events [data-verb=swap] img[data-portrait=special-snorlax]',
+        )
+        .waitFor();
+      await admin.capture('swap-record', () => [innerWidth, innerHeight]);
+      await admin.frame.getByRole('button', { name: '关闭手册' }).click();
       await snap(phone, 'waiting');
       assert.deepEqual(await receipts.evaluate((read) => read(true)), [
         at + 1,
@@ -827,6 +842,32 @@ await verifyTable('pokemon-encounters', async (env) => {
           desk.frame.getByRole('button', { name: '看完收起', exact: true }),
         );
         await secret(desk).waitFor({ state: 'detached' });
+        await admin.frame
+          .getByRole('button', { name: '记录', exact: true })
+          .click();
+        for (const verb of ['peek', 'close-peek']) {
+          const action = admin.frame
+            .locator('.pk-events [data-verb="' + verb + '"]')
+            .first();
+          await action.waitFor();
+          assert.equal(await action.locator('.pk-address').count(), 0);
+          assert.equal(await action.locator('.pk-event-card img').count(), 1);
+          assert.equal(
+            await action
+              .locator('.pk-event-card img')
+              .getAttribute('data-portrait'),
+            'special-charizard',
+          );
+          assert.doesNotMatch(
+            await action.getAttribute('aria-label'),
+            /右下|下中|左下|上中/,
+          );
+        }
+        await admin.capture('public-peek-record', () => [
+          innerWidth,
+          innerHeight,
+        ]);
+        await admin.frame.getByRole('button', { name: '关闭手册' }).click();
         assert.equal(
           await desk.frame.locator('[aria-label^="本人私看"]').count(),
           0,

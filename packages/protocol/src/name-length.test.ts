@@ -46,6 +46,12 @@ describe('player nickname length', () => {
   it('ignores invisible characters only for comparison and rejects empty spellings', () => {
     const seats = [{ id: 'a', name: '小明' }];
     for (const gap of [
+      ' ',
+      '   ',
+      '\t',
+      '\u3000\u00a0',
+      '\u2009\u2028',
+      '\t\u0000 \u200d',
       '\u0000',
       '\u0001',
       '\u007f',
@@ -72,6 +78,16 @@ describe('player nickname length', () => {
       ).toBe(true);
       expect(playerNameTaken('小' + gap + '明', seats, 'a')).toBe(false);
     }
+    for (const name of [
+      '\u0301',
+      '\u20dd\t\u200d',
+      '\u2066\u200a\u2800\u2069',
+    ]) {
+      expect(playerNameError(name)).toBe('请输入昵称。');
+    }
+    expect(playerNameTaken('Ａ\t  b', [{ id: 'b', name: 'a B' }])).toBe(true);
+    expect(playerNameTaken('e \u0301', [{ id: 'c', name: 'É' }])).toBe(true);
+    expect(normalizePlayerName('小  明')).toBe('小  明');
     expect(normalizePlayerName('👨‍👩‍👧‍👦')).toBe('👨‍👩‍👧‍👦');
     expect(playerNameTaken('e\u200d\u0301', [{ id: 'a', name: 'É' }])).toBe(
       true,
