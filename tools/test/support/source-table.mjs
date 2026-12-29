@@ -89,6 +89,8 @@ async function inventory(game) {
       'tools/test/box/verify-living-room.mjs',
       'tools/test/box/verify-lobby-details.mjs',
       'tools/test/platform/verify-table-response.mjs',
+      'tools/test/platform/verify-table-latency.mjs',
+      'tools/test/support/table-latency.mjs',
       'tools/test/box/verify-landscape.mjs',
       'tools/test/box/verify-table-preferences.mjs',
       'tools/test/platform/verify-scene-frames.mjs',

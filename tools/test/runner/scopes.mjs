@@ -697,6 +697,11 @@ const verificationScopes = {
     'game:pokemon-encounters',
     'game:power-grid',
   ],
+  'tools/test/platform/verify-table-latency.mjs': [
+    'shared',
+    'box',
+    ...gameScopes,
+  ],
   'tools/test/platform/verify-table-readability.mjs': [
     'shared',
     'box',

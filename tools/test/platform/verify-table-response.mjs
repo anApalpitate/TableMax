@@ -1,4 +1,4 @@
-import { setTimeout as wait } from 'node:timers/promises';
+import { setup } from '../support/table-latency.mjs';
 import assert from 'node:assert/strict';
 import { verifyTable, withTable } from '../support/source-table.mjs';
 import { checkTablePaint } from '../support/table-scene.mjs';
@@ -12,160 +12,6 @@ const statistics = (values) => {
   return { n: ordered.length, median: q(0.5), p95: q(0.95) };
 };
 
-// Delay real traffic on each leg, including the acknowledgement. No payload,
-// credential, seat identifier or private card enters the report.
-async function setup(client, mode) {
-  const { page } = client,
-    origin = new URL(page.url()).origin;
-  let delay = 0,
-    closed = false,
-    up = 0,
-    down = 0;
-  const inTransit = new Set();
-  let sample = 0;
-  const deadline = { up: 0, down: 0 };
-  // Vary latency deterministically without simulating out-of-order TCP.
-  function latency(dir) {
-    if (!Array.isArray(delay)) return delay;
-    const now = performance.now();
-    deadline[dir] = Math.max(
-      deadline[dir] + 1,
-      now + delay[sample++ % delay.length],
-    );
-    return Math.ceil(deadline[dir] - now);
-  }
-  await page.routeWebSocket('**/socket.io/**', (route) => {
-    assert.equal(new URL(route.url()).host, new URL(origin).host);
-    if (mode === 'polling') {
-      void route.close();
-      return;
-    }
-    const peer = route.connectToServer();
-    const pass = (socket, body, dir) => {
-      const deliver = () => {
-        if (closed) return;
-        if (dir === 'up') up++;
-        else down++;
-        socket.send(body);
-      };
-      if (!delay) return deliver();
-      const id = setTimeout(() => {
-        inTransit.delete(id);
-        deliver();
-      }, latency(dir));
-      inTransit.add(id);
-    };
-    route.onMessage((body) => pass(peer, body, 'up'));
-    peer.onMessage((body) => pass(route, body, 'down'));
-  });
-  await page.route('**/socket.io/**', async (route) => {
-    assert.equal(new URL(route.request().url()).origin, origin);
-    if (mode !== 'polling') return route.continue();
-    if (delay) await wait(latency('up'));
-    if (closed) return;
-    up++;
-    try {
-      const response = await route.fetch({ maxRedirects: 0, timeout: 40000 });
-      if (delay) await wait(latency('down'));
-      if (!closed) {
-        down++;
-        await route.fulfill({ response });
-      }
-    } catch (e) {
-      if (!closed && !page.isClosed()) throw e;
-    }
-  });
-  await page.reload();
-  await client.sync();
-  if (mode === 'websocket')
-    await page.waitForFunction(() =>
-      window
-        .__tablemaxReadRoomSyncDiagnostics()
-        .some((e) => e.phase === 'connection' && e.kind === 'confirmed'),
-    );
-  // The engine negotiates its upgrade after its initial HTTP handshake.
-  for (let i = 0; i < 70 && (!up || !down); i++) await wait(50);
-  assert(up && down, mode + ' handshake');
-  await page.evaluate(() => {
-    let paints = 0,
-      images = 0;
-    const ctx = CanvasRenderingContext2D.prototype;
-    for (const key of ['clearRect', 'drawImage']) {
-      const method = ctx[key];
-      ctx[key] = function (...args) {
-        if (this.canvas.closest?.('.kw-geography')) {
-          if (key === 'clearRect') paints++;
-          else images++;
-        }
-        return method.call(this, ...args);
-      };
-    }
-    const seen = new Map();
-    let clicked;
-    window.addEventListener(
-      'click',
-      () => {
-        clicked = performance.now();
-      },
-      true,
-    );
-    const root = document.querySelector('.room-root');
-    new MutationObserver(() => {
-      const revision = Number(root.dataset.roomRevision);
-      const receipt = window
-        .__tablemaxReadRoomSyncDiagnostics()
-        .filter((e) => e.phase === 'receive')
-        .at(-1);
-      const arrived = performance.now();
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
-          const scene = root.querySelector(
-            '.kw-table[data-stage],.pk-meadow[data-garden]',
-          );
-          if (
-            scene?.getBoundingClientRect().width > 100 &&
-            (!scene.dataset.revision ||
-              Number(scene.dataset.revision) === revision)
-          ) {
-            seen.set(revision, {
-              ms: performance.now() - (receipt?.at ?? arrived),
-              domMs: arrived - (receipt?.at ?? arrived),
-              received: !!receipt,
-              inputMs:
-                clicked !== undefined && receipt
-                  ? receipt.at - clicked
-                  : undefined,
-              clickToFrame:
-                clicked !== undefined ? performance.now() - clicked : undefined,
-            });
-          }
-        }),
-      );
-    }).observe(root, {
-      attributes: true,
-      attributeFilter: ['data-room-revision'],
-    });
-    window.readTableProbe = (revision) => ({
-      paints,
-      images,
-      ...seen.get(revision),
-    });
-  });
-  return {
-    tune(ms) {
-      delay = ms;
-      sample = 0;
-      up = down = 0;
-    },
-    counts() {
-      return { up, down };
-    },
-    close() {
-      closed = true;
-      for (const id of inTransit) clearTimeout(id);
-    },
-  };
-}
 async function local(button) {
   await button.evaluate((node) => {
     node.addEventListener(
@@ -197,9 +43,11 @@ async function local(button) {
 await verifyTable('catalog', async (env) => {
   const metrics = (env.report.response = []);
   const jitter = [45, 180, 70, 245, 120, 55];
-  for (const [mode, variable] of [
+  for (const [mode, variable, repeat = 1] of [
     ['websocket', false],
     ['polling', false],
+    ['polling', false, 2],
+    ['polling', false, 3],
     ['websocket', true],
     ['polling', true],
   ]) {
@@ -207,7 +55,11 @@ await verifyTable('catalog', async (env) => {
       const id = grid ? 'power-grid' : 'pokemon-encounters';
       const game = await import('../../../games/' + id + '/index.ts');
       const scene =
-        (grid ? 'grid' : 'garden') + '-' + mode + (variable ? '-jitter' : '');
+        (grid ? 'grid' : 'garden') +
+        '-' +
+        mode +
+        (variable ? '-jitter' : '') +
+        (repeat === 1 ? '' : '-' + repeat);
       await withTable(
         env,
         {
@@ -317,6 +169,7 @@ await verifyTable('catalog', async (env) => {
               metrics.push({
                 id,
                 mode,
+                repeat,
                 delay,
                 local: statistics(localMs),
                 render: statistics(reads.map((t) => t.ms)),
@@ -331,7 +184,22 @@ await verifyTable('catalog', async (env) => {
             if (grid) for (const r of option.regions) await region(r).tap();
             else await target.tap();
             const previous = host().revision;
+            // A pending long poll can start before the tap. Record only
+            // method and relative times, including that request's reply.
+            const polling = [];
+            const observe = (phase, req) => {
+              if (new URL(req.url()).pathname.startsWith('/socket.io/'))
+                polling.push([
+                  phase,
+                  req.method(),
+                  Math.round(performance.now() - now),
+                ]);
+            };
             const now = performance.now();
+            if (mode === 'polling') {
+              page.on('request', (req) => observe('send', req));
+              page.on('response', (res) => observe('receive', res.request()));
+            }
             await client.commit(confirm);
             assert.equal(host().revision, previous + 1);
             await page.waitForFunction(
@@ -354,6 +222,7 @@ await verifyTable('catalog', async (env) => {
             );
             const measures = service.syncDiagnostics().metrics;
             Object.assign(metrics.at(-1), {
+              ...(mode === 'polling' && { polling: polling.slice() }),
               savedMs: Math.round(actual),
               clickToReceiveMs: Math.round(confirmed.inputMs),
               clickToFrameMs: Math.round(confirmed.clickToFrame),
