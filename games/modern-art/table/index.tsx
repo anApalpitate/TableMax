@@ -1,5 +1,10 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { LobbyButton, MenuIcon, type TableProps } from '@tablemax/web-host';
+import {
+  LobbyButton,
+  MenuIcon,
+  TableValue,
+  type TableProps,
+} from '@tablemax/web-host';
 import type { Action, CardFace } from '../ui/view';
 import type { PaintingSort } from '../ui/sorting';
 import { AuctionMark } from '../ui/painting-display';
@@ -20,6 +25,7 @@ import { Room } from './Room';
 import { Effects } from './Effects';
 import './salon.css';
 import './devices.css';
+import './auction.css';
 
 function CabinetIcon({
   name,
@@ -294,7 +300,16 @@ function Centre({ selected }: { selected: CardFace | undefined }) {
             {selected ? (
               <Forecast card={selected} />
             ) : (
-              <div>已上拍 {artist.playedCount} 幅</div>
+              <div className="ma-rate-line">
+                <span>上拍 {artist.playedCount} 幅</span>
+                {lot && privateSeat && (
+                  <span className="ma-here">
+                    暂估{' '}
+                    <TableValue kind="coin">{artist.currentValue}</TableValue>
+                    /幅
+                  </span>
+                )}
+              </div>
             )}
           </>
         )}
@@ -424,13 +439,6 @@ function Floor() {
       </div>
       <Patrons />
       {selected && <Lift card={selected} />}
-      {game.latest?.verb === 'sale' && !selected && (
-        <div className="ma-consignment" aria-hidden="true">
-          {game.latest.cards.map((card) => (
-            <Print key={card.id} card={card} />
-          ))}
-        </div>
-      )}
     </>
   );
 }
@@ -491,7 +499,7 @@ function Salon(props: TableProps & { game: Game }) {
         >
           <Header />
           {game.roundResult ? <Settle /> : <Floor />}
-          <Effects />
+          <Effects reading={!!sheets.length} />
         </div>
         {failure && failure === current && (
           <button

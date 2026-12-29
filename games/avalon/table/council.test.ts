@@ -8,7 +8,13 @@ import {
   reveal,
 } from '../rules/test-fixtures';
 import { decisions, legalActions, project, type State } from '../rules';
-import { council, eventSounds, savedCue, type Room } from './council';
+import {
+  council,
+  eventSounds,
+  missionResult,
+  savedCue,
+  type Room,
+} from './council';
 
 function room(s: State, id?: string): Room {
   const decision = id ? decisions(s).find((d) => d.seatId === id) : undefined;
@@ -116,6 +122,8 @@ describe('圆桌授权与确认', () => {
       );
       expect(savedCue(mark, saved, first.g)).toBe('ballot');
       expect(savedCue(mark, saved, second.g)).toBe('ballot');
+      expect(missionResult(first.g)).toBeUndefined();
+      expect(missionResult(second.g)).toBeUndefined();
       expect(savedCue(mark, { ...saved, resync: 1 }, first.g)).toBeUndefined();
       expect(savedCue(saved, mark, first.g)).toBeUndefined();
       expect(
@@ -156,4 +164,42 @@ describe('圆桌授权与确认', () => {
     expect(council(room(s)).targets).toEqual([]);
     expect(council(room(s, unknown)).targets).toEqual([]);
   });
+});
+
+it('任务演出只保留公开总数，双败任务一张失败牌仍成功', () => {
+  const summary = {
+    latest: {
+      verb: 'quest-success',
+      serial: 12,
+      actor: 'd',
+      targets: ['a', 'd'],
+      text: '',
+    },
+    quests: [
+      {
+        questNumber: 4,
+        proposalNumber: 1,
+        leader: 'a',
+        team: ['a', 'b', 'c', 'd'],
+        succeeded: true,
+        failCount: 1,
+      },
+    ],
+    questSizes: [2, 3, 3, 4, 4],
+  };
+  const row = missionResult(summary);
+  expect(row).toEqual({ number: 4, count: 4, failures: 1, succeeded: true });
+  expect(
+    missionResult({
+      ...summary,
+      latest: { ...summary.latest, actor: 'a', targets: [] },
+    }),
+  ).toEqual(row);
+  expect(missionResult({ ...summary, latest: null })).toBeUndefined();
+  expect(
+    missionResult({
+      ...summary,
+      latest: { ...summary.latest, verb: 'quest-submitted' },
+    }),
+  ).toBeUndefined();
 });

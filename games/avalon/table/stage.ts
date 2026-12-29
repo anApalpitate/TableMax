@@ -20,7 +20,7 @@ export function geometry(w: number, h: number, host: boolean, count: number) {
   const width = w - panel;
   const tight = h < 438 || w < 810;
   const rows = count > 6 || width / count < 95 ? 2 : 1;
-  const bar = Math.round(limit(h * 0.086, 44, 84));
+  const bar = Math.round(limit(h * 0.086, width < 614 ? 54 : 44, 84));
   const spare =
     h - bar - rows * (47 + (width / Math.ceil(count / rows)) * 0.91);
   const route = host
@@ -204,6 +204,9 @@ export type Cue = {
   actor: string | null;
   previous: string;
   kind: string;
+  mission?:
+    | { count: number; failures: number; succeeded: boolean; number: number }
+    | undefined;
 };
 export type Scene = {
   f: Frame;
@@ -274,15 +277,34 @@ export function draw(m: Scene, now: number) {
     const inParty =
       g.team.includes(id) && ['discussion', 'vote', 'quest'].includes(g.phase);
     const rise = chosen ? 0.143 : hover === id ? 0.085 : 0;
-    const nod = cue?.actor === id ? bounce : 0;
+    const member =
+      inParty && (cue?.kind === 'team' || cue?.kind === 'approved');
+    const nod = member
+      ? sin(Math.PI * limit((elapsed - 0.11) / 0.79))
+      : cue?.actor === id
+        ? bounce
+        : 0;
+    const parade =
+      member && cue?.kind === 'approved'
+        ? sin(Math.PI * limit((elapsed - 0.24) / 0.76))
+        : 0;
+    // All public pieces react together to an anonymous result.
+    const mood = cue?.mission
+      ? (cue.mission.succeeded ? 1 : -1) *
+        sin(Math.PI * limit((now - cue.at - 708) / 676))
+      : 0;
     const place = lens.seat(x, base - size * 0.134, 0, size);
     const stand = M.mount(
       place,
       pose(
-        [0, rise + 0.092 * nod, 0],
+        [
+          ((width * 0.5 - x) / width) * 0.39 * parade,
+          rise + 0.092 * nod + 0.12 * parade + 0.055 * mood,
+          -0.17 * parade,
+        ],
         1,
-        0.136 * nod,
-        (0.5 - x / width) * 0.43,
+        0.136 * nod - 0.145 * mood,
+        (0.5 - x / width) * (0.43 + parade * 0.36),
         nod * 0.092,
       ),
     );
@@ -302,21 +324,24 @@ export function draw(m: Scene, now: number) {
           ? slots[g.seatOrder.indexOf(cue.previous)]
           : null;
       if (previous && elapsed < 1) {
+        const k = M.ease(elapsed);
         d.put(
           crown,
           lens.seat(
-            M.mix(previous.x, x, elapsed),
-            M.mix(previous.base, base, elapsed) -
-              size * (0.12 + 0.331 * bounce),
-            size * 0.04,
-            size,
+            M.mix(previous.x, x, k),
+            M.mix(previous.base, base, k) - size * (0.134 + 0.42 * bounce),
+            size * 0.36 * bounce,
+            size * (1 + 0.1 * bounce),
+            -0.11 * bounce,
+            (0.5 - x / width) * 0.43 + 0.34 * bounce,
           ),
         );
       } else d.put(crown, stand);
     }
-    if (inParty) d.piece(stand, party, pose([0, 0, 0], 1 + 0.138 * bounce));
+    if (inParty)
+      d.piece(stand, party, pose([0, 0, 0], 1 + (member ? 0.138 * bounce : 0)));
     if (sent) d.put(scroll, stand);
-    if ((winner || active) && bounce > 0.001) {
+    if ((winner || active) && !cue?.mission && bounce > 0.001) {
       for (let j = 0; j < 14; j++) {
         const a = (tau * j) / 14;
         d.piece(

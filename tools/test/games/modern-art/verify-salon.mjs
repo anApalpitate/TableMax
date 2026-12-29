@@ -1,3 +1,4 @@
+import { watchMotion } from '../../support/motion-check.mjs';
 import { listenForClips } from '../../support/playing-clips.mjs';
 import { withBlockedSave } from '../../support/blocked-save.mjs';
 import { createHash } from 'node:crypto';
@@ -230,6 +231,288 @@ async function checkResult(client, table, saved) {
   if (table.finalCash) assert.deepEqual(table.finalCash, saved.cash);
 }
 
+async function inspectSale(env, client, label, log, revision, hammer = false) {
+  const observe = await watchMotion(
+    client,
+    hammer ? '.ma-hammer' : '.ma-cargo',
+    [
+      'ma-block',
+      'ma-hammer',
+      'ma-hit',
+      'ma-stamp',
+      'ma-collect',
+      'ma-release',
+      'ma-acquire',
+      'ma-payment',
+    ],
+    hammer ? 276 : 700,
+    '.ma-salon',
+    revision,
+  );
+  await observe(env, label, revision, async ({ animated }) => {
+    for (const key of ['ma-block', 'ma-hammer', 'ma-hit'])
+      assert(animated.includes(key), key);
+    assert.equal(
+      animated.filter((k) => k === 'ma-collect').length,
+      log.cards.length,
+    );
+    assert.equal(
+      animated.filter((k) => k === 'ma-payment').length,
+      log.amount ? 3 : 0,
+    );
+    const metrics = await board(client).evaluate(
+      (root, { buyer, seller, amount, ids }) => {
+        const b = root.getBoundingClientRect();
+        const zoom = b.width / root.clientWidth;
+        const seat = (id) =>
+          Array.from(root.querySelectorAll('.ma-patron')).find(
+            (el) => el.dataset.buyer === id,
+          );
+        const target = seat(buyer);
+        const payee =
+          buyer === seller ? root.querySelector('[data-bank]') : seat(seller);
+        const journeys = [...root.querySelectorAll('.ma-cargo')];
+        const measure = (el, target) => {
+          const animation = el
+            .getAnimations()
+            .find((a) => ['ma-collect', 'ma-payment'].includes(a.id));
+          if (!animation || !target) return 9999;
+          const end = animation.effect.getKeyframes().at(-1);
+          const matrix = new DOMMatrix(end.transform);
+          const expected = target.getBoundingClientRect();
+          const base = el.offsetParent.getBoundingClientRect();
+          return Math.hypot(
+            base.left +
+              (matrix.m41 + el.offsetWidth / 2) * zoom -
+              expected.left -
+              expected.width / 2,
+            base.top +
+              (matrix.m42 + el.offsetHeight / 2) * zoom -
+              expected.top -
+              expected.height / 2,
+          );
+        };
+        const hand = root.querySelector('.ma-rack');
+        const obscured = hand
+          ? journeys.some((el) => {
+              const r = el.getBoundingClientRect(),
+                h = hand.getBoundingClientRect();
+              return (
+                r.x + r.width * 0.5 >= h.left &&
+                r.y + r.height * 0.5 < h.bottom &&
+                r.y > h.top
+              );
+            })
+          : false;
+        const errors = journeys.map((el, index) => {
+          if (el.querySelector('.ma-print').dataset.work !== ids[index])
+            return 9999;
+          const slot = [
+            ...target.querySelectorAll('.ma-gallery .ma-print'),
+          ].find((n) => n.dataset.work === ids[index]);
+          return measure(
+            el,
+            slot?.clientWidth
+              ? slot
+              : target.querySelector('.ma-ticket .ma-paddle'),
+          );
+        });
+        const payment = amount
+          ? [...root.querySelectorAll('.ma-coin')].map((el) =>
+              measure(el, payee),
+            )
+          : [];
+        const line = root.querySelector('.ma-deal');
+        const bounds = line.getBoundingClientRect();
+        const trigger = root.querySelector('.ma-hammer');
+        const hit = trigger.getBoundingClientRect();
+        return {
+          errors,
+          payment,
+          obscured,
+          wrap: line.scrollWidth > line.clientWidth + 1,
+          inside:
+            bounds.left >= 0 &&
+            bounds.right <= innerWidth + 1 &&
+            bounds.bottom <= innerHeight + 1,
+          visible:
+            hit.left >= 0 &&
+            hit.right <= innerWidth + 1 &&
+            hit.top >= 0 &&
+            hit.bottom <= innerHeight + 1,
+          bank: !!root.querySelector('[data-bank]'),
+        };
+      },
+      {
+        buyer: log.winner,
+        seller: log.actor,
+        amount: log.amount,
+        ids: log.cards.map((c) => c.id),
+      },
+    );
+    assert(
+      metrics.errors.length === log.cards.length &&
+        metrics.errors.every((n) => n < 2) &&
+        metrics.payment.every((n) => n < 2) &&
+        metrics.inside &&
+        metrics.visible &&
+        !metrics.wrap &&
+        !metrics.obscured,
+      JSON.stringify(metrics),
+    );
+    assert.equal(metrics.bank, !!log.amount && log.actor === log.winner);
+    // Sample the actual composite. A frame backing painted on top of its
+    // artwork can move to the correct slot and still be visibly blank.
+    if (!hammer) {
+      const png = await client.page.screenshot({
+        animations: 'allow',
+        type: 'png',
+      });
+      const shades = await client.frame.evaluate(async (source) => {
+        const image = new Image();
+        image.src = 'data:image/png;base64,' + source;
+        await image.decode();
+        const scale = image.naturalWidth / innerWidth;
+        return [...document.querySelectorAll('.ma-cargo .ma-print')].map(
+          (print) => {
+            const r = print.getBoundingClientRect();
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 20;
+            const ctx = canvas.getContext('2d');
+            const edge = Math.min(r.width, r.height) * 0.46 * scale;
+            ctx.drawImage(
+              image,
+              (r.left + r.width / 2) * scale - edge / 2,
+              (r.top + r.height / 2) * scale - edge / 2,
+              edge,
+              edge,
+              0,
+              0,
+              20,
+              20,
+            );
+            const rgba = ctx.getImageData(0, 0, 20, 20).data;
+            const palette = new Set();
+            for (let i = 0; i < rgba.length; i += 4)
+              palette.add(
+                ((rgba[i] >> 4) << 8) |
+                  ((rgba[i + 1] >> 4) << 4) |
+                  (rgba[i + 2] >> 4),
+              );
+            return palette.size;
+          },
+        );
+      }, png.toString('base64'));
+      assert(
+        shades.length === log.cards.length && shades.every((n) => n > 7),
+        'Blank painting in flight ' + JSON.stringify(shades),
+      );
+      metrics.shades = shades;
+    }
+    (env.report.transfers ??= []).push({ label, ...metrics });
+  });
+}
+
+async function inspectDetail(client, env) {
+  await board(client).locator('.ma-portals button[data-portal]').first().tap();
+  const ledger = board(client).getByRole('dialog');
+  const frame = ledger.locator('.ma-detail');
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await button(ledger, '放大画作').tap();
+    await ledger
+      .locator('.ma-detail[data-zoom=true]')
+      .waitFor({ timeout: 1800 });
+    await frame.press('ArrowRight');
+    const position = () =>
+      frame.evaluate((el) => el.firstElementChild.style.transform);
+    assert.match(await position(), /-10%/);
+    const box = await frame.boundingBox();
+    assert(box?.width > 100);
+    const controls = await client.page.context().newCDPSession(client.page);
+    try {
+      for (const [type, dx] of [
+        ['touchStart', 0.12],
+        ['touchMove', 0.32],
+        ['touchMove', 0.51],
+        ['touchMove', 0.76],
+        ['touchMove', 0.95],
+        ['touchEnd', 0],
+      ]) {
+        // Finish panning before lifting the finger. A burst of CDP messages
+        // in one frame can be interpreted as a fling instead of a drag.
+        if (type === 'touchEnd') {
+          await client.frame.waitForFunction(
+            () =>
+              document
+                .querySelector('.ma-detail>div')
+                ?.style.transform.includes('50%'),
+            undefined,
+            { timeout: 1800 },
+          );
+        }
+        await controls.send('Input.dispatchTouchEvent', {
+          type,
+          touchPoints:
+            type === 'touchEnd'
+              ? []
+              : [{ x: box.x + box.width * dx, y: box.y + box.height * 0.5 }],
+        });
+        if (type === 'touchMove')
+          await frame.evaluate(
+            () =>
+              new Promise((done) =>
+                requestAnimationFrame(() =>
+                  requestAnimationFrame(() => done(true)),
+                ),
+              ),
+          );
+      }
+    } finally {
+      await controls.detach();
+    }
+    await client.frame.waitForFunction(
+      () =>
+        document
+          .querySelector('.ma-detail>div')
+          ?.style.transform.includes('50%'),
+      undefined,
+      { timeout: 1800 },
+    );
+    assert(
+      await frame.evaluate((el) => {
+        const window = el.getBoundingClientRect(),
+          print = el.querySelector('.ma-print').getBoundingClientRect();
+        return (
+          Math.abs(window.left - print.left) < 1 &&
+          Math.abs(print.width - 2 * window.width) < 1 &&
+          getComputedStyle(el).overflow === 'hidden' &&
+          getComputedStyle(el.querySelector('.ma-print')).overflow === 'hidden'
+        );
+      }),
+    );
+    if (attempt === 0)
+      await client.capture('detail', () => ({ width: innerWidth }));
+    await button(ledger, '看全图').tap();
+    await ledger
+      .locator('.ma-detail[data-zoom=false]')
+      .waitFor({ timeout: 1800 });
+    assert.equal(await position(), 'none');
+    assert.equal(
+      await button(ledger, '放大画作').getAttribute('aria-pressed'),
+      'false',
+    );
+  }
+  await button(ledger, '放大画作').press('Enter');
+  await ledger.locator('.ma-detail[data-zoom=true]').waitFor({ timeout: 1800 });
+  await button(ledger, '看全图').press('Space');
+  await ledger
+    .locator('.ma-detail[data-zoom=false]')
+    .waitFor({ timeout: 1800 });
+  await button(ledger, '关闭').tap();
+  await ledger.waitFor({ state: 'detached' });
+  env.report.inspection = true;
+}
+
 await verifyTable('modern-art', async (env) => {
   const names = ['伊宁', '贝林', '怀青', '晓光', '晨星'];
   await withTable(
@@ -401,6 +684,69 @@ await verifyTable('modern-art', async (env) => {
         const after = g();
         const last = after.latest;
         const kind = after.auction?.kind;
+        const receipt =
+          last?.verb === 'sale'
+            ? last.cards.length === 2
+              ? 'pair'
+              : 'single'
+            : last?.verb === 'round-result'
+              ? 'tally'
+              : null;
+        if (receipt && !photographed.has(receipt)) {
+          photographed.add(receipt);
+          if (receipt === 'tally') {
+            const ranks = await watchMotion(
+              admin,
+              '.ma-ranks [data-rank] .ma-rate',
+              ['ma-rank', 'ma-payment'],
+              237,
+              '.ma-salon',
+              host().revision,
+            );
+            await ranks(env, 'ranking', host().revision, ({ animated }) =>
+              assert.equal(animated.filter((k) => k === 'ma-rank').length, 3),
+            );
+            assert.equal(
+              await board(admin).locator('.ma-strike,.ma-cargo').count(),
+              0,
+            );
+          } else {
+            await Promise.all([
+              inspectSale(
+                env,
+                admin,
+                receipt,
+                last,
+                host().revision,
+                receipt === 'single',
+              ),
+              inspectSale(env, phone, receipt, last, host().revision),
+            ]);
+            await quiet.sync();
+            assert.equal(
+              await board(quiet).locator('.ma-strike,.ma-cargo').count(),
+              0,
+            );
+          }
+          for (const c of [admin, phone]) {
+            await c.sync();
+            await c.capture(receipt, () => ({ height: innerHeight }));
+          }
+          if (receipt === 'single') {
+            const before = host().revision;
+            await inspectDetail(phone, env);
+            assert.equal(host().revision, before);
+          }
+        }
+        if (
+          last?.verb === 'sale' &&
+          last.amount &&
+          last.actor !== last.winner &&
+          !photographed.has('seller')
+        ) {
+          photographed.add('seller');
+          await inspectSale(env, admin, 'seller', last, host().revision);
+        }
         if (kind && (last?.verb === 'offer' || last?.verb === 'double-add')) {
           if (!entrances.has(kind)) {
             entrances.add(kind);
@@ -448,6 +794,17 @@ await verifyTable('modern-art', async (env) => {
           assert.equal(await pair.count(), 2);
         }
         if (last?.verb === 'sale' && auction?.cards.length === 2) pairedSales++;
+        if (after.auction && client === phone) {
+          const quote = after.artists.find(
+            (a) => a.id === after.auction.cards[0].artistId,
+          );
+          await phone.sync();
+          const label = board(phone).locator('.ma-label .ma-here');
+          assert.equal(await label.count(), 1);
+          assert(
+            (await label.innerText()).includes(String(quote.currentValue)),
+          );
+        }
         if (candidate.type !== 'sealed-bid') continue;
 
         const id = gameView.self.seatId;
@@ -526,6 +883,16 @@ await verifyTable('modern-art', async (env) => {
       assert(shortScreenOffer && pairedSales > 0 && sealedSales > 0);
       assert.deepEqual(entrances, modes);
       assert(joined);
+      assert(
+        photographed.has('single') &&
+          photographed.has('pair') &&
+          photographed.has('tally'),
+      );
+      assert(
+        env.report.inspection &&
+          env.report.transfers.length === 5 &&
+          photographed.has('seller'),
+      );
 
       await button(board(admin), '记录').click();
       const history = board(admin).getByRole('dialog', { name: '拍卖记录' });

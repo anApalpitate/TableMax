@@ -1,5 +1,5 @@
 import { TableValue } from '@tablemax/web-host';
-import { useId, useLayoutEffect, useRef } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { marketValueParts } from '../ui/market-value';
 import { useMuseum } from './cabinet';
 import { Room } from './Room';
@@ -11,7 +11,7 @@ import {
   type Sheet,
 } from './catalogue';
 import { OrderPicker, Painter, Print, Seat, Works } from './Pieces';
-import type { ModernArtLog } from '../ui/view';
+import type { CardFace, ModernArtLog } from '../ui/view';
 
 export function Market({ short = false }: { short?: boolean }) {
   const { game, open } = useMuseum();
@@ -98,11 +98,15 @@ export function Sale({ entry }: { entry: ModernArtLog }) {
   const receiver = salePayee(entry.actor, entry.winner);
   return (
     <div className="ma-sale" data-sale={entry.id}>
-      <div>
+      <div className="ma-deal">
         <Seat id={entry.winner!} />
         {entry.amount ? (
           <>
-            以 <TableValue kind="coin">{entry.amount}</TableValue> 入藏，付给
+            <span>入藏</span>{' '}
+            <TableValue kind="coin">{entry.amount}</TableValue>{' '}
+            <span className="ma-paid-to" role="img" aria-label="付给">
+              →
+            </span>
             {receiver ? <Seat id={receiver} /> : <span data-bank="">银行</span>}
           </>
         ) : (
@@ -246,15 +250,145 @@ function Content({ sheet }: { sheet: Sheet }) {
       <p>手牌已空，仍可参加竞拍。</p>
     );
   if ('seat' in sheet) return <Gallery seat={sheet.seat} />;
+  return <Study key={sheet.id} sheet={sheet} />;
+}
+
+const bound = (n: number) => Math.min(50, Math.max(-50, n));
+function Study({ sheet }: { sheet: CardFace }) {
+  const { game } = useMuseum();
   const artist = currentArt(game, sheet.artistId);
+  const [near, zoom] = useState(false);
+  const [pan, move] = useState({ x: 0, y: 0 });
+  const stage = useRef<HTMLDivElement>(null);
+  const tap = useRef<{ id: number; x: number; y: number } | null>(null);
+  const handled = useRef(false);
+  const touch = useRef<{
+    id: number;
+    x: number;
+    y: number;
+    size: number;
+    start: typeof pan;
+  } | null>(null);
+  function drop() {
+    touch.current = null;
+  }
+  function toggle() {
+    drop();
+    move({ x: 0, y: 0 });
+    zoom(!near);
+    if (!near) stage.current?.focus({ preventScroll: true });
+  }
   return (
     <figure className="ma-study">
-      <Print card={sheet} />
+      <div
+        className="ma-detail"
+        role="group"
+        tabIndex={-1}
+        ref={stage}
+        data-zoom={near}
+        aria-label={near ? '已放大，可拖动或用方向键移动' : '画作全图'}
+        onKeyDown={(e) => {
+          if (!near) return;
+          const dx =
+            e.key === 'ArrowRight' ? -10 : e.key === 'ArrowLeft' ? 10 : 0;
+          const dy = e.key === 'ArrowDown' ? -10 : e.key === 'ArrowUp' ? 10 : 0;
+          if (!dx && !dy) return;
+          e.preventDefault();
+          move((pos) => ({ x: bound(pos.x + dx), y: bound(pos.y + dy) }));
+        }}
+        onPointerDown={(e) => {
+          if (!near || !e.isPrimary || e.button !== 0) return;
+          const size = e.currentTarget.getBoundingClientRect().width;
+          if (!size) return;
+          touch.current = {
+            id: e.pointerId,
+            x: e.clientX,
+            y: e.clientY,
+            size,
+            start: pan,
+          };
+          e.currentTarget.setPointerCapture(e.pointerId);
+        }}
+        onPointerMove={(e) => {
+          const t = touch.current;
+          if (!near || t?.id !== e.pointerId) return;
+          move({
+            x: bound(t.start.x + ((e.clientX - t.x) * 100) / t.size),
+            y: bound(t.start.y + ((e.clientY - t.y) * 100) / t.size),
+          });
+        }}
+        onPointerUp={drop}
+        onLostPointerCapture={drop}
+        onPointerCancel={drop}
+      >
+        <div
+          style={{
+            transform: near
+              ? 'translate(' + pan.x + '%,' + pan.y + '%) scale(2)'
+              : 'none',
+          }}
+        >
+          <Print card={sheet} />
+        </div>
+      </div>
       <figcaption>
         <Painter id={artist.id} /> 上拍 {artist.playedCount} 幅{' '}
         {game.roundResult ? '兑付' : '暂估'}{' '}
         <TableValue kind="coin">{artist.currentValue}</TableValue> / 幅<br />
-        TableMax 原创演绎
+        <button
+          type="button"
+          className="ma-loupe"
+          aria-pressed={near}
+          onPointerDown={(e) => {
+            if (!e.isPrimary) return;
+            handled.current = false;
+            tap.current =
+              e.pointerType === 'touch'
+                ? { id: e.pointerId, x: e.clientX, y: e.clientY }
+                : null;
+          }}
+          onPointerCancel={() => {
+            tap.current = null;
+          }}
+          onPointerUp={(e) => {
+            // After panning, a touch can end on the button without the
+            // browser synthesizing a click. Count the same tap only once.
+            const start = tap.current;
+            if (start?.id !== e.pointerId) return;
+            tap.current = null;
+            const r = e.currentTarget.getBoundingClientRect();
+            if (
+              Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10 ||
+              e.clientX < r.left ||
+              e.clientX > r.right ||
+              e.clientY < r.top ||
+              e.clientY > r.bottom
+            )
+              return;
+            handled.current = true;
+            toggle();
+          }}
+          onClick={(e) => {
+            if (!handled.current || e.detail === 0) toggle();
+            handled.current = false;
+          }}
+        >
+          <svg
+            viewBox="0 0 22 22"
+            width="21"
+            height="21"
+            aria-hidden="true"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+          >
+            <circle cx="9" cy="9" r="7" />
+            <path d="M14 14L20 20M5 9H13" />
+            {!near && <path d="M9 5V13" />}
+          </svg>
+          {near ? '看全图' : '放大画作'}
+        </button>
+        <small>TableMax 原创演绎</small>
       </figcaption>
     </figure>
   );
@@ -383,7 +517,7 @@ export function Settle() {
           {result.ranking.slice(0, 3).map((id) => {
             const example = exhibition.find((card) => card.artistId === id);
             return (
-              <span key={id}>
+              <span key={id} data-rank={id}>
                 {example && (
                   <button
                     type="button"

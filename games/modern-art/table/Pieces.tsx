@@ -55,6 +55,7 @@ export function Print({ card }: { card: CardFace }) {
   return (
     <span
       className="ma-print"
+      data-work={card.id}
       role="img"
       aria-label={cardName(card)}
       style={{ '--ma-pigment': pigments[card.artistId] } as CSSProperties}

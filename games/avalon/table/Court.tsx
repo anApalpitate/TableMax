@@ -54,15 +54,12 @@ export function Court({
       cancelAnimationFrame(frame);
       if (!kiln.current || document.hidden) return;
       const now = performance.now();
+      const moving =
+        !!scene.cue && now - scene.cue.at < (scene.cue.mission ? 1390 : 724);
       try {
-        kiln.current.frame(
-          draw(scene, now),
-          now / 1000,
-          !!scene.cue && now - scene.cue.at < 724,
-        );
+        kiln.current.frame(draw(scene, now), now / 1000, moving);
         paint(true);
-        if (scene.cue && now - scene.cue.at < 724)
-          frame = requestAnimationFrame(update);
+        if (moving) frame = requestAnimationFrame(update);
       } catch {
         kiln.current.close();
         kiln.current = null;

@@ -5,10 +5,11 @@ import type { Action } from '../types';
 import { Seal, Company, Account, Headline, Mission, Limit } from './Notices';
 import { council, standing, type Council } from './council';
 import { Court } from './Court';
-import { Ledger, type Page } from './Ledger';
+import { Ledger, Portrait, type Page } from './Ledger';
 import { useSaved } from './effects';
 import { geometry, type Frame } from './stage';
 import './court.css';
+import { Ceremony } from './Ceremony';
 
 const none: string[] = [];
 const destinations = ['王城', '金林', '风车', '红堡', '圣杯'];
@@ -17,6 +18,7 @@ type Play = {
   f: Frame;
   p: TableProps;
   picks: string[];
+  mixing: boolean;
   locked: boolean;
   submit: (a: Action) => void;
   show: (page: Page) => void;
@@ -49,7 +51,12 @@ function ControlMark({ bot, online }: { bot: boolean; online: boolean }) {
     </svg>
   );
 }
-function Top({ p, t, show }: Pick<Play, 'p' | 't' | 'show'>) {
+function Top({
+  p,
+  t,
+  show,
+  mixing,
+}: Pick<Play, 'p' | 't' | 'show' | 'mixing'>) {
   const { g, me } = t;
   const seat = me && t.seat(me);
   return (
@@ -72,10 +79,11 @@ function Top({ p, t, show }: Pick<Play, 'p' | 't' | 'show'>) {
       )}
       <div className="avl-score">
         <span>
-          成功 <b>{g.successCount}</b>
+          成功 <b>{g.successCount - Number(mixing && t.result?.succeeded)}</b>
         </span>
         <span>
-          失败 <b>{g.failCount}</b>
+          失败{' '}
+          <b>{g.failCount - Number(mixing && t.result?.succeeded === false)}</b>
         </span>
         <span data-last={g.rejectedTeams >= 4}>
           连续否决{' '}
@@ -131,19 +139,22 @@ function Top({ p, t, show }: Pick<Play, 'p' | 't' | 'show'>) {
     </header>
   );
 }
-function Route({ t, f }: Play) {
+function Route({ t, f, mixing }: Play) {
   if (!f.route) return null;
   const { g } = t;
   return (
     <div className="avl-route" style={{ width: f.width, height: f.route }}>
       {g.questSizes.map((size, i) => {
-        const result = g.quests[i];
+        const pending = mixing && t.result?.questNumber === i + 1;
+        const result = pending ? undefined : g.quests[i];
         const double = g.questFailThresholds[i] === 2;
         const here = g.questNumber === i + 1 && !result && !g.winner;
-        const stamp = result
-          ? (result.succeeded ? '成功' : '失败') +
-            (f.width < 820 ? '' : ' ' + result.failCount + ' 张失败牌')
-          : size + ' 人' + (double ? ' 双败' : '');
+        const stamp = pending
+          ? '混牌中'
+          : result
+            ? (result.succeeded ? '成功' : '失败') +
+              (f.width < 820 ? '' : ' ' + result.failCount + ' 张失败牌')
+            : size + ' 人' + (double ? ' 双败' : '');
         const title =
           '任务 ' +
           (i + 1) +
@@ -196,6 +207,11 @@ function Knight({ id, play }: { id: string; play: Play }) {
   const state = standing(t, id, selected);
   const vote = t.visibleVote?.votes[id];
   const winner = g.winners.includes(id);
+  const publicRole = g.phase === 'ended' ? g.revealedRoles?.[id] : undefined;
+  const roleSize = Math.max(
+    28,
+    Math.min(place.h - f.plate - 14, place.w * 0.51),
+  );
   const label = [
     t.who(id),
     id === t.me ? '本人' : '',
@@ -243,9 +259,25 @@ function Knight({ id, play }: { id: string; play: Play }) {
           {vote === 'approve' ? '赞成' : '反对'}
         </span>
       )}
-      <span className="avl-helm" aria-hidden>
-        <b>{n}</b>
-      </span>
+      {publicRole && (
+        <span
+          className="avl-unmasked"
+          aria-hidden="true"
+          style={{
+            width: roleSize,
+            height: roleSize,
+            top: (place.h - f.plate - roleSize) * 0.5,
+            animationDelay: (n - 1) * 48 + 'ms',
+          }}
+        >
+          <Portrait role={publicRole} />
+        </span>
+      )}
+      {!publicRole && (
+        <span className="avl-helm" aria-hidden>
+          <b>{n}</b>
+        </span>
+      )}
       <span className="avl-plaque" style={{ height: f.plate }}>
         <span className="avl-name">
           <b>{n}</b>
@@ -498,9 +530,7 @@ function Dock(play: Play) {
   if (f.host)
     return (
       <footer className="avl-base" style={{ height: f.foot }}>
-        <span>
-          <Account t={t} />
-        </span>
+        <span>{play.mixing ? '任务牌已集齐' : <Account t={t} />}</span>
         {t.skip || play.p.finished ? (
           <Command {...play} />
         ) : (
@@ -574,7 +604,7 @@ function Dock(play: Play) {
     </aside>
   );
 }
-function Banner({ t, f }: Play) {
+function Banner({ t, f, mixing }: Play) {
   const { g } = t;
   const group =
     g.team.length && ['discussion', 'vote', 'quest'].includes(g.phase) ? (
@@ -585,6 +615,7 @@ function Banner({ t, f }: Play) {
       ''
     );
   const message =
+    (!f.host && mixing ? '混牌中' : null) ||
     group ||
     (!f.host && g.phase !== 'reveal' ? (
       g.phase === 'team' && !t.last && t.selecting ? (
@@ -693,7 +724,7 @@ export default function RoundTable(p: TableProps) {
       ),
     [size, host, g.seatOrder.length],
   );
-  const cue = useSaved(t, p);
+  const cue = useSaved(t, p, !!page || !!picks.length);
   const scene = useMemo(() => {
     const {
       seatOrder,
@@ -725,16 +756,29 @@ export default function RoundTable(p: TableProps) {
       cue,
     };
   }, [g, f, picks, t.actor, hover, cue]);
-  const play = { t, p, f, picks, locked, submit, select, aim, show };
+  const [shown, revealed] = useState<number>();
+  useLayoutEffect(() => {
+    if (!cue?.mission) return;
+    const timer = window.setTimeout(() => revealed(cue.at), 707);
+    return () => clearTimeout(timer);
+  }, [cue]);
+  const mixing = !!cue?.mission && shown !== cue.at;
+  const play = { t, p, f, picks, locked, submit, select, aim, show, mixing };
   return (
     <main
       className="avl"
       data-host={host}
+      data-quest-motion={cue?.mission?.number}
       data-still={p.reducedMotion}
       data-phase={g.phase}
     >
       <Top {...play} />
-      <div className="avl-hall" data-light={p.light} ref={box}>
+      <div
+        className="avl-hall"
+        data-light={p.light}
+        data-event={cue?.kind}
+        ref={box}
+      >
         {size[0] > 0 && (
           <>
             <Court scene={scene} light={p.light} />
@@ -744,6 +788,7 @@ export default function RoundTable(p: TableProps) {
               <Knight id={id} key={id} play={play} />
             ))}
             <Dock {...play} />
+            {cue && <Ceremony key={cue.mark.serial} cue={cue} t={t} f={f} />}
             {cue && (
               <div
                 className="avl-flash"

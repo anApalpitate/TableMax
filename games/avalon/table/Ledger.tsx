@@ -15,7 +15,7 @@ type Props = {
   submit: (action: Action) => void;
 };
 
-function Portrait({ role }: { role: Role }) {
+export function Portrait({ role }: { role: Role }) {
   const i = [
     'merlin',
     'percival',
@@ -325,6 +325,7 @@ export function Ledger(props: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const secret = page !== 'record';
   const [roster, showRoster] = useState(false);
+  const [covered, cover] = useState(false);
   useLayoutEffect(() => {
     const el = ref.current!;
     el.showModal();
@@ -336,13 +337,18 @@ export function Ledger(props: Props) {
       if (document.hidden) dismiss();
     };
     const timer = secret ? window.setTimeout(dismiss, 25000) : undefined;
-    if (secret) window.addEventListener('blur', dismiss);
+    const rotate = () => cover(true);
+    if (secret) {
+      window.addEventListener('blur', dismiss);
+      window.screen.orientation?.addEventListener('change', rotate);
+    }
     window.addEventListener('pagehide', dismiss);
     window.addEventListener('popstate', dismiss);
     document.addEventListener('visibilitychange', hide);
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener('blur', dismiss);
+      window.screen.orientation?.removeEventListener('change', rotate);
       window.removeEventListener('pagehide', dismiss);
       window.removeEventListener('popstate', dismiss);
       document.removeEventListener('visibilitychange', hide);
@@ -359,6 +365,7 @@ export function Ledger(props: Props) {
     <dialog
       ref={ref}
       className="avl-book"
+      data-private={secret}
       aria-label={title}
       onCancel={close}
       onClick={(e) => {
@@ -386,6 +393,15 @@ export function Ledger(props: Props) {
               </button>
             </div>
           )}
+          {secret && (
+            <button
+              className="avl-shield"
+              aria-pressed={covered}
+              onClick={() => cover(!covered)}
+            >
+              {covered ? '继续查看' : '遮住'}
+            </button>
+          )}
           <button onClick={close} aria-label="关闭">
             关闭
           </button>
@@ -395,7 +411,26 @@ export function Ledger(props: Props) {
           tabIndex={secret ? undefined : 0}
           key={roster ? 'seats' : page}
         >
-          {page === 'record' ? (
+          {secret && covered ? (
+            <div className="avl-covered" role="status">
+              <svg
+                width="62"
+                height="70"
+                viewBox="0 0 60 68"
+                aria-hidden="true"
+              >
+                <path
+                  d="M30 3L56 14V32Q55 51 30 65Q5 51 4 32V14Z"
+                  fill="#21494a"
+                  stroke="#ffd475"
+                  strokeWidth="3"
+                />
+                <path d="M30 10L47 19V32Q47 43 30 55Z" fill="#216969" />
+                <path d="M30 19L40 32L30 45L20 32Z" fill="#ffda83" />
+              </svg>
+              已遮住
+            </div>
+          ) : page === 'record' ? (
             roster ? (
               <Attendance t={t} />
             ) : (

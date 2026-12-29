@@ -216,3 +216,23 @@ export function eventSounds(
     return [result, cue];
   return [cue];
 }
+
+// The animation never receives the mission roster, the identity of the last
+// submitter, individual quest cards or their ordering. Even a two-failure
+// quest with one failure card uses the saved outcome, not the count alone.
+export function missionResult(
+  g: Pick<AvalonView, 'latest' | 'quests' | 'questSizes'>,
+) {
+  const verb = g.latest?.verb;
+  if (verb !== 'quest-success' && verb !== 'quest-fail') return;
+  const last = g.quests.at(-1);
+  if (!last || last.succeeded !== (verb === 'quest-success')) return;
+  const count = g.questSizes[last.questNumber - 1];
+  if (!count || last.failCount < 0 || last.failCount > count) return;
+  return {
+    count,
+    failures: last.failCount,
+    succeeded: last.succeeded,
+    number: last.questNumber,
+  };
+}

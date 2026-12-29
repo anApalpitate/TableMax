@@ -1,0 +1,260 @@
+.ma-salon .ma-rate-line,
+.ma-rate-line .ma-here,
+.ma-salon .ma-sale .ma-deal {
+  display: flex;
+  gap: 0.34em;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ma-salon .ma-rate-line {
+  color: #583b29;
+  gap: 0.62em;
+}
+.ma-rate-line .ma-here {
+  color: #843423;
+  gap: 0.16em;
+  font-weight: 800;
+}
+.ma-salon .ma-sale .ma-deal {
+  line-height: 1.12;
+}
+.ma-paid-to {
+  font: 900 1.11em/1 Arial;
+}
+.ma-deal [data-bank] {
+  background: #ffe1a8;
+  color: #5e321e;
+  padding: 0.12em 0.24em;
+  border-radius: 0.22em;
+}
+@container exhibit (height<342px) {
+  .ma-salon .ma-rate-line {
+    font-size: 16px;
+    gap: 0.43em;
+    line-height: 1;
+  }
+  .ma-salon .ma-sale .ma-deal {
+    gap: 0.22em;
+  }
+}
+.ma-salon .ma-detail {
+  position: relative;
+  width: min(96%, 60cqh, 1000px);
+  aspect-ratio: 1;
+  outline: 4px solid #bd8654;
+  box-shadow: 0 8px 20px #5924144d;
+  overflow: hidden;
+  background: #fff4de;
+}
+.ma-salon .ma-detail[data-zoom='true'] {
+  cursor: grab;
+  touch-action: none;
+}
+.ma-salon .ma-detail[data-zoom='true']:active {
+  cursor: grabbing;
+}
+.ma-salon .ma-detail:focus-visible {
+  outline-color: #145b55;
+}
+.ma-detail > div {
+  width: 100%;
+  height: 100%;
+}
+.ma-salon .ma-detail .ma-print {
+  width: 100%;
+  outline: none;
+}
+.ma-salon .ma-study figcaption {
+  display: block;
+}
+.ma-salon .ma-study .ma-loupe {
+  display: inline-flex;
+  color: #fff2d1;
+  background: linear-gradient(#215f58, #113e3c);
+  align-items: center;
+  gap: 0.36em;
+  padding: 4px 0.72em;
+  min-height: 44px;
+  border-radius: 8px;
+  font-size: max(18px, 1em);
+  box-shadow:
+    inset 0 0 0 1px #134035,
+    0 3px #7e4a28;
+  margin: 0.48em auto;
+}
+.ma-study small {
+  display: block;
+  font-size: max(16px, 0.9em);
+}
+@container salon (height<550px) {
+  .ma-salon .ma-detail {
+    width: min(100%, 52cqh);
+  }
+  .ma-salon .ma-study figcaption {
+    line-height: 1.26;
+  }
+}
+.ma-hammer-sale,
+.ma-hammer-sale * {
+  pointer-events: none;
+}
+.ma-strike,
+.ma-hammer,
+.ma-shaft,
+.ma-mallet,
+.ma-anvil,
+.ma-cargo,
+.ma-impact {
+  position: absolute;
+  display: block;
+}
+.ma-strike {
+  width: 1em;
+  height: 0.86em;
+  perspective: 4.5em;
+  opacity: 0;
+}
+.ma-anvil {
+  width: 0.6em;
+  height: 0.16em;
+  left: -0.03em;
+  top: 0.676em;
+  border-radius: 50%;
+  box-shadow:
+    0 0.045em #914320,
+    0 0.07em #ffcf70,
+    0 0.129em #5d2c18,
+    0 0.186em 0.065em #210f0b69;
+  background: radial-gradient(
+    ellipse,
+    #713719 0 38%,
+    #bc7437 42% 50%,
+    #ecb35a 55%,
+    #f8ce81 66%,
+    #9e5128 73%
+  );
+}
+.ma-hammer {
+  width: 1em;
+  height: 0.86em;
+  transform-origin: 95% 51%;
+  transform-style: preserve-3d;
+}
+.ma-shaft,
+.ma-mallet {
+  --radius: 0.16em;
+  width: calc(2 * var(--radius));
+  height: 0.56em;
+  top: 0.145em;
+  left: 0.11em;
+  transform-style: preserve-3d;
+  transform: rotateX(11deg);
+}
+.ma-shaft {
+  --radius: 0.047em;
+  height: 0.78em;
+  left: 0.65em;
+  top: 0.04em;
+  transform: rotateZ(90deg);
+}
+.ma-mallet i,
+.ma-shaft i,
+.ma-mallet b,
+.ma-shaft b {
+  display: block;
+  position: absolute;
+  backface-visibility: hidden;
+  background-color: #b36a25;
+}
+.ma-mallet i,
+.ma-shaft i {
+  left: 39.5%;
+  width: 21%;
+  height: 100%;
+  background: linear-gradient(
+    #753313,
+    #c76924 7%,
+    #f1b154 8%,
+    #ffe2a1 17%,
+    #924c24 19%,
+    #8c3517 24%,
+    #c06326 45%,
+    #8d3718 73%,
+    #612512 79%,
+    #ffd985 81%,
+    #ffb535 90%,
+    #773210 91%,
+    #692609
+  );
+  filter: brightness(var(--shade));
+}
+.ma-shaft i {
+  background: linear-gradient(
+    #e7a84d 0 5%,
+    #75341c 6%,
+    #bb5828 31%,
+    #692f17 65%,
+    #f4b740 68% 77%,
+    #7b3619 78%
+  );
+}
+.ma-shaft b,
+.ma-mallet b {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transform: translateY(-50%) rotateX(90deg);
+  background: radial-gradient(#7e3317, #ae6325 48%, #ffdf87 55%, #b46523 65%);
+}
+.ma-shaft b:last-child,
+.ma-mallet b:last-child {
+  top: 100%;
+  transform: translateY(-50%) rotateX(-90deg);
+}
+.ma-impact {
+  width: 0.57em;
+  height: 0.48em;
+  left: -0.01em;
+  top: 0.5em;
+  opacity: 0;
+}
+.ma-impact i {
+  position: absolute;
+  left: 47%;
+  bottom: 95%;
+  width: 0.028em;
+  height: 0.145em;
+  background: linear-gradient(#fff, #fff092);
+  box-shadow: 0 0 0.026em #df671b;
+  transform-origin: 0.014em 0.42em;
+  border-radius: 2px;
+}
+.ma-cargo {
+  top: 0;
+  left: 0;
+  width: clamp(55px, min(13cqw, 22cqh), 380px);
+  aspect-ratio: 1;
+  transform-style: preserve-3d;
+  opacity: 0;
+}
+.ma-cargo .ma-print {
+  box-shadow:
+    0 0 0 0.1em #fff1c8,
+    0 0 0 0.25em #c5802d,
+    0 0 0 0.34em #6b3719,
+    0 0.15em 0 0.33em #d18632,
+    0 0.28em 0 0.31em #8a5422,
+    0 0.54em 0.22em 0.26em #35170a70;
+}
+.ma-salon .ma-ranks .ma-rate,
+.ma-salon .ma-ranks .ma-rate * {
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ma-hammer-sale {
+    display: none;
+  }
+}

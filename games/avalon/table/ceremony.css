@@ -1,0 +1,286 @@
+.avl .avl-book[data-private='true']::backdrop {
+  background: radial-gradient(ellipse at 50% 40%, #143933 0%, #141e2c 87%);
+}
+.avl .avl-book[data-private='true'] header > b {
+  flex: 1;
+}
+.avl .avl-book .avl-shield {
+  flex: none;
+  border-radius: 8px;
+  border: 1px solid #ffdf8e;
+  color: #ffecb3;
+  background: #432532;
+  padding: 4px 12px;
+}
+.avl .avl-book .avl-shield[aria-pressed='true'] {
+  background: #fff0b0;
+  color: #3e2222;
+}
+.avl-covered {
+  min-height: min(34cqh, 340px);
+  margin: auto;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  color: #513428;
+  font-size: var(--major);
+}
+.avl-ceremony {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2;
+}
+.avl-ceremony *,
+.avl-unmasked {
+  pointer-events: none;
+}
+.avl-back,
+.avl-pack,
+.avl-traveller,
+.avl-outcome,
+.avl-crown-fly,
+.avl-unmasked {
+  display: grid;
+  place-items: center;
+  position: absolute;
+}
+.avl-crown-fly {
+  --rise: min(8px, 2cqh);
+  animation: avl-cross 0.73s ease-out both;
+  filter: drop-shadow(0 4px 2px #240c13b3);
+}
+.avl-hall canvas[data-painted='true'] ~ .avl-ceremony .avl-crown-fly {
+  display: none;
+}
+.avl-traveller {
+  background: linear-gradient(#ffdc7c, #a76729);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px #ffdd80,
+    0 3px 0 2px #933a17,
+    0 8px 10px #170b1387;
+  animation: avl-cross 890ms cubic-bezier(0.28, 0.18, 0.36, 1) both;
+}
+.avl-traveller .avl-seal.tm-player-mark {
+  font-size: max(16px, 2.7cqh);
+  width: 100%;
+  height: 100%;
+}
+.avl-traveller .avl-seal img {
+  width: 100%;
+  height: 100%;
+}
+@keyframes avl-cross {
+  0% {
+    opacity: 0;
+    transform: scale(0.52) rotate(-10deg);
+  }
+  13% {
+    opacity: 1;
+  }
+  42% {
+    transform: translate(
+        calc(0.47 * var(--dest-x)),
+        calc(0.47 * var(--dest-y) - var(--rise, 5.7cqh))
+      )
+      rotate(7deg) scale(1.17);
+  }
+  76%,
+  84% {
+    opacity: 1;
+    transform: translate(var(--dest-x), var(--dest-y)) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dest-x), var(--dest-y)) scale(0.61);
+  }
+}
+.avl-pack {
+  width: 0;
+  height: 0;
+  isolation: isolate;
+}
+.avl-back {
+  width: var(--scroll-size);
+  aspect-ratio: 54/74;
+  border-radius: 12%;
+  border: 2px solid #e3b760;
+  background: linear-gradient(120deg, #1a6973, #122845);
+  box-shadow:
+    0 3px #945023,
+    0 7px 7px #1c10178e;
+  animation: avl-mix 0.82s ease-in-out both;
+}
+.avl-back svg {
+  width: 100%;
+  height: 100%;
+}
+@keyframes avl-mix {
+  0% {
+    transform: scale(0.65) translateX(var(--start)) rotate(var(--slant));
+    opacity: 0;
+  }
+  20% {
+    transform: translateX(var(--start)) rotate(var(--slant));
+    opacity: 1;
+  }
+  44% {
+    transform: translateX(calc(var(--roll) * -0.75)) rotate(var(--turn))
+      rotateY(42deg);
+  }
+  70% {
+    transform: translateX(var(--roll)) rotate(calc(var(--turn) * -0.63))
+      rotateY(-26deg);
+  }
+  87% {
+    transform: translateY(0) rotate(0);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(6%) rotateX(-80deg);
+    opacity: 0;
+  }
+}
+.avl-outcome {
+  grid-template-columns: auto auto;
+  gap: 0.44em;
+  white-space: nowrap;
+  font-size: var(--minor);
+  font-weight: 700;
+  color: #ffefcc;
+  padding: 0.32em 0.65em;
+  background: linear-gradient(#852538, #451733);
+  border: 2px solid #ffd580;
+  border-radius: 0.58em;
+  box-shadow:
+    0 3px #aa552b,
+    0 5px 15px #150b1eaa;
+  animation: avl-verdict 0.74s 0.707s ease-out both;
+}
+.avl-outcome[data-won='true'] {
+  background: linear-gradient(#24635f, #0b3339);
+}
+.avl-outcome svg {
+  width: 2.4em;
+  height: 2.5em;
+}
+.avl-outcome b {
+  display: block;
+  color: #ffdb71;
+  font-size: var(--key);
+}
+.avl-outcome strong {
+  font-size: var(--key);
+}
+@keyframes avl-verdict {
+  0% {
+    opacity: 0;
+    transform: rotateX(-82deg) scale(0.83);
+  }
+  24%,
+  78% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-12%);
+  }
+}
+.avl-hall:is(
+    [data-event='approved'],
+    [data-event='warning'],
+    [data-event='rejected'],
+    [data-event='evil']
+  )
+  .avl-last {
+  animation: avl-break-seal 0.49s ease-out backwards;
+  box-shadow:
+    inset 0 0 0 1px #fff2aa69,
+    0 3px 2px #2b141e7a;
+}
+@keyframes avl-break-seal {
+  from {
+    transform: rotateY(-90deg) scale(0.55);
+  }
+  67% {
+    transform: rotateY(9deg) scale(1.11);
+  }
+  to {
+    transform: none;
+  }
+}
+.avl-hall[data-event='team'] .avl-seat[data-state='party'] .avl-helm,
+.avl-hall[data-event='approved'] .avl-seat[data-state='party'] .avl-helm {
+  animation: avl-salute 0.73s ease-out;
+}
+@keyframes avl-salute {
+  35% {
+    translate: 0 -13%;
+    rotate: -5deg;
+    filter: brightness(1.75);
+  }
+  68% {
+    translate: 0 -3%;
+    rotate: 3deg;
+  }
+}
+.avl .avl-unmasked {
+  left: 50%;
+  translate: -50% 0;
+}
+.avl .avl-unmasked .avl-portrait {
+  width: 100%;
+  border-color: #825728;
+}
+.avl .avl-seat[data-state='winner'] .avl-unmasked .avl-portrait {
+  box-shadow:
+    0 0 0 3px #fff5bc,
+    0 0 0 5px #eb9529,
+    0 0 20px #ffcc65d7;
+}
+.avl-hall:is([data-event='slain'], [data-event='survived'], [data-event='evil'])
+  .avl-unmasked {
+  animation-name: avl-unveil;
+  animation-duration: 0.52s;
+  animation-fill-mode: backwards;
+  animation-timing-function: ease-out;
+}
+@keyframes avl-unveil {
+  from {
+    transform: perspective(310px) rotateY(-85deg) scale(0.54);
+    opacity: 0;
+  }
+  69% {
+    transform: perspective(310px) rotateY(9deg) scale(1.06);
+    opacity: 1;
+  }
+  to {
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .avl-ceremony {
+    display: none;
+  }
+  .avl :is(.avl-helm, .avl-unmasked, .avl-last) {
+    animation: none !important;
+  }
+}
+
+.avl .avl-last {
+  pointer-events: none;
+}
+.avl[data-quest-motion] .avl-flash {
+  animation-delay: 0.707s;
+}
+
+.avl-hall .avl-banner,
+.avl-hall .avl-station > span,
+.avl-hall .avl-choices,
+.avl-hall .avl-task {
+  z-index: 3;
+}

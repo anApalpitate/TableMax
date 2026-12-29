@@ -4,7 +4,13 @@ import {
   trackPlaybackVolume,
   type TableProps,
 } from '@tablemax/web-host';
-import { eventSounds, savedCue, type Council, type Stamp } from './council';
+import {
+  eventSounds,
+  missionResult,
+  savedCue,
+  type Council,
+  type Stamp,
+} from './council';
 import type { Cue } from './stage';
 import pledge from '../../../assets/games/avalon/audio/pledge-v1.flac?url';
 import team from '../../../assets/games/avalon/audio/nominate-v2.flac?url';
@@ -41,11 +47,12 @@ function silence(voice: HTMLAudioElement) {
 }
 export function useSaved(
   t: Council,
-  { resync = 0, muted, reducedMotion }: TableProps,
+  { resync = 0, muted, reducedMotion, view }: TableProps,
+  occupied: boolean,
 ) {
   const { instance, g } = t;
   const mark: Stamp = { instance, resync, serial: g.latest?.serial ?? 0 };
-  const prev = useRef({ mark, leader: g.leader });
+  const prev = useRef({ mark, leader: g.leader, revision: view.revision });
   const [event, change] = useState<(Cue & { mark: Stamp }) | null>(null);
   const media = useRef<{
     event: HTMLAudioElement;
@@ -75,12 +82,17 @@ export function useSaved(
   }, []);
   useLayoutEffect(() => {
     const previous = prev.current;
-    const cue = savedCue(previous.mark, mark, g);
-    prev.current = { mark, leader: g.leader };
+    const cue =
+      previous.revision + 1 === view.revision
+        ? savedCue(previous.mark, mark, g)
+        : undefined;
+    prev.current = { mark, leader: g.leader, revision: view.revision };
+    if (reducedMotion || occupied || view.paused) change(null);
     const channels = media.current;
     if (
       channels &&
       (muted ||
+        view.paused ||
         instance !== previous.mark.instance ||
         resync !== previous.mark.resync ||
         mark.serial < previous.mark.serial)
@@ -88,13 +100,22 @@ export function useSaved(
       silence(channels.event);
       silence(channels.action);
     }
-    if (!cue || document.hidden) return;
-    if (!reducedMotion)
+    if (!cue || document.hidden || view.paused) return;
+    const mission = missionResult(g);
+    if (!reducedMotion && !occupied)
       change({
         mark,
         kind: cue,
         at: performance.now(),
-        actor: g.latest?.actor ?? null,
+        actor:
+          mission ||
+          cue === 'approved' ||
+          cue === 'rejected' ||
+          cue === 'warning' ||
+          cue === 'evil'
+            ? null
+            : (g.latest?.actor ?? null),
+        mission,
         previous: previous.leader,
       });
     if (channels && !muted) {
@@ -122,7 +143,14 @@ export function useSaved(
       start(first);
     }
   });
+  useLayoutEffect(() => {
+    if (!event) return;
+    const timer = window.setTimeout(() => change(null), 1510);
+    return () => window.clearTimeout(timer);
+  }, [event]);
   return event &&
+    !occupied &&
+    !view.paused &&
     !reducedMotion &&
     event.mark.instance === instance &&
     event.mark.serial === mark.serial &&

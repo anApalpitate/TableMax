@@ -1,3 +1,4 @@
+import { watchMotion } from '../../support/motion-check.mjs';
 import assert from 'node:assert/strict';
 import * as game from '../../../../games/avalon/index.ts';
 import { verifyTable, withTable } from '../../support/source-table.mjs';
@@ -68,6 +69,64 @@ await verifyTable('avalon', async (env) => {
       const phone = await open('phone', leader, { surface: 'flat' });
       const desk = await open('desktop', watcher);
       const clients = [phone, desk, admin];
+      for (const c of [phone, admin]) {
+        await c.page.emulateMedia({ reducedMotion: 'no-preference' });
+        await c.frame.locator('.avl[data-still=false]').waitFor();
+      }
+      const watch = (c, selector, time) =>
+        watchMotion(
+          c,
+          selector,
+          [
+            'avl-cross',
+            'avl-mix',
+            'avl-verdict',
+            'avl-break-seal',
+            'avl-unveil',
+            'avl-count-in',
+            'avl-seal',
+          ],
+          time,
+          '.avl',
+        );
+      async function cover(client, panel) {
+        const count = submissions(),
+          rev = host().revision;
+        await press(client, button(client, '遮住'));
+        await panel.locator('.avl-covered').waitFor();
+        assert.equal(
+          await panel
+            .locator('.avl-mission,.avl-secret,.avl-portrait,[data-card]')
+            .count(),
+          0,
+        );
+        await press(client, button(client, '继续查看'));
+        await panel.locator('.avl-secret,.avl-mission').waitFor();
+        assert.equal(host().revision, rev);
+        assert.equal(submissions(), count);
+      }
+      const maskOnly = async (c, number) => {
+        const layer = c.frame.locator('.avl-pack');
+        assert.equal(await layer.locator('.avl-back').count(), number);
+        assert.equal(
+          await layer
+            .locator(
+              '[data-seat], [data-card], [data-role], .avl-seal, img, button, [data-vote]',
+            )
+            .count(),
+          0,
+        );
+        assert.equal(await c.frame.locator('.avl-unmasked').count(), 0);
+        const equalBacks = await layer
+          .locator('.avl-back')
+          .evaluateAll((cards) =>
+            cards.every(
+              (x) =>
+                x.innerHTML === cards[0].innerHTML && !x.textContent.trim(),
+            ),
+          );
+        assert(equalBacks);
+      };
       const sync = async () => {
         await Promise.all(clients.map((client) => client.sync()));
         for (const client of clients)
@@ -145,6 +204,7 @@ await verifyTable('avalon', async (env) => {
         const identity = phone.frame.getByRole('dialog', { name: '查看身份' });
         await press(phone, button(phone, '查看并确认身份'));
         await identity.waitFor();
+        await cover(phone, identity);
         const clues = view(leader).gameView.self.knowledge;
         const permitted = [...clues.merlinCandidates, ...clues.evilSeats];
         assert.equal(
@@ -326,6 +386,12 @@ await verifyTable('avalon', async (env) => {
           assert.equal(await desk.frame.locator('.avl-last').count(), 0);
           await privateAbsent();
           await snap(admin, 'sealed-vote');
+          assert.equal(
+            await admin.frame
+              .locator('.avl-pack,.avl-traveller,.avl-unmasked')
+              .count(),
+            0,
+          );
         }
         for (const token of tokens) {
           if (token === tokens.at(-1)) await sync();
@@ -347,7 +413,32 @@ await verifyTable('avalon', async (env) => {
       }
 
       await discuss(true);
+      const depart = await watch(admin, '.avl-traveller', 952);
+      const stamps = await watch(phone, '.avl-last', 183);
       await vote(true);
+      await Promise.all([
+        depart(env, 'expedition', host().revision, async ({ animated }) => {
+          assert.equal(
+            animated.filter((name) => name === 'avl-cross').length,
+            first.team.length,
+          );
+          assert.equal(
+            animated.filter((name) => name === 'avl-break-seal').length,
+            names.length,
+          );
+          assert.equal(
+            await admin.frame.locator('.avl-traveller .avl-seal img').count(),
+            first.team.length,
+          );
+        }),
+        stamps(env, 'votes', host().revision, async () => {
+          assert.equal(
+            await phone.frame.locator('.avl-last[data-yes=false]').count(),
+            1,
+          );
+        }),
+      ]);
+      assert.equal(await desk.frame.locator('.avl-ceremony').count(), 0);
       await cue(1680);
       checks.push('touch and mouse ballots, revealed only after all ten votes');
       const missionClient =
@@ -361,6 +452,7 @@ await verifyTable('avalon', async (env) => {
       try {
         await press(missionClient, button(missionClient, '查看任务牌'));
         await missionDialog.waitFor();
+        await cover(missionClient, missionDialog);
         assert.equal(
           await admin.frame.locator('dialog.avl-book[open]').count(),
           0,
@@ -382,12 +474,44 @@ await verifyTable('avalon', async (env) => {
       );
       assert(uninvolved);
       assert.ok(view(uninvolved).gameView.self.questCard === null);
+      assert.equal(
+        await admin.frame.locator('.avl-pack,.avl-unmasked').count(),
+        0,
+      );
+      const shuffle = await watch(admin, '.avl-back', 354);
+      const handover = await watch(phone, '.avl-crown-fly', 346);
       for (const id of first.team)
         if (id !== seatId(saboteur)) {
           await sync();
           await act(bySeat(id), { type: 'quest-card', card: 'success' });
         }
       await sync();
+      await Promise.all([
+        shuffle(env, 'mix', host().revision, async () => {
+          await maskOnly(admin, first.team.length);
+          assert.equal(
+            await admin.frame.locator('.avl-station[data-done]').count(),
+            0,
+          );
+          assert.equal(
+            await admin.frame
+              .locator('.avl-outcome')
+              .evaluate((el) => getComputedStyle(el).opacity),
+            '0',
+          );
+        }),
+        handover(env, 'handover', host().revision, async () => {
+          await maskOnly(phone, first.team.length);
+          const clear = await phone.frame.evaluate(
+            () =>
+              document.querySelector('.avl-crown-fly').getBoundingClientRect()
+                .top >=
+              document.querySelector('.avl-banner').getBoundingClientRect()
+                .bottom,
+          );
+          assert(clear, 'Crown crossed behind the compact heading');
+        }),
+      ]);
       await cue(1270);
       assert.equal(table().quests.at(-1).failCount, 1);
       assert.equal(table().quests.at(-1).succeeded, false);
@@ -409,11 +533,29 @@ await verifyTable('avalon', async (env) => {
         await act(token, nomination);
         await discuss(false);
         await vote(false);
+        const success =
+          i === 0 ? await watch(admin, '.avl-outcome', 1030) : null;
+        const compact =
+          i === 0 ? await watch(phone, '.avl-outcome', 1030) : null;
         for (const id of nomination.team) {
           if (id === nomination.team.at(-1)) await sync();
           await act(bySeat(id), { type: 'quest-card', card: 'success' });
         }
         await sync();
+        if (success && compact)
+          await Promise.all([
+            success(env, 'success', host().revision, async () =>
+              assert.equal(
+                await admin.frame
+                  .locator('.avl-outcome')
+                  .getAttribute('data-won'),
+                'true',
+              ),
+            ),
+            compact(env, 'success', host().revision, async () =>
+              maskOnly(phone, nomination.team.length),
+            ),
+          ]);
         await cue(1200);
       }
       await sync();
@@ -453,7 +595,15 @@ await verifyTable('avalon', async (env) => {
         await player.frame.locator('.avl-choices .avl-seal img').count(),
         1,
       );
+      assert.equal(await admin.frame.locator('.avl-unmasked').count(), 0);
+      const release = await watch(admin, '.avl-unmasked', 356);
       await player.commit(button(player, /^确认刺杀/), { observer: admin });
+      await release(env, 'unveil', host().revision, ({ animated }) => {
+        assert.equal(
+          animated.filter((n) => n === 'avl-unveil').length,
+          names.length,
+        );
+      });
       await sync();
       assert.equal(table().phase, 'ended');
       assert.equal(table().assassinationTarget, target);
@@ -464,6 +614,22 @@ await verifyTable('avalon', async (env) => {
       assert.deepEqual(
         view(leader).gameView.revealedRoles,
         table().revealedRoles,
+      );
+      await admin.frame
+        .locator('.avl-ceremony')
+        .waitFor({ state: 'detached', timeout: 2600 });
+      for (const client of clients) {
+        assert.equal(
+          await client.frame
+            .locator(
+              '.avl-seat:not(:has(.avl-helm)) .avl-unmasked .avl-portrait',
+            )
+            .count(),
+          names.length,
+        );
+      }
+      checks.push(
+        'privacy shade, ten public votes together, travelling party, anonymous shuffle and public finale',
       );
       await snap(admin, 'end');
       await snap(player, 'end');

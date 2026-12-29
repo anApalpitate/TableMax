@@ -296,7 +296,7 @@
   font-size: 16px;
   max-width: 100%;
 }
-.avl-banner[data-stack='true'] span:first-child {
+.avl-banner[data-stack='true'] > span:first-child {
   display: none;
 }
 .avl-seat {

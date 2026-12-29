@@ -154,17 +154,13 @@
   aspect-ratio: 1;
   font-size: 1.2em;
 }
-.ma-work[data-join='true'] {
-  outline: 3px dashed #ffc35d;
-  outline-offset: 2px;
-}
-.ma-salon[data-still='false'] .ma-work[data-join='true'] {
-  animation: ma-pair 1.8s ease-in-out infinite;
-}
-@keyframes ma-pair {
-  50% {
-    outline-color: #ffedb0;
-  }
+.ma-work[data-join='true']:not([aria-pressed='true']) {
+  outline: 2px solid #fff0c1;
+  outline-offset: 0;
+  box-shadow:
+    inset 0 -4px #ad7134,
+    0 0 0 4px #2d8b78,
+    0 4px 7px #112f3487;
 }
 @media (hover: hover) {
   .ma-work:hover {
