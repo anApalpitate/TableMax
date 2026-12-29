@@ -98,7 +98,23 @@ function receiptPlanScope(root, task, plan, entries, keepPlan) {
   if (plan.version !== 2 || !Array.isArray(plan.tests) || !plan.tests.length)
     return;
   const ids = new Set();
-  const direct = plan.tests.every((test) => isDirectScene(task, test));
+  // The version gate uses the environment for its isolated output root.
+  // Only its plan is covered here. The harness files require separate proof.
+  const gate = plan.tests.every(
+    (test) =>
+      isDeepStrictEqual(test.args, []) &&
+      isDeepStrictEqual(test.envKeys, [
+        'DOTNET_ROOT',
+        'TABLEMAX_PACKAGE_TASK_ROOT',
+      ]) &&
+      !test.evidence &&
+      ((test.script === 'tools/release/installation-package.test.mjs' &&
+        isDeepStrictEqual(test.nodeArgs, ['--test'])) ||
+        (test.script ===
+          'tools/test/installation/native-migration-lease-harness.mjs' &&
+          isDeepStrictEqual(test.nodeArgs, []))),
+  );
+  const direct = gate || plan.tests.every((test) => isDirectScene(task, test));
   for (const test of plan.tests) {
     if (
       test.runtime !== 'node' ||

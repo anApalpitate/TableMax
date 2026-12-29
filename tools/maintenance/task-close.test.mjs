@@ -571,6 +571,48 @@ test('direct scenes without a selection require matching scope, round, arguments
   }
 });
 
+test('migration checks retire only an exact, verified environment-bound plan', (t) => {
+  for (const variant of ['passed', 'extra-arg', 'foreign', 'missing-receipt']) {
+    const { root, id, work, put, close, has } = fixture(t);
+    const file = work + '/gate.json';
+    const tests = [
+      'tools/release/installation-package.test.mjs',
+      'tools/test/installation/native-migration-lease-harness.mjs',
+    ].map((script, i) => ({
+      id: i ? 'helper' : 'package',
+      runtime: 'node',
+      nodeArgs: i ? [] : ['--test'],
+      args: variant === 'extra-arg' ? ['--other'] : [],
+      script:
+        variant === 'foreign' ? 'tools/test/installation/other.mjs' : script,
+      envKeys: ['DOTNET_ROOT', 'TABLEMAX_PACKAGE_TASK_ROOT'],
+    }));
+    const run = '11111111-1111-1111-1111-111111111111';
+    const base = 'artifacts/maintenance/test-history/runs/' + run + '/';
+    put(base + 'prepared.json', { tests, scope: 'full' });
+    put(base + 'results.json', {
+      run: { id: run, state: 'passed' },
+      scope: 'full',
+    });
+    if (variant !== 'missing-receipt')
+      recordOutputs(
+        root,
+        id,
+        'verification',
+        [base + 'prepared.json', base + 'results.json'],
+        { run, state: 'passed', command: ['--scope=full'] },
+      );
+    put(file, { version: 2, tests });
+    recordOutputs(root, id, 'plan', [file]);
+    const other = work + '/native-migration-lease-abcd12/unknown';
+    put(other);
+    if (variant === 'passed') close();
+    else assert.throws(() => close(), /Unexpected scene plan/);
+    assert.equal(has(file), variant !== 'passed');
+    assert(has(other));
+  }
+});
+
 test('a failed direct run can only keep its exact plan, never dispose of it or its receipts', (t) => {
   const { root, id, work, output, put, close, has } = fixture(t);
   const file = work + '/direct.json';
@@ -681,78 +723,90 @@ test('pilot registration rejects reviews, arbitrary paths and changed launch pag
   assert(has(file));
 });
 
-test('a successful synthetic save is bound to the isolated app and its build identity', (t) => {
-  const { root, id, work, close, has, put } = fixture(t);
-  const directory = 'save-verification-AS3456',
-    runtime = 'source-runtime-Z7gH12';
-  const app = work + '/' + runtime + '/app';
-  const path = work + '/' + directory;
-  const dataIdentity = { buildSha256: hash('[]'), buildVersion: '1.0.9.4' };
-  const code = 'c'.repeat(64);
-  const releases = [{ gameId: 'manila', code, releaseId: 'a'.repeat(64) }];
-  const chunks = [
-    'web/assets/table-Abc_9.js',
-    'web/assets/guide-G0.js',
-    'web/table-def.css',
-    'web/official-Dvv-9xUo.css',
-  ];
-  const blobs = [
-    {
-      id: code,
-      kind: 'code',
-      files: chunks.map((path) => ({ path, sha256: hash('ok') })),
+for (const [game, style] of [
+  ['manila', 'web/official-Dvv-9xUo.css'],
+  ['modern-art', 'web/AuctionSpotlight-C1FoopSM.css'],
+])
+  test(
+    'a successful synthetic save is bound to the isolated app and its build identity for ' +
+      game,
+    (t) => {
+      const { root, id, work, close, has, put } = fixture(t);
+      const directory = 'save-verification-AS3456',
+        runtime = 'source-runtime-Z7gH12';
+      const app = work + '/' + runtime + '/app';
+      const path = work + '/' + directory;
+      const dataIdentity = { buildSha256: hash('[]'), buildVersion: '1.0.9.4' };
+      const code = 'c'.repeat(64);
+      const releases = [{ gameId: game, code, releaseId: 'a'.repeat(64) }];
+      const chunks = [
+        'web/assets/table-Abc_9.js',
+        'web/assets/guide-G0.js',
+        'web/table-def.css',
+        style,
+      ];
+      const blobs = [
+        {
+          id: code,
+          kind: 'code',
+          files: chunks.map((path) => ({ path, sha256: hash('ok') })),
+        },
+      ];
+      put(work + '/' + runtime + '/source-runtime.json', {
+        kind: 'isolated-source-test',
+        app: resolve(root, app),
+        verification: { passed: true },
+        files: [],
+        buildVersion: dataIdentity.buildVersion,
+      });
+      put(app + '/preinstalled-games/catalog.json', {
+        payload: { releases, blobs },
+      });
+      const marker = path + '/' + game + '-default/.tablemax-data.json';
+      const db = path + '/' + game + '-default/room.sqlite';
+      const proof = path + '/verification.json';
+      const report = {
+        dataIdentity,
+        status: 'passed',
+        results: [
+          {
+            releaseId: releases[0].releaseId,
+            rollback: true,
+            key: game + '-default',
+          },
+        ],
+      };
+      const register = () =>
+        recordSignedCheck(root, id, directory, runtime, null);
+      put(db);
+      assert.throws(() => recordOutputs(root, id, 'signed-check', [db]));
+      put(marker, dataIdentity);
+      put(proof, { ...report, status: 'failed' });
+      assert.throws(register);
+      put(proof, report);
+      put(marker, { ...dataIdentity, buildSha256: 'b'.repeat(64) });
+      assert.throws(register);
+      assert(has(db));
+      put(marker, dataIdentity);
+      const extracted = path + '/games/' + game + '/blobs/' + code + '/';
+      for (const file of chunks) put(extracted + file);
+      put(extracted + style, 'changed');
+      assert.throws(register, /Unexpected signed code member/);
+      put(extracted + style);
+      put(extracted + chunks[0], 'changed');
+      assert.throws(register, /Unexpected signed code member/);
+      put(extracted + chunks[0]);
+      const unrelated = extracted + 'web/assets/table-foreign.js';
+      put(unrelated);
+      assert.throws(register, /Unexpected signed code member/);
+      unlinkSync(resolve(root, unrelated));
+      register();
+      const foreign = path + '/unrelated/room.sqlite';
+      put(foreign);
+      close();
+      assert(!has(db) && has(foreign));
     },
-  ];
-  put(work + '/' + runtime + '/source-runtime.json', {
-    kind: 'isolated-source-test',
-    app: resolve(root, app),
-    verification: { passed: true },
-    files: [],
-    buildVersion: dataIdentity.buildVersion,
-  });
-  put(app + '/preinstalled-games/catalog.json', {
-    payload: { releases, blobs },
-  });
-  const marker = path + '/manila-default/.tablemax-data.json';
-  const db = path + '/manila-default/room.sqlite';
-  const proof = path + '/verification.json';
-  const report = {
-    dataIdentity,
-    status: 'passed',
-    results: [
-      {
-        releaseId: releases[0].releaseId,
-        rollback: true,
-        key: 'manila-default',
-      },
-    ],
-  };
-  const register = () => recordSignedCheck(root, id, directory, runtime, null);
-  put(db);
-  assert.throws(() => recordOutputs(root, id, 'signed-check', [db]));
-  put(marker, dataIdentity);
-  put(proof, { ...report, status: 'failed' });
-  assert.throws(register);
-  put(proof, report);
-  put(marker, { ...dataIdentity, buildSha256: 'b'.repeat(64) });
-  assert.throws(register);
-  assert(has(db));
-  put(marker, dataIdentity);
-  const extracted = path + '/games/manila/blobs/' + code + '/';
-  for (const file of chunks) put(extracted + file);
-  put(extracted + chunks[0], 'changed');
-  assert.throws(register, /Unexpected signed code member/);
-  put(extracted + chunks[0]);
-  const unrelated = extracted + 'web/assets/table-foreign.js';
-  put(unrelated);
-  assert.throws(register, /Unexpected signed code member/);
-  unlinkSync(resolve(root, unrelated));
-  register();
-  const foreign = path + '/unrelated/room.sqlite';
-  put(foreign);
-  close();
-  assert(!has(db) && has(foreign));
-});
+  );
 
 test('successful receipts expire only after review and leave a non-reusable ID', (t) => {
   const { root, id, control, register, close, has } = fixture(t);

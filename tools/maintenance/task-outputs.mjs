@@ -322,6 +322,7 @@ export function allowed(task, kind, path, sha256) {
       /^[a-z][a-z0-9-]*-(?:default|configured|original)\/(?:\.tablemax-data\.json|(?:room|foundation)\.sqlite|logs\/service\.log)$/,
       /^games\/(?:index|catalog|\.preinstalled\/[a-f0-9]{64})\.json$/,
       /^games\/manila\/blobs\/[a-f0-9]{64}\/web\/official-[\w-]{8}\.css$/,
+      /^games\/modern-art\/blobs\/[a-f0-9]{64}\/web\/AuctionSpotlight-[\w-]{8}\.css$/,
       /^games\/([a-z][a-z0-9-]*)\/blobs\/[a-f0-9]{64}\/(?:bots\/\1\.cjs(?:\.br)?|rules\/\1\.cjs|web\/(?:entry\.js|(?:index|table)-[\w-]+\.css|assets\/[\w-]+-[\w-]+\.js|(?:details|module)\.json))$/,
     ].some((pattern) => pattern.test(match[1]));
   }
