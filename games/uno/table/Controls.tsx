@@ -48,6 +48,17 @@ const at = (x: number, y: number, w?: number, h?: number): CSSProperties => ({
 });
 const hit = (b: Box) => at(b.x, b.y, Math.max(44, b.w), Math.max(44, b.h));
 const idStyle = (index: number) => ({ backgroundColor: seatInk(index) });
+function impact(t: Position, id: string) {
+  const { latest: a, g } = t;
+  if (g.phase !== 'playing' || !a) return;
+  if (a.verb === 'play' && a.card?.kind === 'reverse' && a.actor === id)
+    return '反转';
+  if (!a.targets.includes(id)) return;
+  if (a.card?.kind === 'skip') return '跳过';
+  if (a.drawCount > 0 && a.verb !== 'draw') return '补' + a.drawCount;
+  if (g.stage === 'draw-four' || g.stage === 'draw-penalty') return '待定';
+  if (a.card?.kind === 'draw-two') return '跳过';
+}
 function lastCard(d: Driver, id: string) {
   const { g, cue } = d;
   return (
@@ -243,8 +254,10 @@ export function Hood({ ctx }: { ctx: Controls }) {
         <div className="u8-rivals" role="group" aria-label="其他人的手牌数">
           {rivals.map((id) => {
             const rival = g.players[id]!;
+            const hitLabel = impact(t, id);
             const desc =
               t.name(id) +
+              (hitLabel ? '，' + hitLabel : '') +
               '，剩 ' +
               rival.handCount +
               ' 张' +
@@ -257,6 +270,7 @@ export function Hood({ ctx }: { ctx: Controls }) {
                 role="img"
                 aria-label={desc}
                 data-table-hint={desc}
+                data-impact={hitLabel}
                 data-current={holder === id}
                 data-last={lastCard(ctx.d, id)}
                 data-seat={g.seatOrder.indexOf(id) + 1}
@@ -377,6 +391,7 @@ export function PublicTrack({ ctx }: { ctx: Controls }) {
             data-table-hint={t.name(id)}
             data-lower={!top}
             data-last={lastCard(ctx.d, id)}
+            data-impact={impact(t, id)}
             data-active={id === g.turnSeat}
             style={at(p.x, y)}
           >
@@ -688,6 +703,9 @@ export function Cockpit({ ctx }: { ctx: Controls }) {
           data-table-hint={reminder ? t.raw : undefined}
           data-rule={!!reminder}
         >
+          {t.me && impact(t, t.me) && (
+            <b className="u8-hit">你 · {impact(t, t.me)}</b>
+          )}
           {reminder || (t.latest ? <ActionNotice t={t} /> : '已发牌')}
         </div>
         {shout ? (

@@ -943,6 +943,34 @@
   height: 86%;
   padding-inline: 0.28em;
 }
+.u8-table [data-impact]::before,
+.u8-table .u8-hit {
+  background: #97243a;
+  color: #fff7df;
+  font-weight: 900;
+  font-size: 18px;
+  line-height: 1.2;
+  white-space: nowrap;
+  border-radius: 5px;
+  padding: 1px 4px;
+}
+.u8-table [data-impact]::before {
+  content: attr(data-impact);
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  pointer-events: none;
+  box-shadow: 0 1px 3px #24041480;
+}
+.u8-table .u8-marker[data-lower='true'][data-impact]::before {
+  top: auto;
+  bottom: 100%;
+}
+.u8-table .u8-hit {
+  margin-right: 6px;
+}
 .u8-table .u8-rival[data-current='true'] {
   background: linear-gradient(0deg, #e4a84447, transparent);
   box-shadow: inset 0 -3px #ffdb65;

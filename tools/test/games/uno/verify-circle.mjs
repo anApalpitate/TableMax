@@ -723,6 +723,9 @@ await verifyTable('uno', async (env) => {
       await sync();
       assert.equal(board().turnSeat, seat(2));
       assert.deepEqual(board().latest.targets, [seat(1)]);
+      await phone.frame.locator('.u8-rival[data-impact="跳过"]').waitFor();
+      await admin.frame.locator('.u8-marker[data-impact="跳过"]').waitFor();
+      await phone.capture('skip-receipt', () => ({ width: innerWidth }));
       const draw = await observe(drawer, '.u8-flight[data-trip=draw]', 177);
       const witness = await observe(phone, '.u8-flight[data-trip=draw]', 169);
       await drawer.commit(button(drawer, 'draw'), { observer: admin });
