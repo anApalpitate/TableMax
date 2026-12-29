@@ -259,13 +259,14 @@ export function embeddedUninstallHelperInclude(helper) {
 }
 
 // Bound to the candidate build. The installed application's version never
-// enables a migration control on a pre-1.1 installer.
+// enables a migration control on a pre-1.1.6 installer.
 export function installerSupportsMigration(buildVersion) {
   const parts = buildVersion.split('.');
   const revision = Number(parts.pop());
   const parsed = versionIdentity(parts.join('.'), revision);
   assert.equal(parsed.buildVersion, buildVersion);
-  return Number(parts[1]) >= 1;
+  const [, minor, patch] = parts.map(Number);
+  return minor > 1 || (minor === 1 && patch >= 6);
 }
 export async function compileInstallationScript({
   candidateDirectory,

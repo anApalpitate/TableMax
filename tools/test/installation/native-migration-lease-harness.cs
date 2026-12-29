@@ -31,6 +31,10 @@ internal static class NativeMigrationLeaseHarness
     public static int Main(string[] args)
     {
         InstallationCore.InitializeRuntime();
+        foreach (var version in new[] { "1.0.9.4", "1.1.0.0", "1.1.5.65534" })
+            Require(!UpdateHelper.SupportsMigration(version), "Premature migration for " + version);
+        foreach (var version in new[] { "1.1.6.0", "1.1.6.4", "1.2.0.0", "1.10.1.0" })
+            Require(UpdateHelper.SupportsMigration(version), "Missing migration for " + version);
         Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), InstallationCore.Utf8) { AutoFlush = true });
         var work = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "fixtures");
         if (args.Length == 3 && args[0] == "--peer")

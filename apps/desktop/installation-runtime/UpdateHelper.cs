@@ -26,6 +26,8 @@ namespace TableMax.Installation
         private sealed class HelperError : IOException { public int Code { get; } public HelperError(int code, string message) : base(message) { Code = code; } }
         private static Dictionary<string, string> options;
         private static bool progressRequested;
+        internal static bool SupportsMigration(string candidate) => InstallationCore.Version4(candidate) >= new Version(1, 1, 6, 0);
+
         private static void Progress(string phase, int completed = 0, int total = 0)
         {
             if (!progressRequested) return;
@@ -451,7 +453,7 @@ namespace TableMax.Installation
             }
             else foreach (var file in next.files) { var destination = InstallationCore.Member(root, file.path); if (File.Exists(destination) || Directory.Exists(destination)) throw new HelperError(10, "首次安装的受管目标已有未知内容，已保留。"); }
             var migration = Get("migration-root", false);
-            if (migration != null && InstallationCore.Version4(next.buildVersion) < new Version(1, 1, 0, 0))
+            if (migration != null && !SupportsMigration(next.buildVersion))
                 throw new HelperError(10, "当前版本不支持指定旧版本数据目录。原文件已保留。");
             Progress("stop"); CheckUnknownApp(root, previous); Stop(root, true);
             var box = InstallationCore.Box(root);
