@@ -1,3 +1,4 @@
+import { watchMotion } from '../../support/motion-check.mjs';
 import assert from 'node:assert/strict';
 import * as game from '../../../../games/pokemon-encounters/index.ts';
 import {
@@ -178,7 +179,9 @@ await verifyTable('pokemon-encounters', async (env) => {
               tiles.flatMap((tile) =>
                 tile
                   .getAnimations()
-                  .filter((a) => a.animationName === 'pk-land')
+                  .filter((a) =>
+                    ['pk-land', 'pk-dock'].includes(a.animationName),
+                  )
                   .map((a) => a.finished),
               ),
             );
@@ -454,9 +457,11 @@ await verifyTable('pokemon-encounters', async (env) => {
             for (const entry of entries)
               for (const node of entry.addedNodes)
                 if (
-                  node instanceof SVGElement &&
-                  node.matches('.pk-traces') &&
-                  node.querySelector('path')
+                  node instanceof HTMLElement &&
+                  node.matches(
+                    '.pk-flights:is([data-verb=replace],[data-verb=swap])',
+                  ) &&
+                  node.querySelector('.pk-arc[data-path=move]')
                 )
                   revisions.push(Number(board.dataset.revision));
           });
@@ -476,6 +481,11 @@ await verifyTable('pokemon-encounters', async (env) => {
       );
       await save(phone, deck(phone));
       assert.equal(table().held.categoryId, 'special-snorlax');
+      // Drawing and replacing are distinct saved revisions. The drawn
+      // card must retire before probing a rejected replacement.
+      await admin.frame
+        .locator('.pk-flights[data-verb=draw]')
+        .waitFor({ state: 'detached', timeout: 850 });
       await snap(admin, 'taken');
       await snap(phone, 'taken');
       await slot(phone, 4).tap();
@@ -512,13 +522,39 @@ await verifyTable('pokemon-encounters', async (env) => {
         await privateChoice(phone);
         assert.equal(
           await admin.frame
-            .locator('.pk-traces,.pk-slot[data-saved=true]')
+            .locator('.pk-flights,.pk-slot[data-saved=true]')
             .count(),
           0,
         );
         assert(await confirm(phone).isEnabled());
       });
+      const receiving = await watchMotion(
+        admin,
+        '.pk-flights[data-verb=replace] .pk-arc[data-path=move]',
+        [
+          'pk-cast',
+          'pk-dock',
+          'pk-turn-card',
+          'pk-travelling-shadow',
+          'pk-lift-card',
+        ],
+        231,
+        '.pk-ground',
+      );
       await save(phone, confirm(phone));
+      await receiving(env, 'placement', host().revision, async () => {
+        const routes = admin.frame.locator('.pk-flights .pk-arc');
+        assert.equal(await routes.count(), 2);
+        assert.equal(await routes.first().locator('.pk-back').count(), 1);
+        assert.equal(
+          await routes.first().locator('img,[data-portrait]').count(),
+          0,
+        );
+        assert.equal(
+          await routes.last().locator('img').getAttribute('data-portrait'),
+          'special-snorlax',
+        );
+      });
       assert.equal(table().phase, 'snorlax-choice');
       await retryLast(current, { type: 'replace', slot: 4 });
       assert.equal(host().revision, at + 1);
@@ -648,7 +684,36 @@ await verifyTable('pokemon-encounters', async (env) => {
       assert.equal(submissions(), unsent);
       await privateChoice(phone);
       const a = committed().boards[table().turnSeat];
+      const crossing = await watchMotion(
+        admin,
+        '.pk-flights[data-verb=swap] .pk-arc',
+        ['pk-cast', 'pk-dock', 'pk-travelling-shadow', 'pk-lift-card'],
+        222,
+        '.pk-ground',
+      );
       await save(phone, confirm(phone));
+      await crossing(env, 'crossing', host().revision, async () => {
+        const positions = await admin.frame
+          .locator('.pk-flights .pk-arc')
+          .evaluateAll((nodes) =>
+            nodes.map((el) => {
+              const box = el.getBoundingClientRect();
+              return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+            }),
+          );
+        assert.equal(positions.length, 2);
+        assert(
+          Math.hypot(
+            positions[0].x - positions[1].x,
+            positions[0].y - positions[1].y,
+          ) > 48,
+        );
+        assert.equal(
+          await phone.frame.locator('.pk-flights').count(),
+          0,
+          'Reduced motion',
+        );
+      });
       const b = committed().boards[view(current).self.seatId];
       assert.deepEqual(b[1], a[4]);
       assert.deepEqual(b[4], a[1]);
@@ -854,7 +919,7 @@ await verifyTable('pokemon-encounters', async (env) => {
         assert.equal(
           await desk.frame
             .locator(
-              '.pk-traces,.pk-burst,.pk-slot[data-saved=true],.pk-picked',
+              '.pk-flights,.pk-burst,.pk-slot[data-saved=true],.pk-picked',
             )
             .count(),
           0,

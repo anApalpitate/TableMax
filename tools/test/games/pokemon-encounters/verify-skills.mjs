@@ -1,3 +1,4 @@
+import { watchMotion } from '../../support/motion-check.mjs';
 import assert from 'node:assert/strict';
 import * as game from '../../../../games/pokemon-encounters/index.ts';
 import { verifyTable, withTable } from '../../support/source-table.mjs';
@@ -141,6 +142,52 @@ await verifyTable('pokemon-encounters', async (env) => {
               assert.equal(await c.frame.locator('.pk-burst').count(), 0);
           });
         }
+        // The two GPUs need not finish sampling together. Observe actual
+        // coin rotation from animationstart rather than inspecting it only
+        // after the other client's five canvas readbacks have completed.
+        const toss =
+          scene === 'rocket'
+            ? await phone.frame.evaluateHandle(() => {
+                let done;
+                const result = new Promise((resolve) => {
+                  done = resolve;
+                });
+                const timer = setTimeout(() => {
+                  document.removeEventListener('animationstart', check);
+                  done({ running: false, moved: false });
+                }, 6000);
+                function check(e) {
+                  const coin = e.target;
+                  if (
+                    e.animationName !== 'pk-toss' ||
+                    !coin.matches('.pk-coin')
+                  )
+                    return;
+                  document.removeEventListener('animationstart', check);
+                  const running = coin
+                    .getAnimations()
+                    .some(
+                      (a) =>
+                        a.animationName === 'pk-toss' &&
+                        a.playState === 'running',
+                    );
+                  const start = getComputedStyle(coin).transform;
+                  requestAnimationFrame(() =>
+                    requestAnimationFrame(() => {
+                      clearTimeout(timer);
+                      done({
+                        running,
+                        moved:
+                          coin.isConnected &&
+                          getComputedStyle(coin).transform !== start,
+                      });
+                    }),
+                  );
+                }
+                document.addEventListener('animationstart', check);
+                return () => result;
+              })
+            : null;
         await deck.tap();
         await Promise.all([admin.sync(), phone.sync()]);
         assert.equal(host().revision, before + 1);
@@ -151,18 +198,10 @@ await verifyTable('pokemon-encounters', async (env) => {
         );
         if (quiet)
           assert.equal(await phone.frame.locator('.pk-burst').count(), 0);
-        if (scene === 'rocket') {
-          const rotating = await phone.frame
-            .locator('.pk-coin')
-            .evaluate((el) =>
-              el
-                .getAnimations()
-                .some(
-                  (a) =>
-                    a.animationName === 'pk-toss' && a.playState === 'running',
-                ),
-            );
-          assert(rotating);
+        if (toss) {
+          const observed = await toss.evaluate((probe) => probe());
+          assert(observed.running && observed.moved, JSON.stringify(observed));
+          await toss.dispose();
         }
         if (!quiet)
           await Promise.all(
@@ -293,8 +332,36 @@ await verifyTable('pokemon-encounters', async (env) => {
           assert.equal(await admin.frame.locator('.pk-replace').count(), 0);
           assert.equal(submissions(), count);
           await phone.capture('preview', () => [innerWidth, innerHeight]);
+          const fan = await watchMotion(
+            admin,
+            '.pk-flights[data-verb=rocket-refill] .pk-arc[data-path=refill]',
+            [
+              'pk-cast',
+              'pk-lift-card',
+              'pk-travelling-shadow',
+              'pk-turn-card',
+              'pk-dock',
+            ],
+            526,
+            '.pk-ground',
+          );
           await phone.commit(confirm(phone), { observer: admin });
           assert.equal(current().events.at(-1).action.verb, 'rocket-refill');
+          await fan(env, 'refilling', host().revision, async () => {
+            const group = admin.frame.locator('.pk-flights');
+            assert.equal(
+              await group.locator('[data-path=return] img').count(),
+              0,
+            );
+            assert.equal(
+              await group.locator('[data-path=return] .pk-back').count(),
+              7,
+            );
+            assert.equal(
+              await group.locator('[data-path=refill] .pk-front').count(),
+              6,
+            );
+          });
           await logCard(admin, 'rocket-refill', category);
           await admin.capture('record', () => [innerWidth, innerHeight]);
           const journal = admin.frame.locator('.pk-journal');

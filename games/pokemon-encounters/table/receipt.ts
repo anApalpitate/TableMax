@@ -48,7 +48,12 @@ export function entrance(entry: Entry) {
     : undefined;
 }
 type Moment = { id: string; entry: Entry; sound: string; animate: boolean };
-export function useReceipt(t: Field, props: TableProps, reading: boolean) {
+export function useReceipt(
+  t: Field,
+  props: TableProps,
+  reading: boolean,
+  layout: object,
+) {
   const { view, resync, muted, reducedMotion } = props;
   const [moment, set] = useState<Moment>();
   const stream = [identity(view), resync].join('/');
@@ -81,6 +86,14 @@ export function useReceipt(t: Field, props: TableProps, reading: boolean) {
     if (reading || reducedMotion)
       set((old) => (old?.animate ? { ...old, animate: false } : old));
   }, [reading, reducedMotion]);
+  // A resized board or a reader must not replay the previous trajectory.
+  const size = useRef(layout);
+  useLayoutEffect(() => {
+    if (size.current !== layout) {
+      size.current = layout;
+      set((old) => (old?.animate ? { ...old, animate: false } : old));
+    }
+  }, [layout]);
   const sounded = useRef('');
   useEffect(() => {
     if (moment?.id !== id || sounded.current === id) return;

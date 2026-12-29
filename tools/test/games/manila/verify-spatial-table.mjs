@@ -1,9 +1,95 @@
+import { motionShot } from '../../support/motion-check.mjs';
 import { seed, names, sequence, voyageGame } from './voyage-fixture.mjs';
 import { checkBidEntry } from '../../support/bid-entry.mjs';
 import assert from 'node:assert/strict';
 import { bot, rules } from '../../../../games/manila/index.ts';
 import { withBlockedSave } from '../../support/blocked-save.mjs';
 import { verifyTable, withTable } from '../../support/source-table.mjs';
+
+// Read only the projected public berth, never a view or the action packet.
+// The browser clock and the worker clock share the same absolute origin.
+async function observeBerth(client) {
+  const worker = client.page
+    .workers()
+    .find((w) => w.url().endsWith('/scene-worker.js'));
+  assert(worker);
+  const point = await worker.evaluateHandle(() => {
+    const bridge = self.TablePilotFrame,
+      shown = bridge.shown;
+    const mark = {};
+    bridge.shown = function (id, seq, payload) {
+      shown(id, seq, payload);
+      const spot = JSON.parse(payload).tags?.landed;
+      if (spot && !mark.box) {
+        mark.box = spot;
+        mark.at = performance.timeOrigin + performance.now();
+        bridge.shown = shown;
+      }
+    };
+    return mark;
+  });
+  return async (env, label, revision) => {
+    await client.sync();
+    const layer = client.frame.locator(
+      '.mh-view[data-render=stage] [data-frame=ready]',
+    );
+    await layer.waitFor();
+    const { box, at } = await point.evaluate((v) => v);
+    await point.dispose();
+    assert(
+      box?.length === 4 && box.every((n) => n > 0 && n < 1),
+      'No saved crossing in the 3D scene',
+    );
+    const rect = await layer.boundingBox();
+    const region = {
+      x: rect.x + box[0] * rect.width,
+      y: rect.y + box[1] * rect.height,
+      edge: box[2] * rect.width,
+    };
+    assert(region.edge >= 30);
+    // A short bright torus is drawn directly by Godot before it disperses.
+    // Compare the real composited pixels on arrival and after it has faded.
+    await client.page.evaluate(async (at) => {
+      const ms = at + 645 - performance.timeOrigin - performance.now();
+      if (ms > 0) await new Promise((r) => setTimeout(r, ms));
+    }, at);
+    const metrics = { ...region };
+    const landing = await motionShot(env, client, label, revision, metrics);
+    await client.page.waitForTimeout(550);
+    const after = await client.page.screenshot({ type: 'png' });
+    const counts = await client.frame.evaluate(
+      async ({ region, images }) => {
+        const values = [];
+        for (const data of images) {
+          const image = new Image();
+          image.src = 'data:image/png;base64,' + data;
+          await image.decode();
+          const canvas = document.createElement('canvas');
+          const scale = image.naturalWidth / innerWidth;
+          const edge =
+            (canvas.width =
+            canvas.height =
+              Math.round(region.edge * scale * 1.5));
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(
+            image,
+            edge / 2 - region.x * scale,
+            edge / 2 - region.y * scale,
+          );
+          const rgba = ctx.getImageData(0, 0, edge, edge).data;
+          let lit = 0;
+          for (let i = 0; i < rgba.length; i += 4)
+            if (rgba[i] > 222 && rgba[i + 1] > 199 && rgba[i + 2] > 116) lit++;
+          values.push(lit);
+        }
+        return values;
+      },
+      { region, images: [landing, after].map((p) => p.toString('base64')) },
+    );
+    metrics.lights = counts;
+    assert(counts[0] > counts[1] + 12, JSON.stringify(metrics));
+  };
+}
 
 async function sampleHarbor(client, label, mode) {
   const view = client.frame.locator('.mh-view[data-render=' + mode + ']');
@@ -272,6 +358,140 @@ await verifyTable('manila', async (env) => {
         positions: before.boats.map((b) => b.position),
         revision,
         crew: after.boats[1].crew.length,
+      };
+    },
+  );
+  // A second legal dice stream brings all three boats to 13. Two different
+  // pirates act consecutively. No state is injected and no slot is forced.
+  await withTable(
+    env,
+    { game: voyageGame(6041), scene: 'fleet', seed, names },
+    async ({
+      open,
+      host,
+      hostToken,
+      send,
+      tokens,
+      view,
+      act,
+      committed,
+      submissions,
+    }) => {
+      if (host().paused) await send(hostToken, { type: 'resume' });
+      const actor = () => tokens.find((k) => view(k).actions.length);
+      const play = async (match) => {
+        const k = actor(),
+          choice = view(k).actions.find(match);
+        assert(choice, host().gameView.phase + ' ' + String(match));
+        await act(k, choice);
+      };
+      await play((a) => a.type === 'bid' && a.amount === 1);
+      while (host().gameView.phase === 'auction')
+        await play((a) => a.type === 'pass');
+      await play((a) => a.type === 'skip-share');
+      await play(
+        (a) =>
+          a.type === 'setup' &&
+          a.cargos.join() === 'silk,jade,ginseng' &&
+          a.positions.join() === '5,3,1',
+      );
+      for (const space of [...sequence.slice(0, -1), 'pirate-1', 'port-1'])
+        await play((a) => a.type === 'place' && a.space === space);
+      const first = actor(),
+        second = tokens.find(
+          (k) =>
+            view(k).self.seatId ===
+            host().gameView.spaces.find((s) => s.id === 'pirate-1').occupant,
+        );
+      assert(first && second && first !== second);
+      assert.deepEqual(
+        committed().boats.map((b) => b.position),
+        [13, 13, 13],
+      );
+      assert.equal(host().gameView.phase, 'board');
+      const ready = async (client) => {
+        await client.sync();
+        await client.frame
+          .locator(
+            '.mh-view[data-render=stage] [data-frame=ready][data-drawn=yes] canvas[data-renderer]',
+          )
+          .waitFor({ timeout: 45000 });
+      };
+      const admin = await open('host', hostToken, { surface: 'spatial' });
+      const captain = await open('phone', first, { surface: 'spatial' });
+      const mate = await open('desktop', second, { surface: 'flat' });
+      for (const c of [admin, captain]) {
+        await c.page.emulateMedia({ reducedMotion: 'no-preference' });
+        await c.frame.locator('.mh-table[data-still=false]').waitFor();
+        await ready(c);
+      }
+      const boardable = (c) =>
+        c.frame.locator('.mh-boarding button[data-choice]');
+      assert.equal(await boardable(admin).count(), 0);
+      assert.equal(await boardable(mate).count(), 0);
+      assert.equal(await boardable(captain).count(), 3);
+      await captain.capture('three-ships', () => true);
+      const slot = (client, id) =>
+        client.frame.locator('.mh-boarding button[data-choice=' + id + ']');
+      const count = submissions();
+      const before = committed();
+      await slot(captain, 'jade').tap();
+      await slot(captain, 'silk').tap();
+      assert.equal(
+        await slot(captain, 'silk').getAttribute('aria-pressed'),
+        'true',
+      );
+      assert.equal(
+        await slot(captain, 'jade').getAttribute('aria-pressed'),
+        'false',
+      );
+      assert.equal(submissions(), count);
+      assert.deepEqual(committed(), before);
+      const confirm = (c) => c.frame.locator('[data-act=confirm]');
+      const flash = await observeBerth(captain);
+      await captain.commit(confirm(captain), { observer: admin });
+      assert.equal(actor(), second);
+      const silk = committed();
+      assert.deepEqual(silk.boats[0].crew, [
+        ...before.boats[0].crew,
+        view(first).self.seatId,
+      ]);
+      assert.deepEqual(silk.boats[1].crew, before.boats[1].crew);
+      await Promise.all([ready(captain), ready(admin), mate.sync()]);
+      await captain.page.waitForTimeout(58);
+      await motionShot(env, captain, 'captain-leap', host().revision, {
+        motion: 'boarding',
+      });
+      await flash(env, 'captain-landed', host().revision);
+      await slot(mate, 'jade').waitFor();
+      assert.equal(await boardable(captain).count(), 0);
+      assert.equal(await boardable(mate).count(), 2);
+      assert.equal(await slot(mate, 'silk').count(), 0);
+      assert.match(await slot(mate, 'jade').textContent(), /3 号舱免费/);
+      await mate.capture('next', () => true);
+      await admin.capture('occupied', () => true);
+      await slot(mate, 'jade').focus();
+      await slot(mate, 'jade').press('Enter');
+      assert.equal(submissions(), count + 1);
+      const secondArrival = await observeBerth(admin);
+      await mate.commit(confirm(mate), { key: 'Enter', observer: admin });
+      await secondArrival(env, 'mate-landed', host().revision);
+      const landed = committed();
+      assert.deepEqual(landed.boats[1].crew, [
+        ...before.boats[1].crew,
+        view(second).self.seatId,
+      ]);
+      assert.deepEqual(landed.boats[0].crew, silk.boats[0].crew);
+      assert.equal(landed.phase, 'place');
+      assert.equal(submissions(), count + 2);
+      await ready(admin);
+      await admin.page.waitForTimeout(960);
+      await admin.capture('both-aboard', () => true);
+      env.report.doubleBoarding = {
+        positions: [13, 13, 13],
+        choices: [3, 2],
+        separateSeats: true,
+        saved: 2,
       };
     },
   );

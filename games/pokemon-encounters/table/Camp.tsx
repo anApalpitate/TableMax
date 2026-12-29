@@ -21,6 +21,8 @@ import {
   type Layout,
   type Board,
 } from './layout';
+import { Flights } from './Flights';
+import { pathsFor } from './routes';
 import { SkillScene } from './SkillScene';
 import { ActionLine } from './ActionLine';
 import { Badge, Laurel, Portrait, Stars, Tile } from './Pieces';
@@ -210,7 +212,17 @@ function Caption({ c, seat, b }: { c: CampProps; seat: string; b: Board }) {
     </>
   );
 }
-function Grid({ c, b, seat }: { c: CampProps; b: Board; seat: string }) {
+function Grid({
+  c,
+  b,
+  seat,
+  routes,
+}: {
+  c: CampProps;
+  b: Board;
+  seat: string;
+  routes: ReturnType<typeof pathsFor>;
+}) {
   const { t, d, l, blocked, moving } = c;
   const score = t.result?.scores[seat];
   const effects = moving?.action?.targets.find((a) => a.seat === seat);
@@ -281,18 +293,20 @@ function Grid({ c, b, seat }: { c: CampProps; b: Board; seat: string }) {
           effects?.slots.includes(i) ||
           moving?.kind === 'round-result' ||
           moving?.action?.verb === 'deal';
+        const flight = routes.find((f) => f.to === rect);
         const attrs = {
           className: 'pk-slot',
-          style: style(rect),
+          'data-transit': !!flight,
+          style: {
+            ...style(rect),
+            '--land': flight ? flight.delay + flight.span + 'ms' : undefined,
+          },
           title: name,
           'aria-label': name,
           'data-pick': chosen,
           'data-move': movable,
           'data-over': c.bumped === i,
           'data-saved': !!arrived,
-          'data-skill': effects?.slots.includes(i)
-            ? moving?.action?.ability
-            : undefined,
         };
         return movable ? (
           <button
@@ -791,6 +805,7 @@ function Controls({ c }: { c: CampProps }) {
 export function Camp({ c }: { c: CampProps }) {
   const { l, t } = c;
   const draw = t.phase === 'draw' || t.dealt;
+  const routes = c.moving ? pathsFor(t, l, c.moving) : [];
   return (
     <>
       <Header c={c} />
@@ -802,91 +817,21 @@ export function Camp({ c }: { c: CampProps }) {
           key={i}
           c={c}
           b={b}
+          routes={routes}
           seat={t.publicTable ? t.order[i]! : t.marked(c.d)!}
         />
       ))}
       {(draw || t.publicTable) && !t.result && <Piles c={c} />}
       {t.result ? <Prize c={c} /> : (!draw || t.publicTable) && <Hero c={c} />}
       <Controls c={c} />
-      {c.moving &&
-        !t.result &&
-        (t.publicTable ||
-          (c.moving.action?.verb === 'swap' &&
-            c.moving.action.actor === t.me)) && (
-          <Trails key={'trail-' + c.moving.id} t={t} l={l} event={c.moving} />
-        )}
+      {c.moving && (
+        <Flights key={c.moving.id} entry={c.moving} routes={routes} l={l} />
+      )}
       {(c.posting || c.failed) && (
         <div className="pk-alert" data-sending={c.posting} role="status">
           {c.posting ? '正在保存' : '未能提交，请重试'}
         </div>
       )}
     </>
-  );
-}
-/** Follow only the origin and destination already published by the referee. */
-function Trails({ t, l, event }: { t: Field; l: Layout; event: Entry }) {
-  const a = event.action;
-  if (!a) return null;
-  const at = (seat: string, slot: number) =>
-    l.boards[t.publicTable ? t.order.indexOf(seat) : 0]!.slots[slot]!;
-  const routes = (event.effect?.discardSources ?? []).map((s) => ({
-    from: s === '@held' ? l.stage : at(s.seat, s.slot),
-    to: l.sources[1]!,
-    discarded: true,
-  }));
-  const first = a.targets[0];
-  if (
-    first?.slots.length &&
-    ['replace', 'mew-target', 'zapdos-pass', 'swap'].includes(a.verb)
-  ) {
-    const second = first.slots[1];
-    if (second !== undefined && a.verb === 'swap')
-      routes.push({
-        from: at(first.seat, first.slots[0]!),
-        to: at(first.seat, second),
-        discarded: false,
-      });
-    routes.push({
-      from: second === undefined ? l.stage : at(first.seat, second),
-      to: at(first.seat, first.slots[0]!),
-      discarded: false,
-    });
-  }
-  if (!routes.length) return null;
-  return (
-    <svg
-      className="pk-traces"
-      data-skill={a.ability}
-      aria-hidden="true"
-      viewBox={'0 0 ' + l.w + ' ' + l.h}
-    >
-      {routes.map(({ from, to, discarded }, i) => {
-        const x = from.x + from.w * 0.5,
-          y = from.y + from.h * 0.5,
-          u = to.x + to.w * 0.5,
-          v = to.y + to.h * 0.5;
-        const arc = a.verb === 'swap' ? 0.17 : 0.2;
-        const bend = a.verb === 'swap' ? (i === 0 ? -1 : 1) : -1;
-        const across = a.verb === 'swap' && Math.abs(v - y) > Math.abs(x - u);
-        return (
-          <path
-            key={i}
-            pathLength="100"
-            d={`M ${x} ${y} Q ${(x + u) / 2 + (across ? bend * l.h * arc : 0)} ${(y + v) / 2 + (across ? 0 : bend * l.h * arc)} ${u} ${v}`}
-            stroke={
-              discarded
-                ? '#fc704a'
-                : a.verb === 'swap'
-                  ? i
-                    ? '#85fff1'
-                    : '#deff88'
-                  : a.verb === 'mew-target'
-                    ? '#fface3'
-                    : '#ffdb47'
-            }
-          />
-        );
-      })}
-    </svg>
   );
 }

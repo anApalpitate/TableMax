@@ -59,39 +59,3 @@
     transform: none;
   }
 }
-.pk-traces[data-skill='special-snorlax'] {
-  animation-duration: 550ms;
-  stroke-width: max(5px, calc(7 * var(--pk-size)));
-}
-.pk-slot[data-skill='special-snorlax'] .pk-tile {
-  animation: pk-trade 550ms ease-out both;
-}
-.pk-slot[data-skill='special-team-rocket'] .pk-tile {
-  animation: pk-refill 580ms ease-out both;
-}
-@keyframes pk-trade {
-  0% {
-    transform: translateY(0);
-  }
-  36% {
-    transform: translateY(-6%) rotate(3deg);
-    box-shadow:
-      0 0 0 5px #95ffed,
-      0 10px 20px #086f68;
-  }
-  73% {
-    transform: translateY(2%) rotate(-1deg);
-  }
-}
-@keyframes pk-refill {
-  from {
-    transform: perspective(470px) rotateY(82deg);
-    filter: brightness(1.6);
-  }
-  60% {
-    transform: perspective(470px) rotateY(-9deg);
-    box-shadow:
-      0 0 0 4px #ffe58c,
-      0 0 16px #fc5645;
-  }
-}

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { TableProps } from '@tablemax/web-host';
 import { rules, type Action } from '../rules';
 import { actor, type State } from '../rules/state';
+import { pathsFor } from './routes';
 import { field } from './field';
 import { landscape, rocketPose } from './layout';
 
@@ -11,7 +12,7 @@ function apply(s: State, a: Action, id = actor(s)) {
   const after = rules.apply(s, a, id, context).state as State;
   return rules.validateState(after, seats) as State;
 }
-function startWith(id: string) {
+function startWith(id: string, drawRandom = 0.1) {
   let state = rules.initialize(context) as State;
   const index = state.deck.findIndex((card) => card.startsWith(id + '#'));
   if (index === -1) {
@@ -26,7 +27,13 @@ function startWith(id: string) {
   } else state.deck.push(...state.deck.splice(index, 1));
   for (const seat of seats)
     state = apply(state, { type: 'initial-flip', slot: 0 }, seat);
-  return apply(state, { type: 'draw', source: 'deck' });
+  const drawn = rules.apply(
+    state,
+    { type: 'draw', source: 'deck' },
+    actor(state),
+    { seats, random: { next: () => drawRandom } },
+  ).state;
+  return rules.validateState(drawn, seats) as State;
 }
 function table(s: State, id?: string) {
   const actions = id ? rules.legalActions(s, id) : [];
@@ -45,7 +52,51 @@ function table(s: State, id?: string) {
     seats: seats.map((id) => ({ id, name: id })),
   } as unknown as TableProps['view']);
 }
+const flights = (state: State, seat?: string) => {
+  const t = table(state, seat);
+  return pathsFor(
+    t,
+    landscape(1280, 720, 6, !seat, false),
+    t.game.events.at(-1)!,
+  );
+};
 describe('Meadow table', () => {
+  it('projects only the public face after a physical exchange, even on the acting board', () => {
+    const start = apply(startWith('special-snorlax'), {
+      type: 'replace',
+      slot: 1,
+    });
+    const id = actor(start),
+      other = seats.find((i) => i !== id)!;
+    const state = apply(start, { type: 'swap', a: 1, b: 3 });
+    for (const viewer of [id, undefined]) {
+      const [a, b] = flights(state, viewer);
+      expect(a!.from).toBe(b!.to);
+      expect(b!.from).toBe(a!.to);
+      expect(a!.face).toBeNull();
+      expect(b!.face?.categoryId).toBe('special-snorlax');
+      expect(a!.lane).toBe(-b!.lane);
+    }
+    expect(flights(state, other)).toEqual([]);
+  });
+  it('orders clockwise covered returns before six independent face-up replacements', () => {
+    const first = startWith('special-team-rocket', 0.73);
+    expect(first.phase).toBe('rocket-pikachu');
+    const state = apply(first, { type: 'replace', slot: 3 });
+    const paths = flights(state);
+    const incoming = paths.filter((p) => p.phase === 'refill'),
+      outgoing = paths.filter((p) => p.phase === 'return');
+    expect(outgoing).toHaveLength(7);
+    expect(outgoing.every((p) => p.face === null)).toBe(true);
+    expect(incoming).toHaveLength(6);
+    expect(new Set(incoming.map((p) => p.delay)).size).toBe(6);
+    expect(incoming.every((p) => p.flip)).toBe(true);
+    for (const id of seats) {
+      const own = flights(state, id).filter((p) => p.phase === 'refill');
+      expect(own).toHaveLength(1);
+      expect(own[0]!.face).toEqual(table(state, id).game.boards[id]![3]!.card);
+    }
+  });
   it('aligns the group and the coin as one pair above either footer', () => {
     for (const [w, h] of [
       [568, 320],
@@ -131,6 +182,8 @@ describe('Meadow table', () => {
     expect(table(state, me).legal(me, 1)).toBe(false);
     state = apply(state, { type: 'peek', slot: 5 });
     expect(table(state, me).peek?.slot).toBe(5);
+    for (const id of [me, other, undefined])
+      expect(flights(state, id)).toEqual([]);
     expect(table(state).peek).toBeNull();
     expect(table(state, other).peek).toBeNull();
     expect(table(apply(state, { type: 'close-peek' }), me).peek).toBeNull();

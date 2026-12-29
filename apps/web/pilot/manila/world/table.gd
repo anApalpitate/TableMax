@@ -33,6 +33,7 @@ var hits := {}
 var people := []
 var boats := {}
 var tokens := {}
+var shadows := {}
 var movement := []
 var seen := 0.0
 var clock := 0.0
@@ -94,8 +95,11 @@ func present(model:Dictionary, size:Vector2, reduced:bool)->void:
 	var old_tokens := {}
 	var old_ships := {}
 	if travel:
-		for id in tokens:old_tokens[id] = tokens[id].global_position
-		for id in boats:old_ships[id] = boats[id].node.global_position
+		# A change between the close-up and the harbor also changes camera
+		# pitch. Carry a screen anchor across that cut, not the old world Z.
+		for id in tokens:old_tokens[id] = project(tokens[id].global_position)
+		for id in boats:old_ships[id] = project(boats[id].node.global_position)
+		if ready_pawn:old_tokens["#hand"] = project(ready_pawn.global_position)
 	gesture("cancel",Vector2.ZERO)
 	if stage: stage.free()
 	stage = A.node(self)
@@ -105,6 +109,7 @@ func present(model:Dictionary, size:Vector2, reduced:bool)->void:
 	hammer = null
 	ready_pawn = null
 	tokens.clear()
+	shadows.clear()
 	tags.clear()
 	hits.clear()
 	boats.clear()
@@ -147,6 +152,9 @@ func present(model:Dictionary, size:Vector2, reduced:bool)->void:
 	A.batch(trim)
 	_preview()
 	if travel:
+		for id in old_ships:
+			var anchor:Vector2=old_ships[id]
+			old_ships[id]=at(anchor.x,anchor.y,0.041)
 		_cross(prior,old_tokens,old_ships)
 	_pose(0.0)
 
@@ -177,16 +185,25 @@ func frame(area:Rect2,fill:Variant,level:=0.0)->void:
 	tablet(center.x,center.y,width+unit*0.071,height+unit*0.07,S.INK,level-0.034,0.052,0.199)
 	tablet(center.x,center.y,width,height,fill,level,0.062,0.161)
 
-func shade(x:float,y:float,width:float,height:float,level:=0.009,opacity:=0.49)->void:
+# Soft depth-tested contact patch on the actual support (including a
+# rolling deck). Unit mesh and materials are shared across successive moves.
+func contact(parent:Node3D,point:Vector3,width:float,depth:float,opacity:float)->MeshInstance3D:
 	var k:="shadow"+str(opacity)
 	if not A.materials.has(k):
 		var shadow:=ShaderMaterial.new()
 		shadow.shader=preload("res://shadow.gdshader")
 		shadow.set_shader_parameter("opacity",opacity)
 		A.materials[k]=shadow
-	var plane:=PlaneMesh.new()
-	plane.size=Vector2(width/unit,height/(unit*pitch))
-	A.part(trim,at(x,y,level),plane,A.materials[k])
+	if not A.geometry.has("footprint"):
+		var plane:=PlaneMesh.new()
+		plane.size=Vector2.ONE
+		A.geometry.footprint=plane
+	var mark_node:=A.part(parent,point,A.geometry.footprint,A.materials[k])
+	mark_node.scale=Vector3(width,1.0,depth)
+	return mark_node
+
+func shade(x:float,y:float,width:float,height:float,level:=0.009,opacity:=0.49)->void:
+	contact(trim,at(x,y,level),width/unit,height/(unit*pitch),opacity)
 
 func permit(id:String)->bool:
 	return m.live.has(id)
@@ -199,6 +216,7 @@ func pawn(parent:Node3D,post:String,place:Vector3,seat:int,factor:float)->Node3D
 	var p:=B.pawn(parent,place,S.LACQUER[seat])
 	p.scale=Vector3.ONE*factor
 	tokens[post]=p
+	shadows[post]=contact(parent,place+Vector3(0.018,0.003,0.009)*factor,0.247*factor,0.19*factor,0.62)
 	return p
 
 func ship(boat:Dictionary,x:float,y:float,width:float,turn:=0.0)->Node3D:
@@ -216,14 +234,18 @@ func ship(boat:Dictionary,x:float,y:float,width:float,turn:=0.0)->Node3D:
 	if m.page=="board" and slot>=0:
 		S.boarding_mark(vessel,S.socket(slot,id),m.host)
 	var base:=vessel.position
-	var shade_parent:=A.node(vessel,Vector3(0,-0.017,0))
-	var keel:=A.disc(shade_parent,Vector3.ZERO,0.877,0.009,"075068",-1,42)
-	keel.scale.z=0.333
-	for i in 5:
-		var wake:=A.ball(shade_parent,Vector3(-0.819-i*0.058,0,0.087*(1 if i%2 else -1)),Vector3(0.136-0.015*i,0.022,0.034),"b2efe0",8)
-		wake.rotation.y=0.1*i
-	A.batch(shade_parent)
-	boats[id]={"node":vessel,"base":base,"turn":turn,"width":width}
+	# Keep the waterline horizontal while the ship heels and pitches.
+	var waterline:=A.node(stage,base)
+	waterline.scale=vessel.scale
+	waterline.rotation.y=turn
+	contact(waterline,Vector3(0.044,0.0,0.037),2.36,0.911,0.67)
+	var spray:=A.node(waterline,Vector3(-0.672,0.008,0))
+	for side in [-1,1]:
+		for i in 7:
+			var crest:=A.ball(spray,Vector3(-0.082*i,0,side*(0.116+0.018*i)),Vector3(0.139-0.011*i,0.016,0.039-0.003*i),"c9f8e9" if i%2==0 else "79d2ce",8)
+			crest.rotation.y=0.204*side
+	A.batch(spray)
+	boats[id]={"node":vessel,"base":base,"turn":turn,"width":width,"water":waterline,"spray":spray,"distance":int(boat.get("pos",0)),"at_sea":boat.get("end","sea")=="sea"}
 	if m.page=="board" and slot>=0:
 		boats[id].berth=S.socket(slot,id)
 	var action:=str(boat.get("target",""))
@@ -387,16 +409,51 @@ func _cross(old:Dictionary, old_tokens:Dictionary, old_ships:Dictionary)->void:
 			var piece:Dictionary=boats[id]
 			if old_ships[id].distance_to(piece.base)>0.03:
 				piece.from=old_ships[id]
+				piece.stride=1
+				for vessel in old.boats:
+					if str(vessel.id)==str(id):
+						piece.stride=clampi(absi(int(piece.distance)-int(vessel.pos)),1,6)
+						break
 	for post in tokens:
 		var owner:=int(m.assignments.get(post,-1))
 		if owner<0 or old.assignments.get(post)==owner:continue
 		var p:Node3D=tokens[post]
 		var source:=at(origin.x,origin.y,0.31)
-		if owner!=int(m.local) and people[owner].visible:source=people[owner].position+Vector3.UP*0.424
-		if old.page=="board":
-			var post_id:="pirate-0" if post!="pirate-0" and old.assignments.get("pirate-0")==owner else "pirate-1"
-			source=old_tokens.get(post_id,old_ships.get("pirate",source))
-		movement.append({"piece":p,"to":p.position,"from":source,"duration":0.35})
+		if owner==int(m.local) and old_tokens.has("#hand"):
+			var hand:Vector2=old_tokens["#hand"]
+			source=at(hand.x,hand.y,0.143)
+		elif people[owner].visible:
+			source=people[owner].position+Vector3.UP*0.424
+		var boarding:bool=old.page=="board"
+		if boarding:
+			# A second pirate can also be promoted into the first seat.
+			# Only an actually vacated seat may be used as the launch site.
+			for post_id in ["pirate-0","pirate-1"]:
+				if post_id==post or old.assignments.get(post_id)!=owner or m.assignments.get(post_id)==owner:continue
+				if old_tokens.has(post_id):
+					var seat_point:Vector2=old_tokens[post_id]
+					source=at(seat_point.x,seat_point.y,0.263)
+					break
+		# Announce the physical berth, never a preselection. Project from the
+		# destination before the first travel pose displaces the figure.
+		var glint:Node3D
+		if boarding and post.begins_with("cargo-"):
+			glint=A.node(p.get_parent(),p.position+Vector3.UP*0.009)
+			var glaze:=A.mat("fff1ae").duplicate() as StandardMaterial3D
+			glaze.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+			A.hoop(glint,Vector3.ZERO,0.178,0.018,glaze,36)
+			for i in 8:
+				var offset:=Vector3(0.195,0.092 if i%2 else 0.057,0).rotated(Vector3.UP,TAU*i/8.0)
+				A.spar(glint,offset*0.95,offset*1.255,0.013,glaze,-1,8)
+			A.batch(glint)
+			glint.visible=false
+			var foot:=project(p.global_position)
+			var diameter:=clampf(p.global_basis.x.length()*unit*0.48,31.0,85.0)
+			mark("landed",foot.x,foot.y,diameter,diameter)
+		var distance:=source.distance_to(p.global_position)
+		var landing:Node3D=shadows[post]
+		var cast:=contact(voyage,source,0.27,0.178,0.41)
+		movement.append({"piece":p,"to":p.position,"from":source,"duration":0.58 if boarding else clampf(0.322+distance*0.044,0.38,0.62),"scale":p.scale,"ground":cast,"landing":landing,"boarding":boarding,"glint":glint})
 	var credited:Dictionary={}
 	# A repair obligation may already have credited these incomes on its
 	# previous step. Never pay or show those credits twice.
@@ -451,24 +508,57 @@ func _pose(_delta:float)->void:
 			var lift:=0.133 if still else 0.146+0.049*sin(t*4.25)
 			item.pointer.position=item.berth+Vector3.UP*lift
 			item.pointer.scale=Vector3.ONE*(1.29 if item.focused else 1.0)
-		var phase:=t*1.7+piece.position.x
+		var phase:=t*1.71+float(item.base.x)
+		var speed:=0.0
 		piece.position=item.base
 		if item.has("from"):
-			var p:=smoothstep(0.08,0.656,seen)
-			piece.position=item.from.lerp(item.base,p)
-			if p>=1.0:item.erase("from")
-		if not still:
-			piece.position.y+=sin(phase)*0.009
-			piece.rotation.z=sin(phase)*0.012
-			piece.rotation.x=cos(phase*0.74)*0.016
+			# A die is read before the hull travels. Ease through each printed
+			# subdivision without stopping on an intermediate decision.
+			var stride:int=item.stride
+			var fraction:=clampf((seen-(0.254 if journey else 0.0))/(0.31+stride*0.053),0.0,1.0)
+			var amount:=smoothstep(0.0,1.0,fraction)
+			var track:float=amount*stride
+			var distance:float=(floorf(track)+lerpf(fmod(track,1.0),smoothstep(0.0,1.0,fmod(track,1.0)),0.32))/stride
+			speed=sin(PI*fraction)
+			piece.position=item.from.lerp(item.base,distance)
+			if fraction>=1.0:item.erase("from")
+		item.water.position=Vector3(piece.position.x,0.011,piece.position.z)
+		item.spray.visible=item.at_sea or speed>0.0
+		item.spray.scale=Vector3(0.516+speed*0.936+sin(phase)*0.043,1.0,0.875+speed*0.27)
+		if not still and (item.at_sea or speed>0.0):
+			piece.position.y+=sin(phase)*0.012
+			piece.rotation.z=sin(phase)*0.014+speed*0.041
+			piece.rotation.x=cos(phase*0.74)*0.026
 	for effect in movement:
 		var part:Node3D=effect.piece
 		var f:=minf(1.0,seen/effect.duration)
 		var destination:Vector3=part.get_parent().to_global(effect.to)
-		part.global_position=effect.from.lerp(destination,smoothstep(0,1,f))
-		part.position.y+=sin(PI*f)*0.379
-		if f>=1.0 and effect.has("cash"):part.visible=false
-	if seen>0.97:movement.clear()
+		var travel:=smoothstep(0.0,1.0,f)
+		var arc:=4.0*f*(1.0-f)
+		var line:Vector3=effect.from.lerp(destination,travel)
+		if effect.has("cash"):
+			part.global_position=line+Vector3.UP*arc*0.379
+			part.rotation.z=arc*0.24
+			if f>=1.0:part.visible=false
+			continue
+		var height:=0.634 if effect.boarding else 0.463
+		var direction:=signf(destination.x-effect.from.x)
+		part.global_position=line+Vector3.UP*arc*height
+		var contact_time:=maxf(0.0,(seen-effect.duration)/0.177)
+		var rebound:=sin(PI*minf(contact_time,1.0))
+		part.rotation.z=-direction*(0.271*arc-0.154*rebound)
+		part.scale=effect.scale*Vector3(1.0+rebound*0.065,1.0-rebound*0.093,1.0+rebound*0.065)*(1.0+arc*0.19)
+		var patch:Node3D=effect.ground
+		patch.visible=f<0.89
+		patch.global_position=Vector3(line.x+0.051*arc,0.014,line.z+0.035*arc)
+		effect.landing.visible=f>0.77
+		if effect.glint:
+			var age:=clampf((seen-effect.duration+0.028)/0.403,0.0,1.0)
+			effect.glint.visible=age>0.0 and age<1.0
+			var radius:=0.59+smoothstep(0.0,0.48,age)*0.65
+			effect.glint.scale=Vector3(radius,1.0+age,radius)*(1.0-0.93*smoothstep(0.62,1.0,age))
+			effect.glint.rotation.y=age*0.44
+	if seen>0.97 and not movement.is_empty():movement.clear()
 # Let the compositor compile the actual surface variants while people join.
 # This is a material swatch. No table projection, targets or decisions exist.
 func warmup()->Node3D:

@@ -1,5 +1,5 @@
 import type { Layout } from './layout';
-import { terrain, figureMesh, type Figure } from './meadow';
+import { terrain, figureMesh, footing, type Figure } from './meadow';
 
 const vertex = `#version 300 es
 precision highp float;
@@ -35,6 +35,7 @@ flat in int finish;
 out vec4 outputColor;
 uniform vec4 lens;
 uniform sampler2DShadow shadow;
+uniform vec4 contact;
 float random(vec2 p){
    vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
    a+=dot(a,a.yzx+33.33);
@@ -90,6 +91,16 @@ void main(){
    }
    if(finish==6)painted=mix(painted,vec3(.73,.93,.95),.18);
    if(finish==7)painted=mix(painted,vec3(1.,1.,.995),.61);
+   // Ambient contact fades across the receiving wooden cap. Directional
+   // shadows are still rendered from the real meshes in the depth pass.
+   if(finish==2 && contact.z>0. && abs(xyz.z-37.)<.02){
+     vec2 foot=(xyz.xy-contact.xy)/contact.z;
+     float turn=sin(contact.w),side=cos(contact.w);
+     foot=mat2(side,turn,-turn,side)*foot;
+     vec2 sole=(vec2(abs(foot.x),foot.y)-vec2(.224,.092))/vec2(.235,.27);
+     vec2 body=(foot+vec2(.0,.16))/vec2(.69,.53);
+     painted*=1.-.42*exp(-dot(sole,sole)*1.45)-.32*exp(-dot(body,body)*1.7);
+   }
    float vignette=length((xyz.xy*vec2(1.,lens.z))/lens.xy-.5);
    outputColor=vec4(painted*(1.002-.126*vignette*vignette)+.026*fine,1.);
 }`;
@@ -141,6 +152,7 @@ export function sunlight(canvas: HTMLCanvasElement) {
   }));
   gl.useProgram(lit);
   gl.uniform1i(gl.getUniformLocation(lit, 'shadow'), 0);
+  const contact = gl.getUniformLocation(lit, 'contact');
   let current: Layout | undefined;
   type Layer = {
     buffer: WebGLBuffer;
@@ -230,7 +242,8 @@ export function sunlight(canvas: HTMLCanvasElement) {
         variants.set(draw, layer);
       }
       const { buffer, vertices, foreground, w, h, tilt, lift } = layer;
-      if (parts?.length && pawn?.parts !== parts) {
+      const pad = footing(layout, tilt, lift);
+      if (parts?.length && pad.size > 0 && pawn?.parts !== parts) {
         const mesh = figureMesh(layout, parts, tilt, lift);
         const handle = pawn?.buffer ?? gl.createBuffer();
         if (!handle) throw Error('Miniature buffer unavailable');
@@ -263,6 +276,15 @@ export function sunlight(canvas: HTMLCanvasElement) {
       for (const { shadow, program, lens, pass } of passes) {
         bind(buffer);
         gl.useProgram(program);
+        if (!shadow) {
+          gl.uniform4f(
+            contact,
+            pad.x,
+            pad.y,
+            parts?.length ? pad.size : 0,
+            pad.yaw,
+          );
+        }
         gl.bindFramebuffer(gl.FRAMEBUFFER, shadow ? frame : null);
         gl.bindTexture(gl.TEXTURE_2D, shadow ? null : atlas);
         gl.viewport(
@@ -282,7 +304,7 @@ export function sunlight(canvas: HTMLCanvasElement) {
           gl.clear(gl.DEPTH_BUFFER_BIT);
           gl.drawArrays(gl.TRIANGLES, foreground, vertices - foreground);
         }
-        if (parts?.length && pawn) {
+        if (parts?.length && pad.size > 0 && pawn) {
           bind(pawn.buffer);
           gl.drawArrays(gl.TRIANGLES, 0, pawn.vertices);
         }

@@ -1,0 +1,147 @@
+.pk-flights {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  overflow: hidden;
+}
+.pk-arc,
+.pk-wing,
+.pk-sleeve,
+.pk-air-shadow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.pk-arc {
+  perspective: 920px;
+  animation: pk-cast var(--travel) cubic-bezier(0.32, 0.06, 0.34, 1) var(--lag)
+    both;
+}
+.pk-arc[data-path='return'] {
+  z-index: -1;
+}
+.pk-air-shadow {
+  border-radius: 12%;
+  background: #172c32;
+  box-shadow: 0 4px 6px #1c2537;
+  animation: pk-travelling-shadow var(--travel) ease-in-out var(--lag) both;
+}
+.pk-wing {
+  transform-style: preserve-3d;
+  animation: pk-lift-card var(--travel) ease-in-out var(--lag) both;
+}
+.pk-sleeve {
+  transform-style: preserve-3d;
+  container-type: size;
+}
+.pk-arc .pk-tile {
+  width: 100%;
+  backface-visibility: hidden;
+  transform: translateZ(1.25px);
+  --pk-drop: 2px;
+}
+.pk-arc .pk-tile + .pk-tile {
+  transform: rotateY(180deg) translateZ(1.25px);
+}
+.pk-arc[data-flip='true'] .pk-sleeve {
+  animation: pk-turn-card var(--travel) cubic-bezier(0.39, 0.04, 0.27, 1)
+    var(--lag) both;
+}
+.pk-sleeve::before {
+  content: '';
+  position: absolute;
+  right: 0;
+  width: 2.5px;
+  height: 86%;
+  top: 7%;
+  background: linear-gradient(#fff9d6, #ab682f);
+  transform: translateX(50%) rotateY(90deg);
+}
+@keyframes pk-cast {
+  0% {
+    transform: translate(var(--take-x), var(--take-y)) scale(var(--take-scale));
+    opacity: 0;
+  }
+  6% {
+    opacity: 1;
+  }
+  49% {
+    transform: translate(var(--bend-x), var(--bend-y)) scale(var(--apex-scale));
+  }
+  93% {
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+    opacity: 0;
+  }
+}
+@keyframes pk-lift-card {
+  0%,
+  100% {
+    transform: none;
+  }
+  44% {
+    transform: translate3d(0, calc(var(--rise) * -0.32), var(--rise))
+      rotateZ(var(--twist)) rotateX(13deg);
+  }
+  88% {
+    transform: translateZ(3px) rotateX(-3deg);
+  }
+}
+@keyframes pk-travelling-shadow {
+  0%,
+  100% {
+    transform: translate(1px, 4px) scale(0.99);
+    opacity: 0.39;
+  }
+  49% {
+    transform: translate(calc(var(--rise) * 0.29), calc(var(--rise) * 0.43))
+      scale(0.86);
+    opacity: 0.18;
+  }
+}
+@keyframes pk-turn-card {
+  0%,
+  15% {
+    transform: rotateY(-180deg);
+  }
+  85%,
+  100% {
+    transform: none;
+  }
+}
+/* Hit areas stay attached to the saved layout. A new pick interrupts the flight. */
+.pk-meadow[data-still='false']
+  .pk-field
+  .pk-slot[data-transit='true']
+  .pk-tile {
+  animation: pk-dock var(--land) linear both;
+}
+@keyframes pk-dock {
+  0%,
+  91% {
+    opacity: 0;
+  }
+  98%,
+  100% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pk-flights {
+    display: none;
+  }
+  .pk-meadow[data-still='false']
+    .pk-field
+    .pk-slot[data-transit='true']
+    .pk-tile {
+    animation: none;
+  }
+}
+
+/* The card disappears behind the stand rather than covering a newly tossed coin. */
+.pk-ground .pk-flights[data-verb='draw'] {
+  z-index: 2;
+}

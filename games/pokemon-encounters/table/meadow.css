@@ -650,11 +650,16 @@
 }
 .pk-shadow {
   position: absolute;
-  bottom: 13%;
-  left: 22%;
-  width: 56%;
-  height: 13%;
-  background: radial-gradient(ellipse, #654e26a1, transparent 70%);
+  bottom: 12.4%;
+  left: 20%;
+  width: 60%;
+  height: 14%;
+  background: radial-gradient(
+    ellipse,
+    #52361fa8 5%,
+    #633f2675 30%,
+    transparent 71%
+  );
   pointer-events: none;
 }
 .pk-meadow[data-miniature='true'][data-garden='valley']
@@ -1129,34 +1134,6 @@
   }
   70% {
     transform: translateY(3%);
-  }
-}
-.pk-traces {
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  fill: none;
-  stroke-width: max(4px, calc(6 * var(--pk-size)));
-  stroke-linecap: round;
-  stroke-dasharray: 27 104;
-  filter: drop-shadow(1px 2px 1px #603214b0);
-  animation: pk-trace 0.67s ease-in-out both;
-}
-@keyframes pk-trace {
-  0% {
-    stroke-dashoffset: 28;
-    opacity: 0;
-  }
-  18%,
-  73% {
-    opacity: 1;
-  }
-  100% {
-    stroke-dashoffset: -101;
-    opacity: 0;
   }
 }
 @keyframes pk-hover {

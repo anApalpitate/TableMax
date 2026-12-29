@@ -149,8 +149,8 @@ export default function Meadow(props: TableProps) {
   const { publicTable, stamp } = t;
   const draw = t.dealt || t.phase === 'draw';
   const pawnId =
-    !props.light && !t.focus && !t.result && (!draw || publicTable)
-      ? t.member(t.actor ?? t.turnSeat)?.avatarId
+    !props.light && !t.result && (!publicTable || !t.focus)
+      ? t.member(t.me ?? t.actor ?? t.turnSeat)?.avatarId
       : undefined;
   const parts = useMemo(
     () => (pawnId ? props.avatarParts?.(pawnId) : undefined),
@@ -187,6 +187,7 @@ export default function Meadow(props: TableProps) {
     t,
     props,
     !!page || whole || d.first !== undefined || !!d.target || !!carry,
+    l,
   );
   const blocked = locked || posting || view.paused;
   const timeline = [identity(view), props.resync].join('/');

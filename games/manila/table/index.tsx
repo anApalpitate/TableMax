@@ -45,6 +45,7 @@ export default function Manila({
   const { g, scope, version } = p;
   const before = useRef<ReturnType<typeof passage> | null>(null);
   const arrival = useRef(false);
+  const stream = useRef(resync);
   const [scratch, store] = useState<{ scope: string; value: Draft } | null>(
     null,
   );
@@ -74,6 +75,9 @@ export default function Manila({
   const pending = locked || view.paused || saving;
   const animate =
     !reducedMotion &&
+    stream.current === resync &&
+    !document.hidden &&
+    !book &&
     (before.current?.version === version
       ? arrival.current
       : committed(before.current, p));
@@ -101,8 +105,9 @@ export default function Manila({
   useFoley(p, muted || !pilotAudio);
   useLayoutEffect(() => {
     arrival.current = animate;
+    stream.current = resync;
     before.current = p;
-  }, [p, animate]);
+  }, [p, animate, resync]);
   useLayoutEffect(() => {
     if (locked || book) setHint(null);
     if (sheet && (!book || (locked && !saving))) show(null);

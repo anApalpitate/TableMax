@@ -4,6 +4,37 @@ import { base, mid, standCentre, type Layout, type Rect } from './layout';
 
 export type Figure = ReturnType<NonNullable<TableProps['avatarParts']>>;
 
+// The top of the turned wooden stand is at height 37. The figure's feet,
+// the receiving shadow and the camera all share this world-space origin.
+export function footing(layout: Layout, tilt: number, lift: number) {
+  const { stage, unit } = layout;
+  if (!layout.publicTable) {
+    // On the player's table leave both draw piles and the entire card grid
+    // free. The small companion stands beside the tray on the near bank.
+    const margin = Math.min(layout.sources[0]!.x, stage.x + stage.w * 0.04);
+    const size = Math.min(margin * 0.377, stage.h * 0.155);
+    return {
+      x: (margin * 0.49) / unit,
+      y: ((stage.y + stage.h * 0.91) / unit + 37 * lift) / tilt,
+      size: margin >= 58 ? size / unit : 0,
+      yaw: 0.32,
+    };
+  }
+  const size = Math.min(stage.w * 0.382, stage.h * 0.343) / unit;
+  return {
+    x: mid(stage) / unit,
+    y:
+      ((stage.y + standCentre(layout)) / unit + 31 * lift) / tilt -
+      size * 0.136,
+    size,
+    // Face in toward the trays on both the wide and central podiums.
+    yaw: Math.max(
+      -0.285,
+      Math.min(0.285, (0.5 - mid(stage) / layout.w) * 0.84),
+    ),
+  };
+}
+
 export function figureMesh(
   layout: Layout,
   parts: Figure,
@@ -11,31 +42,60 @@ export function figureMesh(
   lift: number,
 ) {
   const mesh = new Mesh();
-  const { stage, unit } = layout;
-  const x0 = mid(stage) / unit;
-  const y0 = ((stage.y + standCentre(layout)) / unit + 31 * lift) / tilt;
-  // Set the shoulders into the actual cap. Tilt the face toward the camera
-  // while keeping the pivot at the contact point, independent of seat count.
-  const scale = Math.min(stage.w * 0.41, stage.h * 0.38) / unit;
-  const pitch = Math.asin(tilt) * 0.76,
+  const { x: x0, y: y0, size: scale, yaw } = footing(layout, tilt, lift);
+  if (!scale) return mesh;
+  if (!layout.publicTable) {
+    // One turned rim beneath the feet, drawn in the same depth pass.
+    mesh.drum(x0, y0, 1, scale * 1.14, 27, 0x8b4931, M.wood, 1, 36, 0.53);
+    mesh.drum(x0, y0, 28, scale * 1.18, 4, 0xf6c55d, M.brass, 1, 36, 0.53);
+    mesh.drum(x0, y0, 32, scale * 1.12, 4, 0x187865, M.wood, 1, 36, 0.53);
+    mesh.drum(x0, y0, 36, scale * 0.95, 1, 0xffdf90, M.wood, 1, 36, 0.53);
+  }
+  const pitch = Math.asin(tilt) * 0.78,
     c = Math.cos(pitch),
     s = Math.sin(pitch);
+  const turn = Math.sin(yaw),
+    side = Math.cos(yaw);
+  const world = (x: number, y: number, z: number): [number, number, number] => [
+    x0 + (side * x + turn * y) * scale,
+    y0 + (side * y - turn * x) * scale,
+    37 + z * scale,
+  ];
   for (const [x, y, z, rx, ry, rz, color, roll] of parts) {
     const cos = Math.cos(roll),
       sin = Math.sin(roll);
     mesh.ellipsoid(
       (a, b, d) => {
         const right = x + a * rx * cos - b * ry * sin;
-        const up = 0.76 - y - a * rx * sin - b * ry * cos;
+        const up = 0.852 - y - a * rx * sin - b * ry * cos;
         const front = z + d * rz;
+        // Turn the face first, then pitch toward the lens. Pitching the
+        // entire tilted silhouette around the deck normal offsets its crown.
+        const depth = side * front - turn * right;
         return [
-          x0 + right * scale,
-          y0 + (front * c - up * s) * scale,
-          37 + (up * c + front * s) * scale,
+          x0 + (side * right + turn * front) * scale,
+          y0 + (depth * c - up * s) * scale,
+          37 + (up * c + depth * s + 0.042) * scale,
         ];
       },
       color,
       Math.max(rx, ry, rz) > 0.3 ? 28 : 14,
+    );
+  }
+  // Two rounded, planted paws. No extra plinth underneath the character.
+  for (const sign of [-1, 1]) {
+    const coat = parts[0]?.[6] ?? 0xffedc2;
+    mesh.ellipsoid(
+      (a, b, d) =>
+        world(sign * 0.224 + a * 0.183, 0.092 + b * 0.22, 0.125 + d * 0.126),
+      coat,
+      20,
+    );
+    mesh.ellipsoid(
+      (a, b, d) =>
+        world(sign * 0.224 + a * 0.152, 0.158 + b * 0.166, 0.112 + d * 0.109),
+      0xffebc7,
+      16,
     );
   }
   return mesh;
