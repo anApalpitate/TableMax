@@ -142,10 +142,6 @@
     "readiness": "已入座 {seated} 人，至少需要 {minimum} 人；{ready} 人已准备",
     "minimumPlayers": "至少 {minimum} 人开局"
   },
-  "countdown": {
-    "current": "当前 {seconds} 秒",
-    "hint": "到时仅提醒，仍可继续选择。"
-  },
   "history": {
     "hint": "恢复到该选择之前。已看见的信息无法撤销；回退后保持暂停。",
     "results": "找到 {count} 个步骤，最近的在前。",

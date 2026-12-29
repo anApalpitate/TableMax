@@ -48,8 +48,6 @@ export function measureSettingsLayout({ header = false } = {}) {
     '.display-settings-current',
     '.display-settings-error',
     '.beginner-guidance-setting',
-    '.countdown-settings',
-    '.countdown-settings__saved',
     'output',
   ].join(',');
   const scope = header ? root.querySelector('.header-status') : root;
@@ -367,7 +365,7 @@ export async function installSettingsTextStress(doc) {
       ' example.invalid/' +
       'LongUnbrokenStatus'.repeat(6);
     for (const element of root.querySelectorAll(
-      'p, .countdown-settings__saved, .dialog-actions > button, .application-update__actions > button',
+      'p, .dialog-actions > button, .application-update__actions > button',
     )) {
       if (!element.checkVisibility({ checkVisibilityCSS: true })) continue;
       const node = [...element.childNodes].find(

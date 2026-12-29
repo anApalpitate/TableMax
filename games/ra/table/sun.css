@@ -238,7 +238,7 @@
   min-width: 0;
   color: #fff1c8;
 }
-.sun-bank .sun-now strong > span:not(.sun-person) {
+.sun-bank .sun-now strong > span {
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
@@ -247,20 +247,7 @@
   font-size: clamp(16px, 1.55cqw, 32px);
   color: #a9e3d6;
 }
-.sun-bank .sun-person {
-  display: inline-grid;
-  place-items: center;
-  flex: 0 0 auto;
-  color: #fff;
-  border-radius: 50%;
-  width: 1.51em;
-  height: 1.51em;
-  border: 1px solid #ffeeba;
-  line-height: 1;
-  box-shadow: 0 2px 0 #28190f67;
-  font-family: Georgia, 'Times New Roman', serif;
-  font-style: normal;
-}
+
 .sun-bank .sun-anchor,
 .sun-bank .sun-hit,
 .sun-flat > * {
@@ -320,8 +307,8 @@
   color: #fff2c3;
   font-size: clamp(18px, 1.79cqw, 38px);
 }
-.sun-bank .sun-note span,
-.sun-bank .sun-note b {
+.sun-bank .sun-note > span,
+.sun-bank .sun-note > b {
   max-width: 100%;
   white-space: nowrap;
   overflow: hidden;
@@ -535,7 +522,7 @@
   flex: 1;
   flex-wrap: nowrap;
 }
-.sun-bank .sun-pages nav span + span {
+.sun-bank .sun-pages nav .sun-person + span {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -980,26 +967,6 @@
   }
 }
 
-.sun-bank .sun-person:has(img) {
-  display: inline-flex;
-  align-items: center;
-  width: auto;
-  height: 1.68em;
-  gap: 0.16em;
-  aspect-ratio: auto;
-  border-radius: 1em;
-  padding: 0 0.34em 0 0.04em;
-  font-variant-numeric: tabular-nums;
-}
-.sun-bank .sun-person img {
-  width: 1.42em;
-  height: 1.42em;
-  flex: none;
-  border-radius: 50%;
-  object-fit: cover;
-  background: #fff3ce;
-}
-
 .sun-bank .sun-digest {
   display: grid;
   grid-template-columns: 1fr auto;
@@ -1163,7 +1130,7 @@
     max-width: none;
     justify-content: center;
   }
-  .sun-bank .sun-pages nav[aria-label='查看席位'] button > span + span {
+  .sun-bank .sun-pages nav[aria-label='查看席位'] button > .sun-person + span {
     display: none;
   }
   .sun-bank .sun-pages nav[aria-label='查看席位'] button[aria-pressed='true'] {
@@ -1251,4 +1218,51 @@
     padding-block: 1px;
     min-height: 44px;
   }
+}
+
+.sun-bank .sun-token {
+  display: inline-grid;
+  place-items: center;
+  vertical-align: middle;
+  width: 1.7em;
+  height: 1.7em;
+  box-sizing: border-box;
+  flex: none;
+  font: 900 max(16px, 0.96em)/1 var(--tm-digits, system-ui);
+  color: #382607;
+  text-shadow: 0 1px #fff5b6;
+  border: 2px solid #ae6426;
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 23%, #fffba6, #f9b838 80%);
+  box-shadow: inset 0 0 0 1px #fff2a4;
+}
+.sun-bank .sun-token[data-spent='true'] {
+  background: #28596c;
+  border-color: #d3974d;
+  color: #fff3be;
+  text-shadow: none;
+  box-shadow: inset 0 0 0 1px #062e3a;
+}
+.sun-bank .sun-note:has(.sun-person, .sun-token) {
+  padding-block: 2px;
+  gap: 1px;
+}
+.sun-bank .sun-now > span:has(.sun-person) {
+  white-space: nowrap;
+}
+.sun-bank .sun-note .sun-person,
+.sun-bank .sun-note .sun-token {
+  font-size: clamp(16px, 1.43cqw, 32px);
+}
+
+.sun-bank .sun-trade {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22em;
+  vertical-align: middle;
+  font-style: normal;
+}
+.sun-bank .sun-trade > span {
+  font: 800 1em/1 system-ui;
+  overflow: visible;
 }

@@ -191,7 +191,7 @@ await verifyTable('manila', async (env) => {
           .getByRole('button', { name: '菜单', exact: true })
           .tap();
         const settings = phone.frame.locator(
-          '.game-menu-settings .countdown-settings-control',
+          '.game-menu-settings .settings-control',
         );
         await settings.tap();
         const options = phone.frame.locator('.unified-settings-panel');

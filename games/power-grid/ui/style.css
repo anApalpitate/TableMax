@@ -1696,9 +1696,7 @@
   .pg-screen .pg-status-bar .pg-cash {
     font-size: 20px;
   }
-  .pg-screen.pg-screen--player .decision-countdown {
-    margin-left: auto;
-  }
+
   .pg-screen.pg-screen--player .pg-round {
     display: none;
   }

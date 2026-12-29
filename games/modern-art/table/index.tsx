@@ -96,7 +96,7 @@ function Header() {
   return (
     <header className="ma-nav">
       <LobbyButton />
-      <button type="button" aria-label="游戏菜单" onClick={menu}>
+      <button type="button" aria-label="设置" onClick={menu}>
         <MenuIcon />
       </button>
       <span className="ma-wordmark">现代艺术</span>
@@ -520,7 +520,7 @@ export default function ModernArt(props: TableProps) {
     return (
       <>
         <LobbyButton />
-        <button type="button" onClick={props.menu} aria-label="游戏菜单">
+        <button type="button" onClick={props.menu} aria-label="设置">
           等待画廊载入
         </button>
       </>

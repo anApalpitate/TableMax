@@ -6,7 +6,6 @@ export interface GameCatalogEntry {
   name: string;
   min: number;
   max: number;
-  decisionTimer?: boolean;
   defaultVariantId?: string;
   variants?: { id: string; name: string; description: string }[];
 }

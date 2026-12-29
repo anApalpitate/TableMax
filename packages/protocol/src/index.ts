@@ -30,11 +30,6 @@ import {
   AvatarImageSchema,
   type AvatarId,
 } from './avatars';
-import {
-  CountdownSecondsSchema,
-  DecisionClockSchema,
-  type DecisionClock,
-} from './countdown';
 export {
   AVATAR_PRESETS,
   AvatarIdSchema,
@@ -43,13 +38,6 @@ export {
   AvatarImageSchema,
   type AvatarId,
 } from './avatars';
-export {
-  COUNTDOWN_STEPS,
-  DEFAULT_COUNTDOWN_SECONDS,
-  CountdownSecondsSchema,
-  DecisionClockSchema,
-  type DecisionClock,
-} from './countdown';
 
 // Only public engineering diagnostics. No game state, identities, or data paths.
 export const HealthSchema = z.object({
@@ -142,12 +130,6 @@ export const CommandSchema = z
     revision: z.number().int().nonnegative(),
     branch: z.number().int().nonnegative(),
     command: z.discriminatedUnion('type', [
-      z
-        .object({
-          type: z.literal('set-countdown'),
-          seconds: CountdownSecondsSchema,
-        })
-        .strict(),
       z
         .object({ type: z.literal('set-play-mode'), mode: PlayModeSchema })
         .strict(),
@@ -396,15 +378,11 @@ export interface RoomView {
   restored: boolean;
   joinOpen: boolean;
   playMode: PlayMode;
-  countdownSeconds: number;
-  nextCountdownSeconds?: number | undefined;
-  decisionClock: DecisionClock | null;
   game: {
     id: string;
     name: string;
     min: number;
     max: number;
-    decisionTimer?: boolean | undefined;
     variantId?: string | undefined;
     releaseRef?: string | undefined;
     restoreOnly?: boolean | undefined;
@@ -418,7 +396,6 @@ export interface RoomView {
     name: string;
     min: number;
     max: number;
-    decisionTimer?: boolean | undefined;
     defaultVariantId?: string | undefined;
     variants?: { id: string; name: string; description: string }[] | undefined;
   }[];
@@ -495,16 +472,12 @@ export const RoomViewSchema = z
     restored: z.boolean(),
     joinOpen: z.boolean(),
     playMode: PlayModeSchema,
-    countdownSeconds: CountdownSecondsSchema,
-    nextCountdownSeconds: CountdownSecondsSchema.optional(),
-    decisionClock: DecisionClockSchema.nullable(),
     game: z
       .object({
         id: z.string(),
         name: z.string(),
         min: z.number().int().positive(),
         max: z.number().int().positive(),
-        decisionTimer: z.boolean().optional(),
         restoreOnly: z.boolean().optional(),
         botDifficulties: z.array(BotDifficultySchema).min(1).max(4).optional(),
         addBotDifficulties: z
@@ -529,7 +502,6 @@ export const RoomViewSchema = z
           name: z.string(),
           min: z.number().int().positive(),
           max: z.number().int().positive(),
-          decisionTimer: z.boolean().optional(),
           defaultVariantId: z.string().optional(),
           variants: z
             .array(

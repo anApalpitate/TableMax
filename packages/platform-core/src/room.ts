@@ -8,7 +8,6 @@ import {
   AVATAR_PRESETS,
   AvatarIdSchema,
   CommandSchema,
-  DEFAULT_COUNTDOWN_SECONDS,
   normalizePlayerName,
   playerNameTaken,
   playerNameError,
@@ -32,7 +31,6 @@ import {
   automaticDescriptor,
   synchronizeAutomaticClock,
 } from './automatic-timing';
-import { synchronizeDecisionClocks } from './countdown';
 import {
   createTransfer,
   decideTransfer,
@@ -149,7 +147,6 @@ export class RoomCoordinator {
                   id: game.rules.manifest.id,
                   name: game.rules.manifest.name,
                   ...game.rules.manifest.players,
-                  decisionTimer: game.rules.manifest.decisionTimer !== false,
                 },
                 load: async () => game,
               },
@@ -228,13 +225,6 @@ export class RoomCoordinator {
         true,
       );
       synchronizeActionClocks(
-        this.data,
-        this.data,
-        this.game?.rules ?? null,
-        Date.now(),
-        true,
-      );
-      synchronizeDecisionClocks(
         this.data,
         this.data,
         this.game?.rules ?? null,
@@ -329,7 +319,6 @@ export class RoomCoordinator {
       next.branch++;
       synchronizeAutomaticClock(next, next, game.rules, Date.now(), true);
       synchronizeActionClocks(next, next, game.rules, Date.now(), true);
-      synchronizeDecisionClocks(next, next, game.rules, Date.now(), true);
       this.persist(next);
       this.data = next;
       this.game = game;
@@ -393,8 +382,6 @@ export class RoomCoordinator {
       paused: false,
       joinOpen: true,
       playMode: 'play',
-      countdownSeconds: DEFAULT_COUNTDOWN_SECONDS,
-      decisionClocks: [],
       ...(game?.rules.setup
         ? { gameSetup: structuredClone(game.rules.setup.defaults) }
         : {}),
@@ -430,10 +417,6 @@ export class RoomCoordinator {
     if (sameRelease && game?.rules.setup && setup !== undefined)
       fresh.gameSetup = game.rules.setup.validate(structuredClone(setup));
     fresh.playMode = this.data.playMode!;
-    fresh.countdownSeconds =
-      (sameRelease ? this.data.nextCountdownSeconds : undefined) ??
-      this.data.countdownSeconds ??
-      DEFAULT_COUNTDOWN_SECONDS;
     fresh.seats = this.data.seats.map((seat) => ({
       ...seat,
       ready: seat.controller === 'bot',
@@ -514,7 +497,6 @@ export class RoomCoordinator {
     requireThat(!this.missingRelease, 'missing-game-release');
     synchronizeAutomaticClock(next, this.data, game?.rules ?? null, Date.now());
     synchronizeActionClocks(next, this.data, game?.rules ?? null, Date.now());
-    synchronizeDecisionClocks(next, this.data, game?.rules ?? null, Date.now());
     this.persist(next, extras);
     const savedAt = performance.now();
     this.data = next;
@@ -1229,12 +1211,6 @@ export class RoomCoordinator {
           next.endReason = '管理员结束';
           next.revision++;
           this.updateWindows(next);
-          synchronizeDecisionClocks(
-            next,
-            this.data,
-            this.game?.rules ?? null,
-            Date.now(),
-          );
           extras = { journal: [next] };
         }
         const fresh = this.lobbyWithSeats(game);
@@ -1252,18 +1228,6 @@ export class RoomCoordinator {
       case 'set-play-mode':
         host();
         next.playMode = c.mode;
-        break;
-      case 'set-countdown':
-        host();
-        requireThat(next.status !== 'playing', 'not-in-lobby');
-        requireThat(
-          this.game &&
-            this.game.rules.manifest.decisionTimer !== false &&
-            (next.status === 'lobby' || !this.game.restoreOnly),
-          'invalid-setting',
-        );
-        if (next.status === 'ended') next.nextCountdownSeconds = c.seconds;
-        else next.countdownSeconds = c.seconds;
         break;
       case 'join-open':
         host();
@@ -1510,12 +1474,6 @@ export class RoomCoordinator {
         if (c.returnToLobby) {
           next.revision++;
           this.updateWindows(next);
-          synchronizeDecisionClocks(
-            next,
-            this.data,
-            this.game?.rules ?? null,
-            Date.now(),
-          );
           const fresh = this.lobbyWithSeats();
           const reply: CommandReply = {
             ok: true,
@@ -1553,9 +1511,6 @@ export class RoomCoordinator {
             else fresh.releaseRef = nextGame.releaseRef;
           }
           fresh.playMode = next.playMode ?? 'play';
-          if (c.type === 'new-room' || nextGame !== this.game)
-            fresh.countdownSeconds =
-              next.countdownSeconds ?? DEFAULT_COUNTDOWN_SECONDS;
           const reply: CommandReply = {
             ok: true,
             revision: fresh.revision,

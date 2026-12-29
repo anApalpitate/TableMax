@@ -689,9 +689,8 @@ async function basicsAudit(hostSocket) {
   assert.equal(
     await page.getByRole('progressbar').count(),
     0,
-    'Paused offer has no countdown progress',
+    'Paused offer has no progress bar',
   );
-  await send(hostSocket, hostToken, { type: 'set-countdown', seconds: 5 });
   await send(hostSocket, hostToken, { type: 'resume' });
   const running = await view(phones[0].token);
   assert.equal(running.playMode, 'play');
@@ -731,7 +730,7 @@ async function basicsAudit(hostSocket) {
     assert.equal(
       await phones[index].page.getByRole('progressbar').count(),
       0,
-      'Offer has no countdown progress',
+      'Offer has no progress bar',
     );
   }
   await sleep(1100);
@@ -743,25 +742,6 @@ async function basicsAudit(hostSocket) {
   );
   assert.equal(unchangedOffer.decisionId, running.decisionId);
   assert.deepEqual(unchangedOffer.gameView, running.gameView);
-  const clockEvidencePath = resolve(
-    'artifacts/maintenance/v1.0.2/modern-art-polish-20261005/audio/portable-timer-final/results.json',
-  );
-  if (portable) {
-    try {
-      const clockEvidence = JSON.parse(
-        await readFile(clockEvidencePath, 'utf8'),
-      );
-      evidence.auctionClockIndependentEvidence = clockEvidencePath;
-      evidence.auctionClockIndependentResult =
-        clockEvidence.archiveSha256 === evidence.archiveSha256
-          ? clockEvidence.result
-          : 'unverified: evidence belongs to a different archive';
-    } catch (error) {
-      evidence.auctionClockIndependentResult =
-        'unverified: independent evidence unavailable';
-      evidence.auctionClockIndependentError = error.message;
-    }
-  }
   await send(hostSocket, hostToken, { type: 'pause' });
   assert.equal(
     await page.locator('.ma-waiting').count(),
@@ -787,13 +767,9 @@ async function basicsAudit(hostSocket) {
     await page.locator('.ma-notice > span').getAttribute('title'),
     '游戏已暂停',
   );
-  await send(hostSocket, hostToken, {
-    type: 'set-countdown',
-    seconds: before.countdownSeconds,
-  });
-  await projectionAudit('initial-sorting-clock');
+  await projectionAudit('initial-sorting');
   evidence.checks.push(
-    'Original/artist/auction sorting keeps saved hand IDs, identity and decision; offer has no timer/progress while paused or running and never advances itself; resumed maximum-length nickname offer and other-phone waiting fit 320/360; auction clock independent audit is recorded separately when available for this exact archive',
+    'Original/artist/auction sorting keeps saved hand IDs, identity and decision; offer has no timer/progress while paused or running and never advances itself; resumed maximum-length nickname offer and other-phone waiting fit 320/360',
   );
 }
 async function installMediaProbe(page) {

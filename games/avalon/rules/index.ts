@@ -146,7 +146,6 @@ function createRules(variant: Variant): GameRules {
       stateVersion: 1,
       players: { min: 5, max: 10 },
       assetNamespace: 'avalon',
-      decisionTimer: true,
     },
     initialize: (context) => initialize(context, variant) as JsonValue,
     validateState: (input, seats) =>

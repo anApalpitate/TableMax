@@ -366,7 +366,6 @@ for (let run = 0; run < 2; run++) {
         await setGuidance(phones[0], true, false);
         await setGuidance(phones[0], false, false);
         const after = await view(origin);
-        assert.equal(after.countdownSeconds, before.countdownSeconds);
         assert.deepEqual(after.gameView, before.gameView);
         assert.deepEqual(after.seats, before.seats);
         evidence.checks.push(

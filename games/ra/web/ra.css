@@ -83,12 +83,7 @@
   width: 30px;
 }
 .ra-header
-  :is(
-    .ra-home,
-    .ra-rule-control,
-    .room-management-control,
-    .countdown-settings-control
-  ) {
+  :is(.ra-home, .ra-rule-control, .room-management-control, .settings-control) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -103,12 +98,11 @@
   background: var(--ra-surface);
   cursor: pointer;
 }
-.ra-header
-  :is(.ra-rule-control, .countdown-settings-control, .room-management-control) {
+.ra-header :is(.ra-rule-control, .settings-control, .room-management-control) {
   width: 44px;
   padding: 0;
 }
-.ra-header :is(.ra-home, .ra-rule-control, .countdown-settings-control) svg {
+.ra-header :is(.ra-home, .ra-rule-control, .settings-control) svg {
   flex: none;
   width: 22px;
   height: 22px;

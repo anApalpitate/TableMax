@@ -11,8 +11,7 @@
     "id": "modern-art",
     "name": "现代艺术",
     "min": 3,
-    "max": 5,
-    "decisionTimer": true
+    "max": 5
   },
   "compatibility": {
     "sdk": 1,

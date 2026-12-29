@@ -1,18 +1,14 @@
+import { TableValue } from '@tablemax/web-host';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { INCOME, income } from '../data/economy';
-import {
-  city,
-  eventText,
-  fuelName,
-  resources,
-  type Page,
-  type Seat,
-} from './model';
+import { city, fuelName, resources, type Page, type Seat } from './model';
 import { Atlas } from './atlas';
 import { Market, FuelMarket } from './market';
 import {
   Confirm,
   DepotCards,
+  DispatchLine,
+  PlantNumber,
   FuelPiece,
   Icon,
   ink,
@@ -39,7 +35,11 @@ export function seatStatus(
   if (grid.actor === id) return '行动';
   if (['offer', 'auction', 'replace'].includes(grid.phase)) {
     if (grid.auction?.highBidder === id)
-      return '出价 ' + grid.auction.amount + ' 币';
+      return (
+        <>
+          出价 <TableValue kind="energy">{grid.auction.amount}</TableValue>
+        </>
+      );
     if (grid.auction?.passes.includes(id)) return '本次退出';
     if (grid.bought.includes(id)) return '已购';
     if (grid.passed.includes(id)) return '本轮跳过';
@@ -75,7 +75,9 @@ export function League() {
             data-saved={result?.actor === s.id}
           >
             <span>
-              <b className="kw-order">{i + 1}</b>
+              <b className="kw-order" title="行动顺位">
+                {i + 1}
+              </b>
               <Person seat={s} />
             </span>
             <span className="kw-possessions">
@@ -140,7 +142,9 @@ function Companies({ start }: { start: string | undefined }) {
             aria-pressed={s.id === current}
             onClick={() => view(s.id)}
           >
-            <b className="kw-order">{i + 1}</b>
+            <b className="kw-order" title="行动顺位">
+              {i + 1}
+            </b>
             <Person seat={s} />
             <span>{seatStatus(s, grid)}</span>
           </button>
@@ -164,7 +168,9 @@ function Companies({ start }: { start: string | undefined }) {
           </b>
           {p.cash !== null &&
             (current === me?.seatId || grid.phase === 'ended') && (
-              <b>{p.cash} 电币</b>
+              <b>
+                <TableValue kind="energy">{p.cash}</TableValue>
+              </b>
             )}
         </div>
         <DepotCards plants={p.plants} />
@@ -186,7 +192,9 @@ function Log() {
         [...grid.history].reverse().map((entry) => (
           <div data-kind={entry.verb} key={entry.id}>
             {entry.actor ? <Person seat={seat(entry.actor)} /> : <b>电网</b>}
-            <span>{eventText(entry)}</span>
+            <span>
+              <DispatchLine entry={entry} />
+            </span>
           </div>
         ))
       ) : (
@@ -220,7 +228,7 @@ function Tariff() {
       {n !== null && grid.phase !== 'ended' && (
         <p>
           {grid.phase === 'powering' ? '按当前供电' : '按全部城市满供'}可收{' '}
-          {income(n)} 电币
+          <TableValue kind="energy">{income(n)}</TableValue>
         </p>
       )}
       <p>
@@ -247,7 +255,7 @@ function Transfer() {
             {a.type === 'transfer' ? (
               <>
                 <Icon name="right" />
-                {a.toPlantId} 号
+                <PlantNumber n={a.toPlantId} />
               </>
             ) : (
               <>
@@ -328,8 +336,8 @@ export function Ledger({
                 {pages[p]}
               </button>
             ))}
-          <button title="游戏菜单" onClick={props.menu}>
-            菜单
+          <button title="设置" onClick={props.menu}>
+            设置
           </button>
           <button
             aria-label="关闭资料"

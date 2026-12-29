@@ -4,7 +4,6 @@ import type { JsonValue } from '@tablemax/game-sdk';
 import { MenuIcon, RulebookIcon } from '@tablemax/web-host';
 import {
   Settings,
-  DecisionCountdown,
   OverlayPanel,
   PlayModeBadge,
   PlayModeControl,
@@ -353,11 +352,6 @@ function ManilaScreen({ session }: { session: GameHost }) {
             </span>
           </button>
         )}
-        <DecisionCountdown
-          view={view}
-          connected={connected}
-          compact={role === 'player'}
-        />
         {!statusInToolbar && <PlayModeBadge mode={view.playMode} />}
         <div className="mn-stage-action">
           {role === 'player' &&

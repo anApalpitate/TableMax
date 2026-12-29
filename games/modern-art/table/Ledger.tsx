@@ -1,10 +1,10 @@
+import { TableValue } from '@tablemax/web-host';
 import { useId, useLayoutEffect, useRef } from 'react';
 import { marketValueParts } from '../ui/market-value';
 import { useMuseum } from './cabinet';
 import { Room } from './Room';
 import {
   currentArt,
-  numberOf,
   owned,
   salePayee,
   cardName,
@@ -46,7 +46,9 @@ export function Market({ short = false }: { short?: boolean }) {
                 <span>+{increment}</span>
               </>
             )}
-            <strong>{row.currentValue}</strong>
+            <strong>
+              <TableValue kind="coin">{row.currentValue}</TableValue>
+            </strong>
           </div>
         );
       })}
@@ -85,7 +87,7 @@ export function Revealed({ entry }: { entry: ModernArtLog }) {
       {game.seatOrder.map((id) => (
         <span key={id} data-won={entry.winner === id}>
           <Seat id={id} />
-          {entry.sealedBids![id]}
+          <TableValue kind="coin">{entry.sealedBids![id]}</TableValue>
         </span>
       ))}
     </span>
@@ -100,7 +102,7 @@ export function Sale({ entry }: { entry: ModernArtLog }) {
         <Seat id={entry.winner!} />
         {entry.amount ? (
           <>
-            以 {entry.amount} 入藏，付给
+            以 <TableValue kind="coin">{entry.amount}</TableValue> 入藏，付给
             {receiver ? <Seat id={receiver} /> : <span data-bank="">银行</span>}
           </>
         ) : (
@@ -140,9 +142,18 @@ function RecordBook() {
                   </span>
                 )}
                 <span>
-                  {entry.verb === 'pass' && entry.text === '确认当前价不加价。'
-                    ? '本次不加价。'
-                    : entry.text}
+                  {(entry.verb === 'bid' || entry.verb === 'set-price') &&
+                  entry.amount !== null ? (
+                    <>
+                      {entry.verb === 'bid' ? '出价' : '定价'}{' '}
+                      <TableValue kind="coin">{entry.amount}</TableValue>
+                    </>
+                  ) : entry.verb === 'pass' &&
+                    entry.text === '确认当前价不加价。' ? (
+                    '本次不加价。'
+                  ) : (
+                    entry.text
+                  )}
                 </span>
               </div>
             )}
@@ -191,7 +202,12 @@ function Gallery({ seat }: { seat?: string }) {
               {game.roundResult && (
                 <span>收入 +{game.roundResult.income[id]}</span>
               )}
-              {game.finalCash && <span>终局现金 {game.finalCash[id]}</span>}
+              {game.finalCash && (
+                <span>
+                  终局现金{' '}
+                  <TableValue kind="coin">{game.finalCash[id]}</TableValue>
+                </span>
+              )}
             </h3>
             <Works cards={works} />
           </section>
@@ -202,7 +218,6 @@ function Gallery({ seat }: { seat?: string }) {
 }
 
 function Title({ sheet }: { sheet: Sheet }) {
-  const { game } = useMuseum();
   if (typeof sheet === 'string')
     return {
       market: '画家行情',
@@ -210,9 +225,13 @@ function Title({ sheet }: { sheet: Sheet }) {
       record: '拍卖记录',
       hand: '我的手牌',
     }[sheet];
-  return 'seat' in sheet
-    ? '第 ' + numberOf(game, sheet.seat) + ' 席馆藏'
-    : cardName(sheet);
+  return 'seat' in sheet ? (
+    <>
+      <Seat id={sheet.seat} /> 馆藏
+    </>
+  ) : (
+    cardName(sheet)
+  );
 }
 
 function Content({ sheet }: { sheet: Sheet }) {
@@ -233,7 +252,8 @@ function Content({ sheet }: { sheet: Sheet }) {
       <Print card={sheet} />
       <figcaption>
         <Painter id={artist.id} /> 上拍 {artist.playedCount} 幅{' '}
-        {game.roundResult ? '兑付' : '暂估'} {artist.currentValue} / 幅<br />
+        {game.roundResult ? '兑付' : '暂估'}{' '}
+        <TableValue kind="coin">{artist.currentValue}</TableValue> / 幅<br />
         TableMax 原创演绎
       </figcaption>
     </figure>
@@ -374,7 +394,9 @@ export function Settle() {
                   </button>
                 )}
                 <Painter id={id} short />
-                {result.values[id]} / 幅
+                <i className="ma-rate">
+                  <TableValue kind="coin">{result.values[id]}</TableValue> / 幅
+                </i>
               </span>
             );
           })}
@@ -400,9 +422,13 @@ export function Settle() {
                   : result.paintings[id]!.length + ' 幅'}
               </span>
               <span data-payout={result.income[id]}>
-                收入 +{result.income[id]}
+                收入 <TableValue kind="coin">+{result.income[id]}</TableValue>
               </span>
-              {game.finalCash && <strong>现金 {game.finalCash[id]}</strong>}
+              {game.finalCash && (
+                <strong>
+                  现金 <TableValue kind="coin">{game.finalCash[id]}</TableValue>
+                </strong>
+              )}
             </button>
           ))}
         </div>

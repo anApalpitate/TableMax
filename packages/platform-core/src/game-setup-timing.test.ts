@@ -269,10 +269,6 @@ it('freezes grace on pause/restart, resists reminder resets and resets a rollbac
   const { room, repository, a, b } = await fixture();
   await act(room, a, 'open');
   vi.advanceTimersByTime(100);
-  expect(await send(room, { type: 'set-countdown', seconds: 40 })).toEqual({
-    ok: false,
-    reason: 'not-in-lobby',
-  });
   expect(room.view(b).actionTiming?.[0]?.remainingMs).toBe(400);
   await send(room, { type: 'pause' });
   vi.advanceTimersByTime(5000);

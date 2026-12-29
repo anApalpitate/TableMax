@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { Action, Role } from '../types';
 import { ROLE_NAMES, configuredRoles } from '../config';
-import { Account } from './Notices';
-import { alignment, teamCount, type Council } from './council';
+import { Account, Seal, Mission as MissionMark, Votes, Limit } from './Notices';
+import { alignment, type Council } from './council';
 import roles from '../../../assets/games/avalon/roles.webp?url';
 import mordred from '../../../assets/games/avalon/mordred.webp?url';
 import oberon from '../../../assets/games/avalon/oberon.webp?url';
@@ -43,11 +43,10 @@ function Portrait({ role }: { role: Role }) {
 // A seat portrait is public. The caller selects which seats the current
 // viewer may link to a role; a public ledger never infers hidden roles.
 function Person({ t, id }: { t: Council; id: string }) {
-  const src = t.portrait(id);
   return (
     <span className="avl-person">
-      {src && <img src={src} alt="" />}
-      <span>{t.who(id)}</span>
+      <Seal t={t} id={id} />
+      <span>{t.seat(id).name}</span>
     </span>
   );
 }
@@ -250,12 +249,14 @@ function History({ t }: { t: Council }) {
               data-result={q ? (q.succeeded ? 'success' : 'fail') : undefined}
             >
               <b>
-                第{i + 1}次 · {n}人
+                <MissionMark n={i + 1} /> {n}人
               </b>
               <span>
-                {q
-                  ? (q.succeeded ? '成功' : '失败') + ' · ' + q.failCount + '张'
-                  : g.questFailThresholds[i] + '张即败'}
+                {q ? (
+                  (q.succeeded ? '成功' : '失败') + ' · ' + q.failCount + '张'
+                ) : (
+                  <Limit n={g.questFailThresholds[i]!} />
+                )}
               </span>
             </li>
           );
@@ -291,8 +292,11 @@ function History({ t }: { t: Council }) {
             key={q.proposalNumber}
           >
             <b>
-              <span>任务 {q.questNumber}</span> 第 {q.proposalNumber} 队{' '}
-              <em>{q.approved ? '通过' : '否决'}</em> {teamCount(q)}
+              <span>
+                任务 <MissionMark n={q.questNumber} />
+              </span>{' '}
+              第 <i className="avl-group">{q.proposalNumber}</i> 队{' '}
+              <em>{q.approved ? '通过' : '否决'}</em> <Votes q={q} />
             </b>
             <p>
               队长 <Person t={t} id={q.leader} /> 提名{' '}

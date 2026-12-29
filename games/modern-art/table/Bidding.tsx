@@ -1,3 +1,4 @@
+import { TableValue } from '@tablemax/web-host';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { Action, CardFace } from '../ui/view';
 import { closingOffer } from '../ui/market-value';
@@ -168,14 +169,20 @@ function Price({ lot }: { lot: Lot }) {
         </>
       ) : (
         <>
-          一口价 <b>{lot.fixedPrice}</b>
+          一口价{' '}
+          <b>
+            <TableValue kind="coin">{lot.fixedPrice}</TableValue>
+          </b>
         </>
       );
     default:
       return lot.highBidder ? (
         <>
           <Seat id={lot.highBidder} />
-          出价 <b>{lot.currentBid}</b>
+          出价{' '}
+          <b>
+            <TableValue kind="coin">{lot.currentBid}</TableValue>
+          </b>
         </>
       ) : (
         <>无人出价</>

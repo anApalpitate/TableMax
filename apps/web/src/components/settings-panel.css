@@ -20,7 +20,6 @@
 .settings-panel--preferences .box-overlay-panel__content,
 .settings-panel--preferences .box-overlay-panel__content > *,
 .settings-panel--preferences .beginner-guidance-setting > *,
-.settings-panel--preferences .countdown-settings > *,
 .settings-panel--preferences .display-settings-choice > *,
 .settings-panel--preferences .display-settings-current > * {
   min-width: 0;
@@ -41,7 +40,6 @@
   min-width: 0;
 }
 .settings-panel .beginner-guidance-setting,
-.settings-panel .countdown-settings,
 .settings-panel .display-settings-choice,
 .settings-panel .display-settings-current {
   padding: 8px 12px;
@@ -249,8 +247,7 @@
   :is(
     .display-settings-choice,
     .display-settings-current,
-    .beginner-guidance-setting,
-    .countdown-settings
+    .beginner-guidance-setting
   ) {
   min-width: 0;
   padding: 5px 0;
@@ -294,16 +291,11 @@
 .settings-section > p {
   margin: 2px 0;
 }
-.settings-section
-  :is(.game-setup-settings, .countdown-settings)
-  .dialog-actions {
+.settings-section .game-setup-settings .dialog-actions {
   justify-content: end;
   margin: 4px 0 0;
 }
-.settings-section
-  :is(.game-setup-settings, .countdown-settings)
-  .dialog-actions
-  > button {
+.settings-section .game-setup-settings .dialog-actions > button {
   flex: 0 1 auto;
 }
 .settings-section .settings-volume-row {
@@ -323,14 +315,6 @@
   min-width: 3.5em;
   text-align: end;
   font-variant-numeric: tabular-nums;
-}
-.settings-section .countdown-settings__row output {
-  grid-column: -2;
-}
-.unified-settings-panel .countdown-settings__row output {
-  border: 0;
-  padding: 0;
-  background: transparent;
 }
 @media (max-width: 420px) {
   .settings-tabs button {
@@ -509,23 +493,22 @@ body:has(.settings-panel--preferences[open]) {
 
 /* Pair related controls on short landscape screens without changing tab order. */
 @media (max-height: 480px) and (min-width: 550px) {
-  .dialog-surface.overlay-panel.table-menu:has(.unified-settings-panel) {
+  .dialog-surface.overlay-panel.table-menu.unified-settings-panel {
     width: min(780px, 96vw);
     max-height: 96dvh;
     --box-panel-inset: 10px;
   }
-  .table-menu .unified-settings-panel > .panel-heading {
+  .table-menu.unified-settings-panel > .panel-heading {
     padding-block: 0 4px;
     margin-bottom: 2px;
   }
-  .table-menu .unified-settings-panel > .box-overlay-panel__content {
+  .table-menu.unified-settings-panel > .box-overlay-panel__content {
     gap: 4px;
   }
-  .table-menu .unified-settings-panel .settings-section {
+  .table-menu.unified-settings-panel .settings-section {
     min-height: 0;
   }
-  .table-menu
-    .unified-settings-panel
+  .table-menu.unified-settings-panel
     :is(.settings-basic, .settings-game[data-split]) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 20px;
@@ -550,30 +533,28 @@ body:has(.settings-panel--preferences[open]) {
   .table-menu .settings-basic .tm-volume {
     grid-area: 2 / 2;
   }
-  .table-menu
-    .unified-settings-panel
+  .table-menu.unified-settings-panel
     .settings-section
     :is(
       .display-settings-choice,
       .tm-control,
       .tm-volume,
-      .countdown-settings,
       .beginner-guidance-setting
     ) {
     min-height: 44px;
     padding-block: 0;
   }
   /* A game can expose multiple rows. Preserve their intrinsic total height. */
-  .table-menu .unified-settings-panel .settings-section .game-setup-settings {
+  .table-menu.unified-settings-panel .settings-section .game-setup-settings {
     min-block-size: min-content;
     padding-block: 0;
   }
-  .table-menu .unified-settings-panel .settings-section .tm-subhead {
+  .table-menu.unified-settings-panel .settings-section .tm-subhead {
     margin-block: 3px;
     min-height: 32px;
     padding-block: 2px;
   }
-  .table-menu .unified-settings-panel .settings-section .tm-explanation {
+  .table-menu.unified-settings-panel .settings-section .tm-explanation {
     margin: 0 0 4px;
     padding: 4px 8px;
   }

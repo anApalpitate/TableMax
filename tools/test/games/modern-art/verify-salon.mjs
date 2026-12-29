@@ -141,9 +141,9 @@ async function checkResult(client, table, saved) {
       String(table.winners.includes(id)),
     );
     if (table.finalCash)
-      assert.match(
-        await receipt.innerText(),
-        new RegExp('现金 ' + saved.cash[id] + '$'),
+      assert.equal(
+        await receipt.locator('strong [data-value=coin]').innerText(),
+        String(saved.cash[id]),
       );
     else assert.equal(table.players[id].cash, null);
   }

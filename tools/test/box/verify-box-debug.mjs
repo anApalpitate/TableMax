@@ -174,7 +174,7 @@ async function fit(page, label) {
     });
     const text = [
       ...document.querySelectorAll(
-        '.lobby-readiness, .display-settings-fields label, .display-settings-metrics dt, .countdown-settings p',
+        '.lobby-readiness, .display-settings-fields label, .display-settings-metrics dt',
       ),
     ].map((node) => ({
       text: node.textContent,
@@ -499,7 +499,6 @@ try {
   await capture(host, 'pokemon-uploaded-avatar');
   await box(host);
   await box(phone, 'player');
-  assert.equal((await view()).decisionClock, null);
   await seats(phone);
   await phone
     .getByRole('button', { name: '人机 3座位操作', exact: true })
@@ -525,19 +524,11 @@ try {
   assert.equal(state.ownerSeatId, playerId);
   assert.equal(state.seats[0].avatarId, customId);
   await host.getByRole('button', { name: '游戏设置', exact: true }).click();
-  await host.getByRole('slider').press('Home');
-  for (let n = 0; n < 6; n++)
-    await host.getByRole('slider').press('ArrowRight');
-  await host.getByRole('button', { name: '保存设置', exact: true }).click();
-  await until(
-    async () => (await view()).countdownSeconds === 25,
-    'reminder saved',
-  );
   await fit(host, 'power-grid-settings');
   await capture(host, 'power-grid-settings');
   await host.keyboard.press('Escape');
   await check(
-    'Playing removal hints first; confirmed atomic switch retains all six identities and avatars, then game reminder settings save',
+    'Playing removal hints first; confirmed atomic switch retains all six identities and avatars',
   );
   const publicReady = desktop.waitForEvent('window');
   await host.getByRole('button', { name: '管理设置', exact: true }).click();

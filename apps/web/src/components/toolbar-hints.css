@@ -56,7 +56,7 @@ body .toolbar-hint[data-side='above']:after {
 }
 body button .tm-emblem,
 body .table-menu .table-menu-tools button svg.tm-emblem,
-body .table-playfield [aria-label='游戏菜单'] svg.tm-emblem {
+body .table-playfield [aria-label='设置'] svg.tm-emblem {
   width: clamp(30px, 1.95vw, 42px);
   height: auto;
   max-height: 100%;

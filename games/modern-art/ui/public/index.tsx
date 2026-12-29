@@ -477,7 +477,6 @@ export function AuctionStage({
   view,
   names,
   portraits,
-  countdown,
   activityMessage,
   waitingNotice,
   management = false,
@@ -485,7 +484,6 @@ export function AuctionStage({
   view: ModernArtView;
   names: Record<string, string>;
   portraits?: Record<string, string>;
-  countdown?: ReactNode;
   activityMessage?: string | undefined;
   waitingNotice?: ReactNode;
   opening?: ReactNode;
@@ -605,7 +603,6 @@ export function AuctionStage({
               </strong>
             </SaleRecord>
           )}
-        {countdown}
       </section>
     );
   const title =
@@ -626,12 +623,6 @@ export function AuctionStage({
   return (
     <section className="ma-auction" aria-label="拍卖台">
       <GalleryWall layout={auction.kind + auction.cards.length} />
-      {(countdown ||
-        (view.self &&
-          view.phase === 'auction' &&
-          (auction.kind === 'open' || auction.kind === 'sealed'))) && (
-        <div className="ma-auction__countdown">{countdown}</div>
-      )}
       <div className="ma-auction__label">
         <span className="ma-auction__mark" aria-hidden="true">
           <AuctionMark kind={auction.kind} />

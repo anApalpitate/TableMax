@@ -468,12 +468,16 @@ test('shared changes select explicit dependencies and broad Vitest cannot silent
   );
   const shared = selectUnitTests(root, 'shared').selected;
   assert.ok(shared.includes('apps/server/src/interactions.test.ts'));
-  assert.ok(!shared.includes('packages/platform-core/src/countdown.test.ts'));
+  assert.ok(
+    !shared.includes('packages/platform-core/src/modern-art-auction.test.ts'),
+  );
   const affected = selectUnitTests(
     root,
     'shared,game:pokemon-encounters,game:modern-art',
   ).selected;
-  assert.ok(affected.includes('packages/platform-core/src/countdown.test.ts'));
+  assert.ok(
+    affected.includes('packages/platform-core/src/modern-art-auction.test.ts'),
+  );
   assert.ok(!affected.includes('apps/server/src/game-registry.test.ts'));
   assert.deepEqual(
     scopedVitestIncludes(root, undefined, [

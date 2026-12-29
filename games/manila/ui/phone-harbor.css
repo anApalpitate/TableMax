@@ -242,27 +242,7 @@
     color: #0e5b53;
     background: transparent;
   }
-  .mn-screen.mn-screen--player[data-mn-layout='P']
-    .mn-status
-    .decision-countdown {
-    min-height: 34px;
-    padding: 2px 5px 4px;
-    border-radius: 7px;
-  }
-  .mn-screen.mn-screen--player[data-mn-layout='P']
-    .mn-status
-    .decision-countdown
-    > strong {
-    font-size: 20px;
-    line-height: 22px;
-  }
-  .mn-screen.mn-screen--player[data-mn-layout='P']
-    .mn-status
-    .decision-countdown
-    > svg {
-    width: 16px;
-    height: 16px;
-  }
+
   .mn-screen.mn-screen--player[data-mn-layout='P'] .mn-stage-action:empty {
     display: none;
   }

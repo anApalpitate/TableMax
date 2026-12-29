@@ -14,6 +14,8 @@ export type RecordLine = {
   seat: string | null;
   tiles: Tile[];
   gap?: true;
+  bid?: number;
+  trade?: { value: number | null; received: number | null };
 };
 
 type Stamp = Pick<
@@ -73,7 +75,11 @@ export function publicRecord(t: Table, old?: Table) {
   if (bidding) {
     const previous = before?.auction?.bids.length ?? 0;
     for (const b of bidding.bids.slice(previous))
-      push(b.disk ? '出价 ' + b.disk : '跳过', b.seat);
+      lines.push(
+        b.disk === null
+          ? { label: '跳过', seat: b.seat, tiles: [] }
+          : { label: '出价', bid: b.disk, seat: b.seat, tiles: [] },
+      );
   }
   if (close && sale && !sale.winner) push(allPass(sale.cause), null);
   for (const cue of g.scenes) {
@@ -81,16 +87,12 @@ export function publicRecord(t: Table, old?: Table) {
       case 'won': {
         const amount = sale ? paid(sale) : g.center;
         const items = cue.tiles.map(({ id }) => face(id));
-        push(
-          '交出 ' +
-            amount +
-            '，换回 ' +
-            cue.disk +
-            '，' +
-            (items.length ? '拍得 ' + items.length + ' 枚' : '仅换盘'),
-          cue.seat,
-          items,
-        );
+        lines.push({
+          label: '成交换盘',
+          trade: { value: amount, received: cue.disk },
+          seat: cue.seat,
+          tiles: items,
+        });
         break;
       }
       case 'god':

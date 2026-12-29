@@ -108,7 +108,7 @@ export async function checkTablePaint(frame, id, role, light = false) {
     const actor = (spec.role ? root.querySelector(spec.role) : root).dataset;
     const rect = subject.getBoundingClientRect();
     const bounds = root.getBoundingClientRect();
-    const menu = root.querySelector('header [aria-label="游戏菜单"]');
+    const menu = root.querySelector('header [aria-label="设置"]');
     const home = root.querySelector('header a[aria-label="返回大厅"]');
     const b = home?.getBoundingClientRect();
     const button = menu.getBoundingClientRect();

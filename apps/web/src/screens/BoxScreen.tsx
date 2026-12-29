@@ -35,7 +35,7 @@ import { PlayModeBadge } from '../components/PlayModeBadge';
 import { AvatarPicker } from '../components/AvatarPicker';
 import { AvatarUpload } from '../components/AvatarUpload';
 import { GameIntroduction } from '../components/GameIntroduction';
-import { Settings } from '../components/CountdownSettings';
+import { Settings } from '../components/Settings';
 import { BeginnerGuidanceSetting } from '@tablemax/web-host';
 import { LobbyReadiness } from '../components/LobbyReadiness';
 import { BotInformation } from '../components/BotInformation';

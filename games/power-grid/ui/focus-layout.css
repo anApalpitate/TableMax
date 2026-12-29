@@ -99,9 +99,7 @@
 .pg-screen.pg-screen--player .pg-status-bar .pg-cash {
   margin-left: auto;
 }
-.pg-screen.pg-screen--player .pg-status-bar .decision-countdown {
-  margin-left: auto;
-}
+
 .pg-screen .pg-phone-pages {
   flex: 1;
   min-height: 0;
@@ -392,9 +390,6 @@
   }
   .pg-screen.pg-screen--player .pg-toolbar .pg-brand-name {
     display: none;
-  }
-  .pg-screen.pg-screen--player .pg-status-bar .decision-countdown {
-    font-size: 16px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

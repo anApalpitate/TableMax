@@ -344,7 +344,7 @@ function TablePause({
       <div className="table-pause-actions">
         {home}
         <button type="button" className="secondary" onClick={menu}>
-          <MenuIcon /> 游戏菜单
+          <MenuIcon /> 设置
         </button>
         {session.canControl && (
           <button
@@ -398,7 +398,7 @@ class TableBoundary extends Component<
           重新加载
         </button>
         <button type="button" className="secondary" onClick={this.props.menu}>
-          游戏菜单
+          设置
         </button>
       </div>
     ) : (

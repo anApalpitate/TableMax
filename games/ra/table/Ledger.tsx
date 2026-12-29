@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { PlayerMark, TableValue } from '@tablemax/web-host';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { holdingsBreakdown, scoreDelta } from '../rules/scoring';
 import {
   face,
@@ -27,24 +28,59 @@ export type Page =
   | { page: 'recent' }
   | { page: 'auction' };
 
-export function Portrait({
+export function Portrait({ t, p }: { t: Table; p: Seat }) {
+  return (
+    <PlayerMark
+      className="sun-person"
+      name={t.who(p.seat)}
+      image={t.portrait(p.seat)}
+      number={t.num(p.seat)}
+      tint={ink(t.tint(p.seat))}
+    />
+  );
+}
+export function Player({
   t,
-  p,
-  children,
+  id,
 }: {
   t: Table;
-  p: Seat;
-  children?: ReactNode;
+  id?: string | null | undefined;
 }) {
-  const face = t.portrait(p.seat);
-  return (
-    <span
-      className="sun-person"
-      style={{ backgroundColor: ink(t.tint(p.seat)) }}
+  const p = t.get(id);
+  return p ? <Portrait t={t} p={p} /> : null;
+}
+export function Disk({
+  value,
+  spent = false,
+}: {
+  value: number | null;
+  spent?: boolean;
+}) {
+  return value === null ? null : (
+    <i
+      className="sun-token"
+      data-spent={spent}
+      role="img"
+      aria-label={(spent ? '停用盘 ' : '太阳盘 ') + value}
     >
-      {face && <img src={face} alt="" />}
-      {children ?? t.num(p.seat)}
-    </span>
+      {value}
+    </i>
+  );
+}
+export function Exchange({
+  value,
+  received,
+}: {
+  value: number | null;
+  received: number | null;
+}) {
+  return (
+    <>
+      <i className="sun-trade">
+        <Disk value={value} /> <span aria-label="换回">→</span>{' '}
+        <Disk value={received} spent />
+      </i>
+    </>
   );
 }
 export function Gallery({
@@ -175,7 +211,15 @@ function Bidding({
           <div key={b.seat}>
             <Portrait t={t} p={t.get(b.seat)!} />
             {t.who(b.seat)}
-            <b>{b.disk === null ? '跳过' : '出价 ' + b.disk}</b>
+            <b>
+              {b.disk === null ? (
+                '跳过'
+              ) : (
+                <>
+                  出价 <Disk value={b.disk} />
+                </>
+              )}
+            </b>
           </div>
         ))}
       </div>
@@ -370,11 +414,21 @@ export function Ledger({
                     {t.last.winner ? (
                       <span>
                         <Portrait t={t} p={t.get(t.last.winner)!} />{' '}
-                        {t.who(t.last.winner)} 出 {paid(t.last)}，换回{' '}
-                        {t.last.received}
-                        {t.last.tiles?.length
-                          ? '，拍得 ' + t.last.tiles.length + ' 枚石板'
-                          : ''}
+                        <Exchange
+                          value={paid(t.last)}
+                          received={t.last.received}
+                        />
+                        {t.last.tiles?.length ? (
+                          <>
+                            {' '}
+                            拍得{' '}
+                            <TableValue kind="stone">
+                              {t.last.tiles.length}
+                            </TableValue>
+                          </>
+                        ) : (
+                          ''
+                        )}
                       </span>
                     ) : (
                       <span>
@@ -400,7 +454,26 @@ export function Ledger({
                         <b>{t.who(event.seat)}</b>
                       </>
                     )}
-                    <span>{event.label}</span>
+                    <span>
+                      {event.trade ? (
+                        <>
+                          <Exchange {...event.trade} />{' '}
+                          {event.tiles.length ? (
+                            <TableValue kind="stone">
+                              {event.tiles.length}
+                            </TableValue>
+                          ) : (
+                            '仅换盘'
+                          )}
+                        </>
+                      ) : event.bid !== undefined ? (
+                        <>
+                          出价 <Disk value={event.bid} />
+                        </>
+                      ) : (
+                        event.label
+                      )}
+                    </span>
                   </div>
                   {event.tiles.length > 0 && <Gallery items={event.tiles} />}
                 </div>

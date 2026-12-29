@@ -1203,3 +1203,25 @@
     display: none;
   }
 }
+
+.u8-notice .tm-player-mark {
+  font-size: 16px;
+}
+.u8-played {
+  display: inline-grid;
+  place-items: center;
+  vertical-align: middle;
+  min-width: 1.38em;
+  height: 1.52em;
+  font: 900 16px/1 var(--tm-digits, system-ui);
+  border: 2px solid #fff9e3;
+  box-shadow: 0 1px 3px #0c151baa;
+  border-radius: 4px;
+  color: white;
+  text-shadow:
+    0 1px 2px #13293a,
+    0 0 3px #142535;
+}
+.u8-line .tm-table-value {
+  color: #ffdb83;
+}

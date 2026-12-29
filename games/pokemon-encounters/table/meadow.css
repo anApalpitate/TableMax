@@ -229,11 +229,10 @@
   font-size: var(--pk-type);
 }
 .pk-badge:has(img) {
-  margin-inline-start: max(17px, calc(19 * var(--pk-size)));
+  margin-inline-start: max(11px, calc(13 * var(--pk-size)));
 }
 .pk-badge img + b {
-  inset: 50% calc(100% - 2px) auto auto;
-  transform: translateY(-50%);
+  inset: auto calc(100% - 7px) -1px auto;
   width: max(19px, calc(20 * var(--pk-size)));
   aspect-ratio: 1;
   font-size: var(--pk-small);
@@ -1292,4 +1291,51 @@
   border: 1px solid #ebc26c;
   padding: 0.24em 0.76em;
   font-size: var(--pk-small);
+}
+
+.pk-hero .pk-replace {
+  width: min(100%, 17em);
+}
+.pk-replace strong {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  position: relative;
+}
+.pk-replace strong .pk-animal {
+  position: relative;
+  inset: auto;
+  width: clamp(22px, 1.4em, 44px);
+  height: clamp(22px, 1.4em, 44px);
+  object-fit: contain;
+  transform: none;
+}
+.pk-replace strong i {
+  font: 800 max(16px, 0.9em)/1.1 var(--tm-digits, system-ui);
+  background: #ffefbe;
+  color: #46251a;
+  border-radius: 5px;
+  padding: 1px 3px;
+}
+.pk-replace strong .pk-tile.pk-back {
+  position: relative;
+  inset: auto;
+  width: 1.26em;
+  height: 1.54em;
+  border-radius: 4px;
+  box-shadow: none;
+  border-width: 1px;
+  transform: none;
+}
+
+.pk-replace strong .pk-tile.pk-back {
+  container-type: size;
+}
+.pk-replace .pk-back .pk-emblem {
+  border-width: 1px;
+}
+.pk-replace .pk-back::before,
+.pk-replace .pk-back::after {
+  inset: 1px;
 }

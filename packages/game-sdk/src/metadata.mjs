@@ -90,7 +90,6 @@ export function projectGameRuntime(module, overrides = {}) {
   return {
     schemaVersion: module.schemaVersion,
     ...catalog,
-    // decisionTimer is a rules capability, not a library browsing field.
     catalog: clone(module.catalog),
     compatibility: clone(module.compatibility),
     entries: clone(overrides.entries ?? module.entries),

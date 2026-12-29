@@ -1109,8 +1109,9 @@
     gap: 0.14em;
     min-height: 44px;
   }
-  .ma-receipts .ma-paddle {
-    width: 1.28em;
+  .ma-receipts .ma-paddle.tm-player-mark {
+    width: 2.18em;
+    font-size: 16px;
   }
   .ma-closing .ma-label {
     max-width: 96%;
@@ -1460,5 +1461,24 @@
   }
   .ma-hall .ma-label:has(.ma-auction-kind) .ma-artist {
     font-size: 16px;
+  }
+}
+
+.ma-receipts button > :is([data-payout], strong) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.18em;
+  white-space: nowrap;
+}
+.ma-ranks > span > .ma-rate {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.22em;
+  white-space: nowrap;
+}
+@container salon (width < 750px) {
+  .ma-receipts button:has(strong) {
+    grid-template-columns: max-content minmax(0, 1fr) 2.65em 6.65em;
   }
 }

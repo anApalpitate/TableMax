@@ -12,8 +12,7 @@
     "id": "uno",
     "name": "UNO",
     "min": 2,
-    "max": 6,
-    "decisionTimer": true
+    "max": 6
   },
   "compatibility": {
     "sdk": 1,

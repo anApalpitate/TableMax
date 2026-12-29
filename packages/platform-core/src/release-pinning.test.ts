@@ -156,10 +156,7 @@ it.each([
     expect(reply).toMatchObject({ ok: false, reason: 'too-many-seats' });
     expect(repository.value).toEqual(saved);
     expect(repository.writes).toBe(writes);
-    expect({ ...room.view(room.hostToken), decisionClock: null }).toEqual({
-      ...before,
-      decisionClock: null,
-    });
+    expect(room.view(room.hostToken)).toEqual(before);
     const restored = await RoomCoordinator.open(registry, repository);
     expect(restored.view().game?.releaseRef).toBe(a);
     expect(restored.view().game?.max).toBe(rules.manifest.players.max);

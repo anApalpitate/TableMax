@@ -230,16 +230,7 @@
   font-variant-numeric: tabular-nums lining-nums;
   text-shadow: 0 2px 2px #011e1d87;
 }
-.ma-screen[data-ma-viewport] .ma-auction .ma-decision-progress {
-  background: #062e2a;
-  box-shadow: 0 1px #d1bf9447;
-}
-.ma-screen[data-ma-viewport]
-  .ma-auction
-  .ma-decision-progress:not(.ma-decision-progress--paused)
-  span {
-  background: linear-gradient(#ffeda6, #e3ac50);
-}
+
 .ma-screen[data-ma-viewport]
   .ma-auction
   :is(.ma-auction__mark, .ma-theme__price-tag) {

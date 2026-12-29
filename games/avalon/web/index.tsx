@@ -5,7 +5,6 @@ import type { JsonValue } from '@tablemax/game-sdk';
 import { MenuIcon, RulebookIcon } from '@tablemax/web-host';
 import {
   Settings,
-  DecisionCountdown,
   OverlayPanel,
   PlayModeBadge,
   PlayModeControl,
@@ -394,7 +393,6 @@ function AvalonScreen({ session }: { session: GameHost }) {
               )}
             </div>
             <div className="av-status-tools">
-              <DecisionCountdown view={view} connected={connected} compact />
               {notice && <strong className="av-notice">{notice}</strong>}
               {canControl && view.paused && (
                 <button

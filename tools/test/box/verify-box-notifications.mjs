@@ -47,7 +47,7 @@ import ${JSON.stringify(resolve('apps/web/src/styles.css'))};
 import ${JSON.stringify(resolve('apps/web/src/screens/box-screen.css'))};
 const root=createRoot(document.getElementById('root'));
 const game={id:'pokemon-encounters',name:'宝可梦奇遇：皮卡丘和朋友们',min:2,max:6};
-const base={revision:12,instanceId:'fixture',branch:0,status:'lobby',game,catalog:[game],seats:[],ownerSeatId:null,joinOpen:true,gameView:null,history:[],lifecycleActions:[],playMode:'play',decisionClock:null,capabilities:{manage:false}};
+const base={revision:12,instanceId:'fixture',branch:0,status:'lobby',game,catalog:[game],seats:[],ownerSeatId:null,joinOpen:true,gameView:null,history:[],lifecycleActions:[],playMode:'play',capabilities:{manage:false}};
 function Box(){
  const [message,setMessage]=useState(''),[name,setName]=useState('朋友'),[credential,setCredential]=useState(''),[patch,setPatch]=useState({});
  const admission=useAdmission(!credential,setCredential,setMessage);

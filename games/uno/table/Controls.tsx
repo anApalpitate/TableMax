@@ -5,9 +5,15 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from 'react';
-import { LobbyButton, MenuIcon, type TableProps } from '@tablemax/web-host';
+import {
+  LobbyButton,
+  MenuIcon,
+  TableValue,
+  PlayerMark,
+  type TableProps,
+} from '@tablemax/web-host';
 import { COLORS, type Action, type Card } from '../types';
-import { COLOR_LABELS } from '../data/catalog';
+import { COLOR_LABELS, cardLabel } from '../data/catalog';
 import { markerPositions, type Driver, type Drag } from './circuit';
 import { type Box } from './layout';
 import { type Position, describe } from './decisions';
@@ -58,6 +64,66 @@ export function DriverFlag({ t, id }: { t: Position; id: string }) {
     <span className="u8-driver" data-number={n + 1} style={idStyle(n)}>
       {face && <img src={face} alt="" />}
       {n + 1}
+    </span>
+  );
+}
+
+export function Rider({ t, id }: { t: Position; id: string }) {
+  const n = t.g.seatOrder.indexOf(id);
+  return (
+    <PlayerMark
+      name={t.name(id)}
+      number={n + 1}
+      image={t.portrait(id)}
+      tint={seatInk(n)}
+    />
+  );
+}
+export function ActionNotice({ t }: { t: Position }) {
+  const action = t.latest;
+  if (!action) return null;
+  const card = action.card;
+  // Only format the original public event. Never match text in player nicknames.
+  const parts = action.text.split(/(座位\s*\d+|下一位|\d+ 张)/g);
+  return (
+    <span className="u8-notice" aria-label={t.raw}>
+      {parts.map((part, i) => {
+        if (part.startsWith('座位')) {
+          const seat = t.g.seatOrder[Number(part.slice(2)) - 1];
+          if (seat) return <Rider key={i} t={t} id={seat} />;
+        }
+        if (part === '下一位' && action.targets.length === 1)
+          return <Rider key={i} t={t} id={action.targets[0]!} />;
+        if (/^\d+ 张$/.test(part))
+          return (
+            <TableValue key={i} kind="cards">
+              {part}
+            </TableValue>
+          );
+        if (card) {
+          const label = cardLabel(card.id),
+            idx = part.indexOf(label);
+          if (idx >= 0 && /(?:打出|开局牌)\s*$/.test(part.slice(0, idx)))
+            return (
+              <span key={i}>
+                {part.slice(0, idx)}
+                <i
+                  className="u8-played"
+                  style={{
+                    backgroundColor: card.color ? paint[card.color] : '#1a2337',
+                  }}
+                  aria-label={label}
+                  role="img"
+                  title={label}
+                >
+                  {glyph(card)}
+                </i>
+                {part.slice(idx + label.length)}
+              </span>
+            );
+        }
+        return part;
+      })}
     </span>
   );
 }
@@ -139,12 +205,7 @@ export function Hood({ ctx }: { ctx: Controls }) {
   return (
     <header className="u8-hood" style={{ height: f.bar }}>
       <LobbyButton />
-      <button
-        type="button"
-        aria-label="游戏菜单"
-        title="游戏菜单"
-        onClick={p.menu}
-      >
+      <button type="button" aria-label="设置" title="设置" onClick={p.menu}>
         <MenuIcon />
       </button>
       {rivals.length ? (
@@ -318,7 +379,7 @@ export function PublicTrack({ ctx }: { ctx: Controls }) {
       </div>
       {t.cost > 0 && (
         <div className="u8-float u8-levy" style={at(f.w * 0.72, f.desk.y)}>
-          累计补 <b>{t.cost}</b> 张
+          累计补 <TableValue kind="cards">{t.cost} 张</TableValue>
         </div>
       )}
       <div
@@ -326,7 +387,7 @@ export function PublicTrack({ ctx }: { ctx: Controls }) {
         className="u8-float u8-news"
         style={at(f.w * 0.5, f.h - Math.max(27, f.inner * 0.045))}
       >
-        {t.raw || '已经发牌'}
+        {t.latest ? <ActionNotice t={t} /> : '已经发牌'}
       </div>
     </>
   );
@@ -439,7 +500,9 @@ function Response({ ctx }: { ctx: Controls }) {
   return (
     <div className="u8-float u8-response" style={at(f.w * 0.86, f.top)}>
       {t.cost > 0 ? (
-        <strong>累计补 {t.cost} 张</strong>
+        <strong>
+          累计补 <TableValue kind="cards">{t.cost} 张</TableValue>
+        </strong>
       ) : pass ? (
         <strong>只能出新摸的牌</strong>
       ) : (
@@ -515,17 +578,18 @@ export function Cockpit({ ctx }: { ctx: Controls }) {
   // The reference colour is public. Only a completed challenge can reveal
   // evidence, and only to the challenger.
   const challenge = t.find('challenge-draw-four') && g.drawFour;
-  const reminder = challenge
-    ? '上家有' +
-      COLOR_LABELS[challenge.previousColor] +
-      '牌才违规，质疑错多摸 2 张'
-    : t.myTurn && t.cost && !t.plays.length
-      ? '补 ' + t.cost + ' 张后跳过本回合'
-      : caught && g.unoWindow
-        ? g.seatOrder.indexOf(g.unoWindow.seatId) +
-          1 +
-          ' 号还没喊 UNO，抓到罚摸 2 张'
-        : undefined;
+  const reminder = challenge ? (
+    '上家有' +
+    COLOR_LABELS[challenge.previousColor] +
+    '牌才违规，质疑错多摸 2 张'
+  ) : t.myTurn && t.cost && !t.plays.length ? (
+    '补 ' + t.cost + ' 张后跳过本回合'
+  ) : caught && g.unoWindow ? (
+    <>
+      {' '}
+      <Rider t={t} id={g.unoWindow.seatId} /> 还没喊 UNO，抓到罚摸 2 张
+    </>
+  ) : undefined;
   return (
     <>
       <button
@@ -586,7 +650,7 @@ export function Cockpit({ ctx }: { ctx: Controls }) {
           data-table-hint={reminder ? t.raw : undefined}
           data-rule={!!reminder}
         >
-          {reminder || t.raw || '已发牌'}
+          {reminder || (t.latest ? <ActionNotice t={t} /> : '已发牌')}
         </div>
         {shout ? (
           <button
@@ -604,12 +668,16 @@ export function Cockpit({ ctx }: { ctx: Controls }) {
             disabled={locked || wait > 0}
             onClick={() => submit(caught)}
           >
-            {wait > 0
-              ? (Math.ceil(wait / 100) / 10).toFixed(1) + ' 秒后可抓'
-              : '抓漏 ' +
-                (caught.type === 'catch-uno' && f.w < 740
-                  ? g.seatOrder.indexOf(caught.target) + 1 + ' 号'
-                  : t.name(caught.type === 'catch-uno' ? caught.target : ''))}
+            {wait > 0 ? (
+              (Math.ceil(wait / 100) / 10).toFixed(1) + ' 秒后可抓'
+            ) : (
+              <>
+                抓漏{' '}
+                {caught.type === 'catch-uno' && (
+                  <Rider t={t} id={caught.target} />
+                )}
+              </>
+            )}
           </button>
         ) : (
           <button

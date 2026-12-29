@@ -24,7 +24,7 @@ test('development transform drops detailed module imports before bundling', asyn
           name: 'Example',
           min: 2,
           max: 6,
-          decisionTimer: true,
+          internalOnly: true,
         },
         library: { tags: ['cards'], searchTerms: ['alias'] },
         cover: 'assets/games/example/cover.webp',
@@ -50,7 +50,7 @@ test('development transform drops detailed module imports before bundling', asyn
     assert.match(output, /alias/);
     assert.doesNotMatch(
       output,
-      /DO_NOT_BUNDLE|import\.meta\.glob|decisionTimer/,
+      /DO_NOT_BUNDLE|import\.meta\.glob|internalOnly/,
     );
     assert.deepEqual(directories, [resolve(root, 'games')]);
     assert.deepEqual(watched, [resolve(directory, 'game-module.json')]);

@@ -1,8 +1,6 @@
-import { useId, useState, type ReactNode } from 'react';
-import { COUNTDOWN_STEPS, DEFAULT_COUNTDOWN_SECONDS } from '@tablemax/protocol';
+import { useState, type ReactNode } from 'react';
 import type { RoomSession } from '../session/useRoomSession';
 import { BoxOverlayPanel } from './BoxOverlayPanel';
-import { feedbackText } from '../content/feedback';
 import { SoundSetting } from './SoundSetting';
 import {
   InteractionEffectsSetting,
@@ -15,11 +13,9 @@ import { BotLearningSettings } from './BotLearningSettings';
 import {
   MenuIcon,
   PreferencesIcon,
-  SettingHelp,
   SettingLockHelp,
   type GameClient,
 } from '@tablemax/web-host';
-import './countdown.css';
 import './settings-panel.css';
 
 const tabs = [
@@ -35,17 +31,20 @@ export function Settings({
   localGamePreferences,
   iconOnly = false,
   gameClient,
+  table,
 }: {
   session: RoomSession;
   children?: ReactNode;
   localGamePreferences?: ReactNode;
   iconOnly?: boolean;
   gameClient?: GameClient;
+  table?: { close(): void; tools: ReactNode; actions: ReactNode };
 }) {
-  const [tab, setTab] = useState<(typeof tabs)[number][0] | null>(null);
+  const [tab, setTab] = useState<(typeof tabs)[number][0] | null>(
+    table ? 'basic' : null,
+  );
   const { view, role } = session;
   const playing = view?.status === 'playing';
-  const hasTimer = view?.game?.decisionTimer === true;
   // A box can switch titles without leaving this screen. Resolve only the
   // selected module, on demand, and retain its draft while visiting other tabs.
   const [visited, setVisited] = useState(false);
@@ -73,23 +72,31 @@ export function Settings({
   const hasGameSetup = view?.game?.setup !== undefined;
   return (
     <>
-      <button
-        type="button"
-        className="secondary icon-label-control countdown-settings-control"
-        aria-label="设置"
-        aria-haspopup="dialog"
-        title="设置"
-        onClick={() => setTab('basic')}
-      >
-        <MenuIcon />
-        {!iconOnly && <span>设置</span>}
-      </button>
+      {!table && (
+        <button
+          type="button"
+          className="secondary icon-label-control settings-control"
+          aria-label="设置"
+          aria-haspopup="dialog"
+          title="设置"
+          onClick={() => setTab('basic')}
+        >
+          <MenuIcon />
+          {!iconOnly && <span>设置</span>}
+        </button>
+      )}
       {tab && (
         <BoxOverlayPanel
           title="设置"
-          className="settings-panel settings-panel--preferences unified-settings-panel"
+          navigation={!!table}
+          subpageClassName="table-menu"
+          className={
+            (table ? 'table-menu ' : '') +
+            'settings-panel settings-panel--preferences unified-settings-panel'
+          }
           iconBack
           close={() => {
+            table?.close();
             setTab(null);
             setVisited(false);
           }}
@@ -113,6 +120,7 @@ export function Settings({
                 <span>{label}</span>
               </button>
             ))}
+            {table?.tools}
           </nav>
           <section
             className="settings-section settings-basic"
@@ -123,19 +131,18 @@ export function Settings({
             <SoundSetting showSpeaker host={session.isHost} />
             <InteractionEffectsSetting role={role} />
             <ShootingFloatingWindowSetting role={role} />
+            {table?.actions}
           </section>
           <section
             className="settings-section settings-game"
-            data-split={
-              (!!local && (hasGameSetup || hasTimer) && !learning) || undefined
-            }
+            data-split={(!!local && hasGameSetup && !learning) || undefined}
             aria-label="游戏设置"
             data-locked={playing || undefined}
             hidden={tab !== 'game'}
             inert={tab !== 'game'}
           >
             <div className="settings-rules">
-              {(hasGameSetup || hasTimer) && (
+              {hasGameSetup && (
                 <div className="tm-subhead">
                   <PreferencesIcon kind="game" />
                   本桌规则
@@ -151,7 +158,6 @@ export function Settings({
                     settings={client.SetupSettings}
                   />
                 )}
-                {hasTimer && <CountdownPreference session={session} />}
               </SettingLockHelp.Provider>
             </div>
             {loading &&
@@ -175,7 +181,7 @@ export function Settings({
               {local}
             </div>
             {learning && <BotLearningSettings session={session} />}
-            {!loading && !hasGameSetup && !hasTimer && !local && !learning && (
+            {!loading && !hasGameSetup && !local && !learning && (
               <p>当前玩法没有可配置的游戏选项。</p>
             )}
           </section>
@@ -190,93 +196,5 @@ export function Settings({
         </BoxOverlayPanel>
       )}
     </>
-  );
-}
-
-function CountdownPreference({ session }: { session: RoomSession }) {
-  const { view } = session;
-  const ended = view?.status === 'ended';
-  const saved =
-    (ended ? view?.nextCountdownSeconds : undefined) ??
-    view?.countdownSeconds ??
-    DEFAULT_COUNTDOWN_SECONDS;
-  const source = `${view?.instanceId}:${view?.status}:${saved}`;
-  const [draft, setDraft] = useState<{ source: string; seconds: number }>();
-  const [attempted, setAttempted] = useState(false);
-  const sliderId = useId();
-  const seconds = draft?.source === source ? draft.seconds : saved;
-  const editable =
-    session.isHost &&
-    (view?.status === 'lobby' || (ended && !view.game?.restoreOnly));
-  return (
-    <div className="countdown-settings">
-      <div className="countdown-settings__row">
-        <SettingHelp
-          id={`${sliderId}-label`}
-          label="思考时间提醒"
-          hint={feedbackText('countdown.hint')}
-        />
-        {session.isHost && (
-          <input
-            id={sliderId}
-            aria-labelledby={`${sliderId}-label`}
-            type="range"
-            min="0"
-            max={COUNTDOWN_STEPS.length - 1}
-            step="1"
-            value={COUNTDOWN_STEPS.findIndex((value) => value === seconds)}
-            aria-valuetext={`${seconds} 秒`}
-            disabled={
-              !editable || session.locked || session.awaitingConfirmation
-            }
-            onChange={(event) => {
-              setDraft({
-                source,
-                seconds: COUNTDOWN_STEPS[Number(event.target.value)]!,
-              });
-              setAttempted(false);
-            }}
-          />
-        )}
-        <output htmlFor={session.isHost ? sliderId : undefined}>
-          {seconds} 秒
-        </output>
-      </div>
-      {editable && attempted && (
-        <p role="status">
-          {session.awaitingConfirmation
-            ? feedbackText('common.waitingForSave')
-            : session.message}
-        </p>
-      )}
-      {editable && (
-        <div className="dialog-actions">
-          {attempted && session.awaitingConfirmation && (
-            <button
-              type="button"
-              className="secondary"
-              disabled={!session.connected}
-              onClick={session.retry}
-            >
-              重试确认
-            </button>
-          )}
-          <button
-            type="button"
-            disabled={
-              session.locked ||
-              session.awaitingConfirmation ||
-              seconds === saved
-            }
-            onClick={() => {
-              setAttempted(true);
-              session.command({ type: 'set-countdown', seconds });
-            }}
-          >
-            保存思考时间
-          </button>
-        </div>
-      )}
-    </div>
   );
 }

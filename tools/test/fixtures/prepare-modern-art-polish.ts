@@ -26,10 +26,6 @@ import type {
 import type { Command } from '../../../packages/protocol/src';
 import { AvatarIdSchema } from '../../../packages/protocol/src';
 type GameCommand = Command['command'];
-type FixtureCountdownSeconds = Extract<
-  GameCommand,
-  { type: 'set-countdown' }
->['seconds'];
 import { prepare as preparePokemon } from './prepare-pokemon';
 import {
   rules as sourcePokemonRules,
@@ -154,7 +150,6 @@ export async function prepareThreeDigit(
   work: string,
   count: 4 | 5,
   binding?: DesktopFixtureGameBinding,
-  countdownSeconds?: FixtureCountdownSeconds,
 ) {
   const { rules, bot, dataIdentity, variantId, releaseRef } = fixtureRuntime(
     sourceRules,
@@ -216,11 +211,6 @@ export async function prepareThreeDigit(
       });
       await command(player.token, { type: 'ready', ready: true });
     }
-    if (countdownSeconds !== undefined)
-      await command(room.hostToken, {
-        type: 'set-countdown',
-        seconds: countdownSeconds,
-      });
     await command(room.hostToken, { type: 'start' });
     while (steps < 450) {
       const publicView = room.view(room.hostToken).gameView as ModernArtView;
@@ -375,7 +365,6 @@ export async function prepare<Count extends 3 | 4 | 5>(
   includeEnded = false,
   capturedAuctionKinds: readonly AuctionKind[] = ['open', 'sealed'],
   binding?: DesktopFixtureGameBinding,
-  countdownSeconds?: FixtureCountdownSeconds,
 ) {
   const { rules, bot, dataIdentity, variantId, releaseRef } = fixtureRuntime(
     sourceRules,
@@ -466,11 +455,6 @@ export async function prepare<Count extends 3 | 4 | 5>(
       type: 'set-owner',
       seatId: players[0]!.id,
     });
-    if (countdownSeconds !== undefined)
-      await command(room.hostToken, {
-        type: 'set-countdown',
-        seconds: countdownSeconds,
-      });
     await command(room.hostToken, { type: 'start' });
     await remember('offer');
     const wantedKinds = [...capturedAuctionKinds];

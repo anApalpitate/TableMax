@@ -134,8 +134,8 @@ window.renderAvalon=({count=10,phase='discussion',role='host',long=false,paused=
  window.expectedActions=rules.legalActions(state,self);
  const game=rules.project(state,{role:role==='player'?'player':'public',seatId:role==='player'?self:undefined});
  window.projectedGame=game;
- const session={role,connected:true,locked:false,canControl:role==='host'||phase==='ended',message:'',messageKind:'saved',admissionPending:false,awaitingConfirmation:false,feedback:null,errorId:'',motion:[],command:c=>{if(c.type==='game')window.appliedState=apply(state,c.action,self);window.commands.push(c);},view:{instanceId:'host-layout',branch:0,revision:1,status:state.phase==='ended'?'ended':'playing',paused,playMode:'play',gameView:game,decisionId:rules.decisions(state)[0]?.id??null,countdownSeconds:30,decisionClock:null,actions:role==='player'?window.expectedActions:[],lifecycleActions:role==='host'&&state.phase==='discussion'?[{type:'skip-discussion',target:game.discussion.current}]:[],seats,history:[]}};
- flushSync(()=>root.render(<HostedGame key={count+phase+role+long+paused} session={session} client={client} presentation={{management:()=>null,feedback:()=>null,playMode:()=>null,countdown:()=>null}}/>));
+ const session={role,connected:true,locked:false,canControl:role==='host'||phase==='ended',message:'',messageKind:'saved',admissionPending:false,awaitingConfirmation:false,feedback:null,errorId:'',motion:[],command:c=>{if(c.type==='game')window.appliedState=apply(state,c.action,self);window.commands.push(c);},view:{instanceId:'host-layout',branch:0,revision:1,status:state.phase==='ended'?'ended':'playing',paused,playMode:'play',gameView:game,decisionId:rules.decisions(state)[0]?.id??null,actions:role==='player'?window.expectedActions:[],lifecycleActions:role==='host'&&state.phase==='discussion'?[{type:'skip-discussion',target:game.discussion.current}]:[],seats,history:[]}};
+ flushSync(()=>root.render(<HostedGame key={count+phase+role+long+paused} session={session} client={client} presentation={{management:()=>null,feedback:()=>null,playMode:()=>null,settings:()=>null}}/>));
 };
 window.renderAvalon();
 `,
@@ -641,9 +641,9 @@ function paint(){
  const seats=state.seats.map((id,i)=>({id,name:names[i],avatarId:'avatar-'+(i+1),controller:'human',ready:true,online:true,botDifficulty:null}));
  const game=rules.project(state,{role:role==='player'?'player':'public',seatId:selfId??undefined});
  const actions=role==='player'?rules.legalActions(state,selfId):[],lifecycleActions=role==='host'?rules.lifecycleActions(state):[];
- const session={role,self:seats.find(seat=>seat.id===selfId)??null,connected,locked:!connected,canControl:role==='host',message:'',messageKind:'none',admissionPending:false,awaitingConfirmation:false,feedback:null,errorId:'',motion:[],command:c=>window.commands.push(c),view:{instanceId:'discussion-source-fixture',branch:0,revision,status:state.phase==='ended'?'ended':'playing',paused,playMode:'play',gameView:game,decisionId:rules.decisions(state)[0]?.id??null,countdownSeconds:30,decisionClock:null,actions,lifecycleActions,seats,history:[]}};
+ const session={role,self:seats.find(seat=>seat.id===selfId)??null,connected,locked:!connected,canControl:role==='host',message:'',messageKind:'none',admissionPending:false,awaitingConfirmation:false,feedback:null,errorId:'',motion:[],command:c=>window.commands.push(c),view:{instanceId:'discussion-source-fixture',branch:0,revision,status:state.phase==='ended'?'ended':'playing',paused,playMode:'play',gameView:game,decisionId:rules.decisions(state)[0]?.id??null,actions,lifecycleActions,seats,history:[]}};
  window.fixtureCase={count,role,phase:state.phase,paused,connected,current,next,completed:state.discussion?.completed.length??count,skipped:state.discussion?.skipped??[],order:state.discussion?.order??[],names:Object.fromEntries(seats.map(s=>[s.id,s.name])),hasSelf:Boolean(game.self),actions,lifecycleActions,revision,selfId};
- flushSync(()=>root.render(<HostedGame key={count+role} session={session} client={client} presentation={{management:()=>null,feedback:()=>null,playMode:()=>null,countdown:()=>null}}/>));
+ flushSync(()=>root.render(<HostedGame key={count+role} session={session} client={client} presentation={{management:()=>null,feedback:()=>null,playMode:()=>null,settings:()=>null}}/>));
  return window.fixtureCase;
 }
 window.renderAvalonDiscussion=(nextOptions={})=>{

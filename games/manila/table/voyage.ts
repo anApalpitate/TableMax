@@ -228,7 +228,6 @@ export function passage(
         '第 ' + (g.seatOrder.indexOf(id) + 1) + ' 座')
       : '';
   const index = (id?: string | null) => (id ? g.seatOrder.indexOf(id) : -1);
-  const seat = (id: string | null) => (id ? index(id) + 1 + ' 座' : '');
   const bids = actions.filter(
     (a): a is Extract<Action, { type: 'bid' }> => a.type === 'bid',
   );
@@ -305,7 +304,6 @@ export function passage(
     crew,
     label,
     index,
-    seat,
     bids,
     spaces,
     records,

@@ -834,3 +834,32 @@
     display: none;
   }
 }
+
+.rm-stage-name .rm-threshold {
+  display: inline-block;
+  position: relative;
+  padding-bottom: 4px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.rm-threshold::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  border-radius: 4px;
+  background: linear-gradient(
+    90deg,
+    #bd772c var(--progress),
+    #62412633 var(--progress)
+  );
+}
+.rm-threshold[data-met='true']::after {
+  background: #078068;
+}
+.rm-last .rm-medal,
+.rm-last-move .rm-medal,
+.rm-table [role='status'] .rm-medal {
+  vertical-align: middle;
+  font-size: 16px;
+}

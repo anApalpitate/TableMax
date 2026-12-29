@@ -86,7 +86,6 @@ const unitScopes = {
   'apps/server/src/avatar-upload.test.ts': ['box'],
   'apps/server/src/avatar.test.ts': ['box'],
   'apps/server/src/bot-executor.test.ts': ['shared'],
-  'apps/server/src/countdown.test.ts': ['shared'],
   'apps/server/src/crash.test.ts': ['shared'],
   'apps/server/src/database.test.ts': ['shared'],
   'apps/server/src/database-lock.test.ts': ['shared'],
@@ -133,11 +132,6 @@ const unitScopes = {
   'packages/protocol/src/name-length.test.ts': ['box', 'shared'],
   'packages/platform-core/src/avatar.test.ts': ['box'],
   'packages/platform-core/src/bot-difficulty.test.ts': ['shared'],
-  'packages/platform-core/src/countdown.test.ts': [
-    'shared',
-    'game:pokemon-encounters',
-    'game:modern-art',
-  ],
   'packages/platform-core/src/game-variants.test.ts': ['box'],
   'packages/platform-core/src/game-setup-timing.test.ts': ['shared'],
   'packages/platform-core/src/game-setup-recovery.test.ts': [

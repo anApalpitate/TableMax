@@ -217,7 +217,6 @@ it('saves names transactionally without changing gameplay, identity or old check
       'instanceId',
       'readyWindow',
       'gameWindow',
-      'decisionClocks',
       'actionClocks',
     ] as const)
       expect(saved[field]).toEqual(before[field]);
@@ -911,7 +910,6 @@ it('ends and switches in one transaction, preserving the old game on failures an
     revision: before.revision + 1,
     status: 'ended',
     endReason: '管理员结束',
-    decisionClocks: [],
   });
   expect(transaction.value.status).toBe('lobby');
   expect(transaction.value.manifest!.id).toBe('template');

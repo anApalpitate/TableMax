@@ -160,10 +160,12 @@ async function command(value) {
   assert.equal(reply.ok, true, reply.reason ?? 'Authority command rejected');
   return view();
 }
-async function changedCountdown() {
+async function changedMode() {
   const before = await view();
-  const seconds = before.countdownSeconds === 30 ? 60 : 30;
-  const after = await command({ type: 'set-countdown', seconds });
+  const after = await command({
+    type: 'set-play-mode',
+    mode: before.playMode === 'play' ? 'test' : 'play',
+  });
   assert.ok(after.revision > before.revision, 'Saved update was a no-op');
   return after;
 }
@@ -685,7 +687,7 @@ async function ackCase(token, page, tunnel) {
     'Sync ACK fault did not execute',
   );
   const droppedAt = tunnel.traffic.lastDroppedAckAt;
-  const after = await changedCountdown();
+  const after = await changedMode();
   await until(
     () => tunnel.traffic.acceptedConnections > accepted,
     'Five-second sync deadline did not rebuild the falsely live TLS connection',
@@ -798,7 +800,7 @@ async function offlineCase(token, page, tunnel) {
         .count()) === 0,
     'Offline UI kept its confirmed connection',
   );
-  const after = await changedCountdown();
+  const after = await changedMode();
   await wait(500);
   tunnel.behavior.offline = false;
   const restoredAt = Date.now();
@@ -860,7 +862,7 @@ async function freezeCase(token, page, tunnel) {
       );
       pausedProbeTicksAtEntry = baseline.result.value;
     }
-    const after = await changedCountdown();
+    const after = await changedMode();
     await wait(1100);
     const resumedAt = Date.now();
     await cdp.send(

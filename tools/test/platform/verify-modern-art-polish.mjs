@@ -54,11 +54,6 @@ const requestedExecutable = process.argv
   .find((arg) => arg.startsWith('--executable='))
   ?.slice(13);
 assert.ok(!requestedExecutable || !portable);
-const skipClock = process.argv.includes('--skip-clock');
-const clockEvidence = process.argv
-  .find((argument) => argument.startsWith('--clock-evidence='))
-  ?.slice('--clock-evidence='.length);
-if (clockEvidence) assert.match(clockEvidence, /^[a-z0-9-]{1,48}$/);
 const prepareOnly = process.argv.includes('--prepare-only');
 const onlyPokemon = process.argv.includes('--only-pokemon');
 assert.ok(
@@ -155,8 +150,6 @@ const evidence = {
   onlyNaturalEnded,
   mobileViewports,
   prepareOnly,
-  skipClock,
-  clockEvidence,
   pokemonCompatibility: poke,
   onlyPokemon,
   requestedStages,
@@ -750,7 +743,6 @@ async function startFixture(fixture, entry) {
   const state = await current(hostToken);
   assert.equal(state.seats.length, fixture.count);
   assert.equal(state.game.id, 'modern-art');
-  assert.equal(state.countdownSeconds, 20);
   assert.equal((await current()).gameView.self, null);
   if (state.gameView.phase !== 'ended')
     assert.ok(
@@ -948,95 +940,6 @@ async function sortingChecks(page, label, selector, controlLabel) {
   });
   await save();
 }
-async function settingsSeconds(seconds) {
-  await host.goto(origin + '/host');
-  await host.getByRole('button', { name: '游戏设置', exact: true }).click();
-  const dialog = host.getByRole('dialog', { name: '游戏设置', exact: true });
-  const slider = dialog.getByRole('slider');
-  const choices = [5, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 75, 90, 105, 120];
-  assert.equal(await slider.getAttribute('min'), '0');
-  assert.equal(await slider.getAttribute('max'), '14');
-  await slider.focus();
-  await slider.press('Home');
-  for (let index = 0; index < choices.indexOf(seconds); index++)
-    await slider.press('ArrowRight');
-  assert.equal(await slider.getAttribute('aria-valuetext'), `${seconds} 秒`);
-  await dialog.getByRole('button', { name: '保存设置', exact: true }).click();
-  await until(
-    async () => (await current(hostToken)).countdownSeconds === seconds,
-    'Countdown slider setting persisted',
-  );
-  await capture(host, `countdown-settings-${seconds}`);
-  await host.keyboard.press('Escape');
-  await host.goto(origin + '/host/game');
-  await host.locator('.ma-screen').waitFor();
-}
-async function clockChecks() {
-  const initial = await current(hostToken);
-  assert.ok(initial.decisionClock?.running);
-  assert.equal(initial.countdownSeconds, 20);
-  const read = (page) =>
-    page.locator('.decision-countdown').evaluate((element) => ({
-      id: element.dataset.clockId,
-      seconds: Number(element.dataset.remainingSeconds),
-      running: element.dataset.clockRunning,
-    }));
-  const before = await read(phone);
-  await phonePage.reload();
-  phone = await playerFrame(phonePage);
-  await phone.locator('.ma-wallet').waitFor();
-  const after = await read(phone);
-  assert.equal(after.id, before.id);
-  assert.ok(
-    after.seconds <= before.seconds + 1,
-    'Refresh does not reset countdown',
-  );
-  const hostClock = await read(host);
-  assert.equal(hostClock.id, after.id);
-  assert.ok(
-    Math.abs(hostClock.seconds - after.seconds) <= 1,
-    'Multiple actual viewers share the same timer sample',
-  );
-  await command({ type: 'pause' });
-  await until(
-    async () => (await read(phone)).running === 'false',
-    'Paused clock displayed',
-  );
-  const frozen = await read(phone);
-  await sleep(1100);
-  const later = await read(phone);
-  assert.deepEqual(later, frozen, 'Actual paused UI countdown freezes');
-  await command({ type: 'resume' });
-  await settingsSeconds(5);
-  await until(
-    async () =>
-      Number(
-        await phone
-          .locator('.decision-countdown')
-          .getAttribute('data-remaining-seconds'),
-      ) === 0,
-    'Five-second countdown reaches zero',
-    8000,
-  );
-  const expired = await current(phoneToken);
-  assert.ok(expired.actions.length > 0, 'Expiry retains authorized choices');
-  assert.equal(expired.status, 'playing');
-  await capture(phone, 'countdown-expired-phone');
-  await settingsSeconds(120);
-  assert.ok(
-    (await current(phoneToken)).decisionClock.remainingMs > 115000,
-    '120-second slider endpoint applies to the active decision',
-  );
-  evidence.checks.push({
-    check:
-      'Real box range slider: default20, min5, max120; same multi-view clock, refresh continuity, pause freeze and expiry without auto action',
-    before,
-    after,
-    hostClock,
-  });
-  await settingsSeconds(20);
-  await save();
-}
 async function historyChecks(page, label, mobile) {
   const trigger = page.getByRole('button', { name: '历轮估值', exact: true });
   await trigger.click();
@@ -1129,7 +1032,6 @@ async function pokemonCompatibility(preparePokemon) {
     );
     const view = await current(credential);
     assert.equal(view.gameView.phase, scene.id);
-    assert.equal(view.decisionClock, null);
     if (scene.id === 'draw')
       assert.ok(view.decisionId && view.actions.length > 0);
     await resize(host, 1280, 720);
@@ -1211,9 +1113,6 @@ async function pokemonCompatibility(preparePokemon) {
           resultBanner: document.querySelector('.round-banner')
             ? rect(document.querySelector('.round-banner'))
             : null,
-          countdown: document.querySelector('.decision-countdown')
-            ? rect(document.querySelector('.decision-countdown'))
-            : null,
         };
       }, selector);
       evidence.checks.push({
@@ -1240,7 +1139,6 @@ async function pokemonCompatibility(preparePokemon) {
         metrics.images.some((image) => !image.decoded || image.height < 20) ||
         metrics.avatars.length !== (page === host ? 6 : 1) ||
         metrics.avatars.some((image) => !image.decoded || image.height < 20) ||
-        metrics.countdown !== null ||
         (scene.id === 'round-result' &&
           (metrics.scoreButtons.length !== (page === host ? 6 : 1) ||
             metrics.scoreButtons.some(
@@ -1319,35 +1217,6 @@ try {
       probe: desktopBinding.root,
     };
   }
-  if (skipClock) {
-    const previous = resolve(
-      'artifacts/maintenance/v1.0.1/modern-art-polish-20261004/verification',
-      clockEvidence ?? 'high-risk-fixed',
-      'results.json',
-    );
-    const bytes = await readFile(previous);
-    const proof = JSON.parse(bytes);
-    if (portable && clockEvidence)
-      assert.equal(
-        proof.archiveSha256,
-        archiveSha256,
-        'Explicit portable countdown evidence must belong to the same ZIP',
-      );
-    const check = proof.checks.find((item) =>
-      item.check.startsWith('Real box range slider:'),
-    );
-    assert.ok(
-      check,
-      'Previous real slider and timer chain must exist before reusing unrelated checks',
-    );
-    evidence.checks.push({
-      check:
-        'Previously verified shared countdown chain reused for scoped layout checks',
-      source: previous,
-      sha256: createHash('sha256').update(bytes).digest('hex'),
-      originalCheck: check,
-    });
-  }
   const fixtures = [];
   for (const count of onlyPokemon || onlyNaturalEnded || fixturesEvidence
     ? []
@@ -1366,7 +1235,6 @@ try {
           !requestedStages || requestedStages.includes('ended'),
           undefined,
           desktopBinding?.games['modern-art'],
-          20,
         ),
       );
     if (
@@ -1378,7 +1246,6 @@ try {
           work,
           count,
           desktopBinding?.games['modern-art'],
-          20,
         ),
       );
     for (const fixture of prepared) {
@@ -1487,8 +1354,6 @@ try {
               '.ma-hand .ma-card',
               '你的手牌和收藏排序',
             );
-            if (fixture.count === 5 && width === 360 && !skipClock)
-              await clockChecks();
           }
           if (stage === 'collections')
             await sortingChecks(
@@ -1528,7 +1393,6 @@ try {
           '.ma-hand .ma-card',
           '你的手牌和收藏排序',
         );
-        if (fixture.count === 5 && !skipClock) await clockChecks();
       } else {
         await resize(host, 1280, 720);
         await scale(host, 100);

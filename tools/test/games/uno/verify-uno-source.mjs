@@ -88,7 +88,7 @@ const sourcePath = 'tools/test/games/uno/verify-uno-source.mjs';
 const report = {
   schemaVersion: 1,
   scope:
-    'Current UNO source compiled by Vite, real React PlatformGame/BoxScreen/CountdownSettings and real UNO rules/project/validateState. Initial natural deals plus explicitly controlled valid 108-card states; user commands use simulated transport. No Socket.IO, durable-save, installer, physical-phone, OS-DPI or speaker/listening proof.',
+    'Current UNO source compiled by Vite, real React PlatformGame/BoxScreen/Settings and real UNO rules/project/validateState. Initial natural deals plus explicitly controlled valid 108-card states; user commands use simulated transport. No Socket.IO, durable-save, installer, physical-phone, OS-DPI or speaker/listening proof.',
   result: 'running',
   output,
   parameters: args,
@@ -237,8 +237,8 @@ function sessionFor(options){
  const session={role,credential:'fixture',isHost:role==='host',canManageSeats:role==='host',canControl,self:role==='player'?seats.find(s=>s.id===actor):undefined,
  connected:true,locked:false,busy:false,admissionPending:false,awaitingConfirmation:false,message:'',messageKind:'none',feedback:null,errorId:'',motion:[],name:'',setName:noop,retry:noop,retryAdmission:noop,
  addresses:[],adapters:[],port:38473,address:'',joinUrl:'',catalog:moduleCatalog,games:moduleCatalog,subscribeInteractions:()=>noop,subscribeInteractionResets:()=>noop,
- view:{instanceId:'uno-source-'+(++serial),branch:0,revision:1,status:options.status??(options.box?'lobby':'playing'),paused:false,restored:false,playMode:'play',game:{...entry.catalog,decisionTimer:rules.manifest.decisionTimer!==false,setup:unoSetupFor(made.state)},gameView:null,
- decisionId:null,countdownSeconds:30,decisionClock:null,actions:[],lifecycleActions:[],seats,history:[],joinOpen:true,ownerSeatId:owner?actor:made.state.seats.find(id=>id!==actor),catalog:moduleCatalog,capabilities:{control:canControl,manage:role==='host',manageSeats:role==='host'},self:{role,seatId:role==='player'?actor:null},selectionToken:null},command:send};
+ view:{instanceId:'uno-source-'+(++serial),branch:0,revision:1,status:options.status??(options.box?'lobby':'playing'),paused:false,restored:false,playMode:'play',game:{...entry.catalog,setup:unoSetupFor(made.state)},gameView:null,
+ decisionId:null,actions:[],lifecycleActions:[],seats,history:[],joinOpen:true,ownerSeatId:owner?actor:made.state.seats.find(id=>id!==actor),catalog:moduleCatalog,capabilities:{control:canControl,manage:role==='host',manageSeats:role==='host'},self:{role,seatId:role==='player'?actor:null},selectionToken:null},command:send};
  current={options,made,actor,session,key:session.view.instanceId,openedAt:performance.now()};project();return session;
 }
 function project(){const {session,actor,made,options}=current;const state=made.state;
@@ -514,34 +514,6 @@ async function assertSetupRows(page) {
     assert(
       !row.residentDescription,
       `${row.label}: explanation belongs in help`,
-    );
-  }
-  const expectsTimer = await page.evaluate(() => {
-    const { view } = window.snapshot();
-    return view.self.role === 'host' && view.game.decisionTimer;
-  });
-  if (expectsTimer) {
-    const timer = page.locator('.countdown-settings__row');
-    assert(await timer.isVisible(), 'Host sees the thinking time setting');
-    const geometry = await timer.evaluate((row) => {
-      const label = row.querySelector('.setting-help__label');
-      const slider = row.querySelector('input[type="range"]');
-      const output = row.querySelector('output');
-      if (!label || !slider || !output) return null;
-      const a = label.getBoundingClientRect();
-      const b = slider.getBoundingClientRect();
-      const c = output.getBoundingClientRect();
-      return {
-        sameLine:
-          Math.min(a.bottom, b.bottom, c.bottom) >
-          Math.max(a.top, b.top, c.top),
-        separate: a.right <= b.left + 1 && b.right <= c.left + 1,
-        usableSlider: b.width > 0 && b.height >= 44,
-      };
-    });
-    assert(
-      geometry?.sameLine && geometry.separate && geometry.usableSlider,
-      'Thinking time label, slider and value share one usable row',
     );
   }
 }

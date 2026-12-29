@@ -35,8 +35,6 @@ import { PlayModeControl } from '@tablemax/web-host';
 import { avatarFor } from '@tablemax/web-host';
 import { PaintingSortControl } from '../ui/painting-display';
 import type { PaintingSort } from '../ui/sorting';
-import { useDecisionClock } from '@tablemax/web-host';
-import { DecisionProgress } from '../ui/DecisionProgress';
 import { ModernArtSoundControl } from '../ui/audio';
 import { useAudioOutput } from '@tablemax/web-host';
 import { modernArtRulebook } from '../ui/RulesGuide';
@@ -78,11 +76,6 @@ function ModernArtScreen({ session }: { session: RoomSession }) {
     role === 'player',
     role === 'player' ? { height: 1000, max: 1.9 } : { max: 1.8 },
   );
-  const clock =
-    connected && game?.phase === 'auction'
-      ? (view?.decisionClock ?? null)
-      : null;
-  const remainingMs = useDecisionClock(clock);
   const canPlay = useAudioOutput();
   const [panel, setPanel] = useState<
     'menu' | 'museums' | 'market' | 'rules' | 'log' | null
@@ -135,7 +128,7 @@ function ModernArtScreen({ session }: { session: RoomSession }) {
       view.botError ||
       (view.status === 'ended' && game.phase !== 'ended')) ? (
       <div
-        className={`ma-notice ${mergedPausedOffer ? 'ma-notice--with-clock' : ''}`}
+        className={`ma-notice ${mergedPausedOffer ? 'ma-notice--paused' : ''}`}
         role="status"
       >
         <span
@@ -183,16 +176,6 @@ function ModernArtScreen({ session }: { session: RoomSession }) {
             management={role === 'host'}
             activityMessage={activityMessage}
             waitingNotice={mergedPausedOffer ? notice : undefined}
-            countdown={
-              clock && (
-                <DecisionProgress
-                  id={clock.id}
-                  remainingMs={remainingMs}
-                  durationSeconds={view.countdownSeconds}
-                  running={clock.running}
-                />
-              )
-            }
           />
         )}
         {canControl &&
@@ -293,15 +276,6 @@ function ModernArtScreen({ session }: { session: RoomSession }) {
             disabled={view?.playMode === 'test' || view?.paused || !connected}
             canPlay={canPlay}
             localOnly={role === 'player'}
-            timer={
-              clock && view
-                ? {
-                    key: `${view.instanceId}:${view.branch}:modern-art-time-elapsed:${clock.id}`,
-                    remainingMs,
-                    running: clock.running,
-                  }
-                : null
-            }
           />
           <button
             className="secondary game-rulebook-entry ma-toolbar-icon"

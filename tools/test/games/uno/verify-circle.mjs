@@ -278,7 +278,7 @@ await verifyTable('uno', async (env) => {
         const menu = f.locator('.table-menu[open]');
         await f
           .locator('.u8-hood')
-          .getByRole('button', { name: '游戏菜单' })
+          .getByRole('button', { name: '设置' })
           .click();
         await menu.waitFor();
         return {
@@ -359,7 +359,7 @@ await verifyTable('uno', async (env) => {
       };
       const menu = await warm(admin);
       await menu.menu
-        .getByRole('button', { name: '关闭声音', exact: true })
+        .getByRole('switch', { name: '声音', exact: true, checked: true })
         .waitFor();
       await menu.close();
       const samples = await Promise.all(clients.map(beginFrameSample));
@@ -580,10 +580,10 @@ await verifyTable('uno', async (env) => {
       assert.deepEqual(await hear(), sounds);
       const settings = await warm(admin);
       await settings.menu
-        .getByRole('button', { name: '关闭声音', exact: true })
+        .getByRole('switch', { name: '声音', exact: true, checked: true })
         .click();
       await settings.menu
-        .getByRole('button', { name: '开启声音', exact: true })
+        .getByRole('switch', { name: '声音', exact: true, checked: false })
         .waitFor();
       await settings.close();
       await save(reply, reply.frame.locator('[data-u=accept]'));

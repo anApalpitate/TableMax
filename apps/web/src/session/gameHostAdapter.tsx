@@ -6,7 +6,7 @@ import { DisplaySettings } from '../components/DisplaySettings';
 import { RoomManagementControl } from '../components/RoomManagement';
 import { SessionFeedback } from '../components/SessionFeedback';
 import { PlayModeControl } from '../components/PlayModeControl';
-import { Settings } from '../components/CountdownSettings';
+import { Settings } from '../components/Settings';
 import { useAudioOutput } from './useAudioOutput';
 import { avatarFor, avatarChoices } from '../assets/avatars';
 import { TableDisplay } from './TableDisplay';
@@ -51,7 +51,7 @@ export function PlatformGame({
         ),
         feedback: (props) => <SessionFeedback session={session} {...props} />,
         playMode: () => <PlayModeControl session={session} />,
-        countdown: (props) => (
+        settings: (props) => (
           <Settings session={session} gameClient={client} {...props} />
         ),
       }}

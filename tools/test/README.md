@@ -14,8 +14,8 @@
 - [技能演出](games/pokemon-encounters/verify-skills.mjs)用场景计划 `--only=skills`，范围 `shared,game:pokemon-encounters`。以六人局观察实际帧变化、受阻写入、舷窗与硬币位置、减弱动态和预览可见性。私看与交换另用 `--only=garden`。
 - [复合事件声](platform/verify-compound-sounds.mjs)用 `--only=compound-sounds`，范围 `shared,game:manila,game:ra,game:power-grid`。比对浏览器实际开始播放的字节摘要、保存修订和先后次序。马尼拉固定低点骰制造赔付，太阳神和电力公司用种子开局。
 - [提交与渲染延迟](platform/verify-table-response.mjs) 用同一套版本 2 Node 参数，检查宝可梦奇遇和电力公司。WebSocket 和轮询各取 0、单向 90 毫秒两档，分别记录本机预选、房间更新、实际提交到回执和画面的时间。连续两次帧回调只表示浏览器绘制机会。用 6 次无关广播、12 次选区切换监测地图重画与底图调用。两项都可用 `full`、`--import=tsx`、任务 ID 和独占轮名。
-- [八款可读性](platform/verify-table-readability.mjs) 使用全范围版本 2 Node 计划和 `--import=tsx`，依次传任务 ID 和全新轮名。默认检查 47 个合成席位、三端、长昵称、短横屏的菜单、设置、图文规则与记录。另设 `TABLEMAX_REVIEW_PROGRESS=1` 检查实际保存后的局中记录与缩放，`TABLEMAX_SCENE_SET` 可传以逗号分隔的游戏 ID 进行定向复验。分别记录滚动区边界、控件命中和文字裁切提示。用可滚区域内的原元素核对居中滚入后的命中与边界，再还原滚动位置。
-- [八款菜单与画质](platform/verify-table-kit.mjs) 用版本 2 Node 计划，传 `--import=tsx`、任务 ID 和新轮名。检查本地字体、设备背景音乐默认值与实际音源启停、开关两端、图文目录定位、个人轻量与管理标准同局、各游戏记录入口及无额外提交。另有[港湾多航次](games/manila/verify-spatial-table.mjs)和[太阳船三时代](games/ra/verify-sun-boat.mjs)。
+- [八款可读性](platform/verify-table-readability.mjs) 使用全范围版本 2 Node 计划和 `--import=tsx`，依次传任务 ID 和全新轮名。默认检查 47 个合成席位、三端、长昵称、短横屏的齿轮直达设置、图文规则与记录。另设 `TABLEMAX_REVIEW_PROGRESS=1` 检查实际保存后的局中记录与缩放，`TABLEMAX_SCENE_SET` 可传以逗号分隔的游戏 ID 进行定向复验。分别记录滚动区边界、控件命中和文字裁切提示。用可滚区域内的原元素核对居中滚入后的命中与边界，再还原滚动位置。
+- [八款设置与画质](platform/verify-table-kit.mjs) 用版本 2 Node 计划，传 `--import=tsx`、任务 ID 和新轮名。检查本地字体、设备背景音乐默认值与实际音源启停、开关两端、图文目录定位、个人轻量与管理标准同局、各游戏记录入口及无额外提交。另有[港湾多航次](games/manila/verify-spatial-table.mjs)和[太阳船三时代](games/ra/verify-sun-boat.mjs)。
 - [六款双端操作](platform/verify-table-actions.mjs) 使用版本 2 Node 计划，范围包含盒子、共享、工具与该六款。传 `--import=tsx`、任务 ID 和新轮名。从大厅逐款在管理与手机间实际操作，另验受阻写入、同步、切换和重进。
 - [暂停与重连](platform/verify-table-interruptions.mjs) 同样传任务 ID 和全新轮名。只在本轮创建的回环服务断开一个合成玩家连接并临时拦截该页面的重连请求。恢复后检查记录窗上方的暂停、普通玩家权限、键盘、竖屏提示与横屏恢复，核对整个过程的命令数。Chromium 还模拟连续长按不同图标、松手、关闭提示、短按和鼠标移入气泡。
 - [整局中的玩家决策](platform/verify-full-table.mjs) 在下述快速整局计划的 `envKeys` 中登记并设置 `TABLEMAX_REVIEW_TURNS=1`，会改用合规边界昵称，检查管理端和首位玩家暂停、同一玩家不同阶段首次遇到的至多八类决策、结算及原班再开。额外的 568×320 测量包含点击区中心、三列计分对齐、得分表末行与底部操作区。电网结算会实际翻到底并回到首位，核对当前公司和牌桌状态不变。策略只依赖行动席本人可见的信息。同一种子仍可能出现不同的动作组合、终局或赢家，按场景和命中次数解释结果。
@@ -454,7 +454,7 @@ node tools/test/runner/test-scoped.mjs --scope=game:modern-art games/modern-art/
 
 # 可选：本轮只容许1项失败；不设置时为10，合法范围1–1000
 $env:TABLEMAX_TEST_MAX_FAILURES = '1'
-node tools/test/runner/test-scoped.mjs --scope=shared apps/server/src/countdown.test.ts
+node tools/test/runner/test-scoped.mjs --scope=shared packages/platform-core/src/game-setup-timing.test.ts
 Remove-Item Env:TABLEMAX_TEST_MAX_FAILURES
 
 # 查看累计通过次数、完成次数、百分比及通过次数/完成次数

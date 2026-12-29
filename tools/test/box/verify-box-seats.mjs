@@ -74,7 +74,6 @@ const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
 for (const file of [
   'apps/web/src/styles.css',
   'apps/web/src/screens/box-lobby.css',
-  'apps/web/src/components/countdown.css',
   'apps/web/src/components/RoomTable.tsx',
   'apps/web/src/components/room-table.css',
   'apps/web/src/components/RoomManagement.tsx',
@@ -127,7 +126,7 @@ function App(){
  const game=options.normalCatalog?uno:{...uno,min:Math.min(2,capacity),max:capacity};
  const catalog=options.normalCatalog?normalCatalog:options.wideCatalog?[...normalCatalog.map(item=>item.id==='uno'?{...item,max:12}:item),{...uno,id:'fixture-twelve',name:'仅用于布局验证的十二席目录项',min:7,max:12}]:normalCatalog;
  const isHost=role==='host',canControl=isHost||Boolean(options.owner);
- const view={revision:12,instanceId:'seat-fixture',branch:0,status:options.status??'lobby',game,catalog,seats,ownerSeatId:options.owner?self?.id:null,joinOpen:options.status==='ended'?false:true,gameView:null,history:[],lifecycleActions:[],playMode:'play',decisionClock:null,self:{role:isHost?'host':'player',seatId:self?.id??null},capabilities:{manage:isHost,manageSeats:canControl,control:canControl}};
+ const view={revision:12,instanceId:'seat-fixture',branch:0,status:options.status??'lobby',game,catalog,seats,ownerSeatId:options.owner?self?.id:null,joinOpen:options.status==='ended'?false:true,gameView:null,history:[],lifecycleActions:[],playMode:'play',self:{role:isHost?'host':'player',seatId:self?.id??null},capabilities:{manage:isHost,manageSeats:canControl,control:canControl}};
  window.fixtureCase={role,capacity,occupied,seats,selfId:self?.id??null};
  const session={role,view,self,isHost,canControl,canManageSeats:canControl,locked:false,busy:false,connected:true,credential:'fixture',name,setName,message:'',messageKind:'saved',errorId:'',admissionPending:false,admissionAvatarId:null,admissionAvatarImage:null,awaitingConfirmation:false,join(){},retry(){},retryAdmission(){},setPlayerCredential(){},command(command){window.commands.push(command)},addresses:[],adapters:[],address:'',port:38473,networkMessage:'',externalJoinUrl:null,setAddress(){},refreshNetwork(){},async saveExternalJoinUrl(){return true}};
  return <BoxScreen session={session}/>;

@@ -33,10 +33,7 @@
 .ma-screen [data-bid-mode] .ma-auction__label h2 {
   color: var(--ma-auction-ink);
 }
-/* Current decision clocks disappear for seats that already sent their bid. */
-.ma-screen [data-bid-mode] .ma-auction__countdown:empty {
-  min-height: 8px;
-}
+
 .ma-screen [data-bid-mode] .ma-auction__paintings .ma-card {
   border-radius: 4px;
   box-shadow:

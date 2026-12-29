@@ -14,7 +14,6 @@ export interface ModuleManifest {
     name: string;
     min: number;
     max: number;
-    decisionTimer?: boolean;
   };
   compatibility: {
     sdk: number;

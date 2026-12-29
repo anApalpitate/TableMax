@@ -1,3 +1,4 @@
+import { TableValue } from '@tablemax/web-host';
 import { LobbyButton, MenuIcon, type TableProps } from '@tablemax/web-host';
 import {
   useLayoutEffect,
@@ -70,22 +71,34 @@ export default function TileTable(host: TableProps) {
   const saved = useSavedResult(host, game, root);
   const scene = { host, game };
   const event = game.latest;
-  const last = event?.actor
-    ? name(scene, event.actor) +
-      (event.verb === 'draw'
-        ? ' 摸了 1 张'
-        : event.verb === 'pass'
-          ? ' 过牌'
-          : (saved?.cue === 'opening'
-              ? ' 首出 '
-              : saved?.cue === 'regroup'
-                ? ' 重组并出 '
-                : ' 打出 ') +
-            event.placedTileIds.length +
-            ' 张')
-    : game.turnSeat
-      ? name(scene, game.turnSeat) + ' 先手'
-      : '';
+  const last = event?.actor ? (
+    <>
+      <Medal scene={scene} id={event.actor} />{' '}
+      {event.verb === 'draw' ? (
+        <>
+          {' '}
+          摸了 <TableValue kind="cards">1 张</TableValue>
+        </>
+      ) : event.verb === 'pass' ? (
+        ' 过牌'
+      ) : (
+        <>
+          {saved?.cue === 'opening'
+            ? ' 首出 '
+            : saved?.cue === 'regroup'
+              ? ' 重组并出 '
+              : ' 打出 '}{' '}
+          <TableValue kind="cards">{event.placedTileIds.length} 张</TableValue>
+        </>
+      )}
+    </>
+  ) : game.turnSeat ? (
+    <>
+      <Medal scene={scene} id={game.turnSeat} /> 先手
+    </>
+  ) : (
+    ''
+  );
 
   // Keep the public standings mounted when the private turn editor is replaced.
   const bookId = JSON.stringify([
@@ -144,7 +157,7 @@ export default function TileTable(host: TableProps) {
 type TurnProps = Scene & {
   root: RefObject<HTMLDivElement | null>;
   scope: string;
-  last: string;
+  last: React.ReactNode;
   reading: boolean;
   openLedger: () => void;
   saved: ReturnType<typeof useSavedResult>;
@@ -343,19 +356,35 @@ function Turn({
   const count = check.count;
   const waiting = !active && playing;
   const actor = game.turnSeat;
-  const stage = !playing
-    ? host.finished
-      ? '整场结束'
-      : '本局结束'
-    : forced
-      ? '只能过牌'
-      : mine
-        ? !self.opened
-          ? '首出 ' + check.points + '/30点'
-          : changed || picked.length
-            ? '试拼 ' + count + ' 张'
-            : '可重组'
-        : '第 ' + game.turnNumber + ' 回合';
+  const stage = !playing ? (
+    host.finished ? (
+      '整场结束'
+    ) : (
+      '本局结束'
+    )
+  ) : forced ? (
+    '只能过牌'
+  ) : mine ? (
+    !self.opened ? (
+      <span
+        className="rm-threshold"
+        data-met={check.points >= 30}
+        style={
+          {
+            '--progress': Math.min(100, (check.points / 30) * 100) + '%',
+          } as React.CSSProperties
+        }
+      >
+        首出 {check.points}/30点
+      </span>
+    ) : changed || picked.length ? (
+      '试拼 ' + count + ' 张'
+    ) : (
+      '可重组'
+    )
+  ) : (
+    '第 ' + game.turnNumber + ' 回合'
+  );
   const status = sending
     ? '正在保存…'
     : failed
@@ -368,8 +397,12 @@ function Turn({
             ? self?.opened
               ? '可重组桌面，至少出 1 张手牌'
               : '选手牌再点「拼新组」，首出满 30 点'
-            : check.issue ||
-              '出 ' + count + ' 张，余 ' + draft.rack.length + ' 张';
+            : check.issue || (
+                <>
+                  出 <TableValue kind="cards">{count} 张</TableValue>，余{' '}
+                  <TableValue kind="cards">{draft.rack.length} 张</TableValue>
+                </>
+              );
   const firstError = check.errors.keys().next().value;
   function findError() {
     const issue = [
@@ -405,8 +438,8 @@ function Turn({
           <LobbyButton />
           <button
             className="rm-flat"
-            aria-label="游戏菜单"
-            title="游戏菜单"
+            aria-label="设置"
+            title="设置"
             onClick={host.menu}
           >
             <MenuIcon />

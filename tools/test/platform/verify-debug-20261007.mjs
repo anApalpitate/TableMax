@@ -639,7 +639,7 @@ try {
         page = await player(oldToken, tunnel.url);
       await rendered(page, await view(oldToken));
       tunnel.behavior.dropViews = true;
-      const changed = await command({ type: 'set-countdown', seconds: 30 });
+      const changed = await command({ type: 'set-play-mode', mode: 'test' });
       await rendered(page, changed);
       await check(
         `${secure ? 'HTTPS' : 'HTTP'} polling-only proxy: lost room:view repaired and latest revision rendered`,
@@ -647,7 +647,7 @@ try {
       tunnel.behavior.offline = true;
       await wait(6000);
       tunnel.behavior.offline = false;
-      const recovered = await command({ type: 'set-countdown', seconds: 60 });
+      const recovered = await command({ type: 'set-play-mode', mode: 'play' });
       await (
         await playerFrame(page)
       ).evaluate(() => window.dispatchEvent(new Event('online')));

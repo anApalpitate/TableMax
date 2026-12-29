@@ -6,7 +6,6 @@ import { MenuIcon, RulebookIcon } from '@tablemax/web-host';
 import {
   avatarFor,
   Settings,
-  DecisionCountdown,
   OverlayPanel,
   PlayModeBadge,
   PlayModeControl,
@@ -291,7 +290,6 @@ function UnoScreen({ session }: { session: GameHost }) {
                     ? '顺时针'
                     : '逆时针')}
             </span>
-            <DecisionCountdown view={view} connected={connected} compact />
             {canControl && view.paused && (
               <button
                 type="button"

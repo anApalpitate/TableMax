@@ -69,11 +69,8 @@ export interface Save {
   joinOpenBeforeStart?: boolean;
   playMode?: PlayMode;
   // Platform metadata, deliberately outside game checkpoints.
-  countdownSeconds?: number;
-  decisionClocks?: DecisionClockState[];
   gameSetup?: JsonValue;
   nextGameSetup?: JsonValue;
-  nextCountdownSeconds?: number;
   actionClocks?: ActionClockState[];
   automaticClock?: ActionClockState | null;
   seats: Seat[];
@@ -89,12 +86,6 @@ export interface Save {
   bindings?: Record<string, { seatId: string; expires: number }>;
   botError: string | null;
   endReason: string | null;
-}
-export interface DecisionClockState {
-  key: string;
-  id: string;
-  remainingMs: number;
-  startedAt: number | null;
 }
 export interface ActionClockState {
   key: string;

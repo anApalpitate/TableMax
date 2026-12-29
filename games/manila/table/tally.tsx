@@ -253,8 +253,9 @@ function FinalWealth({ compact = false }: { compact?: boolean }) {
           return (
             <article key={id} data-winner={winner}>
               <div className="mh-rank">
-                <span className="mh-rank-place">
-                  {order.findIndex((seat) => scores[seat] === scores[id]) + 1}
+                <span className="mh-rank-place" title="名次">
+                  第{order.findIndex((seat) => scores[seat] === scores[id]) + 1}
+                  名
                 </span>
                 <Seat id={id} full />
                 {winner && (
@@ -267,7 +268,9 @@ function FinalWealth({ compact = false }: { compact?: boolean }) {
               </div>
               {!compact && (
                 <div className="mh-holdings">
-                  <span>现金 {player.cash}</span>
+                  <span>
+                    现金 <Peso amount={player.cash} />
+                  </span>
                   {player.revealedShares.map((share, i) => (
                     <span
                       key={i}
@@ -372,7 +375,9 @@ function Table() {
             <b style={{ color: palette[c.id] }}>{c.name}</b>
             <span>市价 {g.market[c.id]}</span>
             <span>余 {g.stock[c.id]} 股</span>
-            <span>分红 {c.payout}</span>
+            <span>
+              分红 <Peso amount={c.payout} />
+            </span>
             <span>舱费 {c.costs.join(' / ')}</span>
           </div>
         ))}
@@ -397,11 +402,18 @@ function Fleet() {
               <b>{names[b.cargo]}船</b>
               <span>{destination(b)}</span>
               <span>
-                {b.plundered
-                  ? '已被掠夺'
-                  : b.crew.length
-                    ? '同伙 ' + b.crew.map(p.seat).join('、')
-                    : '空船'}
+                {b.plundered ? (
+                  '已被掠夺'
+                ) : b.crew.length ? (
+                  <>
+                    同伙{' '}
+                    {b.crew.map((id) => (
+                      <Seat key={id} id={id} />
+                    ))}
+                  </>
+                ) : (
+                  '空船'
+                )}
               </span>
               {!!g.dice.length && (
                 <span>
@@ -419,7 +431,7 @@ function Fleet() {
           .map((s) => (
             <div key={s.id} data-taken={!!s.occupant}>
               <b>{postName(s)}</b>
-              <span>{s.occupant ? p.seat(s.occupant) : '空位'}</span>
+              <span>{s.occupant ? <Seat id={s.occupant} /> : '空位'}</span>
               <span>
                 {s.kind === 'insurance'
                   ? '先收 10，承担修船费'
@@ -465,9 +477,11 @@ function Receipts({ id }: { id: string }) {
             atYard = record.shipyard.includes(c.id);
           const result = atPort ? '入港' : atYard ? '送修' : '留仓';
           const received = b ? route(g, b) : null;
-          const credits = received?.credits.map(
-            (c) => p.seat(c.id) + ' 得 ' + c.amount,
-          );
+          const credits = received?.credits.map((c, i) => (
+            <span key={i}>
+              <Seat id={c.id} /> 得 <Peso amount={c.amount} />
+            </span>
+          ));
           return (
             <section className="mh-line" key={c.id}>
               <b style={{ color: palette[c.id] }}>
@@ -479,7 +493,7 @@ function Receipts({ id }: { id: string }) {
               <span>股价 {priceChange(g, record, c.id)}</span>
               {credits?.length ? (
                 <span>
-                  {b?.plundered ? '掠夺' : '分红'} {credits.join('，')}
+                  {b?.plundered ? '掠夺' : '分红'} {credits}
                 </span>
               ) : null}
               {b && !b.plundered && b.destination === 'shipyard' && (
@@ -487,8 +501,16 @@ function Receipts({ id }: { id: string }) {
               )}
               {received?.job?.occupant ? (
                 <span>
-                  {destination(b!)} {p.seat(received.job.occupant)}{' '}
-                  {received.ownDamage ? '免自付' : '收 ' + received.job.payout}
+                  {destination(b!)} <Seat id={received.job.occupant} />{' '}
+                  {received.ownDamage ? (
+                    '免自付'
+                  ) : received.job.payout === null ? (
+                    '无收入'
+                  ) : (
+                    <>
+                      收 <Peso amount={received.job.payout} />
+                    </>
+                  )}
                 </span>
               ) : null}
             </section>
@@ -497,31 +519,56 @@ function Receipts({ id }: { id: string }) {
       </div>
       {now && bill.invoice.length > 0 && (
         <>
-          <h3>{bill.by ? p.label(bill.by) + ' 承保' : '银行承保'}</h3>
+          <h3>
+            {bill.by ? (
+              <>
+                {' '}
+                <Seat id={bill.by} full /> 承保
+              </>
+            ) : (
+              '银行承保'
+            )}
+          </h3>
           <div className="mh-list">
             {bill.invoice.map((row) => (
               <div className="mh-line" key={row.name}>
                 <b>{row.name}</b>
                 <span>
-                  {row.self
-                    ? '免自付'
-                    : row.job.occupant
-                      ? '收款 ' + p.seat(row.job.occupant)
-                      : '空坞'}
+                  {row.self ? (
+                    '免自付'
+                  ) : row.job.occupant ? (
+                    <>
+                      收款 <Seat id={row.job.occupant} />
+                    </>
+                  ) : (
+                    '空坞'
+                  )}
                 </span>
                 <span>
-                  {!row.by && !row.job.occupant
-                    ? '无赔付'
-                    : row.amount + ' 比索'}
+                  {!row.by && !row.job.occupant ? (
+                    '无赔付'
+                  ) : (
+                    <Peso amount={row.amount} />
+                  )}
                 </span>
               </div>
             ))}
           </div>
           {bill.by && (
             <div className="mh-line">
-              <b>应赔 {bill.cost}</b>
-              {bill.actual !== undefined && <span>实赔 {bill.actual}</span>}
-              {!!bill.covered && <span>银行补足 {bill.covered}</span>}
+              <b>
+                应赔 <Peso amount={bill.cost} />
+              </b>
+              {bill.actual !== undefined && (
+                <span>
+                  实赔 <Peso amount={bill.actual} />
+                </span>
+              )}
+              {!!bill.covered && (
+                <span>
+                  银行补足 <Peso amount={bill.covered} />
+                </span>
+              )}
             </div>
           )}
         </>
@@ -545,7 +592,9 @@ function Receipts({ id }: { id: string }) {
       )}
       {!p.ended && (
         <div className="mh-line">
-          <b>{p.label(g.harborMaster)} 下一航次先叫价</b>
+          <b>
+            <Seat id={g.harborMaster} full /> 下一航次先叫价
+          </b>
         </div>
       )}
     </>

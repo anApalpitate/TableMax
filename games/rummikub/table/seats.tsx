@@ -1,3 +1,4 @@
+import { TableValue } from '@tablemax/web-host';
 import type { TableProps } from '@tablemax/web-host';
 import type { RummikubView } from '../types';
 import { scoreLabel } from '../ui/labels';
@@ -128,7 +129,7 @@ export function Ledger({
                   ended.rackValues[id]
                 ) : (
                   <>
-                    {p.rackCount} 张
+                    <TableValue kind="cards">{p.rackCount} 张</TableValue>
                     {game.turnSeat === id && (
                       <b className="rm-now">
                         {id === game.self?.seatId ? '轮到你' : '行动中'}
@@ -146,7 +147,11 @@ export function Ledger({
                   <span className="rm-not-opened">待首出</span>
                 )}
               </td>
-              <td>{p.wins}</td>
+              <td>
+                <TableValue kind="trophy" label="胜局">
+                  {p.wins}
+                </TableValue>
+              </td>
               <td>
                 <SignedScore value={p.score} />
               </td>
@@ -162,9 +167,11 @@ export function Honours({ scene }: { scene: Scene }) {
   const { game } = scene;
   const result = game.results.at(-1)!;
   const final = game.phase === 'ended';
-  const winners = (final ? game.winners : result.winners)
-    .map((id) => name(scene, id))
-    .join('、');
+  const winners = (final ? game.winners : result.winners).map((id) => (
+    <span key={id}>
+      <Medal scene={scene} id={id} /> {name(scene, id)}
+    </span>
+  ));
   return (
     <section className="rm-honours">
       <header>
@@ -180,7 +187,11 @@ export function Honours({ scene }: { scene: Scene }) {
             ) : null}
             {final && (
               <span className="rm-last-winner">
-                本局 {result.winners.map((id) => name(scene, id)).join('、')} 胜
+                本局{' '}
+                {result.winners.map((id) => (
+                  <Medal key={id} scene={scene} id={id} />
+                ))}{' '}
+                胜
               </span>
             )}
             <span className="rm-end-reason">

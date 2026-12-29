@@ -12,8 +12,7 @@
     "id": "rummikub",
     "name": "拉密",
     "min": 2,
-    "max": 4,
-    "decisionTimer": true
+    "max": 4
   },
   "compatibility": {
     "sdk": 1,

@@ -38,8 +38,12 @@ function Exchange() {
           return (
             <Post key={c.id} id={'offer-' + c.id} className="mh-offer">
               <b>{c.name}</b>
-              <span>市价 {price}</span>
-              <span>分红 {c.payout}</span>
+              <span>
+                市价 <Peso amount={price} />
+              </span>
+              <span>
+                分红 <Peso amount={c.payout} />
+              </span>
             </Post>
           );
         return (
@@ -55,10 +59,24 @@ function Exchange() {
             </Post>
             <Post id={'stock-' + c.id} className="mh-stock">
               <Seal id={c.id} tip={tip + '，余 ' + stock + ' 股'}>
-                <span>市价 {price}</span>
+                <span>
+                  市价 <Peso amount={price} />
+                </span>
                 <span>余 {stock} 股</span>
                 <b>
-                  {buy ? (stock ? '买 ' + cost : '售罄') : '分红 ' + c.payout}
+                  {buy ? (
+                    stock ? (
+                      <>
+                        买 <Peso amount={cost} />
+                      </>
+                    ) : (
+                      '售罄'
+                    )
+                  ) : (
+                    <>
+                      分红 <Peso amount={c.payout} />
+                    </>
+                  )}
                 </b>
               </Seal>
             </Post>
@@ -86,7 +104,9 @@ function Exchange() {
         ) : (
           <>
             <span>港务长</span>
-            <strong>{p.label(g.harborMaster)}</strong>
+            <strong>
+              <Seat id={g.harborMaster} full />
+            </strong>
             <b>
               {p.heading
                 ? '先叫价'
@@ -180,7 +200,7 @@ function Place({ s }: { s: SpaceView }) {
   const { g } = p;
   const name = postName(s);
   const fee = p.spaces.includes(s) ? actualCost(g, s) : s.cost;
-  const owner = s.occupant ? p.seat(s.occupant) : null;
+  const owner = s.occupant ? p.label(s.occupant) : null;
   const blind = p.spaces.includes(s) && fee < s.cost;
   const rate =
     owner ??
@@ -202,7 +222,6 @@ function Place({ s }: { s: SpaceView }) {
           {s.occupant ? (
             <>
               <Seat id={s.occupant} />
-              {p.avatar(s.occupant) && p.index(s.occupant) + 1}
             </>
           ) : s.kind === 'insurance' ? (
             <>
@@ -298,13 +317,20 @@ function Crossing() {
         const slot = boardingSlot(g, b);
         const free = cargo(g, id).costs.length - b.crew.length;
         const landed = b.destination !== 'sea';
-        const state = landed
-          ? destination(b)
-          : free
-            ? slot >= 0
-              ? slot + 1 + ' 号舱免费'
-              : '空 ' + free + ' 舱'
-            : '舱满';
+        const state = landed ? (
+          destination(b)
+        ) : free ? (
+          slot >= 0 ? (
+            <>
+              {' '}
+              <i className="mh-berth">{slot + 1}</i> 号舱免费
+            </>
+          ) : (
+            '空 ' + free + ' 舱'
+          )
+        ) : (
+          '舱满'
+        );
         return (
           <Post
             key={id}
@@ -325,7 +351,12 @@ function Crossing() {
             >
               <b>
                 {names[id]}
-                {landed ? '' : ' ' + b.position + ' 格'}
+                {!landed && (
+                  <>
+                    {' '}
+                    <i className="mh-distance">{b.position}</i> 格
+                  </>
+                )}
               </b>
               <Vessel id={id} />
               <span>{state}</span>
@@ -341,7 +372,9 @@ function Crossing() {
               : '海盗船长'
             : '第二海盗'}
         </span>
-        <b>{p.label(g.turnSeat)}</b>
+        <b>
+          <Seat id={g.turnSeat} full />
+        </b>
       </Post>
       <Post id="stay" className="mh-stay">
         <Seal id="stay" tip="留守海盗船，等第三掷掠夺">
@@ -469,7 +502,9 @@ function Bank() {
           <Tickets />
         ) : (
           <>
-            <b>{p.label(pay.seatId)} 正在筹款</b>
+            <b>
+              <Seat id={pay.seatId} full /> 正在筹款
+            </b>
             <span>现金 {player.cash} 比索</span>
             <span>已质押 {player.mortgageCount} 股</span>
           </>
@@ -493,7 +528,9 @@ export function Stations() {
           {p.g.cargos.map((c) => (
             <Post id={'dock-' + c.id} key={c.id} className="mh-cargo-label">
               <b>{c.name}</b>
-              <span>分红 {c.payout}</span>
+              <span>
+                分红 <Peso amount={c.payout} />
+              </span>
             </Post>
           ))}
           <Post id="loading" className="mh-unloaded">

@@ -295,11 +295,7 @@
   border-radius: 50%;
   line-height: 1;
 }
-.kw-clock {
-  white-space: nowrap;
-  color: var(--lit);
-  font-size: 18px;
-}
+
 .kw-purse {
   margin-left: auto;
   white-space: nowrap;
@@ -434,20 +430,7 @@
     display: none;
   }
 }
-.kw-brief b {
-  background: var(--wire);
-  color: white;
-  font:
-    800 16px Arial,
-    sans-serif;
-  min-width: 20px;
-  height: 20px;
-  display: grid;
-  place-items: center;
-  flex: none;
-  border-radius: 50%;
-  border: 1px solid #fff2c8;
-}
+
 .kw-delivery {
   pointer-events: none;
   opacity: 0;
@@ -665,9 +648,7 @@
   .kw-head nav {
     gap: 3px;
   }
-  .kw-head .kw-clock {
-    font-size: 16px;
-  }
+
   .kw-brief:not(:empty) {
     display: flex;
     justify-content: center;
@@ -693,7 +674,6 @@
 }
 @container kw (width<820px) {
   .kw-head .kw-open-plants,
-  .kw-head .kw-clock,
   .kw-purse > span:last-child {
     display: none;
   }
@@ -813,8 +793,7 @@
   .kw-head:has(.kw-swap) h1 span {
     display: none;
   }
-  .kw-head:has(.kw-swap) .kw-cycle,
-  .kw-head .kw-clock {
+  .kw-head:has(.kw-swap) .kw-cycle {
     display: none;
   }
 }
@@ -874,4 +853,28 @@
 .kw-profile h2 .kw-person > strong {
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+.kw-id {
+  font: 800 1em/1.12 var(--tm-digits, system-ui);
+  color: #fff5c4;
+  background: #273743;
+  border-left: 3px solid #de9930;
+  box-shadow: inset 0 0 0 1px #8f9d9a;
+  border-radius: 3px;
+  display: inline-block;
+  padding: 0.08em 0.29em;
+}
+.kw-table .kw-order {
+  border-radius: 4px;
+  background: #183e40;
+  color: #fff5c4;
+  border-bottom: 3px solid #eba839;
+}
+.kw-brief .kw-person {
+  flex: none;
+}
+.kw-log .tm-table-value,
+.kw-log .kw-id {
+  font-size: 18px;
 }

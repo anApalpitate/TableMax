@@ -165,7 +165,6 @@ export async function preparePublicScreenRetirement(
               : [],
           decisionId: decision?.id ?? null,
           selectionToken: decision?.id ?? null,
-          decisionClock: null,
           history: [],
           endReason: ended ? '合法规则夹具已结束' : null,
         });

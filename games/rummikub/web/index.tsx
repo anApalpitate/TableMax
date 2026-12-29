@@ -5,7 +5,6 @@ import { MenuIcon, RulebookIcon } from '@tablemax/web-host';
 import {
   avatarFor,
   Settings,
-  DecisionCountdown,
   OverlayPanel,
   PlayModeBadge,
   PlayModeControl,
@@ -230,7 +229,6 @@ function RummikubScreen({ session }: { session: GameHost }) {
             ) : (
               <span className="rk-pool-count">牌池 {game.poolCount} 张</span>
             )}
-            <DecisionCountdown view={view} connected={connected} compact />
             {canControl && view.paused && (
               <button
                 type="button"

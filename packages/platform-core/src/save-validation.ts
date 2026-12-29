@@ -2,12 +2,10 @@ import type { GameRules, BotStrategy } from '@tablemax/game-sdk';
 import {
   AvatarIdSchema,
   BotDifficultySchema,
-  CountdownSecondsSchema,
   isStoredPlayerName,
 } from '@tablemax/protocol';
 import type { Save, Snapshot } from './model';
 import { requireThat } from './errors';
-import { decisionClockKey } from './countdown';
 import { isSealedCredential } from './session-receipts';
 import { isDeepStrictEqual } from 'node:util';
 import { pendingActionTimings } from './action-timing';
@@ -22,6 +20,16 @@ export function validateSave(
   releaseRef?: string,
 ): Save {
   const d = structuredClone(input) as Save;
+  // Older format-1 saves may carry presentation-only reminders. Discard them
+  // on the cloned input, never in the original save or a game checkpoint.
+  if (d && typeof d === 'object') {
+    for (const field of [
+      'countdownSeconds',
+      'nextCountdownSeconds',
+      'decisionClocks',
+    ])
+      Reflect.deleteProperty(d, field);
+  }
   requireThat(
     d &&
       d.releaseRef === releaseRef &&
@@ -78,42 +86,6 @@ export function validateSave(
       requireThat(false, 'damaged-save');
     }
   }
-  requireThat(
-    CountdownSecondsSchema.safeParse(d.countdownSeconds).success,
-    'damaged-save',
-  );
-  requireThat(
-    d.nextCountdownSeconds === undefined ||
-      (d.status !== 'lobby' &&
-        !!rules &&
-        rules.manifest.decisionTimer !== false &&
-        CountdownSecondsSchema.safeParse(d.nextCountdownSeconds).success),
-    'damaged-save',
-  );
-  requireThat(
-    Array.isArray(d.decisionClocks) &&
-      d.decisionClocks.length <= 32 &&
-      new Set(d.decisionClocks.map((clock) => clock?.key)).size ===
-        d.decisionClocks.length &&
-      d.decisionClocks.every(
-        (clock) =>
-          clock &&
-          Object.keys(clock).sort().join(',') ===
-            'id,key,remainingMs,startedAt' &&
-          typeof clock.key === 'string' &&
-          /^[0-9a-f]{64}$/.test(clock.key) &&
-          typeof clock.id === 'string' &&
-          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
-            clock.id,
-          ) &&
-          Number.isSafeInteger(clock.remainingMs) &&
-          clock.remainingMs >= 0 &&
-          clock.remainingMs <= d.countdownSeconds! * 1000 &&
-          (clock.startedAt === null ||
-            (Number.isSafeInteger(clock.startedAt) && clock.startedAt >= 0)),
-      ),
-    'damaged-save',
-  );
   requireThat(
     Array.isArray(d.seats) &&
       d.seats.length <= (rules?.manifest.players.max ?? 0) &&
@@ -297,20 +269,6 @@ export function validateSave(
               ? clock.startedAt === null
               : Number.isSafeInteger(clock.startedAt) && clock.startedAt! >= 0),
         )),
-    'damaged-save',
-  );
-  const pending =
-    d.status === 'playing' && d.snapshot && rules
-      ? rules.decisions(d.snapshot.state)
-      : [];
-  const keys = new Set(pending.map(decisionClockKey));
-  requireThat(
-    d.decisionClocks.length === keys.size &&
-      d.decisionClocks.every(
-        (clock) =>
-          keys.has(clock.key) &&
-          (d.paused ? clock.startedAt === null : clock.startedAt !== null),
-      ),
     'damaged-save',
   );
   requireThat(

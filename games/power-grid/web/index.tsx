@@ -48,7 +48,6 @@ import { RoomManagement } from '@tablemax/web-host';
 import { Settings } from '@tablemax/web-host';
 import { PlayModeBadge } from '@tablemax/web-host';
 import { PlayModeControl } from '@tablemax/web-host';
-import { DecisionCountdown } from '@tablemax/web-host';
 import { RulesGuide } from '@tablemax/web-host';
 import { powerGridRulebookFor } from '../ui/RulesGuide';
 import { avatarFor } from '@tablemax/web-host';
@@ -526,9 +525,6 @@ function PowerGridScreen({ session }: { session: RoomSession }) {
             第 {game.round} 轮 <b>第{game.step}阶段</b>
           </span>
         )}
-        {role !== 'player' && view && (
-          <DecisionCountdown view={view} connected={connected} compact />
-        )}
 
         <div className="pg-toolbar-tools">
           <PlayModeBadge mode={view?.playMode} />
@@ -611,9 +607,6 @@ function PowerGridScreen({ session }: { session: RoomSession }) {
                   <BoardIcon name="cash" />
                   {game.self.cash} E
                 </strong>
-              )}
-              {role === 'player' && (
-                <DecisionCountdown view={view} connected={connected} compact />
               )}
               {canControl && view.paused && !ended && (
                 <button

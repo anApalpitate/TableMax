@@ -144,19 +144,7 @@
 .mh-actor .mh-seat {
   flex: none;
 }
-.mh-actor .mh-seat b {
-  width: clamp(34px, 5.29cqh, 74px);
-  height: auto;
-  aspect-ratio: 1;
-  flex: none;
-  font-size: var(--call);
-  border-radius: 50%;
-  border: 2px solid #ffd57d;
-  color: #fffbea;
-  box-shadow: 0 2px 0 #6b351c;
-  display: grid;
-  place-items: center;
-}
+
 .mh-actor strong,
 .mh-seat > span,
 .mh-lead b,
@@ -421,23 +409,7 @@
   white-space: nowrap;
   overflow: hidden;
 }
-.mh-seat > b {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  width: 1.38em;
-  height: 1.38em;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1px #f4cf73;
-  color: #fff;
-}
-.mh-seat img {
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  object-fit: cover;
-  border-radius: inherit;
-}
+
 .mh-book-mark {
   width: 1.1em;
   height: 1.1em;
@@ -1329,10 +1301,7 @@
 .mh-full-seat > span:last-child {
   justify-self: start;
 }
-.mh-full-seat .mh-seat b {
-  width: 1.18em;
-  height: 1.18em;
-}
+
 .mh-rail .mh-controls .mh-on-credit {
   white-space: nowrap;
   width: auto;
@@ -1467,30 +1436,16 @@
   }
 }
 
-.mh-mast .mh-actor .mh-position {
-  display: none;
-}
 @container harbor (max-width: 900px) {
   .mh-mast .mh-actor[data-long='true'] strong {
     display: none;
-  }
-  .mh-mast .mh-actor[data-long='true'] .mh-position {
-    display: inline;
-    white-space: nowrap;
-    font-size: 18px;
-    color: #fff3ca;
   }
 }
 @container harbor (max-width: 700px) {
   .mh-mast .mh-actor {
     flex: none;
   }
-  .mh-mast .mh-actor .mh-position {
-    display: inline;
-    white-space: nowrap;
-    font-size: 18px;
-    color: #fff3ca;
-  }
+
   .mh-mast .mh-actor strong {
     display: none;
   }
@@ -1499,9 +1454,6 @@
   }
 }
 
-.mh-mast .mh-actor .mh-position {
-  flex: none;
-}
 .mh-price input[aria-invalid='true'] {
   box-shadow: inset 0 0 0 2px #ab3324;
   background: #ffe5ce;
@@ -1533,10 +1485,7 @@
     line-height: 1.13;
     font-size: 18px;
   }
-  .mh-ledger .mh-rank .mh-seat b {
-    width: 1.22em;
-    height: 1.22em;
-  }
+
   .mh-ledger .mh-rank .mh-money {
     font-size: 18px;
   }
@@ -1574,9 +1523,7 @@
   vertical-align: middle;
   margin-inline-end: 0.26em;
 }
-.mh-lead.mh-bidding .mh-seat b {
-  font-size: var(--text);
-}
+
 .mh-cash-head strong {
   white-space: normal;
   overflow-wrap: anywhere;
@@ -1623,11 +1570,7 @@
   width: 1.05em;
   height: 1.05em;
 }
-.mh-fare .mh-seat > b {
-  width: 1.09em;
-  height: 1.09em;
-  font-size: inherit;
-}
+
 .mh-fare > span:not(.mh-money, .mh-seat) {
   color: #a1f1d4;
   border-left: 1px solid #f0d59391;
@@ -2265,4 +2208,47 @@
     gap: 0.12em;
     white-space: normal;
   }
+}
+
+.mh-table .mh-seat .tm-player-mark {
+  font-size: clamp(16px, 1.55cqw, 30px);
+}
+.mh-table .mh-seat {
+  vertical-align: middle;
+}
+.mh-table .mh-distance {
+  font: 800 1.1em var(--tm-digits);
+  font-variant-numeric: tabular-nums;
+  border-bottom: 2px solid currentColor;
+}
+.mh-table .mh-berth {
+  font: 800 1em var(--tm-digits);
+  color: #fffbe2;
+  background: #78401d;
+  padding-inline: 4px;
+  border-radius: 4px;
+}
+.mh-table .mh-rank .mh-rank-place {
+  width: auto;
+  white-space: nowrap;
+  font-size: 16px;
+  padding-inline: 4px;
+}
+.mh-table .mh-stock .mh-money svg,
+.mh-table .mh-offer .mh-money svg {
+  width: 1em;
+  height: 1em;
+}
+
+.mh-offer > span,
+.mh-stock .mh-seal > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.mh-offer > span > .mh-money,
+.mh-stock .mh-seal .mh-money {
+  display: inline-flex;
+  width: auto;
 }

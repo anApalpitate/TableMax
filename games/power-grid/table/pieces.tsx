@@ -1,3 +1,5 @@
+import { income } from '../data/economy';
+import { TableValue } from '@tablemax/web-host';
 import {
   createContext,
   useContext,
@@ -16,7 +18,14 @@ import type {
   Stock,
   PowerGridLog,
 } from '../types';
-import { resources, fuelName, type Page, type Seat, type Table } from './model';
+import {
+  city,
+  resources,
+  fuelName,
+  type Page,
+  type Seat,
+  type Table,
+} from './model';
 
 export const Context = createContext<
   | (Table & {
@@ -340,4 +349,73 @@ export function Money({ cost }: { cost: number }) {
       </span>
     )
   );
+}
+
+export function PlantNumber({ n }: { n: number }) {
+  return (
+    <i className="kw-id" aria-label={n + ' 号电厂'}>
+      {n}
+    </i>
+  );
+}
+export function DispatchLine({ entry }: { entry: PowerGridLog }) {
+  const { plantId, verb, amount } = entry;
+  const plant = plantId !== null && <PlantNumber n={plantId} />;
+  const cash = <TableValue kind="energy">{amount}</TableValue>;
+  switch (verb) {
+    case 'offer':
+      return (
+        <>
+          {plant} 起价 {cash}
+        </>
+      );
+    case 'bid':
+      return (
+        <>
+          {plant} 出价 {cash}
+        </>
+      );
+    case 'purchase-plant':
+      return (
+        <>
+          购得 {plant} 支付 {cash}
+        </>
+      );
+    case 'discard-plant':
+      return <>拆除 {plant}</>;
+    case 'build':
+      return (
+        <>
+          连接 {city(entry.cityId!)} 支付 {cash}
+        </>
+      );
+    case 'supply':
+      return (
+        <>
+          供电 {amount} 城 收入{' '}
+          <TableValue kind="energy">+{income(amount!)}</TableValue>
+        </>
+      );
+    case 'run':
+      return (
+        <>
+          {plant} 发电 可供 {amount} 城
+        </>
+      );
+    case 'buy-resource':
+      return (
+        <>
+          {plant} 购入 <FuelPiece r={entry.resource!} />{' '}
+          {entry.text.match(/(\d+) 份/)?.[1]} 份 支付 {cash}
+        </>
+      );
+    case 'transfer':
+      return (
+        <>
+          转存 <FuelPiece r={entry.resource!} /> ×1 → {plant}
+        </>
+      );
+    default:
+      return <>{entry.text}</>;
+  }
 }

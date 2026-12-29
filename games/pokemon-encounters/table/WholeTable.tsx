@@ -76,8 +76,8 @@ export function WholeTable({
         <button
           type="button"
           className="pk-quick"
-          aria-label="游戏菜单"
-          title="游戏菜单"
+          aria-label="设置"
+          title="设置"
           onClick={menu}
         >
           <MenuIcon />

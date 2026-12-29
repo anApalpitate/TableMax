@@ -1,0 +1,63 @@
+.tm-player-mark.tm-player-mark {
+  display: inline-flex;
+  position: relative;
+  flex: none;
+  width: 2.18em;
+  height: 1.68em;
+  vertical-align: middle;
+  align-items: center;
+  justify-content: flex-start;
+  line-height: 1;
+  font-style: normal;
+  font-size: max(16px, 1em);
+  isolation: isolate;
+}
+.tm-player-mark.tm-player-mark > img {
+  width: 1.64em;
+  height: 1.64em;
+  border-radius: 50%;
+  box-sizing: border-box;
+  object-fit: cover;
+  background: #fff3d9;
+  border: 1px solid #fff1cc;
+  box-shadow: 0 1px 2px #24131f55;
+}
+.tm-player-mark.tm-player-mark > sup {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  color: white;
+  background: var(--seat-ink, #933e34);
+  border: 1px solid #fff6d2;
+  font: 800 max(16px, 0.84em)/1 var(--tm-digits, system-ui);
+  min-width: 1.24em;
+  height: 1.24em;
+  border-radius: 50%;
+  text-shadow: 0 1px 2px #25130699;
+}
+.tm-player-mark.tm-player-mark > sup:first-child {
+  inset: 0;
+  margin: auto;
+  width: 1.5em;
+  height: 1.5em;
+}
+.tm-table-value.tm-table-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.16em;
+  white-space: nowrap;
+  vertical-align: middle;
+  font-style: normal;
+  font-weight: 800;
+  font-family: var(--tm-digits, system-ui);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+.tm-table-value.tm-table-value > svg {
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+  vertical-align: middle;
+}

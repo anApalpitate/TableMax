@@ -140,17 +140,6 @@
   font-size: 16px;
 }
 
-:is(.mn-screen--host) .decision-countdown {
-  min-height: 44px;
-  gap: 4px;
-  padding: 3px 6px;
-  font-size: 16px;
-}
-
-:is(.mn-screen--host) .decision-countdown > strong {
-  font-size: 18px;
-}
-
 :is(.mn-screen--host) .mn-toolbar-tools {
   flex: none;
   flex-wrap: nowrap;

@@ -58,7 +58,7 @@ function Header({ c }: { c: CampProps }) {
         <LobbyButton />
         <button
           type="button"
-          aria-label="游戏菜单"
+          aria-label="设置"
           className="pk-menu"
           onClick={menu}
         >
@@ -440,7 +440,14 @@ function Refill({ c }: { c: CampProps }) {
           >
             <Badge t={t} id={id} picture={c.avatar(id)} />
             <strong data-covered={!card}>
-              {card ? points(card.value) : '暗'}
+              {card ? (
+                <>
+                  <Portrait id={card.categoryId} />
+                  <i>{points(card.value)}</i>
+                </>
+              ) : (
+                <Tile face={null} />
+              )}
             </strong>
           </span>
         );

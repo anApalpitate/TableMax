@@ -1,16 +1,40 @@
+import { TableValue, PlayerMark } from '@tablemax/web-host';
 import { teamCount, victory, type Council } from './council';
 export function Seal({ t, id }: { t: Council; id: string }) {
-  const src = t.portrait(id);
   return (
-    <i
+    <PlayerMark
       className="avl-seal"
-      data-table-hint={t.who(id)}
-      role="img"
-      aria-label={t.who(id)}
-    >
-      {src && <img alt="" src={src} />}
-      {t.number(id)}
+      name={t.seat(id).name}
+      number={t.number(id)}
+      image={t.portrait(id)}
+      tint="#922c37"
+    />
+  );
+}
+export function Mission({ n }: { n: number }) {
+  return (
+    <i className="avl-emblem" aria-label={'任务 ' + n}>
+      {n}
     </i>
+  );
+}
+export function Limit({ n }: { n: number }) {
+  return (
+    <>
+      <i className="avl-fails" data-double={n === 2}>
+        {n}
+      </i>{' '}
+      张即败
+    </>
+  );
+}
+export function Votes({ q }: { q: Parameters<typeof teamCount>[0] }) {
+  const votes = Object.values(q.votes),
+    yes = votes.filter((v) => v === 'approve').length;
+  return (
+    <span className="avl-votes" aria-label={teamCount(q)}>
+      <i>✓ {yes}</i> 赞成 <i>× {votes.length - yes}</i> 反对
+    </span>
   );
 }
 export function Company({ t, ids }: { t: Council; ids: string[] }) {
@@ -42,10 +66,19 @@ export function Account({ t }: { t: Council }) {
         队长 <Seal t={t} id={g.leader} /> 最后发言
       </>
     );
-  if (g.phase === 'quest' && last) return teamCount(last) + ' 通过';
+  if (g.phase === 'quest' && last)
+    return (
+      <>
+        <Votes q={last} /> 通过
+      </>
+    );
   if (g.phase === 'vote') return '全员密投 至少 ' + t.passing + ' 票赞成';
   if (g.phase === 'team' && last && !last.approved)
-    return '上队被否决 ' + teamCount(last);
+    return (
+      <>
+        上队被否决 <Votes q={last} />
+      </>
+    );
   if (result)
     return (
       '任务 ' +
@@ -72,7 +105,8 @@ export function Headline({ t }: { t: Council }) {
       return (
         <>
           <Seal t={t} id={g.leader} />{' '}
-          {t.me === g.leader ? '你是队长' : '任队长'} 选 {size} 人
+          {t.me === g.leader ? '你是队长' : '任队长'} 选{' '}
+          <TableValue kind="people">{size}</TableValue>
         </>
       );
     case 'discussion':

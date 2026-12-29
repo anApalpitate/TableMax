@@ -1,3 +1,4 @@
+import { TableValue } from '@tablemax/web-host';
 import {
   type CSSProperties,
   type ReactNode,
@@ -24,7 +25,7 @@ import {
 import { type Draft, type Layout, type Spot, offer } from './design';
 import { type Grasp } from './atelier/riverbank';
 import type { Receipt } from './feedback';
-import { type Page, Portrait } from './Ledger';
+import { type Page, Portrait, Player, Disk, Exchange } from './Ledger';
 
 export interface Props {
   t: Table;
@@ -202,11 +203,7 @@ export function Header({ ctx }: { ctx: Props }) {
   return (
     <header className="sun-crown" style={{ height: l.bar }}>
       <LobbyButton />
-      <button
-        aria-label={ctx.pilot ? '菜单' : '游戏菜单'}
-        title="设置与规则"
-        onClick={menu}
-      >
+      <button aria-label={'设置'} title="设置" onClick={menu}>
         <MenuIcon />
       </button>
       {t.finished ? (
@@ -274,7 +271,7 @@ export function Header({ ctx }: { ctx: Props }) {
               <Portrait t={t} p={t.get(g.winner) ?? self} />
               <span data-table-hint={t.who(g.winner)}>
                 {l.compact && [...t.who(g.winner)].length > 4
-                  ? t.seat(g.winner)
+                  ? ''
                   : t.who(g.winner)}
               </span>
               <b>获胜</b>
@@ -298,13 +295,24 @@ export function Header({ ctx }: { ctx: Props }) {
           )}
         </strong>
         <span>
-          {t.finished
-            ? final
-              ? l.compact
-                ? ''
-                : '点名次查看分项'
-              : '试玩结束'
-            : priority}
+          {t.finished ? (
+            final ? (
+              l.compact ? (
+                ''
+              ) : (
+                '点名次查看分项'
+              )
+            ) : (
+              '试玩结束'
+            )
+          ) : typeof priority === 'string' ? (
+            priority
+          ) : (
+            <>
+              {priority.label}
+              <Player t={t} id={priority.id} />
+            </>
+          )}
         </span>
       </div>
       <button
@@ -475,7 +483,7 @@ function BidTray({ ctx }: { ctx: Props }) {
             action
             className="sun-button sun-commit"
           >
-            出价 {choose.disk}
+            出价 <Disk value={choose.disk} />
           </Hit>
         </>
       ) : (
@@ -821,15 +829,24 @@ function StageNotes({ ctx }: { ctx: Props }) {
       <>
         <Note ctx={ctx} side={-1}>
           <b>
-            {t.lead ? t.seat(t.lead.seat) + ' 出价 ' + t.lead.disk : '尚未出价'}
+            {t.lead ? (
+              <>
+                <Player t={t} id={t.lead.seat} /> 出价{' '}
+                <Disk value={t.lead.disk} />
+              </>
+            ) : (
+              '尚未出价'
+            )}
           </b>
           <span>
-            {t.seat(auction.caller)}
+            <Player t={t} id={auction.caller} />
             {reason(auction.cause)}
           </span>
         </Note>
         <Note ctx={ctx} side={1}>
-          <b>拍下换回 {current.center} 号盘</b>
+          <b>
+            拍下换回 <Disk value={current.center} spent />
+          </b>
           <span>本时代不能再用</span>
         </Note>
       </>
@@ -870,18 +887,24 @@ function StageNotes({ ctx }: { ctx: Props }) {
       ) : sale ? (
         <Note ctx={ctx} side={-1}>
           <b>
-            {sale.winner
-              ? t.seat(sale.winner) +
-                ' 出 ' +
-                paid(sale) +
-                ' 换回 ' +
-                sale.received
-              : '全席跳过'}
+            {sale.winner ? (
+              <>
+                <Player t={t} id={sale.winner} />{' '}
+                <Exchange value={paid(sale)} received={sale.received} />
+              </>
+            ) : (
+              '全席跳过'
+            )}
           </b>
           <span>
-            {sale.winner
-              ? '拍得 ' + (sale.tiles?.length ?? 0) + ' 枚'
-              : allPass(sale.cause)}
+            {sale.winner ? (
+              <>
+                拍得{' '}
+                <TableValue kind="stone">{sale.tiles?.length ?? 0}</TableValue>
+              </>
+            ) : (
+              allPass(sale.cause)
+            )}
           </span>
         </Note>
       ) : (
@@ -892,19 +915,27 @@ function StageNotes({ ctx }: { ctx: Props }) {
               : '拍品 ' + current.lot.filter(Boolean).length + ' / 8'}
           </b>
           <span>
-            {risk.length
-              ? '含 ' + risk.length + ' 枚灾难'
-              : '中央盘 ' + current.center}
+            {risk.length ? (
+              '含 ' + risk.length + ' 枚灾难'
+            ) : (
+              <>
+                中央盘 <Disk value={current.center} />
+              </>
+            )}
           </span>
         </Note>
       )}
       <Note ctx={ctx} side={1}>
         <b>
-          {current.pending
-            ? t.seat(current.pending.owner) + ' 处理灾难'
-            : current.lot.every(Boolean)
-              ? '满行喊拉'
-              : '主动喊拉'}
+          {current.pending ? (
+            <>
+              <Player t={t} id={current.pending.owner} /> 处理灾难
+            </>
+          ) : current.lot.every(Boolean) ? (
+            '满行喊拉'
+          ) : (
+            '主动喊拉'
+          )}
         </b>
         <span>
           {current.pending
@@ -968,17 +999,26 @@ export function Audience({ ctx }: { ctx: Props }) {
 }
 export function Controls({ ctx }: { ctx: Props }) {
   const { l, t, receipt } = ctx;
-  const summary = t.game.pending
-    ? '等待弃置'
-    : t.auction
-      ? l.mode === 'show'
-        ? '旧中央盘'
-        : t.lead
-          ? '最高出价 ' + t.lead.disk
-          : '等待出价'
-      : receipt?.tile
-        ? t.seat(receipt.source) + '抽出' + glyph(receipt.tile)
-        : '拍品 ' + t.game.lot.filter(Boolean).length + ' 枚';
+  const summary = t.game.pending ? (
+    '等待弃置'
+  ) : t.auction ? (
+    l.mode === 'show' ? (
+      '旧中央盘'
+    ) : t.lead ? (
+      <>
+        最高出价 <Disk value={t.lead.disk} />
+      </>
+    ) : (
+      '等待出价'
+    )
+  ) : receipt?.tile ? (
+    <>
+      <Player t={t} id={receipt.source} />
+      抽出{glyph(receipt.tile)}
+    </>
+  ) : (
+    '拍品 ' + t.game.lot.filter(Boolean).length + ' 枚'
+  );
   return (
     <>
       {l.treasury && (

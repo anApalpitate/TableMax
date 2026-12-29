@@ -19,8 +19,7 @@
     "id": "avalon",
     "name": "阿瓦隆",
     "min": 5,
-    "max": 10,
-    "decisionTimer": true
+    "max": 10
   },
   "compatibility": {
     "sdk": 1,

@@ -539,7 +539,7 @@ try {
     'apps/web/src/screens/BoxScreen.tsx',
     'apps/web/src/content/bot-difficulty.ts',
     'apps/web/src/components/BotLearningSettings.tsx',
-    'apps/web/src/components/CountdownSettings.tsx',
+    'apps/web/src/components/Settings.tsx',
     'apps/web/src/components/RoomTable.tsx',
     'apps/web/src/components/BotInformation.tsx',
     'apps/web/src/components/SeatSettings.tsx',

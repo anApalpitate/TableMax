@@ -122,7 +122,7 @@ function sessionFor(key,role){
  }
  const actor=ids.find(id=>entry.rules.legalActions(state,id).length)??ids[0];
  const projected=entry.rules.project(state,role==='player'?{role:'player',seatId:actor}:{role:'public'});
- return {role,credential:"fixture",canManageSeats:role==="host",isHost:role==='host',self:role==='player'?seats.find(s=>s.id===actor):undefined,connected:true,locked:false,busy:false,canControl:role==='host',message:'',messageKind:'none',admissionPending:false,awaitingConfirmation:false,feedback:null,errorId:'',motion:[],saved:false,submitting:false,name:'',setName:noop,command:noop,retry:noop,retryAdmission:noop,subscribeInteractions:()=>noop,subscribeInteractionResets:()=>noop,addresses:[],adapters:[],port:38473,catalog:[],games:[],address:'',joinUrl:'',view:{instanceId:'settings-'+key+'-'+role,branch:0,revision:1,status:key==='box'?'lobby':'playing',paused:false,playMode:'play',game:{...entry.rules.manifest,decisionTimer:entry.rules.manifest.decisionTimer!==false,...(entry.rules.setup?{setup:entry.rules.setup.defaults}:{})},capabilities:{manage:role==='host',control:role==='host',manageSeats:role==='host'},gameView:key==='box'?null:projected,decisionId:entry.rules.decisions(state)[0]?.id??null,countdownSeconds:30,decisionClock:null,actions:role==='player'?entry.rules.legalActions(state,actor):[],lifecycleActions:[],catalog:Object.values(entries).map(e=>e.rules.manifest),seats,history:[],ownerSeatId:ids[0],joinOpen:true},client:entry.client};
+ return {role,credential:"fixture",canManageSeats:role==="host",isHost:role==='host',self:role==='player'?seats.find(s=>s.id===actor):undefined,connected:true,locked:false,busy:false,canControl:role==='host',message:'',messageKind:'none',admissionPending:false,awaitingConfirmation:false,feedback:null,errorId:'',motion:[],saved:false,submitting:false,name:'',setName:noop,command:noop,retry:noop,retryAdmission:noop,subscribeInteractions:()=>noop,subscribeInteractionResets:()=>noop,addresses:[],adapters:[],port:38473,catalog:[],games:[],address:'',joinUrl:'',view:{instanceId:'settings-'+key+'-'+role,branch:0,revision:1,status:key==='box'?'lobby':'playing',paused:false,playMode:'play',game:{...entry.rules.manifest,...(entry.rules.setup?{setup:entry.rules.setup.defaults}:{})},capabilities:{manage:role==='host',control:role==='host',manageSeats:role==='host'},gameView:key==='box'?null:projected,decisionId:entry.rules.decisions(state)[0]?.id??null,actions:role==='player'?entry.rules.legalActions(state,actor):[],lifecycleActions:[],catalog:Object.values(entries).map(e=>e.rules.manifest),seats,history:[],ownerSeatId:ids[0],joinOpen:true},client:entry.client};
 }
 function paint(){const key=current.session.fixtureKey??current.key+'-'+current.session.role;flushSync(()=>root.render(<><Probe/>{current.key==='box'?<BoxScreen key={key} session={current.session}/>:<PlatformGame key={key} session={current.session} client={current.session.client}/>}</>));}
 let renderSequence=0;
@@ -168,10 +168,10 @@ window.renderSeatNames=({role,owner,status,count=3})=>{
  history.replaceState(null,'','/'+role);
  sessionStorage.setItem('tablemax-host','seat-host-fixture');localStorage.setItem('tablemax-player','seat-player-fixture');
  const self=role==='player'?(owner?'s0':'s1'):null;
- const view=RoomViewSchema.parse({instanceId:'00000000-0000-4000-8000-000000000001',revision:1,branch:0,status,paused:false,restored:false,joinOpen:true,playMode:'play',countdownSeconds:30,decisionClock:null,game:{id:'uno',name:'UNO',min:2,max:6,decisionTimer:true},catalog:[],ownerSeatId:'s0',capabilities:{manage:role==='host',control:role==='host'||owner,manageSeats:role==='host'||role==='player'&&owner},seats:[{id:'s0',name:'长'.repeat(8),avatarId:'avatar-1',controller:'human',ready:true,online:true,botDifficulty:null},{id:'s1',name:'WWWWWWWWWWWWWWWW',avatarId:'avatar-2',controller:'human',ready:true,online:true,botDifficulty:null},{id:'s2',name:'人机朋友',avatarId:'avatar-3',controller:'bot',ready:true,online:true,botDifficulty:'default'}],self:{role,seatId:self},gameView:null,decisionId:null,selectionToken:null,actions:[],lifecycleActions:[],history:[],botError:null,endReason:null});
+ const view=RoomViewSchema.parse({instanceId:'00000000-0000-4000-8000-000000000001',revision:1,branch:0,status,paused:false,restored:false,joinOpen:true,playMode:'play',game:{id:'uno',name:'UNO',min:2,max:6},catalog:[],ownerSeatId:'s0',capabilities:{manage:role==='host',control:role==='host'||owner,manageSeats:role==='host'||role==='player'&&owner},seats:[{id:'s0',name:'长'.repeat(8),avatarId:'avatar-1',controller:'human',ready:true,online:true,botDifficulty:null},{id:'s1',name:'WWWWWWWWWWWWWWWW',avatarId:'avatar-2',controller:'human',ready:true,online:true,botDifficulty:null},{id:'s2',name:'人机朋友',avatarId:'avatar-3',controller:'bot',ready:true,online:true,botDifficulty:'default'}],self:{role,seatId:self},gameView:null,decisionId:null,selectionToken:null,actions:[],lifecycleActions:[],history:[],botError:null,endReason:null});
  if(count>3){
   view.seats=[...view.seats,...Array.from({length:count-3},(_,index)=>({id:'s'+(index+3),name:'朋友'+(index+3),avatarId:'avatar-'+(index+4),controller:'human',ready:true,online:true,botDifficulty:null}))];
-  if(count>6)view.game={id:'avalon',name:'阿瓦隆',min:5,max:10,decisionTimer:false};
+  if(count>6)view.game={id:'avalon',name:'阿瓦隆',min:5,max:10};
   RoomViewSchema.parse(view);
  }
  window.seatFixtureProjection={stamp:{serverSessionId:'00000000-0000-4000-8000-000000000002',instanceId:view.instanceId,branch:0,viewSeq:1},syncHint:'idle',interactionWatermark:0,view};
@@ -2233,7 +2233,7 @@ try {
     const opener = page.getByRole('button', { name: '设置', exact: true });
     if (!(await opener.isVisible()) && key !== 'box')
       await page
-        .getByRole('button', { name: /游戏菜单|^菜单$|管理与设置/ })
+        .getByRole('button', { name: /设置|^菜单$|管理与设置/ })
         .first()
         .click({ timeout: 3000 });
     assert.equal(await opener.count(), 1, 'Exactly one settings entry');
@@ -2247,7 +2247,7 @@ try {
     assert.deepEqual(
       await panel
         .getByRole('navigation', { name: '设置分类' })
-        .getByRole('button')
+        .locator('button[aria-pressed]')
         .allTextContents(),
       ['基本', '游戏', '视频'],
     );
@@ -2270,7 +2270,10 @@ try {
       header.offset <= 1 && header.weight >= 700,
       'Bold, centered settings title',
     );
-    assert.equal(await panel.locator('.settings-tabs button svg').count(), 3);
+    assert.equal(
+      await panel.locator('.settings-tabs button[aria-pressed] svg').count(),
+      3,
+    );
     const back = panel.getByRole('button', { name: '返回', exact: true });
     if (await back.isVisible()) {
       assert.equal(await back.textContent(), '');
@@ -2456,18 +2459,23 @@ try {
           0,
           'Read-only game settings have no save actions',
         );
-        const timer = gameSection.getByRole('slider', { name: '思考时间提醒' });
-        if (await timer.count()) {
-          assert(await timer.isDisabled());
-          await timer.hover({ force: true });
+        const lockedControl = gameSection
+          .locator('.game-setup-settings')
+          .getByRole('switch')
+          .first();
+        if (await lockedControl.count()) {
+          assert(await lockedControl.isDisabled());
+          await lockedControl.hover({ force: true });
           const hint = panel
             .getByRole('tooltip')
             .filter({ hasText: '对局进行中游戏设置暂时无法调整' });
           await hint.waitFor({ timeout: 3000 });
           const hintRect = await hint.boundingBox();
-          const timerRect = await timer.boundingBox();
+          const lockedControlRect = await lockedControl.boundingBox();
           assert(
-            hintRect && timerRect && hintRect.y + hintRect.height < timerRect.y,
+            hintRect &&
+              lockedControlRect &&
+              hintRect.y + hintRect.height < lockedControlRect.y,
             'Lock hint appears above the disabled control',
           );
           if (key === 'uno' && role === 'host') {
@@ -2476,8 +2484,8 @@ try {
             });
             await hint.waitFor({ state: 'hidden', timeout: 2500 });
             await page.mouse.move(
-              timerRect.x + timerRect.width / 2 + 3,
-              timerRect.y + timerRect.height / 2,
+              lockedControlRect.x + lockedControlRect.width / 2 + 3,
+              lockedControlRect.y + lockedControlRect.height / 2,
             );
             assert.equal(
               await hint.count(),
@@ -2536,24 +2544,16 @@ try {
     );
     await panel.getByRole('switch', { name: '补牌传递' }).click();
     await panel.getByRole('button', { name: '保存规则', exact: true }).click();
-    const timer = panel.getByRole('slider', { name: '思考时间提醒' });
-    await timer.fill('8');
-    assert.equal(await timer.getAttribute('aria-valuetext'), '40 秒');
-    await panel
-      .getByRole('button', { name: '保存思考时间', exact: true })
-      .click();
     const commands = await page.evaluate(() => window.settingsCommands);
     assert.deepEqual(
       commands.map(({ type }) => type),
-      ['set-game-setup', 'set-countdown'],
+      ['set-game-setup'],
     );
-    assert.equal(commands[1].seconds, 40);
     await captureBrowserScreenshot(page, {
       path: join(output, 'settings-uno-host-ended.png'),
     });
-    await panel.getByRole('button', { name: '返回', exact: true }).click();
+    await panel.getByRole('button', { name: '关闭面板', exact: true }).click();
     await page.getByRole('button', { name: '设置', exact: true }).waitFor();
-    await page.keyboard.press('Escape');
   });
   for (const [key, role, native] of [
     ['box', 'host', true],

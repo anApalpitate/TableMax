@@ -187,7 +187,12 @@ await verifyTable('pokemon-encounters', async (env) => {
                     el.querySelector('strong').dataset.covered === 'true',
                   hidden:
                     el.querySelectorAll('img').length === 1 &&
-                    el.querySelector('strong').textContent === '暗',
+                    !!el.querySelector('strong .pk-back') &&
+                    !el.querySelector('strong [data-portrait]') &&
+                    el.querySelector('strong').textContent.trim() === '',
+                  publicCard:
+                    !!el.querySelector('strong [data-portrait]') &&
+                    !!el.querySelector('strong i')?.textContent,
                   inside:
                     b.left >= 0 &&
                     b.right <= innerWidth &&
@@ -281,7 +286,7 @@ await verifyTable('pokemon-encounters', async (env) => {
               (r, i) =>
                 r.inside &&
                 r.covered === (i % 3 !== 0) &&
-                (!r.covered || r.hidden),
+                (r.covered ? r.hidden : r.publicCard),
             ),
             JSON.stringify(rows),
           );

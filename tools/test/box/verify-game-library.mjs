@@ -46,13 +46,13 @@ import {feedbackKind} from ${JSON.stringify(resolve('apps/web/src/content/feedba
 import ${JSON.stringify(resolve('apps/web/src/styles.css'))};
 import ${JSON.stringify(resolve('apps/web/src/screens/box-screen.css'))};
 // The authority supplies runtime capabilities after installation; browsing entries omit them.
-const catalog=moduleCatalog.filter(m=>!m.internal).map(m=>({...m.catalog,decisionTimer:true}));
+const catalog=moduleCatalog.filter(m=>!m.internal).map(m=>({...m.catalog}));
 window.commands=[];
 window.catalog=catalog;
 window.expectedLibraryIds=[...new Set([...catalog.map(game=>game.id),...plannedLibraryGames.map(game=>game.id)])];
 window.moduleCatalog=moduleCatalog;
 window.developmentIds=moduleCatalog.filter(m=>m.development).map(m=>m.id);
-const base={revision:12,instanceId:'fixture',branch:0,status:'lobby',game:catalog.find(g=>g.id==='uno'),catalog,seats:[],ownerSeatId:null,joinOpen:true,gameView:null,history:[],lifecycleActions:[],playMode:'play',decisionClock:null,capabilities:{manage:true}};
+const base={revision:12,instanceId:'fixture',branch:0,status:'lobby',game:catalog.find(g=>g.id==='uno'),catalog,seats:[],ownerSeatId:null,joinOpen:true,gameView:null,history:[],lifecycleActions:[],playMode:'play',capabilities:{manage:true}};
 window.baseBox=base;
 window.base=base;
 function App(){

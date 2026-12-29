@@ -70,7 +70,7 @@ const root=createRoot(document.getElementById('root'));
 window.resetSaveCase=()=>flushSync(()=>root.render(null));
 window.commands=[];
 window.renderSaveCase=(options={})=>{
- const {id='manila',role='player',feedback='none',locked=false,noFinance=false,longName=false,withClock=false,advance=false}=options;
+ const {id='manila',role='player',feedback='none',locked=false,noFinance=false,longName=false,advance=false}=options;
  document.documentElement.dataset.playerDisplay=role==='player'&&innerWidth>=640?'wide':'portrait';
  const item=catalog[id==='box'?'manila':id],rules=item.rules;
  const ids=Array.from({length:rules.manifest.players.min},(_,i)=>String.fromCharCode(65+i));
@@ -87,8 +87,7 @@ window.renderSaveCase=(options={})=>{
  const seats=ids.map((id,i)=>({id,name:['阿蓝','小林','港口伙伴','长昵称测试商人','小船长'][i]??('朋友'+i),avatarId:'avatar-'+(i+1),controller:'human',ready:true,online:true,botDifficulty:null}));
  if(longName)seats.find(s=>s.id===actor).name='长昵称测试商人甲';
  const message={none:'',saved:'已保存',progress:'正在提交…',error:'保存失败，请重试。',connection:'连接中断，正在重连。',retry:'等待服务器确认。'}[feedback];
- const view={instanceId:'overlay-'+id,branch:0,revision:1,status:id==='box'?'lobby':'playing',paused:false,playMode:'play',gameView:rules.project(state,role==='player'?{role:'player',seatId:actor}:{role:'public'}),decisionId:decisions[0]?.id??null,countdownSeconds:30,decisionClock:null,actions:role==='player'?rules.legalActions(state,actor).filter(a=>!noFinance||!['mortgage','repay'].includes(a.type)):[],lifecycleActions:[],seats,history:[],joinOpen:true,ownerSeatId:actor,game:{...rules.manifest,releaseRef:'fixture',minPlayers:rules.manifest.players.min,maxPlayers:rules.manifest.players.max}};
- if(withClock)view.decisionClock={id:'e6ed6d54-cf77-4fa3-95ea-bf2d105c0728',remainingMs:18000,serverTime:Date.now(),running:false};
+ const view={instanceId:'overlay-'+id,branch:0,revision:1,status:id==='box'?'lobby':'playing',paused:false,playMode:'play',gameView:rules.project(state,role==='player'?{role:'player',seatId:actor}:{role:'public'}),decisionId:decisions[0]?.id??null,actions:role==='player'?rules.legalActions(state,actor).filter(a=>!noFinance||!['mortgage','repay'].includes(a.type)):[],lifecycleActions:[],seats,history:[],joinOpen:true,ownerSeatId:actor,game:{...rules.manifest,releaseRef:'fixture',minPlayers:rules.manifest.players.min,maxPlayers:rules.manifest.players.max}};
  view.game.min=rules.manifest.players.min;view.game.max=rules.manifest.players.max;
  view.catalog=[];view.capabilities={manage:role==='host',control:role==='host',manageSeats:role==='host'};view.self={role,seatId:role==='player'?actor:null};view.restored=false;view.selectionToken=null;
  if(id==='box')view.gameView=null;
@@ -573,7 +572,6 @@ try {
             role: 'player',
             feedback: 'saved',
             longName: true,
-            withClock: true,
           }),
         );
         await settle();

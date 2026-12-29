@@ -172,9 +172,7 @@
   max-width: 100%;
   overflow-wrap: anywhere;
 }
-.rk-screen .decision-countdown {
-  flex-shrink: 0;
-}
+
 .rk-seats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

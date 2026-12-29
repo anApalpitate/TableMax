@@ -269,11 +269,10 @@ await verifyTable('pokemon-encounters', async (env) => {
       const whole = (c) => c.frame.locator('[data-pk-view="whole"]');
       const toggleAuto = async (enabled) => {
         await phone.frame
-          .getByRole('button', { name: '游戏菜单', exact: true })
+          .getByRole('button', { name: '设置', exact: true })
           .tap();
         const tools = phone.frame.locator('dialog.table-menu[open]');
-        await tools.getByRole('button', { name: '设置', exact: true }).tap();
-        const settings = tools.locator('.settings-panel');
+        const settings = tools;
         await settings.getByRole('button', { name: '游戏', exact: true }).tap();
         const option = settings.getByRole('switch', { name: '自动切换视角' });
         assert.equal(
@@ -285,8 +284,6 @@ await verifyTable('pokemon-encounters', async (env) => {
           await option.getAttribute('aria-checked'),
           String(enabled),
         );
-        await settings.getByRole('button', { name: '返回', exact: true }).tap();
-        await settings.waitFor({ state: 'detached' });
         await tools
           .getByRole('button', { name: '关闭面板', exact: true })
           .tap();
@@ -365,7 +362,7 @@ await verifyTable('pokemon-encounters', async (env) => {
       await journal.getByRole('button', { name: '关闭手册' }).tap();
       await other.waitFor();
       await phone.page.setViewportSize({ width: 844, height: 390 });
-      await browse.getByRole('button', { name: '游戏菜单' }).tap();
+      await browse.getByRole('button', { name: '设置' }).tap();
       await phone.frame.getByRole('button', { name: '关闭面板' }).tap();
 
       await other.waitFor();
@@ -438,13 +435,11 @@ await verifyTable('pokemon-encounters', async (env) => {
       // the first measured media request. Selection never changes the room.
       const menu = admin.frame.locator('dialog.table-menu[open]');
       const openMenu = () =>
-        admin.frame
-          .getByRole('button', { name: '游戏菜单', exact: true })
-          .click();
+        admin.frame.getByRole('button', { name: '设置', exact: true }).click();
       const idle = submissions();
       await openMenu();
       await menu
-        .getByRole('button', { name: '关闭声音', exact: true })
+        .getByRole('switch', { name: '声音', exact: true, checked: true })
         .waitFor();
       await menu.getByRole('button', { name: '关闭面板', exact: true }).click();
       await menu.waitFor({ state: 'detached' });
@@ -708,9 +703,11 @@ await verifyTable('pokemon-encounters', async (env) => {
         ],
       );
       await openMenu();
-      await menu.getByRole('button', { name: '关闭声音', exact: true }).click();
       await menu
-        .getByRole('button', { name: '开启声音', exact: true })
+        .getByRole('switch', { name: '声音', exact: true, checked: true })
+        .click();
+      await menu
+        .getByRole('switch', { name: '声音', exact: true, checked: false })
         .waitFor();
       await admin.page.keyboard.press('Escape');
       await menu.waitFor({ state: 'detached' });
@@ -986,7 +983,7 @@ await verifyTable('pokemon-encounters', async (env) => {
       await admin.frame.locator('.pk-meadow[data-garden=valley]').waitFor();
       await phone.page.setViewportSize({ width: 568, height: 320 });
       await admin.frame
-        .getByRole('button', { name: '游戏菜单', exact: true })
+        .getByRole('button', { name: '设置', exact: true })
         .click();
       await admin.frame
         .getByRole('button', { name: '关闭面板', exact: true })

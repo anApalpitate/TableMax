@@ -270,8 +270,6 @@ describe('real room invariants', () => {
         reason: 'save-or-action-failed',
       });
       expect(room.view(a.token)).toEqual(before);
-      expect(room.view(a.token).decisionClock).toEqual(before.decisionClock);
-      expect(room.view(a.token).countdownSeconds).toBe(before.countdownSeconds);
       expect(listener).not.toHaveBeenCalled();
       repository.fail = false;
       expect((await room.command(a.token, input)).ok).toBe(true);

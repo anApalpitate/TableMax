@@ -153,22 +153,6 @@
 .ma-nav .ma-bank {
   color: #ffe9b5;
 }
-.ma-paddle {
-  flex: none;
-  display: inline-grid;
-  place-items: center;
-  width: 1.53em;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: radial-gradient(circle at 30% 22%, #dc5234, #9b212a 72%);
-  border: 0.095em solid #ffd784;
-  color: #fffae9;
-  font-weight: 900;
-  line-height: 1;
-  box-shadow:
-    0 2px 1px #4c160c,
-    inset 0 1px 1px #ffc875;
-}
 .ma-floor,
 .ma-desk,
 .ma-hall {
@@ -585,14 +569,6 @@
   z-index: 6;
   overflow: hidden;
 }
-.ma-line {
-  position: absolute;
-  top: 0;
-  left: 0;
-  height: 4px;
-  background: linear-gradient(to right, #f98c33, #ffffa3);
-  box-shadow: 0 0 6px #ffffaa;
-}
 .ma-flare {
   opacity: 0;
   background: radial-gradient(ellipse, #fff7bc 0%, transparent 59%);
@@ -735,7 +711,7 @@
     padding: 0 0.15em;
     gap: 0.14em;
   }
-  .ma-nav button:not([aria-label='游戏菜单']) {
+  .ma-nav button:not([aria-label='设置']) {
     font-size: 16px;
     padding: 0;
   }
@@ -824,7 +800,7 @@
   font-family: var(--tm-display);
   letter-spacing: 0.05em;
 }
-.ma-nav button:not([aria-label='游戏菜单']) svg {
+.ma-nav button:not([aria-label='设置']) svg {
   width: max(24px, 1.32em);
   height: max(24px, 1.32em);
 }
@@ -966,4 +942,44 @@
   .ma-hall .ma-label .ma-artist {
     font-size: 16px;
   }
+}
+
+.ma-salon .ma-portrait .tm-player-mark {
+  width: 100%;
+  height: 100%;
+}
+.ma-salon .ma-portrait .tm-player-mark img {
+  width: 100%;
+  height: 100%;
+}
+.ma-salon button.ma-portrait:has(.tm-player-mark) {
+  overflow: visible;
+  padding: 0;
+}
+.ma-salon .ma-portrait .tm-player-mark sup {
+  bottom: -3px;
+  right: -3px;
+}
+.ma-salon .ma-ticket .tm-player-mark {
+  display: none;
+}
+@container salon (height<550px) or (width<860px) {
+  .ma-salon .ma-ticket .tm-player-mark {
+    display: inline-flex;
+    font-size: 16px;
+  }
+}
+.ma-salon .ma-paddle.tm-player-mark {
+  background: transparent;
+}
+.ma-salon .ma-revealed > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.ma-salon .ma-sale .tm-table-value {
+  color: #793716;
+  background: #ffedb1;
+  border-radius: 5px;
+  padding: 1px 4px;
 }

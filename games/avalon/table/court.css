@@ -120,7 +120,7 @@
   width: 1.24em;
   height: 1.24em;
 }
-.avl-top button[aria-label='游戏菜单'] svg {
+.avl-top button[aria-label='设置'] svg {
   width: 1.44em;
   height: 1.44em;
 }
@@ -1346,5 +1346,73 @@
     left: -2px;
     top: 0;
     z-index: -1;
+  }
+}
+
+.avl-emblem,
+.avl-group,
+.avl-fails,
+.avl-votes i {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.38em;
+  height: 1.42em;
+  font: 800 max(16px, 1em)/1 var(--tm-digits, system-ui);
+  vertical-align: middle;
+  color: #ffedb3;
+  background: #234667;
+  font-style: normal;
+  text-shadow: none;
+}
+.avl-emblem {
+  clip-path: polygon(0 0, 100% 0, 94% 72%, 50% 100%, 6% 72%);
+  padding-bottom: 0.12em;
+}
+.avl-group {
+  background: #714231;
+  color: #fff3c8;
+  border-bottom: 2px solid #efba60;
+}
+.avl-fails {
+  background: #812636;
+  color: #fff2d0;
+  border: 1px solid #ebb868;
+  border-radius: 4px;
+}
+.avl-fails[data-double='true'] {
+  box-shadow: -3px 2px #ecbc61;
+}
+.avl-votes i {
+  padding-inline: 0.27em;
+  background: #225674;
+  border-radius: 4px;
+}
+.avl-votes i + i {
+  background: #8b2637;
+}
+.avl-rejections {
+  position: relative;
+}
+.avl-rejections > i {
+  display: flex;
+  gap: 2px;
+  position: absolute;
+  inset: auto 0 -3px;
+  height: 3px;
+}
+.avl-rejections > i i {
+  flex: 1;
+  background: #f2d69b66;
+}
+.avl-rejections i[data-rejected='true'] {
+  background: #ff775d;
+}
+.avl-choices .avl-seal.tm-player-mark,
+.avl-banner .avl-seal.tm-player-mark {
+  font-size: 16px;
+}
+@container (width<740px) {
+  .avl-choices .avl-company:has(:nth-child(5)) .avl-seal.tm-player-mark {
+    width: 27px;
   }
 }

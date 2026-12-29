@@ -439,14 +439,7 @@
     padding: 3px 4px;
     gap: 4px;
   }
-  .pg-screen.pg-screen--player .pg-status-bar .decision-countdown {
-    padding: 4px;
-    gap: 3px;
-    min-height: 40px;
-  }
-  .pg-screen.pg-screen--player .pg-status-bar .decision-countdown strong {
-    font-size: 21px;
-  }
+
   .pg-screen.pg-screen--player .pg-status-bar > div:first-child {
     flex: 1 1 90px;
     min-width: 80px;
@@ -471,9 +464,7 @@
   .pg-screen.pg-screen--player .pg-status-bar > div:first-child {
     gap: 1px 3px;
   }
-  .pg-screen.pg-screen--player .pg-status-bar .decision-countdown > svg {
-    display: none;
-  }
+
   .pg-screen.pg-screen--player
     > .pg-toolbar.pg-toolbar--grouped
     .pg-brand-name {

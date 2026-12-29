@@ -9,7 +9,7 @@ async function inspectIconHints(client) {
   const home = p.getByRole('link', { name: '返回大厅', exact: true });
   const menu = p
     .locator('.table-playfield header')
-    .getByRole('button', { name: '游戏菜单', exact: true });
+    .getByRole('button', { name: '设置', exact: true });
   const tooltip = p.locator('#tm-toolbar-hint');
   const gesture = await p.context().newCDPSession(p);
   const before = client.checkpoint();

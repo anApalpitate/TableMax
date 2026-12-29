@@ -180,7 +180,6 @@ await verifyTable('catalog', async (env) => {
       await sync();
       for (const c of clients) {
         await checkTablePaint(c.frame, 'ra', c.device);
-        await use(c, ctl(c.frame, '游戏菜单'));
         await openOptions(c);
         await read(c, '公开计分', true);
         assert(await toggle(c, '公开计分').isDisabled());

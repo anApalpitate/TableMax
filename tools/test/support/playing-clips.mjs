@@ -5,10 +5,7 @@ import { createHash } from 'node:crypto';
 // bytes, not filenames in hashed bundles, the play request or a mocked player.
 export async function listenForClips(client, game, labels, report) {
   const page = client.frame;
-  await page
-    .getByRole('button', { name: '游戏菜单', exact: true })
-    .first()
-    .click();
+  await page.getByRole('button', { name: '设置', exact: true }).first().click();
   await page
     .getByRole('button', { name: '关闭面板', exact: true })
     .last()

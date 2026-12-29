@@ -11,8 +11,7 @@
     "id": "power-grid",
     "name": "电力公司",
     "min": 2,
-    "max": 6,
-    "decisionTimer": true
+    "max": 6
   },
   "compatibility": {
     "sdk": 1,

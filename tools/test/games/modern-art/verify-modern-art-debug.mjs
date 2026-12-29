@@ -418,7 +418,6 @@ try {
     [3840, 2160, 1],
   ]) {
     await resize(host, w, h, false, z);
-    assert.equal(await host.locator('.decision-countdown').count(), 0);
     await layout(host, `offer-host-${w}-${z}`, false);
   }
   for (const [w, h] of [
@@ -427,7 +426,6 @@ try {
     [390, 844],
   ]) {
     await resize(phone, w, h, true);
-    assert.equal(await phone.locator('.decision-countdown').count(), 0);
     await layout(phone, `offer-phone-${w}`, true);
   }
   await captureAsset(phone, '.ma-hand', 'hand');

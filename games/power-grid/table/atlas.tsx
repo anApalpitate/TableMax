@@ -13,7 +13,7 @@ import {
 import { CITIES, REGIONS } from '../data/germany';
 import { income } from '../data/economy';
 import { city, routeLegs } from './model';
-import { Confirm, Icon, ink, Money, useGrid } from './pieces';
+import { Confirm, Icon, ink, Money, Person, useGrid } from './pieces';
 import {
   bound,
   clamp,
@@ -463,7 +463,13 @@ export function Atlas({ study = false }: { study?: boolean }) {
       {choosing ? (
         <div className="kw-map-foot">
           <strong>
-            {owner ? '选择相邻区域' : (actor?.name ?? '') + ' 选区'}
+            {owner
+              ? '选择相邻区域'
+              : actor && (
+                  <>
+                    <Person seat={actor} /> 选区
+                  </>
+                )}
           </strong>
           <span>
             {owner ? area.length + ' / ' : ''}
@@ -496,16 +502,23 @@ export function Atlas({ study = false }: { study?: boolean }) {
                       : undefined
                   }
                 >
-                  {target.owners[n]
-                    ? target.owners[n]!.no + ' 号'
-                    : n < grid.step
-                      ? 10 + n * 5 + ' 币'
-                      : '未开'}
+                  {target.owners[n] ? (
+                    <Person seat={seat(target.owners[n]!.id)} label={false} />
+                  ) : n < grid.step ? (
+                    10 + n * 5 + ' 币'
+                  ) : (
+                    '未开'
+                  )}
                 </span>
               ))}
             </div>
             {target.owners.length > 0 && (
-              <p>{target.owners.map((p) => seat(p.id).name).join('、')}已建</p>
+              <p>
+                {target.owners.map((p) => (
+                  <Person key={p.id} seat={seat(p.id)} label={false} />
+                ))}
+                已建
+              </p>
             )}
             {quote ? (
               <>
@@ -574,7 +587,11 @@ export function Atlas({ study = false }: { study?: boolean }) {
               <span>
                 地皮 {quote.buildingCost} ＋ 线路 {quote.connectionCost}
               </span>
-              {me ? <Money cost={quote.cost} /> : <b>{actor?.name} 的报价</b>}
+              {me ? (
+                <Money cost={quote.cost} />
+              ) : (
+                <b>{actor && <Person seat={actor} />} 的报价</b>
+              )}
               {building ? (
                 <Confirm action={action}>
                   {action ? '确认建设' : '现金不足'} {quote.cost}
@@ -588,11 +605,16 @@ export function Atlas({ study = false }: { study?: boolean }) {
       ) : (
         <div className="kw-map-foot" inert={index}>
           <strong>
-            {building
-              ? '点城市选址'
-              : player
-                ? seat(player).name + ' 的线路'
-                : '电网全图'}
+            {building ? (
+              '点城市选址'
+            ) : player ? (
+              <>
+                {' '}
+                <Person seat={seat(player)} /> 的线路
+              </>
+            ) : (
+              '电网全图'
+            )}
           </strong>
           <span>{own.length} 城</span>
           {company && (

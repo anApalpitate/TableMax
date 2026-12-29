@@ -1,16 +1,13 @@
 import { FieldGuide } from './FieldGuide';
 import { useEffect, useState } from 'react';
 import {
-  DecisionCountdown,
   PlayModeBadge,
   RulebookIcon,
-  SoundIcon,
-  useSoundPreference,
   type GameClient,
 } from '@tablemax/web-host';
 import type { RoomSession } from '../session/useRoomSession';
 import { BoxOverlayPanel } from './BoxOverlayPanel';
-import { Settings } from './CountdownSettings';
+import { Settings } from './Settings';
 import { RoomManagement, RoomManagementControl } from './RoomManagement';
 import { SessionFeedback } from './SessionFeedback';
 
@@ -28,55 +25,48 @@ export function TableMenu({
   close(): void;
 }) {
   const [reading, read] = useState(false);
-  const [sound, enable] = useSoundPreference();
   const { view } = session;
   const lifecycle = table.lifecycleLabel
     ? { lifecycleLabel: table.lifecycleLabel }
     : {};
   return (
-    <BoxOverlayPanel
-      title={view?.game?.name ?? '游戏菜单'}
-      className="table-menu"
-      navigation
-      close={close}
-    >
-      <div className="table-menu-content">
-        <div className="table-menu-tools">
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => read(true)}
-            aria-haspopup="dialog"
-            title="规则"
-            aria-label="规则"
-          >
-            <RulebookIcon />
-            <span>规则</span>
-          </button>
-          <Settings session={session} gameClient={client} />
-          <button
-            type="button"
-            className="secondary"
-            aria-label={sound ? '关闭声音' : '开启声音'}
-            title={sound ? '关闭声音' : '开启声音'}
-            onClick={() => enable(!sound)}
-          >
-            <SoundIcon enabled={sound} />
-            <span>{sound ? '声音开' : '声音关'}</span>
-          </button>
-          <RoomManagementControl showLabel session={session} {...lifecycle} />
-        </div>
-        <div className="table-menu-state">
-          <PlayModeBadge mode={view?.playMode} />
-          <DecisionCountdown view={view} connected={session.connected} />
-        </div>
-        {session.canControl && !session.isHost && (
-          <RoomManagement session={session} display="actions" {...lifecycle} />
-        )}
-        <SessionFeedback session={session} mode="messages" />
-        {reading && <TableGuide table={table} close={() => read(false)} />}
-      </div>
-    </BoxOverlayPanel>
+    <Settings
+      session={session}
+      gameClient={client}
+      table={{
+        close,
+        tools: (
+          <>
+            <button
+              type="button"
+              className="table-rules"
+              aria-label="规则"
+              title="规则"
+              aria-haspopup="dialog"
+              onClick={() => read(true)}
+            >
+              <RulebookIcon />
+              <span>规则</span>
+            </button>
+            <RoomManagementControl session={session} {...lifecycle} />
+            {session.canControl && !session.isHost && (
+              <RoomManagement
+                session={session}
+                display="actions"
+                {...lifecycle}
+              />
+            )}
+            {reading && <TableGuide table={table} close={() => read(false)} />}
+          </>
+        ),
+        actions: (
+          <>
+            <PlayModeBadge mode={view?.playMode} />
+            <SessionFeedback session={session} mode="messages" />
+          </>
+        ),
+      }}
+    />
   );
 }
 

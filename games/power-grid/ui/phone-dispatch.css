@@ -81,13 +81,7 @@
     border-bottom-width: 1px;
     white-space: nowrap;
   }
-  .pg-screen.pg-screen--player[data-pg-world]
-    .pg-status-bar
-    .decision-countdown {
-    min-height: 30px;
-    padding: 1px 4px 4px;
-    border-radius: 6px;
-  }
+
   .pg-screen.pg-screen--player[data-pg-world] .pg-phone-table {
     gap: 4px;
   }

@@ -44,7 +44,7 @@ const games=[{id:'power-grid',name:'电力公司',min:2,max:6},{id:'modern-art',
 const seat={id:'S1',name:'介绍查看者',controller:'human',ready:true,online:true,avatarId:'avatar-1',botDifficulty:null};
 window.gameCount=games.length;
 window.renderBox=(index,role,releaseRef)=>{
- const game={...games[index],...(releaseRef?{releaseRef}:{})};window.boxData={revision:12,branch:0,status:'lobby',game,catalog:games,seats:[seat],ownerSeatId:null,joinOpen:true,gameView:null,history:[],lifecycleActions:[],playMode:'play',decisionClock:null,capabilities:{manage:false}};
+ const game={...games[index],...(releaseRef?{releaseRef}:{})};window.boxData={revision:12,branch:0,status:'lobby',game,catalog:games,seats:[seat],ownerSeatId:null,joinOpen:true,gameView:null,history:[],lifecycleActions:[],playMode:'play',capabilities:{manage:false}};
  const session={addresses:[],adapters:[],address:'',port:38473,networkMessage:'',externalJoinUrl:null,role,view:window.boxData,self:role==='player'?seat:null,isHost:role==='host',canControl:false,canManageSeats:false,locked:false,busy:false,connected:true,credential:'fixture',name:'玩家',message:'',errorId:'',admissionPending:false,awaitingConfirmation:false,command:c=>window.commands.push(c),retry(){},setName(){},join(){}};
  flushSync(()=>root.render(<BoxScreen key={index+'-'+role+'-'+(releaseRef??'source')} session={session}/>));
 }; window.renderBox(0,'host');

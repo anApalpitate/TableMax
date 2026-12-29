@@ -156,7 +156,6 @@ export const rules: GameRules = {
     // Six seats are a user-authorized digital variant, not a publisher claim.
     players: original.players,
     assetNamespace: 'pokemon-encounters',
-    decisionTimer: false,
   },
   initialize(context) {
     if (

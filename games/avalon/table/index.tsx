@@ -1,7 +1,8 @@
+import { TableValue } from '@tablemax/web-host';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { LobbyButton, MenuIcon, type TableProps } from '@tablemax/web-host';
 import type { Action } from '../types';
-import { Seal, Company, Account, Headline } from './Notices';
+import { Seal, Company, Account, Headline, Mission, Limit } from './Notices';
 import { council, standing, type Council } from './council';
 import { Court } from './Court';
 import { Ledger, type Page } from './Ledger';
@@ -54,7 +55,7 @@ function Top({ p, t, show }: Pick<Play, 'p' | 't' | 'show'>) {
   return (
     <header className="avl-top">
       <LobbyButton />
-      <button onClick={p.menu} aria-label="游戏菜单" title="游戏菜单">
+      <button onClick={p.menu} aria-label="设置" title="设置">
         <MenuIcon />
       </button>
       {seat ? (
@@ -63,8 +64,7 @@ function Top({ p, t, show }: Pick<Play, 'p' | 't' | 'show'>) {
           data-table-hint={seat.name}
           aria-label={t.who(seat.id)}
         >
-          {p.avatarFor && <img src={p.avatarFor(seat.avatarId)} alt="" />}
-          <b>{t.number(seat.id)} 席</b>
+          <Seal t={t} id={seat.id} />
           <span>{seat.name}</span>
         </span>
       ) : (
@@ -78,7 +78,15 @@ function Top({ p, t, show }: Pick<Play, 'p' | 't' | 'show'>) {
           失败 <b>{g.failCount}</b>
         </span>
         <span data-last={g.rejectedTeams >= 4}>
-          连续否决 <b>{g.rejectedTeams}/5</b>
+          连续否决{' '}
+          <b className="avl-rejections">
+            {g.rejectedTeams}/5
+            <i aria-hidden="true">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <i key={n} data-rejected={n <= g.rejectedTeams} />
+              ))}
+            </i>
+          </b>
         </span>
       </div>
       {me && !p.finished && (
@@ -506,34 +514,40 @@ function Dock(play: Play) {
                 队长 <Seal t={t} id={g.leader} />
               </>
             ) : (
-              t.needed + ' 张失败牌即失败'
+              <Limit n={t.needed} />
             )}
           </b>
         )}
       </footer>
     );
   const aim =
-    g.phase === 'assassinate'
-      ? '刺中梅林则邪恶胜'
-      : g.phase === 'vote'
-        ? '至少 ' + t.passing + ' 票赞成'
-        : g.phase === 'reveal'
-          ? '亚瑟 ' +
-            (g.seatOrder.length - g.evilCount) +
-            ' 邪恶 ' +
-            g.evilCount
-          : g.phase === 'ended'
-            ? g.winner === 'good'
-              ? '梅林幸存'
-              : '邪恶获胜'
-            : t.needed + ' 张失败牌即败';
+    g.phase === 'assassinate' ? (
+      '刺中梅林则邪恶胜'
+    ) : g.phase === 'vote' ? (
+      '至少 ' + t.passing + ' 票赞成'
+    ) : g.phase === 'reveal' ? (
+      '亚瑟 ' + (g.seatOrder.length - g.evilCount) + ' 邪恶 ' + g.evilCount
+    ) : g.phase === 'ended' ? (
+      g.winner === 'good' ? (
+        '梅林幸存'
+      ) : (
+        '邪恶获胜'
+      )
+    ) : (
+      <Limit n={t.needed} />
+    );
   return (
     <aside className="avl-dock" style={{ width: f.panel }}>
       <div className="avl-task" style={{ height: f.rail }}>
         <b>
-          {play.p.finished
-            ? '最终裁决'
-            : '任务 ' + g.questNumber + '　' + t.size + ' 人'}
+          {play.p.finished ? (
+            '最终裁决'
+          ) : (
+            <>
+              任务 <Mission n={g.questNumber} />{' '}
+              <TableValue kind="people">{t.size}</TableValue>
+            </>
+          )}
         </b>
         <span>{aim}</span>
       </div>
@@ -590,7 +604,8 @@ function Banner({ t, f }: Play) {
     >
       {f.host && (
         <span>
-          任务 {g.questNumber} 第 {g.proposalNumber} 队
+          任务 <Mission n={g.questNumber} /> 第{' '}
+          <i className="avl-group">{g.proposalNumber}</i> 队
         </span>
       )}
       <b>

@@ -1,3 +1,4 @@
+import { PlayerMark } from '@tablemax/web-host';
 import { useState, type CSSProperties } from 'react';
 import { paintingImage } from '../../../assets/games/modern-art/catalog';
 import { ArtistMark, AuctionMark } from '../ui/painting-display';
@@ -15,17 +16,17 @@ import {
 import { useMuseum } from './cabinet';
 
 export function Seat({ id, full = false }: { id: string; full?: boolean }) {
-  const { view, game } = useMuseum();
+  const { view, game, avatarFor } = useMuseum();
   const seat = view.seats.find((s) => s.id === id)!;
   return (
     <>
-      <b
+      <PlayerMark
         className="ma-paddle"
-        title={seat.name}
-        aria-label={'第 ' + numberOf(game, id) + ' 席 ' + seat.name}
-      >
-        {numberOf(game, id)}
-      </b>
+        image={avatarFor?.(seat.avatarId)}
+        name={seat.name}
+        number={numberOf(game, id)}
+        tint="#a82c26"
+      />
       {full && <span className="ma-name">{seat.name}</span>}
     </>
   );
@@ -141,7 +142,7 @@ export function OrderPicker() {
 }
 
 export function Patrons() {
-  const { view, game, open, avatarFor, finished } = useMuseum();
+  const { view, game, open, finished } = useMuseum();
   const live = !view.paused && !view.botError && !finished;
   return (
     <div className="ma-rail" aria-label="竞拍席">
@@ -182,10 +183,10 @@ export function Patrons() {
               aria-label={'查看' + person.name + '的馆藏'}
               onClick={() => open({ seat: id })}
             >
-              {avatarFor && <img src={avatarFor(person.avatarId)} alt="" />}
+              <Seat id={id} />
             </button>
             <div className="ma-identity">
-              <Seat id={id} full />
+              <span className="ma-name">{person.name}</span>
               {game.self?.seatId === id && <span>我</span>}
             </div>
             <strong className="ma-ticket">

@@ -79,18 +79,15 @@ function measureDisplay(root) {
 async function workshopMenu(client) {
   const paused = client.frame
     .locator('.table-notice')
-    .getByRole('button', { name: '游戏菜单' });
-  const open = (await paused.isVisible()) ? paused : button(client, '游戏菜单');
+    .getByRole('button', { name: '设置' });
+  const open = (await paused.isVisible()) ? paused : button(client, '设置');
   if (client.device === 'phone') await open.tap();
   else await open.click();
   const menu = client.frame.locator('dialog.table-menu[open]');
   await menu.waitFor();
   return {
     sound: (enabled) =>
-      menu.getByRole('button', {
-        name: enabled ? '关闭声音' : '开启声音',
-        exact: true,
-      }),
+      menu.getByRole('switch', { name: '声音', checked: enabled, exact: true }),
     close: async () => {
       await menu.getByRole('button', { name: '关闭面板', exact: true }).click();
       await menu.waitFor({ state: 'detached' });
@@ -374,10 +371,8 @@ await verifyTable('rummikub', async (env) => {
         const sheet = phone.frame.locator('dialog.table-menu[open]');
         const press = (name) =>
           sheet.getByRole('button', { name, exact: true }).tap();
-        await press('设置');
         await press('视频');
         await sheet.getByRole('switch', { name: '立体桌面' }).tap();
-        await press('返回');
         await menu.close();
         await phone.frame
           .locator(

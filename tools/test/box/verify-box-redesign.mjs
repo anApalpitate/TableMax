@@ -65,18 +65,18 @@ window.renderBox=(patch={})=>{options={...options,...patch};const o=options;
 const seats=Array.from({length:o.joining&&!o.existing?0:(o.count??3)},(_,i)=>({id:'seat-'+i,name:o.long?(i%2?'Abcdefghijklmnop':'大家一起开心玩耍'):i===o.selfIndex?'lc':i===0?'小明':'朋友'+i,avatarId:AVATAR_PRESETS[i%AVATAR_PRESETS.length].id,ready:i===(o.selfIndex??0)?!!o.ready:true,online:i!==1,controller:i===2?'bot':'human',botDifficulty:'default'}));
 const role=o.role??'player';
 const view={catalog:${JSON.stringify([
-    { id: 'avalon', name: '阿瓦隆', min: 5, max: 10, decisionTimer: true },
+    { id: 'avalon', name: '阿瓦隆', min: 5, max: 10 },
     { id: 'manila', name: '马尼拉', min: 3, max: 5 },
-    { id: 'modern-art', name: '现代艺术', min: 3, max: 5, decisionTimer: true },
+    { id: 'modern-art', name: '现代艺术', min: 3, max: 5 },
     {
       id: 'pokemon-encounters',
       name: '宝可梦奇遇：皮卡丘和朋友们',
       min: 2,
       max: 6,
     },
-    { id: 'power-grid', name: '电力公司', min: 2, max: 6, decisionTimer: true },
-    { id: 'rummikub', name: '拉密', min: 2, max: 4, decisionTimer: true },
-    { id: 'uno', name: 'UNO', min: 2, max: 6, decisionTimer: true },
+    { id: 'power-grid', name: '电力公司', min: 2, max: 6 },
+    { id: 'rummikub', name: '拉密', min: 2, max: 4 },
+    { id: 'uno', name: 'UNO', min: 2, max: 6 },
   ])},lifecycleActions:[],joinPolicy:'open',id:'fixture',name:'聚会牌桌',status:o.status??'lobby',joinOpen:!o.closed,playMode:'play',seats,ownerSeatId:o.owner?seats[0]?.id:null,paused:false,botError:null,gameView:o.status==='playing'||o.status==='ended'?{}:null,capabilities:{manage:role==='host',manageSeats:role==='host'},game:{id:o.game??'uno',name:o.game==='modern-art'?'现代艺术':'UNO',min:2,max:o.capacity??6}};
 const session={role,view,self:role!=='player'||o.joining?null:seats[o.selfIndex??0],isHost:role==='host',canControl:role==='host',canManageSeats:role==='host',locked:!!o.closed,busy:!!o.busy,connected:o.connected!==false,credential:o.joining?null:'fixture',name:'小明',message:o.message??'',messageKind:o.kind??'saved',errorId:'',admissionPending:!!o.pending,awaitingConfirmation:!!o.awaiting,admissionAvatarId:null,admissionAvatarImage:null,addresses:[],adapters:[],address:'127.0.0.1',port:38473,networkMessage:'',externalJoinUrl:null,setAddress(){},refreshNetwork(){},async saveExternalJoinUrl(){return true},setName(){},join(){window.commands.push({type:'join'})},retry(){window.commands.push({type:'retry'})},retryAdmission(){window.commands.push({type:'retryAdmission'})},setPlayerCredential(){},uploadAvatar(image){window.commands.push({type:'upload-avatar',bytes:image.length})},command(c){window.commands.push(c)}};
 flushSync(()=>root.render(<BoxScreen session={session}/>));};window.renderBox();

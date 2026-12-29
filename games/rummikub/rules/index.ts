@@ -120,7 +120,6 @@ export const rules: GameRules = {
     stateVersion: 1,
     players: { min: 2, max: 4 },
     assetNamespace: 'rummikub',
-    decisionTimer: true,
   },
   initialize: initialize as GameRules['initialize'],
   validateState: validateState as GameRules['validateState'],

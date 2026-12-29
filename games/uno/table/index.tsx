@@ -23,6 +23,8 @@ import {
   PublicTrack,
   Hood,
   DriverFlag,
+  Rider,
+  ActionNotice,
   type Controls,
   type Page,
 } from './Controls';
@@ -330,7 +332,7 @@ function Finish({ ctx }: { ctx: Controls }) {
           {p.finished ? '达到 500 分' : '第 ' + result.roundNumber + ' 局'}
         </span>
         <b>
-          {t.name(result.winner)}
+          <Rider t={t} id={result.winner} /> {t.name(result.winner)}
           {p.finished ? '赢得整场' : '先清空手牌'}
         </b>
         <strong>+{result.points} 分</strong>
@@ -477,8 +479,8 @@ function Notes({
           <>
             <h2>质疑{proof.guilty ? '成功' : '失败'}</h2>
             <p>
-              {t.name(proof.offender)} 打出 +4 时
-              {proof.guilty ? '仍有' : '没有'}
+              <Rider t={t} id={proof.offender} /> {t.name(proof.offender)} 打出
+              +4 时{proof.guilty ? '仍有' : '没有'}
               {COLOR_LABELS[proof.previousColor]}
               色牌。这里只向提出质疑的你展示。
             </p>
@@ -506,7 +508,7 @@ function Notes({
                 <h2 className="u8-log-title">
                   第 {g.roundNumber} 局 · 最新赛况
                 </h2>
-                <p>{t.raw || '等第一位玩家出牌'}</p>
+                <p>{t.latest ? <ActionNotice t={t} /> : '等第一位玩家出牌'}</p>
                 {g.drawFour && (
                   <p>
                     质疑时，检查出 +4 的人当时有没有
@@ -529,7 +531,9 @@ function Notes({
             {[...g.results].reverse().map((r) => (
               <div className="u8-lap" key={r.roundNumber}>
                 <span>第 {r.roundNumber} 局</span>
-                <strong>{t.name(r.winner)}</strong>
+                <strong>
+                  <Rider t={t} id={r.winner} /> {t.name(r.winner)}
+                </strong>
                 <b>+{r.points}</b>
                 <span>累计 {r.scores[r.winner]} 分</span>
               </div>

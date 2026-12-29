@@ -1,3 +1,4 @@
+import { PlayerMark } from '@tablemax/web-host';
 import {
   createContext,
   useContext,
@@ -96,15 +97,25 @@ export function Seal({
     <span className={'mh-seal ' + className}>{children}</span>
   );
 }
-export function Seat({ id, full = false }: { id: string; full?: boolean }) {
+export function Seat({
+  id,
+  full = false,
+}: {
+  id: string | null;
+  full?: boolean;
+}) {
   const { p } = useChart();
+  if (!id) return null;
   const i = p.index(id);
   const avatar = p.avatar(id);
   return (
     <span className="mh-seat">
-      <b style={{ backgroundColor: seatColors[i] }}>
-        {avatar ? <img src={avatar} alt="" /> : i + 1}
-      </b>
+      <PlayerMark
+        image={avatar}
+        number={i + 1}
+        name={p.label(id)}
+        tint={seatColors[i]!}
+      />
       {full && <span data-table-hint={p.label(id)}>{p.label(id)}</span>}
     </span>
   );
@@ -183,22 +194,17 @@ export function Plaques() {
           >
             {anchors.compact && bidding ? (
               <>
-                <strong data-table-hint={p.label(id)}>
-                  {id === p.me
-                    ? '你'
-                    : (anchors.tiny || g.seatOrder.length > 4) &&
-                        p.label(id).length > 4
-                      ? p.seat(id)
-                      : p.label(id)}
-                </strong>
+                <Seat id={id} />
                 <span>
-                  {out
-                    ? '弃拍'
-                    : g.auction.highBidder === id
-                      ? '出价 ' + g.auction.bid
-                      : g.turnSeat === id
-                        ? '竞价中'
-                        : '等出价'}
+                  {out ? (
+                    '弃拍'
+                  ) : g.auction.highBidder === id ? (
+                    <Peso amount={g.auction.bid} />
+                  ) : g.turnSeat === id ? (
+                    '竞价中'
+                  ) : (
+                    '等出价'
+                  )}
                 </span>
               </>
             ) : (

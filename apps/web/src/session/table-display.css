@@ -26,7 +26,7 @@
 :root:has(.interaction-orb[data-default-position])
   .spatial-table[data-player-table]
   .table-playfield
-  header:has([aria-label='游戏菜单']) {
+  header:has([aria-label='设置']) {
   padding-inline-end: 56px;
 }
 :root:has(.spatial-table[data-player-table][data-table-active])
@@ -85,17 +85,17 @@
   pointer-events: none;
 }
 .table-feedback:empty,
-.table-menu-state:empty {
+dialog.table-menu > .menu-subpage:empty {
   display: none;
 }
 .table-feedback .session-feedback,
-.table-menu-content .session-feedback {
+.table-menu .session-feedback {
   display: flex;
   align-items: center;
   gap: 12px;
 }
 .table-feedback .feedback,
-.table-menu-content .feedback {
+.table-menu .feedback {
   margin: 0;
   color: inherit;
   font-size: 18px;
@@ -235,51 +235,6 @@ dialog.table-pause:not([open]) {
   justify-content: center;
 }
 
-.table-menu .table-menu-tools,
-.table-menu .table-menu-state,
-.table-menu .room-actions,
-.table-menu-tools > :is(button, a) {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.table-menu .table-menu-tools > :is(button, a) {
-  flex: 1 0 auto;
-  min-width: 46px;
-  margin: 0;
-  padding: 8px 12px;
-  min-height: 48px;
-  background: #e2efdc;
-  border: 1px solid #bbd3bd;
-  border-radius: 12px;
-  color: #1b5144;
-  font-size: 18px;
-  line-height: 1.3;
-}
-.table-menu .table-menu-tools > :is(button, a):hover {
-  background: #d0e7cd;
-}
-.table-menu .table-menu-tools > .room-management-control {
-  flex: 0 0 48px;
-  height: 48px;
-  background: #175345;
-  color: #fffbe5;
-}
-.table-menu .table-menu-tools > .room-management-control:hover {
-  background: #276d57;
-}
-.table-menu .table-menu-tools > button svg {
-  width: 24px;
-  height: 24px;
-}
-.table-menu-content {
-  padding: 8px;
-}
-.table-menu-state {
-  margin-top: 12px;
-}
 .table-menu .room-actions.management > button {
   margin: 12px 0 0;
   width: auto;
@@ -309,9 +264,62 @@ dialog.table-menu[open]
     .panel-heading {
     padding-inline-end: calc(50px + env(safe-area-inset-right, 0px));
   }
-  dialog.table-menu[open]:has(.interaction-orb[data-default-position])
-    .unified-settings-panel
+  dialog.table-menu.unified-settings-panel[open]:has(
+      .interaction-orb[data-default-position]
+    )
     > .panel-heading {
     padding-inline-start: calc(50px + env(safe-area-inset-right, 0px));
+  }
+}
+
+dialog.table-menu.unified-settings-panel .settings-tabs {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(76px, auto);
+  grid-auto-flow: column;
+  grid-auto-columns: 48px;
+}
+dialog.table-menu.unified-settings-panel .settings-tabs .table-rules {
+  background: #fff3cd;
+  border: 1px solid #cfa45f;
+  color: #74441e;
+}
+.table-menu .settings-basic > :is(.room-actions, .session-feedback) {
+  grid-column: 1/-1;
+}
+.table-menu .settings-tabs .room-management-control {
+  width: 46px;
+  padding: 3px;
+}
+
+dialog.table-menu.unified-settings-panel .settings-tabs:has(.room-actions) {
+  grid-auto-columns: max-content;
+}
+.table-menu .settings-tabs .room-actions.management {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+}
+.table-menu .settings-tabs .room-actions.management > button {
+  display: flex;
+  min-width: 44px;
+  align-items: center;
+  gap: 3px;
+  margin: 0;
+  background: #28536a;
+  color: white;
+  white-space: nowrap;
+  padding: 2px 6px;
+}
+@media (max-width: 660px) {
+  dialog.table-menu.unified-settings-panel .settings-tabs:has(.room-actions) {
+    gap: 2px;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) 48px;
+  }
+  dialog.table-menu.unified-settings-panel
+    .settings-tabs:has(.room-actions)
+    .table-rules
+    > span {
+    display: none;
   }
 }

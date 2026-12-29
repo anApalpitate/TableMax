@@ -111,7 +111,7 @@ try {
     assert.equal(browsing.length, 6);
     assert.doesNotMatch(
       JSON.stringify(browsing),
-      /introduction|guidance|budgets|entries|compatibility|decisionTimer/,
+      /introduction|guidance|budgets|entries|compatibility|internalOnly/,
     );
     desktop = await launch(root);
     let host = await desktop.firstWindow();

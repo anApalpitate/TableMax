@@ -27,7 +27,7 @@ body .box-screen[data-box-world] .header-status .room-management-control {
     0 2px #905124,
     inset 0 1px #fff8bc;
 }
-.box-screen[data-box-world] .header-status .countdown-settings-control {
+.box-screen[data-box-world] .header-status .settings-control {
   background: linear-gradient(#eaf8ff, #c8e5ea);
   color: #1b475b;
   border-color: #7aa9ae;
@@ -451,38 +451,7 @@ body .room-management-panel .management .room-management-action-buttons {
 body .room-management-panel .management .room-management-action-buttons button {
   min-height: 52px;
 }
-body .table-menu .table-menu-tools > button {
-  min-height: 54px;
-  height: auto;
-  padding: 6px;
-  flex: 1 1 auto;
-  flex-wrap: nowrap;
-  gap: clamp(4px, 0.9vw, 10px);
-  font-weight: 700;
-  white-space: nowrap;
-  border-radius: 14px;
-  border-color: #c7ba9a;
-  box-shadow: 0 2px #aa9067;
-  background: linear-gradient(#fffdf5, #e9e3cf);
-}
-body .table-menu .table-menu-tools > button.room-management-control {
-  background: linear-gradient(#fde4a9, #ecbf66);
-  color: #5a3512;
-  flex: 1 1 auto;
-  width: auto;
-  border-color: #c99241;
-}
-body .table-menu .table-menu-tools > button.room-management-control svg {
-  position: static;
-  transform: none;
-}
-body .table-menu .table-menu-tools > button:hover {
-  background: #c5e6d6;
-}
-body .table-menu .table-menu-tools > button svg.tm-emblem {
-  width: 30px;
-  height: 30px;
-}
+
 body .dialog-surface.application-update .application-update__versions,
 body .dialog-surface .connection-help__methods {
   display: flex;

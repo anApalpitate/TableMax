@@ -802,11 +802,7 @@
     padding: 2px 4px;
     white-space: nowrap;
   }
-  .pg-screen.pg-screen--player .pg-status-bar .decision-countdown {
-    margin-inline-start: 0;
-    min-width: 0;
-    padding-inline: 4px;
-  }
+
   .pg-screen.pg-screen--player .pg-status-bar {
     gap: 4px;
   }

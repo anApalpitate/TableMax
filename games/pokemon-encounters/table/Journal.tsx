@@ -1,3 +1,4 @@
+import { TableValue } from '@tablemax/web-host';
 import './journal.css';
 import { ActionLine } from './ActionLine';
 import { abilityDescriptions } from './ability-descriptions';
@@ -135,7 +136,12 @@ function PileList({ c }: { c: CampProps }) {
   return (
     <>
       <h3>
-        <span>牌库 {g.deckCount} 张</span> <span>弃牌 {g.discardCount} 张</span>
+        <span>
+          牌库 <TableValue kind="cards">{g.deckCount} 张</TableValue>
+        </span>{' '}
+        <span>
+          弃牌 <TableValue kind="cards">{g.discardCount} 张</TableValue>
+        </span>
       </h3>
       {g.held && (
         <p className="pk-event-action">
@@ -229,7 +235,8 @@ function Album({ focus }: { focus: string | undefined }) {
           ))}
         </div>
         <span>
-          {matching.length} 种 · {cards} 张
+          {matching.length} 种 ·{' '}
+          <TableValue kind="cards">{cards} 张</TableValue>
         </span>
       </div>
       <div className="pk-dex">
@@ -285,7 +292,7 @@ function Album({ focus }: { focus: string | undefined }) {
                       fill="#ffca6a"
                     />
                   </svg>
-                  {a.quantity} 张
+                  <TableValue kind="cards">{a.quantity} 张</TableValue>
                 </span>
                 {mark && (
                   <span className="pk-kind">

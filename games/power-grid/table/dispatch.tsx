@@ -1,3 +1,4 @@
+import { TableValue } from '@tablemax/web-host';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { getPlant, totalStock } from '../data/catalog';
 import { income } from '../data/economy';
@@ -9,6 +10,7 @@ import {
   Icon,
   ink,
   Person,
+  PlantNumber,
   PlantArt,
   StockLine,
   useGrid,
@@ -68,7 +70,7 @@ export function Dispatch() {
                         }
                       >
                         <Icon name="bolt" />
-                        运行 {p.id} 号
+                        运行 <PlantNumber n={p.id} />
                       </Confirm>
                     )}
                   </div>
@@ -109,7 +111,9 @@ export function Dispatch() {
             value={n}
             set={allocate}
           />
-          <strong>收入 {payout} 电币</strong>
+          <strong>
+            收入 <TableValue kind="energy">{payout}</TableValue>
+          </strong>
           <Confirm action={end.find((a) => a.cities === n)}>结束供电</Confirm>
         </div>
       )}
@@ -134,7 +138,7 @@ export function Dispatch() {
           >
             <div className="kw-row">
               <h2>
-                {mixed} 号厂 供 {getPlant(mixed).output} 城
+                <PlantNumber n={mixed} /> 供 {getPlant(mixed).output} 城
               </h2>
               <button
                 autoFocus
@@ -201,7 +205,11 @@ export function Settlement() {
           <Icon name="bolt" />
           <div>
             <span>{grid.winners.length > 1 ? '共同获胜' : '电网冠军'}</span>
-            <h2>{grid.winners.map((id) => seat(id).name).join('、')}</h2>
+            <h2>
+              {grid.winners.map((id) => (
+                <Person key={id} seat={seat(id)} />
+              ))}
+            </h2>
           </div>
           {direction && (
             <button

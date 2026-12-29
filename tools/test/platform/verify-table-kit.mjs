@@ -31,16 +31,22 @@ const imageMetrics = () => [
   document.documentElement.scrollWidth,
 ];
 async function settings(frame) {
-  await button(frame, '游戏菜单').first().click();
+  await button(frame, '设置').first().click();
   const dialog = frame.locator('dialog.table-menu[open]');
-  await button(dialog, '设置').click();
-  const s = dialog.locator('.settings-panel');
+  const s = dialog;
   await s.waitFor();
+  assert.equal(
+    await s.getByRole('switch', { name: '声音', exact: true }).count(),
+    1,
+  );
   return s;
 }
 async function close(frame) {
-  await button(frame, '返回').last().click();
-  await button(frame, '关闭面板').last().click();
+  await frame
+    .locator('dialog.table-menu[open]')
+    .getByRole('button', { name: '关闭面板', exact: true })
+    .last()
+    .click();
   await frame.locator('dialog.table-menu[open]').waitFor({ state: 'detached' });
 }
 async function verifyFonts(frame) {
@@ -160,7 +166,6 @@ await verifyTable('catalog', async (env) => {
               .inputValue(),
             '25',
           );
-          await button(next, '返回').last().click();
           await button(frame, '规则').click();
           const guide = frame.locator('.tm-guide');
           await guide.locator('article img').first().waitFor();
@@ -206,12 +211,22 @@ await verifyTable('catalog', async (env) => {
               'img[data-portrait="special-team-rocket"]',
             );
             await trio.evaluate((img) => img.decode());
-            assert.deepEqual(
-              await trio.evaluate((img) => [
-                img.clientHeight > img.clientWidth,
-                getComputedStyle(img).objectPosition,
-              ]),
-              [true, '72% 50%'],
+            assert(
+              await trio.evaluate((img) => {
+                const frame = img.closest('.pk-trio-frame');
+                if (!frame) return false;
+                const box = frame.getBoundingClientRect(),
+                  art = img.getBoundingClientRect();
+                return (
+                  box.height > box.width &&
+                  box.width > 0 &&
+                  Math.abs(art.width / box.width - 2.885) < 0.06 &&
+                  Math.abs((box.left - art.left) / box.width - 1.34) < 0.05 &&
+                  getComputedStyle(frame).clipPath !== 'none' &&
+                  getComputedStyle(img).filter.includes('pk-trio-matte')
+                );
+              }),
+              'dex frames the three visible figures',
             );
             await c.capture('abilities', imageMetrics);
           }

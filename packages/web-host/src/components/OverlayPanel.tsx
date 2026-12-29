@@ -49,6 +49,7 @@ type Props = {
   initialFocus?: RefObject<HTMLElement | null>;
   className?: string;
   navigation?: boolean;
+  subpageClassName?: string;
   back?: () => void;
   iconBack?: boolean;
   embedded?: boolean;
@@ -137,6 +138,7 @@ function ModalPanel({
   initialFocus,
   className,
   navigation = false,
+  subpageClassName,
   back,
   iconBack,
   boxAppearance = false,
@@ -150,6 +152,8 @@ function ModalPanel({
     (page: { close(): void; titleId: string } | null) => setChildPage(page),
     [],
   );
+  const panelClass =
+    childPage && subpageClassName ? subpageClassName : className;
   const dialog = useRef<HTMLDialogElement>(null);
   const menuPosition = useRef<{
     scroll: number;
@@ -202,7 +206,7 @@ function ModalPanel({
   return createPortal(
     <dialog
       ref={dialog}
-      className={`overlay-panel dialog-surface${boxAppearance ? ' box-overlay-panel' : ''}${className ? ` ${className}` : ''}`}
+      className={`overlay-panel dialog-surface${boxAppearance ? ' box-overlay-panel' : ''}${panelClass ? ` ${panelClass}` : ''}`}
       aria-labelledby={childPage?.titleId ?? titleId}
       onClickCapture={(event) => {
         if (!navigation || childPage) return;

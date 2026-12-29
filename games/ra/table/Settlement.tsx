@@ -12,7 +12,7 @@ import {
   paid,
   ink,
 } from './domain';
-import { Gallery, Portrait } from './Ledger';
+import { Gallery, Portrait, Player, Disk, Exchange } from './Ledger';
 import { ScoreTablet } from './ScoreTablet';
 
 function Shift({
@@ -46,8 +46,9 @@ function Shift({
       )}
       {t.actor && (
         <p>
-          新首席为 {t.who(t.game.actor)}，持有全场玩家中面值最高的{' '}
-          {Math.max(...t.actor.disks)} 号盘。
+          新首席为 <Player t={t} id={t.game.actor} />
+          ，持有全场玩家中面值最高的 <Disk value={Math.max(...t.actor.disks)} />
+          。
         </p>
       )}
     </>
@@ -68,8 +69,9 @@ function Sequence({ t }: { t: Table }) {
       {last?.winner && (
         <>
           <p>
-            最后一拍，{t.who(last.winner)} 交出 {paid(last)}，换回{' '}
-            {last.received}。
+            最后一拍，
+            <Player t={t} id={last.winner} />{' '}
+            <Exchange value={paid(last)} received={last.received} />。
           </p>
           <Gallery items={last.tiles?.map(face) ?? []} none="只交换了太阳盘" />
         </>
@@ -87,7 +89,7 @@ function Sequence({ t }: { t: Table }) {
         if (scene.kind === 'disaster')
           return (
             <p key={i}>
-              {t.who(scene.seat)} 遭遇{title(scene.id)}，
+              <Player t={t} id={scene.seat} /> 遭遇{title(scene.id)}，
               {scene.discarded.length
                 ? '弃置' + scene.discarded.map(title).join('、')
                 : '没有可弃石板'}
@@ -97,7 +99,7 @@ function Sequence({ t }: { t: Table }) {
         if (scene.kind === 'god')
           return (
             <p key={i}>
-              {t.who(scene.seat)} 用神明换得{title(scene.id)}。
+              <Player t={t} id={scene.seat} /> 用神明换得{title(scene.id)}。
             </p>
           );
         return null;
@@ -170,7 +172,9 @@ export function Handover({
         ) : (
           <>
             <b>恢复 {seat.disks.length} 枚盘</b>
-            <span>{t.name(t.game.actor)} 先手</span>
+            <span>
+              <Player t={t} id={t.game.actor} /> 先手
+            </span>
           </>
         )}
       </div>
@@ -280,19 +284,40 @@ export function Acquired({ ctx }: { ctx: Props }) {
   const sale = t.last!;
   const prize = sale.tiles?.map(title).join('、') ?? '';
   const data = [
-    { x: l.tribute[0]!.x, main: '交出 ' + paid(sale), sub: '成为中央盘' },
+    {
+      x: l.tribute[0]!.x,
+      main: (
+        <>
+          交出 <Disk value={paid(sale)} />
+        </>
+      ),
+      sub: '成为中央盘',
+    },
     {
       x: l.trophy.x,
-      main: t.name(sale.winner) + '收下',
+      main: (
+        <>
+          <Player t={t} id={sale.winner} />
+          收下
+        </>
+      ),
       sub: prize || '仅交换太阳盘',
     },
-    { x: l.tribute[1]!.x, main: '换回 ' + sale.received, sub: '本时代停用' },
+    {
+      x: l.tribute[1]!.x,
+      main: (
+        <>
+          换回 <Disk value={sale.received} spent />
+        </>
+      ),
+      sub: '本时代停用',
+    },
   ];
   return (
     <>
       {data.map(({ x, main, sub }, i) => (
         <button
-          key={main}
+          key={i}
           className="sun-anchor sun-receipt"
           style={where(x, l.receiptY, l.w * (i === 1 ? 0.27 : 0.245))}
           onClick={() =>
@@ -321,7 +346,7 @@ export function Acquired({ ctx }: { ctx: Props }) {
           >
             <Portrait t={t} p={t.get(item.seat)!} />
             {l.wide && <strong>{t.who(item.seat)}</strong>}
-            <b>{item.disk === null ? '过' : '出 ' + item.disk}</b>
+            <b>{item.disk === null ? '过' : <Disk value={item.disk} />}</b>
           </span>
         ))}
         <em>

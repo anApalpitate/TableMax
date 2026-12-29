@@ -1,10 +1,6 @@
+import { TableValue } from '@tablemax/web-host';
 import { useLayoutEffect, useRef, useState } from 'react';
-import {
-  LobbyButton,
-  MenuIcon,
-  useDecisionClock,
-  type TableProps,
-} from '@tablemax/web-host';
+import { LobbyButton, MenuIcon, type TableProps } from '@tablemax/web-host';
 import type { Action, PowerGridLog } from '../types';
 import {
   phaseInfo,
@@ -19,6 +15,8 @@ import {
   Cog,
   Icon,
   Person,
+  DispatchLine,
+  PlantNumber,
   useGrid,
   ink,
   FuelPiece,
@@ -34,14 +32,6 @@ import './atlas.css';
 import './trade.css';
 import './books.css';
 
-function Clock({ clock }: { clock: TableProps['view']['decisionClock'] }) {
-  const ms = useDecisionClock(clock);
-  return clock ? (
-    <span className="kw-clock" title="思考提醒，不会自动行动">
-      {Math.ceil(ms / 1000)} 秒
-    </span>
-  ) : null;
-}
 function Head() {
   const { grid, actor, me, owner, props, open, choices } = useGrid();
   const [stage, title] = phaseInfo[grid.phase];
@@ -89,7 +79,6 @@ function Head() {
           {owner ? '轮到你' : <span>行动</span>}
         </div>
       )}
-      <Clock clock={props.view.decisionClock} />
       <Brief />
       {me && (
         <div className="kw-purse" aria-label={'我的现金 ' + me.cash + ' 电币'}>
@@ -123,7 +112,7 @@ function Head() {
             <Icon name={page} />
           </button>
         ))}
-        <button aria-label="游戏菜单" title="游戏菜单" onClick={props.menu}>
+        <button aria-label="设置" title="设置" onClick={props.menu}>
           <MenuIcon />
         </button>
         <LobbyButton />
@@ -136,19 +125,44 @@ function brief(event: PowerGridLog) {
   switch (verb) {
     case 'offer':
     case 'bid':
-      return amount + ' 币报价';
+      return (
+        <>
+          报价 <TableValue kind="energy">{amount}</TableValue>
+        </>
+      );
     case 'purchase-plant':
-      return '购得 ' + plantId + ' 号';
+      return (
+        <>
+          购得 <PlantNumber n={plantId!} />
+        </>
+      );
     case 'buy-resource':
-      return '买' + fuelName[resource!] + ' ' + amount + ' 币';
+      return (
+        <>
+          买{fuelName[resource!]}{' '}
+          <TableValue kind="energy">{amount}</TableValue>
+        </>
+      );
     case 'supply':
-      return '收入 +' + income(amount!) + ' 币';
+      return (
+        <>
+          收入 <TableValue kind="energy">+{income(amount!)}</TableValue>
+        </>
+      );
     case 'run':
       return '发电 ' + amount + ' 城';
     case 'build':
-      return '建房 ' + amount + ' 币';
+      return (
+        <>
+          建房 <TableValue kind="energy">{amount}</TableValue>
+        </>
+      );
     case 'discard-plant':
-      return '拆除 ' + plantId + ' 号';
+      return (
+        <>
+          拆除 <PlantNumber n={plantId!} />
+        </>
+      );
     case 'pass':
       return '退出竞拍';
     case 'regions':
@@ -171,9 +185,7 @@ function Brief() {
             eventText(result)
           }
         >
-          {result.actor && (
-            <b style={ink(seat(result.actor).color)}>{seat(result.actor).no}</b>
-          )}
+          {result.actor && <Person seat={seat(result.actor)} label={false} />}
           <span>{brief(result)}</span>
         </span>
       )}
@@ -186,7 +198,9 @@ function Latest({ item }: { item: PowerGridLog }) {
     <div className="kw-latest" role="status">
       {item.actor && <Person seat={seat(item.actor)} />}
       {item.resource && <FuelPiece r={item.resource} />}
-      <span>{eventText(item)}</span>
+      <span>
+        <DispatchLine entry={item} />
+      </span>
     </div>
   );
 }

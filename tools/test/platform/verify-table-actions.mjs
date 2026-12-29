@@ -26,7 +26,7 @@ const waitBoard = async ({ frame }) =>
 const openMenu = async ({ frame }) => {
   await frame
     .locator('.table-playfield')
-    .getByRole('button', { name: '游戏菜单', exact: true })
+    .getByRole('button', { name: '设置', exact: true })
     .first()
     .click();
   await frame.locator('dialog.table-menu[open]').waitFor();
@@ -49,7 +49,7 @@ async function checkOrb(p, game, label) {
     const d = el.ownerDocument,
       r = el.getBoundingClientRect(),
       header = d.querySelector(
-        '.table-playfield header:has([aria-label="游戏菜单"])',
+        '.table-playfield header:has([aria-label="设置"])',
       );
     const overlaps = [
       ...d.querySelectorAll(
@@ -197,14 +197,12 @@ await verifyTable('catalog', async (env) => {
           assert(count >= 3);
           assert((await resources(frame)).some((p) => p.includes('/guide-')));
           await back(frame);
-          await button(dialog, '设置').click();
           await button(dialog, '游戏').click();
           await dialog
             .locator('[aria-label="游戏设置"][data-locked]')
             .waitFor();
           await button(dialog, '视频').click();
           await dialog.getByRole('switch', { name: '立体桌面' }).waitFor();
-          await back(frame);
           await close(frame);
         }
         assert.equal(host().revision, start);
@@ -221,12 +219,10 @@ await verifyTable('catalog', async (env) => {
           .locator('.table-guide .box-overlay-panel__content')
           .evaluate((el) => (el.scrollTop = el.scrollHeight));
         await back(p.frame);
-        await button(p.frame, '设置').click();
         await button(p.frame, '视频').click();
         await p.frame
           .getByRole('switch', { name: '立体桌面' })
           .scrollIntoViewIfNeeded();
-        await back(p.frame);
         await close(p.frame);
         if (id === 'pokemon-encounters') {
           const slot = p.frame.locator('button[data-spot="0"]').first();
@@ -258,7 +254,6 @@ await verifyTable('catalog', async (env) => {
           assert.match(await flip.innerText(), /^翻开/);
           const toggle = async () => {
             const d = p.frame.locator('dialog[open]').last();
-            await button(d, '设置').click();
             await button(d, '视频').click();
             await d.getByRole('switch', { name: '立体桌面' }).click();
             await close(p.frame);

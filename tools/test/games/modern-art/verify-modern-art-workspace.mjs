@@ -264,12 +264,11 @@ const root=createRoot(document.getElementById('root'));let sequence=0,currentKey
 window.__commands=[];window.__documentId=crypto.randomUUID();
 window.renderModernArt=({scene='auction-open',role='player',preserve=false,view:providedView,suppliedView,connected=true,savedMessage=''}={})=>{
  const view=structuredClone(suppliedView??providedView??snapshots[scene][role]);
- if(view.decisionClock)view.decisionClock={...view.decisionClock,running:false,serverTime:Date.now()};
  const self=role==='player'?view.seats.find(s=>s.id===view.self?.seatId):undefined;
  const session={role,view,self,connected,locked:!connected,canControl:role==='host'||Boolean(view.self?.capabilities?.control),message:savedMessage,messageKind:savedMessage?'saved':'none',admissionPending:false,awaitingConfirmation:false,feedback:null,errorId:'',motion:[],command:c=>window.__commands.push(c)};
  window.__fixture={scene,role,revision:view.revision,decisionId:view.decisionId,actions:view.actions,paused:view.paused,connected,publicHasSelf:role!=='player'&&Boolean(view.gameView?.self)};
  if(!preserve)currentKey=String(++sequence);
- flushSync(()=>root.render(<HostedGame key={currentKey} session={session} client={client} presentation={{management:()=>null,feedback:p=><SessionFeedback session={session}{...p}/>,playMode:()=>null,countdown:()=>null}}/>));
+ flushSync(()=>root.render(<HostedGame key={currentKey} session={session} client={client} presentation={{management:()=>null,feedback:p=><SessionFeedback session={session}{...p}/>,playMode:()=>null,settings:()=>null}}/>));
  return window.__fixture;
 };
 const params=new URLSearchParams(location.search),role=params.get('role')??'player',scene=params.get('scene')??'auction-open';

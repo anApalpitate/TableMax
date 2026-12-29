@@ -96,7 +96,7 @@ await verifyTable('catalog', async (env) => {
         await owner.capture('owner-' + width + 'x' + height, measure);
         const geometry = await o.evaluate(() => {
           const pos = (s) => document.querySelector(s).getBoundingClientRect();
-          const gear = pos('.countdown-settings-control'),
+          const gear = pos('.settings-control'),
             profile = pos('.player-profile'),
             launch = pos('.lobby-start button'),
             table = pos('.room-table');

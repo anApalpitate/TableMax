@@ -17,6 +17,7 @@ import {
   Icon,
   Money,
   Person,
+  PlantNumber,
   PlantArt,
   plantLabel,
   StockLine,
@@ -124,7 +125,9 @@ export function Market({ readOnly = false }: { readOnly?: boolean }) {
         <div className="kw-console">
           {picked ? (
             <>
-              <b>{picked} 号厂</b>
+              <b>
+                <PlantNumber n={picked} />
+              </b>
               <Counter
                 label="起拍价"
                 min={picked}
@@ -249,9 +252,14 @@ export function Replace() {
         <div className="kw-sign">
           <h2>{isFirst ? '拆除一座旧厂' : '安置剩余燃料'}</h2>
           {isFirst ? (
-            <span>保留新厂 {r.newPlantId} 号</span>
+            <span>
+              保留新厂 <PlantNumber n={r.newPlantId} />
+            </span>
           ) : (
-            <span>{r.removedPlantId} 号待处理</span>
+            <span>
+              <PlantNumber n={r.removedPlantId!} />
+              待处理
+            </span>
           )}
         </div>
         {!isFirst && (
@@ -473,7 +481,7 @@ export function FuelMarket({ study = false }: { study?: boolean }) {
         {!study && (
           <div className="kw-warehouses">
             <div className="kw-sign">
-              <h2>{buying ? '送往仓库' : actor?.name}</h2>
+              <h2>{buying ? '送往仓库' : actor && <Person seat={actor} />}</h2>
               <button className="kw-quote-link" onClick={() => open('fuel')}>
                 看供应
               </button>
@@ -545,7 +553,7 @@ export function FuelMarket({ study = false }: { study?: boolean }) {
           {trade.length ? (
             <>
               <strong>
-                {fuelName[r]} → {key} 号
+                {fuelName[r]} → <PlantNumber n={Number(key)} />
               </strong>
               <Counter
                 label="份数"

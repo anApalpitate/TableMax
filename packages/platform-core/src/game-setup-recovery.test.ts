@@ -140,9 +140,6 @@ it('repairs an exact missing UNO release with pending grace, persists paused clo
     catchUnoDelayMs: 1000,
   });
   let room = fixture.room;
-  expect((await send(room, { type: 'set-countdown', seconds: 40 })).ok).toBe(
-    true,
-  );
   expect((await send(room, { type: 'start' })).ok).toBe(true);
   expect(
     (

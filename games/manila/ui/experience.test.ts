@@ -120,7 +120,7 @@ function render(state: State, role: GameHost['role'], seat = 'A') {
         management: () => null,
         feedback: () => null,
         playMode: () => null,
-        countdown: () => null,
+        settings: () => null,
       },
     }),
   );

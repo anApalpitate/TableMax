@@ -1,9 +1,7 @@
 import type { RoomView } from '@tablemax/protocol';
-import { DEFAULT_COUNTDOWN_SECONDS } from '@tablemax/protocol';
 import type { Save } from './model';
 import type { Identity } from './room';
 import type { LoadedGame } from './game-registry';
-import { projectDecisionClock } from './countdown';
 import { projectAutomaticTiming } from './automatic-timing';
 import { projectActionTimings } from './action-timing';
 import { pendingTransfers } from './device-transfer';
@@ -58,22 +56,11 @@ export function projectRoomView(
     restored: context.restored,
     joinOpen: d.joinOpen,
     playMode: d.playMode ?? 'play',
-    countdownSeconds: d.countdownSeconds ?? DEFAULT_COUNTDOWN_SECONDS,
-    ...(d.status === 'ended' && d.nextCountdownSeconds !== undefined
-      ? { nextCountdownSeconds: d.nextCountdownSeconds }
-      : {}),
-    decisionClock: projectDecisionClock(
-      d,
-      context.game?.rules ?? null,
-      seatId,
-      Date.now(),
-    ),
     game: context.game
       ? {
           id: rules!.manifest.id,
           name: rules!.manifest.name,
           ...rules!.manifest.players,
-          decisionTimer: rules!.manifest.decisionTimer !== false,
           botDifficulties:
             d.status === 'lobby'
               ? botOptionsForNewMatch(

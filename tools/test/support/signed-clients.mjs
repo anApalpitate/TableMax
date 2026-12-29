@@ -248,13 +248,10 @@ export async function checkSignedClients({
           );
           const click = (target) => (phone ? target.tap() : target.click());
           await click(
-            frame
-              .getByRole('button', { name: '游戏菜单', exact: true })
-              .first(),
+            frame.getByRole('button', { name: '设置', exact: true }).first(),
           );
           const panel = frame.locator('dialog.table-menu[open]');
-          await click(panel.getByRole('button', { name: '设置', exact: true }));
-          const options = panel.locator('.unified-settings-panel');
+          const options = panel;
           const environment = options.getByRole('switch', {
             name: '背景音乐',
             exact: true,
@@ -296,9 +293,6 @@ export async function checkSignedClients({
               await options.locator('.display-settings-fields').count(),
               0,
             );
-          await click(
-            options.getByRole('button', { name: '返回', exact: true }),
-          );
           await click(panel.getByRole('button', { name: '规则', exact: true }));
           const illustrations = panel.locator('.table-guide img');
           await illustrations.first().waitFor();

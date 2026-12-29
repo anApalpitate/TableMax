@@ -21,7 +21,6 @@ export interface GameManifest {
   stateVersion: number;
   players: { min: number; max: number };
   assetNamespace: string;
-  decisionTimer?: boolean;
 }
 
 /** Safe non-player projection, including administrators; not a UI screen role. */

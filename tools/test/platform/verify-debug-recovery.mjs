@@ -357,7 +357,7 @@ async function ackRecovery(token) {
     () => tunnel.behavior.droppedSyncAcks === 1,
     'No sync ACK was dropped',
   );
-  const changed = await command({ type: 'set-countdown', seconds: 30 });
+  const changed = await command({ type: 'set-play-mode', mode: 'test' });
   assert.ok(changed.revision > before.revision);
   await until(
     () => tunnel.behavior.acceptedConnections > connections,
@@ -426,7 +426,7 @@ async function frozenRecovery(token, page, tunnel) {
       returnByValue: true,
     });
     assert.ok(Number.isSafeInteger(baseline.result.value));
-    const changed = await command({ type: 'set-countdown', seconds: 60 });
+    const changed = await command({ type: 'set-play-mode', mode: 'play' });
     assert.ok(changed.revision > before.revision);
     await wait(1000);
     const resumedAt = Date.now();
@@ -571,8 +571,10 @@ async function secureUpgrade(token) {
   );
   await playerUi(page).locator('.connection.online').waitFor();
   const before = await view(token);
-  const seconds = before.countdownSeconds === 90 ? 105 : 90;
-  const changed = await command({ type: 'set-countdown', seconds });
+  const changed = await command({
+    type: 'set-play-mode',
+    mode: before.playMode === 'play' ? 'test' : 'play',
+  });
   assert.ok(changed.revision > before.revision, 'WSS saved update was a no-op');
   report.wssExpected = version(changed);
   await rendered(page, changed);

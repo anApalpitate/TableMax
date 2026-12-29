@@ -1,3 +1,4 @@
+import { TableValue } from '@tablemax/web-host';
 import { useId, type ReactNode } from 'react';
 import { LobbyButton, MenuIcon } from '@tablemax/web-host';
 import {
@@ -48,7 +49,6 @@ export function Mast({
         {current && <Seat id={current} />}
         <span className="mh-actor-label">{title}</span>
         <strong>{p.label(current)}</strong>
-        {current && <span className="mh-position">{p.seat(current)}</span>}
         {(p.acting || (p.result && p.me)) && <em>我</em>}
       </span>
       <h2>{p.name}</h2>
@@ -84,7 +84,9 @@ export function Mast({
           onClick={() => open('shares')}
         >
           <Peso amount={p.self.cash} />
-          <span>股份 {p.self.shares.length}</span>
+          <span>
+            <TableValue kind="stock">{p.self.shares.length}</TableValue>
+          </span>
         </button>
       )}
       <button
@@ -109,7 +111,7 @@ export function Mast({
       </button>
       <button
         type="button"
-        aria-label="游戏菜单"
+        aria-label="设置"
         className="mh-top-button"
         onClick={menu}
       >
@@ -537,9 +539,13 @@ export function Rail({
         {p.result || p.heading ? (
           <>
             <span className="mh-proposal mh-handover">
-              {p.ended
-                ? winners + (g.winners.length > 1 ? ' 并列获胜' : ' 获胜')
-                : '下航次 ' + p.label(g.harborMaster) + ' 先叫价'}
+              {p.ended ? (
+                winners + (g.winners.length > 1 ? ' 并列获胜' : ' 获胜')
+              ) : (
+                <>
+                  下航次 <Seat id={g.harborMaster} /> 先叫价
+                </>
+              )}
             </span>
             <button
               type="button"

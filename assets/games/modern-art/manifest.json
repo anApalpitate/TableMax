@@ -594,30 +594,6 @@
         }
       },
       {
-        "id": "time-elapsed",
-        "file": "time-elapsed-v2.flac",
-        "source": "OpenAI Sound, local edit (2026-12-24)",
-        "description": "本地决定到时",
-        "sampleRate": 32000,
-        "channels": 1,
-        "bytes": 7427,
-        "sha256": "02e2e495dcf11ad8a87fd321d0afd9235b4f3c9da1c4e627469e95288b502e40",
-        "seconds": 0.198875,
-        "peak": 0.758209,
-        "rms": 0.043293,
-        "original": "modern-art_time-elapsed.wav",
-        "originalSha256": "dc1d03322975e1fcb8d3fd5f9e7b2319dc5a72b3d34993b89eb4f404ddeb8c8a",
-        "decodedPcmSha256": "04ba2fb1bb28d00971f8e59c772f583b2851cd9292e9560818f19d9089c5de8b",
-        "cue": "time-elapsed",
-        "path": "time-elapsed-v2.flac",
-        "durationSeconds": 0.198875,
-        "measurements": {
-          "seconds": 0.198875,
-          "peak": 0.758209,
-          "rms": 0.043293
-        }
-      },
-      {
         "id": "sealed-sale",
         "file": "sealed-sale.flac",
         "source": "OpenAI Sound, local edit (2026-12-25)",

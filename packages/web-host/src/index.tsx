@@ -27,7 +27,6 @@ export { TableScene, type TableSceneProps } from './scene/TableScene';
 export { tableGeometry, type TableRect } from './scene/geometry';
 export { OverlayPanel } from './components/OverlayPanel';
 export { PlayModeBadge } from './components/PlayModeBadge';
-export { DecisionCountdown } from './components/DecisionCountdown';
 export { RulesGuide } from './components/RulesGuide';
 export {
   MenuIcon,
@@ -35,7 +34,6 @@ export {
   SoundIcon,
   PreferencesIcon,
 } from './components/ToolbarIcons';
-export { useDecisionClock } from './components/useDecisionClock';
 export {
   useTurnPromptOutput,
   canPlayTurnPrompt,
@@ -105,7 +103,7 @@ export function PlayModeControl(_props: { session?: GameHost }) {
   void _props;
   return useSlots().playMode();
 }
-export function CountdownSettings({
+export function Settings({
   children,
   localGamePreferences,
   iconOnly,
@@ -115,13 +113,12 @@ export function CountdownSettings({
   localGamePreferences?: ReactNode;
   iconOnly?: boolean;
 }) {
-  return useSlots().countdown({
+  return useSlots().settings({
     ...(children === undefined ? {} : { children }),
     ...(localGamePreferences === undefined ? {} : { localGamePreferences }),
     ...(iconOnly ? { iconOnly } : {}),
   });
 }
-export const Settings = CountdownSettings;
 export function ScreenLink(
   props: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string },
 ) {
@@ -212,3 +209,5 @@ export function HostedGame({
     </Context.Provider>
   );
 }
+
+export { PlayerMark, TableValue } from './components/TableMarks';

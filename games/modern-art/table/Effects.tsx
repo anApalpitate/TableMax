@@ -1,11 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import {
-  useDecisionClock,
-  setPlaybackVolume,
-  trackPlaybackVolume,
-} from '@tablemax/web-host';
+import { setPlaybackVolume, trackPlaybackVolume } from '@tablemax/web-host';
 import { ModernArtSoundPlayer } from '../ui/sound-player';
-import { ModernArtTimerFeedback } from '../ui/timer-feedback';
 import { useMuseum } from './cabinet';
 import { salePayee, type Game } from './catalogue';
 
@@ -178,12 +173,6 @@ export function Effects() {
   const { view, game, resync, muted, reducedMotion } = useMuseum();
   const root = useRef<HTMLDivElement>(null);
   const playback = useRef<ModernArtSoundPlayer | null>(null);
-  const timer = useRef(new ModernArtTimerFeedback());
-  const clock =
-    game.phase === 'auction' && (!game.self || view.decisionId)
-      ? view.decisionClock
-      : null;
-  const remaining = useDecisionClock(clock);
   const live = view.playMode !== 'test' && !view.paused && !view.botError;
   const silent = muted || !live;
   const id = game.latest?.id;
@@ -226,19 +215,6 @@ export function Effects() {
       playback.current = null;
     };
   }, [silent, resync]);
-  useEffect(() => {
-    if (!clock) return;
-    if (
-      timer.current.accept(
-        String(resync) + clock.id,
-        remaining,
-        clock.running,
-      ) &&
-      !silent &&
-      !document.hidden
-    )
-      playback.current?.enqueue(sounds['time-elapsed']!);
-  }, [clock, remaining, resync, silent]);
   useLayoutEffect(() => {
     const previous = before.current;
     before.current = { resync, id };
@@ -284,18 +260,6 @@ export function Effects() {
         (_, n) => (
           <i key={n} className="ma-coin" />
         ),
-      )}
-      {clock && (
-        <div
-          className="ma-line"
-          style={{
-            width:
-              Math.max(
-                0,
-                Math.min(100, remaining / (view.countdownSeconds * 10)),
-              ) + '%',
-          }}
-        />
       )}
     </div>
   );

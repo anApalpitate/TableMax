@@ -714,20 +714,20 @@
   border-radius: 8px;
   flex-shrink: 0;
 }
-.ma-screen .ma-notice--with-clock {
+.ma-screen .ma-notice--paused {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 6px;
 }
-.ma-screen .ma-notice--with-clock > span {
+.ma-screen .ma-notice--paused > span {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.ma-screen .ma-notice--with-clock > .ma-notice__explanation {
+.ma-screen .ma-notice--paused > .ma-notice__explanation {
   flex-basis: 100%;
 }
-.ma-screen .ma-notice--with-clock > button {
+.ma-screen .ma-notice--paused > button {
   flex-shrink: 0;
   padding: 8px 10px;
 }
@@ -1773,7 +1773,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .ma-screen .ma-auction__label > div:not(.decision-countdown) {
+  .ma-screen .ma-auction__label > div {
     min-width: 0;
   }
   .ma-screen .ma-auction__label p {
@@ -1818,7 +1818,7 @@
     max-width: none;
     flex: 1;
   }
-  .ma-screen .ma-auction__label > div:not(.decision-countdown) {
+  .ma-screen .ma-auction__label > div {
     min-width: 0;
   }
   .ma-screen .ma-auction__label p {
@@ -2272,23 +2272,6 @@
   }
 }
 
-/* Live auction theatre uses only projected public facts. */
-.ma-screen .ma-auction__countdown {
-  grid-column: 1 / -1;
-  grid-row: 1;
-  width: 100%;
-  align-self: stretch;
-}
-.ma-screen .ma-auction:has(.ma-auction__countdown) .ma-auction__label {
-  grid-row: 2;
-}
-.ma-screen .ma-auction:has(.ma-auction__countdown) .ma-auction__paintings,
-.ma-screen .ma-auction:has(.ma-auction__countdown) .ma-auction__price {
-  grid-row: 3;
-}
-.ma-screen .ma-auction:has(.ma-auction__countdown) .ma-auction__participants {
-  grid-row: 4;
-}
 .ma-screen .ma-theme {
   width: 100%;
   gap: 7px;

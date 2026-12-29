@@ -206,8 +206,10 @@ export function pilgrimage({
   const who = (id?: string | null) =>
     view.seats.find((s) => s.id === id)?.name ?? (id ? num(id) + ' 号席' : '');
   const name = (id?: string | null) => (id && id === viewer ? '你' : who(id));
-  const seat = (id?: string | null) =>
-    id && id === viewer ? '你' : num(id) + ' 席';
+  const turnOf = (label: string, id: string | null | undefined) => ({
+    label,
+    id,
+  });
   const tint = (id?: string | null) => colors[Math.max(0, order(id))]!;
   const get = (id?: string | null) => game.players.find((p) => p.seat === id);
   const score = (p?: Seat) =>
@@ -253,12 +255,12 @@ export function pilgrimage({
     if (game.phase === 'ended') return '整局结算';
     if (finished)
       return game.epoch === 1
-        ? '下一手 ' + seat(game.actor)
-        : '新首席 ' + seat(game.actor);
+        ? turnOf('下一手 ', game.actor)
+        : turnOf('新首席 ', game.actor);
     if (!auction) {
       if (game.phase === 'disaster') return turn ? '选两枚弃置' : '等待弃置';
       const nxt = nextAvailable(game.actor);
-      return nxt === game.actor ? '可连续行动' : '下家 ' + seat(nxt);
+      return nxt === game.actor ? '可连续行动' : turnOf('下家 ', nxt);
     }
     const threshold = draft ?? lead?.disk ?? 0;
     const orderLeft = game.players.length - auction.bids.length - 1;
@@ -266,7 +268,7 @@ export function pilgrimage({
     for (let i = 1; i <= orderLeft; i++) {
       const p = game.players[(idx + i) % game.players.length]!;
       if (p.disks.some((d) => d > threshold))
-        return (draft ? '下位出价 ' : '下家 ') + seat(p.seat);
+        return turnOf(draft ? '下位出价' : '下家', p.seat);
     }
     if (
       !draft &&
@@ -275,7 +277,7 @@ export function pilgrimage({
       auction.cause === 'invokeOpen' &&
       game.actor !== auction.caller
     )
-      return '下家 ' + seat(auction.caller);
+      return turnOf('下家 ', auction.caller);
     const projectedWinner = draft || force ? game.actor : lead?.seat;
     if (game.lot.some((t) => t?.kind === 'disaster')) return '成交先处理灾难';
     const nxt = nextAvailable(auction.caller, projectedWinner);
@@ -283,7 +285,7 @@ export function pilgrimage({
       // The last player's pass and bid can leave different players eligible.
       if (nxt !== nextAvailable(auction.caller, game.actor)) return '最后一位';
     }
-    return nxt ? '拍后 ' + seat(nxt) : '拍后结算';
+    return nxt ? turnOf('拍后 ', nxt) : '拍后结算';
   }
   return {
     game,
@@ -309,7 +311,6 @@ export function pilgrimage({
       const s = view.seats.find((seat) => seat.id === id);
       return s && avatarFor?.(s.avatarId);
     },
-    seat,
     tint,
     get,
     score,

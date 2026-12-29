@@ -382,7 +382,6 @@ try {
                   theme: rect(theme),
                   themeText,
                   participants: rect(find('.ma-auction__participants')),
-                  countdown: rect(find('.ma-auction__countdown')),
                   cards,
                   museumActivity:
                     document.querySelectorAll('.ma-museum--active').length,
@@ -632,15 +631,6 @@ try {
                     false,
                     `${id}: paired cards do not overlap`,
                   );
-                assert.equal(
-                  Boolean(geometry.countdown),
-                  scene !== 'offer' &&
-                    !galleryOnly &&
-                    (extraOnly ||
-                      fixedComparisonOnly ||
-                      scene !== 'auction-double'),
-                  `${id}: auction-only progress bar`,
-                );
                 if (scene === 'offer' && width === 1280) {
                   const history = page.locator('.ma-exhibit-supply button');
                   await history.focus();

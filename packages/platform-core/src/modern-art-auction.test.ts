@@ -4,7 +4,6 @@ import { rules, bot } from '../../../games/modern-art';
 import type { ModernArtView } from '../../../games/modern-art/ui/view';
 import type { Save, SaveRepository } from './model';
 import { RoomCoordinator } from './room';
-import { decisionClockKey } from './countdown';
 
 class Repository implements SaveRepository {
   value: Save | null = null;
@@ -178,44 +177,26 @@ it('does not replace the price window, consume confirmations, or publish feedbac
   });
 });
 
-it('restores the shared open-auction clock and refuses obsolete per-seat clocks or damaged keys without writing', async () => {
+it('restores a legacy auction without carrying reminder data into the next save or view', async () => {
   const { room, repository, players } = await openAuction();
-  const state = repository.value!.snapshot!.state;
-  const pending = rules.decisions(state);
-  const clock = repository.value!.decisionClocks![0]!;
-  const valid = structuredClone(repository.value!);
-  valid.gameWindow = null;
-  valid.decisionClocks = pending.map((decision, index) => ({
-    ...clock,
-    id: crypto.randomUUID(),
-    key: decisionClockKey({ id: decision.id, seatId: decision.seatId }),
-    remainingMs: 17_000 - index * 1000,
-  }));
-  repository.value!.decisionClocks![0]!.remainingMs = 15_000;
+  const legacy = {
+    countdownSeconds: 100,
+    nextCountdownSeconds: 40,
+    decisionClocks: [
+      { id: crypto.randomUUID(), remainingMs: 15000, startedAt: null },
+    ],
+  };
+  Object.assign(repository.value!, legacy);
   const restored = new RoomCoordinator(rules, bot, repository);
   expect(restored.view().paused).toBe(true);
-  expect(restored.view(players[0]!.token).gameView).toEqual(
-    room.view(players[0]!.token).gameView,
-  );
-  expect(restored.view().decisionClock!.remainingMs).toBe(15_000);
-  expect(repository.value!.decisionClocks).toHaveLength(1);
-  expect(repository.value!.gameWindow).toBeNull();
-  for (const corrupt of [
-    valid.decisionClocks,
-    valid.decisionClocks.slice(1),
-    [
-      ...valid.decisionClocks,
-      { ...valid.decisionClocks[0]!, key: '0'.repeat(64) },
-    ],
-    valid.decisionClocks.map((entry, index) =>
-      index === 0 ? { ...entry, key: '0'.repeat(64) } : entry,
-    ),
-  ]) {
-    repository.value = { ...structuredClone(valid), decisionClocks: corrupt };
-    const original = structuredClone(repository.value);
-    expect(() => new RoomCoordinator(rules, bot, repository)).toThrow(
-      'damaged-save',
+  for (const player of players)
+    expect(restored.view(player.token).gameView).toEqual(
+      room.view(player.token).gameView,
     );
-    expect(repository.value).toEqual(original);
+  for (const key of Object.keys(legacy)) {
+    expect(repository.value).not.toHaveProperty(key);
+    expect(restored.view()).not.toHaveProperty(key);
   }
+  expect(restored.view()).not.toHaveProperty('decisionClock');
+  expect(repository.value!.gameWindow).toBeNull();
 });

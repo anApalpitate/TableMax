@@ -72,7 +72,7 @@ export interface GameHostSlots {
     mode?: 'all' | 'saved' | 'messages' | 'toolbar-save';
   }): ReactNode;
   playMode(): ReactNode;
-  countdown(props: {
+  settings(props: {
     children?: ReactNode;
     localGamePreferences?: ReactNode;
     iconOnly?: boolean;

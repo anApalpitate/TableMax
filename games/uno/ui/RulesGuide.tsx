@@ -60,7 +60,7 @@ export function unoRulebook(setup: Readonly<UnoSetup> = unoSetupDefaults) {
               </div>
             </Diagram>
             <p>
-              其他人的牌面、牌库顺序始终保密，只公开剩余张数、弃牌堆顶牌与分数。倒计时只提醒，不自动出牌或处罚。
+              其他人的牌面、牌库顺序始终保密，只公开剩余张数、弃牌堆顶牌与分数。
             </p>
           </>
         ),

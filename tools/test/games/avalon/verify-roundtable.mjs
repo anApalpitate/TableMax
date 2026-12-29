@@ -226,7 +226,7 @@ await verifyTable('avalon', async (env) => {
       );
       assert(first, 'No legal team for the planned first mission');
       // Inspect playback on the public display, with the browser muted.
-      await button(admin, '游戏菜单').first().click();
+      await button(admin, '设置').first().click();
       await button(admin, '关闭面板').last().click();
       await admin.frame.evaluate(() => {
         window.councilSample = [];

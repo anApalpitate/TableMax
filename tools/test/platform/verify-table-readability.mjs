@@ -291,11 +291,27 @@ await verifyTable('catalog', async (env) => {
                 await digest.isVisible(),
                 'public sale summary is missing',
               );
-              if (sale.winner)
-                assert(
-                  (await digest.innerText()).includes('换回 ' + sale.received),
+              if (sale.winner) {
+                const winner = sale.bids.find((b) => b.seat === sale.winner);
+                assert.equal(
+                  await digest
+                    .locator('.sun-token[data-spent=false]')
+                    .innerText(),
+                  String(winner.disk),
+                  'wrong paid disk',
+                );
+                assert.equal(
+                  await digest
+                    .locator('.sun-token[data-spent=true]')
+                    .innerText(),
+                  String(sale.received),
                   'wrong received disk',
                 );
+                assert.equal(
+                  await digest.locator('.sun-person img').count(),
+                  1,
+                );
+              }
             }
             await snap(c, 'events');
           }
@@ -413,16 +429,26 @@ await verifyTable('catalog', async (env) => {
             3,
           );
         }
-        const menu = control(p, '游戏菜单').first();
+        const menu = control(p, '设置').first();
         await menu.click();
         const dialog = p.locator('dialog.table-menu[open]');
         await dialog.waitFor();
-        await snap(user, 'menu');
-        await control(dialog, '设置').click();
-        const settings = dialog.locator('.unified-settings-panel');
+        const settings = dialog;
+        assert.equal(
+          await settings
+            .getByRole('switch', { name: '声音', exact: true })
+            .count(),
+          1,
+        );
+        assert.equal(await control(settings, '设置').count(), 0);
+        assert.equal(await settings.getByRole('timer').count(), 0);
+        assert.equal(
+          await control(settings, '基本').getAttribute('aria-pressed'),
+          'true',
+        );
+        await snap(user, 'basic');
         await control(settings, '游戏').click();
         await snap(user, 'options');
-        await control(settings, '返回').click();
         await control(dialog, '规则').click();
         const guide = dialog.locator('.tm-guide');
         await guide.locator('article img').first().waitFor();

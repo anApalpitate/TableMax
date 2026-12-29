@@ -72,8 +72,8 @@
 .ma-screen.player[data-player-layout-contract='three-v1'] .ma-auction {
   display: grid;
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  grid-template-areas: 'clock clock' 'title title' 'paint theme' 'people people';
-  grid-template-rows: auto auto auto auto;
+  grid-template-areas: 'title title' 'paint theme' 'people people';
+  grid-template-rows: auto auto auto;
   align-items: start;
   justify-items: stretch;
   padding: 12px;
@@ -82,15 +82,11 @@
   border-radius: 14px;
   background: linear-gradient(145deg, #fffdf5, #f8ecd7);
 }
-.ma-screen.player[data-player-layout-contract='three-v1']
-  .ma-auction:not(:has(.ma-auction__countdown)) {
+.ma-screen.player[data-player-layout-contract='three-v1'] .ma-auction {
   grid-template-areas: 'title title' 'paint theme' 'people people';
   grid-template-rows: auto auto auto;
 }
-.ma-screen.player[data-player-layout-contract='three-v1']
-  .ma-auction__countdown {
-  grid-area: clock;
-}
+
 .ma-screen.player[data-player-layout-contract='three-v1'] .ma-auction__label {
   grid-area: title;
   align-items: center;
@@ -149,8 +145,8 @@
 }
 .ma-screen.player[data-player-layout-contract='three-v1']
   .ma-auction:has(.ma-auction__paintings > :nth-child(2)) {
-  grid-template-areas: 'clock clock' 'title title' 'paint paint' 'theme theme' 'people people';
-  grid-template-rows: auto auto auto auto auto;
+  grid-template-areas: 'title title' 'paint paint' 'theme theme' 'people people';
+  grid-template-rows: auto auto auto auto;
 }
 .ma-screen.player[data-player-layout-contract='three-v1'] .ma-auction__price {
   grid-area: theme;
@@ -512,15 +508,15 @@
     flex: 1;
     min-height: 0;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas: 'clock clock' 'title title' 'paint theme' 'people people';
-    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-areas: 'title title' 'paint theme' 'people people';
+    grid-template-rows: auto minmax(0, 1fr) auto;
     align-items: center;
     gap: 6px 10px;
     padding: 10px;
   }
   [data-player-layout='wide']
     .ma-screen.player[data-player-layout-contract='three-v1']
-    .ma-auction:not(:has(.ma-auction__countdown)) {
+    .ma-auction {
     grid-template-areas: 'title title' 'paint theme' 'people people';
     grid-template-rows: auto minmax(0, 1fr) auto;
   }
@@ -528,17 +524,10 @@
     .ma-screen.player[data-player-layout-contract='three-v1']
     .ma-auction:has(.ma-auction__paintings > :nth-child(2)) {
     grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.65fr);
-    grid-template-areas: 'clock clock' 'title title' 'paint theme' 'people people';
-    grid-template-rows: auto auto minmax(0, 1fr) auto;
-  }
-  [data-player-layout='wide']
-    .ma-screen.player[data-player-layout-contract='three-v1']
-    .ma-auction:has(.ma-auction__paintings > :nth-child(2)):not(
-      :has(.ma-auction__countdown)
-    ) {
     grid-template-areas: 'title title' 'paint theme' 'people people';
     grid-template-rows: auto minmax(0, 1fr) auto;
   }
+
   [data-player-layout='wide']
     .ma-screen.player[data-player-layout-contract='three-v1']
     .ma-auction__paintings {
@@ -930,16 +919,16 @@
     .ma-auction,
   [data-player-layout='wide']
     .ma-screen.player[data-player-layout-contract='three-v1']
-    .ma-auction:not(:has(.ma-auction__countdown)) {
+    .ma-auction {
     grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
-    grid-template-areas: 'clock clock' 'paint title' 'paint theme' 'people people';
-    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-areas: 'paint title' 'paint theme' 'people people';
+    grid-template-rows: auto minmax(0, 1fr) auto;
     padding: 6px;
     gap: 4px 8px;
   }
   [data-player-layout='wide']
     .ma-screen.player[data-player-layout-contract='three-v1']
-    .ma-auction:not(:has(.ma-auction__countdown)) {
+    .ma-auction {
     grid-template-areas: 'paint title' 'paint theme' 'people people';
     grid-template-rows: auto minmax(0, 1fr) auto;
   }
@@ -947,17 +936,10 @@
     .ma-screen.player[data-player-layout-contract='three-v1']
     .ma-auction:has(.ma-auction__paintings > :nth-child(2)) {
     grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
-    grid-template-areas: 'clock clock' 'paint title' 'paint theme' 'people people';
-    grid-template-rows: auto auto minmax(0, 1fr) auto;
-  }
-  [data-player-layout='wide']
-    .ma-screen.player[data-player-layout-contract='three-v1']
-    .ma-auction:has(.ma-auction__paintings > :nth-child(2)):not(
-      :has(.ma-auction__countdown)
-    ) {
     grid-template-areas: 'paint title' 'paint theme' 'people people';
     grid-template-rows: auto minmax(0, 1fr) auto;
   }
+
   [data-player-layout='wide']
     .ma-screen.player[data-player-layout-contract='three-v1']
     .ma-auction__paintings {
@@ -1566,8 +1548,8 @@
   .ma-screen.player[data-player-layout-contract='three-v1']
     .ma-auction:has(.ma-auction__paintings > :nth-child(2)) {
     grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-    grid-template-areas: 'clock clock' 'title title' 'paint theme' 'people people';
-    grid-template-rows: auto auto auto auto;
+    grid-template-areas: 'title title' 'paint theme' 'people people';
+    grid-template-rows: auto auto auto;
   }
   .ma-screen.player[data-player-layout-contract='three-v1']
     .ma-auction:has(.ma-auction__paintings > :nth-child(2))
