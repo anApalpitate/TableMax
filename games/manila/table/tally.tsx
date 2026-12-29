@@ -427,6 +427,19 @@ function Fleet() {
                   ))}
                 </span>
               )}
+              {b.destination === 'sea' && (
+                <div className="mh-run">
+                  <b>
+                    {p.me && b.crew.includes(p.me) ? '你在船上 · ' : ''}还差{' '}
+                    {14 - b.position} 格入港
+                  </b>
+                  <span aria-hidden="true">
+                    {Array.from({ length: 14 }, (_, i) => (
+                      <i key={i} data-sailed={i < b.position} />
+                    ))}
+                  </span>
+                </div>
+              )}
             </section>
           ))}
         </div>

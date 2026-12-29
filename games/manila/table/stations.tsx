@@ -132,7 +132,11 @@ function Course({ b }: { b: BoatView }) {
   const fee = s ? actualCost(g, s) : open?.cost;
   const pay = cargo(g, id).payout;
   const tick = g.dice.at(-1)?.values[id];
-  const loc = b.destination === 'sea' ? b.position + ' 格' : destination(b);
+  const sailing = b.destination === 'sea';
+  const aboard = !!p.me && b.crew.includes(p.me);
+  const loc = sailing
+    ? b.position + ' 格，距入港还差 ' + (14 - b.position) + ' 格'
+    : destination(b);
   const slot = boardingSlot(g, b);
   const line =
     b.destination !== 'sea'
@@ -148,7 +152,10 @@ function Course({ b }: { b: BoatView }) {
   const wide = ruler && ruler[2] > 0.281;
   return (
     <>
-      <Post id={'lane-' + id} className="mh-lane">
+      <Post
+        id={'lane-' + id}
+        className={'mh-lane' + (aboard ? ' mh-aboard' : '')}
+      >
         <Seal
           id={id}
           tip={
@@ -177,6 +184,16 @@ function Course({ b }: { b: BoatView }) {
             <span>{line}</span>
           )}
         </Seal>
+        {sailing && (
+          <span
+            className="mh-wake-line"
+            role="img"
+            aria-label={loc}
+            data-table-hint={loc}
+          >
+            <i style={{ width: (b.position / 14) * 100 + '%' }} />
+          </span>
+        )}
         <Vessel id={id} />
       </Post>
       {ruler && (
@@ -184,7 +201,8 @@ function Course({ b }: { b: BoatView }) {
           {Array.from({ length: 14 }, (_, i) => (
             <span
               key={i}
-              data-current={i === b.position}
+              data-passed={sailing && i < b.position}
+              data-current={sailing && i === b.position}
               data-critical={i === 13}
             >
               {wide || i === b.position || i === 0 || i === 13 || i % 2 === 0

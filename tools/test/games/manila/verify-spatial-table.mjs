@@ -283,6 +283,12 @@ await verifyTable('manila', async (env) => {
           .count(),
         0,
       );
+      assert.equal(
+        await admin.frame
+          .locator('[data-spot=lane-jade] .mh-wake-line')
+          .getAttribute('aria-label'),
+        '13 格，距入港还差 1 格',
+      );
       await admin.capture('public', () => true);
       await player.page.emulateMedia({ reducedMotion: 'no-preference' });
       await player.capture('options', () => true);
@@ -628,6 +634,9 @@ await verifyTable('manila', async (env) => {
                 innerHeight * 0.9,
             ),
           );
+          await tabs.getByRole('button', { name: '船队与岗位' }).tap();
+          assert.equal(await tabs.locator('.mh-run').count(), 3);
+          await player.capture('port-distance', () => ({ width: innerWidth }));
           await tabs.getByRole('button', { name: '合上账册' }).tap();
           await player.page.setViewportSize({ width: 844, height: 390 });
           const fresh = tokens.find((t) => t !== opening && t !== guest);

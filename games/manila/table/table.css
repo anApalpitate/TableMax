@@ -527,6 +527,59 @@
 .mh-ruler > span:empty {
   background: none;
 }
+.mh-lane .mh-wake-line {
+  position: absolute;
+  bottom: 0;
+  left: 5%;
+  width: 90%;
+  height: 5px;
+  border-radius: 4px;
+  background: #143b4b;
+  pointer-events: none;
+  overflow: hidden;
+}
+.mh-lane .mh-wake-line i {
+  display: block;
+  height: 100%;
+  background: #68ede5;
+  border-right: 3px solid white;
+}
+.mh-aboard .mh-wake-line {
+  box-shadow: 0 0 0 2px #ffcf64;
+}
+.mh-aboard .mh-wake-line i {
+  background: #ffcf64;
+}
+.mh-run {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 18px;
+  flex-wrap: wrap;
+}
+.mh-run > span {
+  display: flex;
+  flex: 1;
+  min-width: 140px;
+  gap: 3px;
+}
+.mh-run i {
+  height: 10px;
+  background: #b5cec7;
+  border-radius: 2px;
+  flex: 1;
+}
+.mh-run i[data-sailed='true'] {
+  background: #00726b;
+}
+.mh-run i:last-child {
+  border-right: 4px solid #984a21;
+}
+.mh-ruler span[data-passed='true'] {
+  background: #08655e;
+  border-bottom: 3px solid #75f4d7;
+}
 .mh-ruler span[data-critical='true'] {
   color: #472e1d;
   background: #eabe64;
