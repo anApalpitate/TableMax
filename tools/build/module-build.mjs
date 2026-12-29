@@ -737,35 +737,24 @@ async function compile(unit, out) {
   }
   if (unit.kind === 'native') {
     await lock('desktop-tools', async () => {
-      await prepareDesktop();
+      const runDotnet = await prepareDesktop();
       const intermediate = join(unit.temp, 'obj') + '/';
       const application = await applicationVersion();
-      await execute(
-        'dotnet',
-        [
-          'build',
-          resolve('apps/desktop/native/TableMax.csproj'),
-          '--configuration',
-          'Release',
-          '--source',
-          resolve('.cache/nuget-downloads'),
-          '-p:RestoreLockedMode=true',
-          '-p:IncludeSourceRevisionInInformationalVersion=false',
-          `-p:Version=${application.releaseVersion}`,
-          `-p:AssemblyVersion=${application.buildVersion}`,
-          `-p:FileVersion=${application.buildVersion}`,
-          `-p:OutputPath=${out}/`,
-          `-p:BaseIntermediateOutputPath=${intermediate}`,
-        ],
-        {
-          env: {
-            ...process.env,
-            DOTNET_CLI_HOME: resolve('.cache/dotnet-home'),
-            DOTNET_NOLOGO: '1',
-            DOTNET_CLI_TELEMETRY_OPTOUT: '1',
-          },
-        },
-      );
+      await runDotnet([
+        'build',
+        resolve('apps/desktop/native/TableMax.csproj'),
+        '--configuration',
+        'Release',
+        '--source',
+        resolve('.cache/nuget-downloads'),
+        '-p:RestoreLockedMode=true',
+        '-p:IncludeSourceRevisionInInformationalVersion=false',
+        `-p:Version=${application.releaseVersion}`,
+        `-p:AssemblyVersion=${application.buildVersion}`,
+        `-p:FileVersion=${application.buildVersion}`,
+        `-p:OutputPath=${out}/`,
+        `-p:BaseIntermediateOutputPath=${intermediate}`,
+      ]);
       for (const file of ['LICENSE.txt', 'NOTICE.txt'])
         await copyFile(
           resolve('.cache/nuget/microsoft.web.webview2/1.0.4258.31', file),

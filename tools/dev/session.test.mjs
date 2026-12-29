@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import {
   mkdir,
-  mkdtemp,
   readFile,
   readdir,
   rm,
@@ -12,6 +11,7 @@ import {
 } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
+import { createEfficiencyFixture } from '../build/efficiency-fixture.mjs';
 import { createDevelopmentSession } from './session.mjs';
 import { createRequire } from 'node:module';
 import { build } from 'esbuild';
@@ -23,9 +23,8 @@ import {
   inputsFor,
 } from '../build/module-build.mjs';
 
-async function fixture(t, prefix = 'dev-session-test-') {
-  await mkdir(resolve('tmp'), { recursive: true });
-  const root = await mkdtemp(resolve('tmp', prefix));
+async function fixture(t) {
+  const root = await createEfficiencyFixture();
   t.after(() => rm(root, { recursive: true, force: true }));
   return root;
 }
@@ -134,10 +133,10 @@ test('default sessions live below the dedicated development cache', async () => 
 });
 
 test(
-  'a future no-glob module serves discovered media from immutable current and restored development releases',
+  'a no-glob module isolates new media, rejects a changed release and resumes the original',
   { timeout: 60000 },
   async (t) => {
-    const root = await fixture(t, 'efficiency-build-');
+    const root = await fixture(t);
     const workspace = join(root, 'expansion/workspace');
     const id = 'future-table';
     const assets = join(workspace, 'assets/games', id);
@@ -407,25 +406,23 @@ test(
       const saved = view();
       await service.close();
       service = null;
+      const cardFile = join(app, `web/games/${id}/resources/${id}/card.svg`);
+      const indexFile = join(config.gamesDir, 'index.json');
+      const oldIndex = await readFile(indexFile);
       const newer = Buffer.from(svg.toString().replace('red', 'blue'));
-      await writeFile(
-        join(app, `web/games/${id}/resources/${id}/card.svg`),
-        newer,
-      );
-      service = await createService(config);
-      port = await service.listen();
-      assert.equal(view().instanceId, saved.instanceId);
-      assert.equal(view().game.releaseRef, ref);
-      assert.equal(view().paused, true);
-      assert.deepEqual(
-        Buffer.from(await (await resource(ref, 'card.svg')).arrayBuffer()),
-        svg,
-      );
-      await command(service.hostToken, {
-        type: 'select-game',
-        gameId: id,
-        endCurrent: true,
+      assert.notDeepEqual(newer, svg);
+      await writeFile(cardFile, newer);
+      // A changed build cannot resume the old game with different media.
+      await assert.rejects(createService(config), /data-release-mismatch/);
+      assert.deepEqual(await readFile(indexFile), oldIndex);
+
+      service = await createService({
+        ...config,
+        dataDir: join(root, 'fresh-data'),
+        gamesDir: join(root, 'fresh-games'),
       });
+      port = await service.listen();
+      await command(service.hostToken, { type: 'select-game', gameId: id });
       const currentRef = view().game.releaseRef;
       assert.notEqual(currentRef, ref);
       assert.deepEqual(
@@ -434,6 +431,15 @@ test(
         ),
         newer,
       );
+      await service.close();
+      service = null;
+
+      await writeFile(cardFile, svg);
+      service = await createService(config);
+      port = await service.listen();
+      assert.equal(view().instanceId, saved.instanceId);
+      assert.equal(view().game.releaseRef, ref);
+      assert.equal(view().paused, true);
       assert.deepEqual(
         Buffer.from(await (await resource(ref, 'card.svg')).arrayBuffer()),
         svg,

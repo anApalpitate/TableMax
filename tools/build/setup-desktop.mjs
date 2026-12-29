@@ -4,10 +4,11 @@ import {
 } from '../shared/workspace-root.mjs';
 if (isDirectExecution(import.meta.url)) assertWorkspaceRoot();
 
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
+import { promisify } from 'node:util';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile, access } from 'node:fs/promises';
-import { resolve, join } from 'node:path';
+import { resolve, join, isAbsolute } from 'node:path';
 
 export const nodeVersion = '22.14.0';
 export const nodeArchiveSha256 =
@@ -57,7 +58,7 @@ async function runNodeArchiveTask(script, archivePath, runtimePath) {
       '-NonInteractive',
       '-EncodedCommand',
       Buffer.from(
-        '$ErrorActionPreference = "Stop"; Add-Type -AssemblyName System.IO.Compression.FileSystem; ' +
+        '$ErrorActionPreference = "Stop"; $ProgressPreference = "SilentlyContinue"; Add-Type -AssemblyName System.IO.Compression.FileSystem; ' +
           '$taskZip = [IO.Compression.ZipFile]::OpenRead($env:TABLEMAX_NODE_ARCHIVE); try { ' +
           script +
           ' } finally { $taskZip.Dispose() }',
@@ -103,9 +104,69 @@ export async function verifyNodeRuntimeArchive(archivePath, runtimePath) {
     runtimePath,
   );
 }
+// The Windows host on PATH may have runtimes but no SDK. Probe in the
+// repository so global.json still controls SDK selection for every host.
+const runFile = promisify(execFile);
+async function sdkVersion(command, env) {
+  const { stdout } = await runFile(command, ['--version'], {
+    env,
+    windowsHide: true,
+    timeout: 15000,
+  });
+  return stdout.trim();
+}
+export async function findDesktopDotnet(
+  env,
+  probe = sdkVersion,
+  root = process.cwd(),
+) {
+  const { sdk } = JSON.parse(await readFile(join(root, 'global.json'), 'utf8'));
+  const local = join(root, '.cache', 'dotnet-sdk.path');
+  const candidates = ['dotnet'];
+  for (const dir of [env.DOTNET_ROOT, join(root, '.cache', 'dotnet-sdk')]) {
+    if (dir && isAbsolute(dir)) candidates.push(join(dir, 'dotnet.exe'));
+  }
+  let configured;
+  try {
+    configured = (await readFile(local, 'utf8')).trim();
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+  if (configured && isAbsolute(configured))
+    candidates.push(join(configured, 'dotnet.exe'));
+  const attempts = [];
+  for (const host of new Set(candidates)) {
+    try {
+      const version = await probe(host, env);
+      if (version === sdk.version) return host;
+      attempts.push(host + ' (' + version + ')');
+    } catch (error) {
+      attempts.push(host + ' (' + (error.code ?? error.message) + ')');
+    }
+  }
+  throw new Error(
+    '未找到可用的 .NET SDK ' +
+      sdk.version +
+      '。请设置 DOTNET_ROOT 或在 .cache/dotnet-sdk.path 中填写包含 dotnet.exe 的 SDK 根目录绝对路径。已检查 ' +
+      attempts.join('、'),
+  );
+}
+
 export async function prepareDesktop() {
   if (process.platform !== 'win32' || process.arch !== 'x64')
     throw new Error('This project targets Windows x64');
+  const env = {
+    ...process.env,
+    DOTNET_CLI_HOME: resolve('.cache/dotnet-home'),
+    DOTNET_NOLOGO: '1',
+    DOTNET_CLI_TELEMETRY_OPTOUT: '1',
+  };
+  const host = await findDesktopDotnet(env);
+  const runDotnet = (args) =>
+    execute(host, args, {
+      env,
+      stdio: ['ignore', 'inherit', 'inherit'],
+    });
   await mkdir(cache, { recursive: true });
   if (!(await exists(archive))) {
     const response = await fetch(
@@ -167,23 +228,13 @@ export async function prepareDesktop() {
     )
       throw new Error('Locked official NuGet package hash mismatch: ' + id);
   }
-  await execute(
-    'dotnet',
-    [
-      'restore',
-      resolve('apps/desktop/native/TableMax.csproj'),
-      '--locked-mode',
-      '--source',
-      nativeSource,
-    ],
-    {
-      env: {
-        ...process.env,
-        DOTNET_CLI_HOME: resolve('.cache/dotnet-home'),
-        DOTNET_NOLOGO: '1',
-        DOTNET_CLI_TELEMETRY_OPTOUT: '1',
-      },
-    },
-  );
+  await runDotnet([
+    'restore',
+    resolve('apps/desktop/native/TableMax.csproj'),
+    '--locked-mode',
+    '--source',
+    nativeSource,
+  ]);
+  return runDotnet;
 }
 if (isDirectExecution(import.meta.url)) await prepareDesktop();

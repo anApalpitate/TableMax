@@ -1,12 +1,13 @@
 import test from 'node:test';
+import { createEfficiencyFixture } from './efficiency-fixture.mjs';
+import { findDesktopDotnet } from './setup-desktop.mjs';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 
 async function fixture(t) {
-  await mkdir('tmp', { recursive: true });
-  const root = await mkdtemp(resolve('tmp/setup-desktop-test-'));
+  const root = await createEfficiencyFixture();
   t.after(() => rm(root, { recursive: true, force: true }));
   const source = join(root, "source with 'quote");
   const runtime = join(root, "runtime with 'quote");
@@ -126,3 +127,48 @@ test(
     );
   },
 );
+
+test('desktop builds require the pinned SDK and can use a local host without mutating PATH', async (t) => {
+  const root = await createEfficiencyFixture();
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await mkdir(join(root, '.cache'));
+  const sdk = '9.0.102';
+  await writeFile(
+    join(root, 'global.json'),
+    JSON.stringify({ sdk: { version: sdk } }),
+  );
+  const env = Object.freeze({
+    DOTNET_ROOT: join(root, 'secondary'),
+    Path: 'host path',
+  });
+  const directory = join(root, 'SDK with spaces');
+  const hint = join(root, '.cache', 'dotnet-sdk.path');
+  const configured = join(directory, 'dotnet.exe');
+  const probe = async (host) => {
+    if (host === 'dotnet')
+      throw Object.assign(new Error('No SDK'), { code: 1 });
+    return host === configured ? sdk : '9.0.103';
+  };
+  await assert.rejects(
+    findDesktopDotnet(env, probe, root),
+    /9\.0\.102.*DOTNET_ROOT/,
+  );
+  await writeFile(hint, 'relative');
+  await assert.rejects(findDesktopDotnet(env, probe, root), /dotnet-sdk.path/);
+  await writeFile(hint, '\ufeff' + directory + '\r\n');
+  assert.equal(await findDesktopDotnet(env, probe, root), configured);
+  for (const selected of [
+    'dotnet',
+    join(env.DOTNET_ROOT, 'dotnet.exe'),
+    join(root, '.cache', 'dotnet-sdk', 'dotnet.exe'),
+  ]) {
+    assert.equal(
+      await findDesktopDotnet(
+        env,
+        async (host) => (host === selected ? sdk : '9.0.100'),
+        root,
+      ),
+      selected,
+    );
+  }
+});

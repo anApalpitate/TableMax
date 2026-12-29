@@ -8,6 +8,14 @@ node tools/dev/dev.mjs
 
 等同`pnpm dev`：构建当前源码并启动可操作的桌游盒子，不生成安装器。在游戏库选择游戏即可实际开局；修改源码后重新运行。网页、规则、资源和共享运行时来自同一次构建，不再混用独立Vite页面。服务默认仅监听`127.0.0.1:38473`；原生盒子自动使用实际服务端口。
 
+### 找不到 .NET SDK 时
+
+遇到 `A compatible .NET SDK was not found` 或 `The application 'restore' does not exist`，先在仓库根目录检查 `dotnet --version`。项目按 [global.json](../../global.json) 锁定 9.0.102。仅安装运行时或装有其他版本 SDK 时，系统的 `dotnet.exe` 可能无法编译桌面程序。
+
+开发构建依次检查 `PATH` 上的 `dotnet`、`DOTNET_ROOT`、仓库的 `.cache/dotnet-sdk/` 和 `.cache/dotnet-sdk.path` 指定的目录。每个候选都在仓库根目录执行 `--version`，使用第一个精确匹配的宿主完成还原和编译。若 SDK 已装在其他位置，可将可信安装目录的绝对路径单独一行写入 `.cache/dotnet-sdk.path`，指向包含 `dotnet.exe` 的目录。该文件只在本机生效，不需要修改系统环境变量。清理本机缓存或移动 SDK 后需重新指定路径。
+
+### 启动与连接
+
 开发启动会对刚构建且有`.tablemax-development.json`标记的`build/desktop/TableMax.exe`执行单文件Low→Medium完整性标签修正，防止从沙箱构建继承Low后系统浏览器激活无响应；原字节、属主、DACL、附加流及签名状态须完全保留，异常标签／下载标记仍拒绝。回执为`build/desktop/.tablemax-development-security.json`。不修改目录、源Node或正式交付EXE。默认回环模式只显示本机加入地址，供本机浏览器使用，不能用于手机扫码。
 
 手机局域网联机时，在当前PowerShell会话显式指定监听地址后启动：
