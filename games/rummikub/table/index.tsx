@@ -436,6 +436,13 @@ function Turn({
   const source =
     seam && prior?.draft.groups.find((g) => g.tiles.includes(seam));
   const splitAt = source ? source.tiles.indexOf(seam!) : -1;
+  function findTile(id: string) {
+    const tile = [
+      ...root.current!.querySelectorAll<HTMLElement>('[data-rm-tile]'),
+    ].find((el) => el.dataset.rmTile === id);
+    tile?.scrollIntoView({ block: 'center', inline: 'center' });
+    tile?.focus({ preventScroll: true });
+  }
   function findError() {
     const issue = [
       ...root.current!.querySelectorAll<HTMLElement>('[data-rm-group]'),
@@ -696,23 +703,27 @@ function Turn({
                 <div
                   ref={setColumns}
                   className="rm-picks"
-                  role="status"
+                  role="group"
                   aria-label="拿起的牌"
                 >
                   {picked.map((id) => {
                     const tile = context.tiles[id]!;
                     const face = tile.joker ? draft.bindings[id] : tile;
                     return (
-                      <span
+                      <button
+                        type="button"
+                        onClick={() => findTile(id)}
                         className="rm-chip"
                         key={id}
                         data-color={face?.color ?? 'joker'}
-                        aria-label={tileName(tile, draft.bindings[id])}
+                        aria-label={
+                          '定位选牌，' + tileName(tile, draft.bindings[id])
+                        }
                       >
                         {face?.color && <Pip color={face.color} />}
                         {tile.joker ? '★' : ''}
                         {face?.value}
-                      </span>
+                      </button>
                     );
                   })}
                 </div>
@@ -791,7 +802,7 @@ function Turn({
                 {source && mine && prior && (
                   <span
                     className="rm-seam"
-                    role="img"
+                    role="group"
                     aria-label={
                       '拆开前，' +
                       source.tiles
@@ -804,14 +815,22 @@ function Turn({
                         .join('、')
                     }
                   >
-                    <span>原组</span>
+                    <span>定位原组</span>
                     {source.tiles.map((id, i) => {
                       if (i < splitAt - 3 || i > splitAt + 2) return null;
                       const t = context.tiles[id]!;
                       const face = t.joker ? prior.draft.bindings[id] : t;
                       return (
-                        <span
+                        <button
                           key={id}
+                          type="button"
+                          onClick={() => findTile(id)}
+                          aria-label={
+                            '定位原组第' +
+                            (i + 1) +
+                            '张，' +
+                            tileName(t, prior.draft.bindings[id])
+                          }
                           className="rm-chip"
                           data-near={i === splitAt - 1 || i === splitAt}
                           data-cut={i === splitAt}
@@ -819,7 +838,7 @@ function Turn({
                         >
                           {face?.color && <Pip color={face.color} />}
                           {t.joker ? '★' : face?.value}
-                        </span>
+                        </button>
                       );
                     })}
                   </span>

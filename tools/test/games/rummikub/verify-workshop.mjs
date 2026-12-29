@@ -699,6 +699,13 @@ await verifyTable('rummikub', async (env) => {
       const revision = host().revision;
       const saves = submissions();
       await tile(original[3]).tap();
+      await field(phone)
+        .getByRole('button', { name: /定位选牌/ })
+        .tap();
+      assert.equal(
+        await tile(original[3]).evaluate((el) => el === document.activeElement),
+        true,
+      );
       const separate = button(phone, '拆开');
       await separate.tap();
       await settled(phone);
@@ -719,6 +726,18 @@ await verifyTable('rummikub', async (env) => {
       await measure(phone, 'cut');
       await phone.page.setViewportSize({ width: 568, height: 320 });
       await measure(phone, 'cut-small');
+      for (const pos of [3, 4]) {
+        await seam
+          .getByRole('button', { name: '定位原组第' + pos + '张' })
+          .tap();
+        assert.equal(
+          await tile(original[pos - 1]).evaluate(
+            (el) => el === document.activeElement,
+          ),
+          true,
+        );
+      }
+      assert.equal(submissions(), saves);
       await phone.page.setViewportSize({ width: 844, height: 390 });
       const undo = await watchMotion(
         phone,
