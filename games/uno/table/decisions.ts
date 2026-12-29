@@ -1,9 +1,16 @@
 import { setPlaybackVolume, trackPlaybackVolume } from '@tablemax/web-host';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react';
 import type { TableProps } from '@tablemax/web-host';
 import type { Action, Card, UnoView } from '../types';
 import { COLOR_LABELS } from '../data/catalog';
 import type { Cue } from './circuit';
+import { anchorRivals, transfer, type HandSnapshot } from './travel';
 import { cardHint } from './layout';
 
 const sounds = import.meta.glob<string>(
@@ -134,16 +141,36 @@ function soundOf(cue: Cue) {
   }
 }
 
-export function useCue(p: TableProps, g: UnoView) {
+export function useCue(
+  p: TableProps,
+  g: UnoView,
+  cards: Card[],
+  dial: boolean,
+  root: RefObject<HTMLElement | null>,
+  blocked: boolean,
+) {
   const { view } = p,
     key = slotKey(p) + '/' + (p.resync ?? 0);
   const before = useRef<
-    { key: string; revision: number; g: UnoView; paused: boolean } | undefined
+    | {
+        key: string;
+        revision: number;
+        g: UnoView;
+        paused: boolean;
+        hand: HandSnapshot;
+      }
+    | undefined
   >(undefined);
   const [cue, store] = useState<Cue>();
   useLayoutEffect(() => {
     const old = before.current;
-    before.current = { key, revision: view.revision, g, paused: view.paused };
+    before.current = {
+      key,
+      revision: view.revision,
+      g,
+      paused: view.paused,
+      hand: { slots: cards.map((c) => c.id), dial },
+    };
     if (old && old.key === key && view.revision === old.revision) return;
     if (
       !old ||
@@ -158,8 +185,53 @@ export function useCue(p: TableProps, g: UnoView) {
       store(undefined);
       return;
     }
-    store({ previous: old.g, game: g, at: performance.now() });
-  }, [g, view.revision, view.paused, key]);
+    const travel = transfer(old.g, g, old.hand, cards);
+    if (root.current) anchorRivals(travel, root.current, g);
+    store({
+      previous: old.g,
+      game: g,
+      at: performance.now(),
+      travel,
+      motion: !p.reducedMotion && !blocked,
+    });
+  }, [
+    g,
+    view.revision,
+    view.paused,
+    key,
+    cards,
+    dial,
+    root,
+    blocked,
+    p.reducedMotion,
+  ]);
+  const [stopped, stop] = useState<number>();
+  useLayoutEffect(() => {
+    if (!cue?.motion) return;
+    const cancel = () => stop(cue.at);
+    if (blocked || p.reducedMotion) {
+      cancel();
+      return;
+    }
+    // A suspended, throttled or background tab must not revive a completed trip.
+    let timer: number;
+    const expire = () => {
+      const left = 920 - (performance.now() - cue.at);
+      if (left <= 0) cancel();
+      else timer = window.setTimeout(expire, Math.max(50, left));
+    };
+    timer = window.setTimeout(expire, 920);
+    const node = root.current;
+    node?.addEventListener('pointerdown', cancel, true);
+    node?.addEventListener('keydown', cancel, true);
+    document.addEventListener('visibilitychange', cancel);
+    return () => {
+      clearTimeout(timer);
+      node?.removeEventListener('pointerdown', cancel, true);
+      node?.removeEventListener('keydown', cancel, true);
+      document.removeEventListener('visibilitychange', cancel);
+    };
+  }, [root, blocked, cue, p.reducedMotion]);
   const played = useRef<Cue | null>(null);
   useEffect(() => {
     if (!cue || cue === played.current) return;
@@ -185,7 +257,9 @@ export function useCue(p: TableProps, g: UnoView) {
     };
   }, [p.muted, cue]);
   return !p.reducedMotion &&
-    cue &&
+    !blocked &&
+    cue?.motion &&
+    stopped !== cue.at &&
     g.latest?.serial === cue.game.latest?.serial &&
     g.roundNumber === cue.game.roundNumber
     ? cue

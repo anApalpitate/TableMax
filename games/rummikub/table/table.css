@@ -266,7 +266,10 @@
 
 .rm-table .rm-set[data-invalid='true'] {
   background: #811e22a8;
-  outline: 2px dashed #ffab78;
+  box-shadow:
+    inset 0 -4px #ef9167,
+    0 2px 3px #4b161d66;
+  outline: 1px solid #ffc08c;
 }
 .rm-table .rm-set[data-target='valid'] {
   background: #46cd849e;

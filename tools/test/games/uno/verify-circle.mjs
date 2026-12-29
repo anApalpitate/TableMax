@@ -10,6 +10,7 @@ import {
 } from '../../support/source-table.mjs';
 import { beginFrameSample } from '../../support/frame-sample.mjs';
 import { beginPlaybackSample } from '../../support/playback-sample.mjs';
+import { watchMotion } from '../../support/motion-check.mjs';
 import { withBlockedSave } from '../../support/blocked-save.mjs';
 
 // Sample the public render only. The local visual clock is stepped during a
@@ -18,7 +19,7 @@ import { withBlockedSave } from '../../support/blocked-save.mjs';
 async function observeMotion(admin) {
   await admin.frame.evaluate(() => {
     const now = performance.now.bind(performance);
-    const native = WebGL2RenderingContext.prototype.bufferData;
+    const native = WebGL2RenderingContext.prototype.bufferSubData;
     const probe = (window.motion = {
       at: null,
       elapsed: 0,
@@ -35,17 +36,22 @@ async function observeMotion(admin) {
     });
     performance.now = () =>
       probe.at === null ? now() : probe.at + probe.elapsed;
-    WebGL2RenderingContext.prototype.bufferData = function (...args) {
-      const [target, items, usage] = args;
+    WebGL2RenderingContext.prototype.bufferSubData = function (...args) {
+      // The shared renderer reuses allocation. Only uploaded instances
+      // within the live slice are poses, not capacity left from a prior frame.
+      const [target, offset, items, start = 0, count = items?.length - start] =
+        args;
       if (
         probe.at !== null &&
         this.canvas.classList.contains('u8-lacquer') &&
         target === this.ARRAY_BUFFER &&
-        usage === this.STREAM_DRAW &&
+        offset === 0 &&
         items instanceof Float32Array &&
-        items.length % 13 === 0
+        count > 0 &&
+        count % 13 === 0 &&
+        start + count <= items.length
       ) {
-        for (let i = 0; i < items.length; i += 13) {
+        for (let i = start; i < start + count; i += 13) {
           // Miniature uploads a pose as three axes, an origin, then emphasis.
           const y = items[i + 10];
           if (y === 155 || (y >= 135 && y <= 140)) {
@@ -67,8 +73,8 @@ async function observeMotion(admin) {
           if (!width || el.clientWidth === width) break;
           await new Promise((done) => requestAnimationFrame(done));
         }
+        if (!width || p.elapsed !== ms) p.poses = [];
         p.elapsed = ms;
-        p.poses = [];
         for (let i = 0; i < 3; i++)
           await new Promise((done) => requestAnimationFrame(done));
         const rect = top.getBoundingClientRect(),
@@ -105,6 +111,9 @@ async function observeMotion(admin) {
       return shot;
     },
     async reframe(width, height) {
+      await admin.frame.evaluate(() => {
+        window.motion.poses = [];
+      });
       await admin.page.setViewportSize({ width, height });
       const shot = await at(401, width);
       const pose = shot.poses.findLast((p) => p[1] === 155);
@@ -445,8 +454,24 @@ await verifyTable('uno', async (env) => {
         assert(await green.isVisible());
         assert.equal((await hear()).length, audioAt);
       });
+      const dye = await watchMotion(
+        admin,
+        '.u8-tint',
+        ['u8-change', 'u8-fan'],
+        380,
+        '.u8-journey',
+      );
       await motion.arm();
       await save(wild, green);
+      await dye(env, 'tint', host().revision, async ({ animated }) => {
+        assert.equal(animated.filter((n) => n === 'u8-fan').length, 4);
+        assert.equal(
+          await admin.frame
+            .locator('.u8-tint')
+            .evaluate((e) => e.style.getPropertyValue('--tone').trim()),
+          '#14945e',
+        );
+      });
       await retryLast(wildSeat, {
         type: 'play',
         cardId: 'wild-draw-four-3',
@@ -624,6 +649,143 @@ await verifyTable('uno', async (env) => {
         muted: true,
         moves,
         caught: true,
+      };
+    },
+  );
+
+  await withTable(
+    env,
+    {
+      game,
+      scene: 'lap',
+      seed: 150,
+      surface: 'flat',
+      names: ['天青', '小栗', '黄鹂', '海风'],
+    },
+    async ({ host, open, tokens, view, submissions }) => {
+      const board = () => host().gameView;
+      const seat = (i) => view(tokens[i]).self.seatId;
+      const admin = await open('host', undefined, { surface: 'spatial' }),
+        phone = await open('phone', tokens[0]),
+        drawer = await open('desktop', tokens[2]),
+        reverse = await open('phone', tokens[3], { surface: 'spatial' });
+      const clients = [admin, phone, drawer, reverse];
+      const sync = () => Promise.all(clients.map((c) => c.sync()));
+      for (const c of clients) {
+        await c.page.emulateMedia({ reducedMotion: 'no-preference' });
+        await c.frame.locator('.u8-table[data-quiet=false]').waitFor();
+      }
+      const origin = host().revision;
+      const accepted = submissions();
+      const button = (c, name) => c.frame.locator('[data-u="' + name + '"]');
+      const card = (c, id) =>
+        c.frame.locator('.u8-held[data-card-id="' + id + '"]');
+      const observe = (c, node, at = 170) =>
+        watchMotion(
+          c,
+          node,
+          [
+            'u8-lap',
+            'u8-deal',
+            'u8-stop-turn',
+            'u8-close-hand',
+            'u8-uncover',
+            'u8-receive',
+            'u8-flip-direction',
+          ],
+          at,
+          '.u8-table',
+        );
+      const skip = card(phone, 'red-skip-b');
+      const pos = await skip.boundingBox();
+      const oldFace = await phone.frame
+        .locator('.u8-discard .u8-paper')
+        .innerText();
+      assert(pos);
+      const flight = await observe(phone, '.u8-flight[data-trip=play]', 198);
+      const noTurn = await observe(admin, '.u8-no-turn', 290);
+      await phone.commit(skip, { observer: admin });
+      await Promise.all([
+        flight(env, 'leave', host().revision, async ({ animated }) => {
+          assert(animated.includes('u8-close-hand'));
+          assert(animated.includes('u8-uncover'));
+          const under = phone.frame.locator('.u8-discard .u8-under');
+          assert(await under.isVisible());
+          assert.equal(await under.innerText(), oldFace);
+          const start = await phone.frame
+            .locator('.u8-flight')
+            .evaluate((el) => el.offsetLeft + el.offsetWidth / 2);
+          assert(Math.abs(start - pos.x - pos.width / 2) < 2);
+          assert.equal(await phone.frame.locator('.u8-held').count(), 6);
+        }),
+        noTurn(env, 'skip', host().revision),
+      ]);
+      await sync();
+      assert.equal(board().turnSeat, seat(2));
+      assert.deepEqual(board().latest.targets, [seat(1)]);
+      const draw = await observe(drawer, '.u8-flight[data-trip=draw]', 177);
+      const witness = await observe(phone, '.u8-flight[data-trip=draw]', 169);
+      await drawer.commit(button(drawer, 'draw'), { observer: admin });
+      await Promise.all([
+        draw(env, 'receive', host().revision, async ({ animated }) => {
+          assert(animated.includes('u8-receive'));
+          const gap = await drawer.frame.evaluate(() => {
+            const shown = document.querySelector(
+              '.u8-held[data-motion=arrive]',
+            );
+            const f = document.querySelector('.u8-flight');
+            const x =
+              parseFloat(f.style.left) +
+              parseFloat(f.style.width) / 2 +
+              parseFloat(f.style.getPropertyValue('--du'));
+            return Math.abs(x - parseFloat(shown.style.left));
+          });
+          assert(gap < 1);
+        }),
+        witness(env, 'back', host().revision, async () => {
+          assert.equal(
+            await phone.frame.locator('.u8-flight').textContent(),
+            '◆',
+          );
+          assert.equal(
+            await phone.frame.locator('.u8-held[data-motion=arrive]').count(),
+            0,
+          );
+        }),
+      ]);
+      await sync();
+      assert.equal(board().latest.drawCount, 1);
+      assert.equal(board().self, null);
+      if (board().stage === 'drawn')
+        await drawer.commit(button(drawer, 'pass'), { observer: admin });
+      await sync();
+      assert.equal(board().turnSeat, seat(3));
+      const streak = await observe(admin, '.u8-wave path', 292);
+      const dash = await observe(reverse, '.u8-wave path', 236);
+      await reverse.commit(card(reverse, 'red-reverse-b'), { observer: admin });
+      await Promise.all([
+        streak(env, 'streak', host().revision),
+        dash(env, 'direction', host().revision),
+      ]);
+      await sync();
+      assert.equal(board().direction, -1);
+      assert.equal(board().turnSeat, seat(2));
+      assert.equal(host().revision - origin, submissions() - accepted);
+      assert.equal(
+        await admin.frame
+          .locator('.u8-held,.u8-proof-cards,.u8-flight')
+          .count(),
+        0,
+      );
+      await reverse.frame
+        .locator('.u8-journey')
+        .waitFor({ state: 'detached', timeout: 2200 });
+      env.report.lap = {
+        reverse: true,
+        skip: true,
+        hand: true,
+        draw: true,
+        actions: submissions() - accepted,
       };
     },
   );

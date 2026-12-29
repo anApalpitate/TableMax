@@ -168,6 +168,7 @@ describe('拉密保存与视野', () => {
     next.revision++;
     expect(resultCue(before, next)).toBe('draw');
     expect(resultCue(null, next)).toBeNull();
+    expect(resultCue(before, { ...next, revision: 43 })).toBeNull();
     expect(resultCue(next, next)).toBeNull();
     expect(resultCue(before, { ...next, branch: 2 })).toBeNull();
     expect(resultCue(before, { ...next, resync: 1 })).toBeNull();

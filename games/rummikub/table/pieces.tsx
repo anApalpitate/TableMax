@@ -126,17 +126,38 @@ export type PieceProps = {
   tile: Tile;
   face: Binding | undefined;
   picked?: number;
-  mark?: 'placed' | 'draft' | 'swap' | 'drawn' | undefined;
+  mark?: 'placed' | 'draft' | 'swap' | 'drawn' | 'moved' | undefined;
+  group?: number | undefined;
   controls?: ButtonHTMLAttributes<HTMLButtonElement> | undefined;
 };
 
-export function Piece({ tile, face, picked = 0, mark, controls }: PieceProps) {
+export function Piece({
+  tile,
+  face,
+  picked = 0,
+  mark,
+  group,
+  controls,
+}: PieceProps) {
   const { value, color } = tile.joker ? (face ?? tile) : tile;
   const body = (
     <span className="rm-cradle" aria-hidden="true">
       <span className="rm-block">
         <span className="rm-end" />
         <span className="rm-face">
+          {mark === 'moved' && (
+            <svg
+              viewBox="0 0 28 17"
+              className="rm-link"
+              aria-hidden="true"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.7"
+            >
+              <rect x="2" y="3" width="14" height="11" rx="5.5" />
+              <rect x="12" y="3" width="14" height="11" rx="5.5" />
+            </svg>
+          )}
           {tile.joker && <Jester small />}
           {value && (
             <span className="rm-numeral" data-wide={value >= 10}>
@@ -155,6 +176,7 @@ export function Piece({ tile, face, picked = 0, mark, controls }: PieceProps) {
     'data-joker': tile.joker,
     'data-picked': !!picked,
     'data-mark': mark,
+    'data-origin': group !== undefined ? group + 1 : undefined,
     'aria-label':
       tileName(tile, face) +
       (picked ? '，第 ' + picked + ' 张选中牌' : '') +
@@ -162,11 +184,13 @@ export function Piece({ tile, face, picked = 0, mark, controls }: PieceProps) {
         ? '，可换下'
         : mark === 'placed'
           ? '，刚打出'
-          : mark === 'draft'
-            ? '，试拼手牌'
-            : mark === 'drawn'
-              ? '，刚摸到'
-              : ''),
+          : mark === 'moved'
+            ? '，重组，原第 ' + (group! + 1) + ' 组'
+            : mark === 'draft'
+              ? '，试拼手牌'
+              : mark === 'drawn'
+                ? '，刚摸到'
+                : ''),
   };
   return controls ? (
     <button type="button" {...attrs} {...controls} aria-pressed={!!picked}>

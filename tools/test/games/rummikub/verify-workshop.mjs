@@ -1,3 +1,4 @@
+import { watchMotion } from '../../support/motion-check.mjs';
 import assert from 'node:assert/strict';
 import { isDeepStrictEqual } from 'node:util';
 import * as game from '../../../../games/rummikub/index.ts';
@@ -624,6 +625,175 @@ await verifyTable('rummikub', async (env) => {
         synced: 3,
         draw: true,
         rollback: true,
+      };
+    },
+  );
+  // A legal four-seat deal. Open with 9–12, take three ordinary draws,
+  // then reuse the last 12 with two 12s from the same player's rack.
+  await withTable(
+    env,
+    { game, scene: 'seam', seed: 291, names: ['小溪', '山岚', '谷雨', '陶陶'] },
+    async ({ host, view, open, act, tokens, submissions }) => {
+      const current = () => host().gameView;
+      const actor = () =>
+        tokens.find((t) => view(t).self.seatId === current().turnSeat);
+      const first = actor();
+      const phone = await open('phone', first, { surface: 'spatial' });
+      const admin = await open('host', undefined, { surface: 'spatial' });
+      const spectator = await open(
+        'desktop',
+        tokens.find((t) => t !== first),
+        { surface: 'flat' },
+      );
+      const together = async () =>
+        Promise.all([phone.sync(), admin.sync(), spectator.sync()]);
+      const seen = (c) => field(c).locator('.rm-transfer');
+      const settled = async (c) =>
+        await seen(c).first().waitFor({ state: 'detached' });
+      const measure = async (c, label) => {
+        await settled(c);
+        const result = await c.capture(label, layout);
+        assert(
+          result.small === 0 && result.missed === 0 && result.overflow <= 1,
+          JSON.stringify(result),
+        );
+      };
+      for (const c of [phone, admin]) {
+        await c.page.emulateMedia({ reducedMotion: 'no-preference' });
+        await c.frame.locator('.rm-table[data-reduced=false]').waitFor();
+      }
+      const tile = (id) => field(phone).locator('[data-rm-tile="' + id + '"]');
+      const submit = button(phone, '提交回合');
+      const original = ['blue-09-a', 'blue-10-a', 'blue-11-a', 'blue-12-a'];
+      for (const id of original) await tile(id).tap();
+      const fit = await watchMotion(
+        phone,
+        '.rm-transfer',
+        ['rm-snap', 'rm-wait'],
+        46,
+        '.rm-table',
+      );
+      await button(phone, '拼新组').tap();
+      await fit(env, 'snap', host().revision, async () => {
+        const beforeContact = await field(phone).evaluate((root) => {
+          const front = root
+            .querySelector('.rm-transfer')
+            .getBoundingClientRect();
+          const slot = root
+            .querySelector('.rm-felt [data-rm-tile]')
+            .getBoundingClientRect();
+          return front.y - slot.y;
+        });
+        assert(
+          beforeContact > 25,
+          'The held tile has already landed: ' + beforeContact,
+        );
+      });
+      await settled(phone);
+      assert(await submit.isEnabled());
+      await phone.commit(submit, { observer: admin });
+      await together();
+      for (let i = 0; i < 3; i++) await act(actor(), { type: 'draw' });
+      await together();
+      assert.equal(actor(), first);
+      const revision = host().revision;
+      const saves = submissions();
+      await tile(original[3]).tap();
+      const separate = button(phone, '拆开');
+      await separate.tap();
+      await settled(phone);
+      const seam = field(phone).locator('.rm-seam');
+      await seam.waitFor();
+      assert.equal(await seam.locator('[data-cut=true]').count(), 1);
+      assert.equal(
+        await field(phone).locator('[data-invalid=true]').count(),
+        1,
+      );
+      assert.equal(await field(phone).locator('[data-mark=moved]').count(), 4);
+      assert.equal(
+        await field(admin).locator('[data-mark=moved],.rm-seam').count(),
+        0,
+      );
+      assert.equal(current().table.length, 1);
+      assert(await submit.isDisabled());
+      await measure(phone, 'cut');
+      await phone.page.setViewportSize({ width: 568, height: 320 });
+      await measure(phone, 'cut-small');
+      await phone.page.setViewportSize({ width: 844, height: 390 });
+      const undo = await watchMotion(
+        phone,
+        '.rm-transfer',
+        ['rm-snap', 'rm-wait'],
+        38,
+        '.rm-table',
+      );
+      await button(phone, '撤销').tap();
+      await undo(env, 'undo', revision);
+      await settled(phone);
+      assert.equal(await seam.count(), 0);
+      equal(
+        await ids(table(phone)),
+        original,
+        'Undo must restore the original single meld',
+      );
+      assert.equal(await field(phone).locator('.rm-set').count(), 1);
+      assert.equal(
+        await tile(original[3]).getAttribute('aria-pressed'),
+        'true',
+      );
+      await separate.tap();
+      for (const id of ['orange-12-b', 'red-12-a']) await tile(id).tap();
+      await button(phone, '放入第 2 组，可成组').tap();
+      assert(await submit.isEnabled());
+      await measure(phone, 'rebuilt');
+      assert.equal(await field(phone).locator('[data-mark=draft]').count(), 2);
+      assert.equal(await field(phone).locator('[data-mark=moved]').count(), 4);
+      assert.equal(host().revision, revision);
+      assert.equal(submissions(), saves);
+      const land = await watchMotion(
+        admin,
+        '.rm-transfer',
+        ['rm-land', 'rm-wait'],
+        122,
+        '.rm-table',
+      );
+      await phone.commit(submit, { observer: admin });
+      await land(env, 'land', host().revision, ({ animated }) =>
+        assert.equal(animated.filter((n) => n === 'rm-land').length, 2),
+      );
+      await together();
+      assert.equal(submissions(), saves + 1);
+      assert.equal(host().revision, revision + 1);
+      assert.equal(current().table.length, 2);
+      assert.equal(current().self, null);
+      assert.equal(await seen(spectator).count(), 0);
+      for (const c of [admin, phone, spectator]) {
+        assert.equal(await field(c).locator('[data-mark=placed]').count(), 2);
+        assert.equal(
+          await field(c).locator('[data-mark=moved] .rm-link').count(),
+          4,
+        );
+        equal(
+          (await ids(table(c))).sort(),
+          current()
+            .table.flatMap((g) => g.tiles.map((p) => p.tileId))
+            .sort(),
+          'Each projection has exactly the saved groups',
+        );
+        await measure(c, 'saved');
+      }
+      assert.equal(
+        await field(admin)
+          .locator('.rm-rack,.rm-gap,.rm-seam,[data-mark=draft]')
+          .count(),
+        0,
+      );
+      env.report.regroup = {
+        old: 4,
+        placed: 2,
+        saves: 1,
+        undo: true,
+        clients: 3,
       };
     },
   );

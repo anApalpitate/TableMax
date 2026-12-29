@@ -25,23 +25,28 @@ export const halo = mesh((b) => {
   b.slab(0, -0.114, 0, 1.139, 0.061, 1.512, brass, 0.11, 0.02, gold);
   b.slab(0, -0.05, 0, 1.106, 0.028, 1.485, glow(0xffed6a), 0.105, 0.011);
 });
-export const stack = mesh((b) => {
-  for (let i = 0; i < 9; i++) {
-    b.local(pose([0, (i - 9) * 0.037, 0], 1, 0, 0.007 * sin(i * 35)), () => {
-      b.slab(
-        0,
-        0,
-        0,
-        1,
-        0.036,
-        1.384,
-        i % 2 ? 0xffefcb : 0xb0a38a,
-        0.078,
-        0.006,
+export const stack = K.cache((layers: number) =>
+  mesh((b) => {
+    for (let i = 0; i < layers; i++) {
+      b.local(
+        pose([0, (i - layers) * 0.037, 0], 1, 0, 0.022 * sin(i * 35)),
+        () => {
+          b.slab(
+            0,
+            0,
+            0,
+            1,
+            0.036,
+            1.384,
+            i % 2 ? 0xffefcb : 0xb0a38a,
+            0.078,
+            0.006,
+          );
+        },
       );
-    });
-  }
-});
+    }
+  }),
+);
 export const face = (card: Card | null) => sheet(stamp(card));
 export const axle = mesh((b) => {
   b.spin(

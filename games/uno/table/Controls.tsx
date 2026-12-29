@@ -18,6 +18,7 @@ import { markerPositions, type Driver, type Drag } from './circuit';
 import { type Box } from './layout';
 import { type Position, describe } from './decisions';
 import { glyph, paint, seatInk, symbols } from './paint';
+import { drawDelay, drawTime, fromHand } from './travel';
 
 export type Page = 'seats' | 'history' | 'proof';
 export interface Controls {
@@ -47,14 +48,44 @@ const at = (x: number, y: number, w?: number, h?: number): CSSProperties => ({
 });
 const hit = (b: Box) => at(b.x, b.y, Math.max(44, b.w), Math.max(44, b.h));
 const idStyle = (index: number) => ({ backgroundColor: seatInk(index) });
+function lastCard(d: Driver, id: string) {
+  const { g, cue } = d;
+  return (
+    !!cue &&
+    cue.previous.roundNumber === g.roundNumber &&
+    g.players[id]?.handCount === 1 &&
+    (cue.previous.players[id]?.handCount !== 1 ||
+      (g.latest?.actor === id && g.latest.verb === 'declare-uno'))
+  );
+}
 export function Paper({ card }: { card: Card | null }) {
   return (
     <span
       className="u8-paper"
+      data-face={card?.color ?? (card ? 'wild' : 'back')}
       style={card?.color ? { backgroundColor: paint[card.color] } : undefined}
     >
       {card ? glyph(card) : '◆'}
     </span>
+  );
+}
+function Discard({ ctx }: { ctx: Controls }) {
+  const { g, cue } = ctx.d;
+  const under =
+    cue &&
+    g.roundNumber === cue.previous.roundNumber &&
+    g.latest?.verb === 'play' &&
+    g.latest.card &&
+    cue.previous.topCard;
+  return (
+    <>
+      <Paper card={g.topCard} />
+      {under && (
+        <span key={ctx.p.view.revision} className="u8-under" aria-hidden="true">
+          <Paper card={under} />
+        </span>
+      )}
+    </>
   );
 }
 export function DriverFlag({ t, id }: { t: Position; id: string }) {
@@ -227,6 +258,7 @@ export function Hood({ ctx }: { ctx: Controls }) {
                 aria-label={desc}
                 data-table-hint={desc}
                 data-current={holder === id}
+                data-last={lastCard(ctx.d, id)}
                 data-seat={g.seatOrder.indexOf(id) + 1}
               >
                 <DriverFlag t={t} id={id} />
@@ -253,6 +285,11 @@ export function Hood({ ctx }: { ctx: Controls }) {
         role="img"
         aria-label={direction}
         data-table-hint={direction}
+        data-reverse={
+          ctx.d.cue && ctx.d.cue.previous.direction !== g.direction
+            ? g.direction
+            : undefined
+        }
       >
         <svg
           viewBox="0 0 32 32"
@@ -339,6 +376,7 @@ export function PublicTrack({ ctx }: { ctx: Controls }) {
             className="u8-float u8-marker"
             data-table-hint={t.name(id)}
             data-lower={!top}
+            data-last={lastCard(ctx.d, id)}
             data-active={id === g.turnSeat}
             style={at(p.x, y)}
           >
@@ -358,7 +396,7 @@ export function PublicTrack({ ctx }: { ctx: Controls }) {
         <Paper card={null} />
       </div>
       <div className="u8-float u8-object" style={hit(f.topCard)}>
-        <Paper card={g.topCard} />
+        <Discard ctx={ctx} />
       </div>
       <div
         className="u8-float u8-signal"
@@ -615,7 +653,7 @@ export function Cockpit({ ctx }: { ctx: Controls }) {
         style={hit(f.topCard)}
         aria-label={'弃牌 ' + describe(g.topCard)}
       >
-        <Paper card={g.topCard} />
+        <Discard ctx={ctx} />
       </div>
       {color && (
         <span className="u8-float u8-active" style={at(f.w * 0.673, f.top)}>
@@ -842,6 +880,16 @@ function Fan({ ctx }: { ctx: Controls }) {
       {cards.map((card, i) => {
         const b = f.cardBox(i),
           active = legal.has(card.id);
+        const motion = ctx.d.cue?.travel;
+        const receive = motion?.received.indexOf(card.id) ?? -1;
+        const was = motion && fromHand(f, motion, card.id);
+        const dx = was ? was.x - b.x : 0;
+        const action =
+          receive >= 0 && receive < 6
+            ? 'arrive'
+            : Math.abs(dx) > 2
+              ? 'close'
+              : undefined;
         return (
           <button
             key={card.id}
@@ -852,7 +900,14 @@ function Fan({ ctx }: { ctx: Controls }) {
             data-lifted={ctx.d.focused === card.id}
             data-dragging={ctx.d.held?.id === card.id}
             data-drawn={card.id === t.self?.drawnCardId}
-            style={at(b.x, b.y, Math.max(44, Math.min(b.w, f.step)), b.h)}
+            data-motion={action}
+            style={
+              {
+                ...at(b.x, b.y, Math.max(44, Math.min(b.w, f.step)), b.h),
+                '--from-x': dx + 'px',
+                '--delay': drawDelay(receive) + drawTime + 'ms',
+              } as CSSProperties
+            }
             aria-label={describe(card) + (active ? '，可出' : '，不可出')}
             aria-disabled={!active || locked}
             title={describe(card)}
@@ -908,7 +963,7 @@ function Fan({ ctx }: { ctx: Controls }) {
                 choose(card.id);
             }}
           >
-            <Paper card={card} />
+            <Paper key={action ? ctx.p.view.revision : 0} card={card} />
             {card.id === t.self?.drawnCardId && <i>新摸</i>}
           </button>
         );

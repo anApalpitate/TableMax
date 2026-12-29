@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { RummikubView } from '../types';
-import { savedTileSound } from './saved-audio';
+import { savedTileSound, regroupedTiles } from './saved-audio';
 
 const table = (sets: string[]) =>
   sets.map((set) => ({
@@ -74,4 +74,26 @@ it('classifies committed table changes independently of ordering', () => {
       before,
     ),
   ).toBe('rack');
+});
+
+it('keeps the original groups of old tiles through a split or merge, never the new hand tiles', () => {
+  const first = table(['abcd', 'efg', 'hij']);
+  expect([
+    ...regroupedTiles(first, table(['mjih', 'dcba', 'efg'])).keys(),
+  ]).toEqual([]);
+  const broken = regroupedTiles(first, [
+    { tiles: ['a', 'b', 'c'] },
+    { tiles: ['d', 'm', 'n'] },
+    { tiles: ['e', 'f', 'g'] },
+    { tiles: ['h', 'i', 'j'] },
+  ]);
+  expect([...broken]).toEqual([
+    ['a', 0],
+    ['b', 0],
+    ['c', 0],
+    ['d', 0],
+  ]);
+  const joined = regroupedTiles(first, table(['abc', 'defg', 'hij']));
+  expect([...joined.keys()].join('')).toBe('abcdefg');
+  expect(joined.get('e')).toBe(1);
 });

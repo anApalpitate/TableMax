@@ -2,23 +2,34 @@ import type { RummikubView } from '../types';
 
 // Ignore meld ordering and tile ordering. A simple extension keeps all old
 // members together. Splitting or merging existing melds changes that relation.
-function regrouped(before: RummikubView, game: RummikubView) {
-  const after = new Map<string, number>();
-  game.table.forEach((meld, index) => {
-    for (const tile of meld.tiles) after.set(tile.tileId, index);
+export function regroupedTiles(
+  before: RummikubView['table'],
+  groups: readonly { tiles: readonly (string | { tileId: string })[] }[],
+) {
+  const origin = new Map<string, number>();
+  before.forEach((group, index) => {
+    for (const tile of group.tiles) origin.set(tile.tileId, index);
   });
-  const used = new Set<number>();
-  for (const meld of before.table) {
-    const target = after.get(meld.tiles[0]!.tileId);
-    if (
-      target === undefined ||
-      used.has(target) ||
-      meld.tiles.some((tile) => after.get(tile.tileId) !== target)
-    )
-      return true;
-    used.add(target);
+  const changes = new Set<number>();
+  const remaining = before.map((group) => group.tiles.length);
+  for (const { tiles } of groups) {
+    const part = new Map<number, number>();
+    for (const tile of tiles) {
+      const at = origin.get(typeof tile === 'string' ? tile : tile.tileId);
+      if (at === undefined) continue;
+      part.set(at, (part.get(at) ?? 0) + 1);
+    }
+    for (const [index, size] of part) {
+      remaining[index] = remaining[index]! - size;
+      // A split, or tiles from two different old groups joining one set.
+      if (size !== before[index]!.tiles.length || part.size > 1)
+        changes.add(index);
+    }
   }
-  return false;
+  for (const [id, index] of origin) {
+    if (!changes.has(index) && remaining[index] === 0) origin.delete(id);
+  }
+  return origin;
 }
 
 export function savedTileSound(
@@ -42,7 +53,7 @@ export function savedTileSound(
       game.players[event.actor]?.opened
     )
       return 'opening';
-    if (regrouped(previous, game)) return 'regroup';
+    if (regroupedTiles(previous.table, game.table).size) return 'regroup';
   }
   return 'place';
 }

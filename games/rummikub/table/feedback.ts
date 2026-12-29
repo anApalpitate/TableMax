@@ -2,7 +2,8 @@ import { setPlaybackVolume, trackPlaybackVolume } from '@tablemax/web-host';
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { TableProps } from '@tablemax/web-host';
 import type { RummikubView } from '../types';
-import { savedTileSound } from '../ui/saved-audio';
+import { transfer } from './tactile';
+import { savedTileSound, regroupedTiles } from '../ui/saved-audio';
 import rack from '../../../assets/games/rummikub/audio/rack.flac';
 import place from '../../../assets/games/rummikub/audio/place-v1.flac?url';
 import draw from '../../../assets/games/rummikub/audio/draw-v1.flac?url';
@@ -29,7 +30,7 @@ export function resultCue(before: Snapshot | null, next: Snapshot): Cue | null {
     before.instance !== next.instance ||
     before.branch !== next.branch ||
     before.resync !== next.resync ||
-    before.revision >= next.revision ||
+    before.revision + 1 !== next.revision ||
     (before.game.latest?.serial ?? 0) + 1 !== event.serial ||
     before.game.self?.seatId !== next.game.self?.seatId
   )
@@ -100,6 +101,28 @@ function flight(
         ? pool?.getBoundingClientRect()
         : old.get(id);
     if (!isDrawn && !source) continue;
+    if (
+      move &&
+      source &&
+      pos.width &&
+      pos.top >= rootBox.top &&
+      pos.bottom <= rootBox.bottom &&
+      pos.left >= rootBox.left &&
+      pos.right <= rootBox.right
+    ) {
+      const trip = transfer(
+        root,
+        el,
+        source,
+        pos,
+        scale,
+        rootBox,
+        true,
+        Math.min(240, n++ * 26),
+      );
+      animations.push(trip.travel, trip.hide);
+      continue;
+    }
     const dx = source
       ? (source.x + source.width / 2 - (pos.x + pos.width / 2)) / scale
       : 0;
@@ -209,6 +232,7 @@ export function useSavedResult(
   props: TableProps,
   game: RummikubView,
   root: RefObject<HTMLDivElement | null>,
+  blocked: boolean,
 ) {
   const {
     view: { instanceId: instance, revision, branch },
@@ -225,6 +249,7 @@ export function useSavedResult(
     cue: Cue;
     drawn: string | undefined;
     serial: number;
+    regrouped: Map<string, number>;
   } | null>(null);
   useLayoutEffect(() => {
     const before = last.current;
@@ -239,7 +264,8 @@ export function useSavedResult(
       resync !== before.resync ||
       game.self?.seatId !== before.game.self?.seatId ||
       game.latest?.serial !== before.game.latest?.serial;
-    if (reset || reducedMotion) animations.current.forEach((a) => a.cancel());
+    if (reset || reducedMotion || blocked || props.light || props.view.paused)
+      animations.current.forEach((a) => a.cancel());
     if (reset || muted) media.current?.pause();
     const previous = previousRects.current;
     if (current)
@@ -260,7 +286,11 @@ export function useSavedResult(
             (tile) => !before?.game.self?.rack.some((t) => t.id === tile.id),
           )?.id
         : undefined;
-    set({ cue, drawn, serial: event.serial });
+    const regrouped =
+      before && event.verb === 'submit-turn'
+        ? regroupedTiles(before.game.table, game.table)
+        : new Map<string, number>();
+    set({ cue, drawn, serial: event.serial, regrouped });
     if (!muted && (!game.self || mine)) {
       const sound = (media.current ??= new Audio());
       sound.src = sounds[cue];
@@ -270,7 +300,7 @@ export function useSavedResult(
       untrack.current ??= trackPlaybackVolume(sound);
       void sound.play().catch(() => undefined);
     }
-    if (!reducedMotion && !props.light)
+    if (!blocked && !props.view.paused && !reducedMotion && !props.light)
       animations.current = flight(current, game, drawn, previous);
   }, [
     game,
@@ -282,19 +312,29 @@ export function useSavedResult(
     reducedMotion,
     root,
     props.light,
+    props.view.paused,
+    blocked,
   ]);
   useLayoutEffect(() => {
+    const cancel = () => animations.current.forEach((a) => a.cancel());
     const stop = () => {
       media.current?.pause();
-      animations.current.forEach((a) => a.cancel());
+      cancel();
     };
+    const table = root.current!;
+    table.addEventListener('pointerdown', cancel, true);
+    table.addEventListener('keydown', cancel, true);
+    window.addEventListener('resize', cancel);
     document.addEventListener('visibilitychange', stop);
     return () => {
+      table.removeEventListener('pointerdown', cancel, true);
+      table.removeEventListener('keydown', cancel, true);
+      window.removeEventListener('resize', cancel);
       document.removeEventListener('visibilitychange', stop);
       untrack.current?.();
       untrack.current = undefined;
       stop();
     };
-  }, []);
+  }, [root]);
   return result?.serial === game.latest?.serial ? result : null;
 }

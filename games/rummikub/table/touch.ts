@@ -4,8 +4,9 @@ import {
   type ButtonHTMLAttributes,
   type RefObject,
 } from 'react';
+import { ivoryProxy } from './tactile';
 
-export type Drop = { zone: string; target: string | null };
+export type Drop = { zone: string; target: string | null; box: DOMRect };
 type Grip = {
   origin: HTMLButtonElement;
   id: number;
@@ -96,6 +97,7 @@ export function useGrip(
     live.current = null;
     if (!grab) return;
     grab.ghost?.remove();
+    grab.origin.removeAttribute('data-lifted');
     grab.marker?.remove();
     grab.target?.removeAttribute('data-over');
     if (grab.origin.hasPointerCapture(grab.id))
@@ -156,13 +158,8 @@ export function useGrip(
         if (Math.hypot(x - grip.startX, y - grip.startY) < 9) return;
         ignore.current = true;
         // No interactive duplicate is created. Only the ivory geometry travels.
-        const ghost = document.createElement('span');
-        ghost.className = 'rm-tile rm-carry';
-        ghost.dataset.color = grip.origin.dataset.color!;
-        ghost.dataset.joker = grip.origin.dataset.joker!;
-        ghost.setAttribute('aria-hidden', 'true');
-        ghost.appendChild(grip.origin.firstElementChild!.cloneNode(true));
-        ghost.style.setProperty('--size', grip.origin.offsetWidth + 'px');
+        const ghost = ivoryProxy(grip.origin, 'rm-carry');
+        grip.origin.dataset.lifted = 'true';
         stage.appendChild(ghost);
         grip.ghost = ghost;
       }
@@ -189,7 +186,8 @@ export function useGrip(
         marker.style.height =
           Math.max(0, (edge.bottom - edge.top) / scale - 6) + 'px';
       } else grip.marker?.remove();
-      const next = edge ? null : hit?.zone;
+      const next = edge || hit?.zone.dataset.drop === 'read' ? null : hit?.zone;
+      grip.ghost.dataset.snap = String(!!edge || !!next);
       if (grip.target !== next) {
         grip.target?.removeAttribute('data-over');
         grip.target = next ?? null;
@@ -202,9 +200,10 @@ export function useGrip(
       const spot = grip.ghost
         ? where(event.clientX, event.clientY, grip.origin)
         : null;
+      const box = grip.ghost?.getBoundingClientRect();
       cancel();
-      if (spot && !locked)
-        drop(tile, { zone: spot.zone.dataset.drop!, target: spot.target });
+      if (spot && box && !locked)
+        drop(tile, { zone: spot.zone.dataset.drop!, target: spot.target, box });
     },
     onPointerCancel: cancel,
     onLostPointerCapture(event) {

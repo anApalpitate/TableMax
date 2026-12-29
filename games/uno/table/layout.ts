@@ -33,11 +33,15 @@ export function fitted(
   );
   const count = Math.min(hand, max);
   const step = Math.min(cw * 1.08, (available - cw) / Math.max(1, count - 1));
-  const cardBox = (i: number): Box => {
-    const dx = i - (count - 1) * 0.5;
+  const cardBox = (i: number, length = count): Box => {
+    const spacing =
+      length === count
+        ? step
+        : Math.min(cw * 1.08, (available - cw) / Math.max(1, length - 1));
+    const dx = i - (length - 1) * 0.5;
     return {
-      x: w * 0.5 + step * dx,
-      y: laneY + Math.min(6, h * 0.011) * (dx / Math.max(1, count * 0.5)) ** 2,
+      x: w * 0.5 + spacing * dx,
+      y: laneY + Math.min(6, h * 0.011) * (dx / Math.max(1, length * 0.5)) ** 2,
       w: cw,
       h: cw * 1.375,
     };

@@ -38,7 +38,9 @@ import {
 import { Lacquer, type Surface } from './Lacquer';
 import { paint, glyph } from './paint';
 import type { Drag } from './circuit';
+import { Journey } from './Journey';
 import './circuit.css';
+import './journey.css';
 
 type Draft = { key: string; card: string };
 type Rack = HandOrder & { key: string; offset: number };
@@ -59,7 +61,6 @@ export default function Circuit(p: TableProps) {
   const busy = useRef(false);
   const [sent, changing] = useState(false);
   const key = scopeKey(p);
-  const cue = useCue(p, g);
   const wait = useCatchWait(p);
   const seatKey = [view.instanceId, view.branch, g.roundNumber, me].join('/');
   const tab = dossier?.key === seatKey ? dossier.tab : null;
@@ -141,6 +142,14 @@ export default function Circuit(p: TableProps) {
       ? Math.min(max, Math.max(0, initial))
       : start;
   const cards = hand.slice(visibleStart, visibleStart + f.count);
+  const cue = useCue(
+    p,
+    g,
+    cards,
+    panel === 'dial',
+    root,
+    !!tab || !!held || panel === 'dial' || panel === 'finish',
+  );
 
   useLayoutEffect(() => {
     const n = root.current!;
@@ -299,6 +308,14 @@ export default function Circuit(p: TableProps) {
             <Dial ctx={ctx} />
           ) : (
             <Cockpit ctx={ctx} />
+          )}
+          {cue && g.phase === 'playing' && (
+            <Journey
+              key={view.revision}
+              driver={ctx.d}
+              cue={cue}
+              paper={!!p.light || art === 'paper'}
+            />
           )}
           {failed === key && (
             <button role="alert" className="u8-fault" onClick={() => fail('')}>

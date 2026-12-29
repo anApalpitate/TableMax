@@ -3,6 +3,15 @@ import { COLORS, type Card, type UnoView } from '../types';
 import { pigment, seatColors } from './paint';
 import { type Frame, type Box } from './layout';
 import {
+  source,
+  recipient,
+  fromHand,
+  drawDelay,
+  drawTime,
+  playTime,
+  type Transfer,
+} from './travel';
+import {
   table,
   knob,
   face,
@@ -18,6 +27,8 @@ import {
 } from './toys';
 
 export interface Cue {
+  travel: Transfer;
+  motion: boolean;
   at: number;
   previous: UnoView;
   game: UnoView;
@@ -137,10 +148,43 @@ export function markerPositions(f: Frame) {
     return { ...p, x, y };
   });
 }
-function park(scene: K.Diorama, driver: Driver) {
+// Reuse the projection of the inside kerb for the passing highlight.
+export function lapPath(f: Frame, g: UnoView) {
+  const p = f.publicTable;
+  const curve = track(
+    f,
+    p ? f.desk.x : f.topCard.x,
+    p ? f.desk.y : f.top,
+    p ? f.w * rx : Math.min(f.w * 0.193, f.inner * 0.429),
+    p ? f.inner * ry : Math.min(f.inner * 0.199, f.w * 0.144),
+  );
+  const start = p
+    ? (f.points[g.seatOrder.indexOf(g.latest?.actor ?? '')]?.angle ?? 0)
+    : PI / 2;
+  return Array.from({ length: 81 }, (_, i) => {
+    const [x, y] = f.lens.screen(
+      curve.coord(start + (g.direction * i * K.tau) / 80, 0.855),
+    );
+    return (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1);
+  }).join(' ');
+}
+
+function park(scene: K.Diorama, driver: Driver, elapsed: number) {
   const { g, f } = driver,
     { w, inner, desk, lens, points, publicTable } = f;
   const sign = g.direction;
+  // The stored direction is immediately authoritative. An accent travels
+  // from the player who reversed the lap in that new direction.
+  const reverse =
+    driver.cue && driver.cue.previous.direction !== sign && elapsed < 620;
+  const origin = publicTable
+    ? (points[g.seatOrder.indexOf(g.latest?.actor ?? '')]?.angle ?? 0)
+    : Math.PI / 2;
+  function sweep(theta: number) {
+    if (!reverse) return 0;
+    const phase = (((theta - origin) * sign + K.tau * 2) % K.tau) / K.tau;
+    return sin(PI * limit((elapsed - phase * 405) / 207));
+  }
   const center = publicTable ? desk : { x: w * 0.43, y: f.top };
   const radius = publicTable ? inner * ry : Math.min(inner * 0.199, w * 0.144);
   const road = track(
@@ -157,7 +201,8 @@ function park(scene: K.Diorama, driver: Driver) {
       ? points[Math.floor(i / 3)]!.angle + (gap * ((i % 3) + 1)) / 4
       : (i * PI) / 4;
     const at = road.coord(theta, 1.061);
-    at[1] += 1;
+    const pulse = sweep(theta);
+    at[1] += 1 + pulse * radius * 0.065;
     const tangent = Math.atan2(
       sin(theta),
       (cos(theta) * road.object.z[2]) / road.object.x[0],
@@ -166,10 +211,11 @@ function park(scene: K.Diorama, driver: Driver) {
       arrow,
       pose(
         at,
-        radius * (publicTable ? 0.155 : 0.3),
+        radius * (publicTable ? 0.155 : 0.3) * (1 + pulse * 0.56),
         0,
         -Math.PI / 2 - tangent + (sign < 0 ? PI : 0),
       ),
+      pulse * 0.87,
     );
   }
   if (publicTable)
@@ -179,6 +225,13 @@ function park(scene: K.Diorama, driver: Driver) {
       const place = road.coord(p.angle);
       const [cx, cy] = lens.screen(place);
       const s = f.across * 0.73;
+      const pulse = sweep(p.angle);
+      const skip =
+        g.latest?.verb === 'play' &&
+        g.latest.card?.kind === 'skip' &&
+        g.latest.targets[0] === seat
+          ? sin(PI * limit(elapsed / 551))
+          : 0;
       const yaw =
         -Math.atan2(
           cos(p.angle) * road.object.z[2],
@@ -194,12 +247,12 @@ function park(scene: K.Diorama, driver: Driver) {
         lens.seat(
           cx,
           cy,
-          place[1] + (active ? s * 0.105 : 3),
+          place[1] + (active ? s * 0.105 : 3) + s * pulse * 0.15,
           s * (active ? 1.087 : 0.87),
-          -0.08,
-          yaw,
+          -0.08 + pulse * 0.19,
+          yaw + sign * pulse * 0.13 - skip * 0.21,
         ),
-        active ? 0.32 : 0,
+        (active ? 0.32 : 0) + pulse * 0.42 - skip * 0.35,
       );
       const amount = Math.min(6, g.players[seat]!.handCount);
       const sx = cx + (p.dx > 0.25 ? -1 : 1) * s * 0.73;
@@ -239,6 +292,7 @@ function stackOn(
   card: Card | null,
   tint: number,
   turned: number,
+  count: number,
 ) {
   const { lens } = f;
   const plane = lens.seat(
@@ -249,11 +303,15 @@ function stackOn(
     lens.front - 0.174,
     turned,
   );
-  scene.put(colorBase(tint), K.mount(plane, pose([0, -0.285, 0])));
-  scene.put(stack, plane);
+  const layers = Math.min(9, Math.max(0, count - 1));
+  scene.put(
+    colorBase(tint),
+    K.mount(plane, pose([0, 0.02 - layers * 0.037, 0])),
+  );
+  if (layers) scene.put(stack(layers), plane);
   scene.put(face(card), K.mount(plane, pose([0, 0.021, 0])));
 }
-function stations(scene: K.Diorama, d: Driver) {
+function stations(scene: K.Diorama, d: Driver, elapsed: number) {
   const { g, f, focused } = d;
   const { desk, lens, w, publicTable, inner, bar, pivot, dial } = f;
   const color = g.activeColor ? pigment(g.activeColor) : ink;
@@ -326,9 +384,21 @@ function stations(scene: K.Diorama, d: Driver) {
     }
     return;
   }
-  park(scene, d);
-  stackOn(scene, f, f.draw, null, 0xf3b152, -0.093);
-  stackOn(scene, f, f.topCard, g.topCard, color, 0.063);
+  park(scene, d, elapsed);
+  stackOn(scene, f, f.draw, null, 0xf3b152, -0.093, g.drawCount);
+  const under =
+    d.cue && g.latest?.verb === 'play' && g.latest.card && elapsed < playTime
+      ? d.cue.previous
+      : g;
+  stackOn(
+    scene,
+    f,
+    f.topCard,
+    under.topCard,
+    color,
+    0.056 * sin(under.discardCount * 1.67),
+    under.discardCount,
+  );
   if (publicTable) {
     scene.put(
       lamps,
@@ -367,8 +437,8 @@ export function draw(d: Driver, now: number) {
     { w, h, lens } = f;
   const scene = new K.Diorama(lens, -21);
   bed(scene, f);
-  stations(scene, d);
-  const elapsed = cue ? now - cue.at : Infinity;
+  const elapsed = cue ? Math.max(0, now - cue.at) : Infinity;
+  stations(scene, d, elapsed);
   if (f.panel === 'pit') {
     for (const [i, card] of cards.entries()) {
       const pos = f.cardBox(i),
@@ -377,9 +447,21 @@ export function draw(d: Driver, now: number) {
       if (held?.id === card.id) continue;
       const step = lift ? -0.142 : live ? -0.08 : 0.043;
       const rotation = (i - (cards.length - 1) / 2) * 0.014;
+      const incoming = cue?.travel.received.indexOf(card.id) ?? -1;
+      if (
+        incoming >= 0 &&
+        incoming < 6 &&
+        elapsed < drawDelay(incoming) + drawTime
+      )
+        continue;
+      const old =
+        cue && elapsed < 255 ? fromHand(f, cue.travel, card.id) : null;
+      const k = old ? ease(limit(elapsed / 255)) : 1;
       const seat = lens.seat(
-        pos.x,
-        pos.y + pos.h * step,
+        old ? mix(old.x, pos.x, k) : pos.x,
+        (old ? mix(old.y, pos.y, k) : pos.y) +
+          pos.h * step -
+          sin(PI * k) * pos.h * 0.047,
         20 + pos.w * 0.48 + i * 0.75,
         pos.w,
         lens.front - 0.125,
@@ -401,49 +483,47 @@ export function draw(d: Driver, now: number) {
   if (cue && elapsed >= 0 && elapsed < 620 && f.panel !== 'finish') {
     const latest = g.latest;
     const previous = g.seatOrder.indexOf(latest?.actor ?? '');
-    const peer = markerPositions(f);
-    const point = (id: string | undefined) => {
-      const i = g.seatOrder.indexOf(id ?? '');
-      const dest = peer[i];
-      return f.publicTable && dest
-        ? dest
-        : g.self?.seatId === id
-          ? { x: w * 0.5, y: h * 0.904 }
-          : { x: w * 0.84, y: f.bar * 0.5 };
-    };
+    const peer = f.publicTable ? markerPositions(f) : [];
     if (
       latest?.card &&
       latest.verb === 'play' &&
       previous >= 0 &&
-      elapsed < 402
+      elapsed < playTime
     ) {
-      const start = point(latest.actor!);
-      const k = ease(elapsed / 402);
+      const start = source(f, g, cue.travel, peer, latest.actor, latest.card);
+      const k = ease(elapsed / playTime);
       const lift = sin(k * PI);
       const spot = lens.seat(
         mix(start.x, f.topCard.x, k),
         mix(start.y, f.topCard.y, k) - lift * f.inner * 0.102,
         155,
-        f.topCard.w * (0.55 + 0.45 * k),
+        mix(start.w, f.topCard.w, k),
         lens.front - 0.26 * lift,
-        0.08 + lift * 0.43,
+        0.056 * sin(g.discardCount * 1.67) + lift * 0.43,
       );
       scene.put(face(latest.card), spot);
     }
     if (latest?.drawCount) {
-      const destination = point(latest.targets[0] ?? latest.actor ?? undefined);
       for (let i = 0; i < Math.min(6, latest.drawCount); i++) {
-        const k = limit((elapsed - i * 40) / 358);
+        const k = limit((elapsed - drawDelay(i)) / drawTime);
         if (!k || k === 1) continue;
+        const { end, card } = recipient(f, g, cue.travel, cards, peer, i);
+        const flight = ease(k),
+          lift = sin(k * PI);
         const pos = lens.seat(
-          mix(f.draw.x, destination.x, k) + i * 5,
-          mix(f.draw.y, destination.y, k) - sin(k * PI) * 0.093 * h,
+          mix(f.draw.x, end.x, flight),
+          mix(f.draw.y, end.y, flight) - lift * 0.093 * h,
           135 + i,
-          f.draw.w * (0.7 - k * 0.39),
-          lens.front - 0.17,
-          -0.135 - k * 0.47,
+          mix(f.draw.w * 0.83, end.w, flight),
+          lens.front - 0.14,
+          -0.093 - lift * 0.47,
         );
-        scene.put(face(null), pos);
+        const flip = card ? limit((k - 0.48) / 0.39) : 0;
+        const angle = PI * (flip < 0.5 ? flip : flip - 1);
+        scene.put(
+          face(flip < 0.5 ? null : (card ?? null)),
+          K.mount(pos, pose([0, 0, 0], 1, angle)),
+        );
       }
     }
     if (

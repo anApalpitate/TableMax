@@ -21,6 +21,8 @@ type Surface = {
 
 type FeltProps = Surface & {
   errors: Map<string, string>;
+  regrouped?: Map<string, number> | undefined;
+  drafting: boolean;
   forced: boolean;
   swaps: string[];
   groupAction: (group: DraftGroup, insert: boolean) => void;
@@ -34,6 +36,8 @@ export function Felt({
   controls,
   groupAction,
   errors,
+  regrouped,
+  drafting,
   swaps,
   forced,
 }: FeltProps) {
@@ -179,6 +183,10 @@ export function Felt({
                   key={group.id}
                   data-rm-group={group.id}
                   data-invalid={!!issue}
+                  data-regroup={
+                    group.tiles.some((tile) => regrouped?.has(tile)) ||
+                    undefined
+                  }
                   data-drop={enabled ? group.id : 'read'}
                   data-target={add ? (valid ? 'valid' : 'try') : undefined}
                   aria-label={
@@ -194,14 +202,18 @@ export function Felt({
                       tile={context.tiles[id]!}
                       face={draft.bindings[id]}
                       picked={picked.indexOf(id) + 1}
+                      group={regrouped?.get(id)}
                       mark={
                         swaps.includes(id)
                           ? 'swap'
                           : context.originalRack.has(id)
                             ? 'draft'
-                            : game.latest?.placedTileIds.includes(id)
-                              ? 'placed'
-                              : undefined
+                            : regrouped?.has(id)
+                              ? 'moved'
+                              : !drafting &&
+                                  game.latest?.placedTileIds.includes(id)
+                                ? 'placed'
+                                : undefined
                       }
                       controls={enabled ? controls(id) : undefined}
                     />

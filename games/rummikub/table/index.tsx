@@ -29,6 +29,8 @@ import { useSize } from './layout';
 import { Honours, Ledger, Medal, Seats, name, type Scene } from './seats';
 import { ChooseJoker, Panel } from './panel';
 import { useGrip } from './touch';
+import { useTileMotion } from './tactile';
+import { regroupedTiles } from '../ui/saved-audio';
 import {
   bind,
   exchange,
@@ -68,7 +70,19 @@ export default function TileTable(host: TableProps) {
       : { ...projected, self: null };
   }, [view.gameView, view.self.role, view.self.seatId]);
   const box = useSize(root);
-  const saved = useSavedResult(host, game, root);
+  // Keep the public standings mounted when the private turn editor is replaced.
+  const bookId = JSON.stringify([
+    view.instanceId,
+    view.branch,
+    view.self.role,
+    game.self?.seatId,
+    game.gameNumber,
+    game.phase,
+  ]);
+  const [book, read] = useState<string>();
+  const reading = book === bookId;
+  const openLedger = () => read(bookId);
+  const saved = useSavedResult(host, game, root, reading);
   const scene = { host, game };
   const event = game.latest;
   const last = event?.actor ? (
@@ -100,18 +114,6 @@ export default function TileTable(host: TableProps) {
     ''
   );
 
-  // Keep the public standings mounted when the private turn editor is replaced.
-  const bookId = JSON.stringify([
-    view.instanceId,
-    view.branch,
-    view.self.role,
-    game.self?.seatId,
-    game.gameNumber,
-    game.phase,
-  ]);
-  const [book, read] = useState<string>();
-  const reading = book === bookId;
-  const openLedger = () => read(bookId);
   const scope =
     game.gameNumber +
     ':' +
@@ -188,7 +190,7 @@ function Turn({
     restoreSketch(game, context, scope, mine ? readCache(DRAFT) : null),
   );
   const { draft, picked } = sketch;
-  const history = useRef<Sketch[]>([]);
+  const history = useRef<(Sketch & { cut?: string | undefined })[]>([]);
   const location = useRef<string | null>(null);
   const [overlay, show] = useState<Overlay | null>(null);
   const [inspect, seeTable] = useState(false);
@@ -217,6 +219,11 @@ function Turn({
     [game, draft, context],
   );
   const changed = JSON.stringify(baseline) !== JSON.stringify(draft);
+  const regrouped = useMemo(
+    () =>
+      changed ? regroupedTiles(game.table, draft.groups) : saved?.regrouped,
+    [changed, game.table, draft.groups, saved],
+  );
   const swaps = exchanges(game, draft, context, picked);
   const one = picked.length === 1 ? picked[0] : undefined;
   const canSplit =
@@ -253,9 +260,19 @@ function Turn({
     if (columns) columns.scrollLeft = columns.scrollWidth;
   }, [picked, columns]);
 
-  function edit(next: TurnDraft, nextPicked: string[] = [], locate?: string) {
+  const motion = useTileMotion(
+    root,
+    host.reducedMotion || reading || !!overlay || view.paused,
+  );
+  function edit(
+    next: TurnDraft,
+    nextPicked: string[] = [],
+    locate?: string,
+    cut?: string,
+  ) {
     if (!mine || locked || next === draft) return;
-    history.current.push(sketch);
+    motion.prepare();
+    history.current.push({ ...sketch, cut });
     if (history.current.length > 60) history.current.shift();
     reject(false);
     location.current = locate ?? null;
@@ -269,7 +286,9 @@ function Turn({
     const last = history.current.pop();
     if (last) {
       reject(false);
-      set(last);
+      motion.prepare();
+      location.current = last.cut ?? last.picked[0] ?? null;
+      set({ draft: last.draft, picked: last.picked });
     }
   }
   function place(ids: string[], where: Destination) {
@@ -281,10 +300,12 @@ function Turn({
     edit(next.draft, next.picked, choice.id);
   }
   function sort(mode: RackSort) {
+    motion.prepare();
     reorder({ ids: sortRack(self!.rack, mode), mode });
     show(null);
   }
   function shuffle(id: string, before: string | null) {
+    motion.prepare();
     reorder((old) => moveRackTile(old, id, before));
   }
   async function submit(action: Action) {
@@ -305,34 +326,40 @@ function Turn({
   const grip = useGrip(
     root,
     locked || reading || !!overlay,
-    (id, { zone, target }) => {
-      if (zone === 'rack' && draft.rack.includes(id)) {
-        shuffle(id, target);
-        return;
+    (id, { zone, target, box }) => {
+      motion.release(id, box);
+      try {
+        if (zone === 'rack' && draft.rack.includes(id)) {
+          shuffle(id, target);
+          return;
+        }
+        if (!mine || zone === 'read') return;
+        const ids = picked.includes(id) ? picked : [id];
+        if (zone === 'new' || zone === 'rack') {
+          place(ids, zone);
+          return;
+        }
+        const group = draft.groups.find((g) => g.id === zone);
+        if (
+          !group ||
+          (group.tiles.includes(id) &&
+            ids.every((t) => group.tiles.includes(t)))
+        )
+          return;
+        const swap = exchanges(game, draft, context, ids).find(
+          (choice) => choice.id === target,
+        );
+        if (swap) {
+          trade(swap);
+          return;
+        }
+        place(ids, {
+          group: group.id,
+          index: target ? group.tiles.indexOf(target) : group.tiles.length,
+        });
+      } finally {
+        motion.clear();
       }
-      if (!mine || zone === 'read') return;
-      const ids = picked.includes(id) ? picked : [id];
-      if (zone === 'new' || zone === 'rack') {
-        place(ids, zone);
-        return;
-      }
-      const group = draft.groups.find((g) => g.id === zone);
-      if (
-        !group ||
-        (group.tiles.includes(id) && ids.every((t) => group.tiles.includes(t)))
-      )
-        return;
-      const swap = exchanges(game, draft, context, ids).find(
-        (choice) => choice.id === target,
-      );
-      if (swap) {
-        trade(swap);
-        return;
-      }
-      place(ids, {
-        group: group.id,
-        index: target ? group.tiles.indexOf(target) : group.tiles.length,
-      });
     },
   );
   const surface = {
@@ -404,6 +431,11 @@ function Turn({
                 </>
               );
   const firstError = check.errors.keys().next().value;
+  const prior = history.current.at(-1);
+  const seam = prior?.cut;
+  const source =
+    seam && prior?.draft.groups.find((g) => g.tiles.includes(seam));
+  const splitAt = source ? source.tiles.indexOf(seam!) : -1;
   function findError() {
     const issue = [
       ...root.current!.querySelectorAll<HTMLElement>('[data-rm-group]'),
@@ -577,6 +609,8 @@ function Turn({
           <Felt
             {...surface}
             forced={forced}
+            drafting={changed}
+            regrouped={regrouped}
             swaps={swaps.map((s) => s.id)}
             errors={check.errors}
             groupAction={(group, insert) => {
@@ -697,7 +731,7 @@ function Turn({
                     className="rm-key"
                     disabled={locked}
                     title="从选中牌前拆开"
-                    onClick={() => edit(split(draft, one), [], one)}
+                    onClick={() => edit(split(draft, one), [], one, one)}
                   >
                     拆开
                   </button>
@@ -753,6 +787,42 @@ function Turn({
                       <path d="M3 4V10H9M4 9A9 9 0 1 1 4 16" />
                     </svg>
                   </button>
+                )}
+                {source && mine && prior && (
+                  <span
+                    className="rm-seam"
+                    role="img"
+                    aria-label={
+                      '拆开前，' +
+                      source.tiles
+                        .map((id) =>
+                          tileName(
+                            context.tiles[id]!,
+                            prior.draft.bindings[id],
+                          ),
+                        )
+                        .join('、')
+                    }
+                  >
+                    <span>原组</span>
+                    {source.tiles.map((id, i) => {
+                      if (i < splitAt - 3 || i > splitAt + 2) return null;
+                      const t = context.tiles[id]!;
+                      const face = t.joker ? prior.draft.bindings[id] : t;
+                      return (
+                        <span
+                          key={id}
+                          className="rm-chip"
+                          data-near={i === splitAt - 1 || i === splitAt}
+                          data-cut={i === splitAt}
+                          data-color={face?.color ?? 'joker'}
+                        >
+                          {face?.color && <Pip color={face.color} />}
+                          {t.joker ? '★' : face?.value}
+                        </span>
+                      );
+                    })}
+                  </span>
                 )}
                 <span
                   className="rm-caption"
