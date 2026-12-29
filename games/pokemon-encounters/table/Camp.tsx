@@ -249,8 +249,29 @@ function Grid({ c, b, seat }: { c: CampProps; b: Board; seat: string }) {
               copy={copy?.value}
             />
             {chosen && (
-              <i className="pk-picked">
-                {t.swap ? (d.first === i ? '1' : '2') : '✓'}
+              <i className="pk-picked" aria-hidden="true">
+                {t.swap ? (
+                  d.first === i ? (
+                    '1'
+                  ) : (
+                    '2'
+                  )
+                ) : (
+                  <svg
+                    width="100%"
+                    height="100%"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                  >
+                    <path
+                      d="m5 12 4.5 4.5L19 7"
+                      stroke="currentColor"
+                      strokeWidth="3.4"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                )}
               </i>
             )}
             {pair(i) && <i className="pk-pair" aria-hidden="true" />}

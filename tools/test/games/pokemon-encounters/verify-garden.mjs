@@ -92,6 +92,15 @@ function layout(root) {
       return b.width > 0 && b.width < b.height;
     }).length,
     hidden: slots.filter((s) => !inside(s)).length,
+    // The selection cue belongs to the card, never a stitched frame around the hit area.
+    segmentedEdges: all('.pk-slot,.pk-source,.pk-deck,.pk-tile').filter((el) =>
+      [null, '::before', '::after'].some((part) => {
+        const style = getComputedStyle(el, part);
+        return /dashed|dotted/.test(
+          style.borderStyle + ' ' + style.outlineStyle,
+        );
+      }),
+    ).length,
     blocked: all(
       'button.pk-slot:enabled,.pk-action:enabled,.pk-source[data-legal="true"]:enabled',
     ).filter((b) => !reachable(b)).length,
@@ -181,6 +190,7 @@ await verifyTable('pokemon-encounters', async (env) => {
         assert.equal(m.exposed, 0);
         assert.equal(m.privatePeek, 0);
         assert.equal(m.hidden, 0);
+        assert.equal(m.segmentedEdges, 0, label + ' card edge');
         assert.equal(m.blocked, 0, label + ' input obstructed');
         assert.equal(m.motion, c !== admin);
         assert.equal(m.still, m.motion);
@@ -475,6 +485,16 @@ await verifyTable('pokemon-encounters', async (env) => {
       await snap(phone, 'taken');
       await slot(phone, 4).tap();
       await snap(phone, 'choice');
+      const picked = slot(phone, 4);
+      assert.equal(await picked.getAttribute('aria-pressed'), 'true');
+      assert(await picked.locator('.pk-picked').isVisible());
+      assert(
+        await picked.evaluate(
+          (el) =>
+            el.querySelector('.pk-tile').getBoundingClientRect().top <
+            el.getBoundingClientRect().top,
+        ),
+      );
       await privateChoice(phone);
       const basis = committed();
       const at = host().revision;
@@ -729,9 +749,15 @@ await verifyTable('pokemon-encounters', async (env) => {
         await desk.page.keyboard.press(key);
         assert(
           await slot(desk, i).evaluate(
-            (el) => el.ownerDocument.activeElement === el,
+            (el) =>
+              el.ownerDocument.activeElement === el &&
+              el.matches(':focus-visible') &&
+              getComputedStyle(el).outlineStyle !== 'none' &&
+              el.getAttribute('aria-pressed') === 'false',
           ),
-          key + ' should focus authorized slot ' + i,
+          key +
+            ' should visibly focus the authorized slot without selecting it: ' +
+            i,
         );
       }
       await desk.page.keyboard.press('Enter');

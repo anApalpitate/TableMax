@@ -524,35 +524,39 @@
 .pk-standee[data-held='true'] {
   touch-action: none;
 }
-.pk-slot[data-move='true']::before,
-.pk-source[data-legal='true']::before {
-  content: '';
-  position: absolute;
-  inset: -3px;
-  border-radius: inherit;
-  border: 2px dashed #ffdd83;
-  pointer-events: none;
-}
-.pk-slot[data-over='true'] .pk-tile,
-.pk-slot[data-pick='true'] .pk-tile,
-.pk-source[data-legal='true']:hover .pk-deck {
-  transform: translateY(-6%) rotateX(5deg) rotate(-1deg);
-  border-color: white;
+/* A playable card catches light along its bottom edge. Leave the
+   illustrated face, score and space between adjacent cards clear. */
+.pk-slot[data-move='true']:enabled .pk-tile,
+.pk-source[data-legal='true']:enabled .pk-tile {
   box-shadow:
-    0 0 0 4px #ffc13b,
-    0 0 16px 6px #ffdb78,
-    0 9px 0 #b26926,
-    0 15px 8px #09291b7d;
+    0 var(--pk-drop, 3px) #77efd1,
+    0 calc(2px + var(--pk-drop, 3px)) #08665e,
+    0 calc(4px + var(--pk-drop, 3px)) 5px #092f32a6,
+    inset 0 1px #ffffff7a;
+}
+.pk-field .pk-slot:is([data-over='true'], [data-pick='true']) .pk-tile {
+  transform: translateY(-4%);
+  border-color: #fcfff1;
+  box-shadow:
+    0 0 0 2px #23caab,
+    0 4px 0 #08836f,
+    0 6px 0 #064b44,
+    0 10px 9px #05271cb3;
 }
 .pk-picked {
-  width: max(26px, 26cqmin);
+  width: clamp(24px, 27cqmin, 48px);
   aspect-ratio: 1;
-  right: -3px;
-  top: -9%;
-  color: #254337;
-  background: #ffcf45;
-  border: 2px solid #fff3b2;
-  box-shadow: 0 2px #af6424;
+  right: 0;
+  top: -4%;
+  color: white;
+  font-size: clamp(18px, 20cqmin, 32px);
+  line-height: 1;
+  background: linear-gradient(#07836e, #03514d);
+  border: 2px solid #f4fff6;
+  box-shadow:
+    0 2px 0 #063c36,
+    0 3px 5px #093f435e;
+  pointer-events: none;
 }
 .pk-pair {
   position: absolute;
@@ -863,15 +867,11 @@
   place-items: center;
 }
 .pk-source[data-empty='true'] .pk-deck {
-  background: #175547cf;
-  border: 2px dashed #fff4c9;
-  box-shadow: none;
-}
-.pk-source[data-legal='true']::before {
-  inset: -4px 2% 10%;
-  border-width: 3px;
-  border-color: #fff5a9;
-  filter: drop-shadow(0 1px 2px #78461a);
+  background: #164f45d9;
+  color: #d7efdc;
+  box-shadow:
+    inset 0 4px 9px #072f2ca6,
+    inset 0 -1px #fff5c07a;
 }
 .pk-source[data-legal='true'] .pk-points {
   font-size: max(20px, calc(26 * var(--pk-size)));
@@ -1096,13 +1096,15 @@
   .pk-message {
     padding: 0 0.25em;
   }
-  .pk-field .pk-slot[data-move='true']::before {
-    inset: -2px;
-  }
 }
 @media (hover: hover) {
-  .pk-meadow[data-still='false'] .pk-slot[data-move='true']:hover .pk-tile {
-    transform: translateY(-5%) rotateX(6deg);
+  .pk-meadow[data-still='false']
+    .pk-slot:enabled:hover:not([data-pick='true'], [data-over='true'])
+    .pk-tile,
+  .pk-meadow[data-still='false']
+    .pk-source[data-legal='true']:enabled:hover
+    .pk-deck {
+    transform: translateY(-3%);
   }
   .pk-meadow[data-still='false'] .pk-standee[data-held='true']:hover {
     transform: translateY(-3%);
