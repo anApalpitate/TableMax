@@ -17,16 +17,19 @@ export function rocketPose({ stage, unit }: Layout, preview = false) {
   const footer = preview ? Math.max(80, unit * 82) : Math.max(44, unit * 47);
   const room = Math.max(1, stage.h - footer);
   const size = Math.min(room * 0.97, stage.w * 0.8);
-  const hull = size * 0.72;
+  const portraitWidth = (size * 20) / 29;
   const diameter = Math.min(stage.w * 0.31, room * 0.53);
   const gap = Math.min(stage.w * 0.065, size * 0.13);
-  const left = (stage.w - hull - gap - diameter) / 2;
+  const left = (stage.w - portraitWidth - gap - diameter) / 2;
   const centerY = room * 0.5;
-  // The window centre is at 47.331% of the artwork height.
-  const eye = centerY - (0.5 - 0.47331) * size;
   return {
-    group: box(left + hull / 2, centerY, hull, size),
-    coin: box(left + hull + gap + diameter / 2, eye, diameter, diameter),
+    group: box(left + portraitWidth / 2, centerY, portraitWidth, size),
+    coin: box(
+      left + portraitWidth + gap + diameter / 2,
+      centerY,
+      diameter,
+      diameter,
+    ),
   };
 }
 export const mid = (r: Rect) => r.x + r.w / 2;

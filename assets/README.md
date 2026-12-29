@@ -29,7 +29,7 @@
 
 ## 宝可梦奇遇的卡图与技能插画
 
-同类实体牌复用卡图。[牌面组件](../games/pokemon-encounters/table/Pieces.tsx)和[桌面样式](../games/pokemon-encounters/table/meadow.css)负责分值、能力标与名称的显示。换图需更新 `catalog.ts` 映射及来源清单，保持类别 ID 和规则数据不变。火箭队演出使用[新绘的红色火箭](games/pokemon-encounters/tabletop/rocket-enamel-porthole-v1.json)，舷窗内沿用原人物群像。生成范围见[资源记录](../docs/games/pokemon-encounters/assets.md)。
+同类实体牌复用卡图。[牌面组件](../games/pokemon-encounters/table/Pieces.tsx)和[桌面样式](../games/pokemon-encounters/table/meadow.css)负责分值、能力标与名称的显示。换图需更新 `catalog.ts` 映射及来源清单，保持类别 ID 和规则数据不变。火箭队牌面和演出从已有群像取景，显示武藏、小次郎与喵喵。原件与显示范围见[资源记录](../docs/games/pokemon-encounters/assets.md)。
 
 各目录的 `manifest*.json` 保存来源、版本、哈希与核验。`characters/manifest-official.json` 是官方图鉴原图导入记录；`manifest-a/b/c.json` 记录独立 imagegen 尝试，只有百变怪生成成功，其余明确失败。导入角色图不能标成生成原创。官方图鉴 PNG 保留白色柔边；深棕牌心显示为轻微光晕，使用 contain 与内距保留完整角色。
 

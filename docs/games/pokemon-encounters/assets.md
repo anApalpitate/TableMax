@@ -2,7 +2,11 @@
 
 ## 现行火箭队插画（2026-12-29）
 
-[红色搪瓷火箭](../../../assets/games/pokemon-encounters/tabletop/rocket-enamel-porthole-v1.webp)为 ImageGen 原创无角色插画，透明 WebP，768×768，73,820 字节。[制作清单](../../../assets/games/pokemon-encounters/tabletop/rocket-enamel-porthole-v1.json)保存原件身份、提示词、核验结果和舷窗位置。外部原件位于素材工作区的 `originals/turnsignals-0ba972db9e/`。旧群像的透明提取与人物重绘均被工具拒绝，没有输出可用的人物新图。[牌面组件](../../../games/pokemon-encounters/table/Pieces.tsx)将已有群像原图放入舷窗，较小的事件标记只用圆形群像。下文的青色矩形与旧版特效属于历史说明。
+正式牌桌使用[现有动画群像](../../../assets/games/pokemon-encounters/characters/special-team-rocket-official-lossless-v1.webp)中武藏、小次郎、喵喵的全身画面。原文件为 1154 × 649，来源见[导入清单](../../../assets/games/pokemon-encounters/characters/manifest-official.json)。本轮联网核对了[三人组介绍](https://hk.portal-pokemon.com/special/pika_vee/sc/20180809/)，未新增外部角色文件。复查原图片地址返回 503，未重新核验在线文件的哈希。
+
+[牌面组件](../../../games/pokemon-encounters/table/Pieces.tsx)和[桌面样式](../../../games/pokemon-encounters/table/meadow.css)用 400 × 580 的竖向窗口取景，左上角为原图坐标 (536, 35)。显示时去除青绿底，在左侧避开果然翁及尾巴，保留三人原有白边。图鉴、展开的牌堆、技能和记录共用该构图。原文件未改写。更换来源时需重新核对取景、底色和轮廓。
+
+此前的[红色搪瓷火箭](../../../assets/games/pokemon-encounters/tabletop/rocket-enamel-porthole-v1.json)已退出牌面和演出，原件及历史记录保留。
 
 ## 主动能力角标与弃牌轨迹（2026-10-20）
 

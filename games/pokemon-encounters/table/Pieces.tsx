@@ -8,19 +8,42 @@ export function Totem() {
   // The same decorated back is rendered for every concealed card.
   return <span className="pk-emblem" aria-hidden="true" />;
 }
+// The existing group illustration has a flat turquoise backdrop. Only its
+// backdrop has significantly more green than red. Keep the white ink rim.
+export function TrioMatte() {
+  return (
+    <svg
+      aria-hidden="true"
+      width="0"
+      height="0"
+      style={{ position: 'absolute', pointerEvents: 'none' }}
+    >
+      <defs>
+        <filter id="pk-trio-matte" colorInterpolationFilters="sRGB">
+          <feColorMatrix
+            type="matrix"
+            values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  12 -12 0 1 2"
+          />
+        </filter>
+      </defs>
+    </svg>
+  );
+}
 export function Portrait({ id }: { id: string }) {
   if (id === 'special-team-rocket')
     return (
-      <span className="pk-animal pk-rocket-picture">
-        <span className="pk-capsule">
-          <span className="pk-porthole">
-            <img
-              alt=""
-              data-portrait={id}
-              src={cardArt(id).image}
-              draggable={false}
-            />
-          </span>
+      <span
+        className="pk-animal pk-trio"
+        role="img"
+        aria-label="火箭队：武藏、小次郎、喵喵"
+      >
+        <span className="pk-trio-frame">
+          <img
+            alt=""
+            data-portrait={id}
+            src={cardArt(id).image}
+            draggable={false}
+          />
         </span>
       </span>
     );

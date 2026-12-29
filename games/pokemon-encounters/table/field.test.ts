@@ -60,7 +60,8 @@ describe('Meadow table', () => {
           const { group, coin } = rocketPose(l, preview);
           expect(group.x).toBeCloseTo(l.stage.w - coin.x - coin.w);
           expect(group.x + group.w).toBeLessThan(coin.x);
-          expect(group.y + group.h * 0.47331).toBeCloseTo(coin.y + coin.h / 2);
+          expect(group.w / group.h).toBeCloseTo(20 / 29);
+          expect(group.y + group.h / 2).toBeCloseTo(coin.y + coin.h / 2);
           expect(group.y).toBeGreaterThanOrEqual(0);
           expect(group.y + group.h).toBeLessThanOrEqual(
             l.stage.h - (preview ? 78 : 39),

@@ -687,9 +687,9 @@
   cursor: grab;
 }
 
-/* Keep the complete group in the window. Its optical centre in the
-   original 1154 x 649 artwork is near x=624, not the rectangle midpoint. */
-.pk-rocket-picture {
+/* One full-height portrait for the stage, cards, album and event log.
+   Frame (536,35)–(936,615) in the 1154×649 source, in its original proportions. */
+.pk-trio {
   display: grid;
   place-items: center;
   container-type: size;
@@ -697,61 +697,44 @@
   height: 100%;
   pointer-events: none;
 }
-.pk-capsule {
+.pk-trio-frame {
   display: block;
   position: relative;
-  width: min(100cqw, 100cqh);
-  aspect-ratio: 1;
-  background: url('../../../assets/games/pokemon-encounters/tabletop/rocket-enamel-porthole-v1.webp')
-    center / contain no-repeat;
-  transform: translateX(0.586%);
-  filter: drop-shadow(0 3px 2px #41102c55);
-}
-.pk-porthole {
-  display: block;
-  position: absolute;
+  width: min(100cqw, calc(100cqh * 20 / 29));
+  aspect-ratio: 20 / 29;
   overflow: hidden;
-  left: 49.414%;
-  top: 47.331%;
-  transform: translate(-50%, -50%);
-  width: 39.6%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: #40abb7;
-}
-.pk-meadow .pk-capsule .pk-porthole img[data-portrait] {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  height: 83%;
-  width: auto;
-  max-width: none;
-  border-radius: 0;
-  transform: translate(-54%, -50%);
-  filter: none;
-  animation: none;
-}
-.pk-standee .pk-rocket-picture {
-  grid-template-columns: minmax(0, 1fr);
-}
-.pk-standee .pk-capsule {
-  width: 100cqh;
-}
-.pk-event-card .pk-capsule {
-  transform: none;
-  background: radial-gradient(
-    circle,
-    #39a7b5 58%,
-    #fff5ca 59% 62%,
-    #a62b47 64% 69%,
-    transparent 70%
+  /* The fourth figure and its tail enter the left margin at two heights. */
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 100%,
+    0 100%,
+    0 90%,
+    15% 88%,
+    15% 86%,
+    8% 77%,
+    0 74%,
+    0 59%,
+    9% 54%,
+    9% 27%,
+    0 25%
   );
-  filter: none;
 }
-.pk-event-card .pk-porthole {
-  left: 50%;
-  top: 50%;
-  width: 85%;
+.pk-meadow .pk-trio .pk-trio-frame img[data-portrait] {
+  position: absolute;
+  width: 288.5%;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  left: -134%;
+  top: calc(-100% * 35 / 580);
+  border-radius: 0;
+  transform: none;
+  animation: none;
+  filter: url(#pk-trio-matte);
+}
+.pk-standee .pk-trio {
+  filter: drop-shadow(1px 3px 0 #35182d88) drop-shadow(0 5px 4px #28132466);
 }
 .pk-hero[data-rocket='true'] .pk-hero-name {
   background: linear-gradient(#972643, #631b39);
@@ -1134,7 +1117,7 @@
   .pk-meadow[data-still='false'] .pk-slot[data-saved='true'] .pk-tile {
     animation: pk-land 0.24s ease-out;
   }
-  .pk-meadow[data-still='false'] .pk-standee[data-held='true'] img {
+  .pk-meadow[data-still='false'] .pk-standee[data-held='true'] > img {
     animation: pk-hover 3s ease-in-out infinite;
   }
 }

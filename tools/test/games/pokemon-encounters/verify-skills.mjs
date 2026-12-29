@@ -211,9 +211,10 @@ await verifyTable('pokemon-encounters', async (env) => {
                       .getBoundingClientRect(),
                     coin = el.querySelector('.pk-coin');
                   // Measure the stable anchor, independently of the airborne transform.
-                  const windowRect = el
-                    .querySelector('.pk-porthole')
-                    .getBoundingClientRect();
+                  const trio = el.querySelector('.pk-trio-frame');
+                  const art = trio.querySelector('img');
+                  const frame = trio.getBoundingClientRect();
+                  const image = art.getBoundingClientRect();
                   const right = {
                     left: box.left + coin.offsetLeft,
                     top: box.top + coin.offsetTop,
@@ -226,28 +227,51 @@ await verifyTable('pokemon-encounters', async (env) => {
                     ),
                     centers: Math.abs(
                       left.top +
-                        left.height * 0.47331 -
+                        left.height / 2 -
                         (right.top + right.bottom) / 2,
                     ),
-                    windowX: Math.abs(
-                      windowRect.left +
-                        windowRect.width / 2 -
+                    portraitX: Math.abs(
+                      frame.left +
+                        frame.width / 2 -
                         (left.left + left.width / 2),
                     ),
-                    windowY: Math.abs(
-                      windowRect.top +
-                        windowRect.height / 2 -
+                    portraitY: Math.abs(
+                      frame.top +
+                        frame.height / 2 -
                         (right.top + right.bottom) / 2,
                     ),
+                    filled:
+                      Math.abs(frame.height - left.height) < 1 &&
+                      Math.abs(frame.width - left.width) < 1,
+                    source: [art.naturalWidth, art.naturalHeight],
+                    fixed: getComputedStyle(art).animationName === 'none',
+                    matte:
+                      getComputedStyle(art).filter.includes('pk-trio-matte'),
+                    crop: [
+                      ((frame.left - image.left) * 1154) / image.width,
+                      ((frame.top - image.top) * 649) / image.height,
+                      (frame.width * 1154) / image.width,
+                      (frame.height * 649) / image.height,
+                    ].map(Math.round),
                     gap: right.left - left.right,
                   };
                 });
               assert(
-                aligned.balance <= 1 &&
+                aligned.filled &&
+                  aligned.fixed &&
+                  aligned.matte &&
+                  aligned.balance <= 1 &&
                   aligned.centers <= 1 &&
                   aligned.gap > 0 &&
-                  aligned.windowX <= 1 &&
-                  aligned.windowY <= 1,
+                  aligned.portraitX <= 1 &&
+                  aligned.portraitY <= 1,
+                JSON.stringify(aligned),
+              );
+              assert.deepEqual(aligned.source, [1154, 649]);
+              assert(
+                aligned.crop.every(
+                  (n, i) => Math.abs(n - [536, 35, 400, 580][i]) <= 1,
+                ),
                 JSON.stringify(aligned),
               );
             }),
@@ -268,6 +292,23 @@ await verifyTable('pokemon-encounters', async (env) => {
           assert.equal(current().events.at(-1).action.verb, 'rocket-refill');
           await logCard(admin, 'rocket-refill', category);
           await admin.capture('record', () => [innerWidth, innerHeight]);
+          const journal = admin.frame.locator('.pk-journal');
+          await journal
+            .getByRole('button', { name: '图鉴', exact: true })
+            .click();
+          await journal
+            .getByRole('button', { name: '能力牌', exact: true })
+            .click();
+          const portrait = journal.locator('.pk-dex .pk-trio');
+          await portrait.scrollIntoViewIfNeeded();
+          assert.equal(
+            await portrait.getAttribute('aria-label'),
+            '火箭队：武藏、小次郎、喵喵',
+          );
+          const art = portrait.locator('img');
+          await art.evaluate((el) => el.decode());
+          assert.equal(await art.getAttribute('data-portrait'), category);
+          await admin.capture('album', () => [innerWidth, innerHeight]);
         } else if (scene === 'mew') {
           await audio.check(host().revision, ['mew-v1']);
           // Detect even a transient second entrance during either placement.

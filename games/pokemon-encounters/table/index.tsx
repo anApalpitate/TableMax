@@ -13,7 +13,7 @@ import { cardArt } from '../../../assets/games/pokemon-encounters/catalog';
 import { animals, field, identity, type Choice, type Action } from './field';
 import { Camp, type Page, type CampProps } from './Camp';
 import { Journal } from './Journal';
-import { Tile } from './Pieces';
+import { Tile, TrioMatte } from './Pieces';
 import { landscape, type Layout } from './layout';
 import type { Figure } from './meadow';
 import { sunlight } from './sunlight';
@@ -412,6 +412,7 @@ export default function Meadow(props: TableProps) {
         }
       }}
     >
+      <TrioMatte />
       {!!w && (
         <>
           {!props.light && (

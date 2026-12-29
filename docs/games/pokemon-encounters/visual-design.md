@@ -17,9 +17,9 @@
 
 ## 牌面和图鉴（2026-12-28）
 
-[正式桌面](../../../games/pokemon-encounters/table/layout.ts) 按 5∶7 竖卡计算六格、点击区和牌托。五六人宽屏按顺时针排两行，右侧展示行动者与牌源。分值使用独立角标，座号放头像旁。[火箭队卡面](../../../games/pokemon-encounters/table/Pieces.tsx)用红色火箭承载原人物群像，紧凑的行动标记单独显示圆形群像。
+[正式桌面](../../../games/pokemon-encounters/table/layout.ts) 按 5∶7 竖卡计算六格、点击区和牌托。五六人宽屏按顺时针排两行，右侧展示行动者与牌源。分值使用独立角标，座号放头像旁。[火箭队卡面](../../../games/pokemon-encounters/table/Pieces.tsx)直接展示武藏、小次郎与喵喵。小图标使用相同的竖向取景。
 
-2026-12-29 的[技能演出](../../../games/pokemon-encounters/table/SkillScene.tsx)以[火箭舷窗](assets.md)为中心展开。群像与硬币共用坐标。本机抽样只核验了舷窗中心和硬币静止锚点的纵向偏差及连续帧变化，范围见[演出复验](../../reports/turn-signals-20261229.md#本机浏览器和服务实测)。
+[技能演出](../../../games/pokemon-encounters/table/SkillScene.tsx)以三人组中心为爆发点，硬币静止时和三人组垂直居中，向下留出选位预览。2026-12-29 在 1280×720 管理端和 568×320 模拟手机复核了完整取景与硬币位置，见[双端专项](../../../tools/test/games/pokemon-encounters/verify-skills.mjs)。[早期复验](../../reports/turn-signals-20261229.md#本机浏览器和服务实测)中的舷窗参数仅供追溯。
 
 图鉴分全部、数字牌和能力牌。各条目显示图像、分值、张数和能力标识，能力说明与图文规则共用。图鉴不列牌堆。牌桌仍可查看本人有权获知的牌堆内容，管理端弃牌列表和玩家端顶牌分别校验。
 
