@@ -36,7 +36,7 @@ export function RoomManagementControl({
         onClick={() => setOpen(true)}
       >
         <BoxSymbol name="table" />
-        {showLabel && <span>牌桌管理</span>}
+        {showLabel && <span>管理</span>}
       </button>
       {open && (
         <BoxOverlayPanel
@@ -60,12 +60,14 @@ export function RoomManagement({
   session,
   lifecycleLabel = '开始下一局',
   display = 'full',
+  compact = false,
   hideSaved = false,
   returnToLobby = false,
 }: {
   session: RoomSession;
   lifecycleLabel?: string;
   display?: 'full' | 'actions' | 'details';
+  compact?: boolean;
   hideSaved?: boolean;
   returnToLobby?: boolean;
 }) {
@@ -76,11 +78,13 @@ export function RoomManagement({
   if (!canControl || !view) return null;
   const showActions = display !== 'details';
   const showDetails = display !== 'actions';
+  const pauseLabel = view.paused || view.botError ? '恢复游戏' : '暂停游戏';
   const actions = (
     <>
       {view.status === 'playing' && (
         <>
           <button
+            aria-label={pauseLabel}
             className={
               view.paused || view.botError ? 'room-resume' : 'room-pause'
             }
@@ -94,7 +98,7 @@ export function RoomManagement({
             <BoxSymbol
               name={view.paused || view.botError ? 'start' : 'pause'}
             />
-            {view.paused || view.botError ? '恢复游戏' : '暂停游戏'}
+            {compact ? pauseLabel.slice(0, 2) : pauseLabel}
           </button>
           {isHost && (
             <button

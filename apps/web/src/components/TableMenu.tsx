@@ -48,11 +48,12 @@ export function TableMenu({
               <RulebookIcon />
               <span>规则</span>
             </button>
-            <RoomManagementControl session={session} {...lifecycle} />
+            <RoomManagementControl session={session} showLabel {...lifecycle} />
             {session.canControl && !session.isHost && (
               <RoomManagement
                 session={session}
                 display="actions"
+                compact
                 {...lifecycle}
               />
             )}

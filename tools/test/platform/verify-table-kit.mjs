@@ -39,6 +39,35 @@ async function settings(frame) {
     await s.getByRole('switch', { name: '声音', exact: true }).count(),
     1,
   );
+  const sizes = await s
+    .locator('.settings-tabs button')
+    .evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const { width, height, x, y } = button.getBoundingClientRect();
+        return {
+          width,
+          height,
+          visible: button.contains(
+            document.elementFromPoint(x + width / 2, y + height / 2),
+          ),
+          fits:
+            button.scrollWidth <= button.clientWidth + 1 &&
+            button.scrollHeight <= button.clientHeight + 1,
+        };
+      }),
+    );
+  assert(
+    sizes.length >= 4 &&
+      sizes.every(
+        (b) =>
+          b.visible &&
+          b.fits &&
+          b.height >= 44 &&
+          Math.abs(b.width - sizes[0].width) < 1 &&
+          Math.abs(b.height - sizes[0].height) < 1,
+      ),
+    JSON.stringify(sizes),
+  );
   return s;
 }
 async function close(frame) {
@@ -145,6 +174,7 @@ await verifyTable('catalog', async (env) => {
           await checkTablePaint(frame, id, c.device);
           await verifyFonts(frame);
           const s = await settings(frame);
+          if (id === 'ra') await c.capture('aligned', imageMetrics);
           await audio(frame, s, c === admin);
           if (c === admin) {
             await close(frame);

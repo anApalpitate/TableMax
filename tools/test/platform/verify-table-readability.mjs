@@ -467,6 +467,15 @@ await verifyTable('catalog', async (env) => {
           await control(settings, '基本').getAttribute('aria-pressed'),
           'true',
         );
+        const widths = await dialog
+          .locator('.settings-tabs button')
+          .evaluateAll((buttons) =>
+            buttons.map((button) => button.getBoundingClientRect().width),
+          );
+        assert(
+          widths.length >= 4 && Math.max(...widths) - Math.min(...widths) < 1,
+          id + ' short settings ' + JSON.stringify(widths),
+        );
         await snap(user, 'basic');
         await control(settings, '游戏').click();
         await snap(user, 'options');

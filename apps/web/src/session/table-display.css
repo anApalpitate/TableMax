@@ -235,12 +235,6 @@ dialog.table-pause:not([open]) {
   justify-content: center;
 }
 
-.table-menu .room-actions.management > button {
-  margin: 12px 0 0;
-  width: auto;
-  flex: 1;
-  font-size: 18px;
-}
 .table-menu > .menu-subpage:not(:empty),
 .table-menu .menu-subpage-content {
   display: flex;
@@ -272,54 +266,69 @@ dialog.table-menu[open]
   }
 }
 
+/* Three categories, the rulebook and any authorized actions share one grid.
+   Derive the column count from actual controls, including lifecycle actions. */
 dialog.table-menu.unified-settings-panel .settings-tabs {
-  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(76px, auto);
+  grid-template-columns: none;
   grid-auto-flow: column;
-  grid-auto-columns: 48px;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-rows: minmax(44px, auto);
+  gap: clamp(3px, 0.7vw, 6px);
 }
-dialog.table-menu.unified-settings-panel .settings-tabs .table-rules {
-  background: #fff3cd;
-  border: 1px solid #cfa45f;
-  color: #74441e;
+dialog.table-menu .settings-tabs .room-actions.management {
+  display: contents;
 }
-.table-menu .settings-basic > :is(.room-actions, .session-feedback) {
+dialog.table-menu.unified-settings-panel .settings-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  padding: 2px;
+  margin: 0;
+  gap: clamp(3px, 0.7vw, 6px);
+  white-space: normal;
+  text-wrap: balance;
+  border-radius: 10px;
+}
+dialog.table-menu.unified-settings-panel .settings-tabs button svg {
+  position: static;
+  transform: none;
+  width: clamp(22px, 4vw, 26px);
+  height: clamp(22px, 4vw, 26px);
+  margin: 0;
+}
+dialog.table-menu.unified-settings-panel
+  .settings-tabs
+  :is(.table-rules, .room-management-control) {
+  background: #fff6df;
+  border: 1px solid #c6a670;
+  color: #694628;
+}
+dialog.table-menu.unified-settings-panel
+  .settings-tabs
+  :is(.table-rules, .room-management-control):hover {
+  background: #ffe5a4;
+}
+dialog.table-menu.unified-settings-panel .room-actions.management > button {
+  background: linear-gradient(#316f97, #22547b);
+  border: 1px solid #184063;
+  box-shadow:
+    inset 0 1px #70acce,
+    0 2px #163e5c;
+  color: white;
+}
+dialog.table-menu.unified-settings-panel
+  .room-actions.management
+  > button:enabled:hover {
+  background: #163e5c;
+}
+.table-menu .settings-basic > .session-feedback {
   grid-column: 1/-1;
 }
-.table-menu .settings-tabs .room-management-control {
-  width: 46px;
-  padding: 3px;
-}
-
-dialog.table-menu.unified-settings-panel .settings-tabs:has(.room-actions) {
-  grid-auto-columns: max-content;
-}
-.table-menu .settings-tabs .room-actions.management {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-}
-.table-menu .settings-tabs .room-actions.management > button {
-  display: flex;
-  min-width: 44px;
-  align-items: center;
-  gap: 3px;
-  margin: 0;
-  background: #28536a;
-  color: white;
-  white-space: nowrap;
-  padding: 2px 6px;
-}
-@media (max-width: 660px) {
-  dialog.table-menu.unified-settings-panel .settings-tabs:has(.room-actions) {
-    gap: 2px;
-    grid-template-columns: repeat(3, minmax(0, 1fr)) 48px;
-  }
-  dialog.table-menu.unified-settings-panel
-    .settings-tabs:has(.room-actions)
-    .table-rules
-    > span {
+@media (max-width: 530px) {
+  dialog.table-menu.unified-settings-panel .settings-tabs button svg {
     display: none;
   }
 }
