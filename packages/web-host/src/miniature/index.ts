@@ -2,3 +2,4 @@
 export * from './space';
 export * from './clay';
 export { Diorama, Kiln } from './kiln';
+export { reusableAtlas } from './budget';

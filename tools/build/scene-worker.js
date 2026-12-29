@@ -1,6 +1,8 @@
 // Surface notifications are local to the mounted canvas and carry no room credentials.
 self.TablePilotFrame = {
   shown(id, seq, payload) {
+    if (seq > 0 && !performance.getEntriesByName('harbor-drawn').length)
+      performance.mark('harbor-drawn');
     self.postMessage({ id, type: 'frame', seq, payload });
   },
   picked(id, seq, payload) {
@@ -64,6 +66,7 @@ self.addEventListener('message', ({ data }) => {
       TableMaxSurface: {
         ready(id, write) {
           if (id !== current?.id) return;
+          performance.mark('harbor-ready');
           current.write = write;
           notify(id, 'ready');
         },
@@ -142,7 +145,9 @@ self.addEventListener('message', ({ data }) => {
       leaving: false,
       write: null,
     });
+    performance.mark('harbor-boot');
     await engine.startGame();
+    performance.mark('harbor-started');
     if (current === run) {
       run.started = true;
       if (run.leaving) engine.requestQuit();

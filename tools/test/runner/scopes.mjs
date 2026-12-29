@@ -54,6 +54,7 @@ const unitScopes = {
   ],
   'packages/platform-core/src/release-pinning.test.ts': ['shared'],
   'packages/web-host/src/resource-url.test.ts': ['shared', 'tooling'],
+  'packages/web-host/src/miniature/budget.test.ts': ['shared'],
   'packages/web-host/src/scene/runtime.test.ts': ['shared', 'tooling'],
   'packages/web-host/src/viewport/viewport.test.ts': ['shared'],
   'packages/web-host/src/viewport/scene.test.ts': ['shared'],

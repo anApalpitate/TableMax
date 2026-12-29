@@ -103,12 +103,42 @@ export default function Meadow(props: TableProps) {
         await picture.decode().catch(() => {});
       }
     };
-    const start = window.setTimeout(() => {
-      void warm();
-      void warm();
-    }, 350);
+    // Yield to the opening board and any current input. On constrained links
+    // fetch on demand rather than queuing the entire illustrated directory.
+    const network = (
+      navigator as Navigator & {
+        connection?: {
+          saveData?: boolean;
+          effectiveType?: string;
+          rtt?: number;
+        };
+      }
+    ).connection;
+    if (
+      network?.saveData ||
+      /2g/.test(network?.effectiveType ?? '') ||
+      (network?.rtt ?? 0) >= 350
+    )
+      return;
+    let running = false;
+    let start = 0;
+    const schedule = () => {
+      clearTimeout(start);
+      if (document.hidden || running || index >= animals.length) return;
+      start = window.setTimeout(async () => {
+        running = true;
+        await Promise.all(
+          network?.effectiveType === '3g' ? [warm()] : [warm(), warm()],
+        );
+        running = false;
+        if (!stopped) schedule();
+      }, 350);
+    };
+    schedule();
+    document.addEventListener('visibilitychange', schedule);
     return () => {
       stopped = true;
+      document.removeEventListener('visibilitychange', schedule);
       window.clearTimeout(start);
     };
   }, [view.self.seatId, props.light]);

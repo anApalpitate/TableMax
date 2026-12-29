@@ -84,6 +84,42 @@ await verifyTable('catalog', async (env) => {
       // are collected, never shader source, canvas data, or renderer identity.
       await doc.evaluate(() => {
         window.blocking = [];
+        // Counters only. Do not keep a strong reference to a GL object or
+        // capture draw payloads. Worker ownership is checked on exit below.
+        const live = {};
+        const created = {};
+        const proto = WebGL2RenderingContext.prototype;
+        for (const type of [
+          'Buffer',
+          'VertexArray',
+          'Texture',
+          'Program',
+          'Shader',
+          'Framebuffer',
+          'Renderbuffer',
+        ]) {
+          const make = proto['create' + type],
+            drop = proto['delete' + type];
+          live[type] = created[type] = 0;
+          const handles = new WeakSet();
+          proto['create' + type] = function (...args) {
+            const handle = make.apply(this, args);
+            if (handle) {
+              handles.add(handle);
+              live[type]++;
+              created[type]++;
+            }
+            return handle;
+          };
+          proto['delete' + type] = function (handle) {
+            if (handles.delete(handle)) live[type]--;
+            return drop.call(this, handle);
+          };
+        }
+        window.glCounts = () => ({
+          live: { ...live },
+          created: { ...created },
+        });
         if (PerformanceObserver.supportedEntryTypes.includes('longtask')) {
           const observer = new PerformanceObserver((list) => {
             for (const entry of list.getEntries())
@@ -108,6 +144,7 @@ await verifyTable('catalog', async (env) => {
           if (!host().seats.find((s) => s.id === view(token).self.seatId).ready)
             await send(token, { type: 'ready', ready: true });
         const from = requests.length;
+        const startGL = await doc.evaluate(() => window.glCounts());
         await doc.evaluate(() => {
           const start = performance.now();
           const times = [];
@@ -185,6 +222,25 @@ await verifyTable('catalog', async (env) => {
             record.open = ids.size === 1 ? 'cold' : 'repeat';
           }
           const snap = await state();
+          const currentGL = await doc.evaluate(() => window.glCounts());
+          record.gl = Object.fromEntries(
+            Object.keys(startGL.created).map((k) => [
+              k,
+              currentGL.created[k] - startGL.created[k],
+            ]),
+          );
+          if (
+            [
+              'ra',
+              'uno',
+              'avalon',
+              'modern-art',
+              'pokemon-encounters',
+            ].includes(gameId)
+          ) {
+            assert(record.gl.Program >= 2);
+            assert(record.gl.Buffer > 0);
+          }
           record.surface = snap;
           record.mode = mode;
           record.frames = await doc.evaluate(() => window.done());
@@ -209,6 +265,19 @@ await verifyTable('catalog', async (env) => {
             const displays = worker();
             assert.equal(displays.length, 1);
             assert(await displays[0].evaluate(() => !!self.TableMaxSurface));
+            record.timeline = await displays[0].evaluate(() =>
+              performance
+                .getEntries()
+                .filter(
+                  (e) =>
+                    e.name.startsWith('harbor-') || e.entryType === 'resource',
+                )
+                .map((e) => [
+                  e.name.split('/').at(-1),
+                  Math.round(e.startTime),
+                  Math.round(e.duration),
+                ]),
+            );
             const inputs = await displayResources(page);
             assert(
               inputs.some((entry) => entry.type === 'pck' && entry.decoded > 0),
@@ -243,6 +312,12 @@ await verifyTable('catalog', async (env) => {
         assert.equal(snap.layers, 0);
         assert.equal(snap.fields, 0);
         assert.equal(snap.media, 0);
+        const { live } = await doc.evaluate(() => window.glCounts());
+        assert(
+          Object.values(live).every((n) => n === 0),
+          'GL objects after exit ' + JSON.stringify(live),
+        );
+        (env.report.released ??= []).push(live);
         assert.equal(worker().length, 0);
         assert.equal(submissions(), before);
       };
@@ -361,6 +436,84 @@ await verifyTable('catalog', async (env) => {
         await end();
       }
       assert.equal(loaded.size, 8);
+      // Measure the same document between rotations, after all eight modules
+      // have loaded. Never force a collection in a timed opening.
+      const cycles = process.env.TABLEMAX_RENDER_ENDURANCE === '1' ? 8 : 0;
+      if (cycles) {
+        const retained = (env.report.retained = []);
+        const cdp = await page.context().newCDPSession(page);
+        const sample = async () => {
+          await cdp.send('HeapProfiler.collectGarbage');
+          const { usedSize, backingStorageSize } = await cdp.send(
+            'Runtime.getHeapUsage',
+          );
+          const { nodes, documents, jsEventListeners } = await cdp.send(
+            'Memory.getDOMCounters',
+          );
+          retained.push({
+            usedSize,
+            backingStorageSize,
+            nodes,
+            documents,
+            jsEventListeners,
+          });
+        };
+        try {
+          await sample();
+          for (let i = 0; i < cycles; i++) {
+            // Rummikub takes four. Avalon adds the fifth seat again below.
+            assert.equal(tokens.length, 5);
+            await send(hostToken, {
+              type: 'remove-seat',
+              seatId: view(tokens[4]).self.seatId,
+            });
+            tokens.pop();
+            for (const game of loaded) {
+              const verify = await start(game);
+              await verify(game === 'manila' ? 'ready' : 'table');
+              await back();
+              await end();
+            }
+            await sample();
+          }
+        } finally {
+          await cdp.detach();
+        }
+        const first = retained[1],
+          last = retained.at(-1);
+        // Retained JS and backing stores complement the per-exit handle
+        // assertions. They are not physical GPU memory measurements.
+        assert(
+          last.usedSize - first.usedSize < 12 * 1024 ** 2,
+          JSON.stringify(retained),
+        );
+        assert(
+          last.backingStorageSize - first.backingStorageSize < 16 * 1024 ** 2,
+          JSON.stringify(retained),
+        );
+        assert(last.documents <= first.documents + 1, JSON.stringify(retained));
+      }
+      const measurements = active.filter((row) => row.paintedMs);
+      assert.equal(new Set(measurements.map((row) => row.gameId)).size, 8);
+      for (const row of measurements) {
+        assert(
+          row.frames.samples > 0 &&
+            row.paintedMs >= row.controlsMs &&
+            row.controlsMs > 0,
+        );
+        assert(Number.isFinite(row.frames.p95));
+        if (row.gameId === 'manila') {
+          assert(row.timeline.some(([name]) => name === 'harbor-drawn'));
+          assert(
+            row.paintedMs < (row.open === 'cold' ? 12000 : 8500),
+            'Harbor startup regression ' + row.paintedMs,
+          );
+        } else
+          assert(
+            row.paintedMs < 8000,
+            row.gameId + ' opening regression ' + row.paintedMs,
+          );
+      }
       assert.equal(flat.length, 8);
       await doc.evaluate(() => {
         window.previousWebGL2 = window.WebGL2RenderingContext;
@@ -395,7 +548,7 @@ await verifyTable('catalog', async (env) => {
       await resumed('ready');
       await back();
       await end();
-      assert.equal(ids.size, 7);
+      assert.equal(ids.size, 7 + cycles);
       const runtime = requests.filter((file) => file.endsWith('/godot.js'));
       assert.equal(new Set(runtime).size, 1);
       env.report.godotOpens = {

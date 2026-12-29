@@ -116,16 +116,26 @@ async function loadProduction(
     !entry.pathname.startsWith('/games/' + item.id + '/web/')
   )
     throw new Error('invalid-web-entry');
-  for (const style of descriptor.styles ?? []) {
+  const styles = (descriptor.styles ?? []).map((style) => {
     const url = new URL(style, location.origin);
     if (
       url.origin !== location.origin ||
       !url.pathname.startsWith('/games/' + item.id + '/web/')
     )
       throw new Error('invalid-web-style');
-    await loadGameStyle(url);
-  }
-  return import(/* @vite-ignore */ entry.href);
+    return url;
+  });
+  return loadAssets(entry, styles);
+}
+
+// Validate the whole manifest first. Fetch independent resources together,
+// keeping link order stable and all styles inactive until this client wins.
+async function loadAssets(entry: URL, styles: URL[]): Promise<ClientExports> {
+  const [module] = await Promise.all([
+    import(/* @vite-ignore */ entry.href) as Promise<ClientExports>,
+    Promise.all(styles.map(loadGameStyle)),
+  ]);
+  return module;
 }
 
 async function loadRelease(
@@ -155,7 +165,8 @@ async function loadRelease(
       throw new Error('invalid-web-entry');
     return url;
   };
-  for (const style of item.module.styles ?? [])
-    await loadGameStyle(local(style));
-  return import(/* @vite-ignore */ local(item.module.entries.web).href);
+  return loadAssets(
+    local(item.module.entries.web),
+    (item.module.styles ?? []).map(local),
+  );
 }

@@ -1,3 +1,4 @@
+import { FrameBudget } from './budget';
 import { stride, type Mesh } from './clay';
 import { type Pose, type Lens, mount } from './space';
 import {
@@ -13,6 +14,8 @@ type Cast = {
   stream: WebGLBuffer;
   geometry: WebGLBuffer;
   count: number;
+  values: Float32Array;
+  used: number;
 };
 type Batch = { items: number[]; solid: boolean };
 export class Diorama {
@@ -49,17 +52,20 @@ function shader(g: GL, vert: string, frag: string) {
     g.deleteShader(s);
   }
   g.linkProgram(p);
+  return p;
+}
+
+function validate(g: GL, p: WebGLProgram) {
   if (!g.getProgramParameter(p, g.LINK_STATUS)) {
     const message = g
       .getAttachedShaders(p)
       ?.map((s) => g.getShaderInfoLog(s))
       .join('\n');
-    g.deleteProgram(p);
-    throw Error('太阳船着色器 ' + message);
+    throw Error('桌面着色器 ' + message);
   }
-  return p;
 }
 
+let noise: Uint8Array | undefined;
 /** Three tileable octaves, generated once. Shared by the river and stone. */
 function turbulence() {
   const data = new Uint8Array(256 * 256 * 4);
@@ -107,6 +113,9 @@ export class Kiln {
   readonly z: WebGLRenderbuffer;
   readonly images: WebGLTexture[] = [];
   private reflected = false;
+  private reflecting = false;
+  private readonly budget = new FrameBudget();
+  private readonly radius: WebGLUniformLocation | null;
   private first = true;
   private readonly stableSurface =
     /AppleWebKit/i.test(navigator.userAgent) &&
@@ -115,7 +124,7 @@ export class Kiln {
   private mirrors = new Map<string, WebGLUniformLocation | null>();
   constructor(
     private canvas: HTMLCanvasElement,
-    atlas: HTMLCanvasElement,
+    atlas: HTMLCanvasElement | (() => HTMLCanvasElement),
   ) {
     const g = canvas.getContext('webgl2', {
       antialias: true,
@@ -127,6 +136,20 @@ export class Kiln {
     this.g = g;
     this.depth = shader(g, depthVertex, depthFragment);
     this.light = shader(g, lightVertex, lightFragment);
+    // Queue both links before painting the CPU atlas. Querying LINK_STATUS
+    // after each link serializes driver compilation on the input thread.
+    let sheet: HTMLCanvasElement;
+    try {
+      sheet = typeof atlas === 'function' ? atlas() : atlas;
+      noise ??= turbulence();
+      validate(g, this.depth);
+      validate(g, this.light);
+    } catch (err) {
+      g.deleteProgram(this.light);
+      g.deleteProgram(this.depth);
+      throw err;
+    }
+    this.radius = g.getUniformLocation(this.depth, 'radius');
     this.limit = matchMedia('(pointer:coarse)').matches ? 1280 : 2048;
     g.enable(g.DEPTH_TEST);
     g.depthFunc(g.LEQUAL);
@@ -144,7 +167,7 @@ export class Kiln {
       return image;
     };
     tex(0);
-    g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, atlas);
+    g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, sheet);
     g.generateMipmap(g.TEXTURE_2D);
     g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR);
     tex(1, true);
@@ -157,7 +180,7 @@ export class Kiln {
       0,
       g.RGBA,
       g.UNSIGNED_BYTE,
-      turbulence(),
+      noise,
     );
     g.generateMipmap(g.TEXTURE_2D);
     const lightMap = tex(2);
@@ -185,8 +208,13 @@ export class Kiln {
     );
     g.drawBuffers([g.NONE]);
     g.readBuffer(g.NONE);
-    if (g.checkFramebufferStatus(g.FRAMEBUFFER) !== g.FRAMEBUFFER_COMPLETE)
-      throw Error('太阳船光影初始化失败');
+    if (g.checkFramebufferStatus(g.FRAMEBUFFER) !== g.FRAMEBUFFER_COMPLETE) {
+      g.deleteProgram(this.depth);
+      g.deleteProgram(this.light);
+      this.images.forEach((x) => g.deleteTexture(x));
+      g.deleteFramebuffer(this.sun);
+      throw Error('桌面光影初始化失败');
+    }
     this.mirror = g.createFramebuffer()!;
     this.glass = tex(3);
     this.z = g.createRenderbuffer()!;
@@ -233,32 +261,37 @@ export class Kiln {
       stream,
       geometry,
       count: mesh.vertices.length / stride,
+      values: new Float32Array(0),
+      used: 0,
     };
     this.casts.set(mesh, cast);
     return cast;
   }
-  private size(w: number, h: number) {
+  private size(w: number, h: number, reflect: boolean, ratio: number) {
     const g = this.g;
     // On WebKit a second allocation of an onscreen WebGL surface may detach
     // its compositor layer even while WebGL keeps drawing valid pixels.
     // Keep the original buffer. The lens and pick projection still resize on
     // every layout change. CSS maps that projection to the current net area.
     if (this.stableSurface) {
-      if (!this.first) return false;
+      if (!this.first && this.reflecting === reflect) return false;
       const width = Math.max(w, h),
         height = Math.min(w, h);
       w = width;
       h = height;
     }
-    const scale = Math.min(
-      2.35,
-      Math.max(1.15, devicePixelRatio),
-      Math.sqrt(3200000 / (w * h)),
-    );
+    const scale =
+      ratio *
+      Math.min(
+        2.35,
+        Math.max(1.15, devicePixelRatio),
+        Math.sqrt(3200000 / (w * h)),
+      );
     const width = Math.round(w * scale),
       height = Math.round(h * scale);
     if (
       !this.first &&
+      this.reflecting === reflect &&
       this.canvas.width === width &&
       this.canvas.height === height
     )
@@ -266,8 +299,9 @@ export class Kiln {
     this.first = false;
     this.canvas.width = width;
     this.canvas.height = height;
-    const rw = Math.ceil(width * 0.35),
-      rh = Math.ceil(height * 0.35);
+    this.reflecting = reflect;
+    const rw = reflect ? Math.ceil(width * 0.35) : 1,
+      rh = reflect ? Math.ceil(height * 0.35) : 1;
     g.activeTexture(g.TEXTURE3);
     g.bindTexture(g.TEXTURE_2D, this.glass);
     g.texImage2D(
@@ -302,10 +336,16 @@ export class Kiln {
     g.bindFramebuffer(g.FRAMEBUFFER, null);
     return true;
   }
-  frame(scene: Diorama, seconds: number) {
+  frame(scene: Diorama, seconds: number, animating = false) {
     const g = this.g;
     const { lens, surface } = scene;
-    const resized = this.size(lens.w, lens.h);
+    const scale = this.budget.sample(performance.now(), animating);
+    const resized = this.size(
+      lens.w,
+      lens.h,
+      scene.reflections,
+      this.stableSurface ? 1 : scale,
+    );
     const updated = resized || this.scene !== scene;
     this.scene = scene;
     const radius = Math.max(lens.w * 0.69, lens.h * 1.32);
@@ -325,15 +365,31 @@ export class Kiln {
     if (updated) {
       for (const [mesh, group] of scene.groups) {
         const cast = this.casts.get(mesh) ?? this.make(mesh);
+        // Only transforms and emphasis vary. Grow the stream geometrically,
+        // reuse the typed storage, and skip unchanged instance groups.
+        const items = group.items;
+        const grow = items.length > cast.values.length;
+        if (grow)
+          cast.values = new Float32Array(
+            Math.max(items.length, cast.values.length * 2),
+          );
+        let changed = cast.used !== items.length;
+        for (let i = 0; i < items.length; i++) {
+          const v = Math.fround(items[i]!);
+          if (cast.values[i] !== v) {
+            cast.values[i] = v;
+            changed = true;
+          }
+        }
+        if (!changed) continue;
+        cast.used = items.length;
         g.bindBuffer(g.ARRAY_BUFFER, cast.stream);
-        g.bufferData(
-          g.ARRAY_BUFFER,
-          Float32Array.from(group.items),
-          g.STREAM_DRAW,
-        );
+        if (grow)
+          g.bufferData(g.ARRAY_BUFFER, cast.values.byteLength, g.DYNAMIC_DRAW);
+        g.bufferSubData(g.ARRAY_BUFFER, 0, cast.values, 0, cast.used);
       }
       g.useProgram(this.depth);
-      g.uniform1f(g.getUniformLocation(this.depth, 'radius'), radius);
+      g.uniform1f(this.radius, radius);
       g.bindFramebuffer(g.FRAMEBUFFER, this.sun);
       g.viewport(0, 0, this.limit, this.limit);
       g.clear(g.DEPTH_BUFFER_BIT);
@@ -371,6 +427,8 @@ export class Kiln {
   }
   close() {
     const g = this.g;
+    // WebGL defers destruction of a program while it is still in use.
+    g.useProgram(null);
     for (const { geometry, stream, vao } of this.casts.values()) {
       g.deleteBuffer(geometry);
       g.deleteBuffer(stream);
@@ -383,5 +441,8 @@ export class Kiln {
     g.deleteFramebuffer(this.sun);
     this.images.forEach((x) => g.deleteTexture(x));
     this.casts.clear();
+    this.mirrors.clear();
+    this.scene = undefined;
+    this.images.length = 0;
   }
 }

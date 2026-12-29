@@ -114,6 +114,7 @@ export function Room({
   useLayoutEffect(() => {
     const canvas = stage.current!;
     function fallback() {
+      engine.current?.close();
       canvas.dataset.mode = 'painted';
       engine.current = null;
     }

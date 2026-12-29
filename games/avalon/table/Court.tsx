@@ -3,6 +3,7 @@ import { Miniature } from '@tablemax/web-host';
 import { devices } from './knights';
 import { draw, type Scene } from './stage';
 
+const atlas = Miniature.reusableAtlas(devices);
 export function Court({
   scene,
   light,
@@ -31,7 +32,7 @@ export function Court({
     }
     function load() {
       try {
-        kiln.current = new Miniature.Kiln(surface, devices());
+        kiln.current = new Miniature.Kiln(surface, atlas);
         render.current();
       } catch {
         stop();
@@ -54,7 +55,11 @@ export function Court({
       if (!kiln.current || document.hidden) return;
       const now = performance.now();
       try {
-        kiln.current.frame(draw(scene, now), now / 1000);
+        kiln.current.frame(
+          draw(scene, now),
+          now / 1000,
+          !!scene.cue && now - scene.cue.at < 724,
+        );
         paint(true);
         if (scene.cue && now - scene.cue.at < 724)
           frame = requestAnimationFrame(update);

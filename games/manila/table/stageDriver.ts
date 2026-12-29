@@ -40,9 +40,16 @@ function loadEngine(host: DisplayWindow) {
     const script = document.createElement('script');
     script.src = runtime + 'godot.js';
     script.integrity = integrity;
-    const rejectLoad = () =>
+    const rejectLoad = () => {
+      script.remove();
+      engineScript = undefined;
       reject(new Error('Could not load the local engine'));
-    script.onload = () => (host.Engine ? resolve(host.Engine) : rejectLoad());
+    };
+    script.onload = () => {
+      script.remove();
+      if (host.Engine) resolve(host.Engine);
+      else rejectLoad();
+    };
     script.onerror = rejectLoad;
     document.head.append(script);
   }));
@@ -70,6 +77,7 @@ function mountEngine(parent: HTMLElement, pack: string, callback: Driver) {
     : parent.clientHeight || 240;
   parent.append(canvas);
   let stopped = false;
+  const mountedAt = performance.now();
   let worker: Worker | undefined;
   let engine: InstanceType<GameEngine> | undefined;
   let bridge: DisplayWindow['TableMaxSurface'];
@@ -95,13 +103,26 @@ function mountEngine(parent: HTMLElement, pack: string, callback: Driver) {
   function deliver(data: FrameSignal) {
     if (stopped || id !== data.id) return;
     if (data.type === 'frame' && data.seq < 0) return fail();
-    if (data.type === 'frame') clearTimeout(timer);
+    if (data.type === 'frame') {
+      clearTimeout(timer);
+      if (data.seq > 0 && !canvas.dataset.firstFrameMs)
+        canvas.dataset.firstFrameMs = String(
+          Math.round(performance.now() - mountedAt),
+        );
+    }
     if (data.type === 'frame' && data.seq === 0)
       performance.mark('pilot-stage-prepared');
     callback.signal(data);
   }
   async function foreground() {
-    const Engine = await loadEngine(host);
+    // Start the script immediately, but give the chart and bid controls a
+    // paint opportunity before a page-thread WebGL driver can block them.
+    const [Engine] = await Promise.all([
+      loadEngine(host),
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => setTimeout(resolve, 0)),
+      ),
+    ]);
     if (stopped) return;
     canvas.dataset.renderer = 'page';
     // The engine's own offscreen target already retains the content. Asking

@@ -37,7 +37,12 @@ function bindStage(root: HTMLDivElement, get: () => StageProps) {
   function update() {
     const props = get();
     if (props.interactive === false) cancel();
-    if (!write || document.hidden) return;
+    if (
+      !write ||
+      document.hidden ||
+      document.documentElement.hasAttribute('data-table-obscured')
+    )
+      return;
     const width = root.clientWidth,
       height = root.clientHeight;
     if (!width || !height) return;
@@ -122,7 +127,10 @@ function bindStage(root: HTMLDivElement, get: () => StageProps) {
     if (event.pointerId === active) cancel();
   }
   function visibility() {
-    if (document.hidden) {
+    if (
+      document.hidden ||
+      document.documentElement.hasAttribute('data-table-obscured')
+    ) {
       cancel();
       last = undefined;
       visible = 0;
@@ -163,6 +171,11 @@ function bindStage(root: HTMLDivElement, get: () => StageProps) {
     },
     get().pack,
   );
+  const cover = new MutationObserver(visibility);
+  cover.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-table-obscured'],
+  });
   const observer = new ResizeObserver(update);
   observer.observe(root);
   const events = [
@@ -180,6 +193,7 @@ function bindStage(root: HTMLDivElement, get: () => StageProps) {
     update,
     stop() {
       observer.disconnect();
+      cover.disconnect();
       for (const key of events) root.removeEventListener(key, gesture);
       root.removeEventListener('lostpointercapture', lost);
       window.removeEventListener('blur', cancel);

@@ -22,6 +22,18 @@ async function setup(client, mode) {
     up = 0,
     down = 0;
   const inTransit = new Set();
+  let sample = 0;
+  const deadline = { up: 0, down: 0 };
+  // Vary latency deterministically without simulating out-of-order TCP.
+  function latency(dir) {
+    if (!Array.isArray(delay)) return delay;
+    const now = performance.now();
+    deadline[dir] = Math.max(
+      deadline[dir] + 1,
+      now + delay[sample++ % delay.length],
+    );
+    return Math.ceil(deadline[dir] - now);
+  }
   await page.routeWebSocket('**/socket.io/**', (route) => {
     assert.equal(new URL(route.url()).host, new URL(origin).host);
     if (mode === 'polling') {
@@ -40,7 +52,7 @@ async function setup(client, mode) {
       const id = setTimeout(() => {
         inTransit.delete(id);
         deliver();
-      }, delay);
+      }, latency(dir));
       inTransit.add(id);
     };
     route.onMessage((body) => pass(peer, body, 'up'));
@@ -49,12 +61,12 @@ async function setup(client, mode) {
   await page.route('**/socket.io/**', async (route) => {
     assert.equal(new URL(route.request().url()).origin, origin);
     if (mode !== 'polling') return route.continue();
-    if (delay) await wait(delay);
+    if (delay) await wait(latency('up'));
     if (closed) return;
     up++;
     try {
       const response = await route.fetch({ maxRedirects: 0, timeout: 40000 });
-      if (delay) await wait(delay);
+      if (delay) await wait(latency('down'));
       if (!closed) {
         down++;
         await route.fulfill({ response });
@@ -142,6 +154,7 @@ async function setup(client, mode) {
   return {
     tune(ms) {
       delay = ms;
+      sample = 0;
       up = down = 0;
     },
     counts() {
@@ -183,11 +196,18 @@ async function local(button) {
 }
 await verifyTable('catalog', async (env) => {
   const metrics = (env.report.response = []);
-  for (const mode of ['websocket', 'polling']) {
+  const jitter = [45, 180, 70, 245, 120, 55];
+  for (const [mode, variable] of [
+    ['websocket', false],
+    ['polling', false],
+    ['websocket', true],
+    ['polling', true],
+  ]) {
     for (const grid of [false, true]) {
       const id = grid ? 'power-grid' : 'pokemon-encounters';
       const game = await import('../../../games/' + id + '/index.ts');
-      const scene = (grid ? 'grid' : 'garden') + '-' + mode;
+      const scene =
+        (grid ? 'grid' : 'garden') + '-' + mode + (variable ? '-jitter' : '');
       await withTable(
         env,
         {
@@ -238,7 +258,7 @@ await verifyTable('catalog', async (env) => {
             );
             await target.waitFor();
             await page.evaluate(() => document.fonts.ready.then(() => true));
-            for (const delay of [0, 90]) {
+            for (const delay of variable ? [jitter] : [0, 90]) {
               wire.tune(delay);
               const start = submissions(),
                 revision = host().revision;
@@ -272,7 +292,11 @@ await verifyTable('catalog', async (env) => {
                 );
                 const row = await state();
                 const elapsed = performance.now() - when;
-                assert(row.received && elapsed >= delay - 3);
+                assert(
+                  row.received &&
+                    elapsed >=
+                      (Array.isArray(delay) ? Math.min(...delay) : delay) - 3,
+                );
                 reads.push({ ...row, elapsed });
               }
               const end = await state();
@@ -302,11 +326,14 @@ await verifyTable('catalog', async (env) => {
                 selectionImages: picks.images - initial.images,
               });
             }
-            wire.tune(90);
+            const minimumRoundTrip = variable ? 2 * Math.min(...jitter) : 180;
+            wire.tune(variable ? jitter : 90);
             if (grid) for (const r of option.regions) await region(r).tap();
             else await target.tap();
+            const previous = host().revision;
             const now = performance.now();
             await client.commit(confirm);
+            assert.equal(host().revision, previous + 1);
             await page.waitForFunction(
               (n) => !!window.readTableProbe(n).ms,
               host().revision,
@@ -315,14 +342,14 @@ await verifyTable('catalog', async (env) => {
               await page.locator('.kw-table[data-stage=offer]').waitFor();
             else await page.locator('.pk-field .pk-front').first().waitFor();
             const actual = performance.now() - now;
-            assert(actual >= 175);
+            assert(actual >= minimumRoundTrip - 5);
             assert(wire.counts().up && wire.counts().down);
             const confirmed = await page.evaluate(
               (n) => window.readTableProbe(n),
               host().revision,
             );
             assert(
-              confirmed.inputMs >= 165 &&
+              confirmed.inputMs >= minimumRoundTrip - 15 &&
                 confirmed.clickToFrame >= confirmed.inputMs,
             );
             const measures = service.syncDiagnostics().metrics;

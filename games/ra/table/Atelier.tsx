@@ -80,11 +80,35 @@ function Standard({
     if (!oven) return;
     let frame = 0;
     let timeout = 0;
+    let reported = false;
     let cached: ReturnType<typeof port> | undefined;
+    function visibility() {
+      clearTimeout(timeout);
+      cancelAnimationFrame(frame);
+      if (!document.hidden) paint(performance.now());
+    }
     function paint(now: number) {
+      if (document.hidden) return;
       const active = !!stage.receipt && now - stage.receipt.at < 1160;
-      if (!cached || active) cached = port(stage, now);
-      oven!.frame(cached, stage.still ? 0 : now / 1000);
+      try {
+        if (!cached || active) cached = port(stage, now);
+        oven!.frame(
+          cached,
+          stage.still ? 0 : now / 1000,
+          active && !stage.still,
+        );
+      } catch (e) {
+        console.warn('太阳船转为简图', e);
+        oven!.close();
+        fallback(true);
+        keep(undefined);
+        onState('flat');
+        return;
+      }
+      if (!reported) {
+        reported = true;
+        onState('painted');
+      }
       if (active) cached = undefined;
       if (!stage.still) {
         if (active) frame = requestAnimationFrame(paint);
@@ -94,16 +118,10 @@ function Standard({
           }, 63);
       }
     }
-    try {
-      paint(performance.now());
-      onState('painted');
-    } catch (e) {
-      console.warn('太阳船转为简图', e);
-      fallback(true);
-      keep(undefined);
-      onState('flat');
-    }
+    paint(performance.now());
+    document.addEventListener('visibilitychange', visibility);
     return () => {
+      document.removeEventListener('visibilitychange', visibility);
       cancelAnimationFrame(frame);
       clearTimeout(timeout);
     };

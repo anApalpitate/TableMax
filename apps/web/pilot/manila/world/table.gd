@@ -130,7 +130,8 @@ func present(model:Dictionary, size:Vector2, reduced:bool)->void:
 	reacted = int(prior.active) if travel else -1
 	origin = Vector2(w*0.5,h*0.92)
 	# A small game-specific geometry cache is sufficient for every orientation.
-	A.geometry.clear()
+	if resize or A.geometry.size() > 384:
+		A.geometry.clear()
 	var area := Rooms.studio(self)
 	match m.page:
 		"board":

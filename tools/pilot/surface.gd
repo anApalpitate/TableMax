@@ -11,6 +11,46 @@ var revision := -1
 var shown := -1
 var still := false
 var dragging := false
+var sleeping := false
+var light := false
+var constrained := false
+var slow := 0
+var fast := 0
+var last_tick := 0
+var gesture_frame := 0
+
+# Measure only active rendered frames. Never change camera, input coordinates
+# or user preferences. Skip pauses, first-frame compilation and resize stalls.
+func _process(_delta: float) -> void:
+	if sleeping or still or light or shown != revision or shown < 1:
+		last_tick = 0
+		return
+	var now := Time.get_ticks_msec()
+	var elapsed := now - last_tick
+	last_tick = now
+	if elapsed <= 0 or elapsed > 250:
+		slow = 0
+		fast = 0
+		return
+	slow = slow + 1 if elapsed > 42 else 0
+	fast = fast + 1 if elapsed <= 22 else 0
+	if (not constrained and slow >= 12) or (constrained and fast >= 180):
+		constrained = not constrained
+		slow = 0
+		fast = 0
+		antialias()
+
+func antialias() -> void:
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if light or constrained else Viewport.MSAA_2X
+
+func preview_frame() -> void:
+	gesture_frame += 1
+	var request := gesture_frame
+	var seq := revision
+	RenderingServer.render_loop_enabled = true
+	await RenderingServer.frame_post_draw
+	if request == gesture_frame and seq == revision and still:
+		RenderingServer.render_loop_enabled = false
 var prepared: Node3D
 
 func _ready() -> void:
@@ -46,6 +86,7 @@ func _receive(args: Array) -> void:
 			channel.shown(instance, 0, "{}")
 		return
 	if data.kind == "sleep":
+		sleeping = true
 		RenderingServer.render_loop_enabled = false
 		return
 	var seq := int(data.seq)
@@ -62,10 +103,14 @@ func _receive(args: Array) -> void:
 			dragging = false
 		if table.has_method("gesture"):
 			table.call("gesture", data.kind, Vector2(data.x, data.y))
+			if still and not sleeping:
+				preview_frame()
 		return
 	if seq <= revision:
 		return
 	revision = seq
+	sleeping = false
+	last_tick = 0
 	clear_preview()
 	RenderingServer.render_loop_enabled = true
 	if dragging and data.reset:
@@ -90,13 +135,16 @@ func _receive(args: Array) -> void:
 		channel.shown(instance, -1, "{}")
 		return
 	var size := Vector2(data.width, data.height)
-	Engine.max_fps = 60
-	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if data.light else Viewport.MSAA_2X
+	light = data.light
+	Engine.max_fps = 30 if light else 60
+	antialias()
 	still = data.still
 	table.present(data.model, size, still)
 	await RenderingServer.frame_post_draw
 	if seq != revision or not channel:
 		return
+	if still:
+		RenderingServer.render_loop_enabled = false
 	shown = seq
 	var anchors: Dictionary = table.call("markers") if table.has_method("markers") else {}
 	channel.shown(instance, shown, JSON.stringify(anchors))

@@ -3,6 +3,7 @@ import { Miniature } from '@tablemax/web-host';
 import { type Driver, draw } from './circuit';
 import { enamel } from './paint';
 
+const atlas = Miniature.reusableAtlas(enamel);
 export type Surface = 'loading' | 'painted' | 'paper';
 export function Lacquer({
   model,
@@ -24,7 +25,7 @@ export function Lacquer({
     }
     function create() {
       try {
-        device.current = new Miniature.Kiln(canvas, enamel());
+        device.current = new Miniature.Kiln(canvas, atlas);
         render.current();
       } catch {
         fail();
@@ -47,7 +48,11 @@ export function Lacquer({
       if (!gl || document.hidden) return;
       const now = performance.now();
       try {
-        gl.frame(draw(model, now), now * 0.001);
+        gl.frame(
+          draw(model, now),
+          now * 0.001,
+          !!model.cue && now - model.cue.at < 660,
+        );
         status('painted');
         if (model.cue && now - model.cue.at < 660)
           frame = requestAnimationFrame(paint);

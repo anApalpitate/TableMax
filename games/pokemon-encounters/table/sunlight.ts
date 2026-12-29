@@ -103,14 +103,10 @@ function compile(gl: WebGL2RenderingContext, body: string) {
     const shader = gl.createShader(kind)!;
     gl.shaderSource(shader, src);
     gl.compileShader(shader);
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS))
-      throw new Error(gl.getShaderInfoLog(shader) ?? 'Missing shader');
     gl.attachShader(program, shader);
     gl.deleteShader(shader);
   }
   gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS))
-    throw new Error(gl.getProgramInfoLog(program) ?? 'Invalid shader');
   return program;
 }
 
@@ -131,6 +127,20 @@ export function sunlight(canvas: HTMLCanvasElement) {
   );
   // Only the pile/centre arrangement alternates on a given player table.
   // Keep at most two meshes on the GPU. A resize or context change replaces both.
+  if (![lit, shade].every((p) => gl.getProgramParameter(p, gl.LINK_STATUS))) {
+    const reason = [lit, shade].map((p) => gl.getProgramInfoLog(p)).join(' ');
+    gl.deleteProgram(lit);
+    gl.deleteProgram(shade);
+    throw new Error(reason || 'Invalid meadow shader');
+  }
+  const passes = [shade, lit].map((program, index) => ({
+    program,
+    shadow: index === 0,
+    lens: gl.getUniformLocation(program, 'lens'),
+    pass: gl.getUniformLocation(program, 'shadowPass'),
+  }));
+  gl.useProgram(lit);
+  gl.uniform1i(gl.getUniformLocation(lit, 'shadow'), 0);
   let current: Layout | undefined;
   type Layer = {
     buffer: WebGLBuffer;
@@ -174,8 +184,13 @@ export function sunlight(canvas: HTMLCanvasElement) {
   );
   gl.drawBuffers([gl.NONE]);
   gl.readBuffer(gl.NONE);
-  if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
+  if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+    gl.deleteFramebuffer(frame);
+    gl.deleteTexture(atlas);
+    gl.deleteProgram(lit);
+    gl.deleteProgram(shade);
     throw Error('Depth texture unavailable');
+  }
   gl.enable(gl.DEPTH_TEST);
   return {
     paint(layout: Layout, draw: boolean, parts: Figure | undefined) {
@@ -245,9 +260,8 @@ export function sunlight(canvas: HTMLCanvasElement) {
           );
         }
       };
-      for (const shadow of [true, false]) {
+      for (const { shadow, program, lens, pass } of passes) {
         bind(buffer);
-        const program = shadow ? shade : lit;
         gl.useProgram(program);
         gl.bindFramebuffer(gl.FRAMEBUFFER, shadow ? frame : null);
         gl.bindTexture(gl.TEXTURE_2D, shadow ? null : atlas);
@@ -258,12 +272,8 @@ export function sunlight(canvas: HTMLCanvasElement) {
           shadow ? edge : canvas.height,
         );
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-        gl.uniform4f(gl.getUniformLocation(program, 'lens'), w, h, tilt, lift);
-        gl.uniform1i(
-          gl.getUniformLocation(program, 'shadowPass'),
-          shadow ? 1 : 0,
-        );
-        if (!shadow) gl.uniform1i(gl.getUniformLocation(program, 'shadow'), 0);
+        gl.uniform4f(lens, w, h, tilt, lift);
+        gl.uniform1i(pass, shadow ? 1 : 0);
         if (shadow) gl.drawArrays(gl.TRIANGLES, 0, vertices);
         else {
           // Keep distant hills and trees behind the raised playing surfaces.
@@ -279,6 +289,7 @@ export function sunlight(canvas: HTMLCanvasElement) {
       }
     },
     dispose() {
+      gl.useProgram(null);
       gl.deleteFramebuffer(frame);
       gl.deleteTexture(atlas);
       clear();
