@@ -7,7 +7,15 @@ import {
 } from 'react';
 import { Vessel } from './Vessel';
 import { account, insurers, priceChange, route } from './accounts';
-import { BookMark, Peso, Post, Seat, useChart, type WindowTab } from './signs';
+import {
+  BookMark,
+  Die,
+  Peso,
+  Post,
+  Seat,
+  useChart,
+  type WindowTab,
+} from './signs';
 import {
   cargo,
   destination,
@@ -401,23 +409,22 @@ function Fleet() {
             >
               <b>{names[b.cargo]}船</b>
               <span>{destination(b)}</span>
-              <span>
-                {b.plundered ? (
-                  '已被掠夺'
-                ) : b.crew.length ? (
-                  <>
-                    同伙{' '}
-                    {b.crew.map((id) => (
-                      <Seat key={id} id={id} />
-                    ))}
-                  </>
-                ) : (
-                  '空船'
-                )}
+              <span className="mh-crew-list" aria-label="同伙">
+                {b.plundered
+                  ? '已被掠夺'
+                  : b.crew.length
+                    ? b.crew.map((id, i) => <Seat key={i} id={id} />)
+                    : '空船'}
               </span>
               {!!g.dice.length && (
                 <span>
-                  骰点 {g.dice.map((die) => die.values[b.cargo]).join(' / ')}
+                  {g.dice.map((die) => (
+                    <Die
+                      key={die.movement}
+                      n={die.values[b.cargo]}
+                      cargo={b.cargo}
+                    />
+                  ))}
                 </span>
               )}
             </section>
@@ -433,11 +440,22 @@ function Fleet() {
               <b>{postName(s)}</b>
               <span>{s.occupant ? <Seat id={s.occupant} /> : '空位'}</span>
               <span>
-                {s.kind === 'insurance'
-                  ? '先收 10，承担修船费'
-                  : '派人付 ' +
-                    s.cost +
-                    (s.payout ? ' · 有船停靠收 ' + s.payout : '')}
+                {s.kind === 'insurance' ? (
+                  <>
+                    先收 <Peso amount={10} />
+                    ，承担修船费
+                  </>
+                ) : (
+                  <>
+                    派人付 <Peso amount={s.cost} />
+                    {!!s.payout && (
+                      <>
+                        {' '}
+                        有船停靠收 <Peso amount={s.payout} />
+                      </>
+                    )}
+                  </>
+                )}
               </span>
             </div>
           ))}
@@ -583,7 +601,7 @@ function Receipts({ id }: { id: string }) {
                 .filter((c) => die.values[c.id] !== undefined)
                 .map((c) => (
                   <span key={c.id}>
-                    {c.name} {die.values[c.id]}
+                    {c.name} <Die n={die.values[c.id]} cargo={c.id} />
                   </span>
                 ))}
             </div>

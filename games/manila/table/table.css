@@ -1325,14 +1325,17 @@
   }
 }
 .mh-handover {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   max-width: 44cqw;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 @container harbor (max-width:720px) {
-  .mh-controls .mh-handover > span {
-    display: none;
+  .mh-controls .mh-handover > .mh-seat {
+    flex: none;
   }
   .mh-controls:has([data-act='replay']) .mh-handover {
     max-width: 38cqw;
@@ -2217,9 +2220,13 @@
   vertical-align: middle;
 }
 .mh-table .mh-distance {
-  font: 800 1.1em var(--tm-digits);
+  font: 800 1em/1 var(--tm-digits);
   font-variant-numeric: tabular-nums;
-  border-bottom: 2px solid currentColor;
+  padding: 0 0.16em;
+  margin-inline-start: 0.2em;
+  background: #f9d58a;
+  color: #4a2a16;
+  border-radius: 4px;
 }
 .mh-table .mh-berth {
   font: 800 1em var(--tm-digits);
@@ -2251,4 +2258,72 @@
 .mh-stock .mh-seal .mh-money {
   display: inline-flex;
   width: auto;
+}
+
+.mh-table .mh-die {
+  vertical-align: middle;
+  flex: none;
+  width: 1.4em;
+  height: 1.4em;
+  filter: drop-shadow(0 1px 0 #613417);
+}
+.mh-table .mh-roll > span {
+  white-space: nowrap;
+  margin-inline-start: 0.55em;
+}
+.mh-table .mh-paper-body .mh-fleet {
+  grid-template-columns: 1fr 0.8fr minmax(8.3em, 2fr) 1fr;
+}
+.mh-table .mh-fleet .mh-crew-list {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-wrap: wrap;
+}
+.mh-table .mh-crew-list .mh-seat {
+  display: inline-flex;
+  flex: none;
+  width: auto;
+}
+.mh-table .mh-crew-list .tm-player-mark {
+  font-size: 16px;
+}
+
+.mh-jobs > div > span:last-child {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.24em;
+}
+.mh-jobs .mh-money,
+.mh-line .mh-money,
+.mh-rail .mh-money {
+  display: inline-flex;
+  vertical-align: middle;
+}
+@container harbor (height < 420px) {
+  .mh-view .mh-captain {
+    gap: 0;
+    line-height: 1;
+    flex-direction: row;
+    padding: 0 2px;
+  }
+  .mh-view .mh-captain > span {
+    white-space: normal;
+    max-width: 2.15em;
+  }
+  .mh-view .mh-captain > b {
+    display: flex;
+    flex: none;
+  }
+  .mh-view .mh-captain .mh-seat > span {
+    display: none;
+  }
+  .mh-view .mh-post .mh-fare .tm-player-mark {
+    height: 1.34em;
+  }
+  .mh-view .mh-post .mh-fare .tm-player-mark img {
+    width: 1.32em;
+    height: 1.32em;
+  }
 }

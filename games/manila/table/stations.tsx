@@ -159,7 +159,10 @@ function Course({ b }: { b: BoatView }) {
           }
         >
           <b>
-            {names[id]} {b.destination === 'sea' ? b.position : ''}
+            {names[id]}{' '}
+            {b.destination === 'sea' && (
+              <i className="mh-distance">{b.position}</i>
+            )}
             {!anchors && tick && <span className="mh-last-die">骰 {tick}</span>}
           </b>
           {place &&

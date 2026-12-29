@@ -15,7 +15,7 @@ import {
   signed,
   type Action,
 } from './voyage';
-import { BookMark, Peso, Seat, useChart } from './signs';
+import { BookMark, Die, Peso, Seat, useChart } from './signs';
 import { BondCheck } from './tally';
 import { nextGrade } from './accounts';
 
@@ -443,7 +443,7 @@ function PlayerActions({ send, near }: { send: Send; near: string }) {
       const id = p.raid!.cargo;
       return (
         <span>
-          {names[id]}被掠，海盗均分 {cargo(g, id).payout} 比索
+          {names[id]}被掠，海盗均分 <Peso amount={cargo(g, id).payout} />
         </span>
       );
     }
@@ -471,9 +471,13 @@ function Observers() {
               ' 席可加价'
           : '港务长可购股、选货并安排起点';
       case 'share':
-        return g.auction.bid
-          ? '以 ' + g.auction.bid + ' 比索赢得港务长'
-          : '全体弃拍，港务长留任';
+        return g.auction.bid ? (
+          <>
+            以 <Peso amount={g.auction.bid} /> 赢得港务长
+          </>
+        ) : (
+          '全体弃拍，港务长留任'
+        );
       case 'setup':
         return '三船起点均在 0 到 5，合计 9 格';
       case 'place':
@@ -487,7 +491,12 @@ function Observers() {
       case 'plunder':
         return '船长逐船决定送港或送修';
       case 'financing':
-        return '待付 ' + g.payment!.amount + ' 比索，筹款后自动继续';
+        return (
+          <>
+            待付 <Peso amount={g.payment!.amount} />
+            ，筹款后自动继续
+          </>
+        );
       default:
         return '';
     }
@@ -499,9 +508,11 @@ function Observers() {
       {die && (
         <span className="mh-roll">
           第 {die.movement} 掷{' '}
-          {g.boats
-            .map((b) => names[b.cargo] + ' ' + die.values[b.cargo])
-            .join('　')}
+          {g.boats.map((b) => (
+            <span key={b.cargo}>
+              {names[b.cargo]} <Die cargo={b.cargo} n={die.values[b.cargo]} />
+            </span>
+          ))}
         </span>
       )}
     </>
@@ -524,7 +535,6 @@ export function Rail({
   const { p, open, pending } = useChart();
   const { g } = p;
   const next = p.next;
-  const winners = g.winners.map(p.label).join('、');
   return (
     <footer className="mh-rail">
       {(saving || error) && (
@@ -540,7 +550,12 @@ export function Rail({
           <>
             <span className="mh-proposal mh-handover">
               {p.ended ? (
-                winners + (g.winners.length > 1 ? ' 并列获胜' : ' 获胜')
+                <>
+                  {g.winners.map((id) => (
+                    <Seat key={id} id={id} />
+                  ))}
+                  {g.winners.length > 1 ? ' 并列获胜' : ' 获胜'}
+                </>
               ) : (
                 <>
                   下航次 <Seat id={g.harborMaster} /> 先叫价

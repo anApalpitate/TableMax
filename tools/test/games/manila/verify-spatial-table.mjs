@@ -27,6 +27,21 @@ async function sampleHarbor(client, label, mode) {
       boats: boats.length,
       clearances: [top, bottom],
       height: box.height,
+      overflow: signs.flatMap((el) => {
+        const ink = el.querySelector('.mh-seal');
+        return ink.scrollHeight > ink.clientHeight + 1 ||
+          ink.scrollWidth > ink.clientWidth + 1
+          ? [
+              [
+                el.dataset.spot,
+                ink.clientWidth,
+                ink.clientHeight,
+                ink.scrollWidth,
+                ink.scrollHeight,
+              ],
+            ]
+          : [];
+      }),
       visible: signs.every((el) => {
         const r = el.getBoundingClientRect(),
           ink = el.querySelector('.mh-seal');

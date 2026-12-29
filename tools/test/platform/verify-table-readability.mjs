@@ -313,6 +313,27 @@ await verifyTable('catalog', async (env) => {
                 );
               }
             }
+            if (id === 'manila' && (await book.locator('.mh-fleet').count())) {
+              const fleet = book.locator('.mh-fleet');
+              assert.equal(
+                await fleet.locator('.mh-die').count(),
+                host().gameView.boats.reduce(
+                  (n, b) =>
+                    n +
+                    host().gameView.dice.filter(
+                      (d) => d.values[b.cargo] !== undefined,
+                    ).length,
+                  0,
+                ),
+              );
+              assert.equal(
+                await fleet.locator('.mh-crew-list .tm-player-mark').count(),
+                host().gameView.boats.reduce(
+                  (n, b) => n + (b.plundered ? 0 : b.crew.length),
+                  0,
+                ),
+              );
+            }
             await snap(c, 'events');
           }
           assert.deepEqual([host().revision, submissions()], current);

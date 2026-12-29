@@ -7,6 +7,7 @@ import {
 } from 'react';
 import {
   seatColors,
+  palette,
   type Draft,
   type Passage,
   type StageModel,
@@ -229,5 +230,51 @@ export function Plaques() {
         {g.auction.bid}
       </Post>
     </>
+  );
+}
+
+const pips = [
+  [],
+  [4],
+  [0, 8],
+  [0, 4, 8],
+  [0, 2, 6, 8],
+  [0, 2, 4, 6, 8],
+  [0, 2, 3, 5, 6, 8],
+];
+export function Die({
+  cargo,
+  n,
+}: {
+  cargo: keyof typeof palette;
+  n: number | undefined;
+}) {
+  if (!n) return null;
+  return (
+    <svg
+      className="mh-die"
+      role="img"
+      aria-label={n + ' 点'}
+      viewBox="0 0 24 24"
+    >
+      <rect
+        x="1"
+        y="1"
+        width="22"
+        height="22"
+        rx="4"
+        stroke="#ffe8bc"
+        fill={palette[cargo]}
+      />
+      {pips[n]?.map((i) => (
+        <circle
+          key={i}
+          cx={6 + 6 * (i % 3)}
+          cy={6 + 6 * Math.floor(i / 3)}
+          r={n === 1 ? 3 : 2}
+          fill="#fffbe3"
+        />
+      ))}
+    </svg>
   );
 }
