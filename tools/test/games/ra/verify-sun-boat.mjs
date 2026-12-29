@@ -386,6 +386,29 @@ await verifyTable('ra', async (env) => {
           );
           await active.sync();
           assert.equal(await board(active).locator('.sun-passage').count(), 0);
+          if (moment === 'win') {
+            await board(admin).locator('.sun-progress').click();
+            await board(admin)
+              .getByRole('button', { name: '上场拍卖', exact: true })
+              .click();
+            const sale = current().lastAuction;
+            const owned = current().players.find(
+              (p) => p.seat === sale.winner,
+            ).held;
+            const n = owned.filter((tile) =>
+              sale.tiles.includes(tile.id),
+            ).length;
+            assert.ok(
+              (
+                await board(admin).locator('.sun-inventory').innerText()
+              ).includes('当前仍持有 ' + n + ' 枚'),
+            );
+            await admin.capture('holdings', () => ({ width: innerWidth }));
+            await board(admin)
+              .locator('.sun-paper')
+              .getByRole('button', { name: '关闭' })
+              .click();
+          }
         }
         if (!eras.includes(current().epoch)) {
           eras.push(current().epoch);

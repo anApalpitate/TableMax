@@ -927,8 +927,21 @@ function StageNotes({ ctx }: { ctx: Props }) {
           <span>
             {sale.winner ? (
               <>
-                拍得{' '}
-                <TableValue kind="stone">{sale.tiles?.length ?? 0}</TableValue>
+                {sale.tiles?.length ? (
+                  <>
+                    拍得{' '}
+                    <TableValue kind="stone">{sale.tiles.length}</TableValue> ·
+                    留存{' '}
+                    <TableValue kind="stone">
+                      {t
+                        .get(sale.winner)
+                        ?.held.filter((tile) => sale.tiles?.includes(tile.id))
+                        .length ?? 0}
+                    </TableValue>
+                  </>
+                ) : (
+                  '仅换盘'
+                )}
               </>
             ) : (
               allPass(sale.cause)

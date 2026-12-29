@@ -227,6 +227,13 @@ function Bidding({
   );
 }
 function History({ t, sale }: { t: Table; sale: Sale }) {
+  const lot = (sale.tiles ?? []).map(face);
+  const held = new Set(t.get(sale.winner)?.held.map((tile) => tile.id));
+  const kept = lot.filter((tile) => held.has(tile.id));
+  const risks = lot.filter((tile) => tile.kind === 'disaster');
+  const gone = lot.filter(
+    (tile) => tile.kind !== 'disaster' && !held.has(tile.id),
+  );
   return (
     <>
       {sale.winner ? (
@@ -246,7 +253,31 @@ function History({ t, sale }: { t: Table; sale: Sale }) {
               <span>换回的盘本时代停用</span>
             </div>
           </div>
-          <Gallery items={sale.tiles?.map(face) ?? []} none="仅交换太阳盘" />
+          {lot.length ? (
+            <div className="sun-inventory">
+              <h3>
+                拍得 {lot.length} 枚 · 当前仍持有 {kept.length} 枚
+              </h3>
+              <Gallery items={kept} none="本批暂无留存" />
+              {!!risks.length && (
+                <>
+                  <h3>随拍灾难</h3>
+                  <Gallery items={risks} />
+                </>
+              )}
+              {!!gone.length && (
+                <>
+                  <h3>已离开收藏</h3>
+                  <Gallery items={gone} />
+                </>
+              )}
+              {t.game.pending?.owner === sale.winner && (
+                <p>灾难待处理，收藏还会变化</p>
+              )}
+            </div>
+          ) : (
+            <span className="sun-empty">仅交换太阳盘</span>
+          )}
         </>
       ) : (
         <>
