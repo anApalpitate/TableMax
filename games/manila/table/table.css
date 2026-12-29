@@ -1549,7 +1549,6 @@
   box-shadow:
     inset 0 0 0 1px #d4ac62,
     inset 0 -3px #072b36;
-  border-radius: 14px 6px;
   padding-inline: 0.5em !important;
 }
 .mh-mast [data-journal] svg {
