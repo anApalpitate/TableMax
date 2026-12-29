@@ -102,10 +102,10 @@ export function Sale({ entry }: { entry: ModernArtLog }) {
         <Seat id={entry.winner!} />
         {entry.amount ? (
           <>
-            <span>入藏</span>{' '}
+            <span>{entry.cards.length === 2 ? '总价' : '入藏'}</span>{' '}
             <TableValue kind="coin">{entry.amount}</TableValue>{' '}
             <span className="ma-paid-to" role="img" aria-label="付给">
-              →
+              付给
             </span>
             {receiver ? <Seat id={receiver} /> : <span data-bank="">银行</span>}
           </>
@@ -560,7 +560,8 @@ export function Settle() {
               </span>
               {game.finalCash && (
                 <strong>
-                  现金 <TableValue kind="coin">{game.finalCash[id]}</TableValue>
+                  终局现金{' '}
+                  <TableValue kind="coin">{game.finalCash[id]}</TableValue>
                 </strong>
               )}
             </button>

@@ -911,6 +911,33 @@ await verifyTable('modern-art', async (env) => {
       await phone.page.reload();
       await phone.sync();
       await checkResult(phone, g(), committed());
+      await phone.capture('final-balance', () => ({ width: innerWidth }));
+      const totals = await board(phone)
+        .locator('.ma-receipts strong')
+        .evaluateAll((nodes) =>
+          nodes.map((el) => el.scrollWidth - el.clientWidth),
+        );
+      assert.ok(totals.length > 0 && totals.every((d) => d <= 1));
+      assert.ok(
+        await board(phone)
+          .locator('.ma-receipts button[data-buyer]')
+          .evaluateAll((rows) =>
+            rows.every((row) => {
+              const name = row
+                .querySelector('.ma-name')
+                .getBoundingClientRect();
+              const status = row
+                .querySelector('.ma-set + span')
+                .getBoundingClientRect();
+              const cash = row.querySelector('strong').getBoundingClientRect();
+              return (
+                name.right <= status.left + 1 &&
+                status.bottom <= cash.top + 1 &&
+                row.scrollWidth <= row.clientWidth + 1
+              );
+            }),
+          ),
+      );
       env.report.salon = {
         steps,
         rounds,

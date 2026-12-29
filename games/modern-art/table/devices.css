@@ -1475,6 +1475,49 @@
 }
 @container salon (width < 750px) {
   .ma-receipts button:has(strong) {
-    grid-template-columns: max-content minmax(0, 1fr) 2.65em 6.65em;
+    grid-template-columns: max-content minmax(0, 1fr) max-content max-content;
+    grid-template-rows: auto auto;
+    padding-block: 4px;
+    min-height: 56px;
+  }
+  .ma-receipts button:has(strong) > .ma-name {
+    grid-column: 2;
+    grid-row: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+    text-wrap: nowrap;
+  }
+  .ma-receipts button:has(strong) > [data-payout] {
+    grid-column: 4;
+    grid-row: 1;
+  }
+  .ma-receipts button:has(strong) > strong {
+    grid-column: 2/-1;
+    grid-row: 2;
+  }
+  .ma-receipts button:has(strong) > .ma-set + span {
+    grid-column: 3;
+    grid-row: 1;
+    white-space: nowrap;
+    justify-self: start;
+  }
+  .ma-receipts button:has(strong) .ma-set {
+    display: none;
+  }
+}
+.ma-hall .ma-sale .ma-deal .ma-paid-to {
+  font-size: 1em;
+}
+.ma-awards .ma-receipts button > strong {
+  font-variant-numeric: tabular-nums;
+  font-size: 18px;
+}
+@container salon (width >= 750px) {
+  .ma-receipts button:has(strong) {
+    grid-template-columns:
+      max-content minmax(0, 1fr) minmax(0, 4em)
+      max-content max-content max-content;
   }
 }
