@@ -531,6 +531,20 @@ await verifyTable('avalon', async (env) => {
         );
         assert(nomination);
         await act(token, nomination);
+        if (i === 0) {
+          await sync();
+          assert.equal(
+            await admin.frame.locator('.avl-seat[data-speaking]').count(),
+            1,
+          );
+          await button(phone, '圆桌纪事').tap();
+          const diff = phone.frame.locator('.avl-difference');
+          await diff.waitFor();
+          assert.ok((await diff.innerText()).includes('上次公开表决'));
+          await diff.scrollIntoViewIfNeeded();
+          await phone.capture('compare-teams', () => ({ width: innerWidth }));
+          await button(phone, '关闭').tap();
+        }
         await discuss(false);
         await vote(false);
         const success =

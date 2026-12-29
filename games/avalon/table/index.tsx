@@ -312,6 +312,8 @@ function Knight({ id, play }: { id: string; play: Play }) {
       height: place.h,
     },
     'data-seat': n,
+    'data-speaking':
+      (g.phase === 'discussion' && g.discussion?.current === id) || undefined,
     'data-compact': compact,
     'data-state': selected
       ? 'draft'

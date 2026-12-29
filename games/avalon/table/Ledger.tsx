@@ -225,7 +225,8 @@ function Attendance({ t }: { t: Council }) {
 }
 
 function History({ t }: { t: Council }) {
-  const { g } = t;
+  const { g, last } = t;
+  const comparing = last && (g.phase === 'discussion' || g.phase === 'vote');
   return (
     <article className="avl-record">
       <h2>
@@ -265,9 +266,33 @@ function History({ t }: { t: Council }) {
       {g.team.length > 0 &&
         g.phase !== 'ended' &&
         g.phase !== 'assassinate' && (
-          <p>
-            本队 <People t={t} ids={g.team} />
-          </p>
+          <>
+            <p>
+              本队 <People t={t} ids={g.team} />
+            </p>
+            {comparing && last && (
+              <section className="avl-difference">
+                <b>
+                  对照第 {last.proposalNumber} 队 · 上次公开表决{' '}
+                  <Votes q={last} />
+                </b>
+                <p>
+                  新加入{' '}
+                  <People
+                    t={t}
+                    ids={g.team.filter((id) => !last.team.includes(id))}
+                  />
+                </p>
+                <p>
+                  本次未入队{' '}
+                  <People
+                    t={t}
+                    ids={last.team.filter((id) => !g.team.includes(id))}
+                  />
+                </p>
+              </section>
+            )}
+          </>
         )}
       <h3>公开决议</h3>
       {!g.history.length && (
