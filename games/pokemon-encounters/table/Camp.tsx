@@ -225,6 +225,19 @@ function Grid({
 }) {
   const { t, d, l, blocked, moving } = c;
   const score = t.result?.scores[seat];
+  // Only projected public changes may outlive the flight. A draw does
+  // not alter the six cells, so keep their landmarks through that draw.
+  const events = t.game.events;
+  const last = events.at(-1)?.action;
+  const change = last?.verb === 'draw' ? events.at(-2)?.action : last;
+  const changedCells =
+    !score &&
+    change &&
+    ['replace', 'swap', 'mew-target', 'rocket-refill', 'zapdos-pass'].includes(
+      change.verb,
+    )
+      ? change.targets.find((a) => a.seat === seat)?.slots
+      : undefined;
   const effects = moving?.action?.targets.find((a) => a.seat === seat);
   const pair = (i: number) => {
     const top = t.game.boards[seat]![i % 3]!.card,
@@ -251,7 +264,8 @@ function Grid({
           ' ' +
           describe(face) +
           (copy ? '，复制 ' + copy.value + ' 分' : '') +
-          (pair(i) ? '，同列配对' : '');
+          (pair(i) ? '，同列配对' : '') +
+          (changedCells?.includes(i) ? '，最近换牌' : '');
         const rect = b.slots[i]!;
         const appearance = (
           <>
@@ -307,6 +321,7 @@ function Grid({
           'data-move': movable,
           'data-over': c.bumped === i,
           'data-saved': !!arrived,
+          'data-changed': changedCells?.includes(i) || undefined,
         };
         return movable ? (
           <button

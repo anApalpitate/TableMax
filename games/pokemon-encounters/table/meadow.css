@@ -422,6 +422,23 @@
   border-width: 1px;
   background: radial-gradient(ellipse, #fff9e250, transparent 72%);
 }
+.pk-meadow
+  .pk-slot[data-changed]:not([data-pick='true'], [data-over='true'])
+  .pk-tile {
+  outline: 3px solid #ffe15c;
+  outline-offset: -2px;
+}
+.pk-slot[data-changed] .pk-tile::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 40%;
+  width: 20%;
+  height: 9%;
+  background: #ffda41;
+  clip-path: polygon(0 100%, 50% 0, 100% 100%);
+  pointer-events: none;
+}
 .pk-tile .pk-animal {
   object-fit: contain;
   position: absolute;

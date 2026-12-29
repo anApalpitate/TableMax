@@ -362,6 +362,14 @@ await verifyTable('pokemon-encounters', async (env) => {
               6,
             );
           });
+          await admin.frame
+            .locator('.pk-flights')
+            .waitFor({ state: 'detached' });
+          assert.equal(
+            await admin.frame.locator('.pk-slot[data-changed]').count(),
+            6,
+          );
+          await admin.capture('after-refill', () => ({ width: innerWidth }));
           await logCard(admin, 'rocket-refill', category);
           await admin.capture('record', () => [innerWidth, innerHeight]);
           const journal = admin.frame.locator('.pk-journal');
