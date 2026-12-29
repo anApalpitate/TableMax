@@ -1,9 +1,11 @@
 import { type Table, face, paid } from '../domain';
-import { type Draft, type Layout, type Spot } from '../design';
+import type { Draft, Layout, Spot } from '../design';
+import type { passage } from '../arrival';
 import type { Receipt } from '../feedback';
 import { Diorama } from './kiln';
 import { barque, quay, river, roundel, shrine } from './shipyard';
 import {
+  sun as sunDisc,
   lotus,
   papyrus,
   rushes,
@@ -34,6 +36,7 @@ export type Grasp = { id: string; point: Point };
 export type Stage = {
   table: Table;
   layout: Layout;
+  plan: ReturnType<typeof passage>;
   draft: Draft;
   receipt?: Receipt | undefined;
   hold?: Grasp | undefined;
@@ -80,15 +83,23 @@ export function port(stage: Stage, now: number) {
   const moving = receipt && now - receipt.at < 1160 ? receipt : undefined;
   const elapsed = moving ? now - moving.at : 1200;
   const progress = limit(elapsed / 760);
-  const won = t.game.scenes.find((c) => c.kind === 'won');
-  const swap = t.game.scenes.find((c) => c.kind === 'god');
-  const landed = won?.seat ?? swap?.seat;
-  const owner = l.seats.find((s) => s.owner.seat === landed);
-  const arrival: Point = owner
-    ? [owner.center.x, owner.center.y]
-    : landed === t.viewer
-      ? [w * 0.153, h * 0.849]
-      : [w * 0.824, l.bar * 0.5];
+  const {
+    won,
+    swap,
+    owner,
+    own,
+    oldDisk,
+    epoch,
+    sun,
+    podium: arrival,
+    start,
+  } = stage.plan;
+  const exchanging = !!moving && stage.plan.exchange;
+  const receiving = exchanging && progress < 0.884;
+  const salute =
+    moving && owner && !stage.still
+      ? sin(PI * limit((elapsed - 225) / 850))
+      : 0;
   const sample = (key: string) => (stage.hover === key ? 0.34 : 0);
   scene.put(river, pose([0, surface, 0], w * 1.74), 0, false);
   grounds(scene, l);
@@ -135,18 +146,20 @@ export function port(stage: Stage, now: number) {
       point.w,
     );
     scene.put(shrine(c), podium, active ? 0.31 : 0);
-    const lift = active ? 0.068 : 0;
+    const saluteHere = owner === seat ? salute : 0;
+    const lift = (active ? 0.068 : 0) + saluteHere * 0.056;
     const shape = lens.seat(
       point.x,
       point.y - point.w * (0.26 + lift * 0.45),
       u * 0.58,
       point.w * (0.456 + lift),
-      -lens.angle * 0.54,
+      -lens.angle * 0.54 + saluteHere * 0.18,
       -0.05 * i + 0.09,
     );
     scene.put(guardian((i << 24) | c), shape, active ? 0.225 : 0);
     for (const [k, spot] of seat.disks.entries()) {
       const d = t.disks(p)[k] ?? -1;
+      if (receiving && oldDisk === spot) continue;
       const raised = bid === d;
       scene.put(
         disk(d),
@@ -254,6 +267,22 @@ export function port(stage: Stage, now: number) {
   // The prow pitches gently while the deck's hit areas stay stationary.
   const pitch =
     stage.nudge && moving ? sin(PI * limit(elapsed / 450)) * 0.06 : 0;
+  if (moving && sun && !epoch) {
+    // A sun token climbs from the prow rather than replacing a lot tile.
+    const k = limit(elapsed / 795);
+    if (k < 1) {
+      const point = lens.seat(
+        mix(w * 0.907, w * 0.62, ease(k)),
+        mix(l.vesselY, l.bar * 0.8, k) - sin(k * PI) * u * 0.57,
+        u * 0.91,
+        u * (0.81 - 0.35 * k),
+        lens.front - 0.08,
+        0,
+        k * 1.1,
+      );
+      scene.put(sunDisc, point, 0.68);
+    }
+  }
   barque(scene, pitch ? mount(l.vessel, pose([0, 0, 0], 1, pitch)) : l.vessel);
   if (mode === 'loss') {
     for (const { item, spot } of l.losses) {
@@ -312,7 +341,7 @@ export function port(stage: Stage, now: number) {
   }
   if (mode !== 'loss') {
     scene.put(wings, l.center.pose);
-    if (!moving || !won || progress >= 0.703)
+    if (!exchanging || progress >= 0.703)
       scene.put(disk(t.game.center), l.center.pose, sample('center'));
   }
   if (mode === 'bid' || mode === 'turn' || mode === 'watch') {
@@ -325,6 +354,7 @@ export function port(stage: Stage, now: number) {
       const blocked = mode === 'bid' && !canBid;
       const k = 'disk-' + v;
       scene.put(socket, p.pose);
+      if (receiving && p === oldDisk) continue;
       if (selected) scene.put(choiceLight, p.pose);
       const top = placement(stage, p, k, selected, 0.24);
       scene.put(
@@ -436,7 +466,12 @@ export function port(stage: Stage, now: number) {
     if (high?.disk) {
       scene.put(roundel(t.tint(high.seat)), left);
       scene.put(disk(high.disk), left);
-    } else if (t.last?.winner && t.last.tiles?.length && !t.auction) {
+    } else if (
+      t.last?.winner &&
+      t.last.tiles?.length &&
+      !t.auction &&
+      !(moving && won && elapsed < 775)
+    ) {
       const goods = t.last.tiles.slice(-3);
       goods.forEach((id, i) =>
         scene.piece(
@@ -466,32 +501,37 @@ export function port(stage: Stage, now: number) {
         ),
       );
   }
-  if (moving && won && mode !== 'loss') {
+  if (moving && won && exchanging) {
     if (progress < 0.703) {
       const k = ease(progress / 0.703);
       const target = flight(
         l,
-        arrival,
+        start ? [start.x, start.y] : arrival,
         [l.center.x, l.center.y],
         k,
-        u * 0.94,
+        start?.w ?? u * 0.75,
         l.center.w,
+        1,
       );
       scene.put(disk(t.game.center), target, 0.34);
     }
-    if (progress < 0.884) {
+    if (receiving) {
       const k = ease(progress / 0.884);
+      // Turn the old central disk face down before it joins another seat.
+      const flip = own ? 0 : limit((k - 0.43) / 0.39);
       const target = flight(
         l,
         [l.center.x, l.center.y],
-        arrival,
+        oldDisk ? [oldDisk.x, oldDisk.y] : arrival,
         k,
         l.center.w,
-        u * 0.346,
+        oldDisk?.w ?? u * 0.42,
+        -1,
       );
+      const angle = flip < 0.5 ? PI * flip : PI * (flip - 1);
       scene.put(
-        disk(k > 0.65 && won.seat !== t.viewer ? -1 : won.disk),
-        target,
+        disk(flip < 0.5 ? won.disk : -1),
+        mount(target, pose([0, 0, 0], 1, angle)),
       );
     }
   }
@@ -501,15 +541,24 @@ export function port(stage: Stage, now: number) {
       const p = l.tiles[piece.slot]!;
       const t0 = limit((elapsed - 126 - i * 48) / 626);
       if (t0 === 1) return;
+      const actual = face(piece.id);
+      const store =
+        own && l.treasury
+          ? l.stores.find((s) => s.kind === actual.kind)?.spot
+          : undefined;
+      const delivery: Point = store
+        ? [store.x, store.y]
+        : [arrival[0] + (i - (pieces.length - 1) / 2) * u * 0.12, arrival[1]];
       const trajectory = flight(
         l,
         [p.x, p.y],
-        arrival,
+        delivery,
         ease(t0),
         p.w,
-        u * 0.287,
+        store?.w ?? u * 0.287,
+        0,
       );
-      scene.put(stoneFace(face(piece.id).face), trajectory, 0.16);
+      scene.put(stoneFace(actual.face), trajectory, 0.16);
     });
   }
   return scene;
@@ -522,10 +571,11 @@ function flight(
   k: number,
   a: number,
   b: number,
+  lane: number,
 ): Pose {
   const lift = sin(k * PI);
   return l.lens.seat(
-    mix(from[0], to[0], k),
+    mix(from[0], to[0], k) + l.scale * 0.64 * lane * lift,
     mix(from[1], to[1], k) - l.scale * 0.69 * lift,
     l.scale * (0.78 + lift),
     mix(a, b, k),

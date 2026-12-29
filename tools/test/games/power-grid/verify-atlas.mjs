@@ -1,3 +1,4 @@
+import { watchMotion } from '../../support/motion-check.mjs';
 import { checkBidEntry } from '../../support/bid-entry.mjs';
 import assert from 'node:assert/strict';
 import * as game from '../../../../games/power-grid/index.ts';
@@ -100,8 +101,29 @@ async function verifyRecord(client, entry, seatName) {
   }
   const record = book.locator(`.kw-log [data-kind="${entry.verb}"]`).first();
   await record.waitFor();
-  assert.match(await record.textContent(), new RegExp(seatName));
-  assert.ok((await record.textContent()).includes(entry.text), entry.text);
+  // The visible journal separates player, action, city and currency. Bind
+  // the label and amount to the saved event instead of its old punctuation.
+  assert.equal(
+    await record.locator('.kw-person').getAttribute('aria-label'),
+    seatName,
+  );
+  assert.equal(
+    await record.locator('.kw-person strong').textContent(),
+    seatName,
+  );
+  assert(await record.locator('.kw-face img').isVisible());
+  const row = record.locator(':scope > span').last();
+  const cash = row.locator('[data-value=energy]');
+  assert(await cash.isVisible());
+  assert.equal(await cash.locator('svg').getAttribute('aria-label'), '电币');
+  const value =
+    entry.verb === 'build' ? String(entry.amount) : '+' + income(entry.amount);
+  assert.equal(await cash.textContent(), value);
+  const expected =
+    entry.verb === 'build'
+      ? '连接' + getCity(entry.cityId).name + '支付' + value
+      : '供电' + entry.amount + '城收入' + value;
+  assert.equal((await row.textContent()).replace(/\s/g, ''), expected);
   await press(client, book.getByRole('button', { name: '关闭资料' }));
   await book.waitFor({ state: 'detached' });
 }
@@ -127,6 +149,10 @@ await verifyTable('power-grid', async (env) => {
         await open('desktop', tokens[1], { surface: 'spatial' }),
         await open('desktop', tokens[2], { surface: 'spatial' }),
       ];
+      for (const client of [admin, ...clients.slice(0, 2)]) {
+        await client.page.emulateMedia({ reducedMotion: 'no-preference' });
+        await client.frame.locator('.kw-table[data-still=false]').waitFor();
+      }
       await checkTablePaint(admin.frame, 'power-grid', 'host');
       await checkTablePaint(clients[0].frame, 'power-grid', 'phone', true);
       await checkTablePaint(clients[1].frame, 'power-grid', 'desktop');
@@ -148,6 +174,7 @@ await verifyTable('power-grid', async (env) => {
       await reads.frame.locator('.kw-open-history').click();
       await reading.locator('.kw-log').waitFor();
       let stayed = false;
+      const visibleStages = new Set();
       const connected = new Set();
       const supplied = new Set();
       let raised = false;
@@ -366,11 +393,22 @@ await verifyTable('power-grid', async (env) => {
               powered = company.powered;
               assert.ok(powered > 0);
               await number(client, '供电城数').fill(String(powered));
+              const payout = client.frame.locator(
+                '.kw-dispatch .kw-console > strong',
+              );
               assert.equal(
-                await client.frame
-                  .locator('.kw-dispatch .kw-console > strong')
-                  .textContent(),
-                `收入 ${income(powered)} 电币`,
+                await payout.textContent(),
+                `收入 ${income(powered)}`,
+              );
+              const currency = payout.locator('[data-value=energy]');
+              assert(await currency.isVisible());
+              assert.equal(
+                await currency.textContent(),
+                String(income(powered)),
+              );
+              assert.equal(
+                await currency.locator('svg').getAttribute('aria-label'),
+                '电币',
               );
               target = button(client, '结束供电');
             }
@@ -379,11 +417,139 @@ await verifyTable('power-grid', async (env) => {
         }
         assert.equal(host().revision, before.revision);
         assert.equal(submissions(), before.submissions);
+        const animation =
+          build && build.connectionCost > 0
+            ? 'connection'
+            : run
+              ? 'run'
+              : fuel
+                ? 'buy-resource'
+                : powered
+                  ? 'supply'
+                  : '';
+        const observe =
+          animation && !visibleStages.has('animated-' + animation)
+            ? await watchMotion(
+                admin,
+                animation === 'connection'
+                  ? '.kw-connection .kw-lift'
+                  : '.kw-delivery[data-shipment="' + animation + '"]',
+                [
+                  'kw-deliver',
+                  'kw-current',
+                  'kw-charged',
+                  'kw-break-ground',
+                  'kw-contact',
+                  'kw-switch-on',
+                  'kw-strike',
+                  'kw-stocked',
+                ],
+                animation === 'connection' ? 435 : 366,
+                '.kw-board',
+              )
+            : null;
+        const phoneFlash =
+          run && index === 0 && !visibleStages.has('phone-start')
+            ? await watchMotion(
+                client,
+                '.kw-delivery[data-shipment=run]',
+                ['kw-deliver', 'kw-switch-on', 'kw-strike'],
+                372,
+                '.kw-board',
+              )
+            : null;
         await client.commit(target, { observer: admin });
         await client.sync();
+        if (observe) {
+          visibleStages.add('animated-' + animation);
+          await observe(env, animation, host().revision, async (metrics) => {
+            if (animation === 'connection') {
+              const wire = admin.frame.locator('.kw-connection');
+              assert.equal(
+                await wire.getAttribute('data-segments'),
+                String(build.path.length - 1),
+              );
+              const road = await wire.locator('.kw-flow').getAttribute('d');
+              assert.equal(road.split(' Q ').length, build.path.length);
+              assert(!road.includes('NaN'));
+              const house = await wire.locator('.kw-lift').evaluate((el) => ({
+                opacity: Number(getComputedStyle(el).opacity),
+                height: el.getBoundingClientRect().height,
+              }));
+              assert(
+                house.opacity > 0.8 && house.height > 20,
+                JSON.stringify(house),
+              );
+              assert(metrics.animated.includes('kw-charged'));
+            } else if (animation === 'buy-resource') {
+              assert.equal(
+                await admin.frame.locator('.kw-delivery b').textContent(),
+                '×' + fuel.quantity,
+              );
+              assert(
+                await admin.frame
+                  .locator(
+                    '[data-storage="' + fuel.plantId + '"][data-arrival=true]',
+                  )
+                  .isVisible(),
+              );
+            } else if (animation === 'supply') {
+              const paid = admin.frame.locator('.kw-delivery .kw-person');
+              assert.equal(await paid.getAttribute('aria-label'), name);
+              assert.equal(await paid.locator('img').count(), 1);
+              assert.equal(
+                await paid.locator('b').innerText(),
+                String(index + 1),
+              );
+            } else if (animation === 'run') {
+              assert(metrics.animated.includes('kw-switch-on'));
+              assert.equal(
+                await admin.frame
+                  .locator('.kw-generator[data-start=true]')
+                  .count(),
+                1,
+              );
+            }
+          });
+        }
+        if (phoneFlash) {
+          visibleStages.add('phone-start');
+          await phoneFlash(env, 'start', host().revision);
+        }
+        // Even with the active-status label preceding the plant strip, each
+        // image must be clipped to its own thumbnail, not cover the seat.
+        const masked = await admin.frame
+          .locator('.kw-company .kw-paint')
+          .evaluateAll(
+            (chips) =>
+              chips.filter((chip) => {
+                const a = chip.getBoundingClientRect(),
+                  b = chip.parentElement.getBoundingClientRect();
+                return (
+                  a.left < b.left - 1 ||
+                  a.right > b.right + 1 ||
+                  a.top < b.top - 1 ||
+                  a.bottom > b.bottom + 1
+                );
+              }).length,
+          );
+        assert.equal(masked, 0, 'Plant art obscures a company');
         saves++;
         const next = view(token).gameView;
         const publicCompany = host().gameView.players[seat];
+        const targetScene =
+          build && build.connectionCost > 0
+            ? 'wired'
+            : run
+              ? 'running'
+              : fuel
+                ? 'storage'
+                : '';
+        if (targetScene && !visibleStages.has(targetScene)) {
+          visibleStages.add(targetScene);
+          await admin.capture(targetScene, () => true);
+          await client.capture(targetScene, () => true);
+        }
         assert.equal(publicCompany.cash, null);
         if (auctionCash && !next.auction) {
           const award = host().gameView.history.findLast(
@@ -461,6 +627,9 @@ await verifyTable('power-grid', async (env) => {
       assert.deepEqual([...connected].sort(), ['light', 'standard']);
       assert.deepEqual([...supplied].sort(), ['light', 'standard']);
       assert.equal(committed().round, 2);
+      for (const kind of ['connection', 'run', 'buy-resource', 'supply'])
+        assert(visibleStages.has('animated-' + kind));
+      assert(visibleStages.has('phone-start'));
       env.report.atlas = {
         saves,
         plantsBought,

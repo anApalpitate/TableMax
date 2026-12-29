@@ -64,6 +64,8 @@ export function useReceipt(
     resync,
     pilot,
   }: TableProps & { pilot?: boolean },
+  occupied: boolean,
+  size: readonly number[],
 ) {
   const previous = useRef<{
     table: Table;
@@ -71,6 +73,8 @@ export function useReceipt(
     snapshot: number | undefined;
   } | null>(null);
   const [saved, show] = useState<Receipt>();
+  const [motion, animate] = useState<string>();
+  const dimensions = useRef(size);
   const [activity, add] = useState<RecordLine[]>(() => publicRecord(t));
   const sounded = useRef<string>('');
   const id = [
@@ -84,6 +88,11 @@ export function useReceipt(
     previous.current = { table: t, v: view, snapshot: resync };
     if (!old) return;
     const mode = recordChange(old.v, view);
+    const resized = dimensions.current !== size;
+    dimensions.current = size;
+    const blocked =
+      occupied || reducedMotion || view.paused || document.hidden || resized;
+    if (blocked) animate(undefined);
     const resynced = old.snapshot !== resync;
     if (resynced || mode === 'replace' || mode === 'gap') show(undefined);
     if (mode === 'replace') {
@@ -104,6 +113,7 @@ export function useReceipt(
     if (resynced) return;
     const change = transition(old.table, t);
     if (!change) return;
+    if (!blocked) animate(id);
     show({
       ...change,
       previous: old.table,
@@ -111,7 +121,17 @@ export function useReceipt(
       at: performance.now(),
       id,
     });
-  }, [id, resync, t, view]);
+  }, [id, resync, t, view, occupied, size, reducedMotion]);
+  useEffect(() => {
+    if (!motion) return;
+    const clear = () => animate(undefined);
+    const timer = window.setTimeout(clear, 1550);
+    document.addEventListener('visibilitychange', clear);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', clear);
+    };
+  }, [motion]);
   useEffect(() => {
     if (!saved || saved.id !== id || sounded.current === id) return;
     sounded.current = id;
@@ -163,6 +183,9 @@ export function useReceipt(
     id,
     activity,
     event: saved?.id === id ? saved : undefined,
-    moving: !reducedMotion && saved?.id === id ? saved : undefined,
+    moving:
+      !occupied && !reducedMotion && motion === id && saved?.id === id
+        ? saved
+        : undefined,
   };
 }

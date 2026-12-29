@@ -284,6 +284,7 @@
   font-size: clamp(18px, 1.74cqw, 40px);
 }
 .sun-bank .sun-note {
+  z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: center;

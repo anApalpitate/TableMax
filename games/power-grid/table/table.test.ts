@@ -3,9 +3,16 @@ import { RESOURCES } from '../data/catalog';
 import { TOTAL_RESOURCES } from '../data/economy';
 import { CITIES, EDGES, REGIONS } from '../data/germany';
 import { resourcePurchaseCost } from '../rules/resource-purchase';
-import type { PowerGridLog } from '../types';
+import type { PowerGridLog, PowerGridView } from '../types';
 import { fit, position, regionPin, toScreen, toWorld, zoom } from './geography';
-import { ladder, newResult, quantityCost, routeLegs } from './model';
+import {
+  beforeCommit,
+  delivery,
+  ladder,
+  newResult,
+  quantityCost,
+  routeLegs,
+} from './model';
 
 it('keeps all map picks on their cities and industrial cable prices in both directions', () => {
   for (const size of [
@@ -111,4 +118,56 @@ it('signals only a newly saved public result and prefers the sale over its prece
   ])
     expect(newResult(last, { ...current, ...reason }, journal)).toBeNull();
   expect(newResult(last, current, journal.slice(1))).toBeNull();
+});
+
+it('binds a saved line to the correct prior quote and never borrows another company’s path', () => {
+  const quote = { cityId: 'kiel', cost: 14, path: ['flensburg', 'kiel'] };
+  const grid = {
+    actor: 'a',
+    phase: 'building',
+    players: { a: { cities: ['flensburg'], powered: 0 } },
+    buildOptions: [quote],
+  } as unknown as PowerGridView;
+  const next = {
+    ...grid,
+    players: { a: { ...grid.players.a!, cities: ['flensburg', 'kiel'] } },
+  };
+  const event = {
+    id: 'pg-3',
+    actor: 'a',
+    verb: 'build',
+    plantId: null,
+    cityId: 'kiel',
+    resource: null,
+    amount: 14,
+    text: '',
+  };
+  const saved = beforeCommit(grid);
+  expect(delivery(event, saved, next, true).line).toEqual(quote.path);
+  expect(delivery(event, saved, grid, true).line).toEqual([]);
+  expect(delivery({ ...event, amount: 9 }, saved, next, true).line).toEqual([]);
+  expect(
+    delivery(
+      event,
+      beforeCommit({ ...grid, self: { seatId: 'b', cash: 45 } }),
+      next,
+      true,
+    ).line,
+  ).toEqual([]);
+  expect(
+    delivery(
+      event,
+      {
+        ...saved,
+        quotes: [
+          {
+            ...grid.buildOptions[0]!,
+            path: ['flensburg', 'not-a-city', 'kiel'],
+          },
+        ],
+      },
+      next,
+      true,
+    ).line,
+  ).toEqual([]);
 });

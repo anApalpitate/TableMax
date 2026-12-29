@@ -411,7 +411,7 @@ function PriceTrack({
   );
 }
 export function FuelMarket({ study = false }: { study?: boolean }) {
-  const { grid, actor, owner, choices, open, me } = useGrid();
+  const { grid, actor, owner, choices, open, me, result } = useGrid();
   const buying = owner && !study;
   const publicView = !buying;
   const orders = choices('buy-resource');
@@ -496,6 +496,11 @@ export function FuelMarket({ study = false }: { study?: boolean }) {
                   <button
                     className="kw-warehouse"
                     data-storage={p.id}
+                    data-arrival={
+                      result?.live &&
+                      result.verb === 'buy-resource' &&
+                      result.plantId === p.id
+                    }
                     key={p.id}
                     aria-pressed={active}
                     disabled={!options.some((a) => a.plantId === p.id)}

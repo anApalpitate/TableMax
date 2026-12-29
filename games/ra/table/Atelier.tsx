@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { fetchArt, art } from './assets';
 import { Kiln } from './atelier/kiln';
 import { port, type Stage } from './atelier/riverbank';
@@ -136,7 +136,15 @@ function Standard({
 
 /** Playable elevation drawing when a browser cannot supply a WebGL context. */
 function Plan({ stage }: { stage: Stage }) {
-  const { layout: l, table: t } = stage;
+  const { layout: l, table: t, plan, receipt } = stage;
+  const swapping = !!receipt && plan.exchange;
+  const { start, oldDisk: target, head } = plan;
+  const change = (x: number, y: number, size: number, pay: boolean) => ({
+    '--coin-x': (pay ? x - l.center.x : l.center.x - x) + 'px',
+    '--coin-y': (pay ? y - l.center.y : l.center.y - y) + 'px',
+    '--coin-scale': pay ? size / l.center.w : l.center.w / size,
+    '--coin-bow': (pay ? -1 : 1) * l.scale * 0.68 + 'px',
+  });
   const placard = (p: { x: number; y: number; w: number }, key: string) => {
     const number = Number(key);
     const style = { left: p.x, top: p.y, width: p.w };
@@ -148,7 +156,31 @@ function Plan({ stage }: { stage: Stage }) {
         alt=""
       />
     ) : (
-      <span key={p.x + '-' + p.y} style={style}>
+      <span
+        key={p.x + '-' + p.y}
+        className={
+          swapping && p === l.center
+            ? 'sun-inbound'
+            : swapping && p === target
+              ? 'sun-outbound'
+              : undefined
+        }
+        style={
+          {
+            ...style,
+            ...(swapping && p === l.center
+              ? change(
+                  start?.x ?? head[0],
+                  start?.y ?? head[1],
+                  start?.w ?? l.scale * 0.65,
+                  true,
+                )
+              : swapping && p === target
+                ? change(p.x, p.y, p.w, false)
+                : {}),
+          } as CSSProperties
+        }
+      >
         {number > 0 ? number : '◆'}
       </span>
     );
@@ -228,6 +260,21 @@ function Plan({ stage }: { stage: Stage }) {
               : String(t.game.center),
           )}
         </>
+      )}
+      {swapping && !target && (
+        <span
+          className="sun-outbound sun-outbound-short"
+          style={
+            {
+              left: head[0],
+              top: head[1],
+              width: l.scale * 0.59,
+              ...change(head[0], head[1], l.scale * 0.59, false),
+            } as CSSProperties
+          }
+        >
+          ◆
+        </span>
       )}
       {l.seats.map((s) =>
         s.disks.map((p, i) => placard(p, String(t.disks(s.owner)[i] ?? 0))),

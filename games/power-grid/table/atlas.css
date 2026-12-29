@@ -288,27 +288,6 @@
   background: var(--wire);
   color: white;
 }
-.kw-landing {
-  position: absolute;
-  pointer-events: none;
-  width: 70px;
-  height: 70px;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  border: 5px solid var(--wire);
-  box-shadow: 0 0 0 4px #ffefbd;
-  animation: kw-land 1s both;
-}
-@keyframes kw-land {
-  from {
-    opacity: 1;
-    scale: 0.55;
-  }
-  to {
-    scale: 1.8;
-    opacity: 0;
-  }
-}
 @container stage (width < 900px) or (height < 400px) {
   .kw-invoice {
     width: clamp(206px, 31cqw, 250px);

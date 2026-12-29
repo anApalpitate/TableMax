@@ -22,6 +22,7 @@ import {
   city,
   resources,
   fuelName,
+  type Receipt,
   type Page,
   type Seat,
   type Table,
@@ -33,7 +34,7 @@ export const Context = createContext<
       pending: boolean;
       send: (action: Action) => void;
       open: (p: Page, company?: string) => void;
-      result: PowerGridLog | null;
+      result: Receipt | null;
     })
   | null
 >(null);

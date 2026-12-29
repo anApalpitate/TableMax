@@ -6,6 +6,8 @@ import { Atelier } from './Atelier';
 import { Audience, Controls, Header, type Props } from './Controls';
 import { Handover, Acquired } from './Settlement';
 import { Ledger, type Page } from './Ledger';
+import { passage } from './arrival';
+import { Passage } from './Passage';
 import { useReceipt } from './feedback';
 import { useBoatNudge } from './preferences';
 import type { Grasp } from './atelier/riverbank';
@@ -32,7 +34,12 @@ export default function Sun(props: TableProps & { pilot?: boolean }) {
   );
   const key = decisionKey(view);
   const draft = saved?.key === key ? saved.draft : null;
-  const { id, event, moving, activity } = useReceipt(table, props);
+  const { id, event, moving, activity } = useReceipt(
+    table,
+    props,
+    !!page || !!draft || !!grab,
+    size,
+  );
   const lastPreference = useRef(pushBoat);
   const [ignoredPush, ignore] = useState<string>();
   useLayoutEffect(() => {
@@ -54,10 +61,15 @@ export default function Sun(props: TableProps & { pilot?: boolean }) {
   const version = id + ':' + size.join('x');
   const current = useRef(version);
   const denied = locked || posting || view.paused || finished;
+  const plan = useMemo(
+    () => passage(table, layout, moving?.previous),
+    [table, layout, moving],
+  );
   const stage = useMemo(
     () => ({
       table,
       layout,
+      plan,
       draft,
       receipt: moving,
       hover: over,
@@ -69,6 +81,7 @@ export default function Sun(props: TableProps & { pilot?: boolean }) {
     [
       table,
       layout,
+      plan,
       draft,
       moving,
       over,
@@ -163,6 +176,15 @@ export default function Sun(props: TableProps & { pilot?: boolean }) {
       {!!size[0] && (
         <>
           <Atelier stage={stage} onState={present} light={!!props.light} />
+          {moving && !table.finished && (
+            <Passage
+              key={moving.id}
+              epoch={table.game.epoch}
+              plan={plan}
+              layout={layout}
+              light={status === 'flat'}
+            />
+          )}
           <div className="sun-board" inert={!!page}>
             <Header ctx={ctx} />
             <Audience ctx={ctx} />

@@ -1,8 +1,14 @@
 import { setPlaybackVolume, trackPlaybackVolume } from '@tablemax/web-host';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { TableProps } from '@tablemax/web-host';
-import type { PowerGridLog, PowerGridView } from '../types';
-import { snapshot, newResult } from './model';
+import type { PowerGridView } from '../types';
+import {
+  snapshot,
+  newResult,
+  delivery,
+  beforeCommit,
+  type Receipt,
+} from './model';
 import { sources } from '../ui/sources';
 import { resourceCues } from '../ui/saved-presentation';
 
@@ -19,16 +25,24 @@ const sounds: Record<string, keyof typeof sources> = {
   'discard-plant': 'retire',
   regions: 'regions',
 };
-export function useResult(props: TableProps, grid: PowerGridView) {
+export function useResult(
+  props: TableProps,
+  grid: PowerGridView,
+  reading: boolean,
+) {
   const now = snapshot(props, grid);
-  const last = useRef({ stamp: now, step: grid.step });
-  const [effect, show] = useState<PowerGridLog | null>(null);
+  const last = useRef({
+    stamp: now,
+    step: grid.step,
+    facts: beforeCommit(grid),
+  });
+  const [effect, show] = useState<Receipt | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
   const untrack = useRef<(() => void) | undefined>(undefined);
   const quiet = props.muted || props.view.paused;
   useLayoutEffect(() => {
-    const { stamp: prior, step } = last.current;
-    last.current = { stamp: now, step: grid.step };
+    const { stamp: prior, step, facts } = last.current;
+    last.current = { stamp: now, step: grid.step, facts: beforeCommit(grid) };
     if (
       audio.current &&
       (prior.revision !== now.revision || prior.resync !== now.resync || quiet)
@@ -40,9 +54,13 @@ export function useResult(props: TableProps, grid: PowerGridView) {
       show(null);
       return;
     }
-    if (prior.revision === now.revision) return;
+    const live = !props.reducedMotion && !document.hidden && !reading;
+    if (prior.revision === now.revision) {
+      if (!live && effect?.live) show({ ...effect, live: false });
+      return;
+    }
     const event = newResult(prior, now, grid.history);
-    show(event);
+    show(event ? delivery(event, facts, grid, live) : null);
     // Step 3 can take effect inside another action without its own log.
     const changedStep =
       prior.instanceId === now.instanceId &&

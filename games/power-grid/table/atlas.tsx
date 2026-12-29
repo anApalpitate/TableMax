@@ -1,3 +1,4 @@
+import { Connection } from './Current';
 import {
   useEffect,
   useLayoutEffect,
@@ -23,7 +24,6 @@ import {
   regionColors,
   regionPin,
   town,
-  toScreen,
   toWorld,
   zoom,
   type Camera,
@@ -319,10 +319,6 @@ export function Atlas({ study = false }: { study?: boolean }) {
     choose(id === selected ? null : id);
   };
 
-  const saved =
-    result?.verb === 'build' &&
-    result.cityId &&
-    toScreen(town(result.cityId), camera, size);
   const opened = target?.owners.length ?? 0;
   const title = choosing ? '选择相邻区域' : building ? '选址建房' : '德国电网';
   return (
@@ -446,17 +442,22 @@ export function Atlas({ study = false }: { study?: boolean }) {
                 <Icon name="target" />
               </button>
             </nav>
-            {saved && !manual && !selected && (
-              <span
-                key={result?.id}
-                className="kw-landing"
-                style={{
-                  left: saved.x,
-                  top: saved.y,
-                  ...ink(seat(result!.actor!).color),
-                }}
-              />
-            )}
+            {!study &&
+              result?.live &&
+              result.verb === 'build' &&
+              result.actor &&
+              !manual &&
+              !selected &&
+              !index && (
+                <Connection
+                  key={result.id}
+                  receipt={result}
+                  size={size}
+                  camera={camera}
+                  color={seat(result.actor).color}
+                  number={seat(result.actor).no}
+                />
+              )}
           </>
         )}
       </div>

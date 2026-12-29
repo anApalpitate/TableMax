@@ -183,3 +183,68 @@ export function newResult(
     changes.at(-1)!
   );
 }
+
+// Capture only public deltas plus the current viewer's own quote. Other
+// players may see the new city but their paths are not the builder's.
+export function beforeCommit(grid: PowerGridView) {
+  const actor = grid.actor;
+  const player = actor ? grid.players[actor] : null;
+  return {
+    actor,
+    powered: player?.powered ?? 0,
+    cities: player?.cities ?? [],
+    stock: grid.resources,
+    quotes:
+      grid.phase === 'building' && (!grid.self || grid.self.seatId === actor)
+        ? grid.buildOptions
+        : [],
+  };
+}
+export type Receipt = PowerGridLog & {
+  line: string[];
+  units: number;
+  live: boolean;
+  previousPower: number;
+};
+export function delivery(
+  event: PowerGridLog,
+  previous: ReturnType<typeof beforeCommit>,
+  grid: PowerGridView,
+  live: boolean,
+): Receipt {
+  const quote =
+    event.verb === 'build' &&
+    event.actor &&
+    previous.actor === event.actor &&
+    event.cityId &&
+    grid.players[event.actor]?.cities.includes(event.cityId)
+      ? previous.quotes.find(
+          (q) => q.cityId === event.cityId && q.cost === event.amount,
+        )
+      : undefined;
+  const path = quote?.path ?? [];
+  const valid =
+    path.length > 1 &&
+    path.at(-1) === event.cityId &&
+    previous.cities.includes(path[0]!) &&
+    path
+      .slice(1)
+      .every((id, i) =>
+        EDGES.some(
+          (e) =>
+            (e.from === path[i] && e.to === id) ||
+            (e.from === id && e.to === path[i]),
+        ),
+      );
+  const units =
+    event.verb === 'buy-resource' && event.resource
+      ? previous.stock[event.resource] - grid.resources[event.resource]
+      : 0;
+  return {
+    ...event,
+    live,
+    line: valid ? [...path] : [],
+    units: Math.max(0, units),
+    previousPower: previous.actor === event.actor ? previous.powered : 0,
+  };
+}

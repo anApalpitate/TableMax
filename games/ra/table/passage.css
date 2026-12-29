@@ -1,0 +1,239 @@
+.sun-passage {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+.sun-passage * {
+  pointer-events: none;
+}
+.sun-daylight {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 0%, #fff1ae91, transparent 52%),
+    linear-gradient(115deg, transparent 22%, #ffe1a064 48%, transparent 75%);
+  animation: sun-dawn 1.18s ease-out both;
+}
+.sun-passage[data-cue='epoch'] .sun-daylight {
+  background:
+    repeating-conic-gradient(
+      from 7deg at 50% -10%,
+      #ffe2ac45 0deg 3deg,
+      transparent 4deg 12deg
+    ),
+    linear-gradient(#ffbc6794, #ffca7230 44%, transparent);
+}
+.sun-passage svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.sun-wheel,
+.sun-salute,
+.sun-lost-stone,
+.sun-gift-stone,
+.sun-undertow {
+  position: absolute;
+}
+.sun-wheel {
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 3px 5px #85420691);
+  animation: sun-ascend 1090ms cubic-bezier(0.27, 0.15, 0.19, 1) both;
+}
+.sun-wheel svg,
+.sun-wheel b {
+  grid-area: 1/1;
+}
+.sun-wheel svg {
+  animation: sun-azimuth 1090ms both;
+}
+.sun-wheel b {
+  z-index: 1;
+  font: bold clamp(19px, 4.8cqh, 56px) Georgia;
+  color: #fffbd3;
+  text-shadow: 0 2px 2px #8e3708;
+}
+.sun-salute {
+  animation: sun-coronation 1040ms ease-out both;
+  filter: drop-shadow(0 1px 3px #8c4b0a);
+}
+.sun-undertow {
+  display: grid;
+  align-items: center;
+  animation: sun-current 0.84s ease-out var(--wait) both;
+}
+.sun-undertow i {
+  grid-area: 1/1;
+  border: 3px solid #9cfbff;
+  border-radius: 50%;
+  width: 100%;
+  height: 42%;
+  box-shadow:
+    0 0 10px #1cd1e9,
+    inset 0 0 12px #2bfbff;
+}
+.sun-undertow i + i {
+  transform: scale(0.68);
+  border-color: #fff5b6;
+}
+.sun-lost-stone,
+.sun-gift-stone {
+  object-fit: contain;
+  filter: drop-shadow(0 4px 1px #997034) drop-shadow(3px 9px 4px #02242fa3);
+  animation: sun-sink 0.78s ease-in-out both;
+}
+.sun-gift-stone {
+  animation: sun-catch 0.7s ease-in-out both;
+}
+@keyframes sun-ascend {
+  0% {
+    transform: scale(0.28) translateY(20%);
+    opacity: 0;
+  }
+  24% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  54% {
+    transform: translateY(calc(var(--sun-rise) * 0.29)) scale(1.1);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(var(--sun-rise)) scale(0.32);
+    opacity: 0;
+  }
+}
+@keyframes sun-azimuth {
+  to {
+    transform: rotate(46deg);
+  }
+}
+@keyframes sun-dawn {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  40% {
+    opacity: 0.83;
+  }
+}
+@keyframes sun-coronation {
+  0%,
+  25% {
+    opacity: 0;
+    transform: scale(0.38) rotate(-14deg);
+  }
+  53% {
+    opacity: 1;
+    transform: scale(1.02);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.35) rotate(21deg);
+  }
+}
+@keyframes sun-sink {
+  0% {
+    opacity: 0;
+    transform: scale(0.47);
+  }
+  22% {
+    opacity: 1;
+    transform: translateY(-21%) rotate(var(--spin));
+  }
+  66% {
+    opacity: 1;
+    transform: translate(var(--shift-x), var(--shift-y)) rotate(var(--spin))
+      scale(1.04);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--shift-x), calc(var(--shift-y) + 20%))
+      rotateX(72deg) scale(0.37);
+  }
+}
+@keyframes sun-current {
+  0%,
+  46% {
+    transform: scale(0.28);
+    opacity: 0;
+  }
+  73% {
+    transform: scale(1.01);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+}
+@keyframes sun-catch {
+  0% {
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  46% {
+    transform: translate(
+        calc(var(--gift-x) * 0.43),
+        calc(var(--gift-y) * 0.43 - 45%)
+      )
+      rotate(-12deg) scale(1.16);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--gift-x), var(--gift-y)) rotate(8deg) scale(0.37);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sun-flat .sun-inbound,
+  .sun-flat .sun-outbound {
+    animation: sun-trade-arc 545ms ease-in-out backwards;
+  }
+  .sun-flat .sun-outbound {
+    animation-duration: 676ms;
+  }
+  .sun-flat .sun-outbound-short {
+    animation-name: sun-trade-arc, sun-arrive;
+    animation-fill-mode: forwards;
+  }
+}
+@keyframes sun-trade-arc {
+  from {
+    transform: translate(-50%, -50%) translate(var(--coin-x), var(--coin-y))
+      scale(var(--coin-scale));
+  }
+  47% {
+    transform: translate(-50%, -50%)
+      translate(
+        calc(var(--coin-x) * 0.53 + var(--coin-bow)),
+        calc(var(--coin-y) * 0.53 - 69%)
+      )
+      scale(1.09) rotate(-13deg);
+  }
+  to {
+    transform: translate(-50%, -50%);
+  }
+}
+@keyframes sun-arrive {
+  0%,
+  53% {
+    opacity: 1;
+  }
+  88%,
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sun-passage {
+    display: none;
+  }
+}

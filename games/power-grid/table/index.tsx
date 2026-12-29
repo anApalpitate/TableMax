@@ -30,6 +30,7 @@ import { useResult } from './result';
 import './table.css';
 import './atlas.css';
 import './trade.css';
+import './current.css';
 import './books.css';
 
 function Head() {
@@ -219,43 +220,78 @@ function Effects() {
       matchMedia('(prefers-reduced-motion: reduce)').matches
     )
       return;
+    if (!result.live) return;
     const mine = result.actor === me?.seatId;
+    const company = '[data-company="' + seat(result.actor).no + '"]';
     const recipient =
-      mine && result.verb === 'buy-resource'
-        ? '[data-storage="' + result.plantId + '"]'
-        : mine && result.verb === 'supply'
+      result.verb === 'buy-resource'
+        ? '[data-storage="' + result.plantId + '"] .kw-gauge'
+        : result.verb === 'supply' && mine
           ? '.kw-purse'
           : result.verb === 'run'
-            ? '.kw-meter'
-            : '[data-company="' + seat(result.actor).no + '"]';
-    const destination = board.querySelector(recipient);
-    if (!destination?.clientWidth || !el.animate) return;
+            ? '.kw-meter .kw-city-meter'
+            : company;
+    const source =
+      result.verb === 'buy-resource'
+        ? '[data-fuel="' + result.resource + '"] .kw-bins'
+        : result.verb === 'run'
+          ? '[data-engine="' + result.plantId + '"] .kw-art'
+          : result.verb === 'supply'
+            ? '.kw-latest'
+            : '.kw-stage';
+    const start = board.querySelector(source);
+    const end =
+      board.querySelector(recipient) ?? board.querySelector('.kw-latest');
+    if (!start?.clientWidth || !end?.clientWidth) return;
     const a = el.getBoundingClientRect(),
-      b = destination.getBoundingClientRect();
-    const zoom = a.width / el.offsetWidth;
-    const x = (b.left + b.width / 2 - a.left - a.width / 2) / zoom;
-    const y = (b.top + b.height / 2 - a.top - a.height / 2) / zoom;
+      zoom = a.width / el.offsetWidth;
+    if (!zoom) return;
+    const offset = (target: Element) => {
+      const b = target.getBoundingClientRect();
+      return [
+        (b.left + b.width * 0.5 - a.left - a.width * 0.5) / zoom,
+        (b.top + b.height * 0.5 - a.top - a.height * 0.5) / zoom,
+      ] as const;
+    };
+    const [sx, sy] = offset(start),
+      [x, y] = offset(end);
+    const rising =
+      result.verb === 'buy-resource'
+        ? Math.min(82, board.clientHeight * 0.139)
+        : 24;
     const fly = el.animate(
       [
-        { opacity: 0, transform: 'scale(.65) rotate(-9deg)' },
-        {
-          opacity: 1,
-          transform: 'translateY(-20px) scale(1) rotate(6deg)',
-          offset: 0.28,
-        },
-        {
-          opacity: 1,
-          transform: 'translate(' + x + 'px,' + y + 'px) scale(.72)',
-          offset: 0.87,
-        },
         {
           opacity: 0,
-          transform: 'translate(' + x + 'px,' + y + 'px) scale(.45)',
+          transform: `translate(${sx}px,${sy}px) scale(.58) rotate(-8deg)`,
         },
+        { opacity: 1, offset: 0.15 },
+        {
+          opacity: 1,
+          transform: `translate(${(sx + x) * 0.5}px,${(sy + y) * 0.5 - rising}px) scale(1.04) rotate(4deg)`,
+          offset: 0.46,
+        },
+        {
+          opacity: 1,
+          transform: `translate(${x}px,${y}px) scale(.78)`,
+          offset: 0.9,
+        },
+        { opacity: 0, transform: `translate(${x}px,${y}px) scale(.45)` },
       ],
-      { duration: 760, easing: 'ease-in-out' },
+      { duration: 800, easing: 'ease-in-out' },
     );
-    return () => fly.cancel();
+    fly.id = 'kw-deliver';
+    // Reflow, scrolling and a new pointer decision invalidate both ends.
+    const stop = () => fly.cancel();
+    window.addEventListener('resize', stop);
+    board.addEventListener('scroll', stop, true);
+    board.addEventListener('pointerdown', stop, true);
+    return () => {
+      stop();
+      window.removeEventListener('resize', stop);
+      board.removeEventListener('scroll', stop, true);
+      board.removeEventListener('pointerdown', stop, true);
+    };
   }, [result, props.reducedMotion]);
   const reward =
     result &&
@@ -282,10 +318,14 @@ function Effects() {
           key={result.id}
           ref={token}
           className="kw-delivery"
+          data-shipment={result.verb}
           aria-hidden="true"
         >
           {result.resource ? (
-            <FuelPiece r={result.resource} />
+            <>
+              <FuelPiece r={result.resource} />
+              {result.units > 0 && <b>×{result.units}</b>}
+            </>
           ) : result.verb === 'purchase-plant' ? (
             <span className="kw-stamp">
               <PlantArt id={result.plantId!} />
@@ -293,7 +333,10 @@ function Effects() {
             </span>
           ) : (
             <>
-              <Icon name="bolt" />
+              {result.verb === 'supply' && result.actor && (
+                <Person seat={seat(result.actor)} label={false} />
+              )}
+              <Icon name={result.verb === 'supply' ? 'income' : 'bolt'} />
               {result.verb === 'supply'
                 ? '+' + income(result.amount!)
                 : result.amount + ' 城'}
@@ -337,7 +380,7 @@ function Frame(props: TableProps) {
   const guard = useRef(false);
   const active = useRef(decision);
   const pending = props.locked || posting;
-  const result = useResult(props, grid);
+  const result = useResult(props, grid, !!page);
   useLayoutEffect(() => {
     if (active.current === decision) return;
     active.current = decision;

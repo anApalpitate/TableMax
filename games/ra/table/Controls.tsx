@@ -789,6 +789,9 @@ function StageNotes({ ctx }: { ctx: Props }) {
   const current = t.game;
   const sale = t.last;
   const auction = t.auction;
+  const disasters = current.scenes.filter((c) => c.kind === 'disaster');
+  const lost = disasters.flatMap((c) => c.discarded).length;
+  const disaster = disasters[0];
   const risk = current.lot.filter(
     (item): item is Tile => item?.kind === 'disaster',
   );
@@ -845,9 +848,18 @@ function StageNotes({ ctx }: { ctx: Props }) {
         </Note>
         <Note ctx={ctx} side={1}>
           <b>
-            拍下换回 <Disk value={current.center} spent />
+            {draft?.kind === 'bid' ? (
+              <>
+                若拍下{' '}
+                <Exchange value={draft.value} received={current.center} />
+              </>
+            ) : (
+              <>
+                拍下换回 <Disk value={current.center} spent />
+              </>
+            )}
           </b>
-          <span>本时代不能再用</span>
+          <span>{current.epoch === 3 ? '换回后停用' : '下个时代可用'}</span>
         </Note>
       </>
     );
@@ -883,6 +895,22 @@ function StageNotes({ ctx }: { ctx: Props }) {
         <Note ctx={ctx} side={-1}>
           <b>再抽到拉</b>
           <span>直接结算，不开拍</span>
+        </Note>
+      ) : disaster ? (
+        <Note ctx={ctx} side={-1}>
+          <b>
+            <Player t={t} id={disaster.seat} /> {title(disaster.id)}
+            {disasters.length > 1 ? '等' : ''}
+          </b>
+          <span>
+            {lost ? (
+              <>
+                弃置 <TableValue kind="stone">{lost}</TableValue>
+              </>
+            ) : (
+              '无石板可弃'
+            )}
+          </span>
         </Note>
       ) : sale ? (
         <Note ctx={ctx} side={-1}>

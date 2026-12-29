@@ -645,7 +645,7 @@
 }
 .kw-warehouse > span:first-child,
 .kw-proof > div > span:first-child,
-.kw-possessions > span:first-child > span {
+.kw-possessions > span:first-of-type > span {
   display: block;
   position: relative;
   flex: none;
@@ -781,26 +781,6 @@
   gap: clamp(1px, 0.3cqw, 8px);
   justify-content: center;
   align-items: center;
-}
-.kw-city-meter i {
-  flex: 1;
-  height: clamp(19px, 2.6cqw, 52px);
-  max-width: 2em;
-  clip-path: polygon(
-    0 32%,
-    50% 0,
-    100% 32%,
-    100% 100%,
-    62% 100%,
-    62% 65%,
-    38% 65%,
-    38% 100%,
-    0 100%
-  );
-  background: #88aca2;
-}
-.kw-city-meter i[data-lit='true'] {
-  background: var(--lit);
 }
 @container card (width<165px) {
   .kw-spec .kw-piece,

@@ -1,3 +1,4 @@
+import { Lights } from './Current';
 import { TableValue } from '@tablemax/web-host';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { getPlant, totalStock } from '../data/catalog';
@@ -16,17 +17,39 @@ import {
   useGrid,
 } from './pieces';
 
-function Meter({ count, total }: { count: number; total: number }) {
+function Meter({
+  count,
+  total,
+  previous = count,
+}: {
+  count: number;
+  total: number;
+  previous?: number;
+}) {
   return (
     <span className="kw-city-meter" aria-hidden="true">
       {Array.from({ length: Math.max(1, total) }, (_, n) => (
-        <i key={n} data-lit={n < count} />
+        <i
+          key={n}
+          data-lit={n < count}
+          data-new={n >= previous && n < count}
+          style={{
+            animationDelay:
+              Math.min(590, 160 + Math.max(0, n - previous) * 75) + 'ms',
+          }}
+        >
+          <Lights lit={n < count} />
+        </i>
       ))}
     </span>
   );
 }
 export function Dispatch() {
-  const { actor, grid, owner, choices, open } = useGrid();
+  const { actor, grid, owner, choices, open, result } = useGrid();
+  const run =
+    result?.live && result.verb === 'run' && result.actor === actor?.id
+      ? result
+      : null;
   const company = grid.players[actor!.id]!;
   const runs = choices('run');
   const end = choices('finish');
@@ -44,7 +67,13 @@ export function Dispatch() {
             const options = runs.filter((a) => a.plantId === p.id);
             const output = getPlant(p.id).output;
             return (
-              <div key={p.id} data-powered={used} className="kw-generator">
+              <div
+                key={p.id}
+                data-powered={used}
+                data-engine={p.id}
+                data-start={run?.plantId === p.id}
+                className="kw-generator"
+              >
                 <Card id={p.id} stock={p.resources} />
                 {owner && options.length > 0 ? (
                   <div className="kw-switches">
@@ -95,7 +124,11 @@ export function Dispatch() {
             </strong>
             <span>城</span>
           </div>
-          <Meter count={available} total={total} />
+          <Meter
+            count={available}
+            total={total}
+            previous={run?.previousPower ?? available}
+          />
           <button className="kw-details" onClick={() => open('income')}>
             最高可收 {income(available)} 币 <Icon name="income" />
           </button>

@@ -14,10 +14,15 @@ export async function watchMotion(
   names,
   at,
   group = selector,
+  revision,
 ) {
   const probe = await client.frame.evaluateHandle(
-    ({ selector, names, at, group }) => {
-      const old = new Set(document.querySelectorAll(selector));
+    ({ selector, names, at, group, revision }) => {
+      // Random outcomes cannot be predicted before the move. In that case
+      // bind to the newly saved revision, not a previous copy of the layer.
+      const old = new Set(
+        revision === undefined ? document.querySelectorAll(selector) : [],
+      );
       let stop = false;
       let held = [];
       let resolve;
@@ -31,6 +36,14 @@ export async function watchMotion(
       }, 12000);
       const observe = async () => {
         if (stop) return;
+        const room = document.querySelector('.room-root');
+        if (
+          revision !== undefined &&
+          Number(room?.dataset.roomRevision) !== revision
+        ) {
+          requestAnimationFrame(observe);
+          return;
+        }
         const node = Array.from(document.querySelectorAll(selector)).find(
           (el) => !old.has(el),
         );
@@ -102,7 +115,7 @@ export async function watchMotion(
         },
       };
     },
-    { selector, names, at, group },
+    { selector, names, at, group, revision },
   );
   return async (env, label, revision, check) => {
     try {

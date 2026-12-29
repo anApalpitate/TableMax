@@ -1,3 +1,4 @@
+import { watchMotion } from '../../support/motion-check.mjs';
 import assert from 'node:assert/strict';
 import * as game from '../../../../games/ra/index.ts';
 import { withBlockedSave } from '../../support/blocked-save.mjs';
@@ -69,6 +70,10 @@ await verifyTable('ra', async (env) => {
       const admin = await open('host', undefined, { surface: 'spatial' });
       const phone = await open('phone', start, { surface: 'flat' });
       await phone.page.setViewportSize({ width: 568, height: 320 });
+      for (const c of [admin, phone]) {
+        await c.page.emulateMedia({ reducedMotion: 'no-preference' });
+        await c.frame.locator('.sun-bank[data-still="false"]').waitFor();
+      }
       await placed(admin, 'standard');
       await placed(phone, 'light');
       privacy(host(), tokens.map(view));
@@ -91,6 +96,27 @@ await verifyTable('ra', async (env) => {
           .count(),
         0,
       );
+      const preview = board(active).locator('.sun-note .sun-trade');
+      assert.deepEqual(await preview.locator('.sun-token').allTextContents(), [
+        String(legal.disk),
+        String(current().center),
+      ]);
+      assert.equal(
+        await preview.locator('.sun-token[data-spent=true]').count(),
+        1,
+      );
+      assert.equal(
+        await board(admin).locator('.sun-note .sun-trade').count(),
+        0,
+      );
+      await active
+        .capture('offer', () => {
+          const line = document.querySelector(
+            '.sun-note .sun-trade',
+          ).parentElement;
+          return { visible: line.scrollWidth <= line.clientWidth + 1 };
+        })
+        .then((size) => assert(size.visible));
       const before = active.checkpoint();
       const confirm = object(active, 'confirm-bid');
       await withBlockedSave(env, scene, async () => {
@@ -178,6 +204,7 @@ await verifyTable('ra', async (env) => {
       await admin.page.setViewportSize(original);
       let readDuringTurn = false,
         enlargedTile = false;
+      const seenScenes = new Set();
       const eras = [current().epoch];
       let steps = 0;
       let disasters = 0;
@@ -198,6 +225,20 @@ await verifyTable('ra', async (env) => {
           options[0];
         assert(action);
         if (action.type === 'discard') disasters++;
+        const wasReading = !readDuringTurn;
+        // Never assume an animation after a burst of revisions. Let both
+        // clients display the preceding revision before the candidate move.
+        if (
+          !wasReading &&
+          seenScenes.size < 4 &&
+          (current().auction ||
+            current().pending ||
+            !seenScenes.has('sun') ||
+            current().phase === 'godChain' ||
+            action.type === 'spendGod' ||
+            !seenScenes.has('epoch'))
+        )
+          await Promise.all([admin.sync(), phone.sync()]);
         await act(t, action);
         steps++;
         if (!readDuringTurn && actor() === start) {
@@ -246,7 +287,106 @@ await verifyTable('ra', async (env) => {
           }
         }
         privacy(host(), tokens.map(view));
-        if (current().scenes.some((cue) => cue.kind === 'won')) exchanges++;
+        const cues = current().scenes;
+        if (cues.some((cue) => cue.kind === 'won')) exchanges++;
+        const moment =
+          cues.some((c) => c.kind === 'settlement') &&
+          current().phase !== 'ended'
+            ? 'epoch'
+            : cues.some((c) => c.kind === 'disaster' && c.discarded.length)
+              ? 'loss'
+              : cues.some((c) => c.kind === 'won' && c.tiles.length > 1)
+                ? 'win'
+                : cues.some((c) => c.kind === 'ra')
+                  ? 'sun'
+                  : '';
+        if (
+          moment &&
+          !seenScenes.has(moment) &&
+          !wasReading &&
+          current().phase !== 'ended'
+        ) {
+          seenScenes.add(moment);
+          const revision = host().revision;
+          const cue = moment === 'win' ? 'collect' : moment;
+          const selector = '.sun-passage[data-cue=' + cue + ']';
+          await Promise.all(
+            [admin, phone].map(async (c) => {
+              const item =
+                moment === 'loss'
+                  ? '.sun-lost-stone'
+                  : moment === 'win'
+                    ? '.sun-salute'
+                    : '.sun-daylight';
+              const exchange =
+                moment === 'win' && c === phone
+                  ? await watchMotion(
+                      c,
+                      '.sun-flat .sun-inbound',
+                      ['sun-trade-arc', 'sun-arrive'],
+                      335,
+                      '.sun-flat',
+                      revision,
+                    )
+                  : null;
+              const sample = await watchMotion(
+                c,
+                selector + ' ' + item,
+                [
+                  'sun-ascend',
+                  'sun-dawn',
+                  'sun-coronation',
+                  'sun-current',
+                  'sun-sink',
+                  'sun-catch',
+                  'sun-azimuth',
+                ],
+                moment === 'loss'
+                  ? cues.some((x) => x.kind === 'won')
+                    ? 820
+                    : 415
+                  : moment === 'win'
+                    ? 420
+                    : 372,
+                selector,
+                revision,
+              );
+              if (exchange)
+                await exchange(env, 'disks', revision, ({ animated }) => {
+                  assert.equal(
+                    animated.filter((name) => name === 'sun-trade-arc').length,
+                    2,
+                  );
+                });
+              await sample(env, moment, revision, async () => {
+                const layer = board(c).locator(selector);
+                assert.equal(await layer.getAttribute('aria-hidden'), 'true');
+                assert.equal(
+                  await layer.locator('button,input,.sun-token').count(),
+                  0,
+                );
+                assert.equal(
+                  await layer.locator('.sun-lost-stone').count(),
+                  cues
+                    .filter((x) => x.kind === 'disaster')
+                    .flatMap((x) => x.discarded).length,
+                );
+                if (moment === 'epoch')
+                  assert.equal(
+                    await layer.locator('.sun-wheel b').innerText(),
+                    current().epoch === 2 ? 'Ⅱ' : 'Ⅲ',
+                  );
+                if (moment === 'win' && c === phone)
+                  assert.equal(
+                    await layer.locator('.sun-gift-stone').count(),
+                    cues.find((x) => x.kind === 'won').tiles.length,
+                  );
+              });
+            }),
+          );
+          await active.sync();
+          assert.equal(await board(active).locator('.sun-passage').count(), 0);
+        }
         if (!eras.includes(current().epoch)) {
           eras.push(current().epoch);
           await admin.sync();
@@ -257,6 +397,7 @@ await verifyTable('ra', async (env) => {
           assert.equal(await board(admin).locator('.sun-tally').count(), 0);
         }
       }
+      assert.deepEqual([...seenScenes].sort(), ['epoch', 'loss', 'sun', 'win']);
       assert.deepEqual(eras, [1, 2, 3]);
       assert(enlargedTile && readDuringTurn);
       assert.equal(current().phase, 'ended');
