@@ -173,6 +173,22 @@
 .kw-lineitems > * {
   flex: none;
 }
+.kw-table button.kw-compare {
+  display: grid;
+  justify-items: start;
+  text-align: left;
+  padding: 5px 9px;
+  gap: 2px;
+  background: #124c50;
+  color: #fff6dc;
+  border-left: 5px solid #e5b552;
+  font-size: 16px;
+}
+.kw-compare span:first-child {
+  font-size: 18px;
+  font-weight: 800;
+  color: #ffdf8d;
+}
 .kw-berths {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

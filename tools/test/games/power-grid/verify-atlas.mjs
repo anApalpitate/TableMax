@@ -363,7 +363,29 @@ await verifyTable('power-grid', async (env) => {
                 build,
                 'Expected an affordable city with a paid connection after the opening city',
               );
+              const alt = grid.buildOptions.find((b) => b.cost !== build.cost);
+              if (alt) await selectCity(client, alt.cityId);
               const invoice = await selectCity(client, build.cityId);
+              if (alt) {
+                const swap = invoice.locator('.kw-compare');
+                assert.ok(
+                  (await swap.textContent()).includes(alt.cost + ' 电币'),
+                );
+                await press(client, swap);
+                assert.equal(
+                  await invoice.locator('h2').textContent(),
+                  getCity(alt.cityId).name,
+                );
+                await press(client, swap);
+                assert.equal(
+                  await invoice.locator('h2').textContent(),
+                  getCity(build.cityId).name,
+                );
+                if (index === 0 && build.connectionCost)
+                  await client.capture('compare-towns', () => ({
+                    width: innerWidth,
+                  }));
+              }
               await verifyRoute(client, invoice, build, cash);
               const quality = index === 0 ? 'light' : 'standard';
               if (build.connectionCost > 0 && !connected.has(quality)) {

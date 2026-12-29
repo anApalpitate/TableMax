@@ -73,6 +73,7 @@ export function Atlas({ study = false }: { study?: boolean }) {
   const building = grid.phase === 'building' && !study && owner;
   const [area, setArea] = useState<string[]>([]);
   const [selection, select] = useState<string | null>(null);
+  const [comparison, compare] = useState<string | null>(null);
   const [leg, focus] = useState<number | null>(null);
   const [hover, pointAt] = useState<string | null>(null);
   const [index, showIndex] = useState(false);
@@ -98,6 +99,12 @@ export function Atlas({ study = false }: { study?: boolean }) {
   const selected = selection && map.index[selection]?.active ? selection : null;
   const target = selected ? map.index[selected] : null;
   const quote = grid.buildOptions.find((b) => b.cityId === selected);
+  const other =
+    building &&
+    quote &&
+    grid.buildOptions.find(
+      (b) => b.cityId === comparison && b.cityId !== selected,
+    );
   const action = choices('build').find((c) => c.cityId === selected);
   const edges = routeLegs(quote?.path ?? []);
   const match = choices('select-regions').find(
@@ -125,6 +132,13 @@ export function Atlas({ study = false }: { study?: boolean }) {
           49,
           2.6,
         );
+      if (other && !showLine)
+        return fit(
+          [...path.map(town), target, town(other.cityId)],
+          size,
+          Math.min(72, size.height * 0.22),
+          1.95,
+        );
       if (path.length > 1)
         return fit(
           path.map(town),
@@ -142,6 +156,8 @@ export function Atlas({ study = false }: { study?: boolean }) {
   };
   const camera = manual && !choosing ? bound(manual, size) : auto();
   const choose = (id: string | null) => {
+    if (!id) compare(null);
+    else if (building && quote && id !== selected) compare(quote.cityId);
     select(id);
     pan(null);
     focus(null);
@@ -491,6 +507,22 @@ export function Atlas({ study = false }: { study?: boolean }) {
             </button>
           </div>
           <div key={selected} className="kw-lineitems">
+            {other && (
+              <button
+                className="kw-compare"
+                onClick={() => choose(other.cityId)}
+                aria-label={
+                  '切换到' + city(other.cityId) + '，' + other.cost + '电币'
+                }
+              >
+                <span>
+                  ↔ {city(other.cityId)} · {other.cost} 电币
+                </span>
+                <span>
+                  地皮 {other.buildingCost} ＋ 线路 {other.connectionCost}
+                </span>
+              </button>
+            )}
             <div className="kw-berths">
               {Array.from({ length: 3 }, (_, n) => (
                 <span
