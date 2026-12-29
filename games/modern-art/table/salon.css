@@ -182,7 +182,6 @@
 }
 .ma-room,
 .ma-sunlight,
-.ma-flare,
 .ma-fx {
   position: absolute;
   inset: 0;
@@ -568,44 +567,6 @@
 .ma-fx {
   z-index: 6;
   overflow: hidden;
-}
-.ma-flare {
-  opacity: 0;
-  background: radial-gradient(ellipse, #fff7bc 0%, transparent 59%);
-}
-.ma-flare[data-kind='open'] {
-  background: repeating-linear-gradient(
-    -40deg,
-    transparent 0 8%,
-    #ffce725e 8.5% 11%
-  );
-}
-.ma-flare[data-kind='once'] {
-  background: repeating-conic-gradient(
-    #fff6ae53 0deg 3deg,
-    transparent 5deg 24deg
-  );
-}
-.ma-flare[data-kind='fixed'] {
-  background: repeating-linear-gradient(
-    82deg,
-    #ffb05e42 0 9%,
-    transparent 10% 15%
-  );
-}
-.ma-flare[data-kind='sealed'] {
-  background: conic-gradient(
-    transparent 0deg 42deg,
-    #911c4580 43deg 136deg,
-    transparent 137deg 221deg,
-    #911c4580 222deg 318deg,
-    transparent 320deg
-  );
-}
-.ma-flare[data-kind='double'] {
-  background:
-    radial-gradient(circle at 35% 45%, #ffe7a67e, transparent 45%),
-    radial-gradient(circle at 65% 45%, #fff3a686, transparent 45%);
 }
 .ma-coin,
 .ma-consignment {

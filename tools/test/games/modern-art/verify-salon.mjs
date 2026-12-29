@@ -1,6 +1,12 @@
+import { listenForClips } from '../../support/playing-clips.mjs';
+import { withBlockedSave } from '../../support/blocked-save.mjs';
+import { createHash } from 'node:crypto';
+import { join } from 'node:path';
+import { captureBrowserScreenshot } from '../../support/screenshots.mjs';
 import { checkBidEntry } from '../../support/bid-entry.mjs';
 import assert from 'node:assert/strict';
 import * as game from '../../../../games/modern-art/index.ts';
+import { auctionNames } from '../../../../games/modern-art/ui/public/labels.ts';
 import { cardName } from '../../../../games/modern-art/table/catalogue.ts';
 import { verifyTable, withTable } from '../../support/source-table.mjs';
 
@@ -8,6 +14,80 @@ const board = (client) => client.frame.locator('.ma-salon');
 const button = (scope, name) =>
   scope.getByRole('button', { name, exact: true });
 
+async function captureEntrance(env, client, kind, revision) {
+  await client.sync();
+  const layer = board(client).locator('[data-auction-entrance="' + kind + '"]');
+  await layer.waitFor({ timeout: 2200 });
+  const metrics = await layer.evaluate(async (el) => {
+    const animations = el.getAnimations({ subtree: true });
+    const seal = el.querySelector('.ma-entrance__seal');
+    const strip = el.querySelector('.ma-entrance__banner');
+    const box = el.getBoundingClientRect();
+    const view = el.closest('.ma-salon').getBoundingClientRect();
+    const first = getComputedStyle(
+      el.querySelector('.ma-entrance__rays'),
+    ).transform;
+    await new Promise((ok) =>
+      requestAnimationFrame(() => requestAnimationFrame(ok)),
+    );
+    const moved =
+      first !==
+      getComputedStyle(el.querySelector('.ma-entrance__rays')).transform;
+    // Sample the same hold frame on fast and slow renderers.
+    for (const a of animations) {
+      a.pause();
+      a.currentTime = 600;
+    }
+    const bounds = [
+      seal,
+      strip.querySelector('strong'),
+      strip.querySelector('p'),
+    ].map((node) => node.getBoundingClientRect());
+    return {
+      full:
+        Math.abs(view.width - box.width) < 1 &&
+        Math.abs(view.height - box.height) < 1,
+      title: strip.querySelector('strong').textContent,
+      duration: animations
+        .map((a) => a.effect.getTiming().duration)
+        .sort((a, b) => a - b),
+      moved,
+      visible:
+        bounds.every(
+          (r) =>
+            r.height > 0 && r.top >= box.top - 1 && r.bottom <= box.bottom + 1,
+        ) && Number(getComputedStyle(el).opacity) === 1,
+      passive:
+        getComputedStyle(el).pointerEvents === 'none' &&
+        !el.contains(
+          document.elementFromPoint(
+            box.left + box.width / 2,
+            box.top + box.height / 2,
+          ),
+        ),
+    };
+  });
+  assert.deepEqual(metrics, {
+    full: true,
+    title: auctionNames[kind],
+    duration: [700, 1600, 1600, 1600, 1600],
+    moved: true,
+    visible: true,
+    passive: true,
+  });
+  const name = 'salon-' + client.device + '-entrance-' + kind + '.png';
+  const png = await captureBrowserScreenshot(client.page, {
+    path: join(env.output, name),
+    animations: 'allow',
+  });
+  env.report.captures.push({
+    name,
+    metrics,
+    sha256: createHash('sha256').update(png).digest('hex'),
+    revision,
+    viewport: client.page.viewportSize(),
+  });
+}
 const checkedPrices = new Set();
 async function chooseAction(
   client,
@@ -181,6 +261,27 @@ await verifyTable('modern-art', async (env) => {
         0,
       );
 
+      const entrances = new Set();
+      env.report.sounds = [];
+      const clips = {
+        open: 'auction-open-v2',
+        once: 'auction-once-v2',
+        sealed: 'auction-sealed-v2',
+        fixed: 'auction-fixed-v2',
+        double: 'double-open-v2',
+      };
+      const sounds = await listenForClips(
+        admin,
+        'modern-art',
+        Object.values(clips),
+        env.report,
+      );
+      let joined = false;
+      const quiet = Array.from(clients.values()).find((c) => c !== phone);
+      for (const c of [admin, phone]) {
+        await c.page.emulateMedia({ reducedMotion: 'no-preference' });
+        await c.frame.locator('.ma-salon[data-still="false"]').waitFor();
+      }
       const modes = new Set();
       const photographed = new Set();
       const rounds = [];
@@ -268,6 +369,16 @@ await verifyTable('modern-art', async (env) => {
               });
               assert(measured, 'Short-screen offer confirmation is clipped');
               shortScreenOffer = true;
+              await withBlockedSave(env, 'formal-salon', async () => {
+                await control.tap();
+                await board(client).locator('.ma-failure').waitFor();
+                assert.equal(host().revision, unchanged.revision);
+                for (const c of [phone, admin])
+                  assert.equal(
+                    await board(c).locator('.ma-entrance').count(),
+                    0,
+                  );
+              });
             }
             if (candidate.type === 'sealed-bid') {
               assert.equal(gameView.self.sealedBid, null);
@@ -289,6 +400,44 @@ await verifyTable('modern-art', async (env) => {
 
         const after = g();
         const last = after.latest;
+        const kind = after.auction?.kind;
+        if (kind && (last?.verb === 'offer' || last?.verb === 'double-add')) {
+          if (!entrances.has(kind)) {
+            entrances.add(kind);
+            await Promise.all(
+              [admin, phone].map((c) =>
+                captureEntrance(env, c, kind, host().revision),
+              ),
+            );
+            await sounds.check(host().revision, [clips[kind]]);
+            await quiet.sync();
+            assert.equal(
+              await board(quiet).locator('[data-auction-entrance]').count(),
+              0,
+            );
+          }
+          if (!joined && last.verb === 'double-add') {
+            await board(admin)
+              .locator('[data-auction-entrance="' + kind + '"]')
+              .waitFor();
+            assert.notEqual(kind, 'double');
+            joined = true;
+            await button(board(admin), '记录').click();
+            const ledger = board(admin).getByRole('dialog', {
+              name: '拍卖记录',
+            });
+            await ledger.waitFor();
+            assert.equal(await board(admin).locator('.ma-entrance').count(), 0);
+            await button(ledger, '关闭').click();
+            await ledger.waitFor({ state: 'detached' });
+          }
+        } else if (steps < 6) {
+          await admin.sync();
+          assert.equal(
+            await board(admin).locator('[data-auction-entrance]').count(),
+            0,
+          );
+        }
         if (candidate.type === 'add-double' && after.auction) {
           assert.equal(after.auction.cards.length, 2);
           assert.equal(after.auction.seller, gameView.self.seatId);
@@ -375,6 +524,8 @@ await verifyTable('modern-art', async (env) => {
         'sealed',
       ]);
       assert(shortScreenOffer && pairedSales > 0 && sealedSales > 0);
+      assert.deepEqual(entrances, modes);
+      assert(joined);
 
       await button(board(admin), '记录').click();
       const history = board(admin).getByRole('dialog', { name: '拍卖记录' });

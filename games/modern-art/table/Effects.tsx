@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { setPlaybackVolume, trackPlaybackVolume } from '@tablemax/web-host';
 import { ModernArtSoundPlayer } from '../ui/sound-player';
+import { AuctionSpotlight } from '../ui/AuctionSpotlight';
 import { useMuseum } from './cabinet';
 import { salePayee, type Game } from './catalogue';
 
@@ -140,17 +141,6 @@ function perform(root: HTMLElement, game: Game) {
       );
     });
   } else if (event === 'offer' || event === 'double-add') {
-    const mark = root.querySelector('.ma-flare');
-    if (!game.self)
-      play(
-        mark,
-        [
-          { opacity: 0, transform: 'scale(.78)' },
-          { opacity: 0.87, offset: 0.23 },
-          { opacity: 0, transform: 'scale(1.12)' },
-        ],
-        { duration: 1040, easing: 'ease-out' },
-      );
     play(root.querySelector('.ma-headline'), [
       { filter: 'brightness(1.8)' },
       { filter: 'brightness(1)' },
@@ -177,6 +167,7 @@ export function Effects() {
   const silent = muted || !live;
   const id = game.latest?.id;
   const before = useRef({ resync, id });
+  const [opening, setOpening] = useState<string | null>(null);
   const cleanup = useRef<(() => void) | undefined>(undefined);
   useEffect(() => {
     const audio = new Audio();
@@ -233,9 +224,33 @@ export function Effects() {
     const sound = cue(game);
     if (!silent && sound && sounds[sound])
       playback.current?.enqueue(sounds[sound], true);
-    if (!reducedMotion && root.current)
-      cleanup.current = perform(root.current.closest('.ma-salon')!, game);
+    if (reducedMotion || !root.current) return;
+    const cancel = perform(root.current.closest('.ma-salon')!, game);
+    const verb = game.latest?.verb;
+    if (!game.auction || (verb !== 'offer' && verb !== 'double-add')) {
+      cleanup.current = cancel;
+      return;
+    }
+    // A double auction opens again with the joined painting's actual method.
+    setOpening(id);
+    const timer = window.setTimeout(() => setOpening(null), 1600);
+    cleanup.current = () => {
+      cancel();
+      window.clearTimeout(timer);
+      setOpening(null);
+    };
   }, [id, resync, live, reducedMotion, silent, game]);
+  // Dismiss locally on the first input without consuming the original action.
+  useEffect(() => {
+    if (!opening) return;
+    const dismiss = () => setOpening(null);
+    document.addEventListener('pointerdown', dismiss, true);
+    document.addEventListener('keydown', dismiss, true);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss, true);
+      document.removeEventListener('keydown', dismiss, true);
+    };
+  }, [opening]);
   useLayoutEffect(() => {
     const table = root.current!.closest<HTMLElement>('.ma-salon')!;
     let width = table.clientWidth,
@@ -254,7 +269,9 @@ export function Effects() {
   }, []);
   return (
     <div ref={root} aria-hidden="true" className="ma-fx">
-      <div className="ma-flare" data-kind={game.auction?.kind} />
+      {live && !reducedMotion && opening === id && game.auction && (
+        <AuctionSpotlight key={id} kind={game.auction.kind} />
+      )}
       {Array.from(
         { length: game.roundResult ? game.seatOrder.length : 3 },
         (_, n) => (
