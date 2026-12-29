@@ -28,7 +28,7 @@
 }
 .rk-screen[data-rk-world] .rk-turn-bar {
   background: linear-gradient(141deg, #123933, #176350 66%, #0e5341);
-  border-radius: 26px 12px;
+  border-radius: 12px;
   box-shadow: 0 2px #c79149;
 }
 .rk-screen[data-rk-world]
@@ -89,7 +89,7 @@
   text-wrap: balance;
 }
 .rk-screen[data-rk-world] .rk-empty-table {
-  border-radius: 34px 12px;
+  border-radius: 18px;
   isolation: isolate;
 }
 .rk-screen[data-rk-world] .rk-empty-table > p {
@@ -141,7 +141,7 @@
   }
   .rk-screen[data-rk-world][data-rk-layout='H'] .rk-empty-table {
     min-height: min(39vh, calc(410 * var(--rk-unit)));
-    border-radius: calc(75 * var(--rk-unit)) calc(24 * var(--rk-unit));
+    border-radius: calc(32 * var(--rk-unit));
   }
   .rk-screen[data-rk-world][data-rk-layout='H'] .rk-empty-table .rk-inlay {
     width: calc(480 * var(--rk-unit));
@@ -196,7 +196,7 @@
   flex: 1 1 0;
   padding: 12px;
   border-width: 9px;
-  border-radius: 32px 18px;
+  border-radius: 18px;
   background:
     radial-gradient(ellipse at 50% 38%, #4cbf891d, #07352e22 65%, #001a2b77)
       padding-box,
@@ -211,7 +211,7 @@
   pointer-events: none;
   inset: 9px;
   border: 1px solid #decb8357;
-  border-radius: 28px 12px;
+  border-radius: 14px;
 }
 .rk-screen[data-rk-world] .rk-table[data-rk-shelves]::after {
   inset: 15px;
@@ -368,7 +368,7 @@
 
   .rk-screen[data-rk-world][data-rk-layout='P'] .rk-turn-bar {
     padding: 1px 5px 1px 8px;
-    border-radius: 22px 11px;
+    border-radius: 12px;
   }
 
   .rk-screen[data-rk-world][data-rk-layout='P'] .rk-turn-identity strong {

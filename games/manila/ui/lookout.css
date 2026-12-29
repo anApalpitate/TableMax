@@ -91,7 +91,7 @@
   border: 1px solid #f5cf8e;
   font-size: clamp(16px, 1.4vw, 23px);
   padding: 2px 9px;
-  border-radius: 15px 6px;
+  border-radius: 8px;
   line-height: 1.25;
   box-shadow: 0 3px 4px #09272966;
 }
@@ -144,7 +144,7 @@
   text-align: left;
   gap: 1px 9px;
   border-left: 6px solid var(--cargo-color);
-  border-radius: 16px 12px;
+  border-radius: 10px;
 }
 .mn-survey-index button .mn-cargo-art {
   width: 44px;

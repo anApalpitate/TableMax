@@ -77,7 +77,7 @@
   box-shadow:
     inset 0 2px #fff2,
     inset 0 -3px #001e25b8;
-  border-radius: 12px 4px;
+  border-radius: 8px;
   color: #fff1c5;
 }
 
@@ -226,7 +226,7 @@
   font-size: var(--key);
   background: linear-gradient(0deg, #25264b, #384e71);
   border: 1.5px solid #ffd780;
-  border-radius: 1em 0.21em 1em 0.21em;
+  border-radius: 8px;
   line-height: 1.5;
   padding: 0.067em 0.72em 0.067em 0.33em;
   box-shadow: 0 0.14em 0 #301e24;
@@ -323,7 +323,7 @@
   max-width: 14.4em;
   border: 1px solid #e4af54;
   background: linear-gradient(#2b426d, #182745 77%);
-  border-radius: 1em 0.18em 1em 0.18em;
+  border-radius: 8px;
   box-shadow:
     0 3px 0 #561e1e,
     0 3px 7px #0b122ea6;
@@ -387,7 +387,7 @@
   position: absolute;
   z-index: 1;
   top: 9%;
-  border-radius: 0.42em 0.08em 0.42em 0.08em;
+  border-radius: 5px;
   padding: 0.14em 0.23em;
   background: #7f2336;
   border: 1px solid var(--gold);
@@ -421,7 +421,7 @@
 }
 .avl-seat[data-compact='true'] .avl-plaque {
   width: 98%;
-  border-radius: 9px 3px;
+  border-radius: 6px;
 }
 .avl-seat[data-compact='true'] .avl-name {
   font-size: 16px;
@@ -549,7 +549,7 @@
     inset 0 0 0 2px #d69a3a,
     0 0.135em 0 #8a3c20,
     0 0.19em 0.34em #2715238c;
-  border-radius: 0.86em 0.21em 0.86em 0.21em;
+  border-radius: 8px;
 }
 .avl button.avl-commit:disabled {
   background: linear-gradient(#eed7ae, #d3b592);
@@ -616,7 +616,7 @@
   color: #40231b;
   background: #23172c;
   border: 2px solid #efc875;
-  border-radius: 1.3em 0.44em 1.3em 0.44em;
+  border-radius: 14px;
   max-width: min(93dvw, 61em);
   min-width: min(76dvw, 42em);
   width: fit-content;
@@ -995,7 +995,7 @@
 .avl-station span {
   font-family: var(--tm-display);
   box-shadow: 0 2px 5px #160c0a98;
-  border-radius: 4px 14px;
+  border-radius: 8px;
   background: linear-gradient(#234736, #0c3029);
   border: 1px solid #e4c587;
 }
@@ -1013,7 +1013,7 @@
 }
 .avl .avl-seat .avl-plaque {
   border: 1px solid #e0b46b;
-  border-radius: 4px 12px 4px 12px;
+  border-radius: 8px;
   box-shadow:
     inset 0 0 0 2px #623b2150,
     0 2px 5px #180e0ad4;
@@ -1067,7 +1067,7 @@
   font-family: var(--tm-display);
 }
 .avl .avl-commit {
-  border-radius: 5px 13px;
+  border-radius: 8px;
   background: linear-gradient(#fff4d3, #ebc374);
   box-shadow:
     inset 0 0 0 2px #b78a4a,
@@ -1153,7 +1153,7 @@
   padding: 8px 10px;
   background: #fff8e7;
   border: 1px solid #ca9e61;
-  border-radius: 5px 10px;
+  border-radius: 8px;
 }
 .avl-paper .avl-seats-book li > div {
   min-width: 0;

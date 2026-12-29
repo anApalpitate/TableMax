@@ -1703,7 +1703,7 @@
 .mh-plain .mh-plaque.mh-offer,
 .mh-plain .mh-cargo-label {
   background: linear-gradient(165deg, #175454e8, #0a2a3cf2);
-  border-radius: 16px 7px;
+  border-radius: 10px;
   gap: 0.2em;
 }
 .mh-plain .mh-plaque.mh-offer > b,
@@ -1713,7 +1713,7 @@
 .mh-plain .mh-bidding {
   background: linear-gradient(90deg, #0c353dd6, #215857f0, #0c353dd6);
   color: #fff3cb;
-  border-radius: 16px 7px;
+  border-radius: 10px;
 }
 .mh-plain[data-layout='coast'],
 .mh-table[data-role='host'] .mh-plain[data-layout='board'] {
@@ -1948,7 +1948,7 @@
   gap: 0.24em;
 }
 .mh-final-ranks article {
-  border-radius: 12px 5px;
+  border-radius: 8px;
   box-shadow: 0 2px 2px #6b3b1212;
 }
 .mh-final-ranks article[data-winner='true'] {
@@ -1995,7 +1995,7 @@
 .mh-table[data-role='player'] .mh-ledger .mh-cash-head {
   background: linear-gradient(130deg, #124657, #146257);
   padding: 0.28em 0.5em;
-  border-radius: 13px 5px;
+  border-radius: 8px;
   color: #fff4d2;
   box-shadow: 0 2px #a86b2a;
 }
@@ -2085,7 +2085,7 @@
     border: 1px solid #f8d6849c;
     background: #225862;
     color: #fff2ce;
-    border-radius: 12px 5px;
+    border-radius: 8px;
     flex: none;
     gap: 4px;
   }

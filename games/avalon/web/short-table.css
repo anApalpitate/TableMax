@@ -286,7 +286,7 @@
     min-width: 0;
     min-height: 65px;
     height: auto;
-    border-radius: 14px 8px 14px 8px;
+    border-radius: 10px;
     gap: 1px;
     padding: 5px 3px;
     border: 1px solid #e6bc7b;

@@ -195,7 +195,7 @@
 .ra-table[data-ra-world] .ra-personal,
 .ra-table[data-ra-world] .ra-actions,
 .ra-table[data-ra-world] .ra-compact-auction {
-  border-radius: 22px 12px;
+  border-radius: 14px;
   box-shadow:
     inset 0 1px #fffbdc80,
     0 3px #825d3b,
@@ -206,7 +206,7 @@
   outline-offset: 2px;
 }
 .ra-table[data-ra-world] .ra-compact-auction article {
-  border-radius: 22px 10px;
+  border-radius: 10px;
 }
 .ra-table[data-ra-world] .ra-compact-auction article[data-active='true'] {
   background: #1b5952;

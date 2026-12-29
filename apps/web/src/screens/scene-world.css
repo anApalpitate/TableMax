@@ -33,7 +33,7 @@
     0 2px #b2915c;
 }
 .box-screen[data-box-world] > .hero:has(.box-game-title) {
-  border-radius: 30px 16px 30px 16px;
+  border-radius: 18px;
   background:
     radial-gradient(
       ellipse at 12% 0,
@@ -231,7 +231,7 @@
   padding: clamp(16px, 4vw, 38px);
   color: #fffae8;
   border: 5px solid #966136;
-  border-radius: 42px 22px;
+  border-radius: 22px;
   background: #104a44;
   background:
     radial-gradient(
@@ -667,7 +667,7 @@
   [data-player-root] main.game-loading[data-box-world] {
     gap: 9px 22px;
     padding: 18px 24px;
-    border-radius: 26px 15px;
+    border-radius: 16px;
   }
   [data-player-root]
     main.game-loading[data-box-world]:has(.game-loading__cover) {

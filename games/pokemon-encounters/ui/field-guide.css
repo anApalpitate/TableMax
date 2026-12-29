@@ -210,7 +210,7 @@
     linear-gradient(173deg, #fffdf1e8 6%, #fff8d9b0 44%, #b6d9aa9c),
     repeating-linear-gradient(125deg, #6b97500b 0 2px, transparent 2px 5px);
   border-color: #81683754;
-  border-radius: 18px 7px;
+  border-radius: 10px;
   box-shadow:
     inset 0 1px #fff,
     0 2px 0 #65542542;

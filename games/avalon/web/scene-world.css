@@ -1,6 +1,6 @@
 /* The stained-glass tracery is independent of votes and identities. */
 .avalon-screen[data-av-world] .av-status-bar {
-  border-radius: 25px 10px 25px 10px;
+  border-radius: 14px;
   background: linear-gradient(116deg, #571b2c, #8f3544 47%, #592338);
   box-shadow:
     inset 0 0 0 2px #d1a263,

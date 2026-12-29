@@ -39,7 +39,7 @@
     radial-gradient(ellipse at 50% 0, #fffcde 5%, transparent 76%),
     linear-gradient(161deg, #f7f2cf 5%, #d9ebbf 42%, #97c29d);
   border: 1px solid #5d865d;
-  border-radius: 28px 18px 26px 14px;
+  border-radius: 16px;
   box-shadow:
     inset 0 0 0 2px #ffffeead,
     inset 0 -4px #6696655c,
@@ -97,7 +97,7 @@
   .table-side
   .decision-dashboard,
 .pokemon-screen.game-screen[data-garden].player .player-decision-workbench {
-  border-radius: 32px 18px;
+  border-radius: 16px;
   border-color: #92733b;
   background:
     radial-gradient(ellipse at 26% 0%, #fffef5aa, transparent 69%),
@@ -113,7 +113,7 @@
   .player-decision-workbench
   .decision-dashboard
   .decision-status {
-  border-radius: 19px 10px;
+  border-radius: 10px;
   background:
     radial-gradient(ellipse at 30% 0, #39866b, transparent 66%),
     linear-gradient(145deg, #115c4a, #115247);
@@ -125,7 +125,7 @@
 }
 .pokemon-screen[data-garden]
   :is(.decision-dashboard .held-empty, .game-table .action-announcement) {
-  border-radius: 20px 10px;
+  border-radius: 10px;
 }
 .pokemon-screen.game-screen[data-garden].player .game-table .pokemon-board {
   position: relative;
@@ -164,7 +164,7 @@
   .card-slot[data-pick-order]
   .slot-index {
   min-width: 42px;
-  border-radius: 6px 14px;
+  border-radius: 6px;
 }
 .pokemon-screen.game-screen[data-garden].player
   .game-table
@@ -488,7 +488,7 @@
     padding: calc(6 * var(--garden-unit));
     background: linear-gradient(164deg, #b4cfa288, #f6f5ce);
     border: 1px solid #ae9153;
-    border-radius: 18px 10px;
+    border-radius: 12px;
     box-shadow: inset 0 2px 4px #60401955;
   }
 }
@@ -498,7 +498,7 @@
   min-height: max(44px, calc(34 * var(--garden-unit)));
   box-shadow: none;
   opacity: 1;
-  border-radius: 8px 5px 10px 6px;
+  border-radius: 8px;
   border: 1px dashed #a78c5b;
   background: #e6dec4;
   color: #665531;
@@ -567,7 +567,7 @@
   padding: 3px 4px 4px 8px;
   border-block-end: 1px solid #ba94504f;
   background: linear-gradient(152deg, #ffffef91, transparent);
-  border-radius: 15px 9px 0 0;
+  border-radius: 10px 10px 0 0;
 }
 .pokemon-screen[data-garden].player[data-layout='P']
   .game-table

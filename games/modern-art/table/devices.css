@@ -363,7 +363,7 @@
   border: 4px ridge #edad5f;
 }
 .ma-bid[data-kind='once'] .ma-instrument {
-  border-radius: 2em 6px;
+  border-radius: 12px;
   outline: 4px double #b47132;
   outline-offset: -0.5em;
 }

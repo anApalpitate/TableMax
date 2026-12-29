@@ -832,7 +832,7 @@
   align-self: center;
   min-width: max(44px, 2.36em);
   min-height: max(44px, 2.36em);
-  border-radius: 14px 5px;
+  border-radius: 8px;
   color: #ffefd1;
   background: linear-gradient(#30635f, #143739);
   box-shadow:

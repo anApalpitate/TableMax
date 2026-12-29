@@ -120,7 +120,7 @@
   gap: 0.3em;
   padding: 0 0.48em;
   border: 1px solid #d9ac66;
-  border-radius: 16px 6px;
+  border-radius: 8px;
   color: #fff2cd;
   background: linear-gradient(#207073, #0e485b);
   box-shadow:
@@ -179,7 +179,7 @@
   color: #ffecc2;
   background: linear-gradient(90deg, #052f3deb, #052f3df9, #09394cfa);
   border: 1px solid #c4904a;
-  border-radius: 18px 5px;
+  border-radius: 10px;
   box-shadow: 0 2px 0 #693214b5;
   font-size: clamp(16px, 1.52cqw, 32px);
 }
@@ -195,7 +195,7 @@
   transform: translateX(-50%);
   background: #982916;
   border: 1px solid #ffc885;
-  border-radius: 0.55em 0.13em;
+  border-radius: 0.32em;
   padding: 1px 0.241em;
   color: #fff2d1;
   font-size: clamp(16px, 1.5cqw, 34px);
@@ -216,7 +216,7 @@
   color: #4b240d;
   padding-inline: 0.63em;
   min-height: 44px;
-  border-radius: 7px 17px;
+  border-radius: 8px;
   font-size: clamp(18px, 1.71cqw, 33px);
   font-weight: 800;
   white-space: nowrap;
@@ -314,7 +314,7 @@
   box-shadow:
     0 3px 0 #6b3818,
     0 5px 11px #1621256b;
-  border-radius: 5px 23px;
+  border-radius: 10px;
 }
 .sun-bank .sun-note b {
   color: #fff2c3;
@@ -337,7 +337,7 @@
 .sun-bank .sun-button {
   display: grid;
   place-items: center;
-  border-radius: 25px 6px;
+  border-radius: 8px;
   min-height: 45px;
   min-width: 69px;
   padding: 6px 13px;
@@ -402,7 +402,7 @@
   font-size: clamp(16px, 1.42cqw, 36px);
   background: #092c3cee;
   border: 1px solid #d2a456;
-  border-radius: 20px 4px;
+  border-radius: 8px;
   box-shadow: 0 4px 3px #3b1c0c7a;
 }
 .sun-bank .sun-patron b {
@@ -460,7 +460,7 @@
   color: #412a19;
   background: linear-gradient(132deg, #fff3cf, #ffdf9f);
   border: 3px solid #f5bf67;
-  border-radius: 17px 6px;
+  border-radius: 12px;
   overflow: hidden;
   box-shadow: 0 10px 60px #07101b;
 }
@@ -494,7 +494,7 @@
   color: #ffecc3;
   background: linear-gradient(168deg, #137170, #0c4656);
   padding-inline: 0.6em;
-  border-radius: 12px 5px;
+  border-radius: 8px;
   box-shadow:
     inset 0 1px #fff2,
     0 2px #041f2d;
@@ -755,7 +755,7 @@
 @container (min-width:930px) {
   .sun-bank .sun-note {
     padding: 8px 17px;
-    border-radius: 12px 44px;
+    border-radius: 12px;
   }
   .sun-bank .sun-label {
     min-width: 100px;
@@ -769,7 +769,7 @@
 .sun-bank .sun-store span,
 .sun-bank .sun-result-name {
   padding: 4px 0.65em;
-  border-radius: 4px 18px;
+  border-radius: 8px;
   white-space: nowrap;
   border: 1px solid var(--amber);
   background: #0b3b4bea;
@@ -796,7 +796,7 @@
   box-shadow:
     0 3px 0 #9d5424,
     0 5px 9px #34241484;
-  border-radius: 5px 21px;
+  border-radius: 12px;
 }
 .sun-bank :is(.sun-receipt, .sun-total) span {
   color: #ffdc93;
@@ -837,7 +837,7 @@
   background: linear-gradient(160deg, #ffe3a5, #f6af47);
   color: #422a13;
   text-shadow: none;
-  border-radius: 18px 6px;
+  border-radius: 10px;
 }
 .sun-tally {
   position: absolute;
@@ -849,7 +849,7 @@
   box-shadow:
     inset 0 0 0 2px #945823,
     0 9px 20px #0c181c7a;
-  border-radius: 17px 6px;
+  border-radius: 12px;
   overflow: hidden;
   font-size: clamp(16px, 1.59cqw, 34px);
 }
@@ -1210,7 +1210,7 @@
   gap: 0 6px;
   line-height: 1.04;
   margin-bottom: -3px;
-  border-radius: 14px 5px;
+  border-radius: 8px;
 }
 .sun-bank .sun-patron > span[data-long='true']:not([data-narrow='true']) b {
   grid-column: 1 / -1;

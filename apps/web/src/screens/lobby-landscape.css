@@ -108,7 +108,7 @@
     height: auto;
     max-height: none;
     padding: 4px 9px 4px 14px;
-    border-radius: 17px 12px;
+    border-radius: 12px;
     margin: 0;
   }
   [data-player-root] .box-screen.player[data-box-world] > .hero > img {

@@ -27,7 +27,7 @@
   position: absolute;
   inset: 6px;
   border: 1px solid #dce6a847;
-  border-radius: 20px 6px;
+  border-radius: 12px;
   pointer-events: none;
 }
 .rk-screen .rk-empty-table:after {
