@@ -258,7 +258,7 @@ function childResult(child) {
   });
 }
 
-export async function launch(exe, args, task, probe) {
+export async function launch(exe, args, task, probe, strict = false) {
   const env = { ...process.env };
   for (const key of Object.keys(env))
     if (/^(?:TABLEMAX_|NODE_OPTIONS$|NODE_PATH$)/.test(key)) delete env[key];
@@ -270,9 +270,12 @@ export async function launch(exe, args, task, probe) {
   });
   const result = childResult(child);
   const lines = createInterface({ input: child.stdout });
+  const ports = [];
   let drained = 0,
     passed = 0;
   lines.on('line', (line) => {
+    const ready = /^service-ready-ms=\d+ port=(\d+)$/.exec(line);
+    if (ready) ports.push(Number(ready[1]));
     if (line === 'service-stopped=drained') drained++;
     if (probe === true && line === 'bridge-probe=passed') passed++;
     if (typeof probe === 'string' && line === 'table-probe=' + probe) passed++;
@@ -286,11 +289,17 @@ export async function launch(exe, args, task, probe) {
   }, 250);
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);
-  const timeout = probe ? setTimeout(stop, 150000) : null;
+  const timeout = probe || strict ? setTimeout(stop, 150000) : null;
   try {
     await result;
     assert.equal(drained, 1, 'Service did not confirm shutdown exactly once');
     if (probe) assert.equal(passed, 1, 'No unique bridge confirmation');
+    if (strict) {
+      assert.equal(ports.length, 1, 'Expected one native service ready event');
+      const { confirmReleased } = await import('./mac-smoke.mjs');
+      await confirmReleased(ports[0]);
+    }
+    return drained;
   } finally {
     clearInterval(timer);
     clearTimeout(timeout);
@@ -298,6 +307,95 @@ export async function launch(exe, args, task, probe) {
     process.off('SIGTERM', stop);
     if (existsSync(request)) unlinkSync(request);
   }
+}
+
+export function macDebugExecutable() {
+  return resolve(
+    'build/tauri-prototype',
+    target,
+    'debug',
+    'tablemax-tauri-prototype',
+  );
+}
+
+export async function buildMacHost(
+  staged,
+  { app = false, offline = false } = {},
+) {
+  assert(
+    process.platform === 'darwin' && process.arch === 'arm64',
+    'Use an Apple Silicon Mac',
+  );
+  const { verifyAppleRuntime } =
+    await import('../build/stage-apple-silicon-runtime.mjs');
+  const targetDir = resolve('build/tauri-prototype');
+
+  const env = { ...process.env };
+  delete env.TABLEMAX_BUNDLED_RECEIPT;
+  if (app) env.TABLEMAX_BUNDLED_RECEIPT = staged.manifestSha256;
+  await childResult(
+    spawn(
+      'cargo',
+      [
+        'build',
+        ...(app
+          ? ['--release']
+          : ['--config', 'profile.dev.package.sha2.opt-level=3']),
+        '--locked',
+        ...(offline ? ['--offline'] : []),
+        '--manifest-path',
+        manifest,
+        '--target',
+        target,
+        '--target-dir',
+        targetDir,
+      ],
+      { stdio: 'inherit', env },
+    ),
+  );
+  await verifyAppleRuntime(staged.output, staged.manifestSha256);
+  const exe = join(
+    targetDir,
+    target,
+    app ? 'release' : 'debug',
+    'tablemax-tauri-prototype',
+  );
+
+  return exe;
+}
+
+export async function checkMacTables(
+  staged,
+  task,
+  exe,
+  { strict = false } = {},
+) {
+  assert(
+    process.platform === 'darwin' && process.arch === 'arm64',
+    'Use an Apple Silicon Mac',
+  );
+  assert.equal(exe, macDebugExecutable());
+
+  const { smoke } = await import('./mac-smoke.mjs');
+  const nativeWindow = (data, gameId) =>
+    launch(
+      exe,
+      [
+        '--runtime',
+        staged.output,
+        '--runtime-sha256',
+        staged.manifestSha256,
+        '--data-dir',
+        data,
+        '--hidden',
+        gameId ? '--verify-table' : '--exit-after-online',
+      ],
+      task,
+      gameId ?? false,
+      strict,
+    );
+
+  return smoke(staged, task, { all: true, nativeWindow, strict });
 }
 
 export async function macMain(
@@ -349,66 +447,17 @@ export async function macMain(
         JSON.stringify(await smoke(staged, task, { all: v.all })),
       );
     }
-    const { verifyAppleRuntime } =
-      await import('../build/stage-apple-silicon-runtime.mjs');
-    const targetDir = resolve('build/tauri-prototype');
     const app = v.action === 'app';
-    const env = { ...process.env };
-    delete env.TABLEMAX_BUNDLED_RECEIPT;
-    if (app) env.TABLEMAX_BUNDLED_RECEIPT = staged.manifestSha256;
-    await childResult(
-      spawn(
-        'cargo',
-        [
-          'build',
-          ...(app
-            ? ['--release']
-            : ['--config', 'profile.dev.package.sha2.opt-level=3']),
-          '--locked',
-          '--manifest-path',
-          manifest,
-          '--target',
-          target,
-          '--target-dir',
-          targetDir,
-        ],
-        { stdio: 'inherit', env },
-      ),
-    );
-    await verifyAppleRuntime(staged.output, staged.manifestSha256);
-    const exe = join(
-      targetDir,
-      target,
-      app ? 'release' : 'debug',
-      'tablemax-tauri-prototype',
-    );
+    const exe = await buildMacHost(staged, { app });
     if (app) {
       const { assembleApp } = await import('./mac-app.mjs');
       return console.log(JSON.stringify(await assembleApp(staged, task, exe)));
     }
     await access(exe, constants.X_OK);
-    if (v.action === 'tables') {
-      const { smoke } = await import('./mac-smoke.mjs');
-      const nativeWindow = (data, gameId) =>
-        launch(
-          exe,
-          [
-            '--runtime',
-            staged.output,
-            '--runtime-sha256',
-            staged.manifestSha256,
-            '--data-dir',
-            data,
-            '--hidden',
-            gameId ? '--verify-table' : '--exit-after-online',
-          ],
-          task,
-          gameId ?? false,
-        );
+    if (v.action === 'tables')
       return console.log(
-        JSON.stringify(await smoke(staged, task, { all: true, nativeWindow })),
+        JSON.stringify(await checkMacTables(staged, task, exe)),
       );
-    }
     const probe = v.action === 'probe';
     const data = probe
       ? await mkdtemp(join(task.work, 'probe-'))

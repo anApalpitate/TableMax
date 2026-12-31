@@ -55,6 +55,7 @@ test('native proof binds an actual execution, host, engine, payload and each res
         game: 'uno',
         variant: null,
         release: '4'.repeat(64),
+        identity: '5'.repeat(64),
         decisions: 1,
         drains: 2,
         engineVersion: '123.0.0.0',
@@ -71,6 +72,7 @@ test('native proof binds an actual execution, host, engine, payload and each res
     { checks: [] },
     { checks: [{ ...result.checks[0], drains: 1 }] },
     { checks: [{ ...result.checks[0], decisions: 0 }] },
+    { checks: [{ ...result.checks[0], identity: null }] },
     { checks: [{ ...result.checks[0], variant: 'other' }] },
   ])
     assert(!validNativeReport(binding, { ...result, ...change }));
@@ -321,4 +323,140 @@ test('a shared planning pass preserves transitive order, cycles, gaps and compil
   assert.deepEqual(changed.value.gaps, [
     'Unresolved workspace dependency: @tablemax/local',
   ]);
+});
+
+test('Mac evidence must bind its real engine, arm64 host and Node, complete staged identity and two independent native and service drains', async () => {
+  const { macReport, arm64Executable, compareMacFiles, macRuntimePlan } =
+    await import('../desktop/verify-dual-macos.mjs');
+  const { nodeTarget } = await import('../../build/node-targets.mjs');
+  const { gameIds } = await import('../registry/domains.mjs');
+  const { restorePlan } = await import('../desktop/restore-plan.mjs');
+  const target = 'darwin-arm64',
+    snapshot = '1'.repeat(64),
+    assembly = '2'.repeat(64),
+    engineVersion = '6612.2.1';
+  const bytes = Buffer.alloc(32);
+  assert.throws(() => arm64Executable(bytes));
+  bytes.writeUInt32LE(0xfeedfacf);
+  bytes.writeUInt32LE(0x01000007, 4);
+  bytes.writeUInt32LE(2, 12);
+  assert.throws(() => arm64Executable(bytes));
+  bytes.writeUInt32LE(0x0100000c, 4);
+  bytes.writeUInt32LE(1, 12);
+  assert.throws(() => arm64Executable(bytes));
+  bytes.writeUInt32LE(2, 12);
+  const hostSha256 = arm64Executable(bytes);
+  const node = { path: 'node', sha256: nodeTarget(target).executableSha256 };
+  const variants = gameIds.map(
+    (game) =>
+      game +
+      ':' +
+      (game === 'avalon'
+        ? 'configured'
+        : game === 'pokemon-encounters'
+          ? 'original'
+          : ''),
+  );
+  const portable = [{ path: 'bot-worker.cjs', sha256: 'a'.repeat(64) }];
+  const proof = {
+    snapshot,
+    target,
+    mode: 'development',
+    variants,
+    files: [
+      ...portable,
+      node,
+      { path: 'Node-LICENSE.txt' },
+      { path: '.tablemax-development.json' },
+    ],
+  };
+  compareMacFiles(proof, portable, snapshot);
+  for (const fault of [
+    { mode: 'signed' },
+    { target: 'win32-x64' },
+    { files: proof.files.slice(1) },
+    { variants: variants.slice(1) },
+    { snapshot: assembly },
+  ]) {
+    assert.throws(() =>
+      compareMacFiles({ ...proof, ...fault }, portable, snapshot),
+    );
+  }
+  assert.throws(() =>
+    compareMacFiles(proof, [{ ...portable[0], sha256: assembly }], snapshot),
+  );
+  const raw = {
+    mode: 'development',
+    host: 'darwin',
+    node: 'bundled-arm64',
+    result: 'passed',
+    variants: variants.length,
+    workerDecisions: variants.length,
+    checks: variants.map((key) => ({
+      key,
+      release: 'f'.repeat(64),
+      decisions: 1,
+      identity: assembly,
+      nativeDrains: 2,
+      serviceDrains: 2,
+    })),
+  };
+  const options = {
+    id: snapshot,
+    hostSha256,
+    assembly,
+    engineVersion,
+    variants,
+  };
+  const result = macReport(raw, options);
+  for (const fault of [
+    { host: 'win32' },
+    { node: 'substituted-win32' },
+    { result: 'failed' },
+    { checks: raw.checks.slice(1) },
+    { checks: raw.checks.map((c) => ({ ...c, nativeDrains: 0 })) },
+  ]) {
+    assert.throws(() => macReport({ ...raw, ...fault }, options));
+  }
+  const binding = {
+    value: {
+      command: { script: 'tools/test/desktop/verify-dual-macos.mjs' },
+      combination: { snapshot, assembly, variants },
+      environment: {
+        nativeHost: 'tauri-macos',
+        platform: 'darwin',
+        architecture: 'arm64',
+        providers: { wkwebview: [engineVersion], 'apple-sdk': ['sdk'] },
+        runtimeFiles: [
+          { path: 'build/debug/tablemax-tauri-prototype', sha256: hostSha256 },
+          { path: 'tmp/mac-probe/node', sha256: node.sha256 },
+          { path: 'tmp/mac-probe/runtime-manifest.json', sha256: assembly },
+        ],
+      },
+    },
+  };
+  assert(validNativeReport(binding, result));
+  for (const fault of [
+    { node: 'substituted-win32' },
+    { engineVersion: 'other' },
+    { checks: result.checks.map((c) => ({ ...c, serviceDrains: 1 })) },
+    { checks: result.checks.map((c) => ({ ...c, identity: hostSha256 })) },
+  ])
+    assert(!validNativeReport(binding, { ...result, ...fault }));
+  for (const i of [0, 1, 2]) {
+    const bad = structuredClone(binding);
+    bad.value.environment.runtimeFiles[i].sha256 = 'd'.repeat(64);
+    assert(!validNativeReport(bad, result));
+  }
+  const plan = (platform) =>
+    restorePlan(process.cwd(), platform, 'package.json', {
+      id: platform + '/restore-all',
+    });
+  assert.deepEqual(plan('win32-x64').obligations, plan(target).obligations);
+  assert.equal(plan(target).pending[0].id, 'win32-x64/restore-all');
+  if (process.platform !== 'darwin')
+    await assert.rejects(
+      macRuntimePlan(process.cwd(), snapshot, 'full', 'mac-probe'),
+      /Apple Silicon/,
+    );
 });

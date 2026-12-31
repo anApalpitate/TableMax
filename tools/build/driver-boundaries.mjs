@@ -12,6 +12,7 @@ const dispatch = new Map([
     [
       'tools/test/desktop/verify-dual-windows.mjs',
       'tools/test/desktop/verify-dual-macos.mjs',
+      'tools/dev/mac-task.mjs',
     ],
   ],
 ]);

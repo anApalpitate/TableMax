@@ -2,7 +2,7 @@
 
 ## 双机选测与本机执行
 
-先看[验证范围](../../docs/reference/validation.md#按变更范围选择检查)。[本机选测](runner/verify-local.mjs)默认只读。传入明确的任务路径，或用 `--changes=清单路径` 指定含已删除成员的 v1 变更清单。预览不写测试历史。实际执行前用[任务入口](../maintenance/README.md#开发任务的开始与收尾)打开专属验证任务，设置 `TABLEMAX_TASK_ID` 和 `TABLEMAX_TASK_TMP=tmp/实际任务ID`，在同一条命令末尾加 `--run`。不要复用正在运行的开发局 ID。
+先看[验证范围](../../docs/reference/validation.md#按变更范围选择检查)。[本机选测](runner/verify-local.mjs)默认只读。传入明确的任务路径，或用 `--changes=清单路径` 指定含已删除成员的 v1 变更清单。预览不写测试历史。Windows 实际执行前用[任务入口](../maintenance/README.md#开发任务的开始与收尾)打开专属验证任务，设置 `TABLEMAX_TASK_ID` 和 `TABLEMAX_TASK_TMP=tmp/实际任务ID`，在同一条命令末尾加 `--run`。不要复用正在运行的开发局 ID。
 
 ```sh
 node tools/test/runner/verify-local.mjs --scope=shared,tooling apps/desktop/native/DesktopContext.cs
@@ -14,6 +14,32 @@ node tools/test/runner/verify-local.mjs --scope=game:uno games/uno/table/index.t
 - `blocked` 包含未分类、未决读者及越权检查，须先查清。缺声明时补到所属文件，不为执行方便直接扩大范围。`local` 由现有 v2 计划判断重跑或复用。`pending` 单列手工与另一台机器的工作。单游戏界面只有手工项时，应继续渲染专项。单机成功仍是 `verified: false`。
 - Windows 先执行 `node tools/build/build.mjs --production --dual`，记下本次完整快照 ID。使用 `node tools/test/runner/verify-local.mjs --scope=full --snapshot=完整快照ID` 预览，通过后加 `--run`。[真实恢复检查](desktop/verify-dual-windows.mjs)自动核对目录身份、载荷、八款与正式变体、Worker 决策、原发行、回退、桌面绘制、唯一排空与端口关闭。与路径选测分开执行，不能用共享层 ID 或其他电脑的 ID。若见待验 Mac，按[独立接续清单](../../docs/tasks/dual-platform/mac-handoff.md)处理。
 - Apple Silicon 在 A 依赖就绪后执行 `node tools/dev/local.mjs tables`。该命令用本机归档和新共享快照，经原 Mac 驱动逐款运行。真实环境由[原生工具检查](desktop/macos-entry.test.mjs)验证 Rust 测试。Windows 的[环境检查](desktop/windows-entry.test.mjs)只核对本机 SDK 和 WebView2 条件。没有任何入口自动生成安装器、改变交付预约或决定切换默认。
+
+### Mac 记录本机原生结果
+
+Apple Silicon 先按[开发移交 A](../../docs/reference/apple-silicon.md#a-从源码构建)准备，再运行 `node tools/dev/local.mjs probe`。必须从这一轮取得开发任务 ID、完整共享快照 ID 和桥接成功结果。首次本机核验此流程时对照[接续清单](../../docs/tasks/dual-platform/mac-handoff.md#s6-平台选测与回收)。下面两处输入替换为实值，终端位于仓库根。
+
+```sh
+runtime_task='替换为本机探针的mac-任务ID'
+snapshot='替换为本机探针输出的64位共享快照ID'
+node tools/test/runner/verify-local.mjs --scope=full --mac-task="$runtime_task" --snapshot="$snapshot"
+```
+
+预览只读，核对两端的 restore-all、本机计划和另一端待验。已有核验任务时沿用自己的 ID，先确认它和开发任务不同。首次执行在同一终端建立独立的 Mac 核验任务，保留上面两个变量。路径选测也可以使用这一任务。运行结束先核对结果和回执，再做清理。
+
+```sh
+export TABLEMAX_AUTO_MAINTENANCE=0
+export TABLEMAX_TASK_ID="mac-verify-$(uuidgen | tr '[:upper:]' '[:lower:]')"
+export TABLEMAX_TASK_TMP="tmp/$TABLEMAX_TASK_ID"
+node tools/dev/mac.mjs task begin --task="$TABLEMAX_TASK_ID"
+node tools/test/runner/verify-local.mjs --scope=full --mac-task="$runtime_task" --snapshot="$snapshot" --run
+node tools/dev/local.mjs preview --task="$TABLEMAX_TASK_ID"
+node tools/dev/local.mjs preview --task="$runtime_task"
+```
+
+[原生验证器](desktop/verify-dual-macos.mjs)只接受本机任务中已封存的 A。复查完整共享文件、随包 Node、arm64 可执行文件、SDK、Rust 和 WebKit，离线执行锁定的 Cargo 构建。宿主变化时先重新探测和选测。每款分别核对两次原生窗口、两次私有服务的排空与端口，以及身份、原发行、Worker 决策、错版拒写、恢复和回退。结果是本机证据。Windows 替代 Node 和旧版 `tables` 文本都不能填入原生回执。
+
+分别复核两个任务的预览，仅回收已完成且确认不用的任务。按[关闭命令](../dev/README.md#双机候选入口)逐个传各自 ID 和摘要，不得交换。回收后仅剩摘要时重新建立证据。若某一命令失败，应先停止并检查失败现场。
 
 ## 交接时核对共享文件
 

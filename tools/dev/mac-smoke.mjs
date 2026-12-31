@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
+import { createConnection } from 'node:net';
 import { createInterface } from 'node:readline';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -16,9 +17,30 @@ const { io } = createRequire(resolve('apps/web/package.json'))(
 );
 const timeout = () => AbortSignal.timeout(15000);
 
+// Test the exact loopback port without sending anything to a new owner.
+export async function confirmReleased(port) {
+  assert(
+    Number.isSafeInteger(port) && port > 0 && port <= 65535,
+    'Invalid loopback port',
+  );
+  const socket = createConnection({ host: '127.0.0.1', port });
+  try {
+    await assert.rejects(
+      once(socket, 'connect', { signal: AbortSignal.timeout(4000) }),
+      { code: 'ECONNREFUSED' },
+    );
+  } finally {
+    socket.destroy();
+  }
+}
+
 // Run the exact staged service and Worker. On Windows only the Node executable
 // is substituted. The Mac binary is never executed on the build machine.
-export async function smoke(staged, task, { all = false, nativeWindow } = {}) {
+export async function smoke(
+  staged,
+  task,
+  { all = false, nativeWindow, strict = false } = {},
+) {
   const root = staged.output;
   const proof = await verifyAppleRuntime(root, staged.manifestSha256);
   const native = process.platform === 'darwin' && process.arch === 'arm64';
@@ -26,6 +48,7 @@ export async function smoke(staged, task, { all = false, nativeWindow } = {}) {
     native || process.platform === 'win32',
     'Use Apple Silicon or the Windows build host',
   );
+  assert(!nativeWindow || native, 'A native window requires Apple Silicon');
   assert.equal(process.versions.node, proof.node.version);
   const node = native ? join(root, 'node') : process.execPath;
   const checks = [];
@@ -38,7 +61,9 @@ export async function smoke(staged, task, { all = false, nativeWindow } = {}) {
   }
   async function check(keys, key) {
     const dataDir = await mkdtemp(join(task.work, 'probe-'));
-    if (nativeWindow) await nativeWindow(dataDir);
+    let serviceDrains = 0,
+      nativeDrains = 0;
+    if (nativeWindow) nativeDrains += await nativeWindow(dataDir);
     const config = {
       host: '127.0.0.1',
       port: 0,
@@ -145,6 +170,14 @@ export async function smoke(staged, task, { all = false, nativeWindow } = {}) {
           status: 'drained',
         });
         assert.deepEqual(await closed, [0, null]);
+        if (strict) {
+          assert(
+            (await replies.next()).done,
+            'Unexpected frame after service shutdown',
+          );
+          await confirmReleased(port);
+          serviceDrains++;
+        }
         return result;
       } finally {
         clearTimeout(timer);
@@ -206,6 +239,10 @@ export async function smoke(staged, task, { all = false, nativeWindow } = {}) {
     await run(async (view, command) => {
       const resumed = await view();
       assert.equal(resumed.game.releaseRef, before.game.releaseRef);
+      if (strict) {
+        assert(resumed.restored);
+        assert.match(before.game.releaseRef, /^[a-f0-9]{64}$/);
+      }
       assert.equal(resumed.instanceId, before.instanceId);
       assert.equal(resumed.branch, before.branch + 1);
       assert.equal(resumed.paused, true);
@@ -218,9 +255,25 @@ export async function smoke(staged, task, { all = false, nativeWindow } = {}) {
       assert.equal(rolled.branch, resumed.branch + 1);
       assert.equal(rolled.history.length, resumed.history.length - 1);
     }, true);
-    if (nativeWindow) await nativeWindow(dataDir, before.game.id);
+    if (nativeWindow)
+      nativeDrains += await nativeWindow(dataDir, before.game.id);
+    if (strict) {
+      assert.equal(serviceDrains, 2);
+      assert.equal(nativeDrains, nativeWindow ? 2 : 0);
+    }
     task.seal(dataDir);
-    return { key, decisions: before.history.length };
+    return {
+      key,
+      decisions: before.history.length,
+      ...(strict
+        ? {
+            release: before.game.releaseRef,
+            identity: staged.manifestSha256,
+            serviceDrains,
+            nativeDrains,
+          }
+        : {}),
+    };
   }
   await verifyAppleRuntime(root, staged.manifestSha256);
 

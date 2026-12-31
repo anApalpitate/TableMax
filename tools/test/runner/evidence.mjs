@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import ts from 'typescript';
 import { verificationScopes } from '../registry/index.mjs';
+import { nodeTarget } from '../../build/node-targets.mjs';
 import { activeTask, recordOutputs } from '../../maintenance/task-outputs.mjs';
 
 export const digest = (bytes) =>
@@ -30,6 +31,25 @@ export function canonical(value) {
   return value;
 }
 export const keyOf = (value) => digest(JSON.stringify(canonical(value)));
+export function appleEngineVersion() {
+  if (process.platform !== 'darwin' || process.arch !== 'arm64')
+    throw Error('Apple Silicon environment required');
+  const value = execFileSync(
+    '/usr/bin/plutil',
+    [
+      '-extract',
+      'CFBundleVersion',
+      'raw',
+      '-o',
+      '-',
+      '/System/Library/Frameworks/WebKit.framework/Resources/Info.plist',
+    ],
+    { encoding: 'utf8', timeout: 15000 },
+  ).trim();
+  if (!value || /[\r\n]/.test(value)) throw Error('Missing WebKit version');
+  return value;
+}
+
 export function createFingerprintStage() {
   return {
     cache: new Map(),
@@ -88,14 +108,7 @@ function environmentFacts(providers, stage) {
           ? (provider === 'wkwebview'
               ? [
                   run('/usr/bin/sw_vers', ['-buildVersion']),
-                  run('/usr/bin/plutil', [
-                    '-extract',
-                    'CFBundleVersion',
-                    'raw',
-                    '-o',
-                    '-',
-                    '/System/Library/Frameworks/WebKit.framework/Resources/Info.plist',
-                  ]),
+                  appleEngineVersion(),
                 ]
               : [
                   run('/usr/bin/xcrun', [
@@ -539,6 +552,20 @@ export function validNativeReport(binding, report) {
     !report.failures &&
     report.nativeHost === host &&
     report.target === environment.platform + '-' + environment.architecture &&
+    report.target === (host === 'tauri-macos' ? 'darwin-arm64' : 'win32-x64') &&
+    (host !== 'tauri-macos' ||
+      (report.node === 'bundled-arm64' &&
+        environment.providers['apple-sdk']?.length &&
+        environment.runtimeFiles.some(
+          (f) =>
+            f.path.endsWith('/node') &&
+            f.sha256 === nodeTarget('darwin-arm64').executableSha256,
+        ) &&
+        environment.runtimeFiles.some(
+          (f) =>
+            f.path.endsWith('/runtime-manifest.json') &&
+            f.sha256 === report.assembly,
+        ))) &&
     engine?.includes(report.engineVersion) &&
     environment.runtimeFiles.some(
       (f) =>
@@ -558,6 +585,10 @@ export function validNativeReport(binding, report) {
         c.game + ':' + (c.variant ?? '') === combination.variants[i] &&
         /^[a-f0-9]{64}$/.test(c.release) &&
         c.drains === 2 &&
+        /^[a-f0-9]{64}$/.test(c.identity) &&
+        c.identity === report.checks[0].identity &&
+        (host !== 'tauri-macos' ||
+          (c.identity === report.assembly && c.serviceDrains === 2)) &&
         Number.isInteger(c.decisions) &&
         c.decisions >= 1 &&
         c.engineVersion === report.engineVersion,

@@ -65,6 +65,43 @@ function sealed(root, task, dir) {
   };
 }
 
+function sessionDirectory(task, name) {
+  assert(allowedName.test(name), 'Invalid session member');
+  return task.work + '/' + name;
+}
+
+function checkSealed(root, task, state, name) {
+  assert(Object.hasOwn(state.items, name), 'Not a registered session');
+  assert.deepEqual(
+    sealed(root, task, sessionDirectory(task, name)),
+    state.items[name],
+    'Session changed outside its owner',
+  );
+}
+
+// Preview must never create a control lock or a profile. Recheck the same
+// immutable runtime under the session lock before executing the native run.
+export function inspectMacRuntime(root, id, snapshotId) {
+  assert.match(id, /^mac-[a-z0-9][a-z0-9-]{0,59}$/);
+  assert.match(snapshotId, /^[a-f0-9]{64}$/);
+  const { task, state, lock } = context(root, id);
+  assert(!existsSync(lock), 'Mac task is active');
+  const entries = Object.entries(state.runtimes ?? {}).filter(
+    ([, meta]) => meta.mode === 'development' && meta.snapshot === snapshotId,
+  );
+  assert.equal(
+    entries.length,
+    1,
+    'Expected one local development runtime for this snapshot',
+  );
+  const [name, meta] = entries[0];
+  assert(name.startsWith('runtime-'));
+  assert.match(meta.manifestSha256, /^[a-f0-9]{64}$/);
+  checkSealed(root, task, state, name);
+  assert(!existsSync(lock), 'Mac task became active');
+  return { ...meta, output: safe(root, sessionDirectory(task, name)) };
+}
+
 export async function withMacTask(root, id, action) {
   const initial = context(root, id);
   const session = randomUUID();
@@ -72,18 +109,8 @@ export async function withMacTask(root, id, action) {
   try {
     const { task, file, state } = context(root, id);
     const work = safe(root, task.work);
-    const directory = (name) => {
-      assert(allowedName.test(name), 'Invalid session member');
-      return task.work + '/' + name;
-    };
-    function check(name) {
-      assert(Object.hasOwn(state.items, name), 'Not a registered session');
-      assert.deepEqual(
-        sealed(root, task, directory(name)),
-        state.items[name],
-        'Session changed outside its owner',
-      );
-    }
+    const directory = (name) => sessionDirectory(task, name);
+    const check = (name) => checkSealed(root, task, state, name);
     function seal(path, staged) {
       const name = basename(path);
       const relative = directory(name);

@@ -11,7 +11,12 @@ import {
   unlinkSync,
   linkSync,
 } from 'node:fs';
-import { beginMacTask, withMacTask, requestMacStop } from './mac-task.mjs';
+import {
+  beginMacTask,
+  withMacTask,
+  requestMacStop,
+  inspectMacRuntime,
+} from './mac-task.mjs';
 import { parseMacArgs, launch } from './mac.mjs';
 import { paths } from '../build/stage-apple-silicon-runtime.mjs';
 import { activeTask, safe } from '../maintenance/task-outputs.mjs';
@@ -284,4 +289,83 @@ test('only registered Mac data roots can retire their empty cache directories', 
   const current = await run((s) => s.preview());
   assert.equal((await run((s) => s.close(current.digest))).removedFiles, 2);
   assert(!existsSync(join(root, 'tmp', task)));
+});
+
+test('Mac verification preview sees only the sealed local runtime, refuses other modes, drift and concurrent use', async (t) => {
+  const root = fixture(t);
+  const snap = '7'.repeat(64);
+  const { dir, manifest } = await withMacTask(root, task, (s) => {
+    const dir = mkdtempSync(join(s.work, 'runtime-'));
+    const manifest = join(dir, 'runtime-manifest.json');
+    writeFileSync(manifest, '{}');
+    s.seal(dir, { mode: 'development', manifestSha256: id, snapshot: snap });
+    const signed = mkdtempSync(join(s.work, 'runtime-'));
+    writeFileSync(join(signed, 'runtime-manifest.json'), '{}');
+    s.seal(signed, {
+      mode: 'signed',
+      manifestSha256: id,
+      snapshot: '9'.repeat(64),
+    });
+    assert.throws(() => inspectMacRuntime(root, task, snap), /active/);
+    return { dir, manifest };
+  });
+  const metadata = join(
+    root,
+    'artifacts/maintenance/task-records',
+    task,
+    'mac.json',
+  );
+  const before = readFileSync(metadata);
+  assert.equal(inspectMacRuntime(root, task, snap).output, dir);
+  assert.deepEqual(readFileSync(metadata), before);
+  assert.throws(() => inspectMacRuntime(root, 'win-other', snap));
+  assert.throws(
+    () => inspectMacRuntime(root, task, '9'.repeat(64)),
+    /one local/,
+  );
+  assert.throws(
+    () => inspectMacRuntime(root, task, '8'.repeat(64)),
+    /one local/,
+  );
+  writeFileSync(manifest, 'changed');
+  assert.throws(() => inspectMacRuntime(root, task, snap), /changed/);
+});
+
+test('strict host evidence requires one real local port and refuses a still-active listener or duplicate ready event', async (t) => {
+  const { createServer } = await import('node:net');
+  const { once } = await import('node:events');
+  const root = fixture(t);
+  const server = createServer((socket) => socket.destroy());
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const port = server.address().port;
+  const ready = 'service-ready-ms=25 port=' + port;
+  const attempt = (lines) =>
+    withMacTask(root, task, (s) =>
+      launch(
+        process.execPath,
+        [
+          '-e',
+          'for(const line of JSON.parse(process.argv[1]))console.log(line)',
+          '--',
+          JSON.stringify([
+            ...lines,
+            'table-probe=uno',
+            'service-stopped=drained',
+          ]),
+        ],
+        s,
+        'uno',
+        true,
+      ),
+    );
+  try {
+    await assert.rejects(attempt([ready]), /Missing expected rejection/);
+  } finally {
+    server.close();
+    await once(server, 'close');
+  }
+  await assert.rejects(attempt([]), /one native service ready/);
+  await assert.rejects(attempt([ready, ready]), /one native service ready/);
+  assert.equal(await attempt([ready]), 1);
 });

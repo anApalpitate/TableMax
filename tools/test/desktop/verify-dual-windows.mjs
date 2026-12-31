@@ -16,12 +16,8 @@ import { activeTask, safe } from '../../maintenance/task-outputs.mjs';
 import { sessionEnvironment, checkAssembly } from '../../dev/windows-local.mjs';
 import { createDevelopmentSession } from '../../dev/session.mjs';
 import { launchDesktop } from '../support/desktop-test.mjs';
-import {
-  atomicJson,
-  digest,
-  fileRecord,
-  localFile,
-} from '../runner/evidence.mjs';
+import { atomicJson, digest, localFile } from '../runner/evidence.mjs';
+import { restorePlan } from './restore-plan.mjs';
 import { gameIds } from '../registry/domains.mjs';
 
 const sceneProbe = 'tools/test/desktop/verify-wk-table.js';
@@ -93,33 +89,7 @@ export async function windowsRuntimePlan(root, id, scope) {
       ],
     },
   };
-  const inputs = [fileRecord(root, snapshotPath)];
-  const obligations = [
-    {
-      id: test.id,
-      target,
-      mode: 'automatic',
-      risk: 'host',
-      inputs: [inputs[0].path],
-    },
-    {
-      id: 'darwin-arm64/restore-all',
-      target: 'darwin-arm64',
-      mode: 'manual',
-      risk: 'host',
-      inputs: ['Mac independently assembled runtime'],
-    },
-  ];
-  return {
-    scope,
-    target,
-    tests: [test],
-    inputs,
-    obligations,
-    blocked: [],
-    pending: obligations.slice(1),
-    verified: false,
-  };
+  return restorePlan(root, target, snapshotPath, test);
 }
 
 async function verifyGame(output, task, [game, variant], probe) {

@@ -20,7 +20,7 @@ Apple Silicon 从[开发移交](../../docs/reference/apple-silicon.md)进入。�
 
 命令中的任务 ID、摘要须换成本机实际值。Windows 用 `win-`，Mac 用 `mac-`。只有开发启动显式加 `--lan` 才可监听网卡。没有局域网验证需求时不加。此入口不改防火墙、公开版本或交付预约。
 
-Windows 使用新任务的独立配置和数据根。服务数据只有在正常排空并且清单一致时可复用。开发局和隐藏检查不能混用。每次打开的 WebView2 临时配置在正常结束时单独释放，浏览器端偏好不作为跨次恢复依据。Mac 开发局按装配摘要隔离，探针每次新建临时数据。签名移交、独立应用和全游戏检查继续用[原 Mac CLI](mac.mjs)，不要混用两种输入。
+Windows 使用新任务的独立配置和数据根。服务数据只有在正常排空并且清单一致时可复用。开发局和隐藏检查不能混用。每次打开的 WebView2 临时配置在正常结束时单独释放，浏览器端偏好不作为跨次恢复依据。Mac 开发局按装配摘要隔离，探针每次新建临时数据。签名移交和独立应用继续用[原 Mac CLI](mac.mjs)。源码 A 的快速八款检查可直接用 `tables`。要保存与运行字节绑定的可核对回执，按[Mac 原生验证](../test/README.md#mac-记录本机原生结果)操作。
 
 入口由 [dev.mjs](dev.mjs) 分派至[原有 Windows 驱动](windows-legacy.mjs)或[本机 CLI](local.mjs)。共享[诊断](doctor.mjs)，仅加载所选[Windows 驱动](windows-local.mjs)与[任务](windows-session.mjs)或 [Mac 驱动](mac.mjs)与[任务](mac-task.mjs)。[本机契约用例](local.test.mjs)及 [Mac 会话用例](mac.test.mjs)走 shared、tooling 范围。见[阶段实测](../../docs/tasks/dual-platform/windows.md)。
 

@@ -19,6 +19,7 @@ const { values, positionals, tokens } = parseArgs({
     scope: { type: 'string' },
     changes: { type: 'string' },
     snapshot: { type: 'string' },
+    'mac-task': { type: 'string' },
     run: { type: 'boolean' },
   },
   allowPositionals: true,
@@ -27,26 +28,35 @@ const { values, positionals, tokens } = parseArgs({
 const seen = new Set();
 for (const token of tokens)
   if (token.kind === 'option') {
+    if (!values[token.name]) throw Error('Missing verification option value');
     if (seen.has(token.name)) throw Error('Repeated verification option');
     seen.add(token.name);
   }
 if (!values.scope) throw Error('Choose an explicit --scope');
 const root = process.cwd();
 const sourceCommit = cleanCommit(root);
-if (
-  values.snapshot !== undefined &&
-  (process.platform !== 'win32' ||
-    positionals.length ||
-    values.changes !== undefined)
-)
-  throw Error(
-    'Use a Windows development snapshot separately from a change plan',
-  );
+const apple = process.platform === 'darwin' && process.arch === 'arm64';
+const macTask = values['mac-task'];
+if (macTask !== undefined && (!apple || !values.snapshot))
+  throw Error('Use --mac-task with a local Apple Silicon snapshot only');
+async function nativePlan() {
+  if (positionals.length || values.changes !== undefined)
+    throw Error('Verify a local runtime separately from a change plan');
+  if (apple) {
+    if (!macTask)
+      throw Error('Supply --mac-task from the local Apple Silicon probe');
+    const { macRuntimePlan } = await import('../desktop/verify-dual-macos.mjs');
+    return macRuntimePlan(root, values.snapshot, values.scope, macTask);
+  }
+  if (process.platform !== 'win32' || process.arch !== 'x64')
+    throw Error('Unsupported local host');
+  const { windowsRuntimePlan } =
+    await import('../desktop/verify-dual-windows.mjs');
+  return windowsRuntimePlan(root, values.snapshot, values.scope);
+}
 const plan =
   values.snapshot !== undefined
-    ? await (
-        await import('../desktop/verify-dual-windows.mjs')
-      ).windowsRuntimePlan(root, values.snapshot, values.scope)
+    ? await nativePlan()
     : platformPlan(root, {
         scope: values.scope,
         paths: positionals,
@@ -94,29 +104,37 @@ if (values.run) {
   const id = process.env.TABLEMAX_TASK_ID,
     task = activeTask(root, id);
   if (!task) throw Error('Open a verification task before --run');
-  const base = task.work + '/scratch/verify-' + randomUUID();
-  mkdirSync(safe(root, task.work + '/scratch'), { recursive: true });
-  const files = [base + '.json', base + '-changes.json'];
-  for (const [i, path] of files.entries())
-    writeFileSync(safe(root, path), JSON.stringify([raw, changes][i]), {
-      flag: 'wx',
-    });
-  recordOutputs(root, id, 'scratch', files);
-  execFileSync(
-    process.execPath,
-    [
-      'tools/test/runner/test-scoped.mjs',
-      '--scope=' + plan.scope,
-      '--plan=' + files[0],
-      '--changes=' + files[1],
-    ],
-    { stdio: 'inherit', windowsHide: true },
-  );
-  console.log(
-    JSON.stringify({
-      local: 'completed',
-      pending: plan.pending.length,
-      verified: false,
-    }),
-  );
+  if (id === macTask)
+    throw Error('Use a separate verification task, not the development task');
+  function execute() {
+    const base = task.work + '/scratch/verify-' + randomUUID();
+    mkdirSync(safe(root, task.work + '/scratch'), { recursive: true });
+    const files = [base + '.json', base + '-changes.json'];
+    for (const [i, path] of files.entries())
+      writeFileSync(safe(root, path), JSON.stringify([raw, changes][i]), {
+        flag: 'wx',
+      });
+    recordOutputs(root, id, 'scratch', files);
+    execFileSync(
+      process.execPath,
+      [
+        'tools/test/runner/test-scoped.mjs',
+        '--scope=' + plan.scope,
+        '--plan=' + files[0],
+        '--changes=' + files[1],
+      ],
+      { stdio: 'inherit', windowsHide: true },
+    );
+    console.log(
+      JSON.stringify({
+        local: 'completed',
+        pending: plan.pending.length,
+        verified: false,
+      }),
+    );
+  }
+  if (apple) {
+    const { withMacTask } = await import('../../dev/mac-task.mjs');
+    await withMacTask(root, id, execute);
+  } else execute();
 }

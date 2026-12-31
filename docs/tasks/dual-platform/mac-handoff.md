@@ -42,7 +42,7 @@
 ## S6 平台选测与回收
 
 - [ ] 先按[平台选测](../../../tools/test/README.md#双机选测与本机执行)对同 SHA 的 `apps/desktop/native/DesktopContext.cs`、`apps/desktop/tauri-prototype/src/macos.rs` 做混合预览。比对 Windows 与 Mac 的应验 ID、范围、手工项和未决项。Mac 自动项不得调用 .NET、WebView2 和 PowerShell。原生工具检查须在本机具备锁定 Cargo 依赖后执行。
-- [ ] `node tools/dev/local.mjs tables` 启动本机完整 A 候选验证，保留报告的实际运行目录身份和 `bundled-arm64`。Windows 的 `--snapshot` 不可传给 Mac。见[本机对照](windows.md#s6-平台选测证据与回收)。用原件而非摘要检查证据，变化的 WebKit、Rust、Cargo.lock、命令、结果和宿主都必须使复用失效。
+- [ ] `node tools/dev/local.mjs tables` 启动本机完整 A 候选验证，保留报告的实际运行目录身份和 `bundled-arm64`。需要绑定本机证据时按[Mac 原生验证](../../../tools/test/README.md#mac-记录本机原生结果)使用本机探针的 `--mac-task` 与共享 `--snapshot`。核对执行计划与结果原件的两个目标、引擎、宿主和每款的两次原生排空加两次服务排空。Windows 的快照 ID 不可传给 Mac。见[本机对照](windows.md#s6-平台选测证据与回收)。用原件而非摘要检查证据，变化的 WebKit、Rust、Cargo.lock、命令、结果和宿主都必须使复用失效。
 - [ ] 按 [S6.3–S6.4](integration.md#s6-测试与回收)验证预览只读、预算停止，任务正常关闭时回收本任务的目录和空缓存子目录。另测被替换目录、链接、在用锁、独立 .app、用户根和未知项必须保留。不可从其他会话执行关闭。
 
 ## S7 间歇集成
