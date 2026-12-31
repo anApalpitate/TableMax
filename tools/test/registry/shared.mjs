@@ -14,6 +14,10 @@ export default [
       },
     },
   ],
+  [
+    'tools/test/runner/catch-up.test.mjs',
+    { scopes: ['tooling'], preset: { complete: false } },
+  ],
   ['apps/desktop/adapters/client.test.ts', ['shared']],
   ['apps/web/src/session/room-prompt.test.ts', ['box', 'shared']],
   ['apps/server/src/data-compatibility.test.ts', ['shared']],

@@ -1,6 +1,6 @@
 # 双机迁移计划与逐阶段验收
 
-本计划落实[目标架构](architecture.md)与[宿主和验证契约](contracts.md)。按本方案完整验收的阶段为 **0/9**，现有部分成果继续利用。按[双机开发速查](../../reference/dual-machine-development.md#收工与换机)交接。新反例、驱动和补验算法须随实现补齐，下文不代表已有命令或实测通过。
+本计划落实[目标架构](architecture.md)与[宿主和验证契约](contracts.md)。按本方案完整验收的阶段为 **0/9**，现有部分成果继续利用。按[双机开发速查](../../reference/dual-machine-development.md#收工与换机)交接。实施和证据分别见[Windows 记录](windows.md)与[Mac 清单](mac-handoff.md)。单机已通过的部分仍待另一端复核，不能计为完整双机阶段。
 
 ## 已知起点
 

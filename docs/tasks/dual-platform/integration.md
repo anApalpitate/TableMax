@@ -2,7 +2,7 @@
 
 [迁移总表](migration.md#工期与依赖) · [每阶段共同门槛](migration.md#每阶段共同门槛) · [前一组 S3 至 S5](implementation.md)
 
-以下均为拟执行的调整和达标条件，继承共同门槛。
+以下为迁移方案和达标条件，继承共同门槛。实际进度按[Windows 记录](windows.md)与[Mac 清单](mac-handoff.md)分别核对。
 
 ## S6 测试与回收
 

@@ -19,6 +19,7 @@ import {
 import { testIdentity, compareRates, failureLimit } from './history.mjs';
 import { validateOwnedChanges } from './plan.mjs';
 import { createOutputBudget } from './log-output.mjs';
+import { checkSource, localReceipts } from './source-receipts.mjs';
 
 export async function runPlan(
   prepared,
@@ -90,6 +91,7 @@ export async function runPlan(
         result.unexecuted.push(item.id);
         continue;
       }
+      checkSource(history.root, item.sourceCommit);
       const current = fingerprint(history.root, item);
       result.timings.beforeFingerprintMs += current.durationMs;
       for (const [field, metric] of [
@@ -242,6 +244,7 @@ export async function runPlan(
       }
       if (!complete)
         error = 'Required evidence missing or not refreshed by this execution';
+      checkSource(history.root, item.sourceCommit);
       const status =
         execution.code === 0 &&
         !execution.signal &&
@@ -266,6 +269,13 @@ export async function runPlan(
         ...execution,
         error,
         durationMs,
+        ...(item.sourceCommit
+          ? {
+              sourceCommit: item.sourceCommit,
+              checkId: item.id,
+              scope: prepared.scope,
+            }
+          : {}),
         binding: item.binding.value,
         artifacts: artifacts.map((path) => fileRecord(history.root, path)),
       });
@@ -284,6 +294,7 @@ export async function runPlan(
       if (status === 'failed') terminal.failure(logs);
     }
     result.failures = history.failures(runId);
+    result.localReceipts = localReceipts(history.root, prepared, result);
     state =
       result.failures >= limit
         ? 'stopped'

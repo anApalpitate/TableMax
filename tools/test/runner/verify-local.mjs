@@ -11,6 +11,7 @@ import {
 import { platformPlan } from './platform-plan.mjs';
 import { localFile } from './evidence.mjs';
 import { preparePlan } from './plan.mjs';
+import { cleanCommit } from './source-receipts.mjs';
 
 assertWorkspaceRoot();
 const { values, positionals, tokens } = parseArgs({
@@ -31,6 +32,7 @@ for (const token of tokens)
   }
 if (!values.scope) throw Error('Choose an explicit --scope');
 const root = process.cwd();
+const sourceCommit = cleanCommit(root);
 if (
   values.snapshot !== undefined &&
   (process.platform !== 'win32' ||
@@ -54,7 +56,12 @@ const plan =
       });
 const { tests, ...summary } = plan;
 const changes = { version: 1, files: plan.inputs };
-const raw = { version: 2, tests };
+const raw = {
+  version: 2,
+  tests: sourceCommit
+    ? tests.map((item) => ({ ...item, sourceCommit }))
+    : tests,
+};
 const prepared = preparePlan(root, raw, changes, plan.scope, {
   allowEmpty: true,
 });
@@ -62,6 +69,7 @@ console.log(
   JSON.stringify(
     {
       ...summary,
+      sourceCommit,
       local: prepared.tests.map(({ id, decision, reason }) => ({
         id,
         decision,

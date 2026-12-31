@@ -44,3 +44,9 @@
 - [ ] 先按[平台选测](../../../tools/test/README.md#双机选测与本机执行)对同 SHA 的 `apps/desktop/native/DesktopContext.cs`、`apps/desktop/tauri-prototype/src/macos.rs` 做混合预览。比对 Windows 与 Mac 的应验 ID、范围、手工项和未决项。Mac 自动项不得调用 .NET、WebView2 和 PowerShell。原生工具检查须在本机具备锁定 Cargo 依赖后执行。
 - [ ] `node tools/dev/local.mjs tables` 启动本机完整 A 候选验证，保留报告的实际运行目录身份和 `bundled-arm64`。Windows 的 `--snapshot` 不可传给 Mac。见[本机对照](windows.md#s6-平台选测证据与回收)。用原件而非摘要检查证据，变化的 WebKit、Rust、Cargo.lock、命令、结果和宿主都必须使复用失效。
 - [ ] 按 [S6.3–S6.4](integration.md#s6-测试与回收)验证预览只读、预算停止，任务正常关闭时回收本任务的目录和空缓存子目录。另测被替换目录、链接、在用锁、独立 .app、用户根和未知项必须保留。不可从其他会话执行关闭。
+
+## S7 间歇集成
+
+- [ ] 用[只读补验](../../../tools/test/README.md#mac-离线后的只读补验)在干净的目标 SHA 上重算，不把 Windows 回执、最近拉取、旧分支的通过点当成本机通过。首次缺可信起点时不填基点，执行完整基线。保留旧失败 ID。对照[固定历史样本](integration.md#s7-间歇集成)，核对 100、2,181、914、885、29 五个数。
+- [ ] 用本机有原件的回执和未完成轮次分别验证，缺原件、规则或系统变化、浅历史、侧支必须恢复基线。核对新增与删除的读者、撤回项以及投影和存档跨版风险。风险未决、缺环境或部分完成，均不得推进总通过点。
+- [ ] 先用 `--incoming` 列出交叉路径，再按[分工和交接](../../reference/dual-machine-development.md#收工与换机)处理。用隔离副本复核主干前进、两个游戏并行、同一协议竞争、未结版本预约和默认切换拦截。不要修改真实交付状态。

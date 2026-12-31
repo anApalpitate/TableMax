@@ -62,6 +62,12 @@ git rev-list --left-right --count 'HEAD...@{upstream}'
 - **并行**。例如 Windows 改电力公司，Mac 改 WKWebView。共用协议、锁文件、测试登记、文档索引和同组生成物都要指定唯一写者。专项结束后普通任务仍以 `master` 为主，只有明确安排并行写入才另开短分支。
 - **集成**。兼容改动在本机通过后可继续推进，Mac 未测要明示。涉及权限、数据身份、保存退出或不兼容接口切换时，保留原可用路径，等同一候选的双机证据齐备再切换。详细设计见[间歇补验方案](../tasks/dual-platform/contracts.md#mac-离线后的补验)，目前按实际记录核对。
 
+## 迁移期常用命令
+
+普通工作延续上面的分支分工。要试双机候选，Windows 和 Mac 都可运行 `pnpm dev -- --dual doctor` 和 `pnpm dev -- --dual`。记录程序输出的任务 ID，重开、停止和回收见[本机命令表](../../tools/dev/README.md#双机候选入口)。新依赖还没准备好时，先看诊断，不把另一台的缓存复制过来。
+
+Windows 收工时请 Codex 只提交本任务已验改动，交接完整 SHA 和未结 ID。Mac 接手先固定该提交，做[只读补验](../../tools/test/README.md#mac-离线后的只读补验)，再按[分平台计划](../../tools/test/README.md#双机选测与本机执行)跑本机检查。原生工作集中查看[Mac 清单](../tasks/dual-platform/mac-handoff.md)。主干又前进时先完成当前目标，再算新增区间。
+
 ## 收工与换机
 
 按[范围验证](validation.md#按变更范围选择检查)和[提交约定](maintenance.md#周期提交与推送)收尾。核对 `git status -sb`、`git rev-parse HEAD` 和对应远端分支。推送失败标为「仅本机」，不要让另一台接着未推送的代码做。交接后原设备停止写入交出的路径。把下面四行贴到另一台 Codex 会话。

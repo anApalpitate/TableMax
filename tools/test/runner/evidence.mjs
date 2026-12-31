@@ -132,6 +132,26 @@ function environmentFacts(providers, stage) {
 export function localFile(root, path) {
   return checkedPath(realpathSync(root), path);
 }
+
+// Only consult the local, explicitly supported providers. A transferred
+// record cannot name an arbitrary executable or request environment values.
+export function matchesLocalEnvironment(environment) {
+  if (
+    !environment ||
+    environment.node !== process.versions.node ||
+    environment.platform !== process.platform ||
+    environment.architecture !== process.arch ||
+    environment.osRelease !== release() ||
+    environment.sound !== 'off' ||
+    Object.keys(environment.variables ?? {}).length
+  )
+    return false;
+  const names = Object.keys(environment.providers ?? {});
+  return (
+    keyOf(environment.providers) ===
+    keyOf(environmentFacts(names, createFingerprintStage()))
+  );
+}
 function checkedPath(root, path, visited) {
   const absolute = resolve(root, path),
     name = relative(root, absolute);
@@ -401,6 +421,7 @@ export function fingerprint(root, item, options = {}) {
       'evidence.mjs',
       'plan.mjs',
       'run-plan.mjs',
+      'source-receipts.mjs',
       ...(item.nativeHost
         ? [
             '../registry/index.mjs',

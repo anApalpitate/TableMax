@@ -15,6 +15,22 @@ node tools/test/runner/verify-local.mjs --scope=game:uno games/uno/table/index.t
 - Windows 先执行 `node tools/build/build.mjs --production --dual`，记下本次完整快照 ID。使用 `node tools/test/runner/verify-local.mjs --scope=full --snapshot=完整快照ID` 预览，通过后加 `--run`。[真实恢复检查](desktop/verify-dual-windows.mjs)自动核对目录身份、载荷、八款与正式变体、Worker 决策、原发行、回退、桌面绘制、唯一排空与端口关闭。与路径选测分开执行，不能用共享层 ID 或其他电脑的 ID。若见待验 Mac，按[独立接续清单](../../docs/tasks/dual-platform/mac-handoff.md)处理。
 - Apple Silicon 在 A 依赖就绪后执行 `node tools/dev/local.mjs tables`。该命令用本机归档和新共享快照，经原 Mac 驱动逐款运行。真实环境由[原生工具检查](desktop/macos-entry.test.mjs)验证 Rust 测试。Windows 的[环境检查](desktop/windows-entry.test.mjs)只核对本机 SDK 和 WebView2 条件。没有任何入口自动生成安装器、改变交付预约或决定切换默认。
 
+## Mac 离线后的只读补验
+
+[补验入口](runner/catch-up.mjs)只读本地 Git、现行登记和明确指定的本机证据。不执行历史版本脚本，不合并、提交、推送或申请版本。先按[速查](../../docs/reference/dual-machine-development.md#开工先看这几项)更新远端引用，给参数换上完整的 40 位 SHA。选择范围示例可按实际任务收窄。
+
+```sh
+node tools/test/runner/catch-up.mjs --base=上次实测通过的提交 --commit=本轮目标 --platform=darwin-arm64 --scope=full
+node tools/test/runner/catch-up.mjs --incoming=另一分支头 --detail
+node tools/test/runner/catch-up.mjs --checkpoint=本机原有轮次的results.json路径 --scope=full
+```
+
+- `--base` 只指定人工复核的区间，不能由一次拉取或别人发来的摘要推断通过。也可以用同机同范围的 `--checkpoint`。两项互斥。没有可信基点时直接省略两项。若本机曾有未完成或失败的检查，传 `--pending=本机文件`，内容是未结 ID 的 JSON 字符串数组。文件只放本任务工作区。
+- [本机执行回执](runner/source-receipts.mjs)仅在每项都于同一干净提交重新执行并通过时写入本地 v2 结果。复用、部分通过、脏工作区不会产出新的通过点。复核会对照原计划、提交、结果、环境和证据字节。原件已按留存策略退役后，不再凭摘要复用。仅在确认**本轮覆盖上次对应范围的全部义务**后将其作为本机区间依据，单机脚本不会声明双机已通过。
+- `baseline` 要重建基准。首次接收、历史浅克隆、侧支基点、证据缺失、工具或环境变化都不能自动缩小范围。已知验证方式或环境变化时传 `--method-changed` 或 `--environment-changed`。`checkout-required` 表示当前检出与目标不符或还没收工，只可参考路径。仅在干净目标上生成当前指纹和选测义务。
+- `--detail` 给出提交路径、期间撤回项，以及删除前第一父树中的文本读者线索。删除或移动时人工核对旧登记、动态加载和新读者。超过 24 个删除项时保守按模块复查，绝不因文本未命中省略验证。`review` 需要复核归属、失败或未知边。`pending` 列出待验项。`no-delta` 只说明没有新增工作。
+- `--incoming` 比对已提交、暂存、未暂存及未跟踪路径。交集由一位负责人解决。若主干已前进，重新集成并验证新 SHA。版本协调单独查看 `versionState`，未结预约只阻止协调权交接，不分配新四位号。工具始终返回 `advanceTo: null` 和 `defaultSwitch: false`，确认双机结果后按[联合门槛](../../docs/tasks/dual-platform/integration.md#s8-联合切换)另行决定。
+
 ## 横屏桌面与跨浏览器
 
 先按[重构测试取舍](../../docs/reference/validation.md#重构时如何取舍测试)选入口。现用场景测试从真实决策出发。下文保留的历史 EXE、多窗口或直挂旧组件指令仅用于原版本和回溯，旧版 `/public/game`、竖屏玩法和固定 DOM 都不作为新游戏准入条件。针对同一风险修改测量方式时保留失败与新观察，不能把当前产品问题当成模板差异删除。
