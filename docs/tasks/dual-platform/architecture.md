@@ -1,6 +1,6 @@
 # 双机开发的目标架构
 
-这是一份待实施的设计。当前事实以[现行工程架构](../../reference/architecture.md)和[开发移交](../../reference/apple-silicon.md)为准。按[分阶段迁移](migration.md)实施，日常协作见[双机入口](README.md)。
+这是一份待实施的设计。当前事实以[现行工程架构](../../reference/architecture.md)和[开发移交](../../reference/apple-silicon.md)为准。按[分阶段迁移](migration.md)实施，日常协作见[双机开发速查](../../reference/dual-machine-development.md)。
 
 ## 设计边界
 

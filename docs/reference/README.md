@@ -1,5 +1,7 @@
 # 参考索引
 
+[Windows 主力机与 Mac 辅助机开发速查](dual-machine-development.md)收录开工、并行分工、Git 同步、换机交接和可复制的 Codex 指令。
+
 [Goal 提示词设计与复核](goal-prompts.md)涵盖官方命令、阶段范围、完成证据、停止条件及可复制示例。
 
 [从《绒绒谜社》借鉴的界面经验](game-ui-lessons.md)涵盖控件复用、多分辨率构图、局部加载和双端复验。
