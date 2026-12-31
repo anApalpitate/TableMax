@@ -19,6 +19,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { DataIdentitySchema, type DataIdentity } from '@tablemax/protocol';
 import type { Save } from '@tablemax/platform-core';
 import project from '../../../package.json';
+import { productInput } from './product-input.mjs';
 import { readCurrentSave, storageHash } from './save-codec.mjs';
 
 export const DATA_IDENTITY_FILE = '.tablemax-data.json';
@@ -53,11 +54,15 @@ function reject(reason: DataCompatibilityReason, cause?: unknown): never {
   throw new DataCompatibilityError(reason, cause);
 }
 
-let sourceIdentity: DataIdentity | undefined;
+const sourceIdentities = new Map<'standard' | 'dual', DataIdentity>();
 /** The native host supplies a verified complete payload identity. Bare source and
  * standalone service entry points have their own exact code identity. */
-export function defaultDataIdentity(): DataIdentity {
-  if (sourceIdentity) return sourceIdentity;
+export function defaultDataIdentity(
+  profile: 'standard' | 'dual' = 'standard',
+): DataIdentity {
+  const prior = sourceIdentities.get(profile);
+  if (prior) return prior;
+  let version = project.version;
   const hash = createHash('sha256');
   function addFile(path: string, name: string) {
     hash.update(name + '\0');
@@ -102,8 +107,14 @@ export function defaultDataIdentity(): DataIdentity {
       })?.isFile()
     )
       reject('data-origin-ambiguous');
+    if (profile === 'dual') {
+      const source = productInput(readFileSync(join(root, 'package.json')));
+      version = source.version;
+      hash.update('package.json\0' + source.input + '\0');
+    } else {
+      addFile(join(root, 'package.json'), 'package.json');
+    }
     for (const name of [
-      'package.json',
       'pnpm-lock.yaml',
       'apps/server/src',
       'packages/platform-core/src',
@@ -113,10 +124,11 @@ export function defaultDataIdentity(): DataIdentity {
     ])
       addTree(join(root, name), name, name !== 'pnpm-lock.yaml');
   }
-  sourceIdentity = {
-    buildVersion: project.version + '.0',
+  const sourceIdentity = {
+    buildVersion: version + '.0',
     buildSha256: hash.digest('hex'),
   };
+  sourceIdentities.set(profile, sourceIdentity);
   return sourceIdentity;
 }
 

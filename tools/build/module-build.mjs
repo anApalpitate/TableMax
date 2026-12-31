@@ -45,6 +45,14 @@ import { nodeRuntimeInputs } from './node-runtime-inputs.mjs';
 import { packService } from './service-brotli.mjs';
 import { projectGameDetails } from '../../packages/game-sdk/src/metadata.mjs';
 import { createReadPhase } from './read-phase.mjs';
+import {
+  productManifest,
+  projectDigest,
+  serviceVersionPlugin,
+  unitDirectory,
+  verifyToolchain,
+} from './dual-inputs.mjs';
+import { productInput } from '../../apps/server/src/product-input.mjs';
 
 export const root = workspaceRoot;
 const cache = resolve('.cache/build-modules/v1');
@@ -338,12 +346,16 @@ async function resolveImport(request, file, options) {
 
 // Track source imports, type-only dependencies, CSS and each newly expanded glob.
 export async function inputsFor(unit, phase = createReadPhase('inputs')) {
+  if (unit.dual) await verifyToolchain(phase);
   if (unit.kind === 'runtime')
-    return nodeRuntimeInputs({
-      version: nodeVersion,
-      archiveSha256: nodeArchiveSha256,
-      read: (path) => phase.read(path),
-    });
+    return {
+      ...(unit.dual ? { profile: 'dual-v2' } : {}),
+      ...(await nodeRuntimeInputs({
+        version: nodeVersion,
+        archiveSha256: nodeArchiveSha256,
+        read: (path) => phase.read(path),
+      })),
+    };
   const files = new Set(),
     globs = [];
   if (unit.resourceDiscovery) {
@@ -411,6 +423,13 @@ export async function inputsFor(unit, phase = createReadPhase('inputs')) {
       const targets = await phase.resolveImport(file, request, () =>
         resolveImport(request, file, options),
       );
+      if (
+        unit.dual &&
+        targets.includes(resolve(root, 'package.json')) &&
+        file !== resolve(root, 'apps/server/src/data-compatibility.ts')
+      ) {
+        throw Error('Undeclared root manifest import: ' + file);
+      }
       for (const target of targets) await visit(target);
     }
     for (const call of calls) {
@@ -474,6 +493,7 @@ export async function inputsFor(unit, phase = createReadPhase('inputs')) {
     await visit('tools/build/pack-table.mjs');
   for (const file of [
     'pnpm-lock.yaml',
+    '.node-version',
     'package.json',
     'tsconfig.json',
     'global.json',
@@ -499,7 +519,15 @@ export async function inputsFor(unit, phase = createReadPhase('inputs')) {
       await visit(file);
   }
   const entries = [];
-  for (const file of [...files].sort())
+  for (const file of [...files].sort()) {
+    if (unit.dual && file === resolve(root, 'package.json')) {
+      entries.push({
+        path: 'package.json',
+        projection: productManifest,
+        sha256: await projectDigest(phase),
+      });
+      continue;
+    }
     entries.push({
       path: posix(relative(root, file)),
       sha256:
@@ -507,7 +535,9 @@ export async function inputsFor(unit, phase = createReadPhase('inputs')) {
           ? 'resource-independent'
           : await phase.sha(file),
     });
+  }
   return {
+    ...(unit.dual ? { profile: 'dual-v2' } : {}),
     files: entries,
     mediaPaths: [...files]
       .filter(mediaFile)
@@ -545,12 +575,28 @@ export async function validateInputs(
   record,
   phase = createReadPhase('input-verification'),
 ) {
-  for (const file of record.inputs.files)
+  const dual = record.inputs.profile === 'dual-v2';
+  if (dual) await verifyToolchain(phase);
+  for (const file of record.inputs.files) {
+    if (
+      file.projection !== undefined ||
+      (dual && file.path === 'package.json')
+    ) {
+      if (
+        !dual ||
+        file.projection !== productManifest ||
+        file.path !== 'package.json' ||
+        file.sha256 !== (await projectDigest(phase))
+      )
+        throw Error('Projected inputs changed before snapshot: ' + record.id);
+      continue;
+    }
     if (
       file.sha256 !== 'resource-independent' &&
       (await phase.sha(resolve(root, file.path))) !== file.sha256
     )
       throw new Error('Inputs changed before snapshot: ' + record.id);
+  }
   for (const item of record.inputs.globs) {
     const matches = item.mediaNamespace
       ? await resourceDirectoryMatches(item)
@@ -675,7 +721,7 @@ async function webBuild(unit, out) {
     unit.id === 'platform-runtime' ? '[name].js' : 'entry.js';
   return vite({ ...shared, root });
 }
-async function compile(unit, out) {
+async function compile(unit, out, version) {
   if (unit.kind === 'resources') {
     for (const file of unit.inputs) {
       const target = join(
@@ -703,6 +749,7 @@ async function compile(unit, out) {
       platform: 'node',
       format: 'cjs',
       target: 'node22',
+      ...(unit.dual ? { plugins: [serviceVersionPlugin(version)] } : {}),
       metafile: true,
       logLevel: 'warning',
     });
@@ -812,7 +859,7 @@ export async function buildUnit(
   const totalStarted = performance.now();
   const inputs = await inputsFor(unit, inputPhase),
     fingerprint = hash(JSON.stringify(inputs)),
-    directory = join(taskCache, unit.id, fingerprint);
+    directory = join(taskCache, unitDirectory(unit.id, unit.dual), fingerprint);
   const timings = {
     inputMs: performance.now() - totalStarted,
     cacheVerificationMs: 0,
@@ -852,7 +899,13 @@ export async function buildUnit(
     const started = performance.now();
     try {
       const compileStarted = performance.now();
-      await compile(unit, join(temp, 'files'));
+      await compile(
+        unit,
+        join(temp, 'files'),
+        unit.dual && unit.kind === 'node'
+          ? productInput(await inputPhase.read('package.json')).version
+          : undefined,
+      );
       timings.compileMs = performance.now() - compileStarted;
       await rm(join(temp, 'files', '.vite'), { recursive: true, force: true });
       const verificationStarted = performance.now();

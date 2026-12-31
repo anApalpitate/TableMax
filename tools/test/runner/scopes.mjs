@@ -173,6 +173,17 @@ const verificationScopes = {
   'tools/build/module-efficiency.test.mjs': ['tooling'],
   'tools/build/efficiency.test.mjs': ['tooling'],
   'tools/build/setup-desktop.test.mjs': ['tooling'],
+  'tools/build/dual-inputs.test.mjs': {
+    scopes: ['shared', 'tooling'],
+    preset: {
+      complete: false,
+      files: [
+        'apps/server/src/entry.ts',
+        'apps/server/src/data-compatibility.ts',
+        '.node-version',
+      ],
+    },
+  },
   'tools/dev/mac.test.mjs': {
     scopes: ['shared', 'tooling'],
     preset: {

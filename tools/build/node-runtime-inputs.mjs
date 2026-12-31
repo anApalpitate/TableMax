@@ -7,6 +7,8 @@ export async function nodeRuntimeInputs({
   read = readFile,
 }) {
   const paths = [
+    '.node-version',
+    'tools/build/node-targets.mjs',
     'tools/build/setup-desktop.mjs',
     'tools/build/node-runtime-inputs.mjs',
     'tools/shared/workspace-root.mjs',

@@ -21,16 +21,15 @@ import {
 import { sha256 } from '../release/game-package-format.mjs';
 import { verifyGameReleaseCatalog } from '../release/game-release-assets.mjs';
 import { json, lock, inventory, discover } from './module-build.mjs';
-import { nodeVersion } from './setup-desktop.mjs';
+import { nodeVersion, nodeTarget } from './node-targets.mjs';
 import { sharedRuntimeOutput } from './assemble.mjs';
 import { applicationVersion } from '../shared/application-version.mjs';
 
 const run = promisify(execFile);
-export const nodeArchiveSha256 =
-  '4e845cb71b4e897289312743b2e31c405a8a48720655404d82a4dce23fc43527';
-const nodeBinarySha256 =
-  'e2d4915d03eda6a2f00a09920e7eeb7a04ad123f9aaad61b1481179fe1bf50e0';
-const memberPrefix = 'node-v' + nodeVersion + '-darwin-arm64/';
+const target = nodeTarget('darwin-arm64');
+export const nodeArchiveSha256 = target.sha256;
+const nodeBinarySha256 = target.executableSha256;
+const memberPrefix = target.prefix;
 const requiredServiceFiles = [
   'server.cjs',
   'server.cjs.br',

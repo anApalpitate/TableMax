@@ -26,6 +26,12 @@
 
 Apple Silicon 的[开发与验证入口](../../docs/reference/apple-silicon.md)使用明确的共享快照，支持从源码组装开发目录或用同源签名测试输入准备冻结对照。[装配工具](stage-apple-silicon-runtime.mjs)仍兼容旧 `--release-manifest` 和 `--node-archive` 组合，只有该旧入口会解析相邻的 `win-unpacked`。当前移交流程使用版本 2 运行清单，调用者另持 SHA-256。
 
+### 双机候选构建
+
+在仓库根执行 `node tools/build/build.mjs --production --shared-runtime --dual --jobs=2`。Windows 需要原生开发宿主时去掉 `--shared-runtime`。这是显式开发候选，尚未切换常规构建。使用同一缓存根中的 `dual-<单元>` 独立目录、版本 2 快照及 `build/dual/shared-runtime` 或 `build/dual/desktop`。用本次返回的 `snapshotPath` 和 ID 核对清单。候选不能用于签名、重封或正式升级。
+
+候选的根清单[投影](../../apps/server/src/product-input.mjs)只排除四个已审阅的开发命令名，保留生命周期、未知脚本、其余字段和完整依赖锁。服务构建仅注入实际使用的公开版本。裸源码对照显式调用 `defaultDataIdentity('dual')`，正常服务身份选择不变。不能把候选身份用于已有正式数据。新增快捷命令先验证签名之外的冷构建及真实运行身份，默认脚本待双机验收后再切。
+
 ## 暖构建与缓存核验
 
 构建缓存命中时仍核对清单、输出路径、字节和 SHA。只在实际编译时加载 Vite、React 插件和 esbuild。同一读取阶段复用文件、语法分析及同一来源文件的依赖解析。逐单元检查导入权限和资源 glob，编译后、冻结前及组装前后各自重新读取并核验，不跨阶段相信 mtime。

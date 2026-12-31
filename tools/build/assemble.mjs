@@ -20,6 +20,8 @@ import { promisify } from 'node:util';
 import { createRequire } from 'node:module';
 import { json, inventory, lock, validateCached } from './module-build.mjs';
 import { createReadPhase } from './read-phase.mjs';
+import { nodeVersion } from './node-targets.mjs';
+import { buildDirectory, unitDirectory } from './dual-inputs.mjs';
 import { compatibleManifest } from '../../packages/game-sdk/src/compatibility.mjs';
 import {
   projectGameCatalog,
@@ -86,14 +88,17 @@ export async function assertIdle() {
   );
   return stdout;
 }
-export const sharedRuntimeOutput = () => resolve('build/shared-runtime');
+export const sharedRuntimeOutput = (dual = false) => buildDirectory(true, dual);
 
 export async function assemble(
   snapshotPath,
   output = resolve('build/desktop'),
 ) {
-  const sharedRuntime = output === sharedRuntimeOutput();
-  if (!sharedRuntime && output !== resolve('build/desktop'))
+  const dual =
+    output === buildDirectory(false, true) ||
+    output === sharedRuntimeOutput(true);
+  const sharedRuntime = output === sharedRuntimeOutput(dual);
+  if (!sharedRuntime && output !== buildDirectory(false, dual))
     throw new Error('Assembly output must be a fixed build directory');
   const started = performance.now();
   const timings = {
@@ -106,7 +111,7 @@ export async function assemble(
   const beforeCopy = createReadPhase('assembly-before-copy');
   const snapshot = await json(snapshotPath);
   if (
-    snapshot.schemaVersion !== 1 ||
+    snapshot.schemaVersion !== (dual ? 2 : 1) ||
     (snapshot.sharedRuntime === true) !== sharedRuntime ||
     snapshot.version !== (await json('package.json')).version ||
     snapshot.assemblerSha256 !==
@@ -140,7 +145,12 @@ export async function assemble(
   for (const unit of snapshot.units)
     if (
       resolve(unit.directory) !==
-      resolve('.cache/build-modules/v1', unit.id, unit.fingerprint)
+        resolve(
+          '.cache/build-modules/v1',
+          unitDirectory(unit.id, dual),
+          unit.fingerprint,
+        ) ||
+      (unit.inputs.profile === 'dual-v2') !== dual
     )
       throw new Error('Invalid snapshot cache path');
   const metadataHelper = 'packages/game-sdk/src/metadata.mjs';
@@ -159,6 +169,7 @@ export async function assemble(
     await assertIdle();
     const staging = output + '.staging-' + process.pid,
       previous = output + '.previous-' + process.pid;
+    if (dual) await mkdir(dirname(output), { recursive: true });
     await mkdir(staging, { recursive: true });
     const claims = new Set();
     const platformFiles = new Set();
@@ -307,7 +318,7 @@ export async function assemble(
               buildVersion: snapshot.buildVersion ?? snapshot.version + '.0',
               private: true,
               desktopRuntime: 'net48-webview2',
-              nodeVersion: '22.14.0',
+              nodeVersion,
             },
             null,
             2,

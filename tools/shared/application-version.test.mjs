@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises';
-import { resolve, join } from 'node:path';
+import { writeFile, readFile, rm } from 'node:fs/promises';
+import { createEfficiencyFixture } from '../build/efficiency-fixture.mjs';
+import { join } from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import {
@@ -11,7 +12,7 @@ import {
   versionIdentity,
 } from './application-version.mjs';
 test('public identity, bounded Windows build number, concurrent allocation and release reset', async () => {
-  const root = await mkdtemp(resolve('tmp/version-fixture-'));
+  const root = await createEfficiencyFixture();
   try {
     await writeFile(
       join(root, 'package.json'),
@@ -51,7 +52,7 @@ test('public identity, bounded Windows build number, concurrent allocation and r
 });
 
 async function reservationRoot(t) {
-  const root = await mkdtemp(resolve('tmp/version-reservation-'));
+  const root = await createEfficiencyFixture();
   t.after(() => rm(root, { recursive: true, force: true }));
   await writeFile(
     join(root, 'package.json'),

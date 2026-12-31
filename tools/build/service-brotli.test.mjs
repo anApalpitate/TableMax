@@ -5,9 +5,10 @@ import {
 if (isDirectExecution(import.meta.url)) assertWorkspaceRoot();
 
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import { mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises';
-import { resolve, join } from 'node:path';
+import { after, test } from 'node:test';
+import { readFile, readdir, writeFile, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { createEfficiencyFixture } from './efficiency-fixture.mjs';
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -15,7 +16,8 @@ import { brotliCompressSync } from 'node:zlib';
 import { packService } from './service-brotli.mjs';
 
 const require = createRequire(import.meta.url);
-const folder = await mkdtemp(resolve('tmp/service-brotli-test-'));
+const folder = await createEfficiencyFixture();
+after(() => rm(folder, { recursive: true, force: true }));
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const source = Buffer.from(`/* ${'test padding '.repeat(2000)} */
 module.exports = { filename: __filename, dirname: __dirname, main: require.main === module, text: '精确原始字节', dependency: require('node:path').basename(__filename) };

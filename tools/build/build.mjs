@@ -13,7 +13,8 @@ import {
   validateInputs,
 } from './module-build.mjs';
 import { applicationVersion } from '../shared/application-version.mjs';
-import { assemble, sharedRuntimeOutput } from './assemble.mjs';
+import { assemble } from './assemble.mjs';
+import { buildDirectory } from './dual-inputs.mjs';
 import { writeFile, mkdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
@@ -22,6 +23,13 @@ import { createReadPhase } from './read-phase.mjs';
 import { parseBuildJobs, runUnitPool } from './unit-scheduler.mjs';
 export async function buildProject(args = process.argv.slice(2)) {
   const jobs = parseBuildJobs(args);
+  const dual = args.includes('--dual');
+  if (
+    dual &&
+    (!args.includes('--production') ||
+      args.filter((x) => x === '--dual').length !== 1)
+  )
+    throw Error('Use --dual once with --production');
   scheduleMaintenance();
   return lock('build-task-' + process.pid, async () => {
     const started = performance.now();
@@ -67,6 +75,7 @@ export async function buildProject(args = process.argv.slice(2)) {
               (!part || unit.id.endsWith('-' + part)))),
     );
     if (!selected.length) throw new Error('Unknown build unit');
+    if (dual) for (const unit of selected) unit.dual = true;
     const unitsStarted = performance.now();
     const results = await runUnitPool(selected, {
       jobs,
@@ -134,7 +143,7 @@ export async function buildProject(args = process.argv.slice(2)) {
         )
         .digest('hex');
       const snapshot = {
-        schemaVersion: 1,
+        schemaVersion: dual ? 2 : 1,
         id,
         version,
         buildVersion,
@@ -149,21 +158,29 @@ export async function buildProject(args = process.argv.slice(2)) {
       await mkdir('build/snapshots', { recursive: true });
       const snapshotPath = resolve('build/snapshots', id + '.json');
       await writeFile(snapshotPath, JSON.stringify(snapshot, null, 2) + '\n');
-      await writeFile(
-        sharedRuntime
-          ? 'build/snapshots/latest-shared-runtime.json'
-          : 'build/snapshots/latest.json',
-        JSON.stringify({ snapshotPath, id }) + '\n',
-      );
+      if (!dual)
+        await writeFile(
+          sharedRuntime
+            ? 'build/snapshots/latest-shared-runtime.json'
+            : 'build/snapshots/latest.json',
+          JSON.stringify({ snapshotPath, id }) + '\n',
+        );
       return { snapshot, snapshotPath };
     });
     const { snapshot, snapshotPath } = frozen;
     timings.freezeMs = performance.now() - verificationStarted;
     const assemblyStarted = performance.now();
-    await assemble(
+    const output = await assemble(
       snapshotPath,
-      sharedRuntime ? sharedRuntimeOutput() : undefined,
+      buildDirectory(sharedRuntime, dual),
     );
+    if (dual)
+      await writeFile(
+        sharedRuntime
+          ? 'build/snapshots/latest-dual-shared-runtime.json'
+          : 'build/snapshots/latest-dual.json',
+        JSON.stringify({ snapshotPath, id: snapshot.id }) + '\n',
+      );
     timings.assemblyMs = performance.now() - assemblyStarted;
     timings.totalMs = performance.now() - started;
     console.log(
@@ -177,7 +194,7 @@ export async function buildProject(args = process.argv.slice(2)) {
         readPhases: [inputPhase.stats, verificationPhase.stats],
       }),
     );
-    return { ...snapshot, snapshotPath, timings };
+    return { ...snapshot, snapshotPath, timings, output };
   }).catch(async (error) => {
     const version = (await json('package.json')).version;
     const directory = resolve(

@@ -10,9 +10,10 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile, access } from 'node:fs/promises';
 import { resolve, join, isAbsolute } from 'node:path';
 
-export const nodeVersion = '22.14.0';
-export const nodeArchiveSha256 =
-  '55b639295920b219bb2acbcfa00f90393a2789095b7323f79475c9f34795f217';
+import { nodeTarget, nodeVersion } from './node-targets.mjs';
+export { nodeVersion };
+const target = nodeTarget('win32-x64');
+export const nodeArchiveSha256 = target.sha256;
 export const nodeRuntime = resolve('.cache/node/' + nodeVersion + '/runtime');
 const nativePackages = [
   [
@@ -26,7 +27,7 @@ const nativePackages = [
     'XWKgyeNadNcTQaIVvQB8BrdCNrEar6fo/de1OdQRZ9HFy0jcBSaM8IV5q64ZampsSnC8AlTsACaGZUuoFw41RA==',
   ],
 ];
-const archiveName = 'node-v' + nodeVersion + '-win-x64.zip';
+const archiveName = target.name;
 const cache = resolve('.cache/node/' + nodeVersion);
 const archive = join(cache, archiveName);
 export async function execute(command, args, options = {}) {
@@ -81,7 +82,9 @@ async function runNodeArchiveTask(script, archivePath, runtimePath) {
 export async function extractNodeRuntimeArchive(archivePath, runtimePath) {
   await runNodeArchiveTask(
     'foreach ($taskName in @("node.exe", "LICENSE")) { ' +
-      '$taskEntry = $taskZip.GetEntry("node-v22.14.0-win-x64/" + $taskName); ' +
+      '$taskEntry = $taskZip.GetEntry("' +
+      target.prefix +
+      '" + $taskName); ' +
       'if ($null -eq $taskEntry) { throw "Missing runtime archive entry: $taskName" }; ' +
       '[IO.Compression.ZipFileExtensions]::ExtractToFile($taskEntry, (Join-Path $env:TABLEMAX_NODE_RUNTIME $taskName), $true) }',
     archivePath,
@@ -91,7 +94,9 @@ export async function extractNodeRuntimeArchive(archivePath, runtimePath) {
 export async function verifyNodeRuntimeArchive(archivePath, runtimePath) {
   await runNodeArchiveTask(
     'foreach ($taskName in @("node.exe", "LICENSE")) { ' +
-      '$taskEntry = $taskZip.GetEntry("node-v22.14.0-win-x64/" + $taskName); ' +
+      '$taskEntry = $taskZip.GetEntry("' +
+      target.prefix +
+      '" + $taskName); ' +
       'if ($null -eq $taskEntry) { throw "Missing runtime archive entry: $taskName" }; ' +
       '$taskEntryStream = $taskEntry.Open(); $taskSha = [Security.Cryptography.SHA256]::Create(); try { ' +
       '$taskExpected = [BitConverter]::ToString($taskSha.ComputeHash($taskEntryStream)).Replace("-", "").ToLowerInvariant(); ' +
@@ -169,12 +174,9 @@ export async function prepareDesktop() {
     });
   await mkdir(cache, { recursive: true });
   if (!(await exists(archive))) {
-    const response = await fetch(
-      'https://nodejs.org/dist/v' + nodeVersion + '/' + archiveName,
-      {
-        signal: AbortSignal.timeout(600000),
-      },
-    );
+    const response = await fetch(target.url, {
+      signal: AbortSignal.timeout(600000),
+    });
     if (!response.ok)
       throw new Error('Official Node download failed: ' + response.status);
     await writeFile(archive, Buffer.from(await response.arrayBuffer()));
