@@ -1,45 +1,47 @@
 # 参考索引
 
-[Windows 主力机与 Mac 辅助机开发速查](dual-machine-development.md)收录开工、并行分工、Git 同步、换机交接和可复制的 Codex 指令。
+这里维护跨游戏的现行知识。先查[产品要求](../requirements.md)，规则和版次查[游戏索引](../games/README.md)，排期查[活动任务](../tasks/README.md)，实测查[阶段报告](../reports/README.md)。返回[文档总索引](../README.md)。
 
-[Goal 提示词设计与复核](goal-prompts.md)涵盖官方命令、阶段范围、完成证据、停止条件及可复制示例。
+## 平台与架构
 
-[从《绒绒谜社》借鉴的界面经验](game-ui-lessons.md)涵盖控件复用、多分辨率构图、局部加载和双端复验。
+- [平台规格](phase-02-platform-spec.md)规定身份、座位、授权、提交、恢复、行动宽限和显示设置。
+- [架构](architecture.md)说明代码与进程边界、依赖和封装。[架构优化](architecture-improvements.md)记录落地状态与剩余工作。
+- [目录职责](project-structure.md)说明源码、资源、原始资料、缓存与产物的归属。
+- [游戏接入](game-development.md)规定模块清单、SDK、网页契约、策略、恢复与接入验证。
 
-这里维护当前跨游戏知识；按任务直接选唯一正文，已完成过程从 [维护与追溯](../README.md#维护与追溯)追溯。
+## 设计与体验
 
-本轮结构优化的落地状态与剩余边界见[架构优化](architecture-improvements.md)；当前职责以[架构正文](architecture.md)为准，原建议与已完成过程从归档追溯。
+设计前先查[用户美术偏好](art-preferences.md)和[通用视觉](visual-design.md)。偏好只取用户请求，原话与采用背景见[偏好来源](art-preferences-sources.md)。按当前场景判断适用性。
 
-Windows 采用预装全部正式游戏及玩法的完整安装器。新局读取本机 EXE 核验过的预装映射，续局按原发行判定能否恢复。核对版本时先区分[工作区源码、本地已验收安装器、本地候选和公开发行](acceptance.md#当前源码与本地交付)。早期双版本 EXE、独立下载及导入流程只供追溯。
+- [盒子视觉](box-visual-design.md)覆盖大厅座位、游戏库、头像、连接、统一设置与即时反馈。
+- [场景设计](scene-design.md)用于新游戏、3D 化和大改，先试方向，再比较管理与玩家两端操作。
+- [界面复用](ui-composition.md)区分现有控件、平台装配与候选能力。[跨项目界面经验](game-ui-lessons.md)提供多分辨率构图、局部加载和双端复验案例。
 
-设计前必须查询 [用户美术偏好](art-preferences.md)，适当参考其中与当前任务有关的审美倾向、细节及来源；按场景使用，不机械套用。原始证据仅取用户请求，实施判断另列。
+## 游戏与人机
 
-安装目录、更新事务和旧数据处理见[构建与运行](build-and-run.md#windows-安装与整个程序更新)。
+- [人机规格](bot-players.md)涵盖配置、授权输入、调度与恢复。各游戏的规则、策略与验证场景从[游戏索引](../games/README.md)进入。
+- [本地人机训练](bot-training.md)说明纯逻辑计量、配对归因和强度判定。
 
-范围选择、证据复用与失败预算见[验证](validation.md#按变更范围选择检查)；完整安装、程序更新与原EXE直接启动的证明层次见[安装验收](installation-validation.md)。资料来源变化与小批迁移见[维护规则](maintenance.md#来源身份与变化复核)。
+## 开发环境
 
-| 主题              | 唯一正文与用途                                                                                                                                                                                   |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 用户艺术／UI 偏好 | [用户美术偏好](art-preferences.md)：按问题、范围与编号定向读取；原话、采用背景及核验边界见[偏好来源](art-preferences-sources.md)。                                                               |
-| 视觉与规则说明    | [通用视觉](visual-design.md)：主体、字号、标记、集合、保存后声画、图文规则及验证要求。                                                                                                           |
-| 盒子视觉          | [盒子视觉](box-visual-design.md)：大厅座位、本人操作、游戏库、头像、连接、设置及短时反馈的现行正文；旧方案与证据从归档追溯。                                                                     |
-| 平台交互          | [通用平台规格](phase-02-platform-spec.md)：角色、座位、授权、提交／恢复、行动宽限和显示设置；游戏内容见对应主题。                                                                                |
-| 工程结构          | [代码与进程边界](architecture.md)：实际目录、依赖、游戏契约与适度封装。                                                                                                                          |
-| 界面复用          | [统一组织与渐进提炼](ui-composition.md)：已有宿主控件、平台装配、游戏边界、候选能力和分步验证；不表示通用实现已完成。                                                                            |
-| 安装与程序更新    | [构建与运行](build-and-run.md#windows-安装与整个程序更新)：安装目录与事务；[Release流程](release.md#完整安装器与免费应用签名2026-10-15)：应用签名、候选及推广门禁。                              |
-| 人机              | [人机规格](bot-players.md)维护配置、授权输入、调度和恢复；[本地人机训练](bot-training.md)维护纯逻辑计量、配对归因与强度验收。                                                                    |
-| 开发与维护工具    | [开发环境](development.md)：当前固定工具链、运行／验证、便携、清理、透明压缩；旧阶段与版本操作见 [历史开发与验证](development.md#历史开发与验证)。                                               |
-| 项目瘦身          | [深度瘦身方法论](deep-slimming-methodology.md)：历史高收益做法；[工作区维护](workspace-maintenance.md#容量触发与深度瘦身2026-10-15)：容量触发与保护；[瘦身记录](project-slimming.md)：实际结果。 |
-| Release发布       | [Release流程与发布约定](release.md)：本地交付、GitHub附件、源码／标签一致性、更新说明格式及发布收尾。                                                                                            |
-| 当前交付          | [验收索引](acceptance.md#当前源码与本地交付)：源码、候选、本地current与上次线上核查分别认定；[历史证明与缺口](acceptance.md#历史证明与缺口)明确原件缺失、退役及备份边界。                        |
-| 文件归属          | [目录职责](project-structure.md)：源码、资源、原资料、缓存与产物边界。                                                                                                                           |
-| 游戏接入          | [游戏接入与验证](game-development.md)：模块清单、SDK／网页契约、策略、恢复与接入验证。                                                                                                           |
-| 文档维护          | [维护规则](maintenance.md)：唯一正文、定向查询、视觉适用边界、更新、归档与提交。                                                                                                                 |
+- [开发环境](development.md)提供固定工具链与常用入口，旧操作见[历史开发与验证](development.md#历史开发与验证)。
+- [构建与运行](build-and-run.md)维护运行栈、配置与资源根、安装目录及[完整程序更新事务](build-and-run.md#windows-安装与整个程序更新)。
+- [Windows 主力机与 Mac 辅助机](dual-machine-development.md)说明开工、并行分工、Git 同步与换机交接。[Apple Silicon 移交](apple-silicon.md)列出开发目录、权限和接收步骤。
 
-玩法与版本来源从 [游戏索引](../games/README.md)进入；产品范围查 [需求基线](../requirements.md)，游戏接入查 [开发指南](game-development.md)，后续工作查 [任务索引](../tasks/README.md)。返回 [文档总索引](../README.md)。
+## 验证与交付
+
+- [按变更范围选检查](validation.md#按变更范围选择检查)确定验证范围、证据复用和失败预算。[源码视觉验证](source-visual-verification.md)说明如何取样、实测和留证。
+- [安装验收](installation-validation.md)区分安装、更新和原 EXE 直接启动的证明条件。[发布流程](release.md)维护本地交付、签名、附件、源码与标签一致性及推广门禁。
+- [当前验收](acceptance.md#当前源码与本地交付)分别列出工作区源码、本地已验收安装器、候选与公开发行。[历史证明与缺口](acceptance.md#历史证明与缺口)说明原件缺失、退役和备份边界。
+
+Windows 使用预装全部正式游戏及玩法的完整安装器。新局按本机 EXE 核验过的映射开局，续局按原发行判断能否恢复。早期双版本 EXE、独立下载及导入流程只供追溯。
+
+## 工程治理
+
+- [文档维护](maintenance.md)规定正文归属、定向查询、更新、归档、提交及[来源变化复核](maintenance.md#来源身份与变化复核)。
+- [Goal 提示词设计与复核](goal-prompts.md)包含官方用法核对、阶段范围、停止条件与示例。
+- [工作区维护](workspace-maintenance.md)规定临时文件、容量触发与保护范围。[深度瘦身方法](deep-slimming-methodology.md)记录历史做法，[瘦身记录](project-slimming.md)记录实际结果。
 
 ## 开发正文分工
 
-[构建与运行](build-and-run.md)、[验证](validation.md)、[工作区维护](workspace-maintenance.md)替代开发环境中的长正文；[开发环境](development.md)保留速查和旧锚点。操作命令按[工具索引](../../tools/README.md)进入，禁止回填多个全文副本。
-
-[验证](validation.md)维护范围、证明等级、复用与失败政策，[安装验收](installation-validation.md)维护安装方法的必需条件，[验收索引](acceptance.md)只维护当前状态及进入原证明的导航。各轮通过／失败和旧版本参数归archive，脚本调用与参数示例归tools；旧链接兼容不表示原件仍可用或已经重新通过。
+开发环境保留速查和旧锚点。构建机制、验证策略、工作区维护分别归上面的专题正文。命令与参数归[工具索引](../../tools/README.md)，各轮通过、失败和旧版本参数由[阶段报告](../reports/README.md)及[历史归档](../archive/README.md)保留。验收索引维护当前状态和证明入口，旧链接可访问不代表原件仍可用或已经重新通过。

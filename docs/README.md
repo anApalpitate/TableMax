@@ -1,20 +1,14 @@
 # 文档索引
 
-按任务直达正文。需求、源码实现和验收结果分别核对。
+按任务直达[需求基线](requirements.md)、[公共规范](reference/README.md)和[阶段报告](reports/README.md)。需求、源码实现和验收结果分别核对。
 
 查[开发路线图](tasks/roadmap.md)选择当前工作，查[活动任务](tasks/README.md)核对接续条件。
-
-[联合专项阶段报告](reports/product-upgrade-2026-12-16.md)逐轮核对三条线的输入、实测、失败、未验证项和下一步。
-
-[场景架构落地复核](reports/scene-completion-20261225.md#最终联合验收)收录盒子、八款游戏、满员三端与工作台实测。[分批实施记录](reports/tabletop-scene-implementation.md)保留首次切换与撤回依据。新接入先看[场景几何与局部画面](reference/architecture.md#场景几何与局部画面)。
-
-[多端适配与验证实施报告](reports/layout-rollout-20261226.md)记录八款及盒子的统一外框、动作复用、实测跨界与选测对照。
 
 ## 先确认版本与检查范围
 
 - [正式游戏索引](games/README.md)列出源码可开局的八个玩法、人数和规则版本。[模块入口](../games/README.md)对应各自的清单和生产入口。
 - [交付与验收](reference/acceptance.md#当前源码与本地交付)区分工作区源码、已验收安装器、候选包和公开发行。查下载和续局时先匹配构建身份。
-- [大厅与八款体验](reports/lobby-and-eight-games-20261228.md)记录八场整局、可读性和模拟延迟。[次日牌桌复验](reports/table-polish-20261229.md)覆盖预设人物、议会提示、短窗口和事件声。[技能与复合音效](reports/turn-signals-20261229.md)复核昵称空白、公开卡图、动效与同一次保存的播放顺序。各轮独立计数。
+- 查实测可按[平台与场景](reports/README.md#平台架构与开发环境)、[游戏操作与整局](reports/README.md#游戏操作规则与整局)或[界面与声画](reports/README.md#界面渲染与声画)选择报告。各轮独立计数。
 
 ## 开始开发
 
