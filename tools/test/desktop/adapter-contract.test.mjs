@@ -15,6 +15,16 @@ function inject(kind, { child = false, updates = false } = {}) {
     pathname: '/host',
   };
   const window = {
+    devicePixelRatio: 2,
+    matchMedia(query) {
+      return {
+        addEventListener(name, fn, options) {
+          assert.equal(name, 'change');
+          assert.equal(options.once, true);
+          listeners[query] = fn;
+        },
+      };
+    },
     addEventListener(name, fn) {
       listeners[name] = fn;
     },
@@ -46,6 +56,9 @@ function inject(kind, { child = false, updates = false } = {}) {
   runInNewContext(readFileSync(file, 'utf8'), {
     window,
     location,
+    requestAnimationFrame(fn) {
+      listeners.paint = fn;
+    },
     __WINDOW_ID__: 1,
     __MANAGED__: true,
     __TESTING__: false,
@@ -150,3 +163,23 @@ for (const kind of ['WinForms', 'WebView2', 'WKWebView']) {
       assert.equal(timers.size, 0);
     });
 }
+
+test('WKWebView refreshes display and window once per frame and re-arms Retina changes', () => {
+  const { window, listeners, sent } = inject('WKWebView');
+  listeners.focus();
+  const pending = listeners.paint;
+  listeners.pageshow();
+  window.devicePixelRatio = 1;
+  listeners['(resolution: 2dppx)']();
+  assert.equal(listeners.paint, pending);
+  pending();
+  assert.deepEqual(
+    sent.map((x) => x.frame.method),
+    ['display.read', 'window.read'],
+  );
+  listeners['(resolution: 1dppx)']();
+  assert.notEqual(listeners.paint, pending);
+  listeners.paint();
+  assert.equal(sent.length, 4);
+  assert.equal(inject('WebView2').listeners.focus, undefined);
+});

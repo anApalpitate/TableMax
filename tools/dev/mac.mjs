@@ -25,17 +25,21 @@ const commands = {
     'runtime',
     'sha256',
   ],
+  tables: ['task', 'mode', 'runtime', 'sha256'],
+  app: ['task', 'node-archive', 'runtime', 'sha256'],
   dev: ['task', 'mode', 'node-archive', 'runtime', 'sha256', 'lan'],
   probe: ['task', 'mode', 'node-archive', 'runtime', 'sha256'],
   stop: ['task'],
-  smoke: ['task', 'mode', 'runtime', 'sha256'],
+  smoke: ['task', 'mode', 'runtime', 'sha256', 'all'],
 };
 const usage = `From the repository root:
   node tools/dev/mac.mjs doctor
   node tools/dev/mac.mjs task begin --task=mac-example
   node tools/dev/mac.mjs stage --task=mac-example --node-archive=<official tar.xz>
-  node tools/dev/mac.mjs smoke --task=mac-example --runtime=<directory> --sha256=<trusted digest> [--mode=signed]
+  node tools/dev/mac.mjs smoke --task=mac-example --runtime=<directory> --sha256=<trusted digest> [--mode=signed] [--all]
   node tools/dev/mac.mjs probe --task=mac-example --runtime=<directory> --sha256=<trusted digest> [--mode=signed]
+  node tools/dev/mac.mjs tables --task=mac-example --runtime=<directory> --sha256=<trusted digest> [--mode=signed]
+  node tools/dev/mac.mjs app --task=mac-example --node-archive=<official tar.xz>
   node tools/dev/mac.mjs dev --task=mac-example --node-archive=<official tar.xz> [--lan]
   node tools/dev/mac.mjs stop --task=mac-example
   node tools/dev/mac.mjs task preview --task=mac-example
@@ -49,7 +53,7 @@ export function parseMacArgs(argv) {
   const options = Object.fromEntries(
     commands[action].map((k) => [
       k,
-      { type: k === 'lan' ? 'boolean' : 'string' },
+      { type: ['lan', 'all'].includes(k) ? 'boolean' : 'string' },
     ]),
   );
   const {
@@ -89,7 +93,9 @@ export function parseMacArgs(argv) {
       positionals[0] === 'close',
       'Use the preview digest only for close',
     );
-  } else if (['dev', 'stage', 'probe', 'smoke'].includes(action)) {
+  } else if (
+    ['dev', 'app', 'tables', 'stage', 'probe', 'smoke'].includes(action)
+  ) {
     v.mode ??= 'development';
     assert(['development', 'signed'].includes(v.mode), 'Invalid --mode');
     assert.equal(
@@ -261,8 +267,10 @@ export async function launch(exe, args, task, probe) {
     passed = false;
   lines.on('line', (line) => {
     if (line === 'service-stopped=drained') drained = true;
-    if (line === 'bridge-probe=passed') passed = true;
-    if (/^[a-z-]+=(?:[a-z-]+|[0-9]+)(?: port=[0-9]+)?$/.test(line))
+    if (probe === true && line === 'bridge-probe=passed') passed = true;
+    if (typeof probe === 'string' && line === 'table-probe=' + probe)
+      passed = true;
+    if (/^[a-z-]+=(?:[a-z-]+[0-9]*|[0-9]+)(?: port=[0-9]+)?$/.test(line))
       console.log(line);
   });
   const stop = () => child.stdin.end();
@@ -318,16 +326,25 @@ async function main() {
     if (v.action === 'stage') return;
     if (v.action === 'smoke') {
       const { smoke } = await import('./mac-smoke.mjs');
-      return console.log(JSON.stringify(await smoke(staged, task)));
+      return console.log(
+        JSON.stringify(await smoke(staged, task, { all: v.all })),
+      );
     }
     const { verifyAppleRuntime } =
       await import('../build/stage-apple-silicon-runtime.mjs');
     const targetDir = resolve('build/tauri-prototype');
+    const app = v.action === 'app';
+    const env = { ...process.env };
+    delete env.TABLEMAX_BUNDLED_RECEIPT;
+    if (app) env.TABLEMAX_BUNDLED_RECEIPT = staged.manifestSha256;
     await childResult(
       spawn(
         'cargo',
         [
           'build',
+          ...(app
+            ? ['--release']
+            : ['--config', 'profile.dev.package.sha2.opt-level=3']),
           '--locked',
           '--manifest-path',
           manifest,
@@ -336,12 +353,43 @@ async function main() {
           '--target-dir',
           targetDir,
         ],
-        { stdio: 'inherit' },
+        { stdio: 'inherit', env },
       ),
     );
     await verifyAppleRuntime(staged.output, staged.manifestSha256);
-    const exe = join(targetDir, target, 'debug/tablemax-tauri-prototype');
+    const exe = join(
+      targetDir,
+      target,
+      app ? 'release' : 'debug',
+      'tablemax-tauri-prototype',
+    );
+    if (app) {
+      const { assembleApp } = await import('./mac-app.mjs');
+      return console.log(JSON.stringify(await assembleApp(staged, task, exe)));
+    }
     await access(exe, constants.X_OK);
+    if (v.action === 'tables') {
+      const { smoke } = await import('./mac-smoke.mjs');
+      const nativeWindow = (data, gameId) =>
+        launch(
+          exe,
+          [
+            '--runtime',
+            staged.output,
+            '--runtime-sha256',
+            staged.manifestSha256,
+            '--data-dir',
+            data,
+            '--hidden',
+            gameId ? '--verify-table' : '--exit-after-online',
+          ],
+          task,
+          gameId ?? false,
+        );
+      return console.log(
+        JSON.stringify(await smoke(staged, task, { all: true, nativeWindow })),
+      );
+    }
     const probe = v.action === 'probe';
     const data = probe
       ? await mkdtemp(join(task.work, 'probe-'))

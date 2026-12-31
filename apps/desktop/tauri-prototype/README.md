@@ -1,6 +1,6 @@
 # TableMax 桌面壳原型
 
-这个 Tauri 2 原型使用系统 WebView，启动已装配的 TableMax Node 服务。原型保留供[未来 macOS 完整版开发时合并评估](../../../docs/tasks/macos-adaptation.md#桌面方案合并评估)，迁移暂不单独推进。现有桌面发行、安装器及更新流程见[架构记录](../../../docs/tasks/architecture-optimization.md)。
+这个 Tauri 2 宿主使用系统 WebView，启动已装配的 TableMax Node 服务。Apple Silicon 可装配[本地开发应用](../../../docs/reference/apple-silicon.md#本地桌面开发版)。Windows 换壳随[未来 macOS 正式交付合并评估](../../../docs/tasks/macos-adaptation.md#桌面方案合并评估)，暂不单独推进。现有桌面发行、安装器及更新流程见[架构记录](../../../docs/tasks/architecture-optimization.md)。
 
 [2026-12-23 的 Windows 复验](../../../docs/reports/windows-capacity-2026-12-23.md)记录了首导航改动、快速重开、故障恢复和包体对照。正式交付仍为 WinForms。
 
@@ -8,7 +8,7 @@
 
 使用 Rust 1.95.0 和平台开发工具，从仓库根目录构建。Cargo 依赖由 `Cargo.lock` 锁定，二进制输出写入 Git 忽略的构建目录。[Tauri 平台前置条件](https://v2.tauri.app/start/prerequisites/)
 
-`--release` 使用体积优先的 `opt-level = "z"` 和单代码生成单元，保留 Thin LTO 与符号剥离。当前体积和启动对照来自 Windows；macOS Release 产物待真机测量。[Cargo 编译配置](https://doc.rust-lang.org/cargo/reference/profiles.html#opt-level)
+`--release` 使用体积优先的 `opt-level = "z"` 和单代码生成单元，保留 Thin LTO 与符号剥离。当前体积和启动对照来自 Windows；Mac 本地独立应用的测量见[真机记录](../../../docs/tasks/macos-adaptation.md#独立应用)。[Cargo 编译配置](https://doc.rust-lang.org/cargo/reference/profiles.html#opt-level)
 
 ```text
 cargo build --locked --manifest-path apps/desktop/tauri-prototype/Cargo.toml --target-dir build/tauri-prototype
@@ -56,6 +56,8 @@ Windows 使用精确的 `about:blank` 启动文档，直接写入本地状态文
 
 先按[开发移交](../../../docs/reference/apple-silicon.md)建立任务并验证运行目录。使用 `node tools/dev/mac.mjs probe`，启动器会为原型传入所需的 `--runtime-sha256`、独立数据目录和 `--hidden --verify-bridge`。用 `--stop-on-eof` 让启动器的私有输入管道关闭也触发保存退出。
 
-探针要求全新空目录和隐藏调试窗口。它检查显示设置读写、窗口模式、声音申领、子框架桥接隔离，以及管理页改为玩家路径后拒绝桌面命令。成功时记录 `bridge-probe=passed`、`service-stopped=drained` 并以状态 0 退出。管理页导航发起后 30 秒内没有完成探针时，宿主进入排空退出流程。
+桥接探针要求全新空目录和隐藏调试窗口。Mac 用近透明、忽略鼠标且不请求焦点的窗口保持 WKWebView 真实前台同步。它检查显示设置读写、窗口模式、声音申领、子框架桥接隔离，以及管理页改为玩家路径后拒绝桌面命令。成功时记录 `bridge-probe=passed`、`service-stopped=drained` 并以状态 0 退出。管理页导航发起后 30 秒内没有完成探针时，宿主进入排空退出流程。
 
 启动耗时继续用 `--hidden --exit-after-online` 采集。真机上的普通窗口、实际音频播放、实体手机与 LAN，以及强制终止后的服务进程、端口和存档恢复按[阶段验收](../../../docs/tasks/architecture-optimization.md#原型顺序与完成标准)另行检查。
+
+Mac 的 `tables` 专项走独立的 `--hidden --verify-table`，只在调试版编入场景检查。先由宿主建立新目录，再由测试服务准备并回退真实对局。80 秒为整次导航后的上限，首帧保留 65 秒等待。正式启动参数与探针分开。独立开发应用绑定构建时的运行清单，应用菜单的退出与 ⌘Q 都等待私有管道排空。

@@ -29,10 +29,18 @@ function fixture(t) {
   return base;
 }
 test('CLI refuses implicit LAN, duplicate options, missing proof and mode mixing', () => {
+  assert.equal(parseMacArgs(['app', ...args]).mode, 'development');
+  assert.equal(parseMacArgs(['tables', ...args]).mode, 'development');
+  assert.equal(parseMacArgs(['smoke', ...args, '--all']).all, true);
   assert.equal(parseMacArgs(['dev', ...args]).lan, undefined);
   assert.equal(parseMacArgs(['dev', ...args, '--lan']).lan, true);
   for (const input of [
     ['probe', ...args, '--lan'],
+    ['app', ...args, '--lan'],
+    ['tables', ...args, '--lan'],
+    ['tables', '--task=mac-test'],
+    ['app', ...args, '--mode=signed'],
+    ['smoke', ...args, '--all', '--all'],
     ['dev', ...args, '--node-archive=x'],
     ['stage', ...args, '--task=mac-other'],
     ['dev', '--task=mac-a', '--runtime=here'],
@@ -158,6 +166,26 @@ test('a zero exit alone does not confirm a saved close or a passing probe', asyn
       ),
       /bridge/,
     );
+  });
+});
+
+test('table confirmation must match the prepared room and include drain', async (t) => {
+  const root = fixture(t);
+  await withMacTask(root, task, async (s) => {
+    const report = (id) =>
+      launch(
+        process.execPath,
+        [
+          '-e',
+          `console.log("table-probe="+process.argv[1]);console.log("service-stopped=drained")`,
+          '--',
+          id,
+        ],
+        s,
+        'uno',
+      );
+    await assert.rejects(report('ra'), /confirmation/);
+    await report('uno');
   });
 });
 

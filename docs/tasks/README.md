@@ -6,7 +6,7 @@
 
 ## 真人与实机体验
 
-- [ ] **Apple Silicon 真机接收。** 按[移交步骤](../reference/apple-silicon.md)复核两个运行目录、权限、保存退出及本机重建。此项独立于产品导出和 Windows 换壳。
+- [ ] **Apple Silicon 真机接收。** [开发应用](macos-adaptation.md#独立应用)已在 M3 独立构建，完成[原生逐款验证](macos-adaptation.md#原生逐款验证)和[浏览器整局复验](macos-adaptation.md#metal-完整复验)。继续复核[签名对照](../reference/apple-silicon.md#b-接收冻结的签名对照)和实体设备。此项独立于产品导出和 Windows 换壳。
 
 - [ ] **统一体验回访（不阻塞开发）。** [八款游戏三端检查](../reports/tabletop-av-2026-12-24.md#联合验收)已在本机静音环境完成。有体验者和设备时，按实际版本集中记录首局理解、误触、听感（含后续短音效）、低配手机流畅度、4K 与 DPI、六端局域网及后台恢复。按[现场场景](mobile-room-sync.md#仍需独立接续)取样，含选城、船位与换机。缺设备时继续开发，发现可复现问题后另立修复项。
 
@@ -39,6 +39,6 @@
 
 ## 暂缓项目
 
-[macOS 完整版与 Tauri 2 迁移](macos-adaptation.md#桌面方案合并评估)暂不排期。未来开发 macOS 完整版时一并评估桌面方案，Tauri 2 迁移不单独推进。
+[macOS 正式交付与 Windows 换壳](macos-adaptation.md#桌面方案合并评估)暂不排期。评估正式交付时一并比较桌面方案，Windows 迁移不单独推进。
 
 [七项任务的【1】归档与【2】接续对照](../archive/README.md#2026-12-23-阶段归档)。另见[文档总索引](../README.md)。

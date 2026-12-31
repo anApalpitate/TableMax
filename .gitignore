@@ -18,6 +18,12 @@ playwright-report/
 test-results/
 /artifacts/
 
+# macOS bundles and installers copied outside build/
+*.app/
+*.dmg
+*.pkg
+*.dSYM/
+
 # Local temporary files and logs
 /tmp/
 *.log
@@ -25,6 +31,7 @@ test-results/
 *.swp
 *~
 .DS_Store
+._*
 Thumbs.db
 
 # Local environment and secrets; keep secret-free examples
@@ -33,6 +40,10 @@ Thumbs.db
 !.env.example
 !.env.*.example
 /secrets/
+
+# Apple signing identities and App Store Connect private keys
+*.p12
+*.p8
 
 # Isolated local trial rooms and player identities
 /.pilot-rooms/

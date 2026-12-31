@@ -50,8 +50,7 @@ await verifyTable(
   async (env) => {
     assert.equal(env.browser.browserType().name(), 'webkit');
     const report = env.report;
-    report.environment =
-      'Playwright WebKit on Windows. Desktop and simulated phone. No Apple hardware or native Safari result.';
+    report.environment = `Playwright WebKit on ${process.platform}/${process.arch}. Desktop and simulated phone. No native Safari or WKWebView result.`;
     await withTable(
       env,
       {

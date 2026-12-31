@@ -4,7 +4,7 @@
 
 ## 当前源码与本地交付
 
-2026-12-31 [Apple Silicon 开发移交与 Windows 对照](../reports/apple-silicon-handoff-2026-12-31.md)覆盖独立开发构建、全游戏签名运行目录、Rust 目标检查和原生 Windows 回归。Mac 原生链接及实机待验，Windows 未导出新安装器。
+2026-12-31 [Apple Silicon 开发移交与 Windows 对照](../reports/apple-silicon-handoff-2026-12-31.md)覆盖独立开发构建、全游戏签名运行目录、Rust 目标检查和原生 Windows 回归。后续 Mac 专项在 M3 上完成[本地应用及保存退出](../tasks/macos-adaptation.md#独立应用)、[WKWebView 八款恢复牌桌](../tasks/macos-adaptation.md#原生逐款验证)与[Chromium Metal 八款整局和再开](../tasks/macos-adaptation.md#metal-完整复验)。结果限对应开发输入。签名对照 B 在 Mac 上待验，未作正式分发或新 Windows 安装器验收。
 
 2026-12-30 [渲染性能专项](../reports/render-20261230.md)记录管理与玩家端的签名测试、八轮切桌、模拟延迟和立体首帧。未导出新安装器。下列 1.0.9.4 候选不含这轮优化及后续恢复的经典拍卖开场。
 

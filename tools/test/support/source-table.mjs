@@ -352,7 +352,10 @@ export async function verifyTable(
       );
     if (report.audit) report.audit.buildMs = performance.now() - buildStart;
     browser = await launchTestBrowser({
-      channel: 'msedge',
+      // The macOS headless shell otherwise forces CPU SwiftShader for WebGL.
+      ...(process.platform === 'darwin'
+        ? { args: ['--enable-gpu', '--use-angle=metal'] }
+        : { channel: 'msedge' }),
       webkitFixture,
       headless: !interactiveStudio,
       ...(historyCache
@@ -618,7 +621,33 @@ export async function withTable(
         const current = frame.locator(
           `.room-root[data-room-instance="${instanceId}"][data-room-branch="${branch}"][data-room-revision="${revision}"]`,
         );
-        await current.waitFor();
+        try {
+          await current.waitFor();
+        } catch (error) {
+          // Log only public synchronization coordinates, never the URL or credentials.
+          const observed = await frame
+            .evaluate(() => {
+              const root = document.querySelector('.room-root');
+              const table = root?.querySelector('main[data-table-active]');
+              return {
+                revision: root?.dataset.roomRevision,
+                table: table?.dataset.tableGame,
+                width: table?.clientWidth,
+                height: table?.clientHeight,
+                branch: root?.dataset.roomBranch,
+                visible: document.visibilityState,
+                online: navigator.onLine,
+              };
+            })
+            .catch(() => null);
+          (report.syncFailures ??= []).push({
+            device,
+            branch,
+            revision,
+            observed,
+          });
+          throw error;
+        }
         if (report.audit) await current.evaluate(countSceneInputs, origin);
       };
       await sync();

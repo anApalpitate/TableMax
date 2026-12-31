@@ -1,5 +1,7 @@
 #[cfg(any(windows, target_os = "macos"))]
 mod desktop;
+#[cfg(target_os = "macos")]
+mod macos;
 mod runtime;
 mod service;
 mod window;
@@ -64,6 +66,12 @@ enum OnlineAction {
     KeepOpen,
     Exit,
     VerifyBridge,
+    VerifyTable,
+}
+impl OnlineAction {
+    fn verifies(self) -> bool {
+        matches!(self, Self::VerifyBridge | Self::VerifyTable)
+    }
 }
 
 fn invalid(reason: &'static str) -> io::Error {
@@ -71,6 +79,10 @@ fn invalid(reason: &'static str) -> io::Error {
 }
 
 fn options() -> io::Result<Options> {
+    #[cfg(target_os = "macos")]
+    if let Some(digest) = option_env!("TABLEMAX_BUNDLED_RECEIPT") {
+        return macos::bundled(digest);
+    }
     let mut args = env::args_os().skip(1);
     let (mut runtime, mut data) = (None, None);
     let mut digest = None;
@@ -93,6 +105,10 @@ fn options() -> io::Result<Options> {
             Some("--hidden") if !hidden => hidden = true,
             Some("--exit-after-online") if online_action == OnlineAction::KeepOpen => {
                 online_action = OnlineAction::Exit;
+            }
+            #[cfg(all(target_os = "macos", debug_assertions))]
+            Some("--verify-table") if online_action == OnlineAction::KeepOpen => {
+                online_action = OnlineAction::VerifyTable;
             }
             Some("--verify-bridge")
                 if cfg!(debug_assertions) && online_action == OnlineAction::KeepOpen =>
@@ -125,6 +141,9 @@ fn options() -> io::Result<Options> {
         }
         None => None,
     };
+    if online_action == OnlineAction::VerifyTable && !data.join("room.sqlite").is_file() {
+        return Err(invalid("Expected a prepared table"));
+    }
     let data = isolate_data(&data, &runtime, online_action == OnlineAction::VerifyBridge)?;
     Ok(Options {
         identity,
@@ -267,6 +286,11 @@ fn main() {
             std::process::exit(2);
         }
     };
+    #[cfg(target_os = "macos")]
+    let _profile_lock = macos::lock(&options.data).unwrap_or_else(|error| {
+        eprintln!("TableMax: {error}");
+        std::process::exit(2);
+    });
     let start = Instant::now();
     let service_port = Arc::new(AtomicU16::new(0));
     let can_exit = Arc::new(AtomicBool::new(false));
@@ -283,7 +307,17 @@ fn main() {
     let stop_on_close = stop.clone();
     let can_exit_on_close = Arc::clone(&can_exit);
     let can_exit_from_worker = Arc::clone(&can_exit);
-    let app = tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "macos")]
+    let builder = {
+        let quit = stop.clone();
+        builder.menu(macos::menu).on_menu_event(move |_, event| {
+            if event.id() == "tablemax-quit" {
+                let _ = quit.try_send(());
+            }
+        })
+    };
+    let app = builder
         .setup(move |app| {
             let (window_created, receive_window) =
                 mpsc::channel::<io::Result<tauri::WebviewWindow>>();
@@ -300,7 +334,22 @@ fn main() {
             let service_data = data.clone();
             let port_for_worker = Arc::clone(&service_port);
             let bridge_result = Arc::clone(&bridge_passed);
+            let bridge_script = BRIDGE_PROBE.to_owned();
+            #[cfg(all(target_os = "macos", debug_assertions))]
+            let bridge_script = if online_action == OnlineAction::VerifyBridge {
+                let files = runtime::probe_media(&runtime)?;
+                println!("media-probe-files={}", files.len());
+                format!(
+                    "((mediaFiles) => {{ {bridge_script} }})({})",
+                    serde_json::to_string(&files)?
+                )
+            } else if online_action == OnlineAction::VerifyTable {
+                include_str!("../../../../tools/test/desktop/verify-wk-table.js").to_owned()
+            } else {
+                bridge_script
+            };
             let window = window::ManagementWindow {
+                bridge_script,
                 app: handle.clone(),
                 service_port,
                 data,
@@ -364,8 +413,13 @@ fn main() {
                                 service.stop()?;
                                 return Err(invalid("Management window navigation failed"));
                             }
-                            let deadline = (online_action != OnlineAction::KeepOpen)
-                                .then(|| Instant::now() + Duration::from_secs(30));
+                            let deadline = match online_action {
+                                OnlineAction::KeepOpen => None,
+                                OnlineAction::VerifyTable => {
+                                    Some(Instant::now() + Duration::from_secs(80))
+                                }
+                                _ => Some(Instant::now() + Duration::from_secs(30)),
+                            };
                             if let Err(error) = service.monitor(&receive_stop, deadline) {
                                 service.stop()?;
                                 return Err(error);
@@ -377,9 +431,7 @@ fn main() {
                     if hidden {
                         println!("service-drained-ms={}", start.elapsed().as_millis());
                     }
-                    if online_action == OnlineAction::VerifyBridge
-                        && !bridge_result.load(Ordering::Acquire)
-                    {
+                    if online_action.verifies() && !bridge_result.load(Ordering::Acquire) {
                         return Err(invalid("Bridge verification failed or timed out"));
                     }
                     Ok(())

@@ -6,7 +6,7 @@
 
 2026-12-31，Windows [移交样本](../../reports/apple-silicon-handoff-2026-12-31.md)绑定 `3f88a68a`。Mac 分支后续提交 [2ea22a1d 的实测记录](https://github.com/anApalpitate/TableMax/blob/2ea22a1dc8d869bfe8a260103d439a5a15d3c8f5/docs/tasks/macos-adaptation.md)报告 M3 冷构建 44 个共享单元，原生编译、WKWebView 桥接及八款各一次 Worker 决策恢复通过，另有本机独立开发应用。不是八款整局或签名对照。B 未随 Git 移交。同机 WebKit 加入不证明两台设备联机。
 
-该提交还记录了系统临时目录链接、隐藏窗口停更及初版 ⌘Q 后宿主缺排空确认。前两项已有修正，第三项以新目标上的关窗与菜单退出复验为准。24 条样式 CSP 诊断和电力公司资源超预算单列排查，不放宽策略。后续接手先读增量、核对原证据，已修项只做必要回归。以下工时按已有移植基础估算。
+接入至 `59b363b3` 时，Mac 专项已处理系统临时目录链接和隐藏窗口停更，补齐 [⌘Q、⌘W 排空确认](../macos-adaptation.md#独立应用)、[WKWebView 恢复牌桌](../macos-adaptation.md#原生逐款验证)及 [Chromium Metal 八款整局复验](../macos-adaptation.md#metal-完整复验)。24 条样式 CSP 诊断已定位到截图环节，未放宽策略。电力公司资源预算告警保留。这些是分支原有结果，合并不产生新的实机证据。以下工时按已有移植基础估算。
 
 ## 工期与依赖
 

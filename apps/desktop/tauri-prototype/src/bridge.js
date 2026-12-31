@@ -116,14 +116,34 @@
   }
 
   let resize = false;
-  window.addEventListener('resize', () => {
+  function scheduleRefresh() {
     if (resize) return;
     resize = true;
     requestAnimationFrame(() => {
       resize = false;
       for (const update of refresh) update();
     });
-  });
+  }
+  window.addEventListener('resize', scheduleRefresh);
+  if (webkit) {
+    window.addEventListener('focus', scheduleRefresh);
+    window.addEventListener('pageshow', scheduleRefresh);
+    // Moving between screens can change backing scale without resizing.
+    const watchScale = () => {
+      const media = window.matchMedia(
+        `(resolution: ${window.devicePixelRatio}dppx)`,
+      );
+      media.addEventListener(
+        'change',
+        () => {
+          watchScale();
+          scheduleRefresh();
+        },
+        { once: true },
+      );
+    };
+    watchScale();
+  }
   let switching = false;
   window.addEventListener('keydown', async (event) => {
     if (!event.isTrusted || event.repeat || switching) return;

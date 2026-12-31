@@ -1,6 +1,6 @@
 # Apple Silicon Mac 开发移交
 
-目标是能在 Mac 上修改、构建和调试完整桌游主机。Windows 正式版继续使用 WinForms。Mac 当前是 Tauri 2 开发原型，原生链接、WKWebView、外网入口、真机体验和产品分发均待验。玩家仍通过浏览器连接。
+目标是能在 Mac 上修改、构建和调试完整桌游主机。Windows 正式版继续使用 WinForms。Mac 已有可独立启动的 Tauri 2 开发版，实测范围与产品缺口见[接续记录](../tasks/macos-adaptation.md)。玩家仍通过浏览器连接。
 
 ## 准备工作
 
@@ -39,6 +39,21 @@ node tools/dev/mac.mjs stage --task="$task" --node-archive="$archive"
 
 在下面的启动步骤中使用 `mode=development`。日常修改网页、规则或服务后，可直接运行 `node tools/dev/mac.mjs dev --task="$task" --node-archive="$archive"` 重新构建。相同任务与相同快照可复用已经复核的开发目录。更换构建后使用独立测试局。只改 Rust 宿主时可继续指定已有运行目录。
 
+## 本地桌面开发版
+
+本机已按锁定版本安装到项目缓存时，在新终端仓库根目录运行 `source tools/dev/mac-env.sh` 后执行 doctor。该脚本只切换当前终端的路径，首次安装仍按上文准备。下载 Godot 许可如遇标签请求失败，可从同版本上游提交 `6b1d9928d` 取原文件，必须逐项通过 [模板校验](../../tools/build/godot-web.mjs)。
+
+在已开始的任务中，使用 A 生成的目录和摘要。
+
+```sh
+node tools/dev/mac.mjs smoke --all --task="$task" --runtime="$runtime" --sha256="$digest"
+node tools/dev/mac.mjs app --task="$task" --runtime="$runtime" --sha256="$digest"
+```
+
+第一条让每款游戏在独立空目录验证决策、保存和回退。第二条用锁定 Cargo Release 构建，在 `build/apple-silicon/local-*/TableMax Dev.app` 生成独立副本。仅本地临时签名。最后一行的 app 路径可在 Finder 打开。应用绑定编译时清单摘要，启动时重新核对完整载荷，包含 Node、服务、网页和全部开发模块。任务回收不影响独立应用。
+
+每个运行清单的开发存档独立保存在 `~/Library/Application Support/org.tablemax.development/<清单摘要>/`。同一数据目录同时只能开一个宿主。换清单时原目录保留，不自动迁移。关窗或 ⌘Q 触发保存退出。默认回环，确需局域网时先关闭同一应用，再用 `open "$app" --args --lan`。这是供开发者测试的应用，未公证，不分发。
+
 ## B 接收冻结的签名对照
 
 首轮可先用 B 排查宿主，再与 A 比较。接收完整目录和通过独立渠道拿到的运行清单 SHA-256。交接目录只含 Mac Node、许可证、公共代码、网页和项目签名的全游戏内容。签名描述游戏发行身份，未做 Apple 应用签名、公证或安装。
@@ -51,16 +66,19 @@ node tools/dev/mac.mjs stage --task="$task" --mode=signed --runtime="$received" 
 
 ## 启动与停止
 
-`runtime` 和 `digest` 分别取所选路线 **最后一行 JSON** 的 `output` 和 `manifestSha256`。在当前终端设好 `task`、`mode`、`runtime`、`digest` 后依次执行。第二条首次运行会原生编译，第三条打开可见窗口。
+`runtime` 和 `digest` 分别取所选路线 **最后一行 JSON** 的 `output` 和 `manifestSha256`。在当前终端设好 `task`、`mode`、`runtime`、`digest` 后依次执行。第二条首次运行会原生编译，第三条用 WKWebView 逐款验证牌桌，第四条打开可见窗口。
 
 ```sh
 node tools/dev/mac.mjs smoke --task="$task" --mode="$mode" --runtime="$runtime" --sha256="$digest"
 node tools/dev/mac.mjs probe --task="$task" --mode="$mode" --runtime="$runtime" --sha256="$digest"
+node tools/dev/mac.mjs tables --task="$task" --mode="$mode" --runtime="$runtime" --sha256="$digest"
 node tools/dev/mac.mjs dev --task="$task" --mode="$mode" --runtime="$runtime" --sha256="$digest"
 ```
 
 1. `smoke` 在独立空目录加载全部正式玩法，用 UNO 人机执行决策、暂停、重开、回退，并核验错误构建拒绝写入和断管退出。Mac 应报告 `bundled-arm64`。Windows 上的 `substituted-win32` 仅验证可移植内容。
 2. `probe` 调用 Cargo 的锁定调试构建和隐藏窗口测试。成功须同时出现 `bridge-probe=passed`、`service-stopped=drained` 和退出码 0。核对显示读写、窗口模式、音频申领、子框架和玩家路径拒绝。
+   - Mac 调试宿主还检查 WebGL 2、Worker、Wasm 能力与清单中网页 MP3、FLAC 的静音解码。失败时 `fetch-N` 或 `decode-N` 对应按清单原序筛选音频后的零基序号，不输出 URL 或凭证。签名对照中封装于游戏归档内的声音须另验。
+   - `tables` 逐款用全新目录启动、开局、执行人机决策、恢复及回退，再由原生管理窗口进入暂停的牌桌。要求收到匹配的 `table-probe=<游戏 ID>`、排空确认和零退出码。测试不会进入正式数据根，不能替代整局、听感或实体手机。
 3. `dev` 默认仅监听 127.0.0.1 的随机端口。显式加 `--lan` 才在真实局域网测试 38473 端口与可达玩家地址。若端口占用、网络权限被拒绝或缺少地址，应停止并检查原因，不改系统防火墙。
 4. 关闭管理窗口，或在另一个终端执行 `node tools/dev/mac.mjs stop --task=<同一任务ID>`。停止命令只请求关闭该会话的私有输入管道。在启动终端核对排空确认和退出码。相同任务、模式、清单对应同一个开发数据根，重复打开可验恢复。异常退出或归属变化时保留原目录，换新 ID 做隔离复现，禁止强行清理或把失败标成已保存。
 5. 测试完毕运行 `node tools/dev/mac.mjs task preview --task="$task"`，核对目录、文件数、字节和未知项。仅当这些测试数据均可回收时，使用预览的 `digest` 执行 `node tools/dev/mac.mjs task close --task="$task" --digest="$previewDigest"`。这会回收登记的运行副本和测试局。预览摘要与运行清单摘要用途不同。活跃任务、内容已变和陌生文件均须保留并复核。
@@ -76,9 +94,22 @@ node tools/dev/mac.mjs dev --task="$task" --mode="$mode" --runtime="$runtime" --
 
 签名对照由有权使用项目签名的准备端生成，采用[隔离源码测试目录](../../tools/test/README.md#当前构建的存档与兼容性验证)和同源的 `pnpm build -- --production --shared-runtime`。在独立开发任务中给 `node tools/dev/mac.mjs stage` 传 `--mode=signed --source-proof=<source-runtime.json> --snapshot=<共享快照ID> --node-archive=<官方归档>` 以及 `--task=<任务ID>`。只移交输出目录和摘要，原始测试清单包含本机信息，不随目录分发。
 
+## Mac 浏览器回归
+
+在仓库根目录、已经开始的独占测试任务中运行。指定同一任务 ID，每次使用未登记过的轮名。锁定的浏览器由 Playwright 安装，Mac Chromium 场景使用 ANGLE Metal，WebKit 保持独立。下例按顺序验证八款标准和轻量场景、断线、换桌与一局 UNO。完整组合见[快速整局](../../tools/test/README.md#横屏桌面与跨浏览器)。源码测试与原生 `tables` 分开记录。
+
+```sh
+export PLAYWRIGHT_BROWSERS_PATH="$PWD/.cache/playwright"
+pnpm exec playwright install webkit chromium --only-shell
+node --import=tsx tools/test/platform/verify-webkit-tables.mjs "$task" webkit-1
+node --import=tsx tools/test/platform/verify-table-interruptions.mjs "$task" interruptions-1
+node --import=tsx tools/test/platform/verify-table-switch.mjs "$task" switch-1
+node --import=tsx tools/test/platform/verify-full-table.mjs "$task" uno-1 --match=uno-6
+```
+
 ## 真机接收清单
 
 - 记录提交、目标、系统和 SDK、WebKit、运行清单摘要、网络条件与首个失败阶段。分别跑 A 和 B。关闭网络后重开，检查每款游戏入口、图像、声音和场景资源。无 WebGL 2 时仍能从网页棋盘操作。
 - 在普通窗口实测 Retina、跨屏、全屏、键盘、焦点、音频、休眠唤醒和重开。切换两个数据根，确认不沿用旧管理凭证。管理端只见公开信息。实体手机同局校验入座、横屏、反向遮罩和恢复、断线、换机与房主权限。
 - 记录启动至可操作、正常退出、快速重开和强退，核对端口、进程和已保存动作。仅对隔离开发局测试故障。改动一处 Mac 适配器后独立重建，再撤回样例改动，不重新签发游戏。
-- 真实 Mac 未通过前，不确定最低系统、Intel、安装格式、自动更新或 Windows 换壳。正式发布仍按[交付流程](release.md)另行授权。
+- 多设备实测完成前，不确定最低系统、Intel、安装格式、自动更新或 Windows 换壳。正式发布仍按[交付流程](release.md)另行授权。

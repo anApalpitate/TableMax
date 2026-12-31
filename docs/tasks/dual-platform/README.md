@@ -4,8 +4,8 @@
 
 - **目标**。两台机器各自能从源码改游戏、构建、开桌、调试和恢复。Windows 高频工作无需等待闲置的 Mac。Mac 回来后能确定漏验了什么，不能把 Windows 结果算成 Mac 通过。
 - **依据**。2026-12-31 设计基点 `3f88a68a`，Windows x64 正式宿主为 WinForms，Apple Silicon 使用 Tauri 开发原型。源码与交付分别查[当前验收](../../reference/acceptance.md#当前源码与本地交付)和[移交记录](../../reports/apple-silicon-handoff-2026-12-31.md)。
-- **状态**。[目标架构](architecture.md)与[迁移、ETA 和逐阶段验收](migration.md)为提案。另见 [Mac 分支实测](migration.md#已知起点)。M3 已有原生桥接和八款恢复记录，尚缺签名对照及同提交双机证据。未改变 Git 约定或发布安排。
-- **下一步**。从 [S0 固定基线](migration.md#s0-固定基线)开始。Windows 先做共用部分。拿到 Mac 就按 [S1 原生接收](migration.md#s1-原生接收)补差，先核对退出确认。
+- **状态**。[目标架构](architecture.md)与[迁移、ETA 和逐阶段验收](migration.md)为提案。主干已接入截至 `59b363b3` 的 [Mac 专项](migration.md#已知起点)。M3 已有原生桥接、退出、八款恢复和浏览器整局记录，尚缺签名对照及同提交双机证据。未改变 Git 约定或发布安排。
+- **下一步**。启动迁移时从 [S0 固定基线](migration.md#s0-固定基线)开始。Windows 先做共用部分，Mac 按 [S1 原生接收](migration.md#s1-原生接收)补差，优先核对签名对照和同一候选的原生结果。
 
 ## 先用起来
 
