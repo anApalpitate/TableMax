@@ -109,6 +109,7 @@ async function inventory(game) {
       'tools/test/support/frame-sample.mjs',
       'tools/test/support/motion-check.mjs',
       'tools/test/support/playback-sample.mjs',
+      'tools/test/support/playing-clips.mjs',
       'tools/test/support/blocked-save.mjs',
       'tools/test/support/bid-entry.mjs',
       'tools/test/fixtures/safe-http-port.ts',

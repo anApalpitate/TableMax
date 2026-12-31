@@ -4,6 +4,7 @@ import { project } from './project';
 import type { State } from './state';
 import type { Action } from './view';
 import { presentationChanges } from '../shared/presentation';
+import { risk } from '../table/voyage';
 import {
   berthLabel,
   insuranceCeiling,
@@ -75,10 +76,21 @@ describe('Manila saved presentation boundaries', () => {
     ];
     expect(berthLabel(g.boats[0]!)).toBe('港A');
     expect(insuranceCeiling(g, 'A')).toBe(14);
+    const player = project(fresh(), { role: 'player', seatId: 'A' });
+    player.boats = g.boats;
+    player.spaces = g.spaces;
+    const offer = player.spaces.find((s) => s.kind === 'insurance')!;
+    expect(risk(player, offer)).toMatch(/先收 10\s+送修最多赔 14$/);
+    const atSea = structuredClone(player);
+    atSea.boats[0]!.destination = 'sea';
+    atSea.boats[0]!.destinationIndex = null;
+    expect(risk(atSea, offer)).toMatch(/最多赔 29$/);
     g.spaces.find((s) => s.kind === 'shipyard' && s.index === 0)!.occupant =
       'A';
     g.spaces.find((s) => s.kind === 'insurance')!.occupant = 'A';
     expect(insuranceCeiling(g, 'A')).toBe(8);
+    expect(risk(player, offer)).toMatch(/最多赔 8$/);
+    expect(risk(g, offer)).toMatch(/最多赔 14$/);
     const next = structuredClone(g);
     next.result = {
       voyage: 1,

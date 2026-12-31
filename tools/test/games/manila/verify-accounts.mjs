@@ -5,6 +5,7 @@ import { paintedTable } from '../../support/table-scene.mjs';
 import { withBlockedSave } from '../../support/blocked-save.mjs';
 import { beginFrameSample } from '../../support/frame-sample.mjs';
 import { beginPlaybackSample } from '../../support/playback-sample.mjs';
+import { listenForClips } from '../../support/playing-clips.mjs';
 import { seed, names, sequence, voyageGame } from './voyage-fixture.mjs';
 
 function inspect(root) {
@@ -12,13 +13,13 @@ function inspect(root) {
   const rect = (element) => element.getBoundingClientRect();
   return {
     overflow: document.documentElement.scrollWidth - innerWidth,
-    lanes: all('.mn-track').length,
-    publicShares: all('[data-mn-finance-share]').length,
-    ledger: all('.mn-result-merchant').length,
-    prices: all('.mn-market-track [aria-current=true]').map(
-      (el) => el.textContent,
-    ),
-    narrow: all('.mn-confirm button:not(:disabled),.mn-destination').filter(
+    ledger: all('.mh-totals button').length,
+    wallets: all('[data-wallet-seat]').map((el) => el.dataset.walletSeat),
+    privateCards: all('[data-ticket]').length,
+    routes: all('.mh-route-label b').map((el) => el.textContent.trim()),
+    narrow: all(
+      'button[data-act=confirm],button[data-act=cancel],.mh-dock button,.mh-boarding button,button[data-act=ledger]',
+    ).filter(
       (el) =>
         rect(el).height > 0 && Math.min(rect(el).width, rect(el).height) < 43.9,
     ).length,
@@ -65,7 +66,13 @@ await verifyTable('manila', async (env) => {
       assert.equal(g().phase, 'board');
       assert.equal(actor(), tokens[4]);
       const ready = (role, seat) =>
-        paintedTable(env.report, open, role, seat, '.mn-harbor');
+        paintedTable(
+          env.report,
+          open,
+          role,
+          seat,
+          '.mh-table[data-phase=board]',
+        );
       const admin = await ready('host'),
         desk = await ready('desktop', tokens[0]),
         phone = await ready('phone', tokens[4]);
@@ -75,33 +82,45 @@ await verifyTable('manila', async (env) => {
       const snap = async (c, label) => {
         const m = await c.capture(label, inspect);
         assert(m.overflow <= 1);
-        assert.equal(m.lanes, 3);
-        assert.equal(m.publicShares, 0);
+        assert.equal(m.privateCards, 0);
+        assert.deepEqual(
+          m.wallets,
+          c === admin
+            ? []
+            : [view(c === desk ? tokens[0] : tokens[4]).self.seatId],
+        );
         assert.equal(m.narrow, 0);
-        if (g().phase === 'round-result') assert.equal(m.ledger, 5);
+        if (g().phase === 'round-result') {
+          if (c === admin) assert.equal(m.ledger, 5);
+          assert.equal(m.routes.length, 3);
+        }
       };
       const interact = async (c, el) => {
         if (c === phone) await el.tap();
         else await el.click();
       };
+      const control = (c, id) =>
+        c.frame.locator('button[data-act="' + id + '"]');
+      const choice = (c, id) =>
+        c.frame.locator('button[data-choice="' + id + '"]');
+      const journal = (c) => c.frame.getByRole('dialog', { name: '航次账册' });
+      const closeBook = async (c) => {
+        await c.page.keyboard.press('Escape');
+        await journal(c).waitFor({ state: 'detached' });
+      };
       const save = async (c, btn) => {
-        const rev = host().revision;
-        await interact(c, btn);
-        await c.frame
-          .locator('.room-root[data-room-revision="' + (rev + 1) + '"]')
-          .waitFor();
+        await c.commit(btn, { observer: admin });
         await sync();
-        assert.equal(host().revision, rev + 1);
         assert.equal(g().self, null);
       };
-      const choose = async (c, target) => {
-        await interact(
-          c,
-          c.frame.locator('[data-manila-drop="' + target + '"]'),
-        );
-        await c.frame.locator('.mn-confirm').waitFor();
+      const confirm = (c) => control(c, 'confirm');
+      const choose = async (c, id) => {
+        const revision = host().revision;
+        await interact(c, choice(c, id));
+        await confirm(c).waitFor();
+        assert.equal(await choice(c, id).getAttribute('aria-pressed'), 'true');
+        assert.equal(host().revision, revision);
       };
-      const confirm = (c) => c.frame.locator('.mn-confirm .mn-primary');
       const draft = async (c, a) => {
         await choose(c, a);
         await save(c, confirm(c));
@@ -110,21 +129,41 @@ await verifyTable('manila', async (env) => {
         for (const c of clients) await snap(c, label);
       };
       await each('board');
+      env.report.sounds = [];
+      const clips = await listenForClips(
+        admin,
+        'manila',
+        [
+          'boarding-v1',
+          'wood-v1',
+          'coin-v1',
+          'premium',
+          'pirate-v1',
+          'claim',
+          'yard-result',
+        ],
+        env.report,
+      );
+      const checkSavedSound = (...names) => clips.check(host().revision, names);
       const stops = await Promise.all(clients.map(beginFrameSample));
       const hear = await beginPlaybackSample(admin);
       const old = committed(),
         revision = host().revision;
-      await choose(phone, 'board:jade');
+      await choose(phone, 'jade');
       await snap(phone, 'gangway');
-      await phone.frame
-        .locator('.mn-confirm')
-        .getByText('取消', { exact: true })
-        .tap();
+      await control(phone, 'cancel').tap();
+      assert.equal(
+        await choice(phone, 'jade').getAttribute('aria-pressed'),
+        'false',
+      );
       assert.equal(host().revision, revision);
-      await choose(phone, 'board:jade');
+      await choose(phone, 'jade');
       await withBlockedSave(env, scene, async () => {
         await confirm(phone).tap();
-        await phone.frame.getByText(/操作未确认保存/).waitFor();
+        await phone.frame
+          .getByRole('alert')
+          .filter({ hasText: '未保存，可重试' })
+          .waitFor();
         assert.equal(revision, host().revision);
         assert(isDeepStrictEqual(committed(), old));
         await snap(phone, 'rejected');
@@ -132,6 +171,7 @@ await verifyTable('manila', async (env) => {
         assert.deepEqual(await hear(), []);
       });
       await save(phone, confirm(phone));
+      await checkSavedSound('boarding-v1');
       await retryLast(tokens[4], { type: 'board', cargo: 'jade' });
       assert.equal(host().revision, revision + 1);
       assert.equal(g().boats[1].crew.length, 3);
@@ -139,21 +179,25 @@ await verifyTable('manila', async (env) => {
       assert.equal(g().boats[1].destination, 'sea');
       assert.equal(actor(), tokens[4]);
       await snap(admin, 'aboard');
-      await phone.frame.getByRole('button', { name: '留在海盗船' }).tap();
-      await save(phone, confirm(phone));
+      await save(phone, choice(phone, 'stay'));
+      await checkSavedSound('wood-v1');
       assert.equal(actor(), tokens[0]);
       const owner = view(tokens[0]).self.seatId;
       const cash = () => g().players[owner].cash;
       const start = cash();
-      const credit = desk.frame.locator('.mn-credit');
       const finance = async (type) => {
-        await credit.click();
-        await save(
-          desk,
-          desk.frame
-            .locator('.mn-finance-choice[data-manila-action="' + type + '"]')
-            .first(),
-        );
+        await desk.frame.locator('[data-wallet-seat]').click();
+        const dialog = journal(desk);
+        await dialog
+          .locator('button[data-ticket]')
+          .filter({ hasText: type === 'mortgage' ? '质押 +12' : '赎回 15' })
+          .first()
+          .click();
+        assert.equal(await admin.frame.locator('[data-ticket]').count(), 0);
+        assert.equal(await phone.frame.locator('[data-ticket]').count(), 0);
+        await save(desk, control(desk, 'commit-share'));
+        await checkSavedSound('coin-v1');
+        await dialog.waitFor({ state: 'detached' });
       };
       try {
         await finance('mortgage');
@@ -171,16 +215,24 @@ await verifyTable('manila', async (env) => {
         await desk.page.close();
         throw error;
       }
-      await choose(desk, 'space:insurance');
-      assert.match(
-        await desk.frame.locator('.mn-confirm').innerText(),
-        /最多赔 14/,
-      );
+      await choose(desk, 'insurance');
       await snap(desk, 'risk');
+      assert.match(
+        await desk.frame.locator('.mh-placement').innerText(),
+        /先收 10.*最多赔 14/s,
+      );
       await save(desk, confirm(desk));
+      await checkSavedSound('premium');
       assert.equal(cash(), start + 7);
-      for (const id of ['cargo-ginseng-1', 'shipyard-1', 'port-2', 'pirate-1'])
+      for (const id of [
+        'cargo-ginseng-1',
+        'shipyard-1',
+        'port-2',
+        'pirate-1',
+      ]) {
         await station(id);
+        await checkSavedSound(id === 'pirate-1' ? 'pirate-v1' : 'wood-v1');
+      }
       await sync();
       assert.equal(g().phase, 'plunder');
       assert.equal(g().movement, 3);
@@ -190,40 +242,50 @@ await verifyTable('manila', async (env) => {
       assert.equal(taken.crew.length, 0);
       assert.equal(actor(), tokens[4]);
       await each('captured');
-      const inspectPort = async (label, expected) => {
-        const revision = host().revision;
-        await admin.frame.locator('.mn-sail-log').click();
-        const scope = admin.frame.locator('.mn-survey-window');
-        const held = scope.locator('[data-observe-cargo=ginseng]');
-        await held.waitFor();
-        assert.equal(await held.textContent(), expected);
-        if (label === 'docked') {
-          for (const [cargo, caption] of [
-            ['silk', '港A'],
-            ['jade', '港B'],
-          ]) {
-            assert.equal(
-              await scope
-                .locator('[data-observe-cargo=' + cargo + ']')
-                .textContent(),
-              caption,
-            );
-          }
+      const inspectPort = async (c, label, expected) => {
+        const locked = host().revision;
+        await interact(c, c.frame.locator('[data-journal]'));
+        const scope = journal(c);
+        await scope.waitFor();
+        await interact(c, scope.getByRole('button', { name: '船队与岗位' }));
+        const vessels = scope.locator('.mh-fleet');
+        await vessels.first().waitFor();
+        assert.equal(await vessels.count(), 3);
+        const position = async (name) =>
+          vessels
+            .filter({ hasText: name })
+            .locator(':scope > span')
+            .first()
+            .textContent();
+        assert.equal(await position('人参船'), expected);
+        assert.match(
+          await vessels.filter({ hasText: '人参船' }).innerText(),
+          /已被掠夺/,
+        );
+        if (g().result) {
+          assert.equal(await position('丝绸船'), '港口A');
+          assert.equal(await position('翡翠船'), '港口B');
         }
-        await admin.capture('lookout-' + label, () => true);
-        await admin.page.keyboard.press('Escape');
-        await scope.waitFor({ state: 'detached' });
-        assert.equal(host().revision, revision);
+        await c.capture('lookout-' + label, () => true);
+        await closeBook(c);
+        assert.equal(host().revision, locked);
       };
-      await inspectPort('unresolved', '海上 13 格');
-      assert.equal(await admin.frame.locator('.mn-raider-pennant').count(), 1);
-      assert.equal(await admin.frame.locator('.mn-cradle').count(), 0);
-      await choose(phone, 'destination:shipyard');
+      await inspectPort(admin, 'unresolved', '13 格');
+      assert.equal(
+        await admin.frame.locator('[data-spot=loot-ginseng]').count(),
+        1,
+      );
+      await choose(phone, 'shipyard');
+      assert.match(await choice(phone, 'shipyard').innerText(), /修理费 6/);
       await snap(phone, 'yard-choice');
-      await phone.frame.locator('.mn-action-link').tap();
-      await snap(phone, 'inspect-yard');
+      await inspectPort(phone, 'inspect-yard', '13 格');
+      assert.equal(
+        await choice(phone, 'shipyard').getAttribute('aria-pressed'),
+        'true',
+      );
       const disputed = committed();
       await save(phone, confirm(phone));
+      await checkSavedSound('claim', 'yard-result');
       assert.equal(g().phase, 'round-result');
       const result = g().result;
       assert.deepEqual(result.port, ['silk', 'jade']);
@@ -241,11 +303,17 @@ await verifyTable('manila', async (env) => {
           sum(row.income) - sum(row.expenses) + row.borrowed - row.redeemed,
         );
         assert.equal(row.closingCash, g().players[id].cash);
+        const cells = admin.frame
+          .locator('button.mh-total-row')
+          .filter({ hasText: names[g().seatOrder.indexOf(id)] });
+        await cells.waitFor();
         assert.equal(
-          await admin.frame
-            .locator('[data-seat-id="' + id + '"] [data-mn-net]')
-            .getAttribute('data-mn-net'),
-          String(row.closingCash - row.openingCash),
+          Number(await cells.locator(':scope > b').innerText()),
+          row.closingCash - row.openingCash,
+        );
+        assert.equal(
+          Number(await cells.locator(':scope > strong').innerText()),
+          row.closingCash,
         );
       }
       for (const token of tokens)
@@ -253,124 +321,110 @@ await verifyTable('manila', async (env) => {
       assert.equal(g().market.ginseng, 0);
       await each('settled');
       const preserved = host().revision;
-      const ship = phone.frame.locator(
-        '.mn-lane[data-mn-cargo="ginseng"] .mn-lane-heading .mn-detail-button',
-      );
-      await ship.evaluate((el) =>
-        el.scrollIntoView({
-          block: 'center',
-          inline: 'nearest',
-          behavior: 'instant',
-        }),
-      );
-      await ship.tap();
-      const card = phone.frame.locator('.mn-detail-card');
-      await card.waitFor();
-      const watch = card.locator('.mn-survey-entry');
-      assert(
-        await watch.evaluate((el) => {
-          const r = el.getBoundingClientRect();
-          return (
-            r.top >= 0 &&
-            r.bottom <= innerHeight &&
-            r.height >= 44 &&
-            el.contains(
-              el.ownerDocument.elementFromPoint(
-                r.left + r.width / 2,
-                r.top + r.height / 2,
-              ),
-            )
-          );
-        }),
-      );
-      await snap(phone, 'settled-ship');
-      await watch.tap();
-      const observed = phone.frame.locator('.mn-survey-window');
-      await observed.waitFor();
-      assert.equal(
-        await observed.locator('[data-observe-cargo=ginseng]').textContent(),
-        '坞A',
-      );
-      await phone.page.keyboard.press('Escape');
-      await observed.waitFor({ state: 'detached' });
-      assert.equal(host().revision, preserved);
-      await inspectPort('docked', '坞A');
-      assert.equal(await admin.frame.locator('.mn-mooring').count(), 2);
-      assert.equal(await admin.frame.locator('.mn-cradle').count(), 1);
+      await inspectPort(admin, 'docked', '修船坞A');
+      await inspectPort(phone, 'settled-ship', '修船坞A');
       for (const c of clients) {
-        for (const [id, cargo] of [
-          ['port-0', 'silk'],
-          ['port-1', 'jade'],
-          ['shipyard-0', 'ginseng'],
+        for (const [id, name, place] of [
+          ['silk', '丝绸', '港口A'],
+          ['jade', '翡翠', '港口B'],
+          ['ginseng', '人参', '修船坞A'],
         ]) {
-          const icon = c.frame.locator(
-            '[data-mn-space="' + id + '"] [data-mn-berthed="' + cargo + '"]',
+          const label = c.frame.locator(
+            '[data-spot=route-' + id + '] .mh-route-label',
           );
-          assert.equal(await icon.count(), 1);
+          assert.equal(
+            (await label.locator('b').textContent()).trim(),
+            name + ' ' + place,
+          );
           assert(
-            await icon.evaluate((node) => {
-              const marker = node.getBoundingClientRect();
-              const words = node
-                .closest('.mn-space-wrap')
-                .querySelector('.mn-space-earn .mn-money');
-              if (!words || !marker.width) return false;
-              const range = document.createRange();
-              range.selectNodeContents(words);
-              return marker.right <= range.getBoundingClientRect().left + 1;
+            await label.evaluate((el) => {
+              const box = el.getBoundingClientRect();
+              const siblings = [...el.children].map((n) =>
+                n.getBoundingClientRect(),
+              );
+              return (
+                box.width > 0 &&
+                box.height > 0 &&
+                siblings.every(
+                  (r) =>
+                    r.left >= -1 &&
+                    r.right <= innerWidth + 1 &&
+                    r.top >= -1 &&
+                    r.bottom <= innerHeight + 1,
+                ) &&
+                siblings[0].bottom <= siblings[1].top + 1
+              );
             }),
-            id + ' cargo must not cover the payout on ' + c.device,
+            id + ' destination and price must stay visible on ' + c.device,
           );
         }
       }
-      const jump = phone.frame.getByRole('button', {
-        name: '查看收支',
-        exact: true,
-      });
-      const receipt = phone.frame.locator('.mn-result-toggle');
-      // The landscape toolbar uses display:contents; measure its actual back button.
-      const bar = phone.frame.locator('.mn-toolbar > .button');
-      const top = (await bar.boundingBox()).y;
-      await jump.tap();
-      await receipt.tap();
-      assert.equal(await receipt.getAttribute('aria-expanded'), 'false');
-      await jump.tap();
-      assert.equal(await receipt.getAttribute('aria-expanded'), 'true');
-      assert(
-        await receipt.evaluate((el) => {
-          const r = el.getBoundingClientRect();
-          return el.contains(
-            document.elementFromPoint(
-              r.left + r.width / 2,
-              r.top + r.height / 2,
-            ),
-          );
-        }),
-      );
-      await snap(phone, 'receipt');
-      assert(Math.abs((await bar.boundingBox()).y - top) < 1);
-      assert(await bar.evaluate((el) => el.getBoundingClientRect().top >= -1));
-      assert.equal(
-        await phone.frame
-          .locator('.mn-player-scroll')
-          .evaluate((el) => el.scrollTop),
-        0,
-      );
-      assert.match(
-        await desk.frame.locator('.mn-result-merchant').first().innerText(),
-        /融资 −3/,
-      );
-      const details = desk.frame.locator('.mn-result-merchant').first();
-      await details.locator('summary').click();
-      assert.match(await details.innerText(), /抵押借入/);
-      assert.match(await details.innerText(), /赎回支出/);
+      const jump = control(phone, 'ledger');
+      const top = (await jump.boundingBox()).y;
+      const hit = async (el) =>
+        assert(
+          await el.evaluate((el) => {
+            const r = el.getBoundingClientRect();
+            return (
+              r.height >= 43.9 &&
+              r.width >= 43.9 &&
+              r.y >= -1 &&
+              r.bottom <= innerHeight + 1 &&
+              el.contains(
+                document.elementFromPoint(
+                  r.x + r.width / 2,
+                  r.y + r.height / 2,
+                ),
+              )
+            );
+          }),
+        );
+      for (let turn = 0; turn < 2; turn++) {
+        await hit(jump);
+        await jump.tap();
+        const page = journal(phone);
+        await page.locator('.mh-receipt').waitFor();
+        assert.equal(await page.locator('.mh-person-tabs button').count(), 5);
+        const exit = page.getByRole('button', { name: '合上账册' });
+        await hit(exit);
+        if (turn === 1) await snap(phone, 'receipt');
+        await exit.tap();
+        await page.waitFor({ state: 'detached' });
+        assert(Math.abs((await jump.boundingBox()).y - top) < 1);
+      }
+      await control(desk, 'ledger').click();
+      const details = journal(desk).locator('.mh-receipt');
+      await details.waitFor();
+      assert.match(await details.innerText(), /借还 -3/);
+      for (const [label, amount] of [
+        ['质押借款', '+12'],
+        ['赎回', '-15'],
+        ['保险理赔', '-6'],
+      ]) {
+        assert.equal(
+          await details
+            .locator('.mh-lines > div')
+            .filter({ hasText: label })
+            .locator('b')
+            .innerText(),
+          amount,
+        );
+      }
       await snap(desk, 'ledger');
-      await details.locator('summary').click();
+      await closeBook(desk);
+      assert.equal(host().revision, preserved);
       env.report.frames = await Promise.all(stops.map((f) => f()));
       const heard = await hear();
       env.report.playback = { saved: heard };
       assert(heard.some((t) => t.result === 'started'));
       assert(heard.every((t) => t.result === 'started'));
-      assert.equal(new Set(heard.map((t) => t.revision)).size, heard.length);
+      // Settlement pays the claim and then rings the bell on the same save.
+      // Every other saved step plays exactly one clip. A retry adds none.
+      assert.equal(env.report.sounds.length, 10);
+      assert.deepEqual(
+        heard.map((t) => t.revision),
+        env.report.sounds.flatMap((row) => row.actual.map(() => row.revision)),
+      );
       const cp = host().history.at(-1).id;
       await send(hostToken, { type: 'rollback', checkpointId: cp });
       await sync();
@@ -379,7 +433,9 @@ await verifyTable('manila', async (env) => {
       await phone.sync();
       assert.equal(
         await phone.frame
-          .locator('.mn-result-merchant,.mn-confirm,[data-motion="sail"]')
+          .locator(
+            '.mh-ledger,[data-act=confirm],[data-choice][aria-pressed=true],.mh-receipt',
+          )
           .count(),
         0,
       );
@@ -388,22 +444,29 @@ await verifyTable('manila', async (env) => {
         await sync();
       }
       assert.deepEqual(await hear(), heard);
-      await admin.frame.locator('[data-manila-sound]').click();
-      assert.equal(
-        await admin.frame
-          .locator('[data-manila-sound]')
-          .getAttribute('aria-pressed'),
-        'false',
-      );
-      await draft(phone, 'destination:port');
+      await admin.frame
+        .locator('.mh-table')
+        .getByRole('button', { name: '设置', exact: true })
+        .click();
+      const menu = admin.frame.locator('dialog.table-menu[open]');
+      const sound = menu.getByRole('switch', { name: '声音', exact: true });
+      assert.equal(await sound.getAttribute('aria-checked'), 'true');
+      await sound.click();
+      assert.equal(await sound.getAttribute('aria-checked'), 'false');
+      await menu
+        .getByRole('button', { name: '关闭面板', exact: true })
+        .last()
+        .click();
+      await menu.waitFor({ state: 'hidden' });
+      await draft(phone, 'port');
       assert.deepEqual(g().result.shipyard, []);
       assert.equal(g().market.ginseng, 5);
       assert.equal(g().result.finance.players[owner].expenses.insurance, 0);
       await snap(admin, 'port');
-      await save(admin, admin.frame.locator('.mn-next-voyage'));
+      await save(admin, control(admin, 'next'));
       assert.equal(g().phase, 'auction');
       assert.equal(g().voyage, 2);
-      assert.equal(await admin.frame.locator('.mn-voyage-result').count(), 0);
+      assert.equal(await admin.frame.locator('.mh-ledger').count(), 0);
       assert.deepEqual(await hear(), heard);
       env.report.checks = {
         boarding: true,

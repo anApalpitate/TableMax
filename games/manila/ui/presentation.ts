@@ -10,7 +10,7 @@ export function savedChanges(before: unknown, after: unknown): string[] {
 // player's ability to pay. A docked vessel cannot return to the channel.
 export function insuranceCeiling(
   game: Pick<ManilaView, 'boats' | 'spaces'>,
-  seat: string,
+  seat?: string,
 ) {
   const possible = game.boats.filter((b) => b.destination !== 'port').length;
   return game.spaces.reduce(

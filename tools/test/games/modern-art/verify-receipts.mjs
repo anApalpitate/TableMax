@@ -1,29 +1,55 @@
-// This suite exercises the retained light table and its own controls.
+// Exercise the light table with the same public receipts as the full scene.
 import assert from 'node:assert/strict';
 import * as game from '../../../../games/modern-art/index.ts';
 import { verifyTable, withTable } from '../../support/source-table.mjs';
 import { beginPlaybackSample } from '../../support/playback-sample.mjs';
+import { checkTablePaint } from '../../support/table-scene.mjs';
 
 function geometry(el) {
   const q = (s) => el.querySelector(s);
-  const trigger = q('.ma-revenue-open');
+  const trigger = q('.ma-nav [aria-label="馆藏"]');
   return {
     height: trigger?.getBoundingClientRect().height,
     overflow: document.documentElement.scrollWidth - innerWidth,
     clipped: [
       ...el.querySelectorAll(
-        '.ma-player-footer .ma-latest__copy p:first-child>:is(strong,span)',
+        '.ma-deal > span, .ma-receipts [data-payout], .ma-receipts strong',
       ),
-    ].filter(
-      (n) =>
-        n.scrollWidth > n.clientWidth + 1 ||
-        n.scrollHeight > n.clientHeight + 1,
-    ).length,
-    buttons: el.querySelectorAll('.ma-sale-receipt,.ma-sold-lot').length,
-    income: el.querySelectorAll('.ma-results__income>[data-seat-id]').length,
-    wallet: !!q('.ma-wallet'),
-    paintings: el.querySelectorAll('.ma-auction__paintings .ma-card__art')
-      .length,
+    ].filter((n) => {
+      // A CJK glyph can extend past the line box. Check the painted text
+      // against the viewport and every ancestor that actually clips it.
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      const ink = range.getBoundingClientRect();
+      if (
+        !ink.width ||
+        !ink.height ||
+        ink.left < -1 ||
+        ink.top < -1 ||
+        ink.right > innerWidth + 1 ||
+        ink.bottom > innerHeight + 1
+      )
+        return true;
+      for (let parent = n; parent; parent = parent.parentElement) {
+        const style = getComputedStyle(parent);
+        const box = parent.getBoundingClientRect();
+        if (
+          style.overflowX !== 'visible' &&
+          (ink.left < box.left - 1 || ink.right > box.right + 1)
+        )
+          return true;
+        if (
+          style.overflowY !== 'visible' &&
+          (ink.top < box.top - 1 || ink.bottom > box.bottom + 1)
+        )
+          return true;
+      }
+      return false;
+    }).length,
+    buttons: el.querySelectorAll('.ma-sale[data-sale]').length,
+    income: el.querySelectorAll('.ma-receipts [data-payout]').length,
+    wallet: !!q('.ma-bank .ma-value'),
+    paintings: el.querySelectorAll('.ma-portals .ma-print').length,
   };
 }
 
@@ -53,7 +79,18 @@ await verifyTable('modern-art', async (env) => {
         if (c === phone) await locator.tap();
         else await locator.click();
       };
-      await admin.frame.getByRole('button', { name: /提示音已开启/ }).click();
+      const button = (scope, name) =>
+        scope.getByRole('button', { name, exact: true });
+      for (const c of clients)
+        await checkTablePaint(c.frame, 'modern-art', c.device, true);
+      await button(admin.frame, '设置').first().click();
+      const menu = admin.frame.locator('dialog.table-menu[open]');
+      const sound = menu.getByRole('switch', { name: '声音', exact: true });
+      assert.equal(await sound.getAttribute('aria-checked'), 'true');
+      await sound.click();
+      assert.equal(await sound.getAttribute('aria-checked'), 'false');
+      await button(menu, '关闭面板').last().click();
+      await menu.waitFor({ state: 'hidden' });
       const heard = await beginPlaybackSample(admin);
       const modes = new Set();
       let steps = 0,
@@ -83,28 +120,49 @@ await verifyTable('modern-art', async (env) => {
         }
         await sync();
         for (const c of clients) {
-          const button = c.frame.getByRole('button', {
-            name: '收入明细',
-            exact: true,
-          });
-          await button.waitFor();
-          if (end || result.round === 1) await snap(c, 'round-' + result.round);
-          await tap(c, button);
-          const panel = c.frame.locator('.ma-record');
-          await panel.waitFor();
-          const rows = await panel
-            .locator('[data-ma-income-seat]')
-            .evaluateAll((list) =>
-              list.map((el) =>
-                [...el.querySelectorAll('[data-ma-subtotal]')].reduce(
-                  (n, cell) => n + Number(cell.dataset.maSubtotal),
-                  0,
-                ),
-              ),
+          const gallery = button(c.frame, '馆藏');
+          await c.frame.locator('.ma-receipts').waitFor();
+          for (const id of g().seatOrder) {
+            const seat = c.frame.locator(
+              `.ma-receipts button[data-buyer="${id}"]`,
             );
+            assert.equal(
+              await seat.locator('[data-payout]').getAttribute('data-payout'),
+              String(result.income[id]),
+            );
+            assert.equal(
+              await seat.getAttribute('data-victor'),
+              String(g().winners.includes(id)),
+            );
+            if (end)
+              assert.equal(
+                await seat.locator('strong [data-value=coin]').innerText(),
+                String(restored.cash[id]),
+              );
+            else assert.equal(await seat.locator('strong').count(), 0);
+          }
+          if (end || result.round === 1) await snap(c, 'round-' + result.round);
+          await tap(c, gallery);
+          const panel = c.frame.getByRole('dialog', { name: '各席馆藏' });
+          await panel.waitFor();
+          const rows = await panel.locator('.ma-alcove').evaluateAll((list) =>
+            list.map((el) => ({
+              income: el
+                .querySelector('h3')
+                .textContent.match(/收入 \+(\d+)/)?.[1],
+              values: [...el.querySelectorAll('.ma-work .ma-method b')]
+                .map((cell) => Number(cell.textContent))
+                .sort((a, b) => a - b),
+            })),
+          );
           assert.deepEqual(
             rows,
-            g().seatOrder.map((id) => result.income[id]),
+            g().seatOrder.map((id) => ({
+              income: String(result.income[id]),
+              values: result.paintings[id]
+                .map((card) => result.values[card.artistId])
+                .sort((a, b) => a - b),
+            })),
           );
           assert(
             await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
@@ -128,7 +186,7 @@ await verifyTable('modern-art', async (env) => {
           await inspectIncome();
           if (table.phase === 'ended') break;
           const revision = host().revision;
-          await admin.frame.locator('.ma-next-round').click();
+          await button(admin.frame, `开始第 ${table.round + 1} 轮`).click();
           await admin.frame
             .locator('.room-root[data-room-revision="' + (revision + 1) + '"]')
             .waitFor();
@@ -177,16 +235,27 @@ await verifyTable('modern-art', async (env) => {
             selfBuys++;
             if (selfBuys === 1) {
               await sync();
-              const receipt = admin.frame.locator('.ma-sold-lot');
+              assert(last.amount > 0);
               for (const c of clients) {
-                const tag = c.frame.locator('[data-payment-to=bank]');
-                assert.equal(await tag.innerText(), '银行收款');
+                const deal = c.frame.locator(
+                  `.ma-sale[data-sale="${last.id}"] .ma-deal`,
+                );
+                const tag = deal.locator('[data-bank]');
+                assert.equal(await tag.innerText(), '银行');
                 assert.ok(await tag.isVisible());
+                assert.equal(
+                  await deal.locator('[data-value=coin]').innerText(),
+                  String(last.amount),
+                );
               }
               await snap(phone, 'self-buy');
-              await receipt.click();
-              const review = admin.frame.locator('.ma-record');
-              assert.match(await review.innerText(), /银行/);
+              await button(admin.frame, '记录').click();
+              const review = admin.frame.getByRole('dialog', {
+                name: '拍卖记录',
+              });
+              await review
+                .locator(`.ma-sale[data-sale="${last.id}"] [data-bank]`)
+                .waitFor();
               await snap(admin, 'bank');
               await admin.page.keyboard.press('Escape');
               await review.waitFor({ state: 'detached' });

@@ -1,4 +1,5 @@
 import type { TableProps } from '@tablemax/web-host';
+import { insuranceCeiling } from '../ui/presentation';
 import type {
   Action,
   BoatView,
@@ -94,7 +95,7 @@ export function risk(g: ManilaView, space: SpaceView) {
     case 'cargo':
       return boat ? payoutHint(g, boat) : '进港均分';
     case 'insurance':
-      return '先收 10  送修最多赔 29';
+      return `先收 ${space.payout}  送修最多赔 ${insuranceCeiling(g, g.self?.seatId)}`;
     case 'port':
     case 'shipyard':
       return (
