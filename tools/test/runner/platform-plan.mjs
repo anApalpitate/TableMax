@@ -1,6 +1,11 @@
 import { existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { owners, unitScopes, verificationScopes } from '../registry/index.mjs';
+import {
+  owners,
+  unitScopes,
+  unitInputs,
+  verificationScopes,
+} from '../registry/index.mjs';
 import {
   allowsScope,
   parseScope,
@@ -42,7 +47,7 @@ export function routePath(file) {
   )
     return { risk: 'host', targets: [targets[1]] };
   if (
-    /^(?:apps\/server\/src\/(?:data-compatibility|service|entry|database|desktop-|save-|game-packages)|packages\/(?:protocol|platform-core)\/|apps\/desktop\/|tools\/shared\/application-version)/.test(
+    /^(?:apps\/server\/src\/(?:data-compatibility|service|entry|database|desktop-|macos-loopback|save-|game-packages)|packages\/(?:protocol|platform-core)\/|apps\/desktop\/|tools\/shared\/application-version)/.test(
       file,
     )
   )
@@ -84,6 +89,7 @@ export function registrationProblems(root, discovered) {
     .filter((f) => /\.test\.(?:[cm]?[jt]sx?|ps1|cs|py|rs)$/.test(f));
   const missing = [
     ...Object.keys(unitScopes),
+    ...Object.values(unitInputs).flat(),
     ...Object.keys(verificationScopes),
     ...Object.values(verificationScopes).flatMap((entry) => entry.reads ?? []),
   ].filter((path) => !existsSync(localFile(root, path)));

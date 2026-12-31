@@ -8,7 +8,11 @@ import { readdirSync, existsSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 
 import { gameIds, gameScopes, validScopes } from '../registry/domains.mjs';
-import { unitScopes, verificationScopes } from '../registry/index.mjs';
+import {
+  unitScopes,
+  unitInputs,
+  verificationScopes,
+} from '../registry/index.mjs';
 export { gameIds };
 
 const gameFilteredVerifiers = new Set([
@@ -320,7 +324,10 @@ export function presetCandidates(root, { includePlatforms = false } = {}) {
     args: [],
     scopes: unitTestScopes(script),
     categories: checkCategories(script),
-    inputs: { complete: false },
+    inputs: {
+      complete: false,
+      ...(unitInputs[script] && { files: unitInputs[script] }),
+    },
   }));
   const checks = Object.entries(verificationScopes)
     .filter(

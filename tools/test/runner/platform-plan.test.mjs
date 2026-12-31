@@ -35,6 +35,14 @@ test('registration refuses aliases, duplicates, unsafe paths and unknown scopes'
     ],
     [['tools/test/a.mjs', { scopes: ['shared'], reads: 'tools/in' }]],
     [['tools/test/a.mjs', { scopes: ['shared'], runOn: 'linux' }]],
+    [['apps/entry.test.ts', { scopes: ['shared'], reads: ['../wrong.ts'] }]],
+    [
+      [
+        'apps/entry.test.ts',
+        { scopes: ['shared'], reads: ['apps/entry.ts'], runOn: 'macos' },
+      ],
+    ],
+    [['apps/entry.test.ts', { scopes: ['shared'], reads: [] }]],
     [
       [
         'tools/test/a.mjs',
@@ -100,6 +108,34 @@ test('all discovered project tests have registered scopes, including dynamic gam
     assert(selectUnitTests(process.cwd(), 'game:' + game).selected.length);
   assert.equal(owners.get('tools/dev/local.test.mjs'), 'windows');
   assert.equal(owners.get('tools/dev/mac.test.mjs'), 'macos');
+});
+
+test('a service child built by esbuild owns its transitive inputs on both platforms', () => {
+  const root = process.cwd();
+  const script = 'apps/server/src/entry.test.ts';
+  const change = 'apps/server/src/macos-loopback.ts';
+  const options = { scope: 'full', paths: [change] };
+  const mac = platformPlan(root, { ...options, target: 'darwin-arm64' });
+  const win = platformPlan(root, { ...options, target: 'win32-x64' });
+  assert.deepEqual(mac.obligations, win.obligations);
+  assert.deepEqual(mac.blocked, []);
+  for (const plan of [mac, win]) {
+    const tests = plan.tests.filter((t) => t.script === script);
+    assert.equal(tests.length, 1);
+    assert.equal(tests[0].runtime, 'vitest');
+    assert(!tests[0].inputs.complete);
+    assert(
+      fingerprint(root, tests[0]).value.files.some((f) => f.path === change),
+    );
+    assert(plan.pending.some((t) => t.id === plan.target + '/host-lifecycle'));
+  }
+  const limited = platformPlan(root, {
+    ...options,
+    scope: 'shared,tooling',
+    target: 'darwin-arm64',
+  });
+  assert(limited.blocked.includes(script));
+  assert(!limited.tests.some((t) => t.script === script));
 });
 
 test('select before routing, never count platform work as covered by mocks', () => {

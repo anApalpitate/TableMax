@@ -1,5 +1,11 @@
 export default [
-  ['apps/server/src/entry.test.ts', ['shared', 'game:pokemon-encounters']],
+  [
+    'apps/server/src/entry.test.ts',
+    {
+      scopes: ['shared', 'game:pokemon-encounters'],
+      reads: ['apps/server/src/entry.ts'],
+    },
+  ],
   ['apps/server/src/platform.test.ts', ['shared', 'game:pokemon-encounters']],
   ['apps/server/src/pokemon-crash.test.ts', ['game:pokemon-encounters']],
   [

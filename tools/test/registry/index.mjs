@@ -23,6 +23,7 @@ const inside = (path) =>
 
 export function combineRegistry(groups) {
   const unitScopes = Object.create(null),
+    unitInputs = Object.create(null),
     verificationScopes = Object.create(null);
   const owners = new Map(),
     anchors = new Set(),
@@ -128,27 +129,40 @@ export function combineRegistry(groups) {
         }
       }
       if (script.endsWith('.test.ts')) {
-        if (!Array.isArray(config))
-          throw Error('Unit registrations require a scope list');
+        if (!Array.isArray(config)) {
+          // Vitest suites may build a child entry by path without importing
+          // it. Declare only those source inputs, never execution options.
+          if (
+            !config.reads ||
+            Object.keys(config).some(
+              (key) => key !== 'scopes' && key !== 'reads',
+            )
+          )
+            throw Error(
+              'Unit registrations require scopes and explicit inputs',
+            );
+          unitInputs[script] = config.reads;
+        }
         unitScopes[script] = scopes;
       } else verificationScopes[script] = config;
       owners.set(script, owner);
     }
   }
-  return { unitScopes, verificationScopes, owners };
+  return { unitScopes, unitInputs, verificationScopes, owners };
 }
 
-export const { unitScopes, verificationScopes, owners } = combineRegistry({
-  shared,
-  windows,
-  macos,
-  scenes,
-  avalon,
-  manila,
-  modernArt,
-  pokemon,
-  power,
-  ra,
-  rummikub,
-  uno,
-});
+export const { unitScopes, unitInputs, verificationScopes, owners } =
+  combineRegistry({
+    shared,
+    windows,
+    macos,
+    scenes,
+    avalon,
+    manila,
+    modernArt,
+    pokemon,
+    power,
+    ra,
+    rummikub,
+    uno,
+  });
