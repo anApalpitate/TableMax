@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { serviceDirectory } from '../../../tools/test/fixtures/service-directory';
 import { join } from 'node:path';
 import { io, type Socket } from 'socket.io-client';
 import { expect, it, vi } from 'vitest';
@@ -32,7 +32,7 @@ function envelope(view: RoomView, command: Command['command']): Command {
 }
 
 async function fixture() {
-  const dataDir = mkdtempSync(join(tmpdir(), 'tablemax-pg-race-'));
+  const dataDir = serviceDirectory('tablemax-pg-race-');
   const webDir = join(dataDir, 'web');
   mkdirSync(webDir);
   writeFileSync(join(webDir, 'index.html'), '<html>local</html>');

@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { resolve, join } from 'node:path';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { serviceDirectory } from '../../../tools/test/fixtures/service-directory';
 import { io, type Socket } from 'socket.io-client';
 import { RandomSource } from '@tablemax/platform-core/random';
 import type { Command, CommandReply, RoomView } from '@tablemax/protocol';
@@ -36,8 +37,7 @@ function nextAction(view: RummikubView): Action {
   return { type: 'pass' };
 }
 async function fixture(seed = 11) {
-  mkdirSync(resolve('tmp'), { recursive: true });
-  const base = mkdtempSync(resolve('tmp/rummikub-service-'));
+  const base = serviceDirectory('rummikub-service-');
   const dataDir = join(base, 'data'),
     webDir = join(base, 'web');
   mkdirSync(webDir);

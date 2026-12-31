@@ -1,9 +1,9 @@
 import { expect, it } from 'vitest';
 import { build } from 'esbuild';
+import { serviceDirectory } from '../../../../tools/test/fixtures/service-directory';
 import {
   closeSync,
   mkdirSync,
-  mkdtempSync,
   openSync,
   readFileSync,
   writeFileSync,
@@ -28,9 +28,7 @@ import { projectGameDetails } from '@tablemax/game-sdk/metadata';
 
 type Service = Awaited<ReturnType<typeof createService>>;
 async function fixture() {
-  const temporaryRoot = resolve(process.env.TABLEMAX_TEST_TMP_ROOT ?? 'tmp');
-  mkdirSync(temporaryRoot, { recursive: true });
-  const root = mkdtempSync(join(temporaryRoot, 'development-games-'));
+  const root = serviceDirectory('development-games-');
   const app = join(root, 'app');
   for (const path of [
     'games',

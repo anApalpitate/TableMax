@@ -1,6 +1,7 @@
-import { beforeAll, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
+import { beforeWorkerSuite } from '../../../tools/test/fixtures/service-directory';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join } from 'node:path';
 import { build } from 'esbuild';
 import { RoomCoordinator } from '@tablemax/platform-core';
 import type {
@@ -18,10 +19,7 @@ import { SqliteSaveRepository } from './save-repository';
 import { pressureNomination } from '../../../games/avalon/bot/test-fixtures';
 
 let workerPath: string;
-beforeAll(async () => {
-  const root = resolve(process.env.TABLEMAX_TEST_TMP_ROOT ?? 'tmp');
-  mkdirSync(root, { recursive: true });
-  const output = mkdtempSync(join(root, 'avalon-worker-'));
+beforeWorkerSuite('avalon-worker-', async (output) => {
   mkdirSync(join(output, 'bots'));
   workerPath = join(output, 'bot-worker.cjs');
   const module = JSON.parse(

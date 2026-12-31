@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { serviceDirectory } from '../../../tools/test/fixtures/service-directory';
 import { io, type Socket } from 'socket.io-client';
 import type { Command, CommandReply, RoomView } from '@tablemax/protocol';
 import type { JsonValue } from '@tablemax/game-sdk';
@@ -27,8 +28,7 @@ const envelope = (view: RoomView, command: Command['command']): Command => ({
   command,
 });
 async function fixture(count = 5) {
-  mkdirSync('tmp', { recursive: true });
-  const base = mkdtempSync(resolve('tmp/avalon-service-'));
+  const base = serviceDirectory('avalon-service-');
   const webDir = join(base, 'web');
   mkdirSync(webDir);
   writeFileSync(join(webDir, 'index.html'), '<html>local</html>');

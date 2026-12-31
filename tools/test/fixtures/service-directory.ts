@@ -6,19 +6,37 @@ import {
   rmSync,
 } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { onTestFinished } from 'vitest';
+import { afterAll, beforeAll, onTestFinished } from 'vitest';
 
-// A fixture is owned by one test. It never claims an existing profile or a
-// sibling created by a different worker. Release only after the test closes
-// the service/SQLite handles, and reject a replaced root before recursing.
-export function serviceDirectory(
-  prefix:
-    | 'service-'
-    | 'shutdown-service-'
-    | 'foundation-lease-'
-    | 'uno-service-'
-    | 'uno-learning-quota-',
-) {
+type ServicePrefix =
+  | 'avalon-service-'
+  | 'dense-'
+  | 'development-games-'
+  | 'foundation-lease-'
+  | 'manila-mischief-'
+  | 'manila-previous-release-'
+  | 'manila-service-'
+  | 'modern-art-data-'
+  | 'modern-art-web-'
+  | 'modern-art-worker-'
+  | 'power-grid-data-'
+  | 'power-grid-web-'
+  | 'power-grid-worker-'
+  | 'previous-release-'
+  | 'rummikub-service-'
+  | 'service-'
+  | 'shutdown-service-'
+  | 'tablemax-pg-race-'
+  | 'terminal-worker-'
+  | 'uno-learning-quota-'
+  | 'uno-service-'
+  | 'web-';
+type WorkerPrefix =
+  'avalon-worker-' | 'manila-worker-' | 'rummikub-worker-' | 'uno-worker-';
+
+// Never claim an existing profile or a sibling created by another worker.
+// Check identity again after the owner has closed every service and database.
+function createDirectory(prefix: ServicePrefix | WorkerPrefix) {
   const id = process.env.TABLEMAX_TASK_ID;
   if (id && !/^[a-z][a-z0-9-]{0,69}$/.test(id))
     throw new Error('Invalid service test task');
@@ -33,7 +51,7 @@ export function serviceDirectory(
   const path = mkdtempSync(join(base, prefix));
   const physical = realpathSync.native(path);
   const before = lstatSync(path, { bigint: true });
-  onTestFinished(() => {
+  function release() {
     const after = lstatSync(path, { bigint: true });
     if (
       !after.isDirectory() ||
@@ -43,6 +61,26 @@ export function serviceDirectory(
     )
       throw new Error('The service fixture was replaced');
     rmSync(path, { recursive: true });
+  }
+  return { path, release };
+}
+
+export function serviceDirectory(prefix: ServicePrefix) {
+  const owned = createDirectory(prefix);
+  onTestFinished(owned.release);
+  return owned.path;
+}
+
+// A compiled Worker and its strategy are shared by the whole test file.
+// Register both hooks up front so a failed build also gets its cleanup.
+export function beforeWorkerSuite(
+  prefix: WorkerPrefix,
+  build: (directory: string) => Promise<void>,
+) {
+  let owned: ReturnType<typeof createDirectory> | undefined;
+  beforeAll(async () => {
+    owned = createDirectory(prefix);
+    await build(owned.path);
   });
-  return path;
+  afterAll(() => owned?.release());
 }

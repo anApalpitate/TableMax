@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { serviceDirectory } from '../../../tools/test/fixtures/service-directory';
 import { build } from 'esbuild';
 import {
   GameRegistry,
@@ -41,12 +42,8 @@ const bot: BotStrategy = {
 };
 
 it('persists classic auction, fuel, building and production through real sockets, failed saves, duplicate ACKs, rollback and restart without exposing cash', async () => {
-  const root = resolve(
-    process.env.TABLEMAX_TEST_TMP_ROOT ?? 'tmp/power-grid-bot-rise-20261126',
-  );
-  mkdirSync(root, { recursive: true });
-  const dataDir = mkdtempSync(join(root, 'power-grid-data-'));
-  const webDir = mkdtempSync(join(root, 'power-grid-web-'));
+  const dataDir = serviceDirectory('power-grid-data-');
+  const webDir = serviceDirectory('power-grid-web-');
   writeFileSync(join(webDir, 'index.html'), '<html>local</html>');
   const config = { dataDir, webDir, host: '127.0.0.1', port: 0 };
   let service = await createService(config, {
@@ -385,12 +382,8 @@ it('persists classic auction, fuel, building and production through real sockets
 }, 30000);
 
 it('persists one paid dense connection after a rejected write and restores the powered city', async () => {
-  const root = resolve(
-    process.env.TABLEMAX_TEST_TMP_ROOT ?? 'tmp/power-grid-bot-rise-20261126',
-  );
-  mkdirSync(root, { recursive: true });
-  const dataDir = mkdtempSync(join(root, 'dense-'));
-  const webDir = mkdtempSync(join(root, 'web-'));
+  const dataDir = serviceDirectory('dense-');
+  const webDir = serviceDirectory('web-');
   writeFileSync(join(webDir, 'index.html'), '<html>local</html>');
   const config = { dataDir, webDir, host: '127.0.0.1', port: 0 };
   let prepared: Awaited<ReturnType<typeof denseBuilding>>;
@@ -511,11 +504,7 @@ it('persists one paid dense connection after a rejected write and restores the p
 }, 30000);
 
 it('runs the Power Grid Mischief counterbid through the real Worker and resumes SQLite', async () => {
-  const taskRoot = resolve(
-    process.env.TABLEMAX_TEST_TMP_ROOT ?? 'tmp/power-grid-bot-rise-20261126',
-  );
-  mkdirSync(taskRoot, { recursive: true });
-  const output = mkdtempSync(join(taskRoot, 'power-grid-worker-'));
+  const output = serviceDirectory('power-grid-worker-');
   const workerPath = join(output, 'bot-worker.cjs');
   const strategyPath = join(output, 'power-grid.cjs');
   await Promise.all([
@@ -600,12 +589,7 @@ it('runs the Power Grid Mischief counterbid through the real Worker and resumes 
 }, 15000);
 
 it('offers the terminal level for four seats and restores its one-use memory through the production Worker', async () => {
-  const taskRoot = resolve(
-    process.env.TABLEMAX_TEST_TMP_ROOT ??
-      'tmp/bot-rise-grid-four-seat-lobby-20261203',
-  );
-  mkdirSync(taskRoot, { recursive: true });
-  const output = mkdtempSync(join(taskRoot, 'terminal-worker-'));
+  const output = serviceDirectory('terminal-worker-');
   const workerPath = join(output, 'bot-worker.cjs');
   const strategyPath = join(output, 'power-grid.cjs');
   const options = {
@@ -728,12 +712,7 @@ it('offers the terminal level for four seats and restores its one-use memory thr
 }, 15000);
 
 it('restores the prior pinned Power Grid strategy and allows explicit draft repair on replay', async () => {
-  const taskRoot = resolve(
-    process.env.TABLEMAX_TEST_TMP_ROOT ??
-      'tmp/bot-rise-grid-four-seat-lobby-20261203',
-  );
-  mkdirSync(taskRoot, { recursive: true });
-  const output = mkdtempSync(join(taskRoot, 'previous-release-'));
+  const output = serviceDirectory('previous-release-');
   const oldRef = 'a'.repeat(64);
   const newRef = 'b'.repeat(64);
   let current = oldRef;

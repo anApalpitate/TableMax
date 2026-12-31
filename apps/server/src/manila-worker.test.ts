@@ -1,6 +1,10 @@
-import { beforeAll, expect, it } from 'vitest';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { expect, it } from 'vitest';
+import {
+  beforeWorkerSuite,
+  serviceDirectory,
+} from '../../../tools/test/fixtures/service-directory';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { build } from 'esbuild';
 import { GameRegistry, RoomCoordinator } from '@tablemax/platform-core';
 import type {
@@ -16,10 +20,7 @@ import { SqliteSaveRepository } from './save-repository';
 import { competitiveAuction } from '../../../games/manila/bot/test-fixtures';
 
 let workerPath: string;
-beforeAll(async () => {
-  const root = resolve(process.env.TABLEMAX_TEST_TMP_ROOT ?? 'tmp');
-  mkdirSync(root, { recursive: true });
-  const output = mkdtempSync(join(root, 'manila-worker-'));
+beforeWorkerSuite('manila-worker-', async (output) => {
   mkdirSync(join(output, 'bots'));
   workerPath = join(output, 'bot-worker.cjs');
   const module = JSON.parse(
@@ -166,12 +167,7 @@ it('Manila cancels an obsolete real Worker without adding a saved checkpoint', a
 });
 
 it('Manila Mischief saves a counterbid and resumes the same SQLite decision', async () => {
-  const dir = mkdtempSync(
-    join(
-      resolve(process.env.TABLEMAX_TEST_TMP_ROOT ?? 'tmp'),
-      'manila-mischief-',
-    ),
-  );
+  const dir = serviceDirectory('manila-mischief-');
   const game = { ...rules, initialize: competitiveAuction };
   let repository = new SqliteSaveRepository(dir);
   let room = new RoomCoordinator(game, bot, repository, undefined, 'test');
@@ -234,9 +230,7 @@ it('Manila Mischief saves a counterbid and resumes the same SQLite decision', as
 });
 
 it('resolves a prior pinned Manila absolute bot and keeps its replay draft editable', async () => {
-  const root = resolve(process.env.TABLEMAX_TEST_TMP_ROOT ?? 'tmp');
-  mkdirSync(root, { recursive: true });
-  const dir = mkdtempSync(join(root, 'manila-previous-release-'));
+  const dir = serviceDirectory('manila-previous-release-');
   const old = 'a'.repeat(64);
   const latest = 'b'.repeat(64);
   let release = old;

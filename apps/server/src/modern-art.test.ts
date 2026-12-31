@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { serviceDirectory } from '../../../tools/test/fixtures/service-directory';
 import { build } from 'esbuild';
 import { RoomCoordinator, type Save } from '@tablemax/platform-core';
 import { io, type Socket } from 'socket.io-client';
@@ -21,13 +22,8 @@ import { SqliteSaveRepository } from './save-repository';
 import { WorkerBotExecutor } from './bot-executor';
 
 it('keeps sealed bids private through real sockets, durable restart, independent submissions and rollback', async () => {
-  const root = resolve(
-    'tmp',
-    process.env.TABLEMAX_TASK_ID ?? 'modern-art-bot-rise-20261126',
-  );
-  mkdirSync(root, { recursive: true });
-  const dataDir = mkdtempSync(join(root, 'modern-art-data-'));
-  const webDir = mkdtempSync(join(root, 'modern-art-web-'));
+  const dataDir = serviceDirectory('modern-art-data-');
+  const webDir = serviceDirectory('modern-art-web-');
   writeFileSync(join(webDir, 'index.html'), '<html>local</html>');
   const config = { dataDir, webDir, host: '127.0.0.1', port: 0 };
   let service = await createService(config, {
@@ -241,12 +237,7 @@ it('keeps sealed bids private through real sockets, durable restart, independent
 }, 30000);
 
 it('runs the Modern Art Mischief counterbid in the real Worker and replays it after SQLite recovery', async () => {
-  const taskRoot = resolve(
-    'tmp',
-    process.env.TABLEMAX_TASK_ID ?? 'modern-art-bot-rise-20261126',
-  );
-  mkdirSync(taskRoot, { recursive: true });
-  const output = mkdtempSync(join(taskRoot, 'modern-art-worker-'));
+  const output = serviceDirectory('modern-art-worker-');
   const workerPath = join(output, 'bot-worker.cjs');
   const strategyPath = join(output, 'modern-art.cjs');
   await Promise.all([

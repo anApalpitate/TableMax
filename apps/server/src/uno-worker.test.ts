@@ -1,8 +1,9 @@
-import { beforeAll, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
+import { beforeWorkerSuite } from '../../../tools/test/fixtures/service-directory';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { build } from 'esbuild';
 import { GameRegistry, RoomCoordinator } from '@tablemax/platform-core';
@@ -31,10 +32,7 @@ import { SqliteSaveRepository } from './save-repository';
 
 let workerPath: string;
 let productionPath: string;
-beforeAll(async () => {
-  const temporaryRoot = resolve(process.env.TABLEMAX_TEST_TMP_ROOT ?? 'tmp');
-  mkdirSync(temporaryRoot, { recursive: true });
-  const output = mkdtempSync(join(temporaryRoot, 'uno-worker-'));
+beforeWorkerSuite('uno-worker-', async (output) => {
   mkdirSync(join(output, 'bots'));
   workerPath = join(output, 'bot-worker.cjs');
   const module = JSON.parse(readFileSync('games/uno/game-module.json', 'utf8'));
