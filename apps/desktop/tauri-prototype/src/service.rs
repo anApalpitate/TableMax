@@ -120,6 +120,17 @@ impl Service {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
+        // macOS supplies /var/folders/... via a system symlink. Give the
+        // isolated preflight store the physical parent, keeping link checks intact.
+        #[cfg(target_os = "macos")]
+        {
+            command.env("TMPDIR", std::env::temp_dir().canonicalize()?);
+            for (name, _) in std::env::vars_os() {
+                if name.to_string_lossy().starts_with("TABLEMAX_") {
+                    command.env_remove(name);
+                }
+            }
+        }
         #[cfg(windows)]
         command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
         let mut child = command.spawn()?;

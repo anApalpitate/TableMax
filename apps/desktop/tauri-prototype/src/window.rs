@@ -80,12 +80,21 @@ impl ManagementWindow {
                 management_page(url, port) || (port == 0 && bootstrap_page(url))
             })
             .on_new_window(|_, _| NewWindowResponse::Deny)
-            .on_page_load(move |_, payload| {
+            .on_page_load(move |_view, payload| {
                 if matches!(payload.event(), PageLoadEvent::Finished)
                     && management_page(payload.url(), port_for_load.load(Ordering::Acquire))
                     && !loaded.swap(true, Ordering::AcqRel)
                 {
                     println!("webview-loaded-ms={}", start.elapsed().as_millis());
+                    #[cfg(target_os = "macos")]
+                    if hidden {
+                        let _ = _view.eval_with_callback(
+                            "document.visibilityState === 'visible'",
+                            |value| {
+                                println!("webview-visible={}", value == "true");
+                            },
+                        );
+                    }
                 }
             })
             .on_document_title_changed(move |view, title| {
@@ -145,6 +154,18 @@ impl ManagementWindow {
         #[cfg(target_os = "macos")]
         let builder = builder.incognito(true);
         let window = builder.build()?;
+        #[cfg(target_os = "macos")]
+        if hidden {
+            // An ordered-out WKWebView suspends foreground room sync and
+            // rendering. Order the test window without focus or mouse input.
+            use objc2::{msg_send, runtime::AnyObject};
+            let native = window.ns_window()?.cast::<AnyObject>();
+            unsafe {
+                let _: () = msg_send![native, setIgnoresMouseEvents: true];
+                let _: () = msg_send![native, setAlphaValue: 0.001_f64];
+                let _: () = msg_send![native, orderFront: std::ptr::null::<AnyObject>()];
+            }
+        }
         // WebView2 can already have a blank document before load
         // handlers are attached. Don't wait for a navigation event or
         // for the status callback before starting the management page.

@@ -29,10 +29,15 @@ function fixture(t) {
   return base;
 }
 test('CLI refuses implicit LAN, duplicate options, missing proof and mode mixing', () => {
+  assert.equal(parseMacArgs(['app', ...args]).mode, 'development');
+  assert.equal(parseMacArgs(['smoke', ...args, '--all']).all, true);
   assert.equal(parseMacArgs(['dev', ...args]).lan, undefined);
   assert.equal(parseMacArgs(['dev', ...args, '--lan']).lan, true);
   for (const input of [
     ['probe', ...args, '--lan'],
+    ['app', ...args, '--lan'],
+    ['app', ...args, '--mode=signed'],
+    ['smoke', ...args, '--all', '--all'],
     ['dev', ...args, '--node-archive=x'],
     ['stage', ...args, '--task=mac-other'],
     ['dev', '--task=mac-a', '--runtime=here'],

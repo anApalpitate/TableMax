@@ -1,6 +1,6 @@
 # Apple Silicon Mac 开发移交
 
-目标是能在 Mac 上修改、构建和调试完整桌游主机。Windows 正式版继续使用 WinForms。Mac 当前是 Tauri 2 开发原型，原生链接、WKWebView、外网入口、真机体验和产品分发均待验。玩家仍通过浏览器连接。
+目标是能在 Mac 上修改、构建和调试完整桌游主机。Windows 正式版继续使用 WinForms。Mac 已有可独立启动的 Tauri 2 开发版，实测范围与产品缺口见[接续记录](../tasks/macos-adaptation.md)。玩家仍通过浏览器连接。
 
 ## 准备工作
 
@@ -38,6 +38,21 @@ node tools/dev/mac.mjs stage --task="$task" --node-archive="$archive"
 装配器调用全量正式游戏的共享构建，使用本次返回的快照 ID。源码开发模式从本地模块加载全部规则、策略、Worker、网页与资源，无需发行签名或 Windows 目录。修改场景才需另备匹配的 Godot 编辑器并配置 `TABLEMAX_GODOT`，见[场景构建](../../tools/build/README.md#桌面场景)。
 
 在下面的启动步骤中使用 `mode=development`。日常修改网页、规则或服务后，可直接运行 `node tools/dev/mac.mjs dev --task="$task" --node-archive="$archive"` 重新构建。相同任务与相同快照可复用已经复核的开发目录。更换构建后使用独立测试局。只改 Rust 宿主时可继续指定已有运行目录。
+
+## 本地桌面开发版
+
+本机已按锁定版本安装到项目缓存时，在新终端仓库根目录运行 `source tools/dev/mac-env.sh` 后执行 doctor。该脚本只切换当前终端的路径，首次安装仍按上文准备。下载 Godot 许可如遇标签请求失败，可从同版本上游提交 `6b1d9928d` 取原文件，必须逐项通过 [模板校验](../../tools/build/godot-web.mjs)。
+
+在已开始的任务中，使用 A 生成的目录和摘要。
+
+```sh
+node tools/dev/mac.mjs smoke --all --task="$task" --runtime="$runtime" --sha256="$digest"
+node tools/dev/mac.mjs app --task="$task" --runtime="$runtime" --sha256="$digest"
+```
+
+第一条让每款游戏在独立空目录验证决策、保存和回退。第二条用锁定 Cargo Release 构建，在 `build/apple-silicon/local-*/TableMax Dev.app` 生成独立副本。仅本地临时签名。最后一行的 app 路径可在 Finder 打开。应用绑定编译时清单摘要，启动时重新核对完整载荷，包含 Node、服务、网页和全部开发模块。任务回收不影响独立应用。
+
+每个运行清单的开发存档独立保存在 `~/Library/Application Support/org.tablemax.development/<清单摘要>/`。同一数据目录同时只能开一个宿主。换清单时原目录保留，不自动迁移。关窗或 ⌘Q 触发保存退出。默认回环，确需局域网时先关闭同一应用，再用 `open "$app" --args --lan`。这是供开发者测试的应用，未公证，不分发。
 
 ## B 接收冻结的签名对照
 
@@ -81,4 +96,4 @@ node tools/dev/mac.mjs dev --task="$task" --mode="$mode" --runtime="$runtime" --
 - 记录提交、目标、系统和 SDK、WebKit、运行清单摘要、网络条件与首个失败阶段。分别跑 A 和 B。关闭网络后重开，检查每款游戏入口、图像、声音和场景资源。无 WebGL 2 时仍能从网页棋盘操作。
 - 在普通窗口实测 Retina、跨屏、全屏、键盘、焦点、音频、休眠唤醒和重开。切换两个数据根，确认不沿用旧管理凭证。管理端只见公开信息。实体手机同局校验入座、横屏、反向遮罩和恢复、断线、换机与房主权限。
 - 记录启动至可操作、正常退出、快速重开和强退，核对端口、进程和已保存动作。仅对隔离开发局测试故障。改动一处 Mac 适配器后独立重建，再撤回样例改动，不重新签发游戏。
-- 真实 Mac 未通过前，不确定最低系统、Intel、安装格式、自动更新或 Windows 换壳。正式发布仍按[交付流程](release.md)另行授权。
+- 多设备实测完成前，不确定最低系统、Intel、安装格式、自动更新或 Windows 换壳。正式发布仍按[交付流程](release.md)另行授权。

@@ -1,5 +1,7 @@
 #[cfg(any(windows, target_os = "macos"))]
 mod desktop;
+#[cfg(target_os = "macos")]
+mod macos;
 mod runtime;
 mod service;
 mod window;
@@ -71,6 +73,10 @@ fn invalid(reason: &'static str) -> io::Error {
 }
 
 fn options() -> io::Result<Options> {
+    #[cfg(target_os = "macos")]
+    if let Some(digest) = option_env!("TABLEMAX_BUNDLED_RECEIPT") {
+        return macos::bundled(digest);
+    }
     let mut args = env::args_os().skip(1);
     let (mut runtime, mut data) = (None, None);
     let mut digest = None;
@@ -267,6 +273,11 @@ fn main() {
             std::process::exit(2);
         }
     };
+    #[cfg(target_os = "macos")]
+    let _profile_lock = macos::lock(&options.data).unwrap_or_else(|error| {
+        eprintln!("TableMax: {error}");
+        std::process::exit(2);
+    });
     let start = Instant::now();
     let service_port = Arc::new(AtomicU16::new(0));
     let can_exit = Arc::new(AtomicBool::new(false));
