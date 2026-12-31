@@ -1,0 +1,17 @@
+# Mac 独立接续清单
+
+对应[双机迁移](migration.md)，请在 Mac 端独立执行。Windows [实施记录](windows.md)只提供对照，不计作 Mac 通过。
+
+## 接收前
+
+先按[双机速查](../../reference/dual-machine-development.md)检查两侧独有提交、分支和工作区。固定要验证的完整 SHA。不能仅凭 `mac` 与其上游一致判断已含主干改动。Windows 本轮只推 `master`。使用干净的原生 arm64 终端、相同 Git 输入和独立任务目录，按[开发移交](../../reference/apple-silicon.md)准备。不要同步依赖缓存、真实存档或任何私钥。
+
+## S0 和 S1
+
+- [ ] **S0.1–S0.3**。基线 `d6b16206eeee0907fe9946b83e7e2d796d0d1c63`。核对源码、锁文件和场景包，记录 SDK、系统、WebKit、Rust 与 CPU。按[Windows 基线](windows.md#s0-统一基线)在 Mac 做独立共享构建和单游戏正反对照，逐项比较相同正式玩法共享清单。平台运行目录单独记录。
+- [ ] **S1.1–S1.2**。分别执行[源码 A](../../reference/apple-silicon.md#a-从源码构建)及[冻结 B](../../reference/apple-silicon.md#b-接收冻结的签名对照)的独立装配、`smoke --all`、`probe`、`tables` 与浏览器加入。要求随包 arm64 Node、桥接成功、逐项恢复及排空加退出 0。B 仅从指定渠道接收[冻结原目录及独立可信摘要](../../reports/apple-silicon-handoff-2026-12-31.md)，按匹配身份另验。没有 B 则明确待验并继续 A。
+- [ ] **S1.3–S1.4**。分别只改宿主、只改一处游戏提示，在隔离检出中撤回样例并断开外网重开。覆盖缺件、权限、模式混合、错误架构、端口占用、多余成员、跨会话停止，逐项核对拒绝原因、原件未变及相邻正例。
+
+## 回传
+
+按[共同门槛](migration.md#每阶段共同门槛)填每项的提交、方法、环境、结果、证据位置和缺口。任何绑定变化要重新选择。用[交接模板](../../reference/dual-machine-development.md#收工与换机)传回结果，不上传完整局、用户目录或凭证。
