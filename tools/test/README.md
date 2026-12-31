@@ -222,7 +222,7 @@ node tools/test/runner/test-scoped.mjs --scope=full --plan=tmp/table-review/cand
 
 [源码牌桌](support/source-table.mjs)每轮重新构建，按[实际构建内容](support/scene-bundle.mjs)在同一任务内共用完全相同的网页目录。每次重新校验文件集及字节，前后不一致即失败。编译产物签名见报告 `web`。服务、浏览器、存档和检查结果各自独立。同一场景反复采样自动增加序号，防止覆盖早先的截图。检查器和共用目录的反例在[工具测试](support/scene-probe.test.mjs)，用 tooling 计划和 Node 的 `--test` 运行。
 
-[房间全流程](box/verify-living-room.mjs)与[场景尺寸](platform/verify-scene-frames.mjs)使用相同的版本 2 计划、Node 参数和新轮名，前者范围为盒子、共享及全部游戏，后者为共享、工具及全部游戏。前者用真实源码目录，从初始玩法筛选并切换到现代艺术，阻断首次游戏脚本再重试。后者可用环境变量 `TABLEMAX_SCENE_SET` 选择脚本已列出的场景，以逗号分隔。报告保留外框和实际游戏主体、边缘对象可达性与触控测量。不要用 `.room-root` 的尺寸判断游戏是否出现，该连接容器使用 `display: contents`。
+[房间全流程](box/verify-living-room.mjs)与[场景尺寸](platform/verify-scene-frames.mjs)使用相同的版本 2 计划、Node 参数和新轮名，前者范围为盒子、共享及全部游戏，后者为共享、工具及全部游戏。前者用真实源码目录，从初始玩法筛选并切换到现代艺术，分别阻断游戏入口、牌桌和规则脚本。恢复后核对成功请求、牌桌及图文规则可见、同一房间仍挂载、实例和保存修订不变、只发一次开局。后者可用环境变量 `TABLEMAX_SCENE_SET` 选择脚本已列出的场景，以逗号分隔。报告保留外框和实际游戏主体、边缘对象可达性与触控测量。不要用 `.room-root` 的尺寸判断游戏是否出现，该连接容器使用 `display: contents`。
 
 [UNO](games/uno/verify-circle.mjs)、[拉密](games/rummikub/verify-workshop.mjs)和[阿瓦隆](games/avalon/verify-roundtable.mjs)使用对应游戏及共享范围。横屏操作后转竖屏再恢复，由 `checkDraftRotation` 在内存比较授权草稿，报告只记录遮罩、交互阻断、恢复和提交次数。桌面与窄屏的拖放、并发密投、刺杀确认另跟随真实流程。
 

@@ -36,6 +36,8 @@ Apple Silicon 的[开发与验证入口](../../docs/reference/apple-silicon.md)�
 
 构建缓存命中时仍核对清单、输出路径、字节和 SHA。只在实际编译时加载 Vite、React 插件和 esbuild。同一读取阶段复用文件、语法分析及同一来源文件的依赖解析。逐单元检查导入权限和资源 glob，编译后、冻结前及组装前后各自重新读取并核验，不跨阶段相信 mtime。
 
+游戏网页和源码场景共用[分块重试插件](retry-chunks.mjs)。首个导入保留编译器的字面路径、样式预加载与分块指纹。只在该分块加载失败后，由下一次调用给原路径附加重试序号。动态变量、外部网址和未登记文件不参与改写。客户端入口仍须先核对来源、玩法、发行与目录。构建盒子时，输入扫描和 Vite 都只移除开发映射声明，生产入口不带全游戏源码。修改此处须复核[分块测试](retry-chunks.test.mjs)、[依赖范围](dual-snapshot.test.mjs)和[断载恢复](../test/box/verify-living-room.mjs)。
+
 `originalBuildDurationMs` 保留原构建耗时，`currentDurationMs` 和 `timings` 记录本次读取与核验，原 `durationMs` 兼容保留。`readPhases` 分阶段记录读取字节、哈希、解析和依赖查找次数。不同单元的活动时间可能重叠，整轮对照用实际经过时间。
 
 ## 基准与工具入口
