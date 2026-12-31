@@ -242,7 +242,7 @@ node tools/test/runner/test-scoped.mjs --scope=full --plan=tmp/table-review/cand
 
 ## 开发盒子打开网址回归
 
-双机候选另见[S5 实测与限制](../../docs/tasks/dual-platform/windows.md#s5-宿主契约)。[设置与邀请夹具](platform/verify-settings-and-save-layout.mjs)可用 `--only=invitation,connection-layout,settings,settings-layout --games=box`，仍按下文完整登记范围给出任务与独立证据名。覆盖获准和拒绝复制、迟到回执、URL 选取、设置与连接说明。页面夹具不产生系统外链。
+双机候选另见[S5 实测与限制](../../docs/tasks/dual-platform/windows-host.md#s5-宿主契约)。[设置与邀请夹具](platform/verify-settings-and-save-layout.mjs)可用 `--only=invitation,connection-layout,settings,settings-layout --games=box`，仍按下文完整登记范围给出任务与独立证据名。覆盖获准和拒绝复制、迟到回执、URL 选取、设置与连接说明。页面夹具不产生系统外链。
 
 实际 WinForms 回归用隐藏静音、隔离回环的 `launchDesktop`，只向其子进程设置 `TABLEMAX_TEST_CAPTURE_EXTERNAL=1`。仅管理顶层真实点击、当前服务目标及 2 秒内有效焦点可计入 `externalJoin`。用保留示例域测试外部入口时只截获批准目标，禁止发起外部请求。分别核对伪造、过期、失焦、重复、跳转后及子帧反例。旧公共屏检查不能当作当前管理员授权证明。
 

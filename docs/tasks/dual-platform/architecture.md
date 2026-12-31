@@ -1,6 +1,6 @@
 # 双机开发的目标架构
 
-这是一份待实施的设计。当前事实以[现行工程架构](../../reference/architecture.md)和[开发移交](../../reference/apple-silicon.md)为准。按[分阶段迁移](migration.md)实施，日常协作见[双机开发速查](../../reference/dual-machine-development.md)。
+双机候选已在 `master` 实施，[本机记录](windows.md)与[Mac 待验项](mac-handoff.md)分别更新。当前默认路径以[现行工程架构](../../reference/architecture.md)和[开发移交](../../reference/apple-silicon.md)为准。按[分阶段迁移](migration.md)实施，日常协作见[双机开发速查](../../reference/dual-machine-development.md)。
 
 ## 设计边界
 
@@ -31,19 +31,19 @@ flowchart TB
 
 ## 代码归属与依赖
 
-优先给现有路径标明职责、收窄公共出口。下表带「拟」的路径按阶段有实际消费者才建立。第一轮不批量移动 C#、Rust、安装器或游戏资源，避免破坏相对引用、构建输入、既有快照与复验脚本。
+第一轮保留实际读者依赖的文件位置。驱动按平台分文件，登记和回收按责任分目录。只有新增消费者需要时再拆目录，保留旧快照和相对引用。
 
-| 责任           | 保留或拟增的路径                                                                                                    | 依赖与写入约束                                                                                                                                             |
+| 责任           | 候选实际路径                                                                                                        | 依赖与写入约束                                                                                                                                             |
 | -------------- | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 共享业务       | `packages/{protocol,game-sdk,platform-core,web-host}`、`apps/server`、`apps/web`、`games/<id>`、`assets/games/<id>` | 服务唯一提交状态，游戏通过公开 SDK 和 GameHost。没有按系统复制的游戏、React 树或数据库格式。场景源码、对应 `table.pck` 与 `table-pack.json` 由同一任务提交 |
-| 桌面公共契约   | `apps/desktop/adapters/{client.ts,contracts/}`，拟增加契约样例                                                      | Web 只导入 client。现有可移植类型逐个移入 contracts，旧类型路径暂时只转出。没有第二个独立消费者前无需再建 workspace 包                                     |
-| Windows 宿主   | `apps/desktop/{native,installation,installation-runtime,release}`                                                   | WinForms、WebView2、Job Object、安装身份、更新事务由 Windows 负责。拟将工具分入 `tools/build/windows/`，不得被共享入口顶层加载                             |
+| 桌面公共契约   | `apps/desktop/adapters/{client.ts,contracts/}`、`tools/test/support/service-v1.json`                                | Web 只导入 client。现有可移植类型逐个移入 contracts，旧类型路径暂时只转出。没有第二个独立消费者前无需再建 workspace 包                                     |
+| Windows 宿主   | `apps/desktop/{native,installation,installation-runtime,release}`                                                   | WinForms、WebView2、Job Object、安装身份、更新事务由 Windows 负责。`tools/build/setup-desktop.mjs` 仅由 Windows 分派加载                                   |
 | Tauri 共用部分 | `apps/desktop/tauri-prototype/src/{main,service,window,desktop}.rs`、`bridge.js`                                    | 两系统共同消费者。保留 Rust 条件编译，共用管道、状态机和桥接行为。标为共享修改，不能整体划给 Mac                                                           |
 | Tauri 平台部分 | `src/desktop/wkwebview.rs`、`src/desktop/webview2.rs` 及目标专属实现                                                | 分别由 Mac、Windows 负责。当前 `runtime.rs` 检查 Apple 目录，改动时还要追踪调用它的共用命令行路径                                                          |
-| 开发及装配     | 拟设 `tools/dev/{common,windows,macos}/` 和 `tools/build/{shared,windows,macos}/`                                   | 公共编排只按目标延迟加载驱动。路径校验、任务归属、原件保护、输入复核共用一份。旧入口只转发，不长期保留两套逻辑                                             |
-| 测试与回收     | 拟设 `tools/test/registry/{shared,windows,macos,games/}`、`tools/maintenance/policies/`                             | 各平台独立声明。核心统一校验范围、冲突、预算、证据和删除边界。平台声明不能自行执行任意命令或删除操作                                                       |
+| 开发及装配     | `tools/dev/{local,doctor,windows-local,mac,runtime-manifest}.mjs`、`tools/build/dual-inputs.mjs`                    | 公共编排只按目标延迟加载驱动。路径校验、任务归属、原件保护、输入复核共用一份。旧入口只转发，不长期保留两套逻辑                                             |
+| 测试与回收     | `tools/test/registry/` 下的共享、平台和游戏文件，`tools/maintenance/policies/`                                      | 各平台独立声明。核心统一校验范围、冲突、预算、证据和删除边界。平台声明不能自行执行任意命令或删除操作                                                       |
 
-把这些边界加入[现有依赖规则](../../../tools/build/dependency-boundaries.mjs)及其测试。静态导入、字面量动态导入、别名、路径转出和实际构建读者都要覆盖。工具驱动只有明确的装配入口可跨边界调度。未知动态读者归入人工复核，不能被当成无依赖。公共策略本身不得引入宿主。新文件按所属区域就近登记，只有更改全局算法时才改中央执行器。
+由[产品边界](../../../tools/build/dependency-boundaries.mjs)和[工具边界](../../../tools/build/driver-boundaries.mjs)分别检查。静态导入、字面量动态导入、别名、路径转出和实际构建读者都要覆盖。工具驱动只有明确的装配入口可跨边界调度。未知动态读者归入人工复核，不能被当成无依赖。公共策略本身不得引入宿主。新文件按所属区域就近登记，只有更改全局算法时才改中央执行器。
 
 ## 四类身份各管一件事
 
@@ -58,10 +58,10 @@ flowchart TB
 
 ### 先拆工程命令与产品输入
 
-1. 以根 `package.json.version` 为公开版本唯一来源，沿用 [applicationVersion](../../../tools/shared/application-version.mjs) 解释四位构建号。拟增加纯读取投影，只传服务实际消费的公开版本。裸源码显式读取该字段，编译服务用同一投影注入常量，编译后不得依赖工作区相对路径。保留当前独立服务的版本语义，宿主身份优先。安装目录内生成的 `package.json` 另有运行用途，不能一起删掉。
-2. 目前服务既静态导入根清单，裸源码又在身份计算中读取根清单。**两条路径必须一起处理**。源码身份中用可重复编码的根清单投影替代这一个文件的整文件输入，保留其他源码和锁文件的原始摘要。首轮只剔除经审查确认的开发命令键，保留生命周期脚本和未知字段。不能仅依赖打包器消除未使用字段。
-3. [构建指纹](../../../tools/build/module-build.mjs)也要使用对应投影。记录投影规则版本，构建、重读、冻结使用同一纯函数。原始文件摘要仍进入变更清单和证据核对。入口变动仍需跑 CLI 测试。首次改投影会改变部分源码身份及服务字节，先冻结改前样本，以迁移后基线验证「再改脚本不影响载荷」。
-4. Node 目标版本来自 `.node-version`，与根 engines、实际解释器、运行元数据和各平台归档版本互校。各平台分别持有归档来源、文件名、许可、CPU 和摘要。消除 Apple 装配从 Windows [setup-desktop](../../../tools/build/setup-desktop.mjs) 导入版本，以及 Windows 解包和装配中的重复常量。改锁定版本须单独审阅所有固定摘要。
+1. 以根 `package.json.version` 为公开版本唯一来源，沿用 [applicationVersion](../../../tools/shared/application-version.mjs) 解释四位构建号。[候选投影](../../../apps/server/src/product-input.mjs)只向服务传公开版本。裸源码显式读取该字段，编译服务用同一投影注入常量，编译后不得依赖工作区相对路径。保留当前独立服务的版本语义，宿主身份优先。安装目录内生成的 `package.json` 另有运行用途，不能一起删掉。
+2. 原路径保留根清单输入。裸源码显式调用 `defaultDataIdentity('dual')` 时采用同一投影，保留其他源码和锁文件的原始摘要。首轮只剔除经审查确认的开发命令键，保留生命周期脚本和未知字段。不能仅依赖打包器消除未使用字段。
+3. [构建指纹](../../../tools/build/module-build.mjs)在双机候选中使用对应投影。记录投影规则版本，构建、重读、冻结使用同一纯函数。原始文件摘要仍进入变更清单和证据核对。入口变动仍需跑 CLI 测试。首次改投影会改变部分源码身份及服务字节，先冻结改前样本，以迁移后基线验证「再改脚本不影响载荷」。
+4. Node 目标版本来自 `.node-version`，与根 engines、实际解释器、运行元数据和各平台归档版本互校。各平台分别持有归档来源、文件名、许可、CPU 和摘要。[Node 目标](../../../tools/build/node-targets.mjs)独立声明，Apple 装配不再依赖 Windows 准备器。改锁定版本须单独审阅所有固定摘要。
 
 ### 构建依赖与冻结
 
@@ -74,9 +74,9 @@ flowchart TB
 
 共用的配置、解析规则、锁文件、构建配方、工具链版本在证明可分离前继续保守纳入。不要移除整个 `pnpm-lock.yaml` 或平台维度来制造命中。将 `global.json` 限定到实际 .NET 消费者，`Move-BuildCache.ps1` 作为缓存发布行为输入独立验证。拆分 `module-build.mjs` 时要把新配方文件加入指纹，不能只追踪转发入口。未知依赖阻止复用。
 
-沿用[构建与缓存要求](../../reference/build-and-run.md#构建与缓存要求)。拟用新版本的输入结构隔离旧缓存并同步更新[装配器的路径白名单](../../../tools/build/assemble.mjs)。旧快照不改写。流程为发现闭包、编译或验证命中、独立重读、冻结、按清单装配、再校验、独占发布。开发会话固定本次返回的快照，`latest` 仅供定位。部分构建不能覆盖完整目录。共享路径已换成其他快照时拒绝混装或从已验证单元重装目标快照。
+沿用[构建与缓存要求](../../reference/build-and-run.md#构建与缓存要求)。候选用 v2 输入隔离旧缓存并同步校验[装配器的路径白名单](../../../tools/build/assemble.mjs)。旧快照不改写。流程为发现闭包、编译或验证命中、独立重读、冻结、按清单装配、再校验、独占发布。开发会话固定本次返回的快照，`latest` 仅供定位。部分构建不能覆盖完整目录。共享路径已换成其他快照时拒绝混装或从已验证单元重装目标快照。
 
-跨机先用相同 `--production --shared-runtime` 输入比较共享层，分别核对成员集合和字节。排查顺序为检出字节与文件名、依赖和生成工具、绝对路径与时间戳、压缩及装配。大小写或 Unicode 等价冲突要报出两个原名。换行差异修复在干净检出或生成源头，签名和二进制文件始终按原字节处理。不要用排除列表掩盖未解释的差异。
+跨机先用相同 `--production --dual --shared-runtime` 输入[比较共享层](../../../tools/test/README.md#交接时核对共享文件)，分别核对成员集合和字节。排查顺序为检出字节与文件名、依赖和生成工具、绝对路径与时间戳、压缩及装配。大小写或 Unicode 等价冲突要报出两个原名。换行差异修复在干净检出或生成源头，签名和二进制文件始终按原字节处理。不要用排除列表掩盖未解释的差异。
 
 **区分 A 和 B。** A 是独立源码开发，B 绑定准备端的同源快照、签名证明和可信摘要。[装配器](../../../tools/build/stage-apple-silicon-runtime.mjs)会检查准备端单元指纹和接收环境的构建版本。Mac 用匹配的检出核验 B，不把 Mac 独立重建的快照硬塞进 Windows 签名来源。不同模式先分别验清单与发行，再对照共用成员及行为，不要求 A 与 B 全目录相等。
 

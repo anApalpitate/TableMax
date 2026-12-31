@@ -36,7 +36,7 @@ Windows 的隐藏 Debug 复验可通过 `TABLEMAX_TAURI_TEST_CDP_PORT` 指定回
 
 新旧探针各用一个从未用过的空数据目录。原 `--hidden --verify-bridge` 保留冻结载荷验证。候选用 `--hidden --verify-invitation`，在原检查上增加管理页复制按钮和无外链弹窗断言，测试不写真实剪贴板。两者择一，只允许 Debug。Mac 的[本机入口](../../../tools/dev/README.md#双机候选入口)会自动传递新参数。Windows 对照不能代替 WKWebView。
 
-Windows GNU 资源工具链要给 `--target-dir` 指定无空格的 ASCII 路径。构建时将既有图标从源码复制进 OUT_DIR，允许检出路径包含中文。若 Cargo 下的 `windres` 报预处理输出参数无效，但单独编译同一份 resource.rc 正常，可仅在本次编译子进程使用系统 windres 的 `--use-temp-file` 选项。不要改全局工具、覆盖原图标或关闭资源编译。实测和限制见[Windows 宿主对照](../../../docs/tasks/dual-platform/windows.md#s5-宿主契约)。
+Windows GNU 资源工具链要给 `--target-dir` 指定无空格的 ASCII 路径。构建时将既有图标从源码复制进 OUT_DIR，允许检出路径包含中文。若 Cargo 下的 `windres` 报预处理输出参数无效，但单独编译同一份 resource.rc 正常，可仅在本次编译子进程使用系统 windres 的 `--use-temp-file` 选项。不要改全局工具、覆盖原图标或关闭资源编译。实测和限制见[Windows 宿主对照](../../../docs/tasks/dual-platform/windows-host.md#s5-宿主契约)。
 
 正常退出请求保存关闭，收到 `drained` 且子进程以零状态退出后才记成功。Windows 在发送启动帧前把子进程绑定到 kill-on-close Job Object。macOS 由服务的父进程私有输入 EOF 触发关闭。实际崩溃行为须按各平台独立取证。
 
