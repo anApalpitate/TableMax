@@ -394,6 +394,30 @@ it('reports a shared data directory safely and leaves its first private service 
   }
 });
 
+if (process.platform === 'darwin') {
+  it('reserves the exact Mac management origin before creating data for a LAN host', async () => {
+    const listener = createServer();
+    await new Promise<void>((done) => listener.listen(0, '127.0.0.1', done));
+    try {
+      const config = configuration();
+      config.host = '0.0.0.0';
+      config.port = (listener.address() as { port: number }).port;
+      const running = launch(undefined, true);
+      running.send({ type: 'start', config });
+      expect(await running.first()).toMatchObject({
+        type: 'error',
+        code: 'EADDRINUSE',
+      });
+      expect(await running.exited).toBe(1);
+      expect(running.messages).toHaveLength(1);
+      expect(readdirSync(config.dataDir)).toEqual(['web']);
+      expect(listener.listening).toBe(true);
+    } finally {
+      await new Promise<void>((done) => listener.close(() => done()));
+    }
+  });
+}
+
 it('reports a port conflict safely and preserves a damaged save file', async () => {
   const listener = createServer();
   await new Promise<void>((done) => listener.listen(0, '127.0.0.1', done));

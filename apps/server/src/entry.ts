@@ -6,6 +6,7 @@ import type { ServiceConfig } from '@tablemax/protocol';
 import { join } from 'node:path';
 import { writeSync } from 'node:fs';
 import { DesktopPipe, DesktopPipeError } from './desktop-pipe';
+import { reserveManagementPort } from './macos-loopback';
 import type { RoomShutdownStatus } from '@tablemax/platform-core';
 
 interface ParentPort {
@@ -17,12 +18,20 @@ const parentPort = (process as NodeJS.Process & { parentPort?: ParentPort })
 const privatePipe = process.argv.includes('--desktop-pipe');
 let pipe: DesktopPipe | undefined;
 let service: Awaited<ReturnType<typeof createService>> | undefined;
+let management: Awaited<ReturnType<typeof reserveManagementPort>> | undefined;
 let startup: Promise<void> | undefined;
 let closing: Promise<RoomShutdownStatus> | undefined;
 let stopping = false;
 let failing = false;
 
 async function start(config: ServiceConfig) {
+  if (
+    privatePipe &&
+    process.platform === 'darwin' &&
+    config.host === '0.0.0.0' &&
+    config.port > 0
+  )
+    management = await reserveManagementPort(config.port);
   let lastProgress = -Infinity;
   service = await createService(
     {
@@ -44,6 +53,7 @@ async function start(config: ServiceConfig) {
       : undefined,
   );
   const port = await service.listen();
+  management?.attach(service.app.server);
   // EOF or stop can arrive while SQLite and the HTTP listener are opening.
   if (stopping) return;
   const ready = {
@@ -69,6 +79,7 @@ function begin(config: ServiceConfig) {
 async function close() {
   await startup?.catch(() => undefined);
   closing ??= service?.close() ?? Promise.resolve('drained');
+  if (management) await management.close();
   return closing;
 }
 
