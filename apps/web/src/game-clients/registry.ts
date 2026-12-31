@@ -8,11 +8,44 @@ type ClientExports = {
   client: GameClient;
   clientsByVariant?: Record<string, GameClient>;
 };
-const development = import.meta.glob<ClientExports>(
-  '../../../../games/*/web/index.tsx',
-);
+const development = {
+  first: import.meta.glob<ClientExports>('../../../../games/*/web/index.tsx'),
+  retry: import.meta.glob<ClientExports>('../../../../games/*/web/index.tsx', {
+    query: '?tablemax-retry',
+  }),
+};
 const loaded = new Map<string, GameClient>();
 const pending = new Map<string, Promise<GameClient>>();
+const sourceFailures = new Set<string>();
+const entryAttempts = new Map<string, number>();
+
+function sourceLoader(id: string) {
+  const path = '../../../../games/' + id + '/web/index.tsx';
+  const open = sourceFailures.has(id)
+    ? development.retry[path]
+    : development.first[path];
+  if (!open) return;
+  return () =>
+    open().catch((error: unknown) => {
+      sourceFailures.add(id);
+      throw error;
+    });
+}
+
+// A failed dynamic import can remain rejected in the document's module map.
+// Retry only the same manifest-approved entry, without reloading the room.
+async function importEntry(entry: URL): Promise<ClientExports> {
+  const key = entry.href;
+  const attempt = entryAttempts.get(key) ?? 0;
+  const url = new URL(key);
+  if (attempt) url.searchParams.set('tablemax-retry', String(attempt));
+  try {
+    return (await import(/* @vite-ignore */ url.href)) as ClientExports;
+  } catch (error) {
+    entryAttempts.set(key, attempt + 1);
+    throw error;
+  }
+}
 const clientKey = (id: string, variantId?: string, releaseRef?: string) =>
   `${id}:${variantId ?? ''}:${releaseRef ?? 'source'}`;
 export const getGameClient = (
@@ -33,7 +66,7 @@ export function loadGameClient(
     ? () => loadRelease(releaseRef, id)
     : import.meta.env.PROD
       ? item && (() => loadProduction(item))
-      : development['../../../../games/' + id + '/web/index.tsx'];
+      : sourceLoader(id);
   if (!loader) return Promise.reject(new Error('此游戏的界面尚未安装。'));
   const request = loader()
     .then(({ client: originalClient, clientsByVariant }) => {
@@ -132,7 +165,7 @@ async function loadProduction(
 // keeping link order stable and all styles inactive until this client wins.
 async function loadAssets(entry: URL, styles: URL[]): Promise<ClientExports> {
   const [module] = await Promise.all([
-    import(/* @vite-ignore */ entry.href) as Promise<ClientExports>,
+    importEntry(entry),
     Promise.all(styles.map(loadGameStyle)),
   ]);
   return module;

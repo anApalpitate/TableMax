@@ -1,10 +1,16 @@
 import assert from 'node:assert/strict';
 import { createGameRegistry } from '../../../apps/server/src/game-registry.ts';
 import { verifyTable, withTable } from '../support/source-table.mjs';
+import { checkTablePaint } from '../support/table-scene.mjs';
 
 function measure() {
   const button = document.querySelector('.interaction-orb');
   const rect = button.getBoundingClientRect();
+  const field = document.querySelector(
+    'main.spatial-table[data-table-active][data-player-table] .table-playfield',
+  );
+  const bounds = field.getBoundingClientRect();
+  const menu = field.querySelector('header [aria-label="设置"]');
   const targets = new Set();
   for (const [dx, dy] of [
     [0, 0],
@@ -32,18 +38,21 @@ function measure() {
   return {
     coveredControls: [...targets],
     horizontalOverflow: document.documentElement.scrollWidth - innerWidth,
-    reserve: document.querySelector('[data-interaction-dock]')?.className,
-    toolbarHeight: document
-      .querySelector('header[data-interaction-dock]')
-      ?.getBoundingClientRect().height,
+    toolbarHeight: menu.closest('header').getBoundingClientRect().height,
+    top: bounds.top,
+    right: bounds.right,
+    size: [rect.width, rect.height],
+    reachable: button.contains(
+      document.elementFromPoint(
+        rect.x + rect.width / 2,
+        rect.y + rect.height / 2,
+      ),
+    ),
     width: innerWidth,
     height: innerHeight,
     x: rect.x + rect.width / 2,
     y: rect.y + rect.height / 2,
     default: button.dataset.defaultPosition === 'true',
-    preferredY: getComputedStyle(document.documentElement)
-      .getPropertyValue('--interaction-orb-initial-y')
-      .trim(),
     scroll: scrollY,
   };
 }
@@ -74,28 +83,21 @@ await verifyTable('catalog', async (env) => {
           const { page, frame } = player;
           const orb = frame.locator('.interaction-orb');
           const loaded = async () => {
-            await frame
-              .locator('.room-root > :not(.game-loading)')
-              .first()
-              .waitFor();
+            await checkTablePaint(frame, entry.id, player.device);
             await orb.waitFor();
             assert.ok(page.url().includes('/player/game'));
             assert.equal(host().game.id, entry.id);
           };
           await loaded();
-          const check = async () => {
-            const m = await player.measureScreen(measure);
-            const expected = Math.max(
-              30,
-              Math.min(
-                m.height - 30,
-                (m.preferredY ? Number(m.preferredY) : 0.67) * m.height,
-              ),
-            );
+          const check = async (client = player) => {
+            const m = await client.measureScreen(measure);
+            // Spatial tables reserve the last 56px of the safe menu row.
             assert.ok(
               m.default &&
-                Math.abs(m.y - expected) < 1 &&
-                Math.abs(m.x - (m.width - 38)) < 1,
+                m.reachable &&
+                m.size.every((n) => n >= 44) &&
+                Math.abs(m.y - (m.top + 24)) < 1 &&
+                Math.abs(m.x - (m.right - 28)) < 1,
               scene + ' default position: ' + JSON.stringify(m),
             );
             return m;
@@ -108,22 +110,33 @@ await verifyTable('catalog', async (env) => {
           env.report.tables.push({ scene, initial, reloaded });
           inspect(scene + '-initial', initial);
           inspect(scene + '-reload', reloaded);
-          if (reloaded.reserve) {
-            await page.setViewportSize({ width: 320, height: 568 });
-            const narrow = await player.capture('narrow', measure);
-            inspect(scene + '-narrow', narrow);
-            assert.ok(
-              narrow.toolbarHeight <= 60,
-              scene + ' narrow toolbar wraps',
-            );
-            const desktop = await open('desktop', tokens[0]);
-            await desktop.frame
-              .locator('[data-interaction-dock]')
-              .first()
-              .waitFor({ state: 'attached' });
-            await desktop.frame.locator('.interaction-orb').waitFor();
-            inspect(scene + '-desktop', await desktop.capture('wide', measure));
-          }
+          const wide = page.viewportSize();
+          await page.setViewportSize({ width: 320, height: 568 });
+          await frame.locator('[data-turn-to=landscape][open]').waitFor();
+          assert.equal(
+            await frame.locator('[data-player-root][inert]').count(),
+            1,
+          );
+          await page.setViewportSize({ width: 568, height: 320 });
+          await frame
+            .locator('[data-turn-to=landscape][open]')
+            .waitFor({ state: 'detached' });
+          await loaded();
+          const narrow = await check();
+          inspect(scene + '-narrow', narrow);
+          assert.ok(
+            narrow.toolbarHeight <= 60,
+            scene + ' narrow toolbar wraps',
+          );
+          await player.capture('narrow', measure);
+          await page.setViewportSize(wide);
+          await loaded();
+          inspect(scene + '-returned', await check());
+          const desktop = await open('desktop', tokens[0]);
+          await checkTablePaint(desktop.frame, entry.id, desktop.device);
+          inspect(scene + '-desktop', await check(desktop));
+          await desktop.capture('wide', measure);
+          await desktop.page.close();
           if (entry.id !== 'modern-art') return;
 
           const button = await orb.boundingBox();

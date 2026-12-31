@@ -557,7 +557,12 @@ await verifyTable('catalog', async (env) => {
       assert(await retry.isEnabled());
       await admin.capture('fallback', measure);
       const instance = host().instanceId;
-      await retry.press('Enter');
+      const original = await admin.frame.locator('.room-root').elementHandle();
+      const [response] = await Promise.all([
+        admin.page.waitForResponse(entry),
+        retry.press('Enter'),
+      ]);
+      assert(response.ok(), 'The failed client entry must be fetched again');
       for (const c of clients) {
         if (c === phone) assert.equal(await guard.count(), 0);
         const table = c.frame.locator('main[data-table-active] .ma-salon');
@@ -570,6 +575,13 @@ await verifyTable('catalog', async (env) => {
         );
       }
       assert.equal(host().instanceId, instance);
+      assert(
+        await admin.frame
+          .locator('.room-root')
+          .evaluate((current, initial) => current === initial, original),
+        'Retry must keep the existing room mounted',
+      );
+      await original.dispose();
       assert.equal(submissions(), starts + 1);
       for (const c of clients) await c.sync();
       const current = host();

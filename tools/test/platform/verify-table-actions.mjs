@@ -430,6 +430,13 @@ await verifyTable('catalog', async (env) => {
         assert.equal(await p.page.locator('[data-turn-to]').count(), 0);
         await p.frame.locator('.box-screen').waitFor();
         await p.frame.getByRole('link', { name: '进入牌桌' }).click();
+        await waitBoard(p);
+        assert.deepEqual(p.page.viewportSize(), beforeExit);
+        // A real tap can grant page fullscreen. Chromium on macOS rejects a
+        // window bounds change until the browser has left fullscreen.
+        await p.page.evaluate(async () => {
+          if (document.fullscreenElement) await document.exitFullscreen();
+        });
         await p.page.setViewportSize(wide);
         await waitBoard(p);
         assert.equal(before, host().revision);

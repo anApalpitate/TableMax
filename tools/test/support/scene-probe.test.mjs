@@ -1,6 +1,13 @@
 import { test } from 'node:test';
-import { mkdtemp, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import {
+  lstat,
+  mkdir,
+  mkdtemp,
+  realpath,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
+import { join, resolve, sep } from 'node:path';
 import { materializeScene } from './scene-bundle.mjs';
 import assert from 'node:assert/strict';
 import {
@@ -10,9 +17,23 @@ import {
   targetIssues,
 } from './scene-probe.mjs';
 
-test('only identical fresh web builds share their output, mutations invalidate it', async () => {
+test('only identical fresh web builds share their output, mutations invalidate it', async (t) => {
   const parent = resolve(process.env.TABLEMAX_TASK_TMP ?? 'tmp');
+  assert(parent === resolve('tmp') || parent.startsWith(resolve('tmp') + sep));
+  await mkdir(parent, { recursive: true });
+  assert.equal(await realpath(parent), parent);
   const root = await mkdtemp(join(parent, 'scene-build-'));
+  const before = await lstat(root, { bigint: true });
+  t.after(async () => {
+    const after = await lstat(root, { bigint: true });
+    assert(
+      after.isDirectory() &&
+        after.dev === before.dev &&
+        after.ino === before.ino,
+    );
+    assert.equal(await realpath(root), root);
+    await rm(root, { recursive: true, maxRetries: 3 });
+  });
   const build = (code) => ({
     output: [
       { type: 'asset', fileName: 'index.html', source: 'test' },
