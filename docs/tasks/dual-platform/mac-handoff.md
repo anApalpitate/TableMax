@@ -20,3 +20,8 @@
 
 - [ ] 在匹配主干上使用[双机候选构建](../../../tools/build/README.md#双机候选构建)，不要替换现有正式目录。干净副本仅增加 `dev:local`，核对暖构建和 `--full` 强制重编，撤回后再比。比较共享清单、服务 .br 及解压源、Worker、本机运行身份。原默认路径未切换。
 - [ ] 对照[本机结果](windows.md#s2-产品输入隔离)与 [S2.1–S2.3](migration.md#s2-产品输入)，补实际 arm64 Node、错误归档、同身份恢复与错版拒写。不得把 B 输入用于新身份，四位版本和交付预约只读。
+
+## S3 构建隔离
+
+- [ ] 在干净检出和含中文空格的任务目录核对[改动矩阵](windows.md#s3-构建隔离)。用 `node tools/build/build.mjs --production --dual --shared-runtime --jobs=2` 生成本机快照，对每一行独立改动后做增量、追加 `--full`、撤回并重测。逐项比较 assembly 的 `sharedRuntime.files`，包括 .br、Worker 和规则。只比较同 SHA 的两机输入，表中摘要只适用于该批代码。
+- [ ] 按 [S3.1–S3.4](implementation.md#s3-构建隔离)补 APFS 文件名等价、污染和并发、显式快照与旧目录保护。原基线与候选各测暖构建和 UNO 单改各 5 对，记录墙钟、重编集合和中位数。各项不超过同一台 Mac 旧版的 110%。超标保留失败及原因，不能减少核验步骤。

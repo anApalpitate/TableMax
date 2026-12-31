@@ -14,7 +14,7 @@ import {
 } from './module-build.mjs';
 import { applicationVersion } from '../shared/application-version.mjs';
 import { assemble } from './assemble.mjs';
-import { buildDirectory } from './dual-inputs.mjs';
+import { buildDirectory, frozenId } from './dual-inputs.mjs';
 import { writeFile, mkdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
@@ -31,7 +31,7 @@ export async function buildProject(args = process.argv.slice(2)) {
   )
     throw Error('Use --dual once with --production');
   scheduleMaintenance();
-  return lock('build-task-' + process.pid, async () => {
+  return lock(dual ? 'dual-build' : 'build-task-' + process.pid, async () => {
     const started = performance.now();
     const timings = {};
     const inputPhase = createReadPhase('discovery-and-build-inputs');
@@ -45,7 +45,7 @@ export async function buildProject(args = process.argv.slice(2)) {
     const units = await unitsFor(
       only === 'platform' ? [] : modules,
       inputPhase,
-      { production: args.includes('--production') },
+      { production: args.includes('--production'), dual },
     );
     timings.discoveryMs = performance.now() - started;
     const part = args.find((v) => v.startsWith('--part='))?.slice(7);
@@ -132,16 +132,15 @@ export async function buildProject(args = process.argv.slice(2)) {
       const assemblerSha256 = createHash('sha256')
         .update(await readFile('tools/build/assemble.mjs'))
         .digest('hex');
-      const id = createHash('sha256')
-        .update(
-          JSON.stringify({
-            version,
-            buildVersion,
-            assemblerSha256,
-            units: results.map(({ id, fingerprint }) => ({ id, fingerprint })),
-          }),
-        )
-        .digest('hex');
+      const id = frozenId({
+        schemaVersion: dual ? 2 : 1,
+        version,
+        buildVersion,
+        assemblerSha256,
+        modules,
+        units: results,
+        sharedRuntime,
+      });
       const snapshot = {
         schemaVersion: dual ? 2 : 1,
         id,

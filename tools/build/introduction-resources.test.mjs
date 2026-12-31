@@ -77,8 +77,9 @@ test('resource collector rejects remote, cross-game, escape and non-image paths'
 });
 
 test('local rule illustrations accept PNG, JPEG, WebP and GIF alongside SVG', async (t) => {
-  await mkdir('tmp', { recursive: true });
-  const workspace = await mkdtemp(resolve('tmp/introduction-images-'));
+  const parent = resolve(process.env.TABLEMAX_TEST_TMP ?? 'tmp');
+  await mkdir(parent, { recursive: true });
+  const workspace = await mkdtemp(resolve(parent, 'introduction-images-'));
   t.after(() => rm(workspace, { recursive: true, force: true }));
   const prefix = 'assets/games/future-table/';
   await mkdir(join(workspace, prefix), { recursive: true });

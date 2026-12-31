@@ -18,10 +18,23 @@ import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createRequire } from 'node:module';
-import { json, inventory, lock, validateCached } from './module-build.mjs';
+import {
+  json,
+  inventory,
+  lock,
+  validateCached,
+  validateInputs,
+} from './module-build.mjs';
 import { createReadPhase } from './read-phase.mjs';
 import { nodeVersion } from './node-targets.mjs';
-import { buildDirectory, unitDirectory } from './dual-inputs.mjs';
+import {
+  buildDirectory,
+  eachFile,
+  unitDirectory,
+  claimPath,
+  verifyFrozenSnapshot,
+  verifyOutputParent,
+} from './dual-inputs.mjs';
 import { compatibleManifest } from '../../packages/game-sdk/src/compatibility.mjs';
 import {
   projectGameCatalog,
@@ -109,7 +122,8 @@ export async function assemble(
     inventoryMs: 0,
   };
   const beforeCopy = createReadPhase('assembly-before-copy');
-  const snapshot = await json(snapshotPath);
+  const raw = await readFile(snapshotPath);
+  const snapshot = JSON.parse(raw);
   if (
     snapshot.schemaVersion !== (dual ? 2 : 1) ||
     (snapshot.sharedRuntime === true) !== sharedRuntime ||
@@ -118,6 +132,7 @@ export async function assemble(
       hash(await readFile('tools/build/assemble.mjs'))
   )
     throw new Error('Incompatible build snapshot');
+  if (dual) await verifyFrozenSnapshot(snapshot, snapshotPath, raw);
   const expected = [
     'platform-runtime',
     'platform-box',
@@ -169,21 +184,40 @@ export async function assemble(
     await assertIdle();
     const staging = output + '.staging-' + process.pid,
       previous = output + '.previous-' + process.pid;
-    if (dual) await mkdir(dirname(output), { recursive: true });
-    await mkdir(staging, { recursive: true });
+    if (dual) {
+      await verifyOutputParent(output);
+      await mkdir(dirname(output), { recursive: true });
+    }
+    await mkdir(staging, { recursive: !dual });
     const claims = new Set();
+    const expectedBytes = new Map();
+    const parents = new Map();
     const platformFiles = new Set();
-    const copy = async (from, to) => {
+    const copy = async (from, to, file) => {
       const target = to.replaceAll('\\', '/');
-      if (
+      if (dual) {
+        claimPath(claims, target);
+        expectedBytes.set(target, file.sha256);
+      } else if (
         target.includes('..') ||
         target.startsWith('/') ||
         claims.has(target.toLowerCase())
       )
         throw new Error('Output collision or invalid path: ' + target);
       claims.add(target.toLowerCase());
-      await mkdir(dirname(join(staging, target)), { recursive: true });
+      const parent = dirname(join(staging, target));
+      if (!parents.has(parent))
+        parents.set(parent, mkdir(parent, { recursive: true }));
+      await parents.get(parent);
       await copyFile(from, join(staging, target));
+    };
+    const generate = async (path, data) => {
+      if (dual) {
+        const target = path.slice(staging.length + 1).replaceAll('\\', '/');
+        if (target !== 'web/index.html') claimPath(claims, target);
+        expectedBytes.set(target, hash(data));
+      }
+      await writeFile(path, data);
     };
     try {
       for (const unit of snapshot.units) {
@@ -191,12 +225,13 @@ export async function assemble(
         const validated = await validateCached(unit.directory, beforeCopy);
         timings.cacheVerificationMs += performance.now() - validationStarted;
         if (
+          validated.id !== unit.id ||
           validated.fingerprint !== unit.fingerprint ||
           JSON.stringify(validated.files) !== JSON.stringify(unit.files)
         )
           throw new Error('Snapshot changed: ' + unit.id);
         const copyStarted = performance.now();
-        for (const file of unit.files) {
+        await eachFile(unit.files, dual, async (file) => {
           let target = file.path;
           if (unit.id === 'platform-box') target = 'web/' + file.path;
           else if (unit.id === 'platform-runtime')
@@ -224,10 +259,10 @@ export async function assemble(
               target = `web/games/${game.id}/resources/${game.id}/${file.path}`;
             else target = `${part === 'rules' ? 'games' : 'bots'}/${file.path}`;
           }
-          await copy(join(unit.directory, 'files', file.path), target);
+          await copy(join(unit.directory, 'files', file.path), target, file);
           if (unit.id === 'platform-node' || unit.id === 'platform-native')
             platformFiles.add(target.replaceAll('\\', '/'));
-        }
+        });
         timings.copyMs += performance.now() - copyStarted;
       }
       const metadataStarted = performance.now();
@@ -281,16 +316,16 @@ export async function assemble(
           throw new Error('Incompatible compiled module ' + item.id);
       }
       for (const module of modules)
-        await writeFile(
+        await generate(
           join(staging, `web/games/${module.id}/web/module.json`),
           JSON.stringify(projectGameWeb(module)) + '\n',
         );
-      await writeFile(
+      await generate(
         join(staging, 'modules.json'),
         JSON.stringify(modules, null, 2) + '\n',
       );
       const catalog = modules.map((module) => projectGameCatalog(module));
-      await writeFile(
+      await generate(
         join(staging, 'web/catalog.json'),
         JSON.stringify(catalog) + '\n',
       );
@@ -304,12 +339,15 @@ export async function assemble(
         )
         .join('');
       const index = join(staging, 'web/index.html');
-      await writeFile(
+      const originalIndex = await readFile(index, 'utf8');
+      if (dual && hash(originalIndex) !== expectedBytes.get('web/index.html'))
+        throw Error('Web entry changed during assembly');
+      await generate(
         index,
-        (await readFile(index, 'utf8')).replace('</head>', links + '</head>'),
+        originalIndex.replace('</head>', links + '</head>'),
       );
       if (!sharedRuntime) {
-        await writeFile(
+        await generate(
           join(staging, 'package.json'),
           JSON.stringify(
             {
@@ -324,7 +362,7 @@ export async function assemble(
             2,
           ) + '\n',
         );
-        await writeFile(
+        await generate(
           join(staging, '.tablemax-development.json'),
           JSON.stringify({
             version: 1,
@@ -338,12 +376,31 @@ export async function assemble(
       timings.metadataMs = performance.now() - metadataStarted;
       const afterCopy = createReadPhase('assembly-after-copy');
       const finalVerificationStarted = performance.now();
-      for (const unit of snapshot.units)
-        await validateCached(unit.directory, afterCopy);
+      for (const unit of snapshot.units) {
+        const final = await validateCached(unit.directory, afterCopy);
+        if (dual) {
+          if (
+            final.id !== unit.id ||
+            final.fingerprint !== unit.fingerprint ||
+            JSON.stringify(final.files) !== JSON.stringify(unit.files)
+          )
+            throw Error('Cache changed during assembly: ' + unit.id);
+          await validateInputs(unit, afterCopy);
+        }
+      }
       timings.finalVerificationMs =
         performance.now() - finalVerificationStarted;
       const inventoryStarted = performance.now();
-      const payload = await inventory(staging);
+      const payload = await inventory(staging, undefined, dual);
+      if (dual) {
+        if (
+          payload.length !== expectedBytes.size ||
+          payload.some((f) => expectedBytes.get(f.path) !== f.sha256)
+        )
+          throw Error('Staged bytes do not match the selected snapshot');
+        await verifyFrozenSnapshot(snapshot, snapshotPath, raw);
+        await verifyOutputParent(output);
+      }
       const sharedFiles = payload.filter(
         (file) => !platformFiles.has(file.path),
       );

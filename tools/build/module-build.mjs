@@ -34,18 +34,13 @@ import {
   realpath,
 } from 'node:fs/promises';
 import { resolve, join, relative, dirname, isAbsolute } from 'node:path';
-import {
-  prepareDesktop,
-  execute,
-  nodeRuntime,
-  nodeVersion,
-  nodeArchiveSha256,
-} from './setup-desktop.mjs';
+import { nodeVersion, nodeTarget } from './node-targets.mjs';
 import { nodeRuntimeInputs } from './node-runtime-inputs.mjs';
 import { packService } from './service-brotli.mjs';
 import { projectGameDetails } from '../../packages/game-sdk/src/metadata.mjs';
 import { createReadPhase } from './read-phase.mjs';
 import {
+  eachFile,
   productManifest,
   projectDigest,
   serviceVersionPlugin,
@@ -147,23 +142,30 @@ export async function json(path) {
 export async function inventory(
   directory,
   phase = createReadPhase('inventory'),
+  parallel = false,
 ) {
   const records = [];
+  const files = [];
   async function visit(folder) {
     for (const entry of await readdir(folder, { withFileTypes: true })) {
       if (entry.isSymbolicLink())
         throw new Error('Linked output rejected: ' + entry.name);
       const file = join(folder, entry.name);
       if (entry.isDirectory()) await visit(file);
-      else
-        records.push({
-          path: posix(relative(directory, file)),
-          bytes: (await stat(file)).size,
-          sha256: await phase.sha(file),
-        });
+      else if (entry.isFile()) files.push(file);
+      else throw Error('Special output rejected: ' + file);
     }
   }
   await visit(directory);
+  await eachFile(files, parallel, async (file) => {
+    records.push({
+      path: posix(relative(directory, file)),
+      bytes: parallel
+        ? (await phase.read(file)).length
+        : (await stat(file)).size,
+      sha256: await phase.sha(file),
+    });
+  });
   return records.sort((a, b) => a.path.localeCompare(b.path, 'en'));
 }
 // Node can reject a Windows cache-directory rename that the native move accepts.
@@ -179,6 +181,7 @@ async function renameCache(from, to, taskCache = cache) {
         attempt >= 5
       ) {
         if (process.platform === 'win32' && error.code === 'EPERM') {
+          const { execute } = await import('./setup-desktop.mjs');
           await execute('powershell.exe', [
             '-NoProfile',
             '-NonInteractive',
@@ -285,16 +288,17 @@ export async function lock(name, operation) {
     await rm(path);
   }
 }
-function parseImports(file, source) {
-  const syntax = ts.createSourceFile(
-    file,
-    source,
-    ts.ScriptTarget.Latest,
-    true,
-  );
+function parseImports(file, source, dual) {
+  // The full syntax tree is used only for type-only import clauses and
+  // import.meta.glob. Keep parsing escapes, comments between keywords and
+  // all potential glob references. preProcessFile still runs on every source.
+  const syntax =
+    !dual || /\bimport\s*(?:type\b|\/)|glob|\\u/.test(source)
+      ? ts.createSourceFile(file, source, ts.ScriptTarget.Latest, !dual)
+      : undefined;
   const { importedFiles } = ts.preProcessFile(source, true, true);
   const typeOnly = new Set(
-    syntax.statements
+    (syntax?.statements ?? [])
       .filter(
         (node) => ts.isImportDeclaration(node) && node.importClause?.isTypeOnly,
       )
@@ -320,7 +324,7 @@ function parseImports(file, source) {
       calls.push(node);
     ts.forEachChild(node, scan);
   };
-  scan(syntax);
+  if (syntax) scan(syntax);
 
   return { importedFiles, requests, calls };
 }
@@ -352,7 +356,7 @@ export async function inputsFor(unit, phase = createReadPhase('inputs')) {
       ...(unit.dual ? { profile: 'dual-v2' } : {}),
       ...(await nodeRuntimeInputs({
         version: nodeVersion,
-        archiveSha256: nodeArchiveSha256,
+        archiveSha256: nodeTarget('win32-x64').sha256,
         read: (path) => phase.read(path),
       })),
     };
@@ -385,6 +389,12 @@ export async function inputsFor(unit, phase = createReadPhase('inputs')) {
     }
     let source = (await phase.read(file)).toString('utf8');
     if (
+      unit.dual &&
+      unit.id === 'platform-box' &&
+      file === resolve(root, 'apps/web/src/game-clients/introduction-source.ts')
+    )
+      source = productionIllustrations;
+    if (
       unit.id === 'platform-box' &&
       file.endsWith('game-clients' + require('node:path').sep + 'registry.ts')
     )
@@ -404,7 +414,7 @@ export async function inputsFor(unit, phase = createReadPhase('inputs')) {
     )
       return;
     const { importedFiles, requests, calls } = phase.parse(file, source, () =>
-      parseImports(file, source),
+      parseImports(file, source, unit.dual),
     );
     if (unit.module && ['node', 'web'].includes(unit.kind)) {
       for (const item of importedFiles)
@@ -415,6 +425,18 @@ export async function inputsFor(unit, phase = createReadPhase('inputs')) {
       if (reason) throw new Error(`${reason}: ${file} -> ${item.fileName}`);
     }
     for (const request of requests) {
+      // Only omit the dispatcher's own edges. Imports from a consumer
+      // always win, including direct reads of a formerly optional recipe.
+      if (
+        unit.dual &&
+        file === resolve(root, 'tools/build/module-build.mjs') &&
+        ((request === './setup-desktop.mjs' && unit.kind !== 'native') ||
+          (request === './service-brotli.mjs' &&
+            !compressedNodeUnits.has(unit.id)) ||
+          (request === './godot-web.mjs' && unit.id !== 'platform-runtime') ||
+          (request === './node-runtime-inputs.mjs' && unit.kind !== 'runtime'))
+      )
+        continue;
       if (
         request.startsWith('node:') ||
         (external.includes(request) && unit.id !== 'platform-runtime')
@@ -476,7 +498,17 @@ export async function inputsFor(unit, phase = createReadPhase('inputs')) {
       for (const matchFile of matches) await visit(matchFile);
     }
   }
-  for (const file of unit.inputs) await visit(file);
+  for (const file of unit.inputs) {
+    // webBuild sets configFile:false. The local preview config imports
+    // the whole Godot pipeline, which is built by platform-runtime.
+    if (
+      unit.dual &&
+      unit.id === 'platform-box' &&
+      file === 'apps/web/vite.config.ts'
+    )
+      continue;
+    await visit(file);
+  }
   for (const file of unit.resourceManifests ?? []) await visit(file);
   if (compressedNodeUnits.has(unit.id))
     await visit('tools/build/service-brotli.mjs');
@@ -496,12 +528,14 @@ export async function inputsFor(unit, phase = createReadPhase('inputs')) {
     '.node-version',
     'package.json',
     'tsconfig.json',
-    'global.json',
+    ...(!unit.dual || unit.kind === 'native'
+      ? ['global.json', 'tools/build/setup-desktop.mjs']
+      : []),
     'tools/build/module-build.mjs',
     'tools/build/game-resources.mjs',
     'tools/build/dependency-boundaries.mjs',
     'tools/build/resource-policy.mjs',
-    'tools/build/Move-BuildCache.ps1',
+    ...(!unit.dual ? ['tools/build/Move-BuildCache.ps1'] : []),
     'packages/game-sdk/src/index.ts',
     'packages/protocol/src/index.ts',
     'packages/web-host/src/types.ts',
@@ -565,8 +599,13 @@ export async function validateCached(
   )
     throw new Error('Invalid cache manifest: ' + directory);
   if (
-    JSON.stringify(await inventory(join(directory, 'files'), phase)) !==
-    JSON.stringify(manifest.files)
+    JSON.stringify(
+      await inventory(
+        join(directory, 'files'),
+        phase,
+        manifest.inputs.profile === 'dual-v2',
+      ),
+    ) !== JSON.stringify(manifest.files)
   )
     throw new Error('Corrupt build cache: ' + directory);
   return manifest;
@@ -577,7 +616,7 @@ export async function validateInputs(
 ) {
   const dual = record.inputs.profile === 'dual-v2';
   if (dual) await verifyToolchain(phase);
-  for (const file of record.inputs.files) {
+  await eachFile(record.inputs.files, dual, async (file) => {
     if (
       file.projection !== undefined ||
       (dual && file.path === 'package.json')
@@ -589,14 +628,14 @@ export async function validateInputs(
         file.sha256 !== (await projectDigest(phase))
       )
         throw Error('Projected inputs changed before snapshot: ' + record.id);
-      continue;
+      return;
     }
     if (
       file.sha256 !== 'resource-independent' &&
       (await phase.sha(resolve(root, file.path))) !== file.sha256
     )
       throw new Error('Inputs changed before snapshot: ' + record.id);
-  }
+  });
   for (const item of record.inputs.globs) {
     const matches = item.mediaNamespace
       ? await resourceDirectoryMatches(item)
@@ -617,6 +656,7 @@ export async function validateInputs(
       throw new Error('Glob changed before snapshot: ' + record.id);
   }
 }
+const productionIllustrations = 'export const commonSourceIllustrations = {};';
 const catalogPlugin = {
   name: 'assembled-catalog',
   enforce: 'pre',
@@ -631,7 +671,7 @@ const catalogPlugin = {
     if (posix(id).endsWith('/apps/web/src/game-clients/details.ts'))
       return removeDevelopmentDetails(code);
     if (posix(id).endsWith('/apps/web/src/game-clients/introduction-source.ts'))
-      return 'export const commonSourceIllustrations = {};';
+      return productionIllustrations;
   },
 };
 export function removeDevelopmentDetails(code) {
@@ -774,6 +814,7 @@ async function compile(unit, out, version) {
     return;
   }
   if (unit.kind === 'runtime') {
+    const { prepareDesktop, nodeRuntime } = await import('./setup-desktop.mjs');
     await lock('desktop-tools', prepareDesktop);
     for (const file of ['node.exe', 'LICENSE'])
       await copyFile(
@@ -783,6 +824,7 @@ async function compile(unit, out, version) {
     return;
   }
   if (unit.kind === 'native') {
+    const { prepareDesktop } = await import('./setup-desktop.mjs');
     await lock('desktop-tools', async () => {
       const runDotnet = await prepareDesktop();
       const intermediate = join(unit.temp, 'obj') + '/';
@@ -881,6 +923,8 @@ export async function buildUnit(
     if (!full)
       try {
         const manifest = await validateCached(directory);
+        if (manifest.id !== unit.id || manifest.fingerprint !== fingerprint)
+          throw new Error('Cache identity mismatch: ' + unit.id);
         timings.cacheVerificationMs = performance.now() - cacheStarted;
         return complete(manifest, true);
       } catch {
@@ -959,7 +1003,7 @@ export async function buildUnit(
 export async function unitsFor(
   modules,
   phase = createReadPhase('unit-discovery'),
-  { production = false } = {},
+  { production = false, dual = false } = {},
 ) {
   const units = [
     {
@@ -1033,7 +1077,7 @@ export async function unitsFor(
     const web = units.find((unit) => unit.id === `game-${item.id}-web`);
     const media = [
       ...new Set([
-        ...(await inputsFor(web, phase)).mediaPaths,
+        ...(await inputsFor(dual ? { ...web, dual } : web, phase)).mediaPaths,
         ...(await introductionResourceInputs(item)),
       ]),
     ];

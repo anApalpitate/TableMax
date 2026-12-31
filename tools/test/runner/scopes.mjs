@@ -173,6 +173,19 @@ const verificationScopes = {
   'tools/build/module-efficiency.test.mjs': ['tooling'],
   'tools/build/efficiency.test.mjs': ['tooling'],
   'tools/build/setup-desktop.test.mjs': ['tooling'],
+  'tools/build/dual-snapshot.test.mjs': {
+    scopes: ['shared', 'tooling', 'box', 'game:uno'],
+    preset: {
+      complete: false,
+      files: [
+        'tools/build/assemble.mjs',
+        'tools/build/build.mjs',
+        'tools/build/Move-BuildCache.ps1',
+        'apps/desktop/adapters/client.ts',
+        'games/uno/game-module.json',
+      ],
+    },
+  },
   'tools/build/dual-inputs.test.mjs': {
     scopes: ['shared', 'tooling'],
     preset: {
