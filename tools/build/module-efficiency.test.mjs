@@ -9,11 +9,11 @@ import {
   inputsFor,
 } from './module-build.mjs';
 import { createReadPhase } from './read-phase.mjs';
-import { createEfficiencyFixture } from './efficiency-fixture.mjs';
+import { efficiencyTestDirectory } from './efficiency-fixture.mjs';
 
-test('runtime declaration closure, fresh boundary and cache recovery use real isolated compilation', async () => {
+test('runtime declaration closure, fresh boundary and cache recovery use real isolated compilation', async (t) => {
   await mkdir('tmp', { recursive: true });
-  const directory = await createEfficiencyFixture();
+  const directory = await efficiencyTestDirectory(t);
   const cacheRoot = join(directory, 'cache');
   const entry = join(directory, 'entry.ts'),
     runtime = join(directory, 'value.mjs');
@@ -66,8 +66,8 @@ test('runtime declaration closure, fresh boundary and cache recovery use real is
   );
 });
 
-test('fresh verification detects glob membership and separately bound media bytes', async () => {
-  const directory = await createEfficiencyFixture();
+test('fresh verification detects glob membership and separately bound media bytes', async (t) => {
+  const directory = await efficiencyTestDirectory(t);
   await mkdir(join(directory, 'media'));
   const entry = join(directory, 'entry.ts'),
     image = join(directory, 'media/one.webp');
@@ -97,8 +97,8 @@ test('fresh verification detects glob membership and separately bound media byte
   await assert.rejects(validateInputs(record), /Glob changed/);
 });
 
-test('only one phase reuses resolution, and consumers keep independent input closures', async () => {
-  const directory = await createEfficiencyFixture();
+test('only one phase reuses resolution, and consumers keep independent input closures', async (t) => {
+  const directory = await efficiencyTestDirectory(t);
   const entry = join(directory, 'main.ts'),
     leaf = join(directory, 'item.js'),
     replacement = join(directory, 'item.ts');

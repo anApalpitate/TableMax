@@ -1,6 +1,7 @@
+import { serviceDirectory } from '../../../tools/test/fixtures/service-directory';
 import { expect, it } from 'vitest';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { io, type Socket } from 'socket.io-client';
 import {
   CommandReplySchema,
@@ -48,12 +49,7 @@ it('exposes independent production games and keeps the template internal', async
 });
 
 it('persists lazy selection and accepts six real sockets submitting from the same snapshot', async () => {
-  const taskRoot = resolve(
-    'tmp',
-    process.env.TABLEMAX_TASK_ID ?? 'game-registry',
-  );
-  mkdirSync(taskRoot, { recursive: true });
-  const root = mkdtempSync(join(taskRoot, 'service-'));
+  const root = serviceDirectory('service-');
   const dataDir = join(root, 'data');
   const webDir = join(root, 'web');
   mkdirSync(webDir);

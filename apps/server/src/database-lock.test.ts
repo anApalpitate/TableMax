@@ -1,5 +1,6 @@
-import { it, expect, onTestFinished } from 'vitest';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { serviceDirectory } from '../../../tools/test/fixtures/service-directory';
+import { it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
   execFileSync,
@@ -20,15 +21,7 @@ const runtime =
     : process.execPath;
 function fixture() {
   if (process.platform !== 'win32') expect(process.versions.node).toBe(pin);
-  const root = resolve(
-    process.env.TABLEMAX_TEST_TMP_ROOT ??
-      process.env.TABLEMAX_TASK_TMP ??
-      'tmp',
-  );
-  mkdirSync(root, { recursive: true });
-  const path = mkdtempSync(join(root, 'foundation-lease-'));
-  onTestFinished(() => rmSync(path, { recursive: true, force: true }));
-  return path;
+  return serviceDirectory('foundation-lease-');
 }
 function client(path: string, writable: boolean) {
   const source = `const {DatabaseSync}=require('node:sqlite'); let db; try { db=new DatabaseSync(process.argv[1],{readOnly:process.argv[2]!=='write'}); db.prepare("SELECT value FROM foundation WHERE key='starts'").get(); if(process.argv[2]==='write'){db.exec("BEGIN IMMEDIATE; UPDATE foundation SET value=999 WHERE key='starts'; ROLLBACK");} console.log(JSON.stringify({blocked:false})); } catch(e) {console.log(JSON.stringify({blocked:[5,6].includes(e.errcode&255),code:e.errcode}));} finally {db?.close();}`;

@@ -1,6 +1,7 @@
+import { serviceDirectory } from '../../../tools/test/fixtures/service-directory';
 import { expect, it, vi } from 'vitest';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { GameRegistry } from '@tablemax/platform-core';
 import { rules, bot } from '../../../games/template';
@@ -10,8 +11,7 @@ import { io } from 'socket.io-client';
 import type { Save } from '@tablemax/platform-core';
 
 it('prepares an idle application update only after closing SQLite and refuses further mutations', async () => {
-  mkdirSync('tmp', { recursive: true });
-  const work = mkdtempSync(resolve('tmp/shutdown-service-'));
+  const work = serviceDirectory('shutdown-service-');
   const webDir = join(work, 'web');
   mkdirSync(webDir);
   writeFileSync(join(webDir, 'index.html'), '<html>update fixture</html>');
@@ -39,8 +39,7 @@ it('prepares an idle application update only after closing SQLite and refuses fu
 });
 
 it('keeps SQLite open until an admitted asynchronous game selection has saved', async () => {
-  mkdirSync('tmp', { recursive: true });
-  const work = mkdtempSync(resolve('tmp/shutdown-service-'));
+  const work = serviceDirectory('shutdown-service-');
   const webDir = join(work, 'web');
   const dataDir = join(work, 'data');
   mkdirSync(webDir);
@@ -110,8 +109,7 @@ it('keeps SQLite open until an admitted asynchronous game selection has saved', 
 });
 
 it('returns save-failed after closing both databases and retains the last committed room', async () => {
-  mkdirSync('tmp', { recursive: true });
-  const work = mkdtempSync(resolve('tmp/shutdown-service-'));
+  const work = serviceDirectory('shutdown-service-');
   const webDir = join(work, 'web');
   const dataDir = join(work, 'data');
   mkdirSync(webDir);
@@ -148,8 +146,7 @@ it('returns save-failed after closing both databases and retains the last commit
 });
 
 it('drains a real Socket command and refuses a second command during the close barrier', async () => {
-  mkdirSync('tmp', { recursive: true });
-  const work = mkdtempSync(resolve('tmp/shutdown-service-'));
+  const work = serviceDirectory('shutdown-service-');
   const webDir = join(work, 'web');
   const dataDir = join(work, 'data');
   mkdirSync(webDir);

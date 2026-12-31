@@ -435,6 +435,26 @@ test(
       service = null;
 
       await writeFile(cardFile, svg);
+      if (process.platform === 'darwin') {
+        // The system alias used by macOS cannot authorize an arbitrary link.
+        const temp = process.env.TMPDIR;
+        const owned = join(root, 'temporary');
+        const linked = join(root, 'linked');
+        await mkdir(owned);
+        await symlink(owned, linked, 'dir');
+        try {
+          process.env.TMPDIR = linked;
+          await assert.rejects(
+            createService(config),
+            (e) => e.cause?.message === 'store-link-rejected',
+          );
+          assert.deepEqual(await readdir(owned), []);
+          assert.deepEqual(await readFile(indexFile), oldIndex);
+        } finally {
+          if (temp === undefined) delete process.env.TMPDIR;
+          else process.env.TMPDIR = temp;
+        }
+      }
       service = await createService(config);
       port = await service.listen();
       assert.equal(view().instanceId, saved.instanceId);

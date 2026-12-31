@@ -1,12 +1,7 @@
+import { serviceDirectory } from '../../../tools/test/fixtures/service-directory';
 import { expect, it, vi } from 'vitest';
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  writeFileSync,
-} from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { io, type Socket } from 'socket.io-client';
 import type { Command, CommandReply, RoomView } from '@tablemax/protocol';
 import { RandomSource } from '@tablemax/platform-core/random';
@@ -49,9 +44,7 @@ function envelope(view: RoomView, command: Command['command']): Command {
   };
 }
 async function fixture(setup?: JsonValue) {
-  const temporaryRoot = resolve(process.env.TABLEMAX_TEST_TMP_ROOT ?? 'tmp');
-  mkdirSync(temporaryRoot, { recursive: true });
-  const base = mkdtempSync(join(temporaryRoot, 'uno-service-'));
+  const base = serviceDirectory('uno-service-');
   const webDir = join(base, 'web');
   mkdirSync(webDir);
   writeFileSync(join(webDir, 'index.html'), '<html>local</html>');
@@ -566,9 +559,7 @@ it('lets only the host opt into collecting durable authorized UNO decisions', as
 }, 60_000);
 
 it('uses a build-dependent default, respects explicit overrides and pauses a full sample log', () => {
-  const root = resolve(process.env.TABLEMAX_TEST_TMP_ROOT ?? 'tmp');
-  mkdirSync(root, { recursive: true });
-  const profile = mkdtempSync(join(root, 'uno-learning-quota-'));
+  const profile = serviceDirectory('uno-learning-quota-');
   new LocalBotLearning(profile, true).update(
     { capture: false, training: false },
     null,

@@ -1,11 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 import { spawnSync } from 'node:child_process';
 import { createReadPhase } from './read-phase.mjs';
-import { createEfficiencyFixture } from './efficiency-fixture.mjs';
+import {
+  createEfficiencyFixture,
+  efficiencyTestDirectory,
+} from './efficiency-fixture.mjs';
 import { parseBuildJobs, runUnitPool } from './unit-scheduler.mjs';
 
 test('jobs validation rejects malformed and duplicate values before work', () => {
@@ -91,8 +94,28 @@ test('failure drains in-flight work and never starts remaining units', async () 
   assert.deepEqual(finished, ['slow']);
 });
 
-test('read/hash/parse memoization ends at the next verification phase', async () => {
-  const directory = await createEfficiencyFixture();
+test('build fixture retirement preserves a replacement at the original path', async () => {
+  let release;
+  const path = await efficiencyTestDirectory({
+    after: (fn) => {
+      release = fn;
+    },
+  });
+  const original = path + '-moved';
+  await rename(path, original);
+  await mkdir(path);
+  try {
+    await writeFile(join(path, 'keep'), 'untouched');
+    await assert.rejects(release(), /fixture was replaced/);
+    assert.equal(await readFile(join(path, 'keep'), 'utf8'), 'untouched');
+  } finally {
+    await rm(path, { recursive: true });
+    await rm(original, { recursive: true });
+  }
+});
+
+test('read/hash/parse memoization ends at the next verification phase', async (t) => {
+  const directory = await efficiencyTestDirectory(t);
   const file = join(directory, 'input.ts');
   await writeFile(file, 'before');
   const first = createReadPhase('before');

@@ -2,6 +2,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -26,6 +27,17 @@ import { PROJECT_GAME_PUBLIC_KEY } from './game-packages/project-public-key';
 import { PackageStore, readPreinstalledMapping } from './game-packages/store';
 import type { GameRelease } from './game-packages/types';
 import { readZip, sha256 } from './game-packages/verification';
+
+// Direct Node development can reach the same preflight without the Mac host.
+// Only the freshly created scratch directory may use the system /private
+// alias. Keep all user-supplied data, package and runtime paths unchanged.
+function developmentScratch(path: string) {
+  if (process.platform === 'darwin' && /^\/(?:var\/folders|tmp)\//.test(path)) {
+    const physical = realpathSync.native(path);
+    if (physical === '/private' + path) return physical;
+  }
+  return path;
+}
 
 function matchBinding(binding: SaveBinding, game: LoadedGame) {
   const manifest = binding.manifest!;
@@ -138,7 +150,7 @@ export async function preflightService(
     } else if (config.gamesDir && inspected.bindings.length) {
       scratch = mkdtempSync(join(tmpdir(), 'tablemax-development-preflight-'));
       const store = new PackageStore({
-        root: scratch,
+        root: developmentScratch(scratch),
         development: true,
         publicKey: PROJECT_GAME_PUBLIC_KEY,
         protectedReleaseIds: () => [],
