@@ -16,6 +16,14 @@ export function desktop(
   )
     return browser;
   return {
+    // Legacy WinForms and regular browsers already handle a trusted anchor.
+    // A versioned shell must explicitly opt in to opening new windows.
+    joinAction:
+      target.tablemaxJoinAction === 'copy-current' ||
+      (target.tablemaxDesktopVersion !== undefined &&
+        target.tablemaxJoinAction !== 'open-current')
+        ? 'copy-current'
+        : target.tablemaxJoinAction,
     display: target.tablemaxDisplay,
     windowMode: target.tablemaxWindow,
     audio: target.tablemaxAudio,

@@ -165,7 +165,7 @@ export function VideoSettingsFields() {
           <div className="display-settings-current">
             <SettingHelp
               label="当前显示器"
-              hint={`Windows 缩放 ${Math.round(snapshot.screen.scaleFactor * 100)}%，界面缩放 ${Math.round(snapshot.zoomFactor * 100)}%。当前窗口独立保存显示设置，即时生效。`}
+              hint={`系统缩放 ${Math.round(snapshot.screen.scaleFactor * 100)}%，界面缩放 ${Math.round(snapshot.zoomFactor * 100)}%。当前窗口独立保存显示设置，即时生效。`}
             />
             <strong>
               {Math.round(snapshot.screen.width * snapshot.screen.scaleFactor)}

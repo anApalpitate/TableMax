@@ -29,7 +29,7 @@ namespace TableMax.Desktop
                     System.Collections.Generic.Dictionary<string, object> ready = null;
                     try
                     {
-                        ready = await service.Start(directory, config, expectRejection || mode == "real-entry");
+                        ready = await service.Start(directory, config, mode != "drained" && mode != "hang");
                         if (expectRejection) throw new InvalidOperationException("Bad startup ordering was accepted.");
                     }
                     catch (IOException error) when (expectRejection && (error.Message == "Missing data validation acknowledgement." || error.Message == "Unexpected data validation acknowledgement."))

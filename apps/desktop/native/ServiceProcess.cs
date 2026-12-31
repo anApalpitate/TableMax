@@ -33,6 +33,11 @@ namespace TableMax.Desktop
         private bool responseFailed;
         private long migrationProgressTicks;
         private int exitReported;
+        private int unexpectedReported;
+        private void ReportUnexpected(int code)
+        {
+            if (!stopping && Interlocked.Exchange(ref unexpectedReported, 1) == 0) UnexpectedExit?.Invoke(code);
+        }
         private int requestSequence;
         private readonly Dictionary<int, TaskCompletionSource<Dictionary<string, object>>> requests = new Dictionary<int, TaskCompletionSource<Dictionary<string, object>>>();
         public string CurrentMappingSha256 { get; private set; }
@@ -58,7 +63,7 @@ namespace TableMax.Desktop
                 if (System.Threading.Interlocked.Exchange(ref exitReported, 1) != 0) return;
                 var code = process.ExitCode;
                 exited.TrySetResult(code);
-                if (!stopping) UnexpectedExit?.Invoke(code);
+                ReportUnexpected(code);
             };
             process.EnableRaisingEvents = true;
             stdoutPump = Task.Run(async () =>
@@ -69,9 +74,11 @@ namespace TableMax.Desktop
                     while ((line = await output.ReadLineAsync()) != null)
                     {
                         if (line.Length > 1048576) throw new IOException("Invalid service startup response.");
+                        if (stoppedStatus != null) throw new IOException("Unexpected service response after shutdown.");
                         var message = Json.Decode(line);
                         if (Json.String(message, "type") == "ready")
                         {
+                            if (ready.Task.IsCompleted) throw new IOException("Duplicate service readiness.");
                             if (reportDataReady && !dataReady.Task.IsCompleted) throw new IOException("Missing data validation acknowledgement.");
                             if (!(Json.Value(message, "port") is int port) || port < 1 || port > 65535 || string.IsNullOrEmpty(Json.String(message, "hostToken")) || !(Json.Value(message, "health") is Dictionary<string, object>))
                                 throw new IOException("Invalid service ready response.");
@@ -86,13 +93,14 @@ namespace TableMax.Desktop
                         }
                         else if (Json.String(message, "type") == "startup-progress")
                         {
-                            if (message.Count != 2 || Json.String(message, "stage") != "data-validation")
+                            if (ready.Task.IsCompleted || message.Count != 2 || Json.String(message, "stage") != "data-validation")
                                 throw new IOException("Invalid service startup progress.");
                             System.Threading.Interlocked.Exchange(ref migrationProgressTicks, Stopwatch.GetTimestamp());
                             diagnostics("正在核验存档来源与数据完整性，请等待完成。");
                         }
                         else if (Json.String(message, "type") == "error")
                         {
+                            if (ready.Task.IsCompleted) throw new IOException("Unexpected service error after readiness.");
                             responseFailed = true;
                             var reason = Json.String(message, "message", "Local service startup failed.");
                             var compatibility = new TableMax.Installation.CompatibilityException(reason);
@@ -119,7 +127,11 @@ namespace TableMax.Desktop
                     // damaged-save diagnostics win over a generic exit error.
                     ready.TrySetException(new IOException("Local service exited before reporting readiness."));
                 }
-                catch (Exception cause) { responseFailed = true; ready.TrySetException(cause); }
+                catch (Exception cause)
+                {
+                    responseFailed = true;
+                    if (!ready.TrySetException(cause) && ready.Task.Status == TaskStatus.RanToCompletion) ReportUnexpected(1);
+                }
                 finally { lock (requests) { foreach (var request in requests.Values) request.TrySetException(new IOException("Service installation channel closed.")); requests.Clear(); } }
             });
             _ = Task.Run(async () =>

@@ -66,11 +66,15 @@ enum OnlineAction {
     KeepOpen,
     Exit,
     VerifyBridge,
+    VerifyInvitation,
     VerifyTable,
 }
 impl OnlineAction {
     fn verifies(self) -> bool {
-        matches!(self, Self::VerifyBridge | Self::VerifyTable)
+        self.bridge() || self == Self::VerifyTable
+    }
+    fn bridge(self) -> bool {
+        matches!(self, Self::VerifyBridge | Self::VerifyInvitation)
     }
 }
 
@@ -115,6 +119,11 @@ fn options() -> io::Result<Options> {
             {
                 online_action = OnlineAction::VerifyBridge;
             }
+            Some("--verify-invitation")
+                if cfg!(debug_assertions) && online_action == OnlineAction::KeepOpen =>
+            {
+                online_action = OnlineAction::VerifyInvitation;
+            }
             _ => return Err(invalid("Unknown or repeated Tauri prototype argument")),
         }
     }
@@ -144,7 +153,7 @@ fn options() -> io::Result<Options> {
     if online_action == OnlineAction::VerifyTable && !data.join("room.sqlite").is_file() {
         return Err(invalid("Expected a prepared table"));
     }
-    let data = isolate_data(&data, &runtime, online_action == OnlineAction::VerifyBridge)?;
+    let data = isolate_data(&data, &runtime, online_action.bridge())?;
     Ok(Options {
         identity,
         stop_on_eof,
@@ -334,9 +343,12 @@ fn main() {
             let service_data = data.clone();
             let port_for_worker = Arc::clone(&service_port);
             let bridge_result = Arc::clone(&bridge_passed);
-            let bridge_script = BRIDGE_PROBE.to_owned();
+            let bridge_script = format!(
+                "((verifyInvitation)=>{{ {BRIDGE_PROBE} }})({})",
+                online_action == OnlineAction::VerifyInvitation
+            );
             #[cfg(all(target_os = "macos", debug_assertions))]
-            let bridge_script = if online_action == OnlineAction::VerifyBridge {
+            let bridge_script = if online_action.bridge() {
                 let files = runtime::probe_media(&runtime)?;
                 println!("media-probe-files={}", files.len());
                 format!(

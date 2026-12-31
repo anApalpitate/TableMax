@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "frames": {
+    "progress": { "type": "startup-progress", "stage": "data-validation" },
+    "data": { "type": "data-ready" },
+    "ready": {
+      "type": "ready",
+      "port": 1234,
+      "hostToken": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "health": {
+        "status": "ready",
+        "phase": "platform-foundation",
+        "protocolVersion": 8,
+        "database": "ok",
+        "starts": 1,
+        "runtime": { "node": "22.14.0", "electron": null, "sqlite": "fixture" }
+      }
+    },
+    "drained": { "type": "stopped", "status": "drained" },
+    "saveFailed": { "type": "stopped", "status": "save-failed" },
+    "invalid": { "type": "stopped", "status": "unknown" }
+  },
+  "cases": [
+    {
+      "mode": "ordinary",
+      "start": ["progress", "data", "ready"],
+      "stop": ["drained"],
+      "exit": 0,
+      "expected": "drained"
+    },
+    {
+      "mode": "missing-data-ready",
+      "start": ["ready"],
+      "stop": ["drained"],
+      "exit": 0,
+      "expected": "failed"
+    },
+    {
+      "mode": "duplicate-data-ready",
+      "start": ["data", "data", "ready"],
+      "stop": ["drained"],
+      "exit": 0,
+      "expected": "failed"
+    },
+    {
+      "mode": "duplicate-ready",
+      "start": ["data", "ready", "ready"],
+      "stop": ["drained"],
+      "exit": 0,
+      "expected": "failed"
+    },
+    {
+      "mode": "late-progress",
+      "start": ["data", "ready", "progress"],
+      "stop": ["drained"],
+      "exit": 0,
+      "expected": "failed"
+    },
+    {
+      "mode": "late-data",
+      "start": ["data", "ready", "data"],
+      "stop": ["drained"],
+      "exit": 0,
+      "expected": "failed"
+    },
+    {
+      "mode": "no-confirmation",
+      "start": ["data", "ready"],
+      "stop": [],
+      "exit": 0,
+      "expected": "failed"
+    },
+    {
+      "mode": "save-failed",
+      "start": ["data", "ready"],
+      "stop": ["saveFailed"],
+      "exit": 1,
+      "expected": "save-failed"
+    },
+    {
+      "mode": "invalid-confirmation",
+      "start": ["data", "ready"],
+      "stop": ["invalid"],
+      "exit": 0,
+      "expected": "failed"
+    },
+    {
+      "mode": "duplicate-confirmation",
+      "start": ["data", "ready"],
+      "stop": ["drained", "drained"],
+      "exit": 0,
+      "expected": "failed"
+    },
+    {
+      "mode": "frame-after-confirmation",
+      "start": ["data", "ready"],
+      "stop": ["drained", "ready"],
+      "exit": 0,
+      "expected": "failed"
+    },
+    {
+      "mode": "nonzero-exit",
+      "start": ["data", "ready"],
+      "stop": ["drained"],
+      "exit": 1,
+      "expected": "failed"
+    }
+  ]
+}

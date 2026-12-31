@@ -5,14 +5,23 @@ import { runInNewContext } from 'node:vm';
 
 // Execute the actual injection scripts with only their transport replaced.
 // No script in this test is taken from a remote page.
-function inject(kind, { child = false, updates = false } = {}) {
+function inject(
+  kind,
+  {
+    child = false,
+    updates = false,
+    pathname = '/host',
+    hostname = '127.0.0.1',
+    transportAvailable = true,
+  } = {},
+) {
   const listeners = {},
     sent = [],
     timers = new Map();
   const location = {
     protocol: 'http:',
-    hostname: '127.0.0.1',
-    pathname: '/host',
+    hostname,
+    pathname,
   };
   const window = {
     devicePixelRatio: 2,
@@ -46,9 +55,9 @@ function inject(kind, { child = false, updates = false } = {}) {
         );
     },
   };
-  if (webkit)
+  if (transportAvailable && webkit)
     window.webkit = { messageHandlers: { tablemaxDesktop: transport } };
-  else window.chrome = { webview: transport };
+  else if (transportAvailable) window.chrome = { webview: transport };
   const file = winforms
     ? 'apps/desktop/native/Bridge.js'
     : 'apps/desktop/tauri-prototype/src/bridge.js';
@@ -88,6 +97,30 @@ for (const kind of ['WinForms', 'WebView2', 'WKWebView']) {
     kind + ' exposes only approved channels and preserves request semantics',
     async () => {
       const { window: w, reply, sent, timers, listeners } = inject(kind);
+      for (const opts of [
+        { hostname: 'example.invalid' },
+        { pathname: '/public' },
+        { pathname: '/player' },
+        { transportAvailable: false },
+      ]) {
+        const untrusted = inject(kind, opts).window;
+        for (const k of [
+          'tablemaxJoinAction',
+          'tablemaxDisplay',
+          'tablemaxUpdate',
+          'tablemaxAudio',
+          'tablemaxWindow',
+        ])
+          assert.equal(untrusted[k], undefined);
+      }
+      assert.equal(
+        w.tablemaxJoinAction,
+        kind === 'WinForms' ? 'open-current' : 'copy-current',
+      );
+      assert.equal(
+        inject(kind, { child: true }).window.tablemaxJoinAction,
+        undefined,
+      );
       assert.equal(
         inject(kind, { child: true }).window.tablemaxDisplay,
         undefined,
@@ -141,27 +174,29 @@ for (const kind of ['WinForms', 'WebView2', 'WKWebView']) {
       await assert.rejects(late, /超时/);
     },
   );
-  if (kind !== 'WinForms')
-    test(kind + ' ignores replies after navigation and page hide', async () => {
-      const {
-        window: w,
-        location,
-        sent,
-        listeners,
-        reply,
-        timers,
-      } = inject(kind);
-      const first = w.tablemaxWindow.read();
-      location.pathname = '/player';
-      reply(sent[0], { fullscreen: true });
-      await assert.rejects(first, /切换/);
-      location.pathname = '/host';
-      const second = w.tablemaxAudio.connect();
-      listeners.pagehide();
-      reply(sent[1], true);
-      await assert.rejects(second, /关闭/);
-      assert.equal(timers.size, 0);
-    });
+  test(kind + ' ignores replies after navigation and page hide', async () => {
+    const {
+      window: w,
+      location,
+      sent,
+      listeners,
+      reply,
+      timers,
+    } = inject(kind);
+    const first = w.tablemaxWindow.read();
+    location.pathname = '/player';
+    await assert.rejects(w.tablemaxDisplay.read(), /不可用/);
+    assert.equal(sent.length, 1);
+    reply(sent[0], { fullscreen: true });
+    await assert.rejects(first, /切换/);
+    location.pathname = '/host';
+    const second = w.tablemaxAudio.connect();
+    listeners.pagehide();
+    await assert.rejects(w.tablemaxWindow.read(), /不可用/);
+    reply(sent[1], true);
+    await assert.rejects(second, /关闭/);
+    assert.equal(timers.size, 0);
+  });
 }
 
 test('WKWebView refreshes display and window once per frame and re-arms Retina changes', () => {

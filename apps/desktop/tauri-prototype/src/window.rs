@@ -131,14 +131,14 @@ impl ManagementWindow {
                             println!("table-probe={}", &result[6..]);
                             let _ = stop_after_load.try_send(());
                         }
-                        Some("passed") if online_action == OnlineAction::VerifyBridge => {
+                        Some("passed") if online_action.bridge() => {
                             bridge_passed.store(true, Ordering::Release);
                             println!("bridge-probe=passed");
                             let _ = stop_after_load.try_send(());
                         }
                         Some(
                             "display" | "window" | "audio" | "frame" | "route" | "decode"
-                            | "graphics" | "scene",
+                            | "invitation" | "graphics" | "scene",
                         ) => {
                             println!("bridge-probe={}", &title[BRIDGE_RESULT.len()..]);
                             let _ = stop_after_load.try_send(());

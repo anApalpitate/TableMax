@@ -106,7 +106,7 @@ node tools/test/platform/verify-save-storage-games.mjs <上一步最后一行JSO
 
 [准备隔离运行目录](platform/prepare-baseline-runtime.mjs)使用版本 2 计划、Node `--import=tsx`，传 `tmp/<任务ID>` 与可选的已验证内部游戏目录。范围包含盒子、共享、工具与八款游戏。构建输入与交付前复核分别用独立读取阶段，原生单元串行，独立单元并发上限 2。每次仍验证包、成员及最终输入。
 
-- [原生检查](desktop/verify-native-safety.mjs)及[服务关闭](desktop/verify-service-stop.mjs)传 `--source-runtime=tmp/<任务ID>/source-runtime-<六位后缀>`。前者选完整八款依赖，后者选 `shared,tooling`。设置 `TABLEMAX_TASK_TMP=tmp/<任务ID>`，使用原目录与清单核对前后字节，避免混用新服务和旧发行。
+- [原生检查](desktop/verify-native-safety.mjs)及[服务关闭](desktop/verify-service-stop.mjs)传 `--source-runtime=tmp/<任务ID>/source-runtime-<六位后缀>`。前者选完整八款依赖，后者选 `shared,tooling`。设置 `TABLEMAX_TASK_TMP=tmp/<任务ID>`，使用原目录与清单核对前后字节，避免混用新服务和旧发行。Windows 并行开发装配可单独给服务关闭脚本传 `--dual-snapshot=<本机完整快照ID>`。它复核固定候选目录、实际服务与 SQLite，不能与签名输入混用。
 - [八玩法恢复](platform/verify-save-storage-games.mjs)单套运行传运行目录下的 `app`。整套场景切换演练分别传 `<原app> <新app> before` 和 `<新app> <原app> after`，限定同一任务下两个独立的隔离构建。检查八款映射全部更新、目录封面可解码、实际签名网页场景标记、另一构建只读拒绝、原构建恢复与决策点回退。使用同一全范围和 `--import=tsx`。Playwright 浏览器目录绑定本机锁定缓存。预装单测的 `TABLEMAX_TEST_SOURCE_PACKAGES` 和 `TABLEMAX_TEST_SOURCE_WORKER` 分别指向同一 `app` 中的 `preinstalled-games` 和 `bot-worker.cjs`。
 - [签名满员三端](support/signed-clients.mjs)复用[编译服务入口](platform/verify-save-storage-games.mjs)。使用同一全范围的版本 2 计划和 `--import=tsx`，传 `tmp/<任务ID>/source-runtime-<六位后缀>/app` 和 `--seated=<新轮名>`。将 `artifacts/maintenance/<任务ID>/seated/<新轮名>/` 中的 report.json、screenshot-index.json 列为 evidence。只读已验证的隔离装配，逐款开满合成席位，三端核对实际网页代码和 CSS 字节，暂停、恢复，再让手机刷新。与存档恢复分轮执行，不选择或启动安装器。
 - [竞拍重连](games/modern-art/verify-room-resume.mjs)使用 `box,shared,game:modern-art` 与 `--import=tsx`，传任务 ID 和新轮名，核对后台冻结、断网、延迟回执、换机与回退。测试仅访问隔离回环服务。
@@ -171,6 +171,10 @@ node tools/test/runner/test-scoped.mjs --scope=full --plan=tmp/table-review/cand
 旧的港湾构图、固定断点和退役公共屏测试已撤下。检查行动者和本机选择的可辨性，用[派遣与定位](games/manila/verify-projection.mjs)及[收支与保存](games/manila/verify-accounts.mjs)选取实际交互。独立复核[待解决的登船与结算](../../docs/tasks/game-3d-adaptation.md#边实现边补的回归场景)，现有选择器与通过范围不覆盖全部重构目标。
 
 ## 开发盒子打开网址回归
+
+双机候选另见[S5 实测与限制](../../docs/tasks/dual-platform/windows.md#s5-宿主契约)。[设置与邀请夹具](platform/verify-settings-and-save-layout.mjs)可用 `--only=invitation,connection-layout,settings,settings-layout --games=box`，仍按下文完整登记范围给出任务与独立证据名。覆盖获准和拒绝复制、迟到回执、URL 选取、设置与连接说明。页面夹具不产生系统外链。
+
+实际 WinForms 回归用隐藏静音、隔离回环的 `launchDesktop`，只向其子进程设置 `TABLEMAX_TEST_CAPTURE_EXTERNAL=1`。仅管理顶层真实点击、当前服务目标及 2 秒内有效焦点可计入 `externalJoin`。用保留示例域测试外部入口时只截获批准目标，禁止发起外部请求。分别核对伪造、过期、失焦、重复、跳转后及子帧反例。旧公共屏检查不能当作当前管理员授权证明。
 
 `box/verify-box-repository.mjs --require-medium --run=<独立名称>`使用当前原路径开发EXE，读取实际进程令牌并断言非提权Medium，按待迁移的旧主机／公共屏矩阵验证可信“打开网址”和GitHub目标；实际默认浏览器启动仅捕获已批准目标，另用隐藏静音Edge访问回环加入地址并确认网页玩家盒子。`--native-fixture`补同一文档切换`/host`与`/host/game`，并保留合成点击、过期请求、错误焦点、恶意网址、同URL子frame和玩家路由的拒绝检查。通过`box`批次计划执行；默认仅127.0.0.1、独立临时数据，不等同系统默认浏览器关联、实体手机或安装器验收。管理兼展示的管理员边界及旧公共屏路由退出尚须随工具补验。
 
@@ -503,7 +507,7 @@ python tools/assets/rules/compress-rule-captures.py --report=artifacts/maintenan
 ## 保存关闭屏障与隔离底座
 
 - [installation-fixture.mjs](support/installation-fixture.mjs)：仅文件系统形状、路径边界及前后SHA状态，绝不安装程序或登记系统入口。其[回归](support/installation-fixture.test.mjs)用 Node --test，登记 tooling。
-- [verify-service-stop.mjs](desktop/verify-service-stop.mjs)：使用[原生C#夹具](support/service-stop-harness.cs)和[私有子服务夹具](support/service-stop-child.mjs)，编译实际ServiceProcess、验证8种关闭状态并接入当前源码服务＋SQLite；登记 shared,tooling。固定SDK／net48引用与Node缓存，不生成发布密钥或完整EXE。动态夹具不缓存。
+- [verify-service-stop.mjs](desktop/verify-service-stop.mjs)：使用[原生C#夹具](support/service-stop-harness.cs)和[私有子服务夹具](support/service-stop-child.mjs)，编译实际ServiceProcess、用[跨语言样例](support/service-v1.json)验证关闭状态并接入当前源码服务＋SQLite；登记 shared,tooling。固定SDK／net48引用与Node缓存，不生成发布密钥或完整EXE。动态夹具不缓存。
 - [verify-shutdown.mjs](desktop/verify-shutdown.mjs)支持 --native 与 --server 两份相互匹配的候选目录；报告分别绑定原完整EXE来源和候选哈希，不能把候选覆盖视为新完整EXE通过。
 
 ```powershell

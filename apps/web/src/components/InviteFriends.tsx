@@ -1,4 +1,5 @@
 import { BoxSymbol } from './BoxSymbol';
+import { desktop } from '../../../desktop/adapters/client';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { RoomSession } from '../session/useRoomSession';
 import { BoxOverlayPanel } from './BoxOverlayPanel';
@@ -54,6 +55,42 @@ export function InviteFriends({ session }: { session: RoomSession }) {
   } = session;
   const joinUrl =
     externalJoinUrl || (address ? `http://${address}:${port}` : '');
+  const copyOnly = desktop().joinAction === 'copy-current';
+  const copyAttempt = useRef<symbol | null>(null);
+  const [copied, setCopied] = useState('');
+  useEffect(() => {
+    return () => {
+      copyAttempt.current = null;
+    };
+  }, [joinUrl]);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(''), 1500);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+  const openHelp = () => {
+    copyAttempt.current = null;
+    setCopied('');
+    const next = splitExternalEntry(externalJoinUrl ?? '');
+    setPrefix(next.prefix);
+    setDraftUrl(next.value);
+    setSaveMessage('');
+    changeHelp(true);
+  };
+  const copyAddress = async () => {
+    const attempt = Symbol();
+    copyAttempt.current = attempt;
+    setCopied('');
+    try {
+      await navigator.clipboard.writeText(joinUrl);
+    } catch {
+      if (copyAttempt.current !== attempt) return;
+      openHelp();
+      setSaveMessage('请选中当前网址，复制到玩家浏览器。');
+      return;
+    }
+    if (copyAttempt.current === attempt) setCopied(joinUrl);
+  };
   const loopbackOnly =
     !externalJoinUrl &&
     adapters.some(
@@ -96,38 +133,69 @@ export function InviteFriends({ session }: { session: RoomSession }) {
                 : `/api/foundation/qr?address=${encodeURIComponent(address)}`
             }
           />
-          <a
-            className="button invite-friends__open"
-            href={joinUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            data-tablemax-join-link=""
-            aria-label="使用网址，在浏览器中加入牌桌"
-            onClick={(event) => {
-              setOpenMessage('');
-              // Native WebView2 only accepts a trusted top-document activation
-              // of this current entry. Player frames cannot grant desktop access.
-              if (event.isTrusted && window === window.top)
-                event.currentTarget.dataset.tablemaxJoinRequest = String(
-                  Date.now(),
-                );
-            }}
-          >
-            <svg
-              viewBox="0 0 24 24"
-              width="22"
-              height="22"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
+          {copyOnly ? (
+            <button
+              type="button"
+              className="button invite-friends__open"
+              onClick={() => void copyAddress()}
             >
-              <path d="M14 3h7v7M21 3l-9 9M10 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5" />
-            </svg>
-            <span>打开网址</span>
-          </a>
+              <svg
+                viewBox="0 0 24 24"
+                width="22"
+                height="22"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                aria-hidden="true"
+              >
+                <rect x="8" y="8" width="13" height="13" rx="2" />
+                <path d="M15 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h1" />
+              </svg>
+              <span aria-live="polite">
+                {copied === joinUrl ? '已复制网址' : '复制网址'}
+              </span>
+            </button>
+          ) : (
+            <a
+              className="button invite-friends__open"
+              href={joinUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-tablemax-join-link=""
+              aria-label="使用网址，在浏览器中加入牌桌"
+              onClick={(event) => {
+                setOpenMessage('');
+                // Native WebView2 only accepts a trusted top-document activation
+                // of this current entry. Player frames cannot grant desktop access.
+                const link = event.currentTarget;
+                if (
+                  !event.isTrusted ||
+                  window !== window.top ||
+                  link.href !== new URL(joinUrl).href
+                ) {
+                  event.preventDefault();
+                  delete link.dataset.tablemaxJoinRequest;
+                  return;
+                }
+                link.dataset.tablemaxJoinRequest = String(Date.now());
+              }}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="22"
+                height="22"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M14 3h7v7M21 3l-9 9M10 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5" />
+              </svg>
+              <span>打开网址</span>
+            </a>
+          )}
           {loopbackOnly && (
             <p className="invite-friends__empty" role="status">
               当前网址仅限这台电脑使用，手机无法通过此地址加入。
@@ -152,13 +220,7 @@ export function InviteFriends({ session }: { session: RoomSession }) {
       <button
         type="button"
         className="secondary connection-help-entry"
-        onClick={() => {
-          const next = splitExternalEntry(externalJoinUrl ?? '');
-          setPrefix(next.prefix);
-          setDraftUrl(next.value);
-          setSaveMessage('');
-          changeHelp(true);
-        }}
+        onClick={openHelp}
       >
         <BoxSymbol name="signal" />
         连接帮助
@@ -176,7 +238,9 @@ export function InviteFriends({ session }: { session: RoomSession }) {
                 label="连接方式"
                 hint={
                   loopbackOnly
-                    ? '点击二维码下方“打开网址”，或在这台电脑的浏览器输入当前加入地址。'
+                    ? copyOnly
+                      ? '复制当前网址，粘贴到这台电脑的浏览器中打开。'
+                      : '点击二维码下方“打开网址”，或在这台电脑的浏览器输入当前加入地址。'
                     : '用手机相机扫描二维码，或在手机、电脑浏览器打开当前加入地址。'
                 }
               />
@@ -249,7 +313,7 @@ export function InviteFriends({ session }: { session: RoomSession }) {
               <div className="connection-help__current">
                 <SettingHelp
                   label="当前网址"
-                  hint="二维码与“打开网址”使用此已保存地址；可选中文字复制到玩家浏览器。"
+                  hint="二维码使用此地址。可选中文字复制到玩家浏览器。"
                 />
                 <p className="connection-help__url">{joinUrl}</p>
               </div>
@@ -384,8 +448,7 @@ export function InviteFriends({ session }: { session: RoomSession }) {
                       Wi-Fi。
                     </li>
                     <li>
-                      仍连不上：在 Windows 防火墙中允许 TableMax
-                      在私人网络通信，并检查路由器是否开启设备隔离。
+                      仍连不上？请检查开桌电脑的本地网络权限，以及路由器是否开启了设备隔离。
                     </li>
                     <li>
                       网页已打开但无法入座：检查是否已选游戏、人数和是否已开局；已有座位请使用原浏览器恢复。

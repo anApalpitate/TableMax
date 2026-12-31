@@ -4,6 +4,8 @@ import { prepareModuleFixture } from '../../../tools/test/fixtures/prepare-modul
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import {
   mkdtempSync,
+  lstatSync,
+  realpathSync,
   mkdirSync,
   readFileSync,
   readdirSync,
@@ -28,8 +30,22 @@ import {
   type RoomView,
 } from '@tablemax/protocol';
 
-mkdirSync(resolve('tmp'), { recursive: true });
-const directory = mkdtempSync(resolve('tmp/entry-verify-'));
+const temporary = resolve('tmp');
+const parent = resolve(process.env.TABLEMAX_TASK_TMP ?? 'tmp');
+if (
+  parent !== temporary &&
+  (dirname(parent) !== temporary ||
+    !/^[a-z][a-z0-9-]{0,69}$/.test(basename(parent)))
+)
+  throw Error('Invalid entry fixture parent');
+mkdirSync(temporary, { recursive: true });
+function owned(path: string) {
+  return lstatSync(path).isDirectory() && realpathSync.native(path) === path;
+}
+if (!owned(temporary) || !owned(parent))
+  throw Error('Redirected entry fixture parent');
+const directory = mkdtempSync(join(parent, 'entry-verify-'));
+const identity = lstatSync(directory, { bigint: true });
 const bundle = join(directory, 'server.cjs');
 const children: ChildProcessWithoutNullStreams[] = [];
 let fixtureCount = 0;
@@ -62,8 +78,10 @@ afterEach(async () => {
 
 afterAll(() => {
   if (
-    dirname(resolve(directory)) !== resolve('tmp') ||
-    !basename(directory).startsWith('entry-verify-')
+    dirname(resolve(directory)) !== parent ||
+    !/^entry-verify-[A-Za-z0-9]{6}$/.test(basename(directory)) ||
+    !owned(directory) ||
+    lstatSync(directory, { bigint: true }).ino !== identity.ino
   )
     throw new Error('Unsafe entry fixture cleanup');
   rmSync(directory, { recursive: true, force: true });
@@ -514,6 +532,11 @@ it('rejects unmarked legacy saves through both read-only preflight and ordinary 
 });
 
 it('signals the isolated data directory once before readiness and never for an incompatible source', async () => {
+  const contract = JSON.parse(
+    readFileSync('tools/test/support/service-v1.json', 'utf8'),
+  );
+  expect(contract.version).toBe(1);
+  ServiceReadySchema.parse(contract.frames.ready);
   const config = configuration();
   const running = launch(undefined, true);
   running.send({ type: 'start', config });
@@ -526,6 +549,11 @@ it('signals the isolated data directory once before readiness and never for an i
     type: 'stopped',
     status: 'drained',
   });
+  expect(running.messages).toEqual([
+    contract.frames.data,
+    expect.objectContaining({ type: contract.frames.ready.type }),
+    contract.frames.drained,
+  ]);
   const marker = join(config.dataDir, DATA_IDENTITY_FILE);
   const original = readFileSync(marker);
   const rejected = launch(undefined, true);

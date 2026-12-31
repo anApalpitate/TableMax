@@ -43,6 +43,8 @@ pub struct Service {
     child: Child,
     input: ChildStdin,
     replies: Receiver<io::Result<Reply>>,
+    ready_received: bool,
+    data_received: bool,
     #[cfg(windows)]
     _job: OwnedHandle,
 }
@@ -167,6 +169,8 @@ impl Service {
             child,
             input,
             replies,
+            ready_received: false,
+            data_received: false,
             #[cfg(windows)]
             _job: job,
         };
@@ -191,11 +195,16 @@ impl Service {
     }
 
     pub fn ready(
-        &self,
+        &mut self,
         stop: &Receiver<()>,
         launch: impl FnOnce() -> io::Result<()>,
     ) -> io::Result<Option<Ready>> {
-        wait_ready(&self.replies, stop, launch)
+        let result = wait_ready(&self.replies, stop, || {
+            self.data_received = true;
+            launch()
+        })?;
+        self.ready_received = result.is_some();
+        Ok(result)
     }
 }
 
@@ -234,6 +243,42 @@ fn wait_ready(
     Err(failed("Service readiness timed out"))
 }
 
+// A single success frame is not enough. Wait for the pipe reader to finish
+// and reject late or duplicate frames before checking the child's exit code.
+fn wait_drained(
+    replies: &Receiver<io::Result<Reply>>,
+    mut validated: bool,
+    started: bool,
+    deadline: Instant,
+) -> io::Result<()> {
+    let mut drained = false;
+    let mut ready = started;
+    loop {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return Err(failed("Service shutdown timed out"));
+        }
+        match replies.recv_timeout(remaining) {
+            Err(RecvTimeoutError::Disconnected) if drained => return Ok(()),
+            Ok(Ok(Reply::Stopped { status })) if !drained && status == "drained" => drained = true,
+            // Cancellation can overtake frames still in transit at startup.
+            Ok(Ok(Reply::StartupProgress)) if !ready && !drained => {}
+            Ok(Ok(Reply::DataReady)) if !validated && !drained => validated = true,
+            Ok(Ok(Reply::Ready { port, host_token }))
+                if !ready
+                    && validated
+                    && !drained
+                    && port > 0
+                    && (32..=128).contains(&host_token.len())
+                    && host_token.bytes().all(|b| b.is_ascii_hexdigit()) =>
+            {
+                ready = true
+            }
+            _ => return Err(failed("Service did not confirm a unique drained shutdown")),
+        }
+    }
+}
+
 impl Service {
     pub fn monitor(&mut self, stop: &Receiver<()>, deadline: Option<Instant>) -> io::Result<()> {
         loop {
@@ -244,6 +289,11 @@ impl Service {
                 Ok(()) | Err(RecvTimeoutError::Disconnected) => return Ok(()),
                 Err(RecvTimeoutError::Timeout) => {}
             }
+            if !matches!(self.replies.try_recv(), Err(TryRecvError::Empty)) {
+                return Err(failed(
+                    "Unexpected service frame or closed pipe after readiness",
+                ));
+            }
             if self.child.try_wait()?.is_some() {
                 return Err(failed("Service exited unexpectedly"));
             }
@@ -253,16 +303,12 @@ impl Service {
     pub fn stop(&mut self) -> io::Result<()> {
         self.send(json!({ "type": "stop" }))?;
         let deadline = Instant::now() + Duration::from_secs(20);
-        loop {
-            let reply = self
-                .replies
-                .recv_timeout(deadline.saturating_duration_since(Instant::now()));
-            match reply {
-                Ok(Ok(Reply::Stopped { status })) if status == "drained" => break,
-                Ok(Ok(Reply::StartupProgress | Reply::DataReady | Reply::Ready { .. })) => continue,
-                _ => return Err(failed("Service did not confirm a drained shutdown")),
-            }
-        }
+        wait_drained(
+            &self.replies,
+            self.data_received,
+            self.ready_received,
+            deadline,
+        )?;
         while Instant::now() < deadline {
             if let Some(status) = self.child.try_wait()? {
                 return if status.success() {
@@ -296,6 +342,69 @@ mod tests {
         }
     }
 
+    #[test]
+    fn same_pipe_vectors_as_winforms_and_service() {
+        let contract: Value = serde_json::from_str(include_str!(
+            "../../../../tools/test/support/service-v1.json"
+        ))
+        .unwrap();
+        assert_eq!(contract["version"], 1);
+        for case in contract["cases"].as_array().unwrap() {
+            let (sender, replies) = mpsc::channel();
+            let (_quit, stop) = mpsc::channel();
+            for name in ["start", "stop"] {
+                for frame in case[name].as_array().unwrap() {
+                    let line = format!("{}\n", contract["frames"][frame.as_str().unwrap()]);
+                    sender
+                        .send(Ok(read_reply(&mut line.as_bytes()).unwrap().unwrap()))
+                        .unwrap();
+                }
+            }
+            drop(sender);
+            let started = matches!(wait_ready(&replies, &stop, || Ok(())), Ok(Some(_)));
+            let confirmed = started
+                && wait_drained(
+                    &replies,
+                    true,
+                    true,
+                    Instant::now() + Duration::from_secs(1),
+                )
+                .is_ok()
+                && case["exit"] == 0;
+            assert_eq!(confirmed, case["expected"] == "drained", "{}", case["mode"]);
+        }
+    }
+    #[test]
+    fn cancellation_keeps_the_negotiated_startup_order() {
+        for (data_received, frames, ok) in [
+            (false, vec![], true),
+            (false, vec![Reply::DataReady, ready()], true),
+            (false, vec![ready()], false),
+            (true, vec![ready()], true),
+            (true, vec![Reply::DataReady], false),
+            (true, vec![ready(), ready()], false),
+        ] {
+            let (tx, rx) = mpsc::channel();
+            for frame in frames {
+                tx.send(Ok(frame)).unwrap();
+            }
+            tx.send(Ok(Reply::Stopped {
+                status: "drained".to_string(),
+            }))
+            .unwrap();
+            drop(tx);
+            assert_eq!(
+                wait_drained(
+                    &rx,
+                    data_received,
+                    false,
+                    Instant::now() + Duration::from_secs(1)
+                )
+                .is_ok(),
+                ok
+            );
+        }
+    }
     #[test]
     fn webview_requires_exactly_one_data_ready_before_ready() {
         for (frames, opened, valid) in [

@@ -35,6 +35,7 @@ assert(
       'management-layout',
       'management-controls',
       'connection-layout',
+      'invitation',
       'save-layout',
       'sound',
       'mobile',
@@ -388,6 +389,7 @@ try {
             'pnpm-lock.yaml',
             'package.json',
             'apps/desktop/src/display-types.ts',
+            'apps/desktop/adapters/contracts/display.ts',
           ])
             await bindInput(resolve(path));
         },
@@ -466,6 +468,69 @@ try {
       }).catch(() => undefined);
     }
   };
+  await check('box:host:invitation', async () => {
+    const invite = await browser.newPage({
+      viewport: { width: 1280, height: 720 },
+      reducedMotion: 'reduce',
+    });
+    invite.on('pageerror', (e) => report.errors.push(e.message));
+    try {
+      await invite.goto(server.url);
+      await invite.waitForFunction(
+        () => typeof window.renderConnection === 'function',
+      );
+      await invite.evaluate(() => {
+        window.tablemaxDesktopVersion = 1;
+        window.tablemaxJoinAction = 'copy-current';
+        Object.defineProperty(navigator, 'clipboard', {
+          value: {
+            writeText: async (value) => {
+              window.copied = value;
+            },
+          },
+        });
+        window.renderConnection('host');
+      });
+      const button = invite.locator('button.invite-friends__open');
+      assert.equal(await button.innerText(), '复制网址');
+      assert.equal(
+        await invite.locator('a[data-tablemax-join-link]').count(),
+        0,
+      );
+      await button.click();
+      assert.equal(
+        await invite.evaluate(() => window.copied),
+        'http://127.0.0.1:38473',
+      );
+      await invite.getByText('已复制网址', { exact: true }).waitFor();
+      await invite.evaluate(() => {
+        navigator.clipboard.writeText = () =>
+          new Promise((resolve) => {
+            window.finishCopy = resolve;
+          });
+      });
+      await button.click();
+      await invite.evaluate(() => {
+        navigator.clipboard.writeText = () =>
+          Promise.reject(Error('Unavailable'));
+      });
+      await button.click();
+      await invite.getByText(/请选中当前网址/).waitFor();
+      await invite.evaluate(() => window.finishCopy());
+      const url = invite.locator('.connection-help__url');
+      assert.equal(await url.innerText(), 'http://127.0.0.1:38473');
+      assert.equal(
+        await url.evaluate((el) => getComputedStyle(el).userSelect),
+        'text',
+      );
+      assert.equal(await invite.getByText(/已复制/).count(), 0);
+      assert(
+        !/Windows/.test(await invite.locator('.connection-help').innerText()),
+      );
+    } finally {
+      await invite.close();
+    }
+  });
   for (const [width, height] of [
     [320, 568],
     [390, 844],
@@ -2384,11 +2449,17 @@ try {
         const was = await sound.getAttribute('aria-checked');
         await sound.click();
         assert.notEqual(await sound.getAttribute('aria-checked'), was);
-        const volume = panel.getByRole('slider', { name: '音量' });
+        const volume = panel.getByRole('slider', { name: '音量', exact: true });
+        const music = panel.getByRole('slider', {
+          name: '音乐音量',
+          exact: true,
+        });
+        const previousMusic = await music.inputValue();
         if (key === 'box' && role === 'host')
           await page.evaluate(() => window.makeVolumeProbe());
         await volume.fill('35');
         assert.equal(await volume.getAttribute('aria-valuetext'), '35%');
+        assert.equal(await music.inputValue(), previousMusic);
         if (key === 'box' && role === 'host') {
           assert(
             Math.abs((await page.evaluate(() => window.probeVolume())) - 0.14) <
@@ -2523,8 +2594,8 @@ try {
         assert.deepEqual(
           await video.locator('.setting-help__label').allTextContents(),
           role === 'host'
-            ? ['显示模式', '当前显示器', '适配方式', '界面大小']
-            : ['显示模式'],
+            ? ['显示模式', '立体桌面', '当前显示器', '适配方式', '界面大小']
+            : ['显示模式', '立体桌面'],
         );
         await assertSettingRowsAndHelp(page);
         await page.keyboard.press('Escape');

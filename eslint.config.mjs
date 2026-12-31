@@ -41,6 +41,7 @@ export default tseslint.config(
         __WINDOW_ID__: 'readonly',
         __MANAGED__: 'readonly',
         __TESTING__: 'readonly',
+        __UPDATE_ALLOWED__: 'readonly',
       },
     },
   },

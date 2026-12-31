@@ -8,6 +8,8 @@ test('production boundaries reject aliases, relative traversal, private sessions
   const violations = [
     ['apps/web/src/bad.ts', '../../desktop/native/Bridge.js'],
     ['apps/desktop/adapters/bad.ts', '../../web/src/main'],
+    ['apps/desktop/adapters/bad.ts', '../src/display-types'],
+    ['apps/web/src/bad.ts', '../../desktop/adapters/contracts/display'],
     [
       'packages/platform-core/src/bad.ts',
       '../../../apps/desktop/adapters/client',

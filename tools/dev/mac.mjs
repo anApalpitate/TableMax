@@ -423,7 +423,9 @@ export async function macMain(
         staged.manifestSha256,
         '--data-dir',
         data,
-        ...(probe ? ['--hidden', '--verify-bridge'] : []),
+        ...(probe
+          ? ['--hidden', v.dual ? '--verify-invitation' : '--verify-bridge']
+          : []),
         ...(v.lan ? ['--lan'] : []),
       ],
       task,

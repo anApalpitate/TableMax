@@ -5,7 +5,20 @@
   const testing = __TESTING__;
   if (testing)
     Object.defineProperty(window, '__tablemaxWindowId', { value: windowId });
-  if (!managed || !window.chrome?.webview) return;
+  const atHost = () =>
+    location.pathname === '/host' || location.pathname === '/host/game';
+  if (
+    !managed ||
+    !window.chrome?.webview ||
+    location.protocol !== 'http:' ||
+    location.hostname !== '127.0.0.1' ||
+    !atHost()
+  )
+    return;
+  Object.defineProperty(window, 'tablemaxDesktopVersion', { value: 1 });
+  Object.defineProperty(window, 'tablemaxJoinAction', {
+    value: 'open-current',
+  });
   const pending = new Map();
   const listeners = {
     display: new Set(),
@@ -15,7 +28,10 @@
     update: new Set(),
   };
   let sequence = 0;
+  let active = true;
   function request(method, params) {
+    if (!active || !atHost())
+      return Promise.reject(new Error('管理页面不可用。'));
     const id = ++sequence;
     return new Promise((resolve, reject) => {
       const timer = setTimeout(
@@ -25,8 +41,14 @@
         },
         method.startsWith('update.') ? 30000 : 10000,
       );
-      pending.set(id, { resolve, reject, timer });
-      window.chrome.webview.postMessage({ id, method, params });
+      pending.set(id, { resolve, reject, timer, path: location.pathname });
+      try {
+        window.chrome.webview.postMessage({ id, method, params });
+      } catch (error) {
+        clearTimeout(timer);
+        pending.delete(id);
+        reject(error);
+      }
     });
   }
   function subscribe(channel, listener) {
@@ -36,8 +58,9 @@
     return () => listeners[channel].delete(listener);
   }
   window.chrome.webview.addEventListener('message', ({ data }) => {
-    if (!data || typeof data !== 'object') return;
+    if (!active || !data || typeof data !== 'object') return;
     if (data.type === 'changed' && Object.hasOwn(listeners, data.channel)) {
+      if (!atHost()) return;
       for (const listener of listeners[data.channel]) listener(data.value);
       return;
     }
@@ -45,8 +68,21 @@
     if (!call) return;
     pending.delete(data.id);
     clearTimeout(call.timer);
-    if (typeof data.error === 'string') call.reject(new Error(data.error));
+    if (call.path !== location.pathname)
+      call.reject(new Error('管理页面已切换。'));
+    else if (typeof data.error === 'string') call.reject(new Error(data.error));
     else call.resolve(data.result);
+  });
+  window.addEventListener('pagehide', () => {
+    active = false;
+    for (const call of pending.values()) {
+      clearTimeout(call.timer);
+      call.reject(new Error('管理页面已关闭。'));
+    }
+    pending.clear();
+  });
+  window.addEventListener('pageshow', () => {
+    active = true;
   });
   Object.defineProperty(window, 'tablemaxDisplay', {
     value: Object.freeze({

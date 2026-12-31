@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.ComponentModel;
@@ -41,6 +42,7 @@ namespace TableMax.Desktop
         public bool AudioReady { get; set; }
         public bool InteractionAudioReady { get; set; }
         private int blockedFrameNavigations;
+        private long documentGeneration;
         public DisplayPreferences Preferences { get; set; }
         public string Url => !IsDisposed && browser.CoreWebView2 != null ? browser.CoreWebView2.Source : "";
         protected override bool ShowWithoutActivation => context?.Testing == true || context?.Background == true;
@@ -125,6 +127,7 @@ namespace TableMax.Desktop
             core.FrameNavigationStarting += (_, args) => { if (args.Uri != "about:blank" && !AllowedNavigation(args.Uri, approvedOrigin)) { args.Cancel = true; if (context.Testing) blockedFrameNavigations++; } };
             core.SourceChanged += (_, args) =>
             {
+                documentGeneration++;
                 // Only a committed document clears the old game audio membership.
                 if (args.IsNewDocument) { AudioReady = false; InteractionAudioReady = false; context.BroadcastAudio(); context.BroadcastInteractionAudio(); }
                 ApplyDisplay();
@@ -135,7 +138,7 @@ namespace TableMax.Desktop
             browser.ZoomFactorChanged += (_, __) => { if (!applyingDisplay && Managed) ApplyDisplay(); };
             using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("TableMax.Desktop.Bridge.js"))
             using (var reader = new StreamReader(stream))
-                await core.AddScriptToExecuteOnDocumentCreatedAsync(reader.ReadToEnd().Replace("__WINDOW_ID__", Id.ToString()).Replace("__MANAGED__", Managed ? "true" : "false").Replace("__TESTING__", context.Testing ? "true" : "false").Replace("__UPDATE_ALLOWED__", Managed && Role == "host" ? "true" : "false"));
+                await core.AddScriptToExecuteOnDocumentCreatedAsync(reader.ReadToEnd().Replace("__WINDOW_ID__", Id.ToString()).Replace("__MANAGED__", Managed && Role == "host" ? "true" : "false").Replace("__TESTING__", context.Testing ? "true" : "false").Replace("__UPDATE_ALLOWED__", Managed && Role == "host" ? "true" : "false"));
             var loaded = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             // Initial blank-document notifications must not complete the host
             // navigation. WebView2 keeps the same ID across redirects.
@@ -179,6 +182,7 @@ namespace TableMax.Desktop
         private async void OnWebMessage(object sender, CoreWebView2WebMessageReceivedEventArgs args)
         {
             if (!Managed || IsDisposed) return;
+            var original = documentGeneration;
             if (context.Testing)
             {
                 lastMessageSourcePath = Uri.TryCreate(args.Source, UriKind.Absolute, out var source) ? source.AbsolutePath : null;
@@ -193,12 +197,32 @@ namespace TableMax.Desktop
                 if (!(id is int sequence) || sequence < 1 || message.Count != 3) throw new ArgumentException("桌面请求无效。");
                 var result = context.Bridge(this, message, args.Source);
                 if (result is Task<object> asynchronous) result = await asynchronous;
-                if (IsDisposed || browser.CoreWebView2 == null) return;
+                if (IsDisposed || browser.CoreWebView2 == null || original != documentGeneration) return;
                 browser.CoreWebView2.PostWebMessageAsJson(Json.Encode(new { id, result }));
             }
             catch (Exception cause)
             {
-                if (id != null && !IsDisposed && browser.CoreWebView2 != null) browser.CoreWebView2.PostWebMessageAsJson(Json.Encode(new { id, error = cause.Message }));
+                if (id != null && !IsDisposed && browser.CoreWebView2 != null && original == documentGeneration) browser.CoreWebView2.PostWebMessageAsJson(Json.Encode(new { id, error = cause.Message }));
+            }
+        }
+        // The link in the document is a request, never the source of authority.
+        // Read the live service over its own loopback port. No browser cookies,
+        // credentials, redirects, proxy or user-supplied URL are used for this read.
+        private async Task<bool> CurrentJoinTarget(Uri target)
+        {
+            var port = context.ServicePort;
+            if (port == 0)
+                return context.Testing && System.Environment.GetEnvironmentVariable("TABLEMAX_TEST_CAPTURE_EXTERNAL") == "1" &&
+                    target.AbsoluteUri == context.Origin + "/";
+            using (var handler = new HttpClientHandler { UseCookies = false, UseProxy = false, UseDefaultCredentials = false, AllowAutoRedirect = false })
+            using (var client = new HttpClient(handler) { Timeout = TimeSpan.FromMilliseconds(1500), MaxResponseContentBufferSize = 65536 })
+            {
+                var state = Json.Decode(await client.GetStringAsync("http://127.0.0.1:" + port + "/api/room/network"));
+                if (Json.Number(state, "port") != port || !state.ContainsKey("externalJoinUrl")) return false;
+                if (state["externalJoinUrl"] != null)
+                    return state["externalJoinUrl"] is string external && external + "/" == target.AbsoluteUri;
+                return Json.Value(state, "addresses") is object[] addresses &&
+                    addresses.OfType<string>().Any(address => target.AbsoluteUri == "http://" + address + ":" + port + "/");
             }
         }
         private void OnNewWindowRequested(object sender, CoreWebView2NewWindowRequestedEventArgs args)
@@ -209,6 +233,7 @@ namespace TableMax.Desktop
             var sourceFrame = args.OriginalSourceFrameInfo;
             var source = sourceFrame?.Source;
             var documentUrl = Url;
+            var original = documentGeneration;
             if (sourceFrame == null || sourceFrame.FrameId == 0 || sourceFrame.FrameId != browser.CoreWebView2.FrameId ||
                 source != documentUrl || !context.Allowed(source, Role)) return;
             if (!Uri.TryCreate(args.Uri, UriKind.Absolute, out var target)) return;
@@ -228,6 +253,8 @@ namespace TableMax.Desktop
                     // Consume the React component's trusted top-document click.
                     // Compare the exact current entry or fixed repository link,
                     // so stale URLs and administrator fragments are not exported.
+                    if (!repository && !await CurrentJoinTarget(target)) return;
+                    if (IsDisposed || original != documentGeneration || Url != documentUrl) return;
                     var result = await browser.CoreWebView2.ExecuteScriptAsync(@"(() => {
                         const link = document.querySelector('a[" + linkAttribute + @"]');
                         const request = Number(link?.dataset.tablemaxJoinRequest);
@@ -236,7 +263,7 @@ namespace TableMax.Desktop
                         return window === window.top && document.activeElement === link && request > 0 && age >= 0 && age < 2000 ? link.href : null;
                     })()");
                     var current = Json.Decode("{\"url\":" + result + "}");
-                    if (IsDisposed || Url != documentUrl || Json.String(current, "url") != target.AbsoluteUri) return;
+                    if (IsDisposed || original != documentGeneration || Url != documentUrl || Json.String(current, "url") != target.AbsoluteUri) return;
                     if (context.Testing && System.Environment.GetEnvironmentVariable("TABLEMAX_TEST_CAPTURE_EXTERNAL") == "1")
                     {
                         // Explicit test mode records the approved OS launch target;

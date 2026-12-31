@@ -16,6 +16,9 @@ import { readCurrentSave } from '../../../apps/server/src/save-codec.mjs';
 import { verificationOutput } from '../support/verification-output.mjs';
 import { assertWorkspaceRoot } from '../../shared/workspace-root.mjs';
 import { packService } from '../../build/service-brotli.mjs';
+import { findDesktopDotnet } from '../../build/setup-desktop.mjs';
+import { checkAssembly } from '../../dev/windows-local.mjs';
+import contract from '../support/service-v1.json' with { type: 'json' };
 
 assertWorkspaceRoot();
 assert.equal(process.platform, 'win32');
@@ -23,6 +26,14 @@ const run = promisify(execFile);
 const sourceRuntime = process.argv
   .find((arg) => arg.startsWith('--source-runtime='))
   ?.slice('--source-runtime='.length);
+const dual = process.argv
+  .find((a) => a.startsWith('--dual-snapshot='))
+  ?.slice('--dual-snapshot='.length);
+if (dual !== undefined) {
+  assert.match(dual, /^[a-f0-9]{64}$/);
+  assert.equal(sourceRuntime, undefined, 'Choose one runtime source');
+  assert.equal(process.argv.length, 3, 'Pass a single frozen snapshot');
+}
 const fixture = createInstallationFixture(process.env.TABLEMAX_TASK_TMP);
 const startedAt = new Date().toISOString();
 const output = resolve(
@@ -43,6 +54,7 @@ const sources = [
   'apps/desktop/installation-runtime/InstallationCore.cs',
   'apps/desktop/installation-runtime/DataCompatibility.cs',
   'tools/test/support/service-stop-child.mjs',
+  'tools/test/support/service-v1.json',
 ];
 const checks = [];
 let failure;
@@ -50,7 +62,8 @@ let delivery;
 let candidate;
 let toolchain;
 try {
-  const sdks = (await run('dotnet', ['--list-sdks'], { windowsHide: true }))
+  const dotnet = await findDesktopDotnet(process.env);
+  const sdks = (await run(dotnet, ['--list-sdks'], { windowsHide: true }))
     .stdout;
   const match = /^9\.0\.102 \[(.+)\]\r?$/m.exec(sdks);
   assert.ok(match, 'Locked SDK 9.0.102 is required');
@@ -69,7 +82,7 @@ try {
   };
   const harness = fixture.path('ServiceStopHarness.exe');
   await run(
-    'dotnet',
+    dotnet,
     [
       compiler,
       '/nologo',
@@ -103,12 +116,11 @@ try {
   for (const [mode, expected, confirmed] of [
     ['not-started', 'not-started', false],
     ['drained', 'drained', true],
-    ['missing-data-ready', 'failed', false],
-    ['duplicate-data-ready', 'failed', false],
-    ['no-confirmation', 'failed', false],
-    ['save-failed', 'save-failed', false],
-    ['invalid-confirmation', 'failed', false],
-    ['nonzero-exit', 'failed', false],
+    ...contract.cases.map(({ mode, expected }) => [
+      mode,
+      expected,
+      expected === 'drained',
+    ]),
     ['hang', 'forced', false],
   ]) {
     const { stdout } = await run(
@@ -117,6 +129,7 @@ try {
       { windowsHide: true, timeout: 15000 },
     );
     assert.ok(!stdout.includes('fixture-private'));
+    assert.ok(!stdout.includes(contract.frames.ready.hostToken));
     const result = JSON.parse(stdout.trim());
     assert.equal(result.status, expected, mode);
     assert.equal(result.confirmed, confirmed, mode);
@@ -132,7 +145,20 @@ try {
     assert.deepEqual(protectedFixtureHashes(fixture), protectedBefore);
     checks.push(result);
   }
-  if (sourceRuntime !== undefined) {
+  if (dual !== undefined) {
+    const frozen = {
+      id: dual,
+      snapshotPath: resolve('build/snapshots', dual + '.json'),
+      output: resolve('build/dual/desktop'),
+    };
+    const sha256 = await checkAssembly(frozen);
+    delivery = {
+      extracted: frozen.output,
+      binding: { developmentSnapshot: dual, sha256 },
+      assertUnchanged: async () =>
+        assert.equal(await checkAssembly(frozen), sha256),
+    };
+  } else if (sourceRuntime !== undefined) {
     // A pre-baseline delivery can have a different game catalog. Exercise the
     // private service pipe with one complete, internally signed source build.
     delivery = await bindSourceRuntime(sourceRuntime);

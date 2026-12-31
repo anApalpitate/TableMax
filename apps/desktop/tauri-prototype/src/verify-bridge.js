@@ -1,4 +1,4 @@
-/* global mediaFiles:readonly */
+/* global mediaFiles:readonly, verifyInvitation:readonly */
 // The macOS debug host supplies the verified local asset paths.
 // Runs only in the opted-in hidden debug probe, after management is online.
 (async () => {
@@ -31,6 +31,28 @@
       await rejects(() => display.update({ ...changed, interfaceScale: 175 })),
     );
     await display.update(initial);
+
+    check = 'invitation';
+    require(
+      window.tablemaxDesktopVersion === 1 &&
+        window.tablemaxJoinAction === 'copy-current',
+    );
+    // Older frozen payloads do not implement the new copy button. Only
+    // the opt-in invitation probe requires it. Never modify the clipboard.
+    if (verifyInvitation) {
+      for (
+        let i = 0;
+        i < 100 && !document.querySelector('.invite-friends__open');
+        i++
+      )
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      require(
+        document
+          .querySelector('button.invite-friends__open')
+          ?.textContent?.trim() === '复制网址',
+      );
+      require(!document.querySelector('a[data-tablemax-join-link]'));
+    }
 
     check = 'window';
     require((await nativeWindow.read()).mode === 'windowed');

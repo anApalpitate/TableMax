@@ -11,11 +11,20 @@
   const webkit = window.webkit?.messageHandlers?.tablemaxDesktop;
   if (!native && !webkit) return;
   Object.defineProperty(window, 'tablemaxDesktopVersion', { value: 1 });
+  Object.defineProperty(window, 'tablemaxJoinAction', {
+    value: 'copy-current',
+  });
 
   const channel = 'tablemax-prototype';
   const pending = new Map();
   let sequence = 0;
+  let active = true;
   function request(method, params = []) {
+    if (
+      !active ||
+      (location.pathname !== '/host' && location.pathname !== '/host/game')
+    )
+      return Promise.reject(new Error('管理页面不可用。'));
     const id = ++sequence;
     const payload = JSON.stringify({ channel, id, method, params });
     return new Promise((resolve, reject) => {
@@ -56,7 +65,11 @@
       if (data?.channel === channel) finish(data);
     });
   window.addEventListener('pagehide', () => {
+    active = false;
     for (const id of pending.keys()) finish({ id, error: '管理页面已关闭。' });
+  });
+  window.addEventListener('pageshow', () => {
+    active = true;
   });
 
   const refresh = [];

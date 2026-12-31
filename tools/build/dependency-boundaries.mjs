@@ -46,11 +46,7 @@ export function dependencyViolation(
     !/^apps\/desktop\/adapters\/client(?:\.ts)?$/.test(target)
   )
     return 'Web code must use the desktop adapter client.';
-  if (
-    adapter &&
-    !target.startsWith('apps/desktop/adapters/') &&
-    !/^apps\/desktop\/src\/(audio|display|update)-types(?:\.ts)?$/.test(target)
-  )
+  if (adapter && !target.startsWith('apps/desktop/adapters/'))
     return 'Desktop adapters only import portable contracts.';
   if (shared && (targetGame || target.startsWith('apps/')))
     return 'Shared packages cannot depend on games, game assets or application-private state.';
@@ -113,7 +109,7 @@ export const dependencyBoundaryRule = {
         const key = node.computed ? node.property.value : node.property.name;
         if (
           typeof key !== 'string' ||
-          !/^tablemax(?:Audio|Display|Window|InteractionAudio|Update|DesktopVersion)$/.test(
+          !/^tablemax(?:Audio|Display|Window|InteractionAudio|Update|DesktopVersion|JoinAction)$/.test(
             key,
           )
         )

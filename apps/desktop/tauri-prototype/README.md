@@ -16,7 +16,7 @@ cargo build --locked --manifest-path apps/desktop/tauri-prototype/Cargo.toml --t
 
 项目内的离线 GNU 环境先按[锁定配方](../../../tools/build/README.md#低频原型工具链的离线恢复)核实。使用隔离副本时，把原包及配方中的独有文件按相对路径复制到任务目录，再指定 `-CacheRoot` 和 `-StageParent` 还原。将 Cargo 的 Windows GNU 链接器指向还原后 `lib/rustlib/x86_64-pc-windows-gnu/bin/self-contained` 下的 `x86_64-w64-mingw32-gcc.exe`，使用 `-C link-self-contained=yes`。若 `dlltool -v` 显示正在找同目录的 `as` 并报创建进程失败，仅在已核验的任务隔离副本内给 `x86_64-w64-mingw32-as.exe` 建立同字节的 `as.exe` 副本，禁止覆盖。先试编导入库再运行完整的 `cargo test --locked --offline` 和构建。常规 WinForms 开发无需这套工具。
 
-- Windows 开发对照使用 `build/desktop/`，其中包含开发装配清单、Node 和网页。用正常的 Windows 原生构建入口准备该目录。
+- Windows 开发对照使用 `build/desktop/`，其中包含开发装配清单、Node 和网页。双机试验另用[候选构建](../../../tools/build/README.md#双机候选构建)的 `build/dual/desktop/`。只能从本机完整构建选择。
 - Apple Silicon 使用[独立装配和真机入口](../../../docs/reference/apple-silicon.md)。以下裸命令只用于 Windows 对照。
 - 启动前建好一个独立的空数据目录。第一次启动会写入原型标记，以后可复用这个目录验证存档和恢复。
 
@@ -31,6 +31,12 @@ build/tauri-prototype/debug/tablemax-tauri-prototype --runtime <运行目录> --
 服务发送 `data-ready` 后，主线程才创建 WebView，收到 `ready` 后才进入管理页。Mac 使用 WKWebView 非持久会话。凭证只通过私有父子进程管道交给宿主，之后通过管理页 fragment 初始化。宿主限制顶层导航为该次启动的精确回环端口及管理路由，拒绝弹窗。Windows 使用 WebView2 顶层消息，macOS 使用 WKWebView 专用的 `tablemaxDesktop` 回复处理器。两端使用同一份显示、窗口和两类音频命令，执行前核对来源与活跃顶层文档。普通窗口没有调试端口，Tauri 通用命令权限保持关闭。[WebKit 主框架身份](https://developer.apple.com/documentation/webkit/wkframeinfo/ismainframe) · [WebKit 异步回复协议](https://developer.apple.com/documentation/webkit/wkscriptmessagehandlerwithreply)
 
 Windows 的隐藏 Debug 复验可通过 `TABLEMAX_TAURI_TEST_CDP_PORT` 指定回环端口。该模式使用 1440×960 的逻辑窗口验证实际缩放。当前 WebView2 消息同时经过 Wry 的通用接收器，因此调试控制台会记录它未识别的私有消息；实际处理仍走受限的桌面桥接。
+
+### 双机候选的桥接对照
+
+新旧探针各用一个从未用过的空数据目录。原 `--hidden --verify-bridge` 保留冻结载荷验证。候选用 `--hidden --verify-invitation`，在原检查上增加管理页复制按钮和无外链弹窗断言，测试不写真实剪贴板。两者择一，只允许 Debug。Mac 的[本机入口](../../../tools/dev/README.md#双机候选入口)会自动传递新参数。Windows 对照不能代替 WKWebView。
+
+Windows GNU 资源工具链要给 `--target-dir` 指定无空格的 ASCII 路径。构建时将既有图标从源码复制进 OUT_DIR，允许检出路径包含中文。若 Cargo 下的 `windres` 报预处理输出参数无效，但单独编译同一份 resource.rc 正常，可仅在本次编译子进程使用系统 windres 的 `--use-temp-file` 选项。不要改全局工具、覆盖原图标或关闭资源编译。实测和限制见[Windows 宿主对照](../../../docs/tasks/dual-platform/windows.md#s5-宿主契约)。
 
 正常退出请求保存关闭，收到 `drained` 且子进程以零状态退出后才记成功。Windows 在发送启动帧前把子进程绑定到 kill-on-close Job Object。macOS 由服务的父进程私有输入 EOF 触发关闭。实际崩溃行为须按各平台独立取证。
 

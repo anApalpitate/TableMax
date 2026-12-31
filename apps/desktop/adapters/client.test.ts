@@ -18,6 +18,23 @@ it('leaves browsers, embedded frames and incompatible hosts without private capa
   ).toBeUndefined();
 });
 
+it('uses explicit invitation support and degrades a versioned shell to copy', () => {
+  expect(desktop(host({})).joinAction).toBeUndefined();
+  expect(desktop(host({ tablemaxDesktopVersion: 1 })).joinAction).toBe(
+    'copy-current',
+  );
+  const native = host({ tablemaxJoinAction: 'open-current' });
+  expect(desktop(native).joinAction).toBe('open-current');
+  expect(
+    desktop({ ...native, top: native } as Window).joinAction,
+  ).toBeUndefined();
+  expect(
+    desktop(
+      host({ tablemaxDesktopVersion: 2, tablemaxJoinAction: 'open-current' }),
+    ).joinAction,
+  ).toBeUndefined();
+});
+
 it.each([undefined, 1])(
   'round trips only provided channels (protocol %s)',
   async (version) => {
