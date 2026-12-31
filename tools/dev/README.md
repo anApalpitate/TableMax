@@ -2,6 +2,29 @@
 
 Apple Silicon 从[开发移交](../../docs/reference/apple-silicon.md)进入。运行 `node tools/dev/mac.mjs --help` 查询命令。开发目录和签名对照互相隔离。
 
+## 双机候选入口
+
+在仓库根执行。先按[双机速查](../../docs/reference/dual-machine-development.md)固定本机 SHA。下面的 `--dual` 是显式试用选项。`pnpm dev`、`pnpm start` 和原 Mac CLI 仍保留原来用途，不要用 `start` 读取候选目录。
+
+| 目的         | 两机同一条命令                                                     | 核对                                                                                                                                                             |
+| ------------ | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 查看环境     | `node tools/dev/local.mjs doctor`                                  | Windows x64 核对 .NET 与 WebView2。Apple Silicon 核对 Rust、SDK 和[锁定的 Node 压缩包](../../docs/reference/apple-silicon.md#a-从源码构建)。只读查询，失败退出 1 |
+| 只构建共享层 | `node tools/dev/local.mjs build-shared`                            | 输出本机快照及共享目录，未启动宿主                                                                                                                               |
+| 开独立开发局 | `pnpm dev -- --dual`                                               | 相当于 `node tools/dev/local.mjs dev`。记录首行任务 ID 和装配摘要。正式游戏集合，开发数据，默认回环                                                              |
+| 隐藏桥接检查 | `node tools/dev/local.mjs probe`                                   | 检查实际管理窗口与桌面通道并退出。隐藏测试不代表实体屏幕或真实局域网                                                                                             |
+| 重开         | `node tools/dev/local.mjs dev --task=任务ID`                       | 仅在同一检出复用本机的开发任务。换身份后用新任务，旧数据保留                                                                                                     |
+| 请求停止     | `node tools/dev/local.mjs stop --task=任务ID`                      | 在第二终端发起，等启动终端确认排空及退出。请求已送达不代表已经保存                                                                                               |
+| 预览         | `node tools/dev/local.mjs preview --task=任务ID`                   | 复核文件、总量和摘要。需要继续开发的任务暂不关闭                                                                                                                 |
+| 回收         | `node tools/dev/local.mjs close --task=任务ID --digest=刚才的摘要` | 删除已登记的该任务副本。摘要过期、未知或有在用锁时保留现场，先排查                                                                                               |
+
+命令中的任务 ID、摘要须换成本机实际值。Windows 用 `win-`，Mac 用 `mac-`。只有开发启动显式加 `--lan` 才可监听网卡。没有局域网验证需求时不加。此入口不改防火墙、公开版本或交付预约。
+
+Windows 使用新任务的独立配置和数据根。服务数据只有在正常排空并且清单一致时可复用。开发局和隐藏检查不能混用。每次打开的 WebView2 临时配置在正常结束时单独释放，浏览器端偏好不作为跨次恢复依据。Mac 开发局按装配摘要隔离，探针每次新建临时数据。签名移交、独立应用和全游戏检查继续用[原 Mac CLI](mac.mjs)，不要混用两种输入。
+
+入口由 [dev.mjs](dev.mjs) 分派至[原有 Windows 驱动](windows-legacy.mjs)或[本机 CLI](local.mjs)。共享[诊断](doctor.mjs)，仅加载所选[Windows 驱动](windows-local.mjs)与[任务](windows-session.mjs)或 [Mac 驱动](mac.mjs)与[任务](mac-task.mjs)。[本机契约用例](local.test.mjs)及 [Mac 会话用例](mac.test.mjs)走 shared、tooling 范围。见[阶段实测](../../docs/tasks/dual-platform/windows.md)。
+
+## Windows 原有开发入口
+
 以下为 Windows 开发命令，在仓库根目录执行。
 
 ```powershell

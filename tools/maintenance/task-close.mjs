@@ -12,6 +12,7 @@ import { execFileSync } from 'node:child_process';
 import { dirname } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { verifyPreview } from './task-delivery.mjs';
+import { sealedWindowsEntry } from './policies/windows.mjs';
 import {
   compactRuns,
   retentionClass,
@@ -347,8 +348,26 @@ function retainedInstallerPages(root, task, kept, pins) {
   return pages;
 }
 
-function collect(root, task, kept) {
+function collect(root, task, kept, windowsSession) {
   const entries = journals(root, task);
+  const windows = existsSync(safe(root, task.control + '/windows.json'));
+  if (windows || windowsSession) {
+    assert(
+      windows && windowsSession,
+      'Preview or close via the Windows session owner',
+    );
+    assert(
+      !entries.length && !kept.length,
+      'Unexpected Windows session journal',
+    );
+    const entry = sealedWindowsEntry(root, task, windowsSession.session);
+    assert.equal(
+      entry.details.digest,
+      windowsSession.digest,
+      'Stale session preview',
+    );
+    entries.push(entry);
+  }
   const files = new Map(),
     pins = callers(root, task, entries),
     runs = [];
@@ -624,10 +643,15 @@ function collect(root, task, kept) {
       });
   }
   const protectedFiles = retained.map((p) => snapshot(root, p));
+  if (windows)
+    assert(
+      !protectedFiles.length && !unknown.length && !pins.size,
+      'Pinned or unknown Windows session files',
+    );
   return { entries, selected, protectedFiles, runs, unknown, outside };
 }
-function prune(root, task, paths) {
-  const dirs = new Set([task.work, task.output]);
+function prune(root, task, paths, emptyDirs = []) {
+  const dirs = new Set([task.work, task.output, ...emptyDirs]);
   for (const p of paths)
     if (p.startsWith('artifacts/maintenance/test-history/runs/')) {
       const run = p.split('/').slice(0, 5).join('/');
@@ -663,6 +687,7 @@ export function closeTask(
   id,
   {
     apply = false,
+    windowsSession,
     keep = [],
     reason,
     beforeApply = () => {},
@@ -675,7 +700,7 @@ export function closeTask(
     !readdirSync(safe(root, task.control)).some((n) => n.endsWith('.pending')),
     'Recovery interrupted; review required',
   );
-  const plan = collect(root, task, keep);
+  const plan = collect(root, task, keep, windowsSession);
   const { entries, selected, protectedFiles, runs, unknown, outside } = plan;
   const summary = {
     version: 1,
@@ -730,7 +755,7 @@ export function closeTask(
   if (!apply) return summary;
   beforeApply();
   assert.deepEqual(
-    collect(root, task, keep),
+    collect(root, task, keep, windowsSession),
     plan,
     'Inventory changed after preview',
   );
@@ -752,6 +777,7 @@ export function closeTask(
     root,
     task,
     selected.map((x) => x.path),
+    windowsSession ? entries[0].dirs : [],
   );
   for (const entry of entries) remove(root, entry.receipt);
   put(root, task.control + '/summary.json', summary);

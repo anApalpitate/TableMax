@@ -154,6 +154,19 @@ test('a zero exit alone does not confirm a saved close or a passing probe', asyn
   const root = fixture(t);
   await withMacTask(root, task, async (s) => {
     await assert.rejects(
+      launch(
+        process.execPath,
+        [
+          '-e',
+          "for(let i=0;i<2;i++)console.log('service-stopped=drained')",
+          '--',
+        ],
+        s,
+        false,
+      ),
+      /shutdown exactly once/,
+    );
+    await assert.rejects(
       launch(process.execPath, ['-e', 'process.exit(0)', '--'], s, false),
       /shutdown/,
     );

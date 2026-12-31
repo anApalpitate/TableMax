@@ -25,3 +25,9 @@
 
 - [ ] 在干净检出和含中文空格的任务目录核对[改动矩阵](windows.md#s3-构建隔离)。用 `node tools/build/build.mjs --production --dual --shared-runtime --jobs=2` 生成本机快照，对每一行独立改动后做增量、追加 `--full`、撤回并重测。逐项比较 assembly 的 `sharedRuntime.files`，包括 .br、Worker 和规则。只比较同 SHA 的两机输入，表中摘要只适用于该批代码。
 - [ ] 按 [S3.1–S3.4](implementation.md#s3-构建隔离)补 APFS 文件名等价、污染和并发、显式快照与旧目录保护。原基线与候选各测暖构建和 UNO 单改各 5 对，记录墙钟、重编集合和中位数。各项不超过同一台 Mac 旧版的 110%。超标保留失败及原因，不能减少核验步骤。
+
+## S4 日常入口和独立应用
+
+- [ ] 在原生 arm64 终端先按 A 准备归档和锁定依赖。用[双机候选命令](../../../tools/dev/README.md#双机候选入口)跑 `doctor`、`build-shared`、`probe`，再用 `pnpm dev -- --dual` 进入管理页。缩小 PATH 确认无 .NET、PowerShell 或 WebView2 探测。Mac 驱动输出必须有实际桥接和唯一排空确认。
+- [ ] 核对[Windows 准备端结果](windows.md#mac-装配的-windows-对照)，禁止把 `substituted-win32` 记成 `bundled-arm64`。同任务重开、换构建隔离、单改 Rust 宿主、单改游戏，以及旧 CLI 与新入口的参数和读写范围分别核对。
+- [ ] 完成 [S4.3–S4.5](implementation.md#s4-本机入口)。本机预览摘要只用于本机关闭。活动会话、错摘要、链接、额外成员、端口占用和错误停止请求均应拒绝。独立开发 .app 需 Finder 等效最小环境、中文空格用户根、同根双开拒绝、版本变化后原数据保全。

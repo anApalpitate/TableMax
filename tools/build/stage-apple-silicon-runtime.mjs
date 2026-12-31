@@ -23,6 +23,7 @@ import { verifyGameReleaseCatalog } from '../release/game-release-assets.mjs';
 import { json, lock, inventory, discover } from './module-build.mjs';
 import { nodeVersion, nodeTarget } from './node-targets.mjs';
 import { sharedRuntimeOutput } from './assemble.mjs';
+import { verifyFrozenSnapshot, verifyOutputParent } from './dual-inputs.mjs';
 import { applicationVersion } from '../shared/application-version.mjs';
 
 const run = promisify(execFile);
@@ -301,6 +302,7 @@ export async function stageAppleSiliconRuntime(
     snapshotId,
     sourceProof,
     development = false,
+    dual = false,
     outputRoot = 'build/apple-silicon-runtime',
   } = {},
 ) {
@@ -325,7 +327,12 @@ export async function stageAppleSiliconRuntime(
     : resolve(sourceProof ?? releaseManifestPath);
   const releaseBytes = releaseManifest ? await readFile(releaseManifest) : null;
   const release = releaseBytes ? JSON.parse(releaseBytes) : null;
-  const source = sharedRuntimeOutput();
+  if (dual)
+    assert(
+      development && snapshotId,
+      'Dual staging requires a frozen development snapshot',
+    );
+  const source = sharedRuntimeOutput(dual);
   return lock('assemble-' + source, async () => {
     const snapshot = snapshotId
       ? { id: snapshotId }
@@ -348,9 +355,16 @@ export async function stageAppleSiliconRuntime(
     );
     const corePaths = paths(core);
     assert.ok(requiredServiceFiles.every((file) => corePaths.has(file)));
-    const build = await json('build/snapshots/' + snapshot.id + '.json');
+    const selected = 'build/snapshots/' + snapshot.id + '.json';
+    const frozenBytes = await readFile(selected);
+    const build = JSON.parse(frozenBytes);
+    assert.equal(build.schemaVersion, dual ? 2 : 1, 'Wrong build profile');
     assert.equal(build.id, snapshot.id);
     assert.equal(build.sharedRuntime, true);
+    if (dual) {
+      await verifyOutputParent(source);
+      await verifyFrozenSnapshot(build, selected, frozenBytes);
+    }
     assert.deepEqual(
       build.modules,
       (await discover()).filter((m) => !m.internal),
@@ -486,6 +500,7 @@ export async function stageAppleSiliconRuntime(
       );
       const manifestSha256 = sha256(JSON.stringify(report, null, 2) + '\n');
       await verifyAppleRuntime(output, manifestSha256);
+      if (dual) await verifyFrozenSnapshot(build, selected, frozenBytes);
       return {
         output,
         manifestSha256,

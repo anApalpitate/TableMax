@@ -29,6 +29,7 @@ await writeFile(
 const report = { passed: false, sessions, files: {} };
 for (const file of [
   'tools/dev/dev.mjs',
+  'tools/dev/windows-legacy.mjs',
   'tools/dev/session.mjs',
   'tools/dev/verify-session.mjs',
   'build/desktop/TableMax.exe',

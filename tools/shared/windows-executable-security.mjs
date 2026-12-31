@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, lstat } from 'node:fs/promises';
+import { mkdir, mkdtemp, lstat, rmdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { win32, resolve, dirname, join } from 'node:path';
 import { promisify } from 'node:util';
@@ -156,7 +156,7 @@ export function assertWindowsExecutableSecurityNormalization(receipt) {
   return receipt;
 }
 
-async function inspect(path, mode) {
+async function inspect(path, mode, work) {
   assert.equal(
     process.platform,
     'win32',
@@ -167,10 +167,16 @@ async function inspect(path, mode) {
     process.env.WINDIR,
     'System32/WindowsPowerShell/v1.0/powershell.exe',
   );
-  const profileRoot = process.env.TABLEMAX_WINDOWS_ACCEPTANCE_PROFILE_ROOT;
-  const temporaryParent = profileRoot
-    ? process.env.TEMP
-    : fileURLToPath(new URL('../../tmp/', import.meta.url));
+  const base = fileURLToPath(new URL('../../tmp/', import.meta.url));
+  if (work !== undefined) {
+    assert.equal(mode, 'NormalizeBuilt');
+    assert.match(win32.relative(base, work), /^win-[a-z0-9][a-z0-9-]{0,59}$/);
+    assert((await lstat(work)).isDirectory());
+  }
+  const profileRoot = work
+    ? undefined
+    : process.env.TABLEMAX_WINDOWS_ACCEPTANCE_PROFILE_ROOT;
+  const temporaryParent = profileRoot ? process.env.TEMP : (work ?? base);
   assert.equal(
     typeof temporaryParent,
     'string',
@@ -201,37 +207,43 @@ async function inspect(path, mode) {
   const temporary = await mkdtemp(
     join(temporaryParent, 'executable-security-'),
   );
-  const { stdout } = await promisify(execFile)(
-    powershell,
-    [
-      '-NoLogo',
-      '-NoProfile',
-      '-NonInteractive',
-      '-ExecutionPolicy',
-      'Bypass',
-      '-File',
-      helper,
-      '-LiteralPath',
-      path,
-      '-Mode',
-      mode,
-    ],
-    {
-      windowsHide: true,
-      timeout: 60000,
-      maxBuffer: 1024 * 1024,
-      env: {
-        ...process.env,
-        TEMP: temporary,
-        TMP: temporary,
-        PSModulePath: win32.join(
-          process.env.WINDIR,
-          'System32/WindowsPowerShell/v1.0/Modules',
-        ),
+  try {
+    const { stdout } = await promisify(execFile)(
+      powershell,
+      [
+        '-NoLogo',
+        '-NoProfile',
+        '-NonInteractive',
+        '-ExecutionPolicy',
+        'Bypass',
+        '-File',
+        helper,
+        '-LiteralPath',
+        path,
+        '-Mode',
+        mode,
+      ],
+      {
+        windowsHide: true,
+        timeout: 60000,
+        maxBuffer: 1024 * 1024,
+        env: {
+          ...process.env,
+          TEMP: temporary,
+          TMP: temporary,
+          PSModulePath: win32.join(
+            process.env.WINDIR,
+            'System32/WindowsPowerShell/v1.0/Modules',
+          ),
+        },
       },
-    },
-  );
-  return JSON.parse(stdout.replace(/^\uFEFF/, '').trim());
+    );
+    return JSON.parse(stdout.replace(/^\uFEFF/, '').trim());
+  } finally {
+    // Add-Type normally retires its own outputs. Never recursively delete
+    // unexpected files or silently discard evidence of a compiler failure.
+    if (work) await rmdir(temporary);
+  }
 }
 
 export async function readWindowsExecutableSecurity(path) {
@@ -239,8 +251,8 @@ export async function readWindowsExecutableSecurity(path) {
 }
 
 /** Only trusted artifacts/tmp EXEs or the marked dev entry; preserves all other metadata. */
-export async function normalizeBuiltExecutableSecurity(path) {
+export async function normalizeBuiltExecutableSecurity(path, { work } = {}) {
   return assertWindowsExecutableSecurityNormalization(
-    await inspect(path, 'NormalizeBuilt'),
+    await inspect(path, 'NormalizeBuilt', work),
   );
 }

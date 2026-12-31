@@ -60,6 +60,7 @@ namespace TableMax.Desktop
         public bool ForegroundTest => Testing && arguments.Contains("--tablemax-test-foreground");
         public bool Background => (Testing && !ForegroundTest) || Checking;
         public string Origin { get; private set; }
+        public int ServicePort => servicePort;
         public int CdpPort { get; private set; }
         public CoreWebView2Environment Environment { get; private set; }
         public DisplaySettingsStore Displays { get; }
@@ -200,6 +201,8 @@ namespace TableMax.Desktop
             }
             booting = false;
             UpdatePower();
+            var managedParent = !Checking && installation == null && arguments.Contains("--dual-managed") &&
+                File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".tablemax-development.json"));
             if (Checking)
             {
                 File.WriteAllText(Path.Combine(DataDirectory, "desktop-check.json"), Json.Encode(new { health, servicePid = service?.Id ?? 0, desktopPid = Process.GetCurrentProcess().Id, packaged = IsPackaged, cdpPort = CdpPort }));
@@ -211,7 +214,18 @@ namespace TableMax.Desktop
                 startupTimes["preflight.start"] = Program.PreflightStartMs;
                 startupTimes["preflight.end"] = Program.PreflightEndMs;
                 Write(new { type = "desktop-ready", origin = Origin, servicePid = service?.Id ?? 0, desktopPid = Process.GetCurrentProcess().Id, packaged = IsPackaged, cdpPort = CdpPort, controllerPrepared, startupTimes });
-                _ = Task.Run(ReadTestCommands);
+                if (!managedParent) _ = Task.Run(ReadTestCommands);
+            }
+            if (managedParent)
+            {
+                // A development parent may signal closure only. No test IPC,
+                // CDP or credentials are exposed to a regular window.
+                _ = Task.Run(async () =>
+                {
+                    try { await Console.In.ReadLineAsync(); }
+                    catch (IOException) { }
+                    finally { Post(async () => await Quit()); }
+                });
             }
             startupFeedback?.Close();
             if (!Checking && updateRequested) await OpenUpdatePanel();
@@ -240,7 +254,23 @@ namespace TableMax.Desktop
             }
             options.AdditionalBrowserArguments = browserArguments;
             StartupStage("webview.environment.await");
-            Environment = await CoreWebView2Environment.CreateAsync(null, Path.Combine(DataDirectory, "desktop", "webview2"), options);
+            var browserRoot = Path.Combine(DataDirectory, "desktop", "webview2");
+            var temporary = System.Environment.GetEnvironmentVariable("TABLEMAX_DEV_BROWSER");
+            if (temporary != null && installation == null && (Testing || arguments.Contains("--dual-managed")) &&
+                File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".tablemax-development.json")))
+            {
+                if (!System.Text.RegularExpressions.Regex.IsMatch(temporary, @"\Asession-[A-Za-z0-9]{6}\z"))
+                    throw new IOException("Invalid development browser session.");
+                var sessions = Path.Combine(DataDirectory, "sessions");
+                var current = Path.Combine(sessions, temporary);
+                if ((File.GetAttributes(sessions) & FileAttributes.ReparsePoint) != 0 ||
+                    (File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0 ||
+                    !File.Exists(Path.Combine(current, ".tablemax-dev-session.json")))
+                    throw new IOException("Unowned development browser session.");
+                browserRoot = Path.Combine(current, "webview2");
+                if (Directory.Exists(browserRoot) || File.Exists(browserRoot)) throw new IOException("Development browser session is in use.");
+            }
+            Environment = await CoreWebView2Environment.CreateAsync(null, browserRoot, options);
             StartupStage("webview.environment.ready");
             if (Checking)
             {

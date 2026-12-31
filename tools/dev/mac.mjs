@@ -211,7 +211,13 @@ async function input(v, task) {
   let snapshotId = v.snapshot;
   if (!snapshotId) {
     const { buildProject } = await import('../build/build.mjs');
-    snapshotId = (await buildProject(['--production', '--shared-runtime'])).id;
+    snapshotId = (
+      await buildProject([
+        '--production',
+        '--shared-runtime',
+        ...(v.dual ? ['--dual'] : []),
+      ])
+    ).id;
   }
   if (v.mode === 'development') {
     const prior = task.findRuntime(
@@ -232,6 +238,7 @@ async function input(v, task) {
     snapshotId,
     sourceProof: v['source-proof'],
     development: v.mode === 'development',
+    dual: v.dual,
     outputRoot: task.work,
   });
   task.seal(staged.output, {
@@ -263,13 +270,12 @@ export async function launch(exe, args, task, probe) {
   });
   const result = childResult(child);
   const lines = createInterface({ input: child.stdout });
-  let drained = false,
-    passed = false;
+  let drained = 0,
+    passed = 0;
   lines.on('line', (line) => {
-    if (line === 'service-stopped=drained') drained = true;
-    if (probe === true && line === 'bridge-probe=passed') passed = true;
-    if (typeof probe === 'string' && line === 'table-probe=' + probe)
-      passed = true;
+    if (line === 'service-stopped=drained') drained++;
+    if (probe === true && line === 'bridge-probe=passed') passed++;
+    if (typeof probe === 'string' && line === 'table-probe=' + probe) passed++;
     if (/^[a-z-]+=(?:[a-z-]+[0-9]*|[0-9]+)(?: port=[0-9]+)?$/.test(line))
       console.log(line);
   });
@@ -283,8 +289,8 @@ export async function launch(exe, args, task, probe) {
   const timeout = probe ? setTimeout(stop, 150000) : null;
   try {
     await result;
-    assert(drained, 'Service did not confirm shutdown');
-    if (probe) assert(passed, 'No bridge confirmation');
+    assert.equal(drained, 1, 'Service did not confirm shutdown exactly once');
+    if (probe) assert.equal(passed, 1, 'No unique bridge confirmation');
   } finally {
     clearInterval(timer);
     clearTimeout(timeout);
@@ -294,10 +300,23 @@ export async function launch(exe, args, task, probe) {
   }
 }
 
-async function main() {
+export async function macMain(
+  argv = process.argv.slice(2),
+  { dual = false } = {},
+) {
   assertWorkspaceRoot();
-  if (process.argv.includes('--help')) return console.log(usage);
-  const v = parseMacArgs(process.argv.slice(2));
+  if (argv.includes('--help')) return console.log(usage);
+  const v = parseMacArgs(argv);
+  if (dual) {
+    assert(
+      ['dev', 'probe', 'tables', 'stage'].includes(v.action) &&
+        v.mode === 'development' &&
+        !v.runtime &&
+        !v.snapshot,
+      'Dual entry only accepts local source inputs',
+    );
+    v.dual = true;
+  }
   if (v.action === 'doctor') {
     const report = doctor();
     console.log(JSON.stringify(report, null, 2));
@@ -414,7 +433,7 @@ async function main() {
   });
 }
 if (isDirectExecution(import.meta.url))
-  main().catch((error) => {
+  macMain().catch((error) => {
     console.error(error.message);
     process.exitCode = 1;
   });
