@@ -2,13 +2,13 @@
 
 按任务直达正文。需求、源码实现和验收结果分别核对。
 
-查[开发路线图](tasks/roadmap.md)选择当前工作，查[活动任务](tasks/README.md)核对接续条件。[编码 Agent 提效与项目技能](archive/engineering/development-efficiency-20261225.md)已完成。
+查[开发路线图](tasks/roadmap.md)选择当前工作，查[活动任务](tasks/README.md)核对接续条件。
 
 [联合专项阶段报告](reports/product-upgrade-2026-12-16.md)逐轮核对三条线的输入、实测、失败、未验证项和下一步。
 
 [场景架构落地复核](reports/scene-completion-20261225.md#最终联合验收)收录盒子、八款游戏、满员三端与工作台实测。[分批实施记录](reports/tabletop-scene-implementation.md)保留首次切换与撤回依据。新接入先看[场景几何与局部画面](reference/architecture.md#场景几何与局部画面)。
 
-[多端适配与验证实施报告](reports/layout-rollout-20261226.md)记录八款及盒子的统一外框、动作复用、实测跨界与选测对照。[调研和复算](reports/layout-and-validation-20261226.md)保留改造依据。
+[多端适配与验证实施报告](reports/layout-rollout-20261226.md)记录八款及盒子的统一外框、动作复用、实测跨界与选测对照。
 
 ## 先确认版本与检查范围
 
@@ -37,8 +37,6 @@
 已知章节用 `docs:read` 直读。只有任务线索时，先选范围（平台共性 `docs/reference`、单游戏 `docs/games/<id>`、在办工作 `docs/tasks`），用空格连接主题与区别条件。例如 `node tools/maintenance/find-doc.mjs "换机 旧凭证" --path=docs/reference --read --compact`。并列时按文件、标题行和 SHA 选读正文，核对适用范围、例外和状态。若没有命中，先用一个有辨识度的词核对项目用语，再决定是否扩大范围。续读用原 SHA 对应的游标。[命令与参数](../tools/maintenance/README.md#定向markdown读取与迁移审计)
 
 ## 维护与追溯
-
-[公共实现与现行文档专项治理](reports/project-governance-2026-12-01.md)记录本次端口、同步、控件、洗牌、兼容分支和文档迁移的改动及验证。
 
 - [参考主题](reference/README.md)、[待办与接续](tasks/README.md)、[重要决策](decisions/README.md)、[协作职责](subagent/README.md)。
 - [维护、来源与迁移规则](reference/maintenance.md)、[历史归档](archive/README.md)、[历史证明与缺口](reference/acceptance.md#历史证明与缺口)。

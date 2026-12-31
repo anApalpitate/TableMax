@@ -1,14 +1,16 @@
 # 归档索引
 
-[编码 Agent 开发提效与项目技能（2026-12-25）](engineering/development-efficiency-20261225.md)已完成。查阅工具、测试选择、诊断、工作区技能和暖构建的结果均在此归档。
-
 按主题进入下列目录，查具体阶段可用下方的分卷对照或按文件名搜索。历史路径与 SHA 表示原记录当时的输入。当前排期见[路线图](../tasks/roadmap.md)，现行交付见[验收](../reference/acceptance.md#当前源码与本地交付)。
 
-[桌游场景架构](visual/tabletop-scene-architecture.md)与[验证方案](visual/tabletop-scene-validation.md)于 2026-12-25 完成源码切换后归档。场景、反例、恢复及未验范围见[实施记录](../reports/tabletop-scene-implementation.md)。
+## 2026 年 12 月专项回顾
+
+- [公共实现与文档治理](governance/project-governance-2026-12-01.md)记录端口、同步、控件、洗牌和兼容分支的改动与复验。
+- [编码 Agent 提效与项目技能](engineering/development-efficiency-20261225.md)汇总工具和验证方法。[电力公司试点](engineering/agent-power-grid-2026-12-23.md)保留同局对照、失败诊断和暂缓推广的理由。
+- [八款游戏视听专项](visual/game-ui-av-20261224.md)保留改前评分与分批记录。[源码与三端验收](../reports/tabletop-av-2026-12-24.md)已完成，[真人与实机体验](../tasks/README.md#真人与实机体验)仍待跟进。
+- [桌游场景架构](visual/tabletop-scene-architecture.md)与[验证方案](visual/tabletop-scene-validation.md)于 2026-12-25 完成源码切换后归档。场景、反例、恢复及未验范围见[实施记录](../reports/tabletop-scene-implementation.md)。
+- 多端布局的[调研与复算](engineering/layout-research-20261226.md)和[改造计划](engineering/layout-and-validation-20261226.md)保留当时的设计依据。实际结果、失败和适用边界见[实施报告](../reports/layout-rollout-20261226.md)。
 
 ## 按主题查找
-
-- [多端适配与验证代码计划](engineering/layout-and-validation-20261226.md)于 2026-12-26 完成源码迁移后归档。[实施报告](../reports/layout-rollout-20261226.md)保留对照数据、失败和适用边界。
 
 - **[交付与验收](delivery/)**。验收、安装、更新与发布证据。
 - **[人机训练与试跑](bots/)**。训练批次、模型验收和冻结排表。另见[人机崛起：统一评估与分层策略升级](bots/bot-rise-20261217.md)、[UNO 真人体验试跑排表](bots/uno-human-pilot-slots-20261217.md)。

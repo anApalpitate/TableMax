@@ -4,7 +4,7 @@
 
 ## 一、UI 品质提升
 
-[八玩法视听专项](game-ui-av.md)已完成[逐款源码与联合验收](../reports/tabletop-av-2026-12-24.md)。[真人与实机体验](README.md#真人与实机体验)统一跟进，不阻塞开发。下列场景供取样时使用，详见[上一轮设计要求](../archive/visual/ui-quality-delivery-part1-20261223.md#逐款设计与验收清单)。
+[八玩法视听专项](../archive/visual/game-ui-av-20261224.md)已完成[逐款源码与联合验收](../reports/tabletop-av-2026-12-24.md)。[真人与实机体验](README.md#真人与实机体验)统一跟进，不阻塞开发。下列场景供取样时使用，详见[上一轮设计要求](../archive/visual/ui-quality-delivery-part1-20261223.md#逐款设计与验收清单)。
 
 ### 操作与实机验收
 
