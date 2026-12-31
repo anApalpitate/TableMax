@@ -94,6 +94,19 @@ node tools/dev/mac.mjs dev --task="$task" --mode="$mode" --runtime="$runtime" --
 
 签名对照由有权使用项目签名的准备端生成，采用[隔离源码测试目录](../../tools/test/README.md#当前构建的存档与兼容性验证)和同源的 `pnpm build -- --production --shared-runtime`。在独立开发任务中给 `node tools/dev/mac.mjs stage` 传 `--mode=signed --source-proof=<source-runtime.json> --snapshot=<共享快照ID> --node-archive=<官方归档>` 以及 `--task=<任务ID>`。只移交输出目录和摘要，原始测试清单包含本机信息，不随目录分发。
 
+## Mac 浏览器回归
+
+在仓库根目录、已经开始的独占测试任务中运行。指定同一任务 ID，每次使用未登记过的轮名。锁定的浏览器由 Playwright 安装，Mac Chromium 场景使用 ANGLE Metal，WebKit 保持独立。下例按顺序验证八款标准和轻量场景、断线、换桌与一局 UNO。完整组合见[快速整局](../../tools/test/README.md#横屏桌面与跨浏览器)。源码测试与原生 `tables` 分开记录。
+
+```sh
+export PLAYWRIGHT_BROWSERS_PATH="$PWD/.cache/playwright"
+pnpm exec playwright install webkit chromium --only-shell
+node --import=tsx tools/test/platform/verify-webkit-tables.mjs "$task" webkit-1
+node --import=tsx tools/test/platform/verify-table-interruptions.mjs "$task" interruptions-1
+node --import=tsx tools/test/platform/verify-table-switch.mjs "$task" switch-1
+node --import=tsx tools/test/platform/verify-full-table.mjs "$task" uno-1 --match=uno-6
+```
+
 ## 真机接收清单
 
 - 记录提交、目标、系统和 SDK、WebKit、运行清单摘要、网络条件与首个失败阶段。分别跑 A 和 B。关闭网络后重开，检查每款游戏入口、图像、声音和场景资源。无 WebGL 2 时仍能从网页棋盘操作。
