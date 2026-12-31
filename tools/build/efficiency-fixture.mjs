@@ -21,8 +21,8 @@ export async function createEfficiencyFixture(
 }
 
 // Scoped to node:test. Measurement callers still own their output explicitly.
-export async function efficiencyTestDirectory(t) {
-  const path = await createEfficiencyFixture();
+export async function efficiencyTestDirectory(t, parent) {
+  const path = await createEfficiencyFixture(parent);
   const before = await lstat(path, { bigint: true });
   const original = await realpath(path);
   t.after(async () => {

@@ -1,6 +1,7 @@
+import { efficiencyTestDirectory } from '../build/efficiency-fixture.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdtemp, mkdir, writeFile, readFile, access } from 'node:fs/promises';
+import { mkdir, writeFile, readFile, access } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
 import { createHash } from 'node:crypto';
 import {
@@ -8,10 +9,11 @@ import {
   applyInstallerRetention,
 } from './installer-retention.mjs';
 const digest = (b) => createHash('sha256').update(b).digest('hex');
-async function fixture() {
-  const temp = process.env.TABLEMAX_PACKAGE_TASK_ROOT ?? 'tmp';
-  assert.match(temp, /^tmp(?:\/[a-z0-9][a-z0-9-]{0,95})?$/);
-  const root = await mkdtemp(resolve(temp, 'installer-retention-test-'));
+async function fixture(t) {
+  const parent = process.env.TABLEMAX_PACKAGE_TASK_ROOT;
+  if (parent !== undefined)
+    assert.match(parent, /^tmp(?:\/[a-z0-9][a-z0-9-]{0,95})?$/);
+  const root = await efficiencyTestDirectory(t, parent);
   const version = '1.0.7',
     snapshot = 'a'.repeat(64);
   const exe = (revision) =>
@@ -71,8 +73,8 @@ async function fixture() {
   );
   return { root, version, exe, current, proof };
 }
-test('preview is read-only, compares numeric revisions, and keeps current/future', async () => {
-  const f = await fixture();
+test('preview is read-only, compares numeric revisions, and keeps current/future', async (t) => {
+  const f = await fixture(t);
   const plan = await planInstallerRetention(f);
   assert.equal(plan.files.length, 2);
   assert.ok(plan.files.every((e) => /1\.0\.7\.(9|10)\//.test(e.path)));
@@ -81,8 +83,8 @@ test('preview is read-only, compares numeric revisions, and keeps current/future
   await access(f.exe(18));
   await access(f.exe(19));
 });
-test('apply deletes only superseded EXEs and records exact hashes; repeated run is empty', async () => {
-  const f = await fixture();
+test('apply deletes only superseded EXEs and records exact hashes; repeated run is empty', async (t) => {
+  const f = await fixture(t);
   const plan = await planInstallerRetention(f);
   const result = await applyInstallerRetention(plan);
   assert.equal(result.deleted, 2);
@@ -99,9 +101,9 @@ test('apply deletes only superseded EXEs and records exact hashes; repeated run 
   assert.equal(report.files[0].sha256.length, 64);
   assert.equal((await planInstallerRetention(f)).files.length, 0);
 });
-test('changed old file or current pointer invalidates the complete preview before deletion', async () => {
+test('changed old file or current pointer invalidates the complete preview before deletion', async (t) => {
   for (const target of ['old', 'current']) {
-    const f = await fixture();
+    const f = await fixture(t);
     const plan = await planInstallerRetention(f);
     await writeFile(
       target === 'old' ? f.exe(9) : f.current,
@@ -112,18 +114,18 @@ test('changed old file or current pointer invalidates the complete preview befor
     await access(f.exe(10));
   }
 });
-test('missing proof or tampered retained EXE refuses cleanup', async () => {
-  const f = await fixture();
+test('missing proof or tampered retained EXE refuses cleanup', async (t) => {
+  const f = await fixture(t);
   await writeFile(f.exe(18), 'tampered');
   await assert.rejects(planInstallerRetention(f));
   await access(f.exe(9));
-  const g = await fixture();
+  const g = await fixture(t);
   await writeFile(g.proof, JSON.stringify({ result: 'failed' }));
   await assert.rejects(planInstallerRetention(g));
   await access(g.exe(9));
 });
-test('forged delete path and unknown files are never deleted', async () => {
-  const f = await fixture();
+test('forged delete path and unknown files are never deleted', async (t) => {
+  const f = await fixture(t);
   const unknown = resolve(dirname(f.exe(9)), 'notes.txt');
   await writeFile(unknown, 'keep');
   const plan = await planInstallerRetention(f);
@@ -133,8 +135,8 @@ test('forged delete path and unknown files are never deleted', async () => {
   await access(f.exe(9));
 });
 
-test('new candidate prunes older candidates but preserves accepted current until promotion', async () => {
-  const f = await fixture();
+test('new candidate prunes older candidates but preserves accepted current until promotion', async (t) => {
+  const f = await fixture(t);
   const current = JSON.parse(await readFile(f.current, 'utf8'));
   await mkdir(dirname(f.exe(20)), { recursive: true });
   await writeFile(f.exe(20), 'new candidate');
@@ -173,8 +175,8 @@ test('new candidate prunes older candidates but preserves accepted current until
   await assert.rejects(access(f.exe(19)));
 });
 
-test('preserved attempts leave all earlier EXEs intact before and after switching current', async () => {
-  const f = await fixture();
+test('preserved attempts leave all earlier EXEs intact before and after switching current', async (t) => {
+  const f = await fixture(t);
   const id = 'fedcba098765-aB9Cx0';
   const candidatePath = resolve(
     f.root,

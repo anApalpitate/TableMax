@@ -1,15 +1,9 @@
+import { efficiencyTestDirectory } from '../build/efficiency-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
-import {
-  mkdtemp,
-  mkdir,
-  writeFile,
-  readFile,
-  rename,
-  lstat,
-} from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { mkdir, writeFile, readFile, rename } from 'node:fs/promises';
+import { join } from 'node:path';
 import {
   createBlob,
   createSignedCatalog,
@@ -23,12 +17,11 @@ import { selectRetainedGameRelease } from './game-packages.mjs';
 const keys = generateKeyPairSync('ed25519');
 const publicKey = keys.publicKey.export({ type: 'spki', format: 'pem' });
 const privateKey = keys.privateKey.export({ type: 'pkcs8', format: 'pem' });
-async function fixture() {
-  const root = process.env.TABLEMAX_PACKAGE_TASK_ROOT ?? 'tmp';
-  assert.match(root, /^tmp(?:\/[a-z0-9][a-z0-9-]{0,95})?$/);
-  const stat = await lstat(root);
-  assert.ok(stat.isDirectory() && !stat.isSymbolicLink());
-  const directory = await mkdtemp(resolve(root, 'efficiency-build-'));
+async function fixture(t) {
+  const parent = process.env.TABLEMAX_PACKAGE_TASK_ROOT;
+  if (parent !== undefined)
+    assert.match(parent, /^tmp(?:\/[a-z0-9][a-z0-9-]{0,95})?$/);
+  const directory = await efficiencyTestDirectory(t, parent);
   const before = join(directory, 'before'),
     after = join(directory, 'after');
   await mkdir(before);
@@ -106,8 +99,8 @@ async function fixture() {
   };
 }
 
-test('new platform catalog retains original signed game records and exact trusted blob bytes', async () => {
-  const f = await fixture();
+test('new platform catalog retains original signed game records and exact trusted blob bytes', async (t) => {
+  const f = await fixture(t);
   const reuse = await loadTrustedBlobReuse([f.before], { publicKey });
   const code = await createBlob('code', f.records, f.after, 'v1.0.7', {
     reuse,
@@ -147,8 +140,8 @@ test('new platform catalog retains original signed game records and exact truste
   assert.deepEqual(verified.histories[0].catalog, f.catalog);
 });
 
-test('single code change preserves exact trusted resource bytes and recompresses only code', async () => {
-  const f = await fixture();
+test('single code change preserves exact trusted resource bytes and recompresses only code', async (t) => {
+  const f = await fixture(t);
   const reuse = await loadTrustedBlobReuse([f.before], { publicKey });
   const changed = f.records.map((item) => ({
     ...item,
@@ -175,8 +168,8 @@ test('single code change preserves exact trusted resource bytes and recompresses
   assert.equal(reuse.evidence[0].archiveSha256, f.resource.archiveSha256);
 });
 
-test('only new code uses STORE and both archive generations verify against the production reader', async () => {
-  const f = await fixture();
+test('only new code uses STORE and both archive generations verify against the production reader', async (t) => {
+  const f = await fixture(t);
   const reuse = await loadTrustedBlobReuse([f.before], { publicKey });
   const records = f.records.map(({ path, data }) => ({
     path,
@@ -231,8 +224,8 @@ test('only new code uses STORE and both archive generations verify against the p
   );
 });
 
-test('untrusted directory signature and archive corruption fail closed', async () => {
-  const f = await fixture();
+test('untrusted directory signature and archive corruption fail closed', async (t) => {
+  const f = await fixture(t);
   const wrong = generateKeyPairSync('ed25519').publicKey.export({
     type: 'spki',
     format: 'pem',
@@ -248,8 +241,8 @@ test('untrusted directory signature and archive corruption fail closed', async (
   );
 });
 
-test('signed incorrect member hashes and missing dependencies cannot become trusted reuse', async () => {
-  const f = await fixture();
+test('signed incorrect member hashes and missing dependencies cannot become trusted reuse', async (t) => {
+  const f = await fixture(t);
   f.catalog.blobs[0].files[0].sha256 = '0'.repeat(64);
   f.catalog.blobs[0].id = sha256(
     canonical({
@@ -266,14 +259,14 @@ test('signed incorrect member hashes and missing dependencies cannot become trus
     loadTrustedBlobReuse([f.before], { publicKey }),
     /member integrity/,
   );
-  const second = await fixture();
+  const second = await fixture(t);
   second.catalog.blobs = [second.catalog.blobs[0]];
   await second.sign();
   await assert.rejects(
     loadTrustedBlobReuse([second.before], { publicKey }),
     /missing-package-dependency/,
   );
-  const collision = await fixture();
+  const collision = await fixture(t);
   collision.resource.assetName = collision.code.assetName;
   await collision.sign();
   await assert.rejects(
@@ -282,8 +275,8 @@ test('signed incorrect member hashes and missing dependencies cannot become trus
   );
 });
 
-test('signed unsupported ZIP metadata and missing archive reject reuse', async () => {
-  const f = await fixture();
+test('signed unsupported ZIP metadata and missing archive reject reuse', async (t) => {
+  const f = await fixture(t);
   const archive = await readFile(join(f.before, f.resource.assetName));
   const central = archive.readUInt32LE(archive.length - 6);
   archive.writeUInt32LE(0xa0000000, central + 38);
@@ -294,7 +287,7 @@ test('signed unsupported ZIP metadata and missing archive reject reuse', async (
     loadTrustedBlobReuse([f.before], { publicKey }),
     /unsafe-zip-member/,
   );
-  const second = await fixture();
+  const second = await fixture(t);
   await rename(
     join(second.before, second.resource.assetName),
     join(second.before, 'missing.zip'),
