@@ -22,7 +22,12 @@ import {
   checkPreviousPoint,
 } from './catch-up.mjs';
 import { fileRecord } from './evidence.mjs';
-import { cleanCommit, checkSource } from './source-receipts.mjs';
+import {
+  cleanCommit,
+  checkSource,
+  localCoverage,
+  localReceipts,
+} from './source-receipts.mjs';
 import { TestHistory } from './history.mjs';
 import { preparePlan } from './plan.mjs';
 import { runPlan } from './run-plan.mjs';
@@ -349,9 +354,22 @@ test('only the complete original local receipts can identify a previous point, m
     inputs: { complete: true },
   };
   const scope = 'tooling';
+  const target = process.platform + '-' + process.arch;
+  const localSelection = {
+    target,
+    blocked: [],
+    obligations: [
+      { id: metadata.id, mode: 'automatic', target },
+      {
+        id: 'other-host',
+        target: target === 'win32-x64' ? 'darwin-arm64' : 'win32-x64',
+        mode: 'manual',
+      },
+    ],
+  };
   const checks = preparePlan(
     root,
-    { version: 2, tests: [metadata] },
+    { version: 2, tests: [metadata], localSelection },
     undefined,
     scope,
   );
@@ -365,6 +383,38 @@ test('only the complete original local receipts can identify a previous point, m
   assert.equal(r.run.state, 'passed');
   const point = r.localReceipts;
   assert.equal(point.commit, commit);
+  assert.equal(point.coverage, localCoverage(checks));
+  for (const change of [
+    (x) => delete x.localSelection,
+    (x) => x.localSelection.blocked.push('unknown-reader'),
+    (x) =>
+      x.localSelection.obligations.push({
+        id: 'game/uno',
+        mode: 'manual',
+        target,
+      }),
+    (x) =>
+      x.localSelection.obligations.push({
+        id: 'documents',
+        mode: 'manual',
+        target: 'portable',
+      }),
+    (x) =>
+      x.localSelection.obligations.push({
+        id: 'missing',
+        mode: 'automatic',
+        target,
+      }),
+    (x) => (x.localSelection.obligations[0].mode = 'outside'),
+    (x) => (x.tests[0].binding.reusable = false),
+    (x) => x.tests[0].binding.value.gaps.push('runtime declaration missing'),
+    (x) => (x.tests[0].decision = 'reuse'),
+  ]) {
+    const plan = structuredClone(checks);
+    change(plan);
+    assert.equal(localCoverage(plan), undefined);
+    assert.equal(localReceipts(root, plan, r), undefined);
+  }
   const current = point.platform;
   assert(checkPreviousPoint(root, point, current, scope).accepted);
   assert.equal(
@@ -391,6 +441,8 @@ test('only the complete original local receipts can identify a previous point, m
   );
   for (const invalid of [
     null,
+    { ...point, version: 1 },
+    { ...point, coverage: 'a'.repeat(64) },
     { ...point, results: [] },
     { ...point, required: ['local-fixture', 'not-complete'] },
     { ...point, commit: '0'.repeat(40) },
@@ -401,6 +453,14 @@ test('only the complete original local receipts can identify a previous point, m
   const proof = point.results[0];
   const planPath = join(root, output, 'runs', r.runId, 'prepared.json');
   const initial = readFileSync(planPath);
+  const hidden = JSON.parse(initial);
+  hidden.localSelection.obligations.push({
+    id: 'game/uno',
+    target,
+    mode: 'manual',
+  });
+  writeFileSync(planPath, JSON.stringify(hidden));
+  assert(!checkPreviousPoint(root, point, current, scope).accepted);
   const changed = JSON.parse(initial);
   changed.tests.push({ ...changed.tests[0], id: 'missing' });
   writeFileSync(planPath, JSON.stringify(changed));

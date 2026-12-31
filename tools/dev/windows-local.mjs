@@ -1,24 +1,14 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { readFile, rmdir } from 'node:fs/promises';
+import { rmdir } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { buildProject } from '../build/build.mjs';
-import {
-  inventory,
-  lock,
-  discover,
-  validateInputs,
-} from '../build/module-build.mjs';
-import { createReadPhase } from '../build/read-phase.mjs';
-import {
-  buildDirectory,
-  verifyFrozenSnapshot,
-  verifyOutputParent,
-} from '../build/dual-inputs.mjs';
+import { lock } from '../build/module-build.mjs';
+import { buildDirectory } from '../build/dual-inputs.mjs';
+import { inspectAssembly } from './runtime-manifest.mjs';
 import { normalizeBuiltExecutableSecurity } from '../shared/windows-executable-security.mjs';
-import { hash } from '../maintenance/task-outputs.mjs';
 import { createDevelopmentSession } from './session.mjs';
 import {
   beginWindowsTask,
@@ -44,47 +34,14 @@ export function sessionEnvironment(env, profile, lan = false) {
 }
 
 export async function checkAssembly(build) {
-  const output = buildDirectory(false, true);
-  assert.equal(build.output, output);
+  assert.equal(build.output, buildDirectory(false, true));
   assert.equal(build.sharedRuntime, undefined);
-  await verifyOutputParent(output);
-  const raw = await readFile(build.snapshotPath);
-  const snapshot = JSON.parse(raw);
-  assert.equal(snapshot.id, build.id);
   assert.equal(
-    snapshot.sharedRuntime,
-    undefined,
-    'A shared-only snapshot cannot start a host',
+    resolve(build.snapshotPath),
+    resolve('build/snapshots', build.id + '.json'),
   );
-  await verifyFrozenSnapshot(snapshot, build.snapshotPath, raw);
-  const phase = createReadPhase('development-launch');
-  for (const unit of snapshot.units) await validateInputs(unit, phase);
-  assert.deepEqual(
-    snapshot.modules,
-    (await discover()).filter((game) => !game.internal),
-    'Changed development catalog',
-  );
-  const digest = JSON.parse(
-    await readFile(resolve('build/snapshots', build.id + '-assembly.json')),
-  );
-  assert.equal(digest.snapshot, build.id);
-  assert.equal(digest.sha256, hash(JSON.stringify(digest.files)));
-  assert.deepEqual(
-    await inventory(output),
-    digest.files,
-    'Stale Windows assembly',
-  );
-  const marker = JSON.parse(
-    await readFile(join(output, '.tablemax-development.json')),
-  );
-  assert.deepEqual(marker, {
-    version: 1,
-    repositoryRoot: process.cwd(),
-    outputDirectory: output,
-  });
-  assert(digest.files.some((f) => f.path === 'TableMax.exe'));
-  await verifyFrozenSnapshot(snapshot, build.snapshotPath, raw);
-  return digest.sha256;
+  const { assembly } = await inspectAssembly(build.id, false);
+  return assembly.sha256;
 }
 
 async function probe(exe, env, stopped) {

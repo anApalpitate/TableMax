@@ -154,6 +154,7 @@ export function preparePlan(
     version: 2,
     scope,
     changes: changes ?? null,
+    ...(plan.localSelection ? { localSelection: plan.localSelection } : {}),
     tests,
     timings: {
       planningMs: performance.now() - planningStarted,

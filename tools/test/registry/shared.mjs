@@ -15,6 +15,10 @@ export default [
     },
   ],
   [
+    'tools/test/runner/runtime-handoff.test.mjs',
+    { scopes: ['tooling', 'shared'], preset: { complete: false } },
+  ],
+  [
     'tools/test/runner/catch-up.test.mjs',
     { scopes: ['tooling'], preset: { complete: false } },
   ],

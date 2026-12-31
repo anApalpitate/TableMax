@@ -66,7 +66,7 @@ git rev-list --left-right --count 'HEAD...@{upstream}'
 
 普通工作延续上面的分支分工。要试双机候选，Windows 和 Mac 都可运行 `pnpm dev -- --dual doctor` 和 `pnpm dev -- --dual`。记录程序输出的任务 ID，重开、停止和回收见[本机命令表](../../tools/dev/README.md#双机候选入口)。新依赖还没准备好时，先看诊断，不把另一台的缓存复制过来。
 
-Windows 收工时请 Codex 只提交本任务已验改动，交接完整 SHA 和未结 ID。Mac 接手先固定该提交，做[只读补验](../../tools/test/README.md#mac-离线后的只读补验)，再按[分平台计划](../../tools/test/README.md#双机选测与本机执行)跑本机检查。原生工作集中查看[Mac 清单](../tasks/dual-platform/mac-handoff.md)。主干又前进时先完成当前目标，再算新增区间。
+Windows 收工时请 Codex 只提交本任务已验改动，交接完整 SHA 和未结 ID。需要对照产物时再附[共享文件参考值](../../tools/test/README.md#交接时核对共享文件)。Mac 接手先固定该提交，做[只读补验](../../tools/test/README.md#mac-离线后的只读补验)，再按[分平台计划](../../tools/test/README.md#双机选测与本机执行)跑本机检查。原生工作集中查看[Mac 清单](../tasks/dual-platform/mac-handoff.md)。主干又前进时先完成当前目标，再算新增区间。
 
 ## 收工与换机
 

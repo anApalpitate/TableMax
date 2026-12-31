@@ -14,6 +14,7 @@ import {
   matchesLocalEnvironment,
 } from './evidence.mjs';
 import { parseScope } from './scopes.mjs';
+import { localCoverage } from './source-receipts.mjs';
 import { platformPlan, routePath, targets } from './platform-plan.mjs';
 import { versionIdentity } from '../../shared/application-version.mjs';
 
@@ -150,7 +151,8 @@ export function checkPreviousPoint(root, point, platform, scope) {
   const reject = (reason) => ({ accepted: false, reason });
   if (
     !scope ||
-    point?.version !== 1 ||
+    point?.version !== 2 ||
+    !/^[a-f0-9]{64}$/.test(point.coverage) ||
     !fullSha.test(point.commit) ||
     point.platform !== platform ||
     point.scope !== scope ||
@@ -180,6 +182,7 @@ export function checkPreviousPoint(root, point, platform, scope) {
       summary.executed !== point.required.length ||
       keyOf(summary.localReceipts ?? null) !== keyOf(point) ||
       original.scope !== scope ||
+      localCoverage(original) !== point.coverage ||
       keyOf(original.tests.map((t) => t.id)) !== keyOf(point.required) ||
       original.tests.some(
         (t) => t.sourceCommit !== point.commit || t.decision !== 'execute',

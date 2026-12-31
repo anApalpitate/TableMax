@@ -11,7 +11,7 @@ import {
 import { platformPlan } from './platform-plan.mjs';
 import { localFile } from './evidence.mjs';
 import { preparePlan } from './plan.mjs';
-import { cleanCommit } from './source-receipts.mjs';
+import { cleanCommit, localCoverage } from './source-receipts.mjs';
 
 assertWorkspaceRoot();
 const { values, positionals, tokens } = parseArgs({
@@ -58,6 +58,11 @@ const { tests, ...summary } = plan;
 const changes = { version: 1, files: plan.inputs };
 const raw = {
   version: 2,
+  localSelection: {
+    target: plan.target,
+    blocked: plan.blocked,
+    obligations: plan.obligations,
+  },
   tests: sourceCommit
     ? tests.map((item) => ({ ...item, sourceCommit }))
     : tests,
@@ -70,6 +75,7 @@ console.log(
     {
       ...summary,
       sourceCommit,
+      eligibleForLocalReceipt: Boolean(sourceCommit && localCoverage(prepared)),
       local: prepared.tests.map(({ id, decision, reason }) => ({
         id,
         decision,
