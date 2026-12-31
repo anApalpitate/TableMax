@@ -459,27 +459,29 @@ export async function macMain(
         JSON.stringify(await checkMacTables(staged, task, exe)),
       );
     const probe = v.action === 'probe';
-    const data = probe
-      ? await mkdtemp(join(task.work, 'probe-'))
-      : task.profile(v.mode, staged.manifestSha256);
-    console.log(JSON.stringify({ data, task: v.task, lan: !!v.lan }));
-    await launch(
-      exe,
-      [
-        '--runtime',
-        staged.output,
-        '--runtime-sha256',
-        staged.manifestSha256,
-        '--data-dir',
-        data,
-        ...(probe
-          ? ['--hidden', v.dual ? '--verify-invitation' : '--verify-bridge']
-          : []),
-        ...(v.lan ? ['--lan'] : []),
-      ],
-      task,
-      probe,
-    );
+    const open = async (data) => {
+      console.log(JSON.stringify({ data, task: v.task, lan: !!v.lan }));
+      await launch(
+        exe,
+        [
+          '--runtime',
+          staged.output,
+          '--runtime-sha256',
+          staged.manifestSha256,
+          '--data-dir',
+          data,
+          ...(probe
+            ? ['--hidden', v.dual ? '--verify-invitation' : '--verify-bridge']
+            : []),
+          ...(v.lan ? ['--lan'] : []),
+        ],
+        task,
+        probe,
+      );
+    };
+    if (probe) return task.probe(open);
+    const data = task.profile(v.mode, staged.manifestSha256);
+    await open(data);
     task.seal(data);
   });
 }

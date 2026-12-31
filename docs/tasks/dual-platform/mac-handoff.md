@@ -1,6 +1,6 @@
 # Mac 独立接续清单
 
-对应[双机迁移](migration.md)，请在 Mac 端独立执行。Windows [实施记录](windows.md)只提供对照，不计作 Mac 通过。
+对应[双机迁移](migration.md)。本轮进展、失败与复验见[Mac 实施记录](mac.md)。Windows [实施记录](windows.md)只提供对照，不计作 Mac 通过。
 
 ## 第一轮接手
 

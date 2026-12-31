@@ -10,6 +10,7 @@ import {
   rmSync,
   unlinkSync,
   linkSync,
+  renameSync,
 } from 'node:fs';
 import {
   beginMacTask,
@@ -179,6 +180,60 @@ test('only the task holding the private pipe can request a graceful stop and ret
     /closed/,
   );
 });
+test('a timed-out probe keeps its failure and only a reviewed disposable inventory can be retired', async (t) => {
+  const root = fixture(t);
+  const run = (fn) => withMacTask(root, task, fn);
+  let path;
+  await assert.rejects(
+    run((s) =>
+      s.probe((dir) => {
+        path = dir;
+        mkdirSync(join(dir, 'games', '.staging'), { recursive: true });
+        writeFileSync(join(dir, 'games/index.json'), '{}');
+        writeFileSync(join(dir, 'room.sqlite'), 'fixture');
+        throw Error('Management page timed out');
+      }),
+    ),
+    /timed out/,
+  );
+  const preview = await run((s) => s.preview());
+  assert.equal(Object.keys(preview.items).length, 1);
+  assert.deepEqual(preview.unknown, []);
+  assert(existsSync(path));
+  assert.equal((await run((s) => s.close(preview.digest))).status, 'closed');
+  assert(!existsSync(path));
+});
+
+test('a failed probe never adopts an unrelated file or a replacement directory', async (t) => {
+  const root = fixture(t);
+  await withMacTask(root, task, async (s) => {
+    for (const replace of [false, true]) {
+      let file;
+      await assert.rejects(
+        s.probe((dir) => {
+          if (replace) {
+            renameSync(dir, dir + '-old');
+            mkdirSync(dir);
+          }
+          file = join(dir, replace ? 'room.sqlite' : 'keep.txt');
+          writeFileSync(file, 'user');
+          throw Error('startup failed');
+        }),
+        (e) => {
+          assert(e instanceof AggregateError);
+          assert.match(e.errors[0].message, /startup failed/);
+          assert.match(
+            e.errors[1].message,
+            replace ? /replaced/ : /Unknown session member/,
+          );
+          return true;
+        },
+      );
+      assert.equal(readFileSync(file, 'utf8'), 'user');
+    }
+  });
+});
+
 test('a zero exit alone does not confirm a saved close or a passing probe', async (t) => {
   const root = fixture(t);
   await withMacTask(root, task, async (s) => {

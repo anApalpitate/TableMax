@@ -6,7 +6,7 @@ import { createInterface } from 'node:readline';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { mkdtemp, realpath } from 'node:fs/promises';
+import { realpath } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { inventory } from '../build/module-build.mjs';
@@ -57,10 +57,9 @@ export async function smoke(
     : [proof.variants]) {
     const key = all ? keys[0] : 'uno';
     console.log('Checking saved Worker decision: ' + key);
-    checks.push(await check(keys, key));
+    checks.push(await task.probe((data) => check(keys, key, data)));
   }
-  async function check(keys, key) {
-    const dataDir = await mkdtemp(join(task.work, 'probe-'));
+  async function check(keys, key, dataDir) {
     let serviceDrains = 0,
       nativeDrains = 0;
     if (nativeWindow) nativeDrains += await nativeWindow(dataDir);
@@ -261,7 +260,6 @@ export async function smoke(
       assert.equal(serviceDrains, 2);
       assert.equal(nativeDrains, nativeWindow ? 2 : 0);
     }
-    task.seal(dataDir);
     return {
       key,
       decisions: before.history.length,

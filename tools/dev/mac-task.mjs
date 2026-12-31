@@ -8,8 +8,9 @@ import {
   unlinkSync,
   lstatSync,
   mkdirSync,
+  mkdtempSync,
 } from 'node:fs';
-import { basename } from 'node:path';
+import { basename, join } from 'node:path';
 import {
   activeTask,
   beginTask,
@@ -144,6 +145,39 @@ export async function withMacTask(root, id, action) {
       else mkdirSync(path, { mode: 0o700 });
       return path;
     }
+    // A failed disposable probe is still ours to review. Its inventory is
+    // never a save receipt and it is never selected as a development profile.
+    async function probe(run) {
+      const path = mkdtempSync(join(work, 'probe-'));
+      const before = lstatSync(path, { bigint: true });
+      function register() {
+        const after = lstatSync(path, { bigint: true });
+        assert(
+          after.isDirectory() &&
+            before.dev === after.dev &&
+            before.ino === after.ino,
+          'Probe directory was replaced',
+        );
+        seal(path);
+      }
+      let result;
+      try {
+        result = await run(path);
+      } catch (failure) {
+        try {
+          register();
+        } catch (error) {
+          throw new AggregateError(
+            [failure, error],
+            failure.message + ' — ' + error.message,
+            { cause: error },
+          );
+        }
+        throw failure;
+      }
+      register();
+      return result;
+    }
     function preview() {
       const items = Object.keys(state.items).sort();
       for (const name of items) check(name);
@@ -187,6 +221,7 @@ export async function withMacTask(root, id, action) {
       findRuntime,
       seal,
       profile,
+      probe,
       preview,
       close,
       session,
