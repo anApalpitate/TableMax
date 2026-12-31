@@ -15,6 +15,7 @@ import { beginMacTask, withMacTask, requestMacStop } from './mac-task.mjs';
 import { parseMacArgs, launch } from './mac.mjs';
 import { paths } from '../build/stage-apple-silicon-runtime.mjs';
 import { activeTask, safe } from '../maintenance/task-outputs.mjs';
+import { closeTask } from '../maintenance/task-close.mjs';
 
 const task = 'mac-fixture',
   id = 'b'.repeat(64);
@@ -31,6 +32,10 @@ function fixture(t) {
 test('CLI refuses implicit LAN, duplicate options, missing proof and mode mixing', () => {
   assert.equal(parseMacArgs(['app', ...args]).mode, 'development');
   assert.equal(parseMacArgs(['tables', ...args]).mode, 'development');
+  assert.equal(
+    parseMacArgs(['tables', '--task=' + task, '--node-archive=archive']).mode,
+    'development',
+  );
   assert.equal(parseMacArgs(['smoke', ...args, '--all']).all, true);
   assert.equal(parseMacArgs(['dev', ...args]).lan, undefined);
   assert.equal(parseMacArgs(['dev', ...args, '--lan']).lan, true);
@@ -118,6 +123,25 @@ test('an untracked item or hard link prevents cleanup of the workspace', async (
       /Unregistered/,
     );
     assert(existsSync(file));
+  });
+});
+
+test('refuse identity files and unfamiliar data inside a Mac session before sealing', async (t) => {
+  const root = fixture(t);
+  await withMacTask(root, task, (s) => {
+    const path = s.profile('development', id);
+    mkdirSync(join(path, 'games'));
+    const file = join(path, 'games', 'unrelated.sqlite');
+    writeFileSync(file, 'unrelated');
+    assert.throws(() => s.seal(path), /Unknown session member/);
+    assert.equal(readFileSync(file, 'utf8'), 'unrelated');
+    unlinkSync(file);
+    const assets = join(path, 'games', 'uno', 'blobs', id, 'web');
+    mkdirSync(assets, { recursive: true });
+    const protectedPath = join(assets, 'Local State');
+    writeFileSync(protectedPath, 'fixture');
+    assert.throws(() => s.seal(path), /Unknown session member/);
+    assert(existsSync(protectedPath));
   });
 });
 test('only the task holding the private pipe can request a graceful stop and retire its files', async (t) => {
@@ -227,4 +251,37 @@ test('a registered Mac web entry can be retired, unrelated HTML remains protecte
     unlinkSync(other);
     assert.equal(s.close(preview.digest).removedFiles, 1);
   });
+});
+
+test('only registered Mac data roots can retire their empty cache directories', async (t) => {
+  const root = fixture(t);
+  const run = (fn) => withMacTask(root, task, fn);
+  const dir = await run((s) => {
+    const path = s.profile('development', id);
+    assert.throws(
+      () => closeTask(root, task, { apply: true }),
+      /Mac session owner/,
+    );
+    for (const name of ['.staging', '.transactions'])
+      mkdirSync(join(path, 'games', name), { recursive: true });
+    writeFileSync(join(path, 'games/index.json'), '{}');
+    writeFileSync(
+      join(path, 'network-settings.json'),
+      '{"externalJoinUrl":null}',
+    );
+    s.seal(path);
+    return path;
+  });
+  const first = await run((s) => s.preview());
+  const extra = join(dir, 'user-folder');
+  mkdirSync(extra);
+  await assert.rejects(
+    run((s) => s.close(first.digest)),
+    /Unknown empty/,
+  );
+  assert(existsSync(extra));
+  rmSync(extra, { recursive: true });
+  const current = await run((s) => s.preview());
+  assert.equal((await run((s) => s.close(current.digest))).removedFiles, 2);
+  assert(!existsSync(join(root, 'tmp', task)));
 });

@@ -1,3 +1,4 @@
+import { macSessionMember } from './policies/macos.mjs';
 // An open task is a private namespace, never a claim on an existing tree.
 // Producers record exact members after writing. A directory is not a deletion grant.
 import assert from 'node:assert/strict';
@@ -370,15 +371,7 @@ export function allowed(task, kind, path, sha256) {
     case 'runtime':
       return runtimeMember(name);
     case 'mac-session':
-      return (
-        task.id.startsWith('mac-') &&
-        (/^runtime-[a-zA-Z0-9]{6}\/(?:node|Node-LICENSE\.txt|runtime-manifest\.json|\.tablemax-development\.json|modules\.json|server\.cjs(?:\.br)?|bot-worker\.cjs|(?:web|games|bots|preinstalled-games)\/.+)$/.test(
-          name,
-        ) ||
-          /^(?:probe-[a-zA-Z0-9]{6}|(?:dev|signed)-[a-f0-9]{64})\/(?:\.tablemax-tauri-prototype|\.tablemax-data\.json|display-settings\.json|(?:room|foundation)\.sqlite(?:-wal|-shm)?|logs\/service\.log|learning\/(?:uno-decisions-v1\.jsonl|preferences\.json)|games\/.+)$/.test(
-            name,
-          ))
-      );
+      return macSessionMember(task, name);
     case 'resource-probe':
       return /^game-resource-byte-proof-[a-zA-Z0-9]{6}\/(entry\.ts|texture\.webp)$/.test(
         name,
@@ -731,7 +724,13 @@ export function recordMacSession(root, id, dir) {
   assert.equal(ledger.owner, task.owner.nonce);
   const files = members(root, task.work + '/' + dir)
     .sort()
-    .map((path) => snapshot(root, path));
+    .map((path) => {
+      assert(
+        allowed(task, 'mac-session', path),
+        'Unexpected Mac session member',
+      );
+      return snapshot(root, path);
+    });
   assert.equal(
     hash(JSON.stringify(files)),
     ledger.items[dir]?.digest,

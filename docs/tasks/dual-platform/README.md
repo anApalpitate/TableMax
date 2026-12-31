@@ -5,7 +5,7 @@
 - **目标**。两台机器各自能从源码改游戏、构建、开桌、调试和恢复。Windows 高频工作无需等待闲置的 Mac。Mac 回来后能确定漏验了什么，不能把 Windows 结果算成 Mac 通过。
 - **依据**。2026-12-31 设计基点 `3f88a68a`，Windows x64 正式宿主为 WinForms，Apple Silicon 使用 Tauri 开发原型。源码与交付分别查[当前验收](../../reference/acceptance.md#当前源码与本地交付)和[移交记录](../../reports/apple-silicon-handoff-2026-12-31.md)。
 - **实施**。从两个分支共同的 `d6b16206` 在 `master` 分阶段试验。见[Windows 实施与验收记录](windows.md)、[Mac 接续清单](mac-handoff.md)和[迁移门槛](migration.md)。旧 M3 的[专项结果](migration.md#已知起点)不替代本轮同提交双机证据。正式交付与换壳安排不变。
-- **下一步**。Windows 已完成 S2 和 S3 的本机对照，继续验证 S4 至 S8。Mac 优先按 S0、S1 补差。独立工作可并行，双机硬门槛未全部闭合前不切换默认路径。
+- **下一步**。Windows 已推进到[本机入口](../../../tools/dev/README.md#双机候选入口)与[平台选测](../../../tools/test/README.md#双机选测与本机执行)，继续做 S7 和 S8 独立演练。Mac 优先按 S0、S1 补差。独立工作可并行，双机硬门槛未全部闭合前不切换默认路径。
 
 ## 先用起来
 

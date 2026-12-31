@@ -35,6 +35,9 @@ test('open only the correct target, reject partial builds, inherited profiles an
   assert.throws(() => localTarget('darwin', 'x64'));
   assert.throws(() => localTarget('linux', 'x64'));
   assert.throws(() => parseLocal(['dev'], 'darwin-x64'));
+  assert.throws(() => parseLocal(['tables'], 'win32-x64'), /Windows tables/);
+  assert(parseLocal(['tables'], 'darwin-arm64').task.startsWith('mac-'));
+  assert.throws(() => parseLocal(['tables', '--lan'], 'darwin-arm64'));
   for (const [target, prefix] of [
     ['darwin-arm64', 'mac-'],
     ['win32-x64', 'win-'],

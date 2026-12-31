@@ -5,7 +5,13 @@ import { readFile, rmdir } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { buildProject } from '../build/build.mjs';
-import { inventory, lock } from '../build/module-build.mjs';
+import {
+  inventory,
+  lock,
+  discover,
+  validateInputs,
+} from '../build/module-build.mjs';
+import { createReadPhase } from '../build/read-phase.mjs';
 import {
   buildDirectory,
   verifyFrozenSnapshot,
@@ -45,7 +51,19 @@ export async function checkAssembly(build) {
   const raw = await readFile(build.snapshotPath);
   const snapshot = JSON.parse(raw);
   assert.equal(snapshot.id, build.id);
+  assert.equal(
+    snapshot.sharedRuntime,
+    undefined,
+    'A shared-only snapshot cannot start a host',
+  );
   await verifyFrozenSnapshot(snapshot, build.snapshotPath, raw);
+  const phase = createReadPhase('development-launch');
+  for (const unit of snapshot.units) await validateInputs(unit, phase);
+  assert.deepEqual(
+    snapshot.modules,
+    (await discover()).filter((game) => !game.internal),
+    'Changed development catalog',
+  );
   const digest = JSON.parse(
     await readFile(resolve('build/snapshots', build.id + '-assembly.json')),
   );
@@ -65,6 +83,7 @@ export async function checkAssembly(build) {
     outputDirectory: output,
   });
   assert(digest.files.some((f) => f.path === 'TableMax.exe'));
+  await verifyFrozenSnapshot(snapshot, build.snapshotPath, raw);
   return digest.sha256;
 }
 

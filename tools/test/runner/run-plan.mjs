@@ -14,6 +14,7 @@ import {
   fingerprint,
   fileRecord,
   localFile,
+  validNativeReport,
 } from './evidence.mjs';
 import { testIdentity, compareRates, failureLimit } from './history.mjs';
 import { validateOwnedChanges } from './plan.mjs';
@@ -211,7 +212,8 @@ export async function runPlan(
           );
           if (
             (evidence.result ?? evidence.status) !== 'passed' ||
-            evidence.failures
+            evidence.failures ||
+            (item.nativeHost && !validNativeReport(current, evidence))
           )
             complete = false;
         } catch {

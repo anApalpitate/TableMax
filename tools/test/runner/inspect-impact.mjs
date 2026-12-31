@@ -149,7 +149,10 @@ function indexSources(root, inputs) {
   return { edges, link, uncertain, scanned };
 }
 
-export function inspectImpact(root, { paths = [], changes, scope = 'full' }) {
+export function inspectImpact(
+  root,
+  { paths = [], changes, scope = 'full', includePlatforms = false },
+) {
   root = resolve(root);
   const allowed = parseScope(scope);
   if (changes !== undefined && paths.length)
@@ -207,7 +210,7 @@ export function inspectImpact(root, { paths = [], changes, scope = 'full' }) {
   const { edges, link, uncertain, scanned } = indexSources(root, inputs);
   result.scanned = scanned;
   const registry = new Map();
-  for (const check of presetCandidates(root)) {
+  for (const check of presetCandidates(root, { includePlatforms })) {
     registry.set(check.script, check.scopes);
     for (const file of check.inputs.files ?? []) link(file, check.script);
   }

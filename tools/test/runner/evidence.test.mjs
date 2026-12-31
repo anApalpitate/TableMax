@@ -15,7 +15,97 @@ import {
   localFile,
   atomicJson,
   createFingerprintStage,
+  validNativeReport,
+  keyOf,
 } from './evidence.mjs';
+
+test('native proof binds an actual execution, host, engine, payload and each restored variant', (t) => {
+  const { root, index } = fixture(t);
+  const assembly = '1'.repeat(64),
+    snapshot = '2'.repeat(64),
+    hostSha256 = '3'.repeat(64);
+  const value = {
+    command: { script: 'tools/test/desktop/verify-dual-windows.mjs' },
+    combination: { snapshot, assembly, variants: ['uno:'] },
+    evidenceRequirements: { resultFile: 'native-runtime.json' },
+    environment: {
+      platform: 'win32',
+      architecture: 'x64',
+      nativeHost: 'winforms',
+      providers: { webview2: ['123.0.0.0'] },
+      runtimeFiles: [
+        { path: 'build/dual/desktop/TableMax.exe', sha256: hostSha256 },
+      ],
+    },
+    gaps: [],
+  };
+  const binding = { value, key: keyOf(value), reusable: true };
+  const result = {
+    version: 1,
+    kind: 'native-host',
+    nativeHost: 'winforms',
+    target: 'win32-x64',
+    result: 'passed',
+    hostSha256,
+    snapshot,
+    assembly,
+    engineVersion: '123.0.0.0',
+    checks: [
+      {
+        game: 'uno',
+        variant: null,
+        release: '4'.repeat(64),
+        decisions: 1,
+        drains: 2,
+        engineVersion: '123.0.0.0',
+      },
+    ],
+  };
+  assert(validNativeReport(binding, result));
+  for (const change of [
+    { kind: 'browser' },
+    { hostSha256: assembly },
+    { target: 'darwin-arm64' },
+    { engineVersion: '124' },
+    { assembly: snapshot },
+    { checks: [] },
+    { checks: [{ ...result.checks[0], drains: 1 }] },
+    { checks: [{ ...result.checks[0], decisions: 0 }] },
+    { checks: [{ ...result.checks[0], variant: 'other' }] },
+  ])
+    assert(!validNativeReport(binding, { ...result, ...change }));
+  assert(
+    !validNativeReport(
+      {
+        value: {
+          ...value,
+          command: { script: 'tools/test/desktop/adapter-contract.test.mjs' },
+        },
+      },
+      result,
+    ),
+  );
+  assert(!validNativeReport(binding, { status: 'passed' }));
+  const report = 'run/native-runtime.json',
+    exec = 'run/execution.json';
+  atomicJson(root, report, result);
+  assert.throws(() => index.save(binding, [report]), /execution record/);
+  const receipt = {
+    status: 'passed',
+    code: 0,
+    signal: null,
+    complete: true,
+    binding: value,
+    artifacts: [fileRecord(root, report)],
+  };
+  atomicJson(root, exec, { ...receipt, code: 1 });
+  assert.throws(() => index.save(binding, [report, exec]), /Incomplete native/);
+  atomicJson(root, exec, receipt);
+  index.save(binding, [report, exec]);
+  assert(index.find(binding).proof);
+  atomicJson(root, report, { result: 'passed' });
+  assert(!index.find(binding).proof);
+});
 
 function fixture(t) {
   const parent = resolve(process.env.TABLEMAX_TASK_TMP ?? 'tmp');

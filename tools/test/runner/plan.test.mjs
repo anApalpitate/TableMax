@@ -140,6 +140,37 @@ test('global failure threshold stops dispatch and never retries or counts unstar
   assert.deepEqual(result.unexecuted, ['failure-3', 'failure-4']);
   assert.equal(f.history.report(result.runId).cases.length, 3);
 });
+test('the ten-failure budget preserves the failed round and dispatches only the reviewed fix in a new round', async (t) => {
+  const f = fixture(t);
+  writeFileSync(join(f.root, f.item.script), 'process.exitCode=1;');
+  const checks = Array.from({ length: 12 }, (_, i) => ({
+    ...f.item,
+    id: 'case-' + String(i).padStart(2, '0'),
+    args: [String(i)],
+  }));
+  const prepared = f.prepare([...checks, checks[0]]);
+  assert.equal(prepared.tests.length, 12);
+  const failed = await runPlan(prepared, f.history, {
+    index: f.index,
+    limit: 10,
+  });
+  assert.equal(failed.run.state, 'stopped');
+  assert.equal(failed.executed, 10);
+  assert.equal(failed.failures, 10);
+  assert.deepEqual(failed.unexecuted, ['case-10', 'case-11']);
+  writeFileSync(join(f.root, f.item.script), 'process.exitCode=0;');
+  const fixed = f.prepare([checks[0]]);
+  assert.notEqual(fixed.tests[0].binding.key, prepared.tests[0].binding.key);
+  const corrected = await runPlan(fixed, f.history, {
+    index: f.index,
+    limit: 10,
+  });
+  assert.notEqual(corrected.runId, failed.runId);
+  assert.equal(corrected.run.state, 'passed');
+  assert.equal(corrected.executed, 1);
+  assert.equal(f.history.report(failed.runId).run.failures, 10);
+  assert.equal(f.history.report(failed.runId).cases.length, 10);
+});
 test('mutated inputs, incomplete declarations and missing required output cannot create reusable proof', async (t) => {
   const f = fixture(t);
   writeFileSync(

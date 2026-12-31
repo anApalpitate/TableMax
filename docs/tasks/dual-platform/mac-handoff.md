@@ -38,3 +38,9 @@
 - [ ] 按 [S5.1–S5.5](implementation.md#s5-宿主契约)复核 WKWebView 实际顶层来源、玩家和子帧、旧文档与回执乱序、权限和窗口切换。比较系统比例、界面缩放与全屏恢复，音频同键只获准一次。补 10 次连续重开，逐次绑定原发行、历史、退出 0、唯一排空和端口释放。用两名用户做换机、旧令牌及连接撤销、回退重开，另测现代艺术私有信息。
 - [ ] **S5.6**。独立开发 .app 的关窗、应用菜单、⌘Q，各做空闲和保存中两种，共 6 组。并发退出仅执行一次，原生宿主应报告唯一排空与子进程退出 0。另做写失败和父进程异常，未确认必须保全数据。Windows 已跑[相同管道样例](../../../tools/test/support/service-v1.json)，不能替代实机事件。
 - [ ] **S5.7**。系统临时根含链接、用户伪链接、后台 WebKit 同步停更分别复现。只允许系统根物理路径适配。确认探针已联机、实际执行，近透明窗口不拦鼠标、不抢焦点，新增 CSP 违规 0。Retina、多屏、实体手机和听感分别记录。
+
+## S6 平台选测与回收
+
+- [ ] 先按[平台选测](../../../tools/test/README.md#双机选测与本机执行)对同 SHA 的 `apps/desktop/native/DesktopContext.cs`、`apps/desktop/tauri-prototype/src/macos.rs` 做混合预览。比对 Windows 与 Mac 的应验 ID、范围、手工项和未决项。Mac 自动项不得调用 .NET、WebView2 和 PowerShell。原生工具检查须在本机具备锁定 Cargo 依赖后执行。
+- [ ] `node tools/dev/local.mjs tables` 启动本机完整 A 候选验证，保留报告的实际运行目录身份和 `bundled-arm64`。Windows 的 `--snapshot` 不可传给 Mac。见[本机对照](windows.md#s6-平台选测证据与回收)。用原件而非摘要检查证据，变化的 WebKit、Rust、Cargo.lock、命令、结果和宿主都必须使复用失效。
+- [ ] 按 [S6.3–S6.4](integration.md#s6-测试与回收)验证预览只读、预算停止，任务正常关闭时回收本任务的目录和空缓存子目录。另测被替换目录、链接、在用锁、独立 .app、用户根和未知项必须保留。不可从其他会话执行关闭。

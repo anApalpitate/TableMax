@@ -25,7 +25,7 @@ const commands = {
     'runtime',
     'sha256',
   ],
-  tables: ['task', 'mode', 'runtime', 'sha256'],
+  tables: ['task', 'mode', 'runtime', 'sha256', 'node-archive'],
   app: ['task', 'node-archive', 'runtime', 'sha256'],
   dev: ['task', 'mode', 'node-archive', 'runtime', 'sha256', 'lan'],
   probe: ['task', 'mode', 'node-archive', 'runtime', 'sha256'],

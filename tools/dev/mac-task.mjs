@@ -21,14 +21,13 @@ import {
   allowed,
 } from '../maintenance/task-outputs.mjs';
 import { closeTask } from '../maintenance/task-close.mjs';
+import { macSessionRoot as allowedName } from '../maintenance/policies/macos.mjs';
 
 // Mac sessions own only their new, private work directories. No Windows
 // process enumeration, global cache maintenance or inherited data paths.
 const read = (path) => JSON.parse(readFileSync(path, 'utf8'));
 const write = (path, value) =>
   writeFileSync(path, JSON.stringify(value), { flag: 'wx', mode: 0o600 });
-const allowedName =
-  /^(?:runtime-[a-zA-Z0-9]{6}|(?:dev|signed)-[a-f0-9]{64}|probe-[a-zA-Z0-9]{6})$/;
 
 export function beginMacTask(root, id) {
   assert.match(id, /^mac-[a-z0-9][a-z0-9-]{0,59}$/);
@@ -50,12 +49,15 @@ function context(root, id) {
   return { task, file, state, lock: safe(root, task.control + '/mac.lock') };
 }
 
-function sealed(root, dir) {
+function sealed(root, task, dir) {
   const path = safe(root, dir);
   assert(lstatSync(path).isDirectory());
   const files = members(root, dir)
     .sort()
-    .map((p) => snapshot(root, p));
+    .map((p) => {
+      assert(allowed(task, 'mac-session', p), 'Unknown session member: ' + p);
+      return snapshot(root, p);
+    });
   return {
     digest: hash(JSON.stringify(files)),
     count: files.length,
@@ -77,7 +79,7 @@ export async function withMacTask(root, id, action) {
     function check(name) {
       assert(Object.hasOwn(state.items, name), 'Not a registered session');
       assert.deepEqual(
-        sealed(root, directory(name)),
+        sealed(root, task, directory(name)),
         state.items[name],
         'Session changed outside its owner',
       );
@@ -86,7 +88,7 @@ export async function withMacTask(root, id, action) {
       const name = basename(path);
       const relative = directory(name);
       assert.equal(path, safe(root, relative));
-      state.items[name] = sealed(root, relative);
+      state.items[name] = sealed(root, task, relative);
       if (staged) {
         assert(name.startsWith('runtime-'));
         state.runtimes ??= {};
@@ -117,14 +119,7 @@ export async function withMacTask(root, id, action) {
     }
     function preview() {
       const items = Object.keys(state.items).sort();
-      for (const name of items) {
-        check(name);
-        for (const path of members(root, directory(name)))
-          assert(
-            allowed(task, 'mac-session', path),
-            'Unknown session member: ' + path,
-          );
-      }
+      for (const name of items) check(name);
       const other = closeTask(root, id);
       const unknown = other.unknown.filter(
         (path) => !items.some((name) => path.startsWith(directory(name) + '/')),
@@ -147,7 +142,10 @@ export async function withMacTask(root, id, action) {
       assert(!before.unknown.length, 'Unregistered task inputs remain');
       for (const name of Object.keys(state.items))
         if (!name.startsWith('runtime-')) recordMacSession(root, id, name);
-      const result = closeTask(root, id, { apply: true });
+      const result = closeTask(root, id, {
+        apply: true,
+        macSession: { session, digest: hash(JSON.stringify(state)) },
+      });
       unlinkSync(file);
       return {
         id,

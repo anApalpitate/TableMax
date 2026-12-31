@@ -13,6 +13,7 @@ Apple Silicon 从[开发移交](../../docs/reference/apple-silicon.md)进入。�
 | 开独立开发局 | `pnpm dev -- --dual`                                               | 相当于 `node tools/dev/local.mjs dev`。记录首行任务 ID 和装配摘要。正式游戏集合，开发数据，默认回环                                                              |
 | 隐藏桥接检查 | `node tools/dev/local.mjs probe`                                   | 检查实际管理窗口与桌面通道并退出。隐藏测试不代表实体屏幕或真实局域网                                                                                             |
 | 重开         | `node tools/dev/local.mjs dev --task=任务ID`                       | 仅在同一检出复用本机的开发任务。换身份后用新任务，旧数据保留                                                                                                     |
+| Mac 八款桌面 | `node tools/dev/local.mjs tables`                                  | 本机源码及归档，逐款验证恢复和实际 WKWebView。Windows 走[完整快照检查](../test/README.md#双机选测与本机执行)                                                     |
 | 请求停止     | `node tools/dev/local.mjs stop --task=任务ID`                      | 在第二终端发起，等启动终端确认排空及退出。请求已送达不代表已经保存                                                                                               |
 | 预览         | `node tools/dev/local.mjs preview --task=任务ID`                   | 复核文件、总量和摘要。需要继续开发的任务暂不关闭                                                                                                                 |
 | 回收         | `node tools/dev/local.mjs close --task=任务ID --digest=刚才的摘要` | 删除已登记的该任务副本。摘要过期、未知或有在用锁时保留现场，先排查                                                                                               |

@@ -1,4 +1,4 @@
-// Only injected by the local Mac debug host into an isolated restored room.
+// Run only in an isolated restored room by the Mac debug or Windows test host.
 // Never request the session credential or issue a room command.
 (async () => {
   const prefix = 'TableMax prototype bridge:';

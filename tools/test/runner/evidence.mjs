@@ -14,6 +14,7 @@ import { release } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import ts from 'typescript';
+import { verificationScopes } from '../registry/index.mjs';
 import { activeTask, recordOutputs } from '../../maintenance/task-outputs.mjs';
 
 export const digest = (bytes) =>
@@ -45,9 +46,20 @@ export function createFingerprintStage() {
 function environmentFacts(providers, stage) {
   const facts = {};
   for (const provider of providers ?? []) {
-    if (!['webview2', 'powershell'].includes(provider))
+    if (
+      ![
+        'webview2',
+        'powershell',
+        'wkwebview',
+        'apple-sdk',
+        'dotnet-sdk',
+      ].includes(provider)
+    )
       throw new Error('Unknown environment provider');
-    if (process.platform !== 'win32')
+    const mac = provider === 'wkwebview' || provider === 'apple-sdk';
+    if (mac && (process.platform !== 'darwin' || process.arch !== 'arm64'))
+      throw new Error('Apple Silicon environment required');
+    if (!mac && process.platform !== 'win32')
       throw new Error('Windows environment required');
     if (stage.environmentCache.has(provider)) {
       facts[provider] = stage.environmentCache.get(provider);
@@ -58,11 +70,54 @@ function environmentFacts(providers, stage) {
         ? '$PSVersionTable.PSVersion.ToString()'
         : "Get-ItemProperty 'HKCU:\\Software\\Microsoft\\EdgeUpdate\\Clients\\*','HKLM:\\Software\\WOW6432Node\\Microsoft\\EdgeUpdate\\Clients\\*','HKLM:\\Software\\Microsoft\\EdgeUpdate\\Clients\\*' -ErrorAction SilentlyContinue | Where-Object { $_.name -match 'WebView2' } | Select-Object -ExpandProperty pv -Unique; exit 0";
     const started = performance.now();
-    const value = execFileSync(
-      'powershell.exe',
-      ['-NoProfile', '-NonInteractive', '-Command', command],
-      { encoding: 'utf8', windowsHide: true, timeout: 15000 },
-    ).trim();
+    const run = (program, args) =>
+      execFileSync(program, args, {
+        encoding: 'utf8',
+        timeout: 15000,
+        windowsHide: true,
+      }).trim();
+    const value =
+      provider === 'dotnet-sdk'
+        ? JSON.parse(
+            run(process.execPath, [
+              fileURLToPath(new URL('../../dev/local.mjs', import.meta.url)),
+              'doctor',
+            ]),
+          ).facts.dotnet
+        : mac
+          ? (provider === 'wkwebview'
+              ? [
+                  run('/usr/bin/sw_vers', ['-buildVersion']),
+                  run('/usr/bin/plutil', [
+                    '-extract',
+                    'CFBundleVersion',
+                    'raw',
+                    '-o',
+                    '-',
+                    '/System/Library/Frameworks/WebKit.framework/Resources/Info.plist',
+                  ]),
+                ]
+              : [
+                  run('/usr/bin/xcrun', [
+                    '--sdk',
+                    'macosx',
+                    '--show-sdk-version',
+                  ]),
+                  run('rustc', ['-vV']),
+                  run('cargo', ['--version']),
+                ]
+            )
+              .map((value) => {
+                if (!value)
+                  throw Error('Missing ' + provider + ' environment fact');
+                return value;
+              })
+              .join('\n')
+          : execFileSync(
+              'powershell.exe',
+              ['-NoProfile', '-NonInteractive', '-Command', command],
+              { encoding: 'utf8', windowsHide: true, timeout: 15000 },
+            ).trim();
     stage.metrics.environmentQueries++;
     stage.metrics.environmentMs += performance.now() - started;
     if (!value)
@@ -282,6 +337,55 @@ export function fingerprint(root, item, options = {}) {
     if (existsSync(resolve(root, path))) visit(path);
   if (item.inputs?.complete !== true)
     gaps.push('Runtime data/resource dependency declaration is incomplete');
+  if (item.nativeHost !== undefined) {
+    const providers = {
+      winforms: ['webview2'],
+      'tauri-windows': ['webview2'],
+      'tauri-macos': ['wkwebview', 'apple-sdk'],
+    };
+    if (!Object.hasOwn(providers, item.nativeHost))
+      throw Error('Unknown native host');
+    const apple = item.nativeHost === 'tauri-macos';
+    const target = apple ? 'darwin-arm64' : 'win32-x64';
+    const binary =
+      item.nativeHost === 'winforms'
+        ? 'TableMax.exe'
+        : apple
+          ? 'tablemax-tauri-prototype'
+          : 'tablemax-tauri-prototype.exe';
+    if (process.platform + '-' + process.arch !== target)
+      gaps.push('Native host does not match this machine');
+    if (
+      !Array.isArray(item.runtimeFiles) ||
+      !item.runtimeFiles.some(
+        (f) => f.replaceAll('\\', '/').split('/').at(-1) === binary,
+      ) ||
+      !providers[item.nativeHost].every((x) =>
+        item.environmentProviders?.includes(x),
+      )
+    )
+      gaps.push('Native host needs its binary and environment binding');
+    if (
+      !item.resultFile ||
+      verificationScopes[item.script]?.nativeHost !== item.nativeHost ||
+      item.script.endsWith('.test.mjs') ||
+      item.runtime === 'vitest'
+    )
+      gaps.push(
+        'Native verification needs a dedicated host check with refreshed evidence',
+      );
+    if (
+      item.nativeHost === 'winforms' &&
+      !(item.environmentProviders ?? []).includes('dotnet-sdk')
+    )
+      gaps.push('WinForms verification needs the matching .NET SDK');
+    if (item.nativeHost.startsWith('tauri-'))
+      visit('apps/desktop/tauri-prototype/Cargo.lock');
+    if (item.nativeHost === 'winforms') {
+      visit('tools/dev/doctor.mjs');
+      visit('tools/build/setup-desktop.mjs');
+    }
+  }
   if (item.delivery && !(item.environmentProviders ?? []).includes('webview2'))
     gaps.push(
       'Actual EXE evidence requires current WebView2 environment binding',
@@ -293,7 +397,18 @@ export function fingerprint(root, item, options = {}) {
     gaps.push('PowerShell version binding is missing');
   const value = {
     format: 1,
-    method: ['evidence.mjs', 'plan.mjs', 'run-plan.mjs'].map((name) => {
+    method: [
+      'evidence.mjs',
+      'plan.mjs',
+      'run-plan.mjs',
+      ...(item.nativeHost
+        ? [
+            '../registry/index.mjs',
+            '../registry/windows.mjs',
+            '../registry/macos.mjs',
+          ]
+        : []),
+    ].map((name) => {
       const path = fileURLToPath(new URL(name, import.meta.url));
       const within = relative(root, path);
       if (!within.startsWith('..' + sep) && !isAbsolute(within))
@@ -323,6 +438,7 @@ export function fingerprint(root, item, options = {}) {
     },
     files: [...files.values()].sort((a, b) => a.path.localeCompare(b.path)),
     environment: {
+      nativeHost: item.nativeHost,
       declared: item.environment ?? {},
       providers: environmentFacts(item.environmentProviders, stage),
       node: process.versions.node,
@@ -332,7 +448,9 @@ export function fingerprint(root, item, options = {}) {
       sound: 'off',
       runtimeFiles: (item.runtimeFiles ?? []).map((path) => ({
         path,
-        sha256: digest(readFileSync(path)),
+        sha256: digest(
+          readFileSync(item.nativeHost ? localFile(root, path) : path),
+        ),
       })),
       variables: Object.fromEntries(
         (item.envKeys ?? []).map((key) => [key, process.env[key] ?? null]),
@@ -378,6 +496,84 @@ function evidenceRecord(root, path) {
   }
   return record;
 }
+// A green summary, script mock, wrong binary or different actual engine
+// cannot establish that the reviewed native host completed this check.
+export function validNativeReport(binding, report) {
+  const { environment, combination, command } = binding.value;
+  const host = environment.nativeHost;
+  if (!host) return true;
+  const engine =
+    environment.providers[host === 'tauri-macos' ? 'wkwebview' : 'webview2'];
+  const binary =
+    host === 'winforms'
+      ? 'TableMax.exe'
+      : host === 'tauri-macos'
+        ? 'tablemax-tauri-prototype'
+        : 'tablemax-tauri-prototype.exe';
+  return !!(
+    verificationScopes[command.script]?.nativeHost === host &&
+    report?.version === 1 &&
+    report.kind === 'native-host' &&
+    report.result === 'passed' &&
+    !report.failures &&
+    report.nativeHost === host &&
+    report.target === environment.platform + '-' + environment.architecture &&
+    engine?.includes(report.engineVersion) &&
+    environment.runtimeFiles.some(
+      (f) =>
+        f.path.replaceAll('\\', '/').split('/').at(-1) === binary &&
+        f.sha256 === report.hostSha256,
+    ) &&
+    /^[a-f0-9]{64}$/.test(report.snapshot) &&
+    report.snapshot === combination.snapshot &&
+    /^[a-f0-9]{64}$/.test(report.assembly) &&
+    report.assembly === combination.assembly &&
+    Array.isArray(report.checks) &&
+    report.checks.length &&
+    Array.isArray(combination.variants) &&
+    report.checks.length === combination.variants.length &&
+    report.checks.every(
+      (c, i) =>
+        c.game + ':' + (c.variant ?? '') === combination.variants[i] &&
+        /^[a-f0-9]{64}$/.test(c.release) &&
+        c.drains === 2 &&
+        Number.isInteger(c.decisions) &&
+        c.decisions >= 1 &&
+        c.engineVersion === report.engineVersion,
+    )
+  );
+}
+function confirmNativeProof(root, binding, artifacts) {
+  // Existing generic evidence can be an independent screenshot or an audit
+  // without an environment block. Never interpret it as a native claim.
+  if (!binding.value.environment?.nativeHost) return;
+  const file = binding.value.evidenceRequirements.resultFile;
+  const exact = artifacts.filter((a) => a.path.endsWith('/' + file));
+  if (
+    exact.length !== 1 ||
+    !validNativeReport(
+      binding,
+      JSON.parse(readFileSync(localFile(root, exact[0].path))),
+    )
+  )
+    throw Error('Missing or mismatched native result');
+  const receipt = artifacts.find(
+    (a) => a.path === exact[0].path.slice(0, -file.length) + 'execution.json',
+  );
+  if (!receipt) throw Error('Missing native execution record');
+  const actual = JSON.parse(readFileSync(localFile(root, receipt.path)));
+  if (
+    actual.status !== 'passed' ||
+    !actual.complete ||
+    actual.code !== 0 ||
+    actual.signal ||
+    keyOf(actual.binding) !== binding.key ||
+    !actual.artifacts?.some(
+      (f) => f.path === exact[0].path && f.sha256 === exact[0].sha256,
+    )
+  )
+    throw Error('Incomplete native execution record');
+}
 export class EvidenceIndex {
   constructor(root, directory) {
     this.root = root;
@@ -415,6 +611,7 @@ export class EvidenceIndex {
           JSON.stringify(artifact)
         )
           throw new Error('Evidence content changed');
+      confirmNativeProof(this.root, binding, proof.artifacts);
       return {
         proof,
         path,
@@ -442,6 +639,7 @@ export class EvidenceIndex {
       artifacts: artifacts.map((path) => evidenceRecord(this.root, path)),
       details,
     };
+    confirmNativeProof(this.root, binding, proof.artifacts);
     if (this.task && !details.importedAudit) {
       // Never overwrite someone else's proof, nor silently rebind an earlier
       // execution. A stale index is a cache miss until task close.

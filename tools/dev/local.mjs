@@ -11,6 +11,7 @@ const help = `From the repository root:
   node tools/dev/local.mjs build-shared
   node tools/dev/local.mjs dev [--task=<previous id>] [--lan]
   node tools/dev/local.mjs probe [--task=<previous id>]
+  node tools/dev/local.mjs tables [--task=<previous id>]  (Apple Silicon)
   node tools/dev/local.mjs stop --task=<id>
   node tools/dev/local.mjs preview --task=<id>
   node tools/dev/local.mjs close --task=<id> --digest=<preview SHA-256>`;
@@ -24,11 +25,16 @@ export function parseLocal(argv, target = localTarget()) {
     'build-shared': [],
     dev: ['task', 'lan'],
     probe: ['task'],
+    tables: ['task'],
     stop: ['task'],
     preview: ['task'],
     close: ['task', 'digest'],
   };
   if (!Object.hasOwn(options, action)) throw Error(help);
+  if (action === 'tables' && target !== 'darwin-arm64')
+    throw Error(
+      'For Windows tables use tools/test/runner/verify-local.mjs --scope=full --snapshot=<id>',
+    );
   const { tokens, values } = parseArgs({
     args,
     options: Object.fromEntries(
@@ -46,7 +52,7 @@ export function parseLocal(argv, target = localTarget()) {
     seen.add(t.name);
   }
   const prefix = target === 'darwin-arm64' ? 'mac-' : 'win-';
-  const create = ['dev', 'probe'].includes(action) && !values.task;
+  const create = ['dev', 'probe', 'tables'].includes(action) && !values.task;
   if (
     values.task &&
     (!values.task.startsWith(prefix) ||
@@ -82,7 +88,7 @@ export async function localMain(argv) {
       JSON.stringify({ snapshot: result.id, output: result.output }),
     );
   }
-  if (['doctor', 'dev', 'probe'].includes(v.action)) {
+  if (['doctor', 'dev', 'probe', 'tables'].includes(v.action)) {
     const report = await diagnose();
     if (!report.ready || v.action === 'doctor') {
       console.log(JSON.stringify(report, null, 2));

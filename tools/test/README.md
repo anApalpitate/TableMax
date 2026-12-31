@@ -1,5 +1,20 @@
 # 验证工具
 
+## 双机选测与本机执行
+
+先看[验证范围](../../docs/reference/validation.md#按变更范围选择检查)。[本机选测](runner/verify-local.mjs)默认只读。传入明确的任务路径，或用 `--changes=清单路径` 指定含已删除成员的 v1 变更清单。预览不写测试历史。实际执行前用[任务入口](../maintenance/README.md#开发任务的开始与收尾)打开专属验证任务，设置 `TABLEMAX_TASK_ID` 和 `TABLEMAX_TASK_TMP=tmp/实际任务ID`，在同一条命令末尾加 `--run`。不要复用正在运行的开发局 ID。
+
+```sh
+node tools/test/runner/verify-local.mjs --scope=shared,tooling apps/desktop/native/DesktopContext.cs
+node tools/test/runner/verify-local.mjs --scope=shared,tooling apps/desktop/tauri-prototype/src/macos.rs
+node tools/test/runner/verify-local.mjs --scope=game:uno games/uno/table/index.tsx
+```
+
+- [注册入口](registry/index.mjs)组合共享、平台、游戏与场景声明。[兼容入口](runner/scopes.mjs)仍负责参数和范围授权。[平台计划](runner/platform-plan.mjs)先列应验全集，再按本机分派。Windows 和 Mac 的新增专用测试带 `localOnly`，不混入旧通用预设。纯脚本替身可在两机分别执行，不能抵扣原生项。
+- `blocked` 包含未分类、未决读者及越权检查，须先查清。缺声明时补到所属文件，不为执行方便直接扩大范围。`local` 由现有 v2 计划判断重跑或复用。`pending` 单列手工与另一台机器的工作。单游戏界面只有手工项时，应继续渲染专项。单机成功仍是 `verified: false`。
+- Windows 先执行 `node tools/build/build.mjs --production --dual`，记下本次完整快照 ID。使用 `node tools/test/runner/verify-local.mjs --scope=full --snapshot=完整快照ID` 预览，通过后加 `--run`。[真实恢复检查](desktop/verify-dual-windows.mjs)自动核对目录身份、载荷、八款与正式变体、Worker 决策、原发行、回退、桌面绘制、唯一排空与端口关闭。与路径选测分开执行，不能用共享层 ID 或其他电脑的 ID。若见待验 Mac，按[独立接续清单](../../docs/tasks/dual-platform/mac-handoff.md)处理。
+- Apple Silicon 在 A 依赖就绪后执行 `node tools/dev/local.mjs tables`。该命令用本机归档和新共享快照，经原 Mac 驱动逐款运行。真实环境由[原生工具检查](desktop/macos-entry.test.mjs)验证 Rust 测试。Windows 的[环境检查](desktop/windows-entry.test.mjs)只核对本机 SDK 和 WebView2 条件。没有任何入口自动生成安装器、改变交付预约或决定切换默认。
+
 ## 横屏桌面与跨浏览器
 
 先按[重构测试取舍](../../docs/reference/validation.md#重构时如何取舍测试)选入口。现用场景测试从真实决策出发。下文保留的历史 EXE、多窗口或直挂旧组件指令仅用于原版本和回溯，旧版 `/public/game`、竖屏玩法和固定 DOM 都不作为新游戏准入条件。针对同一风险修改测量方式时保留失败与新观察，不能把当前产品问题当成模板差异删除。

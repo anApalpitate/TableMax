@@ -13,6 +13,7 @@ import { dirname } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { verifyPreview } from './task-delivery.mjs';
 import { sealedWindowsEntry } from './policies/windows.mjs';
+import { macSessionRoot, macEmptyCache } from './policies/macos.mjs';
 import {
   compactRuns,
   retentionClass,
@@ -348,7 +349,68 @@ function retainedInstallerPages(root, task, kept, pins) {
   return pages;
 }
 
-function collect(root, task, kept, windowsSession) {
+// Bind the original Mac ledger, live writer and directory identities. File
+// membership alone cannot distinguish a new empty user folder from the
+// staging folders created by the verified package store.
+function macFolders(root, task, paths, macSession) {
+  const ledger = task.control + '/mac.json';
+  if (!existsSync(safe(root, ledger))) {
+    assert(!macSession, 'Missing Mac ledger');
+    return [];
+  }
+  const state = read(root, ledger);
+  assert(
+    task.id.startsWith('mac-') && state.owner === task.owner.nonce,
+    'Invalid Mac task',
+  );
+  if (macSession) {
+    assert.match(macSession.session, /^[a-f0-9-]{36}$/);
+    assert.deepEqual(
+      read(root, task.control + '/mac.lock'),
+      { pid: process.pid, session: macSession.session },
+      'Mac session lock changed',
+    );
+    assert.equal(
+      hash(JSON.stringify(state)),
+      macSession.digest,
+      'Mac ledger changed',
+    );
+  }
+  const names = Object.keys(state.items);
+  assert(names.every((n) => macSessionRoot.test(n)));
+  const result = [];
+  function visit(prefix) {
+    for (const d of readdirSync(safe(root, prefix), {
+      withFileTypes: true,
+    }).sort((a, b) => a.name.localeCompare(b.name))) {
+      if (!d.isDirectory()) continue;
+      const path = prefix + '/' + d.name;
+      const relative = path.slice(task.work.length + 1);
+      const owner = relative.split('/')[0];
+      const directory = safe(root, path);
+      const st = lstatSync(directory, { bigint: true });
+      const empty = readdirSync(directory).length === 0;
+      if (empty && !names.includes(relative))
+        assert(
+          names.includes(owner) &&
+            macEmptyCache.test(relative) &&
+            paths.includes(task.work + '/' + owner + '/games/index.json'),
+          'Unknown empty Mac session directory',
+        );
+      if (names.includes(owner))
+        result.push({
+          path,
+          identity: String(st.dev) + '/' + String(st.ino),
+          mtime: String(st.mtimeNs),
+        });
+      if (!empty) visit(path);
+    }
+  }
+  visit(task.work);
+  return result;
+}
+
+function collect(root, task, kept, windowsSession, macSession) {
   const entries = journals(root, task);
   const windows = existsSync(safe(root, task.control + '/windows.json'));
   if (windows || windowsSession) {
@@ -648,7 +710,21 @@ function collect(root, task, kept, windowsSession) {
       !protectedFiles.length && !unknown.length && !pins.size,
       'Pinned or unknown Windows session files',
     );
-  return { entries, selected, protectedFiles, runs, unknown, outside };
+  const folders = macFolders(root, task, inventories, macSession);
+  if (macSession)
+    assert(
+      !unknown.length && !protectedFiles.length && !pins.size,
+      'Unregistered or pinned Mac task member',
+    );
+  return {
+    entries,
+    selected,
+    protectedFiles,
+    runs,
+    unknown,
+    outside,
+    ...(folders.length ? { folders } : {}),
+  };
 }
 function prune(root, task, paths, emptyDirs = []) {
   const dirs = new Set([task.work, task.output, ...emptyDirs]);
@@ -688,6 +764,7 @@ export function closeTask(
   {
     apply = false,
     windowsSession,
+    macSession,
     keep = [],
     reason,
     beforeApply = () => {},
@@ -700,7 +777,9 @@ export function closeTask(
     !readdirSync(safe(root, task.control)).some((n) => n.endsWith('.pending')),
     'Recovery interrupted; review required',
   );
-  const plan = collect(root, task, keep, windowsSession);
+  if (apply && existsSync(safe(root, task.control + '/mac.json')))
+    assert(macSession, 'Close via the Mac session owner');
+  const plan = collect(root, task, keep, windowsSession, macSession);
   const { entries, selected, protectedFiles, runs, unknown, outside } = plan;
   const summary = {
     version: 1,
@@ -755,7 +834,7 @@ export function closeTask(
   if (!apply) return summary;
   beforeApply();
   assert.deepEqual(
-    collect(root, task, keep, windowsSession),
+    collect(root, task, keep, windowsSession, macSession),
     plan,
     'Inventory changed after preview',
   );
@@ -777,7 +856,7 @@ export function closeTask(
     root,
     task,
     selected.map((x) => x.path),
-    windowsSession ? entries[0].dirs : [],
+    windowsSession ? entries[0].dirs : (plan.folders ?? []).map((f) => f.path),
   );
   for (const entry of entries) remove(root, entry.receipt);
   put(root, task.control + '/summary.json', summary);
