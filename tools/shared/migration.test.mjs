@@ -24,7 +24,25 @@ import { importVitest } from '../test/runner/test-history.mjs';
 import ts from 'typescript';
 
 test('migration targets and executable relative imports exist; runtime imports stay outside tooling', () => {
-  assert.equal(existsSync(resolve('scripts')), false);
+  // Only the documented PowerShell maintenance entry points were brought
+  // back to scripts/. Compare actual names: looking up a retired lowercase
+  // path can find Compress-Workspace.ps1 on a case-insensitive volume.
+  const entries = readdirSync(resolve('scripts'), { withFileTypes: true });
+  assert(
+    entries.every(
+      (entry) =>
+        entry.isFile() &&
+        (entry.name === 'README.md' || entry.name.endsWith('.ps1')),
+    ),
+  );
+  const guide = readFileSync(resolve('scripts/README.md'), 'utf8');
+  for (const entry of entries) {
+    const current = 'scripts/' + entry.name;
+    assert.equal(executionPath(current), current);
+    if (entry.name.endsWith('.ps1'))
+      assert(guide.includes('](' + entry.name + ')'), current);
+  }
+  assert(entries.some((entry) => entry.name === 'Compress-Workspace.ps1'));
   for (const [old, target] of Object.entries(migrationPaths)) {
     assert.ok(old.startsWith('scripts/'));
     assert.ok(existsSync(resolve(target)), target);
@@ -71,7 +89,8 @@ test('migration targets and executable relative imports exist; runtime imports s
 
 test('a moved test preserves counts, weakest-file queries and JSON import idempotency', () => {
   const root = mkdtempSync(join(tmpdir(), 'tablemax-history-migration-'));
-  const history = new TestHistory(root);
+  // This isolated database must never inherit the outer verification ledger.
+  const history = new TestHistory(root, 'history');
   try {
     const old = 'scripts/testing/scopes.test.mjs';
     const current = migrationPaths[old];

@@ -917,7 +917,28 @@ test('a tracked reader protects the original receipt and an unlisted run file ca
     fixture(t);
   register();
   close();
+  // The caller may run inside an explicit work tree. Neither git add nor
+  // the retention scan may use the caller's repository or index.
+  const inherited = Object.entries(process.env).filter(([key]) =>
+    /^GIT_(?:DIR|COMMON_DIR|WORK_TREE|INDEX_FILE|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|PREFIX)$/i.test(
+      key,
+    ),
+  );
+  for (const [key] of inherited) delete process.env[key];
+  t.after(() => {
+    for (const [key, value] of inherited) process.env[key] = value;
+  });
   execFileSync('git', ['init', '--quiet'], { cwd: root, windowsHide: true });
+  assert.equal(
+    resolve(
+      execFileSync('git', ['rev-parse', '--show-toplevel'], {
+        cwd: root,
+        encoding: 'utf8',
+        windowsHide: true,
+      }).trim(),
+    ),
+    resolve(root),
+  );
   put('README.md', '[audit](' + control + '/summary.json)');
   execFileSync('git', ['add', 'README.md'], { cwd: root, windowsHide: true });
   const audit = reviewRetention(root, {

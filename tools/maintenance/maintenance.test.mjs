@@ -58,6 +58,8 @@ test('representative screenshots keep role and 4K boundaries; all retains repres
 
 test('Node cache fingerprints follow pinned runtime, not game or protocol inputs', async () => {
   const content = new Map([
+    ['.node-version', '22.14.0\n'],
+    ['tools/build/node-targets.mjs', 'target pins'],
     ['tools/build/setup-desktop.mjs', 'prepare'],
     ['tools/shared/workspace-root.mjs', 'root helper'],
     ['tools/build/node-runtime-inputs.mjs', 'inputs'],
@@ -72,8 +74,17 @@ test('Node cache fingerprints follow pinned runtime, not game or protocol inputs
     await nodeRuntimeInputs({ ...options, archiveSha256: 'b'.repeat(64) }),
     first,
   );
-  content.set('tools/build/setup-desktop.mjs', 'changed preparer');
-  assert.notDeepEqual(await nodeRuntimeInputs(options), first);
+  for (const file of [
+    '.node-version',
+    'tools/build/node-targets.mjs',
+    'tools/build/setup-desktop.mjs',
+  ]) {
+    const original = content.get(file);
+    content.set(file, original + ' changed');
+    assert.notDeepEqual(await nodeRuntimeInputs(options), first, file);
+    content.set(file, original);
+    assert.deepEqual(await nodeRuntimeInputs(options), first, file);
+  }
 });
 
 test('artifact registry preserves failures, report references and unknown directories; hashes exact screenshot aliases', async () => {
