@@ -134,9 +134,9 @@
 
 - 原文：`docs/archive/installer34-deep-audit-2026-10-18.md` → 构建与原件；源SHA `87b6cdb57f11479b0e7cad7fd040b7902183516163453c6ef7e7ffacc07c7dd0`。
 - 原地址：`../../artifacts/releases/v1.0.7/1.0.7.34/TableMax-1.0.7.34-installer-win-x64.exe`，解析为`artifacts/releases/v1.0.7/1.0.7.34/TableMax-1.0.7.34-installer-win-x64.exe`。
-- 状态：**已确认退役**。原EXE在已完成且SHA绑定的退役清单中；配套sidecar仍在，只供身份追溯，不是可启动EXE。
+- 状态：**已确认退役**。原EXE在已完成且SHA绑定的退役清单中；配套清单在当时核查时仍在，只供身份追溯，不是可启动EXE。
 - 原EXE身份SHA：`15230898d50fbafc52761a7735561d42352d0f24fe564485bed5ee71cce6d32c`。
-- 现存材料：[TableMax-1.0.7.34-installer-win-x64-manifest.json](../../../artifacts/releases/v1.0.7/1.0.7.34/TableMax-1.0.7.34-installer-win-x64-manifest.json)，56823字节，SHA `9901af19166858211cff94d8608484e6152da7836b9ff2b1916db2b97d36b5cd`。仅按其原版本／方法／范围阅读。
+- 当时的配套清单 `artifacts/releases/v1.0.7/1.0.7.34/TableMax-1.0.7.34-installer-win-x64-manifest.json`，56823字节，SHA `9901af19166858211cff94d8608484e6152da7836b9ff2b1916db2b97d36b5cd`。2027-01-01 复核时原路径缺失，在本机 artifacts 中未找到同名副本。仅保留身份记录，不能据此复用清单或认定其已退役。
 - 现存材料：[reviewed-files-r5.json（原件已退役）](../workspace/history-cleanup-20261024.md)，44641820字节，SHA `73df0d4adcbf409b0a4bfa236e021244198dc0548ca7705b98e88c7f64355ead`。仅按其原版本／方法／范围阅读。
 - 现存材料：deep-slim-20261021-reviewed-once.json，158141字节，SHA `0b7fd35f91592c6190e3871b0a2cfbd5d42e2e81464130429ec4591a39549a57`。仅按其原版本／方法／范围阅读。
 
@@ -188,9 +188,9 @@
 
 - 原文：`docs/reference/acceptance.md` → 最新完整安装器1.0.7.34与清理门禁（2026-10-18）；源SHA `f62f2bfac272ca0e4609c17199da4bddd04ad83a45fbe9f5e903caede942d3ce`。
 - 原地址：`../../artifacts/releases/v1.0.7/1.0.7.34/TableMax-1.0.7.34-installer-win-x64.exe`，解析为`artifacts/releases/v1.0.7/1.0.7.34/TableMax-1.0.7.34-installer-win-x64.exe`。
-- 状态：**已确认退役**。原EXE在已完成且SHA绑定的退役清单中；配套sidecar仍在，只供身份追溯，不是可启动EXE。
+- 状态：**已确认退役**。原EXE在已完成且SHA绑定的退役清单中；配套清单在当时核查时仍在，只供身份追溯，不是可启动EXE。
 - 原EXE身份SHA：`15230898d50fbafc52761a7735561d42352d0f24fe564485bed5ee71cce6d32c`。
-- 现存材料：[TableMax-1.0.7.34-installer-win-x64-manifest.json](../../../artifacts/releases/v1.0.7/1.0.7.34/TableMax-1.0.7.34-installer-win-x64-manifest.json)，56823字节，SHA `9901af19166858211cff94d8608484e6152da7836b9ff2b1916db2b97d36b5cd`。仅按其原版本／方法／范围阅读。
+- 当时的配套清单 `artifacts/releases/v1.0.7/1.0.7.34/TableMax-1.0.7.34-installer-win-x64-manifest.json`，56823字节，SHA `9901af19166858211cff94d8608484e6152da7836b9ff2b1916db2b97d36b5cd`。2027-01-01 复核时原路径缺失，在本机 artifacts 中未找到同名副本。仅保留身份记录，不能据此复用清单或认定其已退役。
 - 现存材料：[reviewed-files-r5.json（原件已退役）](../workspace/history-cleanup-20261024.md)，44641820字节，SHA `73df0d4adcbf409b0a4bfa236e021244198dc0548ca7705b98e88c7f64355ead`。仅按其原版本／方法／范围阅读。
 - 现存材料：deep-slim-20261021-reviewed-once.json，158141字节，SHA `0b7fd35f91592c6190e3871b0a2cfbd5d42e2e81464130429ec4591a39549a57`。仅按其原版本／方法／范围阅读。
 

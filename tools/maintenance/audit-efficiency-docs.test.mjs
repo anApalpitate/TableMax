@@ -158,6 +158,106 @@ function audit(root, args = []) {
   return { report, stdout, stderr };
 }
 
+test('topic index coverage follows direct links and scopes reviews to the changed pages or index', (t) => {
+  const { root } = fixture(t, {
+    'docs/reference/README.md':
+      '[good](good.md#title)\n`[example](missing.md)`',
+    'docs/reference/good.md': '# Title\n[other](missing.md)',
+    'docs/reference/missing.md': '# Other',
+    'docs/requirements.md': '[rules](requirements/rules.md)',
+    'docs/requirements/rules.md': '# Rules',
+    'docs/reports/orphan.md': '# Unlisted',
+  });
+  const result = audit(root);
+  assert.equal(result.report.failed, false);
+  assert.equal(
+    JSON.parse(result.stdout).warningCounts['missing-index-entry'],
+    2,
+  );
+  const missing = (file) =>
+    audit(root, ['--file=' + file]).report.warnings.map((w) => w.file);
+  assert.deepEqual(missing('docs/reference/README.md'), [
+    'docs/reference/missing.md',
+  ]);
+  assert.deepEqual(missing('docs/reference/missing.md'), [
+    'docs/reference/missing.md',
+  ]);
+  assert.deepEqual(missing('docs/reference/good.md'), []);
+  assert.deepEqual(missing('docs/requirements/rules.md'), []);
+});
+
+test('completed tasks and replaced requirements need review, examples and historical links do not count as evidence', (t) => {
+  const { root } = fixture(t, {
+    'docs/README.md': '[archive](archive/)',
+    'docs/tasks/closed.md': '# Task\n**任务状态：已完成**',
+    'docs/tasks/open.md':
+      '状态：暂缓\n<!-- 状态：已完成 -->\n~~~\n状态：已完成\n~~~',
+    'docs/requirements.md': [
+      '# Active',
+      '- old · 已取消 · [current](#active)',
+      '- first · 已替代 · [old](archive/old.md)',
+      '- second · 已取消',
+      '~~~',
+      '- example · 已替代',
+      '~~~',
+    ].join('\n'),
+    'docs/archive/old.md': '# Old',
+  });
+  const { report } = audit(root);
+  assert.equal(report.failed, false);
+  assert.deepEqual(
+    report.warnings.map((w) => [w.reason, w.line ?? w.links[0].line]).sort(),
+    [
+      ['completed-task-review', 2],
+      ['history-entry-review', 1],
+      ['history-source-review', 3],
+      ['missing-requirement-basis', 3],
+      ['missing-requirement-basis', 4],
+    ],
+  );
+});
+
+test('report age uses real UTC dates and references from active consumers outside the catalogue', (t) => {
+  const names = [
+    'old-20260101',
+    'old-2026-01-01',
+    'used-20260101',
+    'new-20260102',
+    'bad-20260230',
+    'undated',
+  ];
+  const files = {
+    'docs/reports/README.md': names
+      .map((name) => '[report](' + name + '.md)')
+      .join('\n'),
+    'docs/archive/past.md': '[archived](../reports/old-20260101.md)',
+    'docs/tasks/active.md': '[used](../reports/used-20260101.md)',
+    ...Object.fromEntries(
+      names.map((name) => ['docs/reports/' + name + '.md', '# Evidence']),
+    ),
+  };
+  const { root } = fixture(t, files);
+  const today = Date.parse('2026-04-01');
+  const review = (options) =>
+    auditDocumentLinks(root, Object.keys(files), { today, ...options })
+      .warnings.filter((w) => w.reason === 'report-reference-review')
+      .map((w) => w.file);
+  assert.deepEqual(review(), [
+    'docs/reports/old-20260101.md',
+    'docs/reports/old-2026-01-01.md',
+  ]);
+  const chosen = ['docs/reports/used-20260101.md'];
+  assert.deepEqual(
+    review({ changedSources: chosen, changedPaths: chosen }),
+    [],
+  );
+  assert.ok(
+    !review({ today: Date.parse('2027-04-01') }).some((f) =>
+      f.includes('bad-'),
+    ),
+  );
+});
+
 test('migration audit detects a missing obligation despite formatting changes', (t) => {
   const root = mkdtempSync(join(taskTemporary, 'migration-'));
   assert.ok(root.startsWith(resolve('tmp') + sep));

@@ -8,6 +8,7 @@ import {
   formatDocumentError,
   listMarkdownSources,
   markdownLinks,
+  markdownLines,
   sourcePath,
 } from './markdown-source.mjs';
 import { validateOwnedChanges } from '../test/runner/plan.mjs';
@@ -102,10 +103,69 @@ function isInside(root, path) {
   return !isAbsolute(local) && local !== '..' && !local.startsWith('..' + sep);
 }
 
+const indexes = new Map([
+  ['docs/reference', 'docs/reference/README.md'],
+  ['docs/reports', 'docs/reports/README.md'],
+  ['docs/requirements', 'docs/requirements.md'],
+]);
+
+// A dated report can be worth a look even if the report catalogue lists it.
+// Never infer evidence expiry or permission to archive from its age.
+function oldReportDate(file, today) {
+  const match = /^docs\/reports\/.*?(\d{4})(-?)(\d{2})\2(\d{2})\.md$/.exec(
+    file,
+  );
+  if (!match) return;
+  const date = [match[1], match[3], match[4]].join('-');
+  const time = Date.parse(date);
+  if (
+    Number.isFinite(time) &&
+    new Date(time).toISOString().startsWith(date) &&
+    today - time >= 90 * 86400000
+  )
+    return date;
+}
+
+function reviewStatus(file, source, currentLinks, warnings) {
+  const task = file.startsWith('docs/tasks/') && !file.endsWith('/README.md');
+  const requirements =
+    file === 'docs/requirements.md' || file.startsWith('docs/requirements/');
+  if (!task && !requirements) return;
+  const { visible } = markdownLines(source);
+  for (const [index, raw] of visible.entries()) {
+    const text = raw
+      .replace(/(`+)(.*?)\1/g, '')
+      .replaceAll('**', '')
+      .trim();
+    const line = index + 1;
+    if (task && /^(?:任务)?状态\s*[:：]\s*已完成(?:$|[。\s（(])/.test(text)) {
+      warnings.push({
+        file,
+        line,
+        reason: 'completed-task-review',
+        detail:
+          'Check remaining work and evidence before archiving a completed task',
+      });
+    }
+    if (
+      requirements &&
+      /^[-*] .+?\s*·\s*已(?:替代|取消)(?:\s*·|$)/.test(text) &&
+      !currentLinks.has(line)
+    ) {
+      warnings.push({
+        file,
+        line,
+        reason: 'missing-requirement-basis',
+        detail: 'Link the current requirement or decision on the same line',
+      });
+    }
+  }
+}
+
 export function auditDocumentLinks(
   root,
   documents,
-  { changedPaths, changedSources } = {},
+  { changedPaths, changedSources, today = Date.now() } = {},
 ) {
   const failures = [];
   const warnings = [];
@@ -116,6 +176,8 @@ export function auditDocumentLinks(
     changedPaths &&
     new Set(changedPaths.map((file) => pathKey(resolve(root, file))));
   const sources = changedSources && new Set(changedSources);
+  const indexed = new Set();
+  const citedReports = new Set();
   function targetAnchors(file) {
     const key = pathKey(file);
     if (!anchors.has(key)) {
@@ -135,6 +197,8 @@ export function auditDocumentLinks(
   for (const file of documents) {
     const source = readFileSync(localFile(root, file), 'utf8');
     const allOutgoing = !targets || sources?.has(file);
+    const currentLinks = new Set();
+    const historyLinks = [];
     if (allOutgoing) selected.add(file);
     for (const { href, line } of markdownLinks(source)) {
       let destination;
@@ -146,6 +210,24 @@ export function auditDocumentLinks(
         continue;
       }
       if (!destination) continue;
+      // Gather incoming references even when only the destination is in scope.
+      const local = relative(root, destination.target).split(sep).join('/');
+      const index = indexes.get(local.slice(0, local.lastIndexOf('/')));
+      if (index === file) indexed.add(pathKey(local));
+      if (
+        local.startsWith('docs/reports/') &&
+        file !== local &&
+        !file.startsWith('docs/archive/') &&
+        !file.startsWith('docs/reports/')
+      )
+        citedReports.add(pathKey(local));
+      if (
+        local.startsWith('docs/') &&
+        !local.startsWith('docs/archive/') &&
+        local.endsWith('.md') &&
+        (local !== file || destination.anchor)
+      )
+        currentLinks.add(line);
       if (!allOutgoing && !targets.has(pathKey(destination.target))) continue;
       selected.add(file);
       const { target, anchor } = destination;
@@ -173,19 +255,33 @@ export function auditDocumentLinks(
       }
       if (
         isInside(resolve(root), target) &&
-        /(?:^|[\\/])archive(?:[\\/]|$)/i.test(relative(root, target)) &&
-        !/(?:^|\/)archive\//i.test(file) &&
-        /(?:^|\/)(?:README|AGENTS)\.md$/i.test(file)
-      )
-        warnings.push({
-          file,
-          line,
-          href,
-          reason: 'history-entry-review',
-          detail:
-            'Confirm this is intentional historical navigation, not the current authoritative answer',
-        });
+        /(?:^|\/)archive(?:\/|$)/i.test(local) &&
+        !/(?:^|\/)archive\//i.test(file)
+      ) {
+        if (/(?:^|\/)(?:README|AGENTS)\.md$/i.test(file))
+          warnings.push({
+            file,
+            line,
+            href,
+            reason: 'history-entry-review',
+            detail:
+              'Confirm this is intentional historical navigation, not the current authoritative answer',
+          });
+        else if (
+          /^docs\/(?:reference\/|requirements(?:\/|\.md$)|games\/)/.test(file)
+        )
+          historyLinks.push({ line, href });
+      }
     }
+    if (historyLinks.length)
+      warnings.push({
+        file,
+        reason: 'history-source-review',
+        links: historyLinks,
+        detail:
+          'Check that current guidance uses archived sources only for provenance',
+      });
+    if (allOutgoing) reviewStatus(file, source, currentLinks, warnings);
     if (!selected.has(file)) continue;
     const { lines, sections } = documentSections(source);
     const duplicates = new Map();
@@ -215,6 +311,30 @@ export function auditDocumentLinks(
             'Review whether this section answers one independent question; size alone does not require splitting',
         });
     }
+  }
+  for (const file of documents) {
+    const index = indexes.get(file.slice(0, file.lastIndexOf('/')));
+    if (!index || file === index) continue;
+    const changed = !targets || sources?.has(file);
+    if (
+      (changed || targets.has(pathKey(resolve(root, index)))) &&
+      !indexed.has(pathKey(file))
+    )
+      warnings.push({
+        file,
+        index,
+        reason: 'missing-index-entry',
+        detail: 'Add a direct link from the topic index',
+      });
+    const date = oldReportDate(file, today);
+    if (changed && date && !citedReports.has(pathKey(file)))
+      warnings.push({
+        file,
+        date,
+        reason: 'report-reference-review',
+        detail:
+          'No incoming links outside reports and archives. Verify evidence consumers before archiving',
+      });
   }
   return {
     checked,
@@ -387,6 +507,11 @@ export function auditEfficiencyDocs(
     knownFailures: report.failures.length - report.newFailures.length,
     newFailures: report.newFailures.length,
     warnings: report.warnings.length,
+    warningCounts: Object.fromEntries(
+      Object.entries(
+        Object.groupBy(report.warnings, (item) => item.reason),
+      ).map(([reason, items]) => [reason, items.length]),
+    ),
     agentBytes: report.agentBytes,
     migration: report.migration && {
       rules: report.migration.rules,

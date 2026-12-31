@@ -14,7 +14,11 @@ import { findDocuments } from './find-doc.mjs';
 import { readDocument } from './read-doc.mjs';
 
 function fixture(t, files) {
-  const root = mkdtempSync(resolve('tmp/efficiency-doc-finder-'));
+  const parent = resolve(process.env.TABLEMAX_TASK_TMP ?? 'tmp');
+  assert.ok(
+    parent === resolve('tmp') || parent.startsWith(resolve('tmp') + sep),
+  );
+  const root = mkdtempSync(join(parent, 'efficiency-doc-finder-'));
   assert.ok(root.startsWith(resolve('tmp') + sep));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   execFileSync('git', ['init', '--quiet'], { cwd: root });

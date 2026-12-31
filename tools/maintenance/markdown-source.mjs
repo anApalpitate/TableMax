@@ -132,7 +132,7 @@ export function sourcePath(
   return { root: realRoot, absolute, path: local.replaceAll('\\', '/') };
 }
 
-function markdownLines(source) {
+export function markdownLines(source) {
   const lines = source.replace(/\r\n/g, '\n').split('\n');
   const visible = [];
   let fence;

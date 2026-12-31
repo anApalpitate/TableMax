@@ -13,7 +13,11 @@ import test from 'node:test';
 import { documentHeadings, readDocument } from './read-doc.mjs';
 
 function fixture(t, content) {
-  const root = mkdtempSync(resolve('tmp/efficiency-doc-reader-'));
+  const parent = resolve(process.env.TABLEMAX_TASK_TMP ?? 'tmp');
+  assert.ok(
+    parent === resolve('tmp') || parent.startsWith(resolve('tmp') + sep),
+  );
+  const root = mkdtempSync(join(parent, 'efficiency-doc-reader-'));
   assert.ok(root.startsWith(resolve('tmp') + sep));
   writeFileSync(join(root, 'example.md'), content);
   t.after(() => rmSync(root, { recursive: true, force: true }));
