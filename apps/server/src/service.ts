@@ -310,6 +310,14 @@ export async function createService(
           suffix.startsWith('resources/') ? suffix.slice(10) : suffix,
         );
         if (!resource) return reply.code(404).send();
+        // Vite resolves stylesheet images relative to the response URL.
+        // Keep the retry link for preload deduplication, but anchor CSS at
+        // its verified location. Never alias the resources namespace.
+        if (requested !== suffix && suffix.endsWith('.css'))
+          return reply.redirect(
+            `/game-packages/${request.params.ref}/${suffix}`,
+            307,
+          );
         const { path, data } = resource;
         const ext = path.split('.').pop();
         const mime: Record<string, string> = {

@@ -46,7 +46,11 @@ async function fixture() {
     bot: 'bots/manila.cjs',
     web: '/games/manila/web/entry.js',
   };
-  module.styles = [];
+  module.styles = ['/games/manila/web/table.css'];
+  writeFileSync(
+    join(app, 'web/games/manila/web/table.css'),
+    '.harbor{background-image:url(../resources/manila/harbor-v1.webp)}',
+  );
   module.details = '/games/manila/web/details.json';
   writeFileSync(
     join(app, 'web/games/manila/web/details.json'),
@@ -133,6 +137,8 @@ it('loads Manila on the first source startup and serves the current browser entr
     expect(entry.body).toContain('sourceRevision = 1');
     const canonical = descriptor.json().module.entries.web;
     expect(canonical).toMatch(/^web\//);
+    const style = descriptor.json().module.styles[0];
+    expect(style).toMatch(/^web\//);
     for (const generation of [1, 2]) {
       const retry = await service.app.inject({
         method: 'GET',
@@ -141,12 +147,33 @@ it('loads Manila on the first source startup and serves the current browser entr
       expect(retry.statusCode).toBe(200);
       expect(retry.headers['content-type']).toBe(entry.headers['content-type']);
       expect(retry.rawPayload).toEqual(entry.rawPayload);
+      const styleRetry = await service.app.inject({
+        method: 'GET',
+        url: `/game-packages/${ref}/web/~retry-${generation}/${style.slice(4)}`,
+      });
+      expect(styleRetry.statusCode).toBe(307);
+      const url = `/game-packages/${ref}/${style}`;
+      expect(styleRetry.headers.location).toBe(url);
+      const sheet = await service.app.inject({ method: 'GET', url });
+      expect(sheet.statusCode).toBe(200);
+      const relative = '../resources/manila/harbor-v1.webp';
+      expect(sheet.body).toContain(`url(${relative})`);
+      const image = new URL(relative, 'http://localhost' + url);
+      const result = await service.app.inject({
+        method: 'GET',
+        url: image.pathname,
+      });
+      expect(result.statusCode).toBe(200);
+      expect(result.rawPayload).toEqual(
+        readFileSync('assets/games/manila/harbor-v1.webp'),
+      );
     }
     for (const path of [
       'web/~retry-0/' + canonical.slice(4),
       'web/~retry-01/' + canonical.slice(4),
       'web/~retry-1/~retry-1/' + canonical.slice(4),
       'web/~retry-1/web/missing.js',
+      'web/~retry-1/web/missing.css',
       'web/~retry-1/web/details.json',
       'web/~retry-1/games/manila.cjs',
       'web/~retry-1/bots/manila.cjs',
