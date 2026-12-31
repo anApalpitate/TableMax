@@ -489,6 +489,36 @@ await verifyTable('manila', async (env) => {
       }
       await snap(phone, 'resumed');
       assert.deepEqual(committed(), disputed);
+      const light = await open('phone', tokens[4], { surface: 'flat' });
+      const label = light.frame.locator(
+        '.mh-view[data-render=plain] [data-spot=loot-ginseng].mh-now',
+      );
+      await label.waitFor();
+      const card = await light.capture('resumed-light', (root) => {
+        const plate = root.querySelector('.mh-now');
+        const text = plate.querySelector('b');
+        const luminance = (color) => {
+          const rgb = color.match(/[\d.]+/g).map(Number);
+          if (rgb.length !== 3) throw Error('Expected opaque sRGB label');
+          const [r, g, b] = rgb
+            .map((n) => n / 255)
+            .map((x) =>
+              x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4,
+            );
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const fg = luminance(getComputedStyle(text).color);
+        const bg = luminance(getComputedStyle(plate).backgroundColor);
+        return {
+          text: text.innerText,
+          contrast: (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05),
+        };
+      });
+      assert.match(card.text, /人参\s*每人\s*9/);
+      assert(card.contrast >= 4.5, JSON.stringify(card));
+      assert.equal(await choice(light, 'port').isEnabled(), true);
+      assert.equal(await choice(light, 'shipyard').isEnabled(), true);
+      assert.deepEqual(committed(), disputed);
       assert.deepEqual(await hear(), heard);
       await admin.frame
         .locator('.mh-table')

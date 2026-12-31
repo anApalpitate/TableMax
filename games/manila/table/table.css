@@ -1318,7 +1318,7 @@
   flex-direction: column;
   gap: 0.15em;
 }
-.mh-now {
+.mh-loot.mh-now {
   color: var(--ink);
   background: #ffdc83;
   border-color: #ffefad;
