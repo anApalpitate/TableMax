@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
 import { leanCatalogPlugin } from '../../tools/build/lean-catalog.mjs';
 import { godotWebPlugin } from '../../tools/build/godot-web.mjs';
+import { retryChunks } from '../../tools/build/retry-chunks.mjs';
 
 import defaultServicePort from '../../packages/protocol/src/default-service-port.json';
 export default defineConfig(({ command }) => {
@@ -20,6 +21,7 @@ export default defineConfig(({ command }) => {
     plugins: [
       leanCatalogPlugin(fileURLToPath(new URL('../..', import.meta.url))),
       godotWebPlugin(),
+      retryChunks(),
       react(),
     ],
     resolve: { dedupe: ['react', 'react-dom'] },

@@ -9,6 +9,7 @@ import ts from 'typescript';
 import { dependencyViolation } from './dependency-boundaries.mjs';
 import { validateResourcePolicies } from './resource-policy.mjs';
 import { godotWebPlugin } from './godot-web.mjs';
+import { retryChunks } from './retry-chunks.mjs';
 import { verifyScenePack } from './pack-table.mjs';
 import {
   mediaFile,
@@ -398,10 +399,7 @@ export async function inputsFor(unit, phase = createReadPhase('inputs')) {
       unit.id === 'platform-box' &&
       file.endsWith('game-clients' + require('node:path').sep + 'registry.ts')
     )
-      source = source.replace(
-        /const development = import\.meta\.glob<ClientExports>\([\s\S]*?\);/,
-        '',
-      );
+      source = removeDevelopmentClients(source);
     if (
       unit.id === 'platform-box' &&
       file.endsWith('game-clients' + require('node:path').sep + 'details.ts')
@@ -434,6 +432,8 @@ export async function inputsFor(unit, phase = createReadPhase('inputs')) {
           (request === './service-brotli.mjs' &&
             !compressedNodeUnits.has(unit.id)) ||
           (request === './godot-web.mjs' && unit.id !== 'platform-runtime') ||
+          (request === './retry-chunks.mjs' &&
+            !(unit.kind === 'web' && unit.module)) ||
           (request === './node-runtime-inputs.mjs' && unit.kind !== 'runtime'))
       )
         continue;
@@ -663,24 +663,40 @@ const catalogPlugin = {
   transform(code, id) {
     if (posix(id).endsWith('/apps/web/src/catalog.ts'))
       return `const response=await fetch('/catalog.json');if(!response.ok)throw new Error('Game catalog unavailable');export const moduleCatalog=await response.json();export const moduleFor=id=>moduleCatalog.find(item=>item.id===id);`;
-    if (posix(id).endsWith('/apps/web/src/game-clients/registry.ts')) {
-      const first = code.indexOf('const development');
-      const end = code.indexOf('const loaded');
-      return code.slice(0, first) + 'const development={};\n' + code.slice(end);
-    }
+    if (posix(id).endsWith('/apps/web/src/game-clients/registry.ts'))
+      return removeDevelopmentClients(code);
     if (posix(id).endsWith('/apps/web/src/game-clients/details.ts'))
       return removeDevelopmentDetails(code);
     if (posix(id).endsWith('/apps/web/src/game-clients/introduction-source.ts'))
       return productionIllustrations;
   },
 };
-export function removeDevelopmentDetails(code) {
-  const first = code.indexOf('const development');
-  const end = code.indexOf('const cached', first);
-  if (first === -1 || end === -1 || end <= first)
-    throw new Error('Missing development details boundary');
-  return code.slice(0, first) + 'const development={};\n' + code.slice(end);
+// Discovery and Vite must see the same source. Replace only the designated
+// top-level declaration, even when it contains several development globs.
+function removeDevelopmentMap(code, next) {
+  const file = ts.createSourceFile('client.ts', code, ts.ScriptTarget.Latest);
+  const declares = (node, name) =>
+    node &&
+    ts.isVariableStatement(node) &&
+    (node.declarationList.flags & ts.NodeFlags.Const) !== 0 &&
+    node.declarationList.declarations.length === 1 &&
+    node.declarationList.declarations[0].name.getText(file) === name;
+  const index = file.statements.findIndex((node) =>
+    declares(node, 'development'),
+  );
+  if (index === -1 || !declares(file.statements[index + 1], next))
+    throw new Error('Missing development map boundary before ' + next);
+  const declaration = file.statements[index];
+  return (
+    code.slice(0, declaration.getStart(file)) +
+    'const development={};' +
+    code.slice(declaration.end)
+  );
 }
+export const removeDevelopmentDetails = (code) =>
+  removeDevelopmentMap(code, 'cached');
+export const removeDevelopmentClients = (code) =>
+  removeDevelopmentMap(code, 'loaded');
 async function webBuild(unit, out) {
   const [{ build: vite }, { default: react }] = await Promise.all([
     import('vite'),
@@ -701,7 +717,7 @@ async function webBuild(unit, out) {
     plugins: [
       react(),
       ...(unit.id === 'platform-runtime' ? [godotWebPlugin('')] : []),
-      ...(unit.module ? [gameResourcesPlugin(root)] : []),
+      ...(unit.module ? [gameResourcesPlugin(root), retryChunks()] : []),
       ...(unit.id === 'platform-box' ? [catalogPlugin] : []),
     ],
     resolve: { alias: aliases },

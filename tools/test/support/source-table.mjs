@@ -12,6 +12,7 @@ import {
 import { build } from 'vite';
 import react from '@vitejs/plugin-react';
 import { godotWebPlugin } from '../../build/godot-web.mjs';
+import { retryChunks } from '../../build/retry-chunks.mjs';
 import { readTarget, targetIssues, togetherRange } from './scene-probe.mjs';
 import { materializeScene } from './scene-bundle.mjs';
 import { countSceneInputs, measureSceneDocument } from './scene-audit.mjs';
@@ -79,6 +80,7 @@ async function inventory(game) {
       'tools/build/scene',
       'tools/build/pack-table.mjs',
       'tools/build/godot-web.mjs',
+      'tools/build/retry-chunks.mjs',
       'tools/build/scene-worker.js',
       'tools/maintenance/task-outputs.mjs',
       'tools/test/support/scene-probe.mjs',
@@ -312,6 +314,7 @@ export async function verifyTable(
         plugins: [
           react(),
           godotWebPlugin(),
+          retryChunks(),
           studio && {
             name: 'isolated-scene-editor',
             async generateBundle() {

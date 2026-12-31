@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { leanCatalogPlugin } from './lean-catalog.mjs';
-import { removeDevelopmentDetails } from './module-build.mjs';
+import {
+  removeDevelopmentClients,
+  removeDevelopmentDetails,
+} from './module-build.mjs';
 
 test('development transform drops detailed module imports before bundling', async () => {
   const root = await mkdtemp(
@@ -93,6 +96,27 @@ test('production strips development detail globs and refuses missing boundaries'
   assert.match(transformed, /const cached=new Map/);
   assert.throws(
     () => removeDevelopmentDetails('const development={};'),
+    /boundary/,
+  );
+});
+
+test('production and incremental discovery omit both source client glob maps only', () => {
+  const source = [
+    'const title = "const development";',
+    'const development = { first: import.meta.glob("initial"), retry: import.meta.glob("alternate") };',
+    'const loaded = new Map();',
+    'const extra = import.meta.glob("required");',
+  ].join('\n');
+  const built = removeDevelopmentClients(source);
+  assert.doesNotMatch(built, /initial|alternate/);
+  assert.match(built, /const title = "const development"/);
+  assert.match(built, /const loaded = new Map/);
+  assert.match(built, /import\.meta\.glob\("required"\)/);
+  assert.throws(
+    () =>
+      removeDevelopmentClients(
+        source.replace('const loaded', 'const other = 1; const loaded'),
+      ),
     /boundary/,
   );
 });

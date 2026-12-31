@@ -34,11 +34,13 @@ test('dual graph keeps required recipes and isolates platform, image and compres
   expect('tools/build/setup-desktop.mjs', 'platform-native', 'platform-node');
   expect('tools/build/service-brotli.mjs', 'platform-server');
   expect('tools/build/godot-web.mjs', 'platform-runtime');
+  expect('tools/build/retry-chunks.mjs', 'game-uno-web');
   expect('apps/web/vite.config.ts');
   expect('apps/desktop/tauri-prototype/src/desktop/wkwebview.rs');
   expect('apps/desktop/adapters/client.ts', 'platform-box');
   expect('assets/games/uno/introduction-1-v1.svg', 'game-uno-resources-common');
   expect('games/uno/table/index.tsx', 'game-uno-web');
+  expect('games/uno/web/index.tsx', 'game-uno-web');
   expect('games/uno/rules/index.ts', 'game-uno-rules', 'game-uno-bot');
   expect(
     'pnpm-lock.yaml',

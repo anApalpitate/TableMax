@@ -22,6 +22,32 @@ function measure(root) {
     library: !!document.querySelector('.game-library'),
   };
 }
+
+// Deny only the chosen lazy chunk. The existing document and room must
+// survive each failed load, including a nested table or rules module.
+async function retryChunk(client, pattern, label, trigger) {
+  const blocked = new Set();
+  const stop = (route) => {
+    blocked.add(new URL(route.request().url()).pathname);
+    return route.abort('failed');
+  };
+  const button = client.frame.getByRole('button', { name: label, exact: true });
+  await client.page.route(pattern, stop);
+  try {
+    await trigger();
+    await button.waitFor();
+    assert.equal(blocked.size, 1);
+  } finally {
+    await client.page.unroute(pattern, stop);
+  }
+  const [response] = await Promise.all([
+    client.page.waitForResponse((r) => blocked.has(new URL(r.url()).pathname)),
+    button.click(),
+  ]);
+  assert(response.ok());
+  await button.waitFor({ state: 'detached' });
+}
+
 await verifyTable('catalog', async (env) => {
   const names = [
     '八个汉字测试玩家',
@@ -486,7 +512,7 @@ await verifyTable('catalog', async (env) => {
       let denied = 0;
       // Vite may first issue a modulepreload for the very same URL. Keep
       // that one entry unavailable until the error UI is actually visible.
-      const entry = '**/assets/web-*.js';
+      const entry = (url) => /^\/assets\/web-[\w-]+\.js$/.test(url.pathname);
       let resume;
       const held = new Promise((r) => (resume = r));
       const interrupt = async (route) => {
@@ -558,11 +584,25 @@ await verifyTable('catalog', async (env) => {
       await admin.capture('fallback', measure);
       const instance = host().instanceId;
       const original = await admin.frame.locator('.room-root').elementHandle();
-      const [response] = await Promise.all([
-        admin.page.waitForResponse(entry),
-        retry.press('Enter'),
-      ]);
-      assert(response.ok(), 'The failed client entry must be fetched again');
+      await retryChunk(
+        admin,
+        (url) => /^\/assets\/table-[\w-]+\.js$/.test(url.pathname),
+        '重新加载',
+        async () => {
+          const [response] = await Promise.all([
+            admin.page.waitForResponse((r) => entry(new URL(r.url()))),
+            retry.press('Enter'),
+          ]);
+          assert(
+            response.ok(),
+            'The failed client entry must be fetched again',
+          );
+          await admin.frame
+            .locator('.table-notice')
+            .getByRole('alert')
+            .waitFor();
+        },
+      );
       for (const c of clients) {
         if (c === phone) assert.equal(await guard.count(), 0);
         const table = c.frame.locator('main[data-table-active] .ma-salon');
@@ -574,6 +614,28 @@ await verifyTable('catalog', async (env) => {
           ),
         );
       }
+      await admin.frame
+        .locator('.table-playfield')
+        .getByRole('button', { name: '设置', exact: true })
+        .first()
+        .click();
+      const menu = admin.frame.locator('dialog.table-menu[open]');
+      await retryChunk(
+        admin,
+        (url) => /^\/assets\/guide-[\w-]+\.js$/.test(url.pathname),
+        '重新加载规则',
+        () => menu.getByRole('button', { name: '规则', exact: true }).click(),
+      );
+      await menu.locator('.table-guide article section img').first().waitFor();
+      await menu
+        .getByRole('button', { name: '返回', exact: true })
+        .last()
+        .click();
+      await menu
+        .getByRole('button', { name: '关闭面板', exact: true })
+        .last()
+        .click();
+      await menu.waitFor({ state: 'hidden' });
       assert.equal(host().instanceId, instance);
       assert(
         await admin.frame
