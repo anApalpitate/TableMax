@@ -201,8 +201,7 @@ namespace TableMax.Desktop
             }
             booting = false;
             UpdatePower();
-            var managedParent = !Checking && installation == null && arguments.Contains("--dual-managed") &&
-                File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".tablemax-development.json"));
+            var managedParent = !Checking && installation == null && arguments.Contains("--dual-managed") && IsDevelopmentBuild(dualOnly: true);
             if (Checking)
             {
                 File.WriteAllText(Path.Combine(DataDirectory, "desktop-check.json"), Json.Encode(new { health, servicePid = service?.Id ?? 0, desktopPid = Process.GetCurrentProcess().Id, packaged = IsPackaged, cdpPort = CdpPort }));
@@ -256,8 +255,7 @@ namespace TableMax.Desktop
             StartupStage("webview.environment.await");
             var browserRoot = Path.Combine(DataDirectory, "desktop", "webview2");
             var temporary = System.Environment.GetEnvironmentVariable("TABLEMAX_DEV_BROWSER");
-            if (temporary != null && installation == null && (Testing || arguments.Contains("--dual-managed")) &&
-                File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".tablemax-development.json")))
+            if (temporary != null && installation == null && (Testing || arguments.Contains("--dual-managed")) && IsDevelopmentBuild(dualOnly: true))
             {
                 if (!System.Text.RegularExpressions.Regex.IsMatch(temporary, @"\Asession-[A-Za-z0-9]{6}\z"))
                     throw new IOException("Invalid development browser session.");
@@ -312,17 +310,23 @@ namespace TableMax.Desktop
                 throw new IOException("Local service exited during desktop startup" + (startupServiceExitCode.HasValue ? ": " + startupServiceExitCode.Value : "."));
         }
         public bool IsPackaged => !IsDevelopmentBuild();
-        private static bool IsDevelopmentBuild()
+        private static bool IsDevelopmentBuild(bool dualOnly = false)
         {
             try
             {
                 var compiledRoot = Assembly.GetExecutingAssembly().GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(attribute => attribute.Key == "TableMaxRepositoryRoot")?.Value;
                 if (string.IsNullOrEmpty(compiledRoot)) return false;
                 var root = Path.GetFullPath(compiledRoot).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-                var expected = Path.GetFullPath(Path.Combine(root, "build", "desktop"));
                 var actual = Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                var dual = Path.GetFullPath(Path.Combine(root, "build", "dual", "desktop"));
+                var expected = dualOnly || string.Equals(actual, dual, StringComparison.OrdinalIgnoreCase)
+                    ? dual : Path.GetFullPath(Path.Combine(root, "build", "desktop"));
                 if (!string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase) || !File.Exists(Path.Combine(root, "apps", "desktop", "native", "TableMax.csproj"))) return false;
-                var marker = Json.Decode(File.ReadAllText(Path.Combine(actual, ".tablemax-development.json")));
+                var markerPath = Path.Combine(actual, ".tablemax-development.json");
+                if (expected == dual)
+                    foreach (var path in new[] { Path.Combine(root, "build"), Path.Combine(root, "build", "dual"), actual, markerPath })
+                        if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0) return false;
+                var marker = Json.Decode(File.ReadAllText(markerPath));
                 return marker.Count == 3 && Json.Number(marker, "version") == 1 &&
                     string.Equals(Path.GetFullPath(Json.String(marker, "repositoryRoot", "")).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar), root, StringComparison.OrdinalIgnoreCase) &&
                     string.Equals(Path.GetFullPath(Json.String(marker, "outputDirectory", "")).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar), expected, StringComparison.OrdinalIgnoreCase);

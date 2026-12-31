@@ -83,6 +83,11 @@ async function probe(exe, env, stopped) {
     const page = await client.firstWindow();
     await page.locator('.connection.online').waitFor();
     const [window] = await client.request('windows');
+    assert.equal(
+      (await client.request('runtime')).packaged,
+      false,
+      'Expected a marked Windows development directory',
+    );
     assert(window.rendered && !window.visible && window.audioMuted);
     assert.equal(new URL(page.url()).hostname, '127.0.0.1');
     assert(
