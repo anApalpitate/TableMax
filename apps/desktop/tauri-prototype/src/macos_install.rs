@@ -2,13 +2,57 @@
 //! directory inode. Leaving the pending marker blocks replacement after a crash.
 use super::invalid;
 use std::{
-    env, fs,
+    env,
+    ffi::CString,
+    fs,
     io::{self, Write},
-    os::unix::fs::{DirBuilderExt, MetadataExt},
+    os::unix::{
+        ffi::OsStrExt,
+        fs::{DirBuilderExt, MetadataExt, OpenOptionsExt},
+    },
     path::{Path, PathBuf},
 };
 
 pub const INSTALLED: bool = option_env!("TABLEMAX_LOCAL_EDITION").is_some();
+
+// A write error must never publish an empty or partial save barrier. A crash
+// before the exchange can leave only a staging name, not a false receipt.
+fn publish_new(path: &Path, write: impl FnOnce(&mut fs::File) -> io::Result<()>) -> io::Result<()> {
+    let suffix = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|_| invalid("Invalid system time"))?
+        .as_nanos();
+    let temp = path.with_extension(format!("writing-{}-{suffix}", std::process::id()));
+    let from = CString::new(temp.as_os_str().as_bytes())?;
+    let to = CString::new(path.as_os_str().as_bytes())?;
+    let mut file = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&temp)?;
+    let result = (|| {
+        write(&mut file)?;
+        file.sync_all()?;
+        // Both strings are live NUL-terminated paths in the same directory.
+        // RENAME_EXCL rejects a destination that appeared during the write.
+        if unsafe { libc::renamex_np(from.as_ptr(), to.as_ptr(), libc::RENAME_EXCL) } != 0 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(())
+    })();
+    if result.is_err() {
+        if let (Ok(entry), Ok(owned)) = (fs::symlink_metadata(&temp), file.metadata()) {
+            if entry.dev() == owned.dev() && entry.ino() == owned.ino() {
+                let _ = fs::remove_file(&temp);
+            }
+        }
+    }
+    result
+}
+
+pub fn write_marker(path: &Path, contents: &[u8]) -> io::Result<()> {
+    publish_new(path, |file| file.write_all(contents))
+}
 
 // Check the parent before creating each child. In particular, do not follow a
 // user-created link and only discover the redirection after writing through it.
@@ -100,9 +144,7 @@ impl Session {
 
     pub fn begin(&self) -> io::Result<()> {
         if !self.pending()? {
-            let mut file = fs::File::create_new(&self.marker)?;
-            file.write_all(self.receipt.as_bytes())?;
-            file.sync_all()?;
+            write_marker(&self.marker, self.receipt.as_bytes())?;
             self.lease.sync_all()?;
         }
         Ok(())
@@ -122,6 +164,28 @@ impl Session {
 mod tests {
     use super::*;
     use std::os::unix::fs::symlink;
+
+    #[test]
+    fn interrupted_pending_write_cannot_block_the_next_launch_or_replace_another_marker() {
+        let base = env::temp_dir().join(format!("tablemax-atomic-{}", std::process::id()));
+        fs::create_dir(&base).unwrap();
+        let session = Session::claim(&base, "same").unwrap();
+        let failure = publish_new(&session.marker, |out| {
+            out.write_all(b"sa")?;
+            Err(io::Error::from_raw_os_error(libc::ENOSPC))
+        })
+        .unwrap_err();
+        assert_eq!(failure.raw_os_error(), Some(libc::ENOSPC));
+        assert_eq!(fs::read_dir(&base).unwrap().count(), 0);
+        drop(session);
+        let session = Session::claim(&base, "same").unwrap();
+        session.begin().unwrap();
+        assert!(publish_new(&session.marker, |out| out.write_all(b"different")).is_err());
+        assert_eq!(fs::read_to_string(&session.marker).unwrap(), "same\n");
+        session.drained().unwrap();
+        assert_eq!(fs::read_dir(&base).unwrap().count(), 0);
+        fs::remove_dir(base).unwrap();
+    }
 
     #[test]
     fn decline_linked_profile_parents_before_writing_any_children() {

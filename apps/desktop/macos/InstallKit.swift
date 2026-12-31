@@ -20,6 +20,14 @@ private func item(_ url: URL) throws -> stat? {
   throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
 }
 
+// Foundation may spell /private/tmp as /tmp. Compare physical POSIX paths
+// without stripping the prefix or following user-provided directory links.
+func physicalDirectory(_ url: URL) -> Bool {
+  guard let name = realpath(url.path, nil) else { return false }
+  defer { free(name) }
+  return String(cString: name) == url.path
+}
+
 private func directory(_ url: URL, create: Bool = false) throws {
   if create, try item(url) == nil {
     try files.createDirectory(
@@ -27,7 +35,7 @@ private func directory(_ url: URL, create: Bool = false) throws {
       attributes: [.posixPermissions: 0o700])
   }
   guard let info = try item(url), info.st_mode & S_IFMT == S_IFDIR,
-    url.resolvingSymlinksInPath().path == url.path
+    physicalDirectory(url)
   else {
     throw InstallIssue("目录不可用或含有链接。请检查 “\(url.lastPathComponent)”。")
   }
@@ -46,7 +54,34 @@ private func sha256(_ data: Data) -> String {
   SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
 }
 
-struct Edition: Equatable {
+private func fileLayout(_ root: URL) throws -> [String: Int64] {
+  try directory(root)
+  var result = [String: Int64]()
+  func walk(_ path: URL, _ prefix: String) throws {
+    for url in try files.contentsOfDirectory(at: path, includingPropertiesForKeys: nil) {
+      let name = prefix + url.lastPathComponent
+      guard let meta = try item(url), result[name] == nil else { throw InstallIssue("应用内容已变化。") }
+      switch meta.st_mode & S_IFMT {
+      case S_IFDIR:
+        result[name] = -1
+        try walk(url, name + "/")
+      case S_IFREG where meta.st_nlink == 1: result[name] = meta.st_size
+      default: throw InstallIssue("应用包含链接或未知内容，原件已保留。")
+      }
+    }
+  }
+  try walk(root, "")
+  return result
+}
+
+private func isBackup(_ name: String) -> Bool {
+  guard
+    let range = name.range(of: #"^TableMax-\d+-[0-9A-F-]{36}\.app$"#, options: .regularExpression)
+  else { return false }
+  return range == name.startIndex..<name.endIndex
+}
+
+struct Edition: Equatable, Codable {
   let version: String
   let runtime: String
   let executable: String
@@ -81,24 +116,9 @@ struct Edition: Equatable {
   }
 
   static func inspect(_ root: URL) throws -> Edition {
-    try directory(root)
-    var found = Set<String>()
-    var folders = Set<String>()
-    func walk(_ path: URL, _ prefix: String) throws {
-      for url in try files.contentsOfDirectory(at: path, includingPropertiesForKeys: nil) {
-        let name = prefix + url.lastPathComponent
-        guard let meta = try item(url) else { throw InstallIssue("应用内容已变化。") }
-        switch meta.st_mode & S_IFMT {
-        case S_IFDIR:
-          folders.insert(name)
-          try walk(url, name + "/")
-        case S_IFREG where meta.st_nlink == 1:
-          guard found.insert(name).inserted else { throw InstallIssue("文件名重复。") }
-        default: throw InstallIssue("应用包含链接或未知内容，原件已保留。")
-        }
-      }
-    }
-    try walk(root, "")
+    let layout = try fileLayout(root)
+    let found = Set(layout.compactMap { $0.value >= 0 ? $0.key : nil })
+    let folders = Set(layout.compactMap { $0.value < 0 ? $0.key : nil })
     let contents = root.appendingPathComponent("Contents")
     let binary = contents.appendingPathComponent("MacOS/TableMax")
     let folder = contents.appendingPathComponent("Resources/runtime")
@@ -206,9 +226,7 @@ struct InstallKit {
       for url in try files.contentsOfDirectory(at: versions, includingPropertiesForKeys: nil)
         .sorted(by: { $0.lastPathComponent > $1.lastPathComponent })
       {
-        if url.lastPathComponent.range(
-          of: #"^TableMax-\d+-[0-9A-F-]{36}\.app$"#, options: .regularExpression) != nil
-        {
+        if isBackup(url.lastPathComponent) {
           saved.append(SavedEdition(path: url, edition: try Edition.inspect(url)))
         }
       }
@@ -216,7 +234,7 @@ struct InstallKit {
     return Installation(current: current, saved: saved)
   }
 
-  private func exclusive(_ expected: Installation, _ operation: () throws -> Void) throws {
+  private func withLease(_ operation: () throws -> Void) throws {
     _ = try checkedPath("Library/Application Support/org.tablemax.local", create: true)
     let fd = open(support.path, O_DIRECTORY | O_NOFOLLOW | O_RDONLY | O_CLOEXEC)
     guard fd >= 0 else { throw InstallIssue("无法打开应用数据目录。") }
@@ -224,18 +242,165 @@ struct InstallKit {
     guard flock(fd, LOCK_EX | LOCK_NB) == 0 else {
       throw InstallIssue("TableMax 正在运行或维护中。请先退出，再试一次。")
     }
-    guard try item(support.appendingPathComponent(".pending-save")) == nil else {
+    let pending = support.appendingPathComponent(".pending-save")
+    if let record = try item(pending) {
+      guard record.st_size == 65, record.st_mode & S_IFMT == S_IFREG, record.st_nlink == 1,
+        let digest = String(data: try regular(pending), encoding: .utf8),
+        digest.range(of: #"^[a-f0-9]{64}\n$"#, options: .regularExpression) != nil
+      else {
+        throw InstallIssue("保存标记不完整或已变化。请保留原程序，备份应用数据目录后检查存档。")
+      }
       throw InstallIssue("上次退出尚未确认保存。请重新打开原版本，正常退出后再试。")
     }
-    guard try state() == expected else {
-      throw InstallIssue("已安装的内容发生变化，请重新打开安装器。")
-    }
     try operation()
+  }
+
+  // Written and published before moving user-visible files. Only one process
+  // holds the support-directory lease. Every backup has an exact identity.
+  private enum Intent: Codable {
+    case install(new: Edition, prior: Edition?, archive: String, layout: [String: Int64])
+    case uninstall(items: [String: Edition])
+  }
+  private var transaction: URL { support.appendingPathComponent("TableMax 维护中") }
+  private var journal: URL { transaction.appendingPathComponent("transaction.json") }
+  private var payload: URL { transaction.appendingPathComponent("TableMax.app") }
+
+  private func prepare(_ intent: Intent) throws {
+    let dir = support.appendingPathComponent(".preparing-" + UUID().uuidString)
+    try files.createDirectory(
+      at: dir, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+    let draft = dir.appendingPathComponent("transaction.json")
+    do {
+      try JSONEncoder().encode(intent).write(to: draft, options: .withoutOverwriting)
+      let handle = try FileHandle(forWritingTo: draft)
+      try handle.synchronize()
+      try handle.close()
+      try move(dir, transaction, swap: false)
+    } catch {
+      try? files.removeItem(at: draft)
+      _ = rmdir(dir.path)
+      throw error
+    }
+  }
+
+  private func finish() throws {
+    guard try files.contentsOfDirectory(atPath: transaction.path) == ["transaction.json"] else {
+      throw InstallIssue("维护目录内有未登记的文件，已保留现场。")
+    }
+    let retired = support.appendingPathComponent(".finished-" + UUID().uuidString)
+    try move(transaction, retired, swap: false)
+    try files.removeItem(at: retired.appendingPathComponent("transaction.json"))
+    guard rmdir(retired.path) == 0 else { throw InstallIssue("未能收起维护目录。") }
+  }
+
+  private func recover() throws {
+    guard try item(transaction) != nil else { return }
+    try directory(transaction)
+    let contents = Set(try files.contentsOfDirectory(atPath: transaction.path))
+    guard contents.contains("transaction.json") else {
+      throw InstallIssue("维护目录没有有效的操作记录，请先检查目录。")
+    }
+    let plan = try JSONDecoder().decode(Intent.self, from: regular(journal))
+    let pending = contents.subtracting(["transaction.json"])
+    switch plan {
+    case .install(let new, let prior, let archive, let layout):
+      guard isBackup(archive), pending.isSubset(of: ["TableMax.app"]) else {
+        throw InstallIssue("上次安装留下了未知内容，原件已保留。")
+      }
+      if pending.contains("TableMax.app") {
+        let current = try state().current
+        if current == new, let prior {
+          // Power loss just after the swap. The staged item is the only
+          // previous version. Publish it as a backup, never discard it.
+          guard try Edition.inspect(payload) == prior else {
+            throw InstallIssue("旧版本身份不符，已保留维护目录。")
+          }
+          try directory(versions)
+          try move(payload, versions.appendingPathComponent(archive), swap: false)
+        } else {
+          guard current == prior else { throw InstallIssue("安装位置已变化，请先检查原程序。") }
+          // Incomplete copies must be a subset of this exact image. Refuse
+          // links and unknown paths. A different or unverified file is kept.
+          let partial = try fileLayout(payload)
+          for (name, size) in partial {
+            guard let expected = layout[name], size == expected || (size >= 0 && size < expected)
+            else {
+              throw InstallIssue("临时副本中有其他文件，已保留现场。")
+            }
+          }
+          if release == new {
+            for (name, size) in partial where size >= 0 {
+              let original = try regular(source.appendingPathComponent(name))
+              guard original.starts(with: try regular(payload.appendingPathComponent(name))) else {
+                throw InstallIssue("临时副本内容已变化，已保留现场。")
+              }
+            }
+          } else {
+            guard try Edition.inspect(payload) == new else {
+              throw InstallIssue("请用上次的安装包重新打开，以检查中断的副本。")
+            }
+          }
+          try files.removeItem(at: payload)
+        }
+      }
+    case .uninstall(let items):
+      guard items["TableMax.app"] != nil,
+        items.keys.allSatisfy({ $0 == "TableMax.app" || isBackup($0) }),
+        pending.isSubset(of: Set(items.keys))
+      else {
+        throw InstallIssue("卸载清单不完整，原文件已保留。")
+      }
+      try directory(applications)
+      if items.count > 1 { try directory(versions) }
+      // Check every destination before restoring the first item. A new
+      // app at any destination is never overwritten by interrupted work.
+      for (name, edition) in items {
+        let original = name == "TableMax.app" ? destination : versions.appendingPathComponent(name)
+        let location = pending.contains(name) ? transaction.appendingPathComponent(name) : original
+        if pending.contains(name), try item(original) != nil { throw InstallIssue("恢复位置已被占用。") }
+        guard try Edition.inspect(location) == edition else { throw InstallIssue("待恢复程序已变化。") }
+      }
+      for name in pending.sorted() {
+        let original = name == "TableMax.app" ? destination : versions.appendingPathComponent(name)
+        try move(transaction.appendingPathComponent(name), original, swap: false)
+      }
+    }
+    try finish()
+  }
+
+  func recoverIfNeeded() throws {
+    guard try checkedPath("Library/Application Support/org.tablemax.local", create: false),
+      try item(transaction) != nil
+    else { return }
+    try withLease { try recover() }
+  }
+
+  private func exclusive(_ expected: Installation, _ operation: () throws -> Void) throws {
+    try withLease {
+      try recover()
+      guard try state() == expected else {
+        throw InstallIssue("已安装的内容发生变化，请重新打开安装器。")
+      }
+      guard try item(applications) == nil || files.isWritableFile(atPath: applications.path) else {
+        throw InstallIssue("个人应用程序文件夹不可写，原程序和旧版本均已保留。")
+      }
+      do { try operation() } catch {
+        try recover()
+        throw error
+      }
+    }
   }
 
   private func move(_ from: URL, _ to: URL, swap: Bool) throws {
     guard renamex_np(from.path, to.path, UInt32(swap ? RENAME_SWAP : RENAME_EXCL)) == 0 else {
       throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+    }
+  }
+
+  private func requireWritableVersions() throws {
+    try directory(versions)
+    guard files.isWritableFile(atPath: versions.path) else {
+      throw InstallIssue("旧版本文件夹不可写，原程序和旧版本均已保留。")
     }
   }
 
@@ -269,31 +434,35 @@ struct InstallKit {
       _ = try checkedPath("Applications", create: true)
       try directory(versions, create: true)
       if let existing = expected.saved.first(where: { $0.edition == release }) {
+        try requireWritableVersions()
         try activate(existing.path, edition: release, replacing: expected.current)
         return
       }
-      // Never expose a partially copied bundle as a restorable version.
-      let uuid = UUID().uuidString
-      let scratch = versions.appendingPathComponent(".incoming-" + uuid)
-      try files.createDirectory(
-        at: scratch, withIntermediateDirectories: false,
-        attributes: [.posixPermissions: 0o700])
-      defer { try? files.removeItem(at: scratch) }
-      let partial = scratch.appendingPathComponent("TableMax.app")
-      try files.copyItem(at: source, to: partial)
-      guard try Edition.inspect(partial) == release else {
-        throw InstallIssue("复制后的程序与安装包不一致。")
+      if expected.current != nil { try requireWritableVersions() }
+      let archive = "TableMax-\(Int(Date().timeIntervalSince1970 * 1000))-\(UUID().uuidString).app"
+      try prepare(
+        .install(
+          new: release, prior: expected.current, archive: archive, layout: fileLayout(source)))
+      try files.copyItem(at: source, to: payload)
+      try activate(payload, edition: release, replacing: expected.current)
+      if let old = expected.current {
+        do {
+          try move(payload, versions.appendingPathComponent(archive), swap: false)
+        } catch {
+          // The archive location can become unavailable during the copy.
+          // Recheck both identities and put the original back before cleanup.
+          try activate(payload, edition: old, replacing: release)
+          throw error
+        }
       }
-      let stage = versions.appendingPathComponent(
-        "TableMax-\(Int(Date().timeIntervalSince1970 * 1000))-\(uuid).app")
-      try move(partial, stage, swap: false)
-      try activate(stage, edition: release, replacing: expected.current)
+      try finish()
     }
   }
 
   func restore(_ backup: SavedEdition, state expected: Installation) throws {
     guard expected.saved.contains(backup) else { throw InstallIssue("请选择已核验的旧版本。") }
     try exclusive(expected) {
+      try requireWritableVersions()
       _ = try checkedPath("Applications", create: true)
       try activate(backup.path, edition: backup.edition, replacing: expected.current)
     }
@@ -304,10 +473,22 @@ struct InstallKit {
     recycle: (URL) throws -> Void = { try files.trashItem(at: $0, resultingItemURL: nil) }
   ) throws {
     try exclusive(expected) {
-      if includeSaved {
-        for previous in expected.saved { try recycle(previous.path) }
+      guard let current = expected.current else { throw InstallIssue("未找到已安装的应用。") }
+      let older = includeSaved ? expected.saved : []
+      if !older.isEmpty { try requireWritableVersions() }
+      var items = Dictionary(
+        uniqueKeysWithValues: older.map { ($0.path.lastPathComponent, $0.edition) })
+      items["TableMax.app"] = current
+      try prepare(.uninstall(items: items))
+      try move(destination, payload, swap: false)
+      for backup in older {
+        try move(
+          backup.path, transaction.appendingPathComponent(backup.path.lastPathComponent),
+          swap: false)
       }
-      if expected.current != nil { try recycle(destination) }
+      // One reversible operation for the entire set, after every move succeeds.
+      try recycle(transaction)
+      guard try item(transaction) == nil else { throw InstallIssue("未能将程序移到废纸篓。") }
     }
   }
 }

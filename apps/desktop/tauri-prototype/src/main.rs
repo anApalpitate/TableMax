@@ -202,12 +202,17 @@ fn isolate_data(path: &Path, runtime: &Path, require_empty: bool) -> io::Result<
                 "Use a new directory or an existing prototype data directory",
             ));
         }
-        use std::io::Write;
-        fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&marker)?
-            .write_all(PURPOSE.as_bytes())?;
+        #[cfg(target_os = "macos")]
+        macos_install::write_marker(&marker, PURPOSE.as_bytes())?;
+        #[cfg(not(target_os = "macos"))]
+        {
+            use std::io::Write;
+            fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&marker)?
+                .write_all(PURPOSE.as_bytes())?;
+        }
     }
     if fs::symlink_metadata(&marker)?.is_symlink() || fs::read_to_string(marker)? != PURPOSE {
         return Err(invalid("Invalid prototype data directory marker"));

@@ -15,6 +15,7 @@ enum Installer {
       let kit = try InstallKit(
         home: FileManager.default.homeDirectoryForCurrentUser,
         source: bundle.appendingPathComponent("Contents/Helpers/TableMax.app"))
+      try kit.recoverIfNeeded()
       try manage(kit)
     } catch {
       warning(error)
