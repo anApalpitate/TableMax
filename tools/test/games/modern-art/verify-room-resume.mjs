@@ -1,4 +1,4 @@
-// This suite exercises the retained light table and its own controls.
+// Light and standard quality now use the same live auction controls.
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -44,7 +44,11 @@ await verifyTable('modern-art', async (env) => {
       const track = (_request, socket) => sockets.add(socket);
       service.app.server.on('upgrade', track);
       const phone = await open('phone', bidder);
-      const field = phone.frame.getByRole('spinbutton', { name: '你的出价' });
+      const board = phone.frame.locator(
+        'main[data-table-active][data-quality=light] .ma-salon[data-player=true]',
+      );
+      const field = board.getByRole('textbox', { name: '出价金额' });
+      const submit = board.getByRole('button', { name: '出价', exact: true });
       await field.waitFor();
       await field.fill('42');
       const end = performance.now() + 5000;
@@ -67,8 +71,13 @@ await verifyTable('modern-art', async (env) => {
       await field.waitFor();
       // A rival's bid updates the legal range, never the user's draft.
       assert.equal(await field.inputValue(), '42');
-      assert(await phone.frame.locator('[data-ma-action=bid]').isDisabled());
-      await phone.frame.getByRole('button', { name: /填写最低报价 100/ }).tap();
+      assert.equal(await field.getAttribute('aria-invalid'), 'true');
+      assert(await submit.isDisabled());
+      assert.match(
+        await board.locator('.ma-consequence[data-invalid=true]').innerText(),
+        /至少出 100/,
+      );
+      await board.getByRole('button', { name: '填入最低价' }).tap();
       assert.equal(await field.inputValue(), '100');
       assert(await field.isEnabled());
       assert.equal(host().revision, current + 1);
@@ -107,7 +116,8 @@ await verifyTable('modern-art', async (env) => {
         return value;
       };
       const previous = host().revision;
-      await field.press('Enter');
+      assert(await submit.isEnabled());
+      await submit.tap();
       await Promise.all([phone.sync(), admin.sync(), desk.sync()]);
       await delay(1950);
       assert.equal(submitted, 1);
@@ -131,6 +141,7 @@ await verifyTable('modern-art', async (env) => {
       const key = randomBytes(32).toString('hex'),
         seatId = view(bidder).self.seatId;
       const checkpointId = host().history.at(-1).id;
+      assert(await board.isVisible());
       const request = await service.room.requestTransfer(seatId, key);
       await send(hostToken, {
         type: 'approve-transfer',
@@ -138,9 +149,7 @@ await verifyTable('modern-art', async (env) => {
       });
       const status = service.room.transferStatus(key);
       assert.equal(status.status, 'approved');
-      await phone.frame
-        .locator('.ma-auction__paintings')
-        .waitFor({ state: 'hidden' });
+      await board.waitFor({ state: 'hidden' });
       assert.throws(() => view(bidder), /invalid-identity/);
       const next = await open('phone', status.token);
       await next.sync();
