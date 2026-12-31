@@ -1,9 +1,13 @@
-// This suite exercises the retained light table and its own controls.
+// Drive the live atlas through the same controls as an active local seat.
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
-import { join } from 'node:path';
+import { withBlockedSave } from '../../support/blocked-save.mjs';
 import { beginPlaybackSample } from '../../support/playback-sample.mjs';
 import { beginFrameSample } from '../../support/frame-sample.mjs';
+import {
+  CITIES,
+  EDGES,
+  getCity,
+} from '../../../../games/power-grid/data/germany.ts';
 import { rules, bot } from '../../../../games/power-grid/index.ts';
 import { denseBuilding } from '../../../../games/power-grid/bot/test-fixtures.ts';
 import {
@@ -14,63 +18,157 @@ import {
 
 const scene = 'construction';
 const names = ['晓峰', '北海电力', '莱茵', '小林', '江南', '小宇'];
+const button = (c, name) => c.frame.getByRole('button', { name, exact: true });
+const press = (c, el) => (c.device === 'phone' ? el.tap() : el.click());
+const chart = (c) => c.frame.locator('.kw-stage .kw-geography canvas');
+const invoice = (c) => c.frame.locator('.kw-stage .kw-invoice');
+const submit = (c) => invoice(c).locator('.kw-pay button');
+
 function measure(root) {
-  const win = root.ownerDocument.defaultView;
-  const rect = (el) => {
-    if (!el) return null;
-    const { x, y, width, height } = el.getBoundingClientRect();
-    return { x, y, width, height };
-  };
-  const map = [...root.querySelectorAll('svg.pg-map')].find(
-    (el) => el.getBoundingClientRect().width,
-  );
-  const price = root.querySelector('.pg-build-price')?.textContent;
-  const submit = root.querySelector('.pg-build-preview .pg-primary');
+  const board = root.querySelector('.kw-stage .kw-geography canvas');
+  const pay = root.querySelector('.kw-invoice .kw-pay button');
+  const rect = (el) => el?.getBoundingClientRect().toJSON();
   return {
-    width: win.innerWidth,
-    height: win.innerHeight,
-    overflow: root.ownerDocument.documentElement.scrollWidth - win.innerWidth,
-    map: rect(map?.parentElement),
-    options: map?.querySelectorAll('[data-buildable]').length ?? 0,
-    charges: map?.querySelectorAll('[data-charge]').length ?? 0,
-    price,
-    submit: rect(submit),
-    enabled: submit && !submit.disabled,
+    width: innerWidth,
+    height: innerHeight,
+    overflow: document.documentElement.scrollWidth - innerWidth,
+    map: rect(board),
+    submit: rect(pay),
+    enabled: pay && !pay.disabled,
   };
 }
-async function watch({ frame }) {
-  await frame.locator('.pg-screen').first().waitFor();
-  await frame.locator('.room-root').evaluate((el) => {
-    const events = (el.published = []);
-    const listener = new MutationObserver((records) => {
-      for (const record of records)
-        for (const entry of record.addedNodes) {
-          if (entry.nodeType === 1 && entry.dataset?.powerGridTheme)
-            events.push(entry.dataset.powerGridTheme);
-        }
+// Observe actual canvas transforms and rendered map features, never the
+// framework state. Only the test page has these observers.
+async function watch(c) {
+  // The legal fixture starts in round eight, after region selection.
+  await c.frame
+    .locator(
+      'main.spatial-table[data-table-game="power-grid"][data-quality=light] .kw-table[data-stage=building]',
+    )
+    .waitFor();
+  await chart(c).waitFor();
+  assert.equal(
+    await c.frame.locator('.kw-table').getAttribute('data-host'),
+    String(c.device === 'host'),
+  );
+  await c.frame.locator('.room-root').evaluate((root) => {
+    const events = (root.published = []);
+    new MutationObserver((records) => {
+      for (const r of records) {
+        const verb = r.target.dataset.outcome;
+        if (verb && verb !== r.oldValue) events.push(verb);
+      }
+    }).observe(root, {
+      attributes: true,
+      attributeOldValue: true,
+      attributeFilter: ['data-outcome'],
+      subtree: true,
     });
-    listener.observe(el, { childList: true, subtree: true });
+    const proto = CanvasRenderingContext2D.prototype;
+    for (const key of ['clearRect', 'scale', 'translate', 'moveTo', 'lineTo']) {
+      const original = proto[key];
+      proto[key] = function (...args) {
+        const result = original.apply(this, args);
+        if (!this.canvas.matches('.kw-geography canvas')) return result;
+        if (key === 'clearRect')
+          this.canvas.atlas = {
+            towns: [],
+            lines: [],
+            width: args[2],
+            height: args[3],
+          };
+        const a = this.canvas.atlas;
+        if (!a) return result;
+        const tx = this.getTransform();
+        if (key === 'scale' && Math.abs(tx.a) < 1e-7 && tx.b > 0 && tx.c < 0) {
+          a.matrix = [tx.a, tx.b, tx.c, tx.d, tx.e, tx.f];
+        }
+        if (key === 'translate') a.towns.push(args);
+        if (key === 'moveTo') a.from = args;
+        if (key === 'lineTo' && a.from) a.lines.push([a.from, args]);
+        return result;
+      };
+    }
   });
 }
 const observed = (client) =>
   client.frame.locator('.room-root').evaluate((el) => el.published);
-async function targetPoint(client, id) {
-  const target = client.frame.locator(
-    '.pg-map-panel:visible [data-city="' + id + '"] .pg-map-city-frame',
+async function mapPosition(c, id = 'koln') {
+  const { x, y } = getCity(id);
+  return chart(c).evaluate(
+    async (el, { x, y }) => {
+      await new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done)),
+      );
+      const box = el.getBoundingClientRect();
+      const { matrix, width, height, towns, lines } = el.atlas;
+      const m = new DOMMatrix(matrix);
+      const pt = m.transformPoint(new DOMPoint(x, y));
+      const scale = box.width / width;
+      const cx = box.x + pt.x * scale,
+        cy = box.y + (pt.y * box.height) / height;
+      return {
+        x: cx,
+        y: cy,
+        scale: m.b * scale,
+        hit: document.elementFromPoint(cx, cy) === el,
+        marked: towns.some(([a, b]) => Math.hypot(a - pt.x, b - pt.y) < 0.1),
+        towns: towns.length,
+        lines: lines.length,
+      };
+    },
+    { x, y },
   );
-  await target.waitFor();
-  const box = await target.boundingBox();
-  assert(box);
-  const point = [box.x + box.width / 2, box.y + box.height / 2];
-  const visible = await target.evaluate((el) => {
-    const b = el.getBoundingClientRect();
-    return el.ownerDocument
-      .elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)
-      ?.closest('[data-city]')
-      ?.getAttribute('data-city');
-  });
-  assert.equal(visible, id, 'City center really receives the pointer');
-  return point;
+}
+async function overview(c) {
+  await press(c, button(c, '全图'));
+  const info = await mapPosition(c);
+  // The board draws all routes. The city book omits the unused region.
+  const graph = await chart(c).evaluate(
+    (el, { cities, edges }) => {
+      const { matrix, lines } = el.atlas;
+      const m = new DOMMatrix(matrix);
+      const sites = new Map(
+        cities.map(({ id, x, y }) => [
+          id,
+          m.transformPoint(new DOMPoint(x, y)),
+        ]),
+      );
+      const near = ([x, y], p) => Math.hypot(x - p.x, y - p.y) < 0.1;
+      const painted = edges.filter(({ from, to }) =>
+        lines.some(
+          ([a, b]) => near(a, sites.get(from)) && near(b, sites.get(to)),
+        ),
+      );
+      return [
+        new Set(painted.flatMap(({ from, to }) => [from, to])).size,
+        painted.length,
+      ];
+    },
+    { cities: CITIES, edges: EDGES },
+  );
+  assert.deepEqual(graph, [42, 83]);
+  return info;
+}
+async function targetPoint(c) {
+  const p = await mapPosition(c);
+  assert(
+    p.marked && p.hit,
+    'Painted city center must receive input ' + JSON.stringify(p),
+  );
+  return [p.x, p.y];
+}
+const cityBook = (c) => c.frame.getByRole('dialog', { name: '城市册' });
+async function choose(c, id) {
+  await press(c, button(c, '城市册'));
+  await press(c, cityBook(c).locator('button[data-city="' + id + '"]'));
+  await invoice(c)
+    .getByRole('heading', { name: getCity(id).name, exact: true })
+    .waitFor();
+}
+async function touchTarget(el) {
+  const box = await el.boundingBox();
+  assert(box && box.height >= 43.9 && box.width >= 43.9, JSON.stringify(box));
 }
 await verifyTable('power-grid', async (env) => {
   // Rebind only the six anonymous seat IDs to the service's fresh local seats.
@@ -157,305 +255,173 @@ await verifyTable('power-grid', async (env) => {
       for (const client of [other, admin]) {
         assert.equal(
           await client.frame
-            .locator('[data-buildable],.pg-build-controls,[data-charge]')
+            .locator('.kw-invoice,.kw-pay,.kw-spend,[data-act=build]')
             .count(),
           0,
         );
         if (client === admin)
-          assert.equal(
-            await client.frame.locator('[data-company-cash],.pg-cash').count(),
-            0,
-          );
+          assert.equal(await client.frame.locator('.kw-purse').count(), 0);
+        assert.equal(
+          await client.frame.locator('.kw-table').getAttribute('data-owner'),
+          'false',
+        );
       }
       checks.privacy = { activeSeats: 1, observerSeats: 5, publicCash: 0 };
       const start = host().revision;
       const initialCommands = submissions();
       const attempts = () => submissions() - initialCommands;
-      const first = await shot(phone, 'ready');
-      assert.equal(first.options, 2);
+      await shot(phone, 'ready');
       const sound = await beginPlaybackSample(admin);
       const stops = await Promise.all(clients.map(beginFrameSample));
-      const cities = phone.frame.locator('.pg-build-controls select');
-      const available = await cities
-        .locator('optgroup[label="可建"] option')
-        .evaluateAll((options) => options.map((o) => o.value));
-      assert.deepEqual(
-        available,
-        current()
-          .buildOptions.filter((o) => o.cost <= current().self.cash)
-          .map((o) => o.cityId),
-      );
+      const available = current()
+        .buildOptions.filter((q) => q.cost <= current().self.cash)
+        .map((q) => q.cityId);
       assert.equal(available.length, 2);
-      const boardOf = (c) => c.frame.locator('.pg-map-panel:visible').first();
-      const showWhole = async (c, label, city = null) => {
-        const view = boardOf(c);
-        const opener = view.locator(
-          city ? '.pg-map-detail-trigger' : '.pg-overview-trigger',
-        );
-        await opener.waitFor();
-        const button = await opener.boundingBox();
-        assert(
-          button.width >= 44 && button.height >= 44,
-          JSON.stringify(button),
-        );
-        if (c === phone) await opener.tap();
-        else await opener.click();
-        const chart = c.frame.locator('.pg-map-overview-panel');
-        await chart.waitFor();
-        assert.equal(await chart.locator('[data-grid-link]').count(), 83);
-        assert.equal(await chart.locator('[data-grid-node]').count(), 42);
-        assert.equal(await chart.locator('[data-grid-piece]').count(), 31);
-        assert.equal(await chart.locator('[data-grid-leg]').count(), 0);
-        if (city)
-          assert.equal(
-            await chart
-              .locator('[data-grid-destination]')
-              .getAttribute('data-grid-destination'),
-            city,
-          );
-        const width = await chart
-          .locator('.pg-chart-window')
-          .getAttribute('width');
-        assert(+width > 0);
-        const fits = await chart.evaluate(
-          (n) => n.scrollWidth <= n.clientWidth + 1,
-        );
-        assert(fits);
-        await shot(c, label);
-        return chart;
-      };
-      await showWhole(admin, 'overview');
-      await admin.page.keyboard.press('Escape');
-      await admin.frame
-        .locator('.pg-map-overview-panel')
-        .waitFor({ state: 'detached' });
-      assert(
-        await admin.frame
-          .locator('.pg-overview-trigger')
-          .evaluate((el) => el === document.activeElement),
+      await button(phone, '城市册').tap();
+      const book = cityBook(phone);
+      const entries = book.locator('button[data-city]');
+      await entries.first().waitFor();
+      const prices = await entries.evaluateAll((els) =>
+        els.map((el) => [el.dataset.city, el.lastElementChild.textContent]),
       );
-      await showWhole(phone, 'overview');
-      const phoneBoard = boardOf(phone);
-      const chartButton = phone.frame.locator('.pg-chart-pan');
-      const area = await chartButton.boundingBox();
-      const firstCenter = await phoneBoard.getAttribute('data-map-center');
-      await chartButton.tap({
-        position: { x: area.width * 0.67, y: area.height * 0.6 },
-      });
-      await phone.frame
-        .locator('.pg-map-overview-panel')
-        .waitFor({ state: 'detached' });
-      assert.notEqual(
-        await phoneBoard.getAttribute('data-map-center'),
-        firstCenter,
+      assert.deepEqual(
+        prices.map(([id]) => id).sort(),
+        CITIES.filter((c) => current().regions.includes(c.region))
+          .map((c) => c.id)
+          .sort(),
       );
-      assert.equal(await phoneBoard.getAttribute('data-map-follow'), 'false');
-      await phoneBoard.getByRole('button', { name: '恢复跟随' }).tap();
-      await targetPoint(phone, 'koln');
-      assert.equal(await cities.inputValue(), '');
-      assert.equal(attempts(), 0);
+      assert.equal(prices.length, 35);
+      const charged = prices
+        .filter(([, value]) => value.endsWith(' 电币'))
+        .map(([id, value]) => [id, Number(value.split(' ')[0])]);
+      assert.deepEqual(
+        Object.fromEntries(charged),
+        Object.fromEntries(
+          current().buildOptions.map((q) => [q.cityId, q.cost]),
+        ),
+      );
+      assert.deepEqual(
+        charged
+          .filter(([, v]) => v <= 19)
+          .map(([id]) => id)
+          .sort(),
+        [...available].sort(),
+      );
+      await button(phone, '关闭城市册').tap();
+      const first = await overview(phone);
+      await shot(phone, 'overview');
+      assert.equal(EDGES.length, 83);
+      assert.equal(CITIES.length, 42);
       checks.overview = {
-        nodes: 42,
-        links: 83,
+        nodes: CITIES.length,
+        links: EDGES.length,
         occupied: 31,
-        manualTouch: true,
         privateRoutes: 0,
       };
-
-      const checkBill = async (c, city, label) => {
-        const quote = current().buildOptions.find((o) => o.cityId === city);
-        const inspect = c.frame.locator('.pg-route-open');
-        const rect = await inspect.boundingBox();
-        assert(rect.width >= 44 && rect.height >= 44);
-        if (c === phone) await inspect.tap();
-        else await inspect.click();
-        const dialog = c.frame.locator('.pg-connection-bill');
-        await dialog.waitFor();
-        const legs = await dialog
-          .locator('[data-segment-cost]')
-          .evaluateAll((nodes) =>
-            nodes.map((n) => Number(n.dataset.segmentCost)),
-          );
-        assert.equal(legs.length, quote.path.length - 1);
+      const checkBill = async (c, id, label) => {
+        const q = current().buildOptions.find((q) => q.cityId === id);
+        assert(q);
+        const panel = invoice(c);
+        await panel
+          .getByRole('heading', { name: getCity(id).name, exact: true })
+          .waitFor();
+        const funds = current().self.cash;
+        const allowed = q.cost <= funds;
         assert.equal(
-          legs.reduce((sum, price) => sum + price, 0),
-          quote.connectionCost,
+          await panel.locator('.kw-pay > span').first().textContent(),
+          '地皮 ' + q.buildingCost + ' ＋ 线路 ' + q.connectionCost,
         );
-        assert.deepEqual(
-          await dialog.locator('dd').allTextContents(),
-          [quote.connectionCost, quote.buildingCost, quote.cost].map(
-            (cost) => cost + ' 电币',
-          ),
-        );
-        const map = dialog.locator('.pg-grid-diagram');
-        const destination = map.locator('[data-grid-destination]');
         assert.equal(
-          await destination.getAttribute('data-grid-destination'),
-          city,
+          await panel.locator('.kw-spend').textContent(),
+          (allowed ? '余 ' : '还差 ') + Math.abs(funds - q.cost) + ' 电币',
         );
-        assert.equal(await map.locator('[data-grid-leg]').count(), legs.length);
-        assert.equal(await map.locator('[data-grid-node]').count(), 42);
-        assert.equal(await map.locator('[data-grid-link]').count(), 83);
-        for (const observer of [admin, other]) {
-          assert.equal(
-            await observer.frame
-              .locator('[data-grid-leg],.pg-connection-bill')
-              .count(),
-            0,
-          );
-        }
-        const verifyVisible = async () => {
-          const check = await dialog.evaluate((node) => {
-            const marker = node
-              .querySelector('[data-grid-destination]')
-              .getBoundingClientRect();
-            const diagram = node
-              .querySelector('svg.pg-grid-diagram')
-              .getBoundingClientRect();
-            const whole = node.getBoundingClientRect();
-            const fee = node
-              .querySelector('.pg-bill-total')
-              .getBoundingClientRect();
-            const scroll = node.querySelector('.pg-bill-segments');
-            const close = node
-              .querySelector('.panel-heading button')
-              .getBoundingClientRect();
-            const orb = document
-              .querySelector('.interaction-orb')
-              ?.getBoundingClientRect();
-            const unobstructed =
-              !orb ||
-              close.right <= orb.left ||
-              close.left >= orb.right ||
-              close.top >= orb.bottom ||
-              close.bottom <= orb.top;
-            const touch = [...scroll.querySelectorAll('button')].every(
-              (n) => n.getBoundingClientRect().height >= 44,
+        assert.equal(
+          await submit(c).textContent(),
+          (allowed ? '确认建设 ' : '现金不足 ') + q.cost,
+        );
+        assert.equal(await submit(c).isEnabled(), allowed);
+        await touchTarget(submit(c));
+        const route = panel.locator('.kw-route');
+        await touchTarget(route);
+        if ((await route.getAttribute('aria-expanded')) !== 'true')
+          await press(c, route);
+        const legs = panel.locator('.kw-legs button');
+        await legs.first().waitFor();
+        const actual = await legs.evaluateAll((items) =>
+          items.map((el) => [
+            el.querySelector('span').textContent,
+            Number(el.querySelector('b').textContent),
+          ]),
+        );
+        const expected = q.path.slice(1).map((to, i) => {
+          const from = q.path[i],
+            edge = EDGES.find(
+              (e) =>
+                (e.from === from && e.to === to) ||
+                (e.to === from && e.from === to),
             );
-            return {
-              overflow: node.scrollWidth - node.clientWidth,
-              inner: scroll.scrollWidth - scroll.clientWidth,
-              unobstructed,
-              touch,
-              height: scroll.clientHeight,
-              first: diagram.top >= 0 && diagram.bottom < innerHeight,
-              within:
-                marker.left >= diagram.left &&
-                marker.right <= diagram.right &&
-                marker.top >= diagram.top &&
-                marker.bottom <= diagram.bottom,
-              complete:
-                fee.bottom <= whole.bottom + 1 && fee.top >= diagram.bottom - 1,
-            };
-          });
+          assert(edge);
+          return [getCity(from).name + ' → ' + getCity(to).name, edge.cost];
+        });
+        assert.deepEqual(actual, expected);
+        const charges = actual.map(([, n]) => n);
+        assert.equal(
+          charges.reduce((a, b) => a + b, 0),
+          q.connectionCost,
+        );
+        assert.equal(q.connectionCost + q.buildingCost, q.cost);
+        for (const n of new Set([0, charges.length - 1])) {
+          const line = legs.nth(n);
+          await line.scrollIntoViewIfNeeded();
+          await touchTarget(line);
+          if ((await line.getAttribute('aria-pressed')) !== 'true')
+            await press(c, line);
+          assert.equal(await line.getAttribute('aria-pressed'), 'true');
           assert(
-            check.overflow <= 1 &&
-              check.inner <= 1 &&
-              check.unobstructed &&
-              check.first &&
-              check.within &&
-              check.complete &&
-              check.touch &&
-              check.height >= 44,
-            JSON.stringify({ city, check }),
+            await line.evaluate((el) => {
+              const caption = el.querySelector('span'),
+                value = el.querySelector('b');
+              const a = caption.getBoundingClientRect(),
+                b = value.getBoundingClientRect();
+              return (
+                a.right <= b.left + 1 &&
+                b.right <= innerWidth + 1 &&
+                a.left >= -1 &&
+                value.scrollWidth <= value.clientWidth + 1
+              );
+            }),
+            id + ' route amount must be separate',
           );
-          return check;
-        };
-        const entryView = await verifyVisible();
-        await shot(c, label);
-        const segment = dialog.locator('.pg-bill-segments button').last();
-        if (c === phone) await segment.tap();
-        else await segment.click();
-        assert.equal(await segment.getAttribute('aria-pressed'), 'true');
-        assert.equal(
-          await map.locator('[data-emphasis]').getAttribute('data-grid-leg'),
-          String(legs.length - 1),
-        );
-        await verifyVisible();
-        if (city === 'flensburg') {
-          checks.billScreens = [entryView];
-          for (const [width, height] of [
-            [740, 360],
-            [660, 390],
-            [568, 320],
-            [844, 390],
-          ]) {
-            await c.page.setViewportSize({ width, height });
-            await segment.scrollIntoViewIfNeeded();
-            checks.billScreens.push(await verifyVisible());
-            await shot(c, 'trace-' + height);
-            assert.equal(
-              await destination.getAttribute('data-grid-destination'),
-              city,
-            );
-          }
         }
-        if (c === phone) await segment.tap();
-        else await segment.click();
-        assert.equal(await map.locator('[data-emphasis]').count(), 0);
-        await c.page.keyboard.press('Escape');
-        await dialog.waitFor({ state: 'detached' });
+        await shot(c, label);
         assert.equal(
-          await c.frame.locator('.pg-build-controls select').inputValue(),
-          city,
+          await admin.frame.locator('.kw-route,.kw-spend,.kw-invoice').count(),
+          0,
         );
-        assert(
-          await inspect.evaluate((node) => node === document.activeElement),
+        assert.equal(
+          await other.frame.locator('.kw-route,.kw-invoice').count(),
+          0,
         );
-        return legs;
+        return charges;
       };
-      await cities.selectOption('flensburg');
-      const distance = phone.frame
-        .locator('.pg-route-open bdi')
-        .filter({ hasText: '7 段' });
-      assert.equal(await distance.count(), 1);
-      const textBoxes = await distance.evaluate((el) => {
-        const range = document.createRange();
-        range.selectNodeContents(el);
-        return Array.from(range.getClientRects(), (r) => ({
-          top: r.top,
-          bottom: r.bottom,
-          left: r.left,
-          right: r.right,
-        }));
-      });
-      // Chromium may use separate fallback fonts and line boxes for the
-      // number and Chinese unit. Check that all the ink shares one line.
-      assert(
-        textBoxes.length > 0 &&
-          Math.max(...textBoxes.map((r) => r.top)) <
-            Math.min(...textBoxes.map((r) => r.bottom)),
-      );
-      const badge = await distance.boundingBox();
-      assert(badge.height < 30 && badge.width >= 24);
-      checks.segmentLabel = { textBoxes, badge };
-      await shot(phone, 'over-budget');
+      await choose(phone, 'flensburg');
       const tooFar = await checkBill(phone, 'flensburg', 'route');
       assert.equal(tooFar.length, 7);
-      assert(
-        await phone.frame.locator('.pg-build-preview .pg-primary').isDisabled(),
-      );
-      await cities.selectOption('frankfurt-main');
+      assert(await submit(phone).isDisabled());
+      await choose(phone, 'frankfurt-main');
       const free = await checkBill(phone, 'frankfurt-main', 'free');
       assert.deepEqual(free, [0]);
-      await phone.frame.getByRole('button', { name: '取消选城' }).tap();
+      await button(phone, '取消选址').tap();
       assert.equal(attempts(), 0);
       assert.equal(host().revision, start);
       assert.deepEqual(await sound(), []);
       checks.breakdown = { available, tooFar, free };
-      // In follow mode cancellation reframes all legal sites on the next paint.
-      await phone.measureScreen(measure);
-      assert.equal(await phoneBoard.getAttribute('data-map-follow'), 'true');
-      await phone.page.touchscreen.tap(...(await targetPoint(phone, 'koln')));
-      const price = phone.frame.locator('.pg-build-price');
-      await price.waitFor();
-      assert.equal(await price.textContent(), '总价 19 电币');
-      assert.equal((await shot(phone, 'select')).charges, 1);
+      await overview(phone);
+      await phone.page.touchscreen.tap(...(await targetPoint(phone)));
+      await invoice(phone).getByRole('heading', { name: '科隆' }).waitFor();
       assert.deepEqual(await checkBill(phone, 'koln', 'bill'), [4]);
-      // Pinch and slide both fingers over the same physical target. Compare
-      // the browser's city centre with the independent touch centroid.
-      const [cx, cy] = await targetPoint(phone, 'koln');
-      const zoomStart = Number(await phoneBoard.getAttribute('data-map-zoom'));
+      const [cx, cy] = await targetPoint(phone);
+      const zoomStart = (await mapPosition(phone)).scale;
       const session = await phone.page.context().newCDPSession(phone.page);
       const gesture = (type, d, x, y) =>
         session.send('Input.dispatchTouchEvent', {
@@ -476,7 +442,7 @@ await verifyTable('power-grid', async (env) => {
         await session.detach();
       }
       const [movedX, movedY] = await targetPoint(phone, 'koln');
-      const movedZoom = Number(await phoneBoard.getAttribute('data-map-zoom'));
+      const movedZoom = (await mapPosition(phone)).scale;
       const pinchError = Math.hypot(cx + 16 - movedX, cy - 12 - movedY);
       assert(
         movedZoom > zoomStart && pinchError < 2,
@@ -491,39 +457,41 @@ await verifyTable('power-grid', async (env) => {
         }),
       );
       checks.pinch = { zoomStart, movedZoom, pinchError };
-      assert.equal(await cities.inputValue(), 'koln');
+      const selected = () => invoice(phone).locator('h2').textContent();
+      assert.equal(await selected(), '科隆');
       assert.equal(attempts(), 0);
-      const detail = await showWhole(phone, 'detail', 'koln');
-      await detail.getByRole('button', { name: '回到科隆' }).tap();
-      await detail.waitFor({ state: 'detached' });
-      assert.equal(await cities.inputValue(), 'koln');
-      await targetPoint(phone, 'koln');
-      assert.equal(attempts(), 0);
+      await overview(phone);
+      await button(phone, '返回目标').tap();
+      await targetPoint(phone);
       checks.rotation = await checkPhoneRotation(
         { matrix },
         scene,
         phone,
         submissions,
-        () => phone.frame.locator('.pg-build-controls select').inputValue(),
+        selected,
       );
-      const primary = phone.frame.locator('.pg-build-preview .pg-primary');
+      const primary = submit(phone);
       assert.equal(attempts(), 0);
-      const disk = new DatabaseSync(join(env.work, scene, 'room.sqlite'));
-      try {
-        disk.exec(
-          "CREATE TRIGGER reject_grid BEFORE UPDATE OF data ON saves BEGIN SELECT RAISE(ABORT,'fixture write rejection'); END",
-        );
+      await withBlockedSave(env, scene, async () => {
         await primary.tap();
-        await phone.frame.getByText(/操作未确认保存/).waitFor();
         await phone.frame
-          .getByRole('button', { name: '重试建设 科隆' })
+          .getByText(/操作未确认保存/)
+          .first()
           .waitFor();
+        await phone.frame.locator('.kw-table[data-busy=false]').waitFor();
         await sync();
         assert.equal(attempts(), 1);
         assert.equal(host().revision, start);
         assert.deepEqual(committed(), before);
         assert.equal(current().self.cash, 19);
-        assert.equal((await shot(phone, 'rejected')).charges, 1);
+        assert.equal(await selected(), '科隆');
+        assert.equal(await primary.textContent(), '确认建设 19');
+        assert(await primary.isEnabled());
+        assert.equal(
+          await invoice(phone).locator('.kw-legs button').count(),
+          1,
+        );
+        await shot(phone, 'rejected');
         for (const c of clients) assert.deepEqual(await observed(c), []);
         assert.deepEqual(await sound(), []);
         checks.rejected = {
@@ -532,10 +500,7 @@ await verifyTable('power-grid', async (env) => {
           successEffects: 0,
           databaseUnchanged: true,
         };
-        disk.exec('DROP TRIGGER reject_grid');
-      } finally {
-        disk.close();
-      }
+      });
       await phone.commit(primary, { revision: start });
       await sync();
       await retryLast(owner, { type: 'build', cityId: 'koln' });
@@ -553,7 +518,7 @@ await verifyTable('power-grid', async (env) => {
           after.players[seat].cities,
         );
       privateViews();
-      assert.equal(await phone.frame.locator('.pg-build-preview').count(), 0);
+      assert.equal(await invoice(phone).count(), 0);
       await shot(phone, 'saved');
       await shot(admin, 'saved');
       env.report.frames = await Promise.all(stops.map((stop) => stop()));
@@ -576,7 +541,10 @@ await verifyTable('power-grid', async (env) => {
       await watch(phone);
       await shot(phone, 'reconnected');
       assert.deepEqual(await observed(phone), []);
-      assert.equal(await phone.frame.locator('.pg-cash').textContent(), '0 E');
+      assert.equal(
+        await phone.frame.locator('.kw-purse > b').textContent(),
+        '0',
+      );
       const checkpointId = host().history.at(-1).id;
       await send(hostToken, { type: 'rollback', checkpointId });
       if (host().paused) await send(hostToken, { type: 'resume' });
@@ -586,107 +554,117 @@ await verifyTable('power-grid', async (env) => {
       assert.deepEqual(await observed(phone), []);
       checks.rollback = { cash: 19, restored: true, replayed: 0 };
       assert.deepEqual(await sound(), saved);
-      await admin.frame.locator('[data-power-grid-sound]').click();
-      assert.equal(
-        await admin.frame
-          .locator('[data-power-grid-sound]')
-          .getAttribute('aria-pressed'),
-        'false',
-      );
+      await button(admin, '设置').first().click();
+      const menu = admin.frame.locator('dialog.table-menu[open]');
+      const switcher = menu.getByRole('switch', { name: '声音', exact: true });
+      assert.equal(await switcher.getAttribute('aria-checked'), 'true');
+      await switcher.click();
+      assert.equal(await switcher.getAttribute('aria-checked'), 'false');
+      await menu
+        .getByRole('button', { name: '关闭面板', exact: true })
+        .last()
+        .click();
+      await menu.waitFor({ state: 'hidden' });
       const desk = await open('desktop', owner);
       clients.push(desk);
       await watch(desk);
-      const initial = await shot(desk, 'ready');
-      assert.equal(initial.options, 2);
-      const deskView = boardOf(desk);
-      const reset = async () => {
-        await deskView
-          .getByRole('button', { name: '复位', exact: true })
-          .click();
-        await deskView.getByRole('button', { name: '恢复跟随' }).click();
-        await desk.sync();
-      };
-      const gallery = await showWhole(desk, 'overview');
-      const chart = gallery.locator('.pg-chart-pan');
-      await chart.focus();
-      await chart.press('ArrowRight');
-      await chart.press('ArrowDown');
-      assert.equal(await gallery.locator('.pg-chart-cross').count(), 1);
-      await chart.press('Enter');
-      await gallery.waitFor({ state: 'detached' });
-      assert.equal(await deskView.getAttribute('data-map-follow'), 'false');
-      await reset();
-      const beforeZoom = Number(await deskView.getAttribute('data-map-zoom'));
-      const [x, y] = await targetPoint(desk, 'koln');
+      await shot(desk, 'ready');
+      const base = await overview(desk);
+      const board = chart(desk);
+      await board.press('+');
+      const zoomed = await mapPosition(desk);
+      assert(zoomed.scale > base.scale);
+      await board.press('ArrowRight');
+      await board.press('ArrowDown');
+      const panned = await mapPosition(desk);
+      assert(panned.x < zoomed.x && panned.y < zoomed.y);
+      assert(
+        await board.evaluate(
+          (el) =>
+            el.matches(':focus-visible') &&
+            getComputedStyle(el).outlineStyle !== 'none',
+        ),
+      );
+      const visibleControls = await desk.frame
+        .locator('.kw-stage .kw-zoom button')
+        .evaluateAll((items) =>
+          items
+            .filter((item) => {
+              const r = item.getBoundingClientRect();
+              return (
+                r.width >= 43.9 &&
+                r.height >= 43.9 &&
+                item.contains(
+                  document.elementFromPoint(
+                    r.left + r.width / 2,
+                    r.top + r.height / 2,
+                  ),
+                )
+              );
+            })
+            .map((item) => item.getAttribute('aria-label')),
+        );
+      assert.deepEqual(visibleControls, [
+        '城市册',
+        '地图放大',
+        '地图缩小',
+        '全图',
+        '返回目标',
+      ]);
+      await board.press('Home');
+      const home = await mapPosition(desk);
+      assert(Math.hypot(home.x - base.x, home.y - base.y) < 1);
+      const [x, y] = await targetPoint(desk);
       await desk.page.mouse.move(x, y);
       await desk.page.mouse.wheel(0, -135);
-      await deskView.evaluate(async (el, start) => {
-        for (
-          let step = 0;
-          step < 60 && Number(el.dataset.mapZoom) <= start;
-          step++
-        )
-          await new Promise((r) => requestAnimationFrame(r));
-      }, beforeZoom);
-      const afterZoom = Number(await deskView.getAttribute('data-map-zoom'));
-      assert(afterZoom > beforeZoom);
-      const [zx, zy] = await targetPoint(desk, 'koln');
-      const deviation = Math.hypot(x - zx, y - zy);
-      assert(deviation < 2, JSON.stringify({ x, y, zx, zy, deviation }));
-      const startPan = await deskView.getAttribute('data-map-center');
-      await desk.page.mouse.down();
-      await desk.page.mouse.move(zx + 28, zy - 18, { steps: 6 });
-      await desk.page.mouse.up();
-      assert.notEqual(await deskView.getAttribute('data-map-center'), startPan);
-      assert.equal(
-        await desk.frame.locator('.pg-build-controls select').inputValue(),
-        '',
+      await board.evaluate(async (el, base) => {
+        for (let i = 0; i < 60; i++) {
+          if (el.atlas.matrix[1] > base) return;
+          await new Promise((ok) => requestAnimationFrame(ok));
+        }
+        throw Error('wheel zoom did not repaint');
+      }, base.scale);
+      const afterWheel = await mapPosition(desk);
+      const deviation = Math.hypot(afterWheel.x - x, afterWheel.y - y);
+      assert(
+        afterWheel.scale > base.scale && deviation < 2,
+        JSON.stringify({ x, y, afterWheel }),
       );
-      await reset();
+      await desk.page.mouse.down();
+      await desk.page.mouse.move(x + 30, y + 16, { steps: 5 });
+      await desk.page.mouse.up();
+      const drag = await mapPosition(desk);
+      assert(Math.hypot(drag.x - x - 30, drag.y - y - 16) < 2);
+      assert.equal(await invoice(desk).count(), 0);
+      await shot(desk, 'keyboard-to-mouse');
       checks.camera = {
-        beforeZoom,
-        afterZoom,
+        overview: first.scale,
+        beforeZoom: base.scale,
+        afterZoom: afterWheel.scale,
         deviation,
         keyboardPan: true,
         mousePan: true,
       };
-      await desk.page.mouse.click(...(await targetPoint(desk, 'koln')));
-      await desk.frame.locator('.pg-build-preview').waitFor();
-      await shot(desk, 'select');
+      await overview(desk);
+      await desk.page.mouse.click(...(await targetPoint(desk)));
+      await invoice(desk).getByRole('heading', { name: '科隆' }).waitFor();
       const seen = attempts();
       await desk.page.setViewportSize({ width: 3840, height: 2160 });
-      const inline = desk.frame.locator('.pg-route-open .pg-grid-diagram');
-      await inline.waitFor();
-      assert.equal(
-        await inline
-          .locator('[data-grid-destination]')
-          .getAttribute('data-grid-destination'),
-        'koln',
-      );
-      assert.equal(await inline.locator('[data-grid-leg]').count(), 1);
+      await checkBill(desk, 'koln', 'bill-4k');
       const wide = await shot(desk, 'selected-4k');
       assert(wide.submit.y + wide.submit.height <= wide.height && wide.enabled);
-      await desk.frame
-        .locator('.pg-build-preview .pg-primary')
-        .click({ trial: true });
+      await submit(desk).click({ trial: true });
       assert(
         wide.map.width > 1800 && wide.map.height > 1050,
         JSON.stringify(wide),
       );
-      await targetPoint(desk, 'koln');
+      await targetPoint(desk);
       await desk.page.setViewportSize({ width: 1280, height: 720 });
-      await inline.waitFor({ state: 'detached' });
       await desk.sync();
-      assert.equal(
-        await desk.frame.locator('.pg-build-controls select').inputValue(),
-        'koln',
-      );
       assert.equal(attempts(), seen);
       assert.deepEqual(await checkBill(desk, 'koln', 'bill'), [4]);
       const revision = host().revision;
-      await desk.commit(desk.frame.locator('.pg-build-preview .pg-primary'), {
-        revision,
-      });
+      await desk.commit(submit(desk), { revision });
       await sync();
       assert.deepEqual(committed().players[seat], after.players[seat]);
       assert.deepEqual(await observed(desk), ['build']);
@@ -698,29 +676,35 @@ await verifyTable('power-grid', async (env) => {
       };
       // Continue through normal commands on the same authoritative branch.
       const next = () => tokens.find((token) => view(token).actions.length);
-      for (let i = 0; i < 6 && current().phase === 'building'; i++)
+      // The table intentionally suppresses effects when a revision is
+      // skipped. Confirm each turn reached the observers before generating.
+      for (let i = 0; i < 6 && current().phase === 'building'; i++) {
         await act(next(), { type: 'finish' });
+        await sync();
+      }
       assert.equal(current().phase, 'powering');
       const operator = next();
       const run = view(operator).actions.find((a) => a.type === 'run');
       assert(run);
       await act(operator, run);
       await sync();
+      await admin.frame.locator('.kw-table[data-outcome=run]').waitFor();
       await shot(admin, 'started');
       await act(operator, { type: 'finish', cities: 1 });
       await sync();
+      await admin.frame.locator('.kw-table[data-outcome=supply]').waitFor();
       assert.equal(
         host().gameView.players[view(operator).self.seatId].powered,
         1,
       );
       await shot(admin, 'supply');
       assert.equal(
-        await admin.frame.locator('.pg-supply-summary > span').innerText(),
-        '+22 E',
+        await admin.frame.locator('.kw-brief [data-value=energy]').innerText(),
+        '+22',
       );
       assert.deepEqual(await sound(), saved);
       const themes = await observed(admin);
-      assert(themes.includes('run') && themes.includes('supply'));
+      assert.deepEqual(themes.slice(-2), ['run', 'supply']);
       checks.generation = { plant: run.plantId, supplied: 1, themes };
     },
   );

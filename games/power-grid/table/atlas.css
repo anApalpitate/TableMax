@@ -34,6 +34,10 @@
 .kw-geography canvas:active {
   cursor: grabbing;
 }
+/* Retain the keyboard focus ring without covering the map controls. */
+.kw-table .kw-geography canvas:focus-visible {
+  z-index: auto;
+}
 .kw-selecting canvas {
   cursor: pointer;
 }
