@@ -18,6 +18,7 @@
 
 ## 开始开发
 
+- **Windows 主力开发、Mac 间歇接手**。查[双机开发方案](tasks/dual-platform/README.md)、[架构边界](tasks/dual-platform/architecture.md)和[分阶段迁移与验收](tasks/dual-platform/migration.md)。方案待实施，当前 Mac 实机操作见[开发移交](reference/apple-silicon.md)。
 - **编写或审阅 Goal**。查[设计与官方用法复核](reference/goal-prompts.md)、[可复制模板](reference/goal-prompts.md#可复制模板)和[电力公司示例](reference/goal-prompts.md#电力公司建城示例)。
 - **新游戏、3D 化和大改**。先按[自由探索](reference/scene-design.md)比较美术方向和操作样件，再查[双端实测与开发接续](tasks/game-3d-adaptation.md)及[项目设计技能](../.agents/skills/frontend-design/SKILL.md)。
 - **改盒子或游戏 UI**：先查[用户美术偏好](reference/art-preferences.md#agent-使用入口)和[通用视觉](reference/visual-design.md)，再查[盒子视觉](reference/box-visual-design.md)或[游戏索引](games/README.md)。复用边界见[界面复用](reference/ui-composition.md)与[跨项目界面经验](reference/game-ui-lessons.md)。
