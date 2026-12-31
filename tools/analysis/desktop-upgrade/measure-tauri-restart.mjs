@@ -32,6 +32,7 @@ const { values: options } = parseArgs({
       'manifest',
       'prototype',
       'node-sha256',
+      'service-port',
       'pairs',
       'assembly',
       'scheduling',
@@ -75,6 +76,21 @@ const manifestFile = localFile(root, options.manifest);
 const csharp = fileURLToPath(new URL('./BrowserLifetime.cs', import.meta.url));
 const helper = join(work, 'BrowserLifetime.exe');
 const tauri = host === 'tauri';
+// A separate control for machines whose ephemeral range overlaps browser-
+// restricted ports. Never retry a failed sample or change the default cohort.
+assert.ok(
+  options['service-port'] === undefined ||
+    (!tauri && options['service-port'] === 'default'),
+);
+const requestedPort =
+  options['service-port'] === 'default'
+    ? JSON.parse(
+        await readFile(
+          localFile(root, 'packages/protocol/src/default-service-port.json'),
+          'utf8',
+        ),
+      )
+    : 0;
 const observe = options.observe ?? 'online';
 const children = options.children ?? 'off';
 assert.ok(['off', 'snapshot'].includes(children));
@@ -309,12 +325,13 @@ async function run(profile, dwell, previous) {
       );
       assert.ok(observationReady(), 'Tauri exited before observation');
     } else {
+      sample.requestedPort = requestedPort;
       native = await launchDesktop({
         executablePath: join(runtime, 'TableMax.exe'),
         env: {
           ...env,
           TABLEMAX_HOST: '127.0.0.1',
-          TABLEMAX_PORT: '0',
+          TABLEMAX_PORT: String(requestedPort),
           TABLEMAX_BOX_DIRECTORY: profile,
           TABLEMAX_DATA_DIR: profile,
         },
@@ -324,6 +341,7 @@ async function run(profile, dwell, previous) {
       await page.locator('.connection.online').waitFor();
       sample.onlineAt = now();
       sample.port = Number(new URL(page.url()).port);
+      if (requestedPort) assert.equal(sample.port, requestedPort);
       const [state] = await native.request('windows');
       assert.equal(state.visible, false);
       assert.equal(state.rendered, true);

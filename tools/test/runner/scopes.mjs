@@ -173,6 +173,23 @@ const verificationScopes = {
   'tools/build/module-efficiency.test.mjs': ['tooling'],
   'tools/build/efficiency.test.mjs': ['tooling'],
   'tools/build/setup-desktop.test.mjs': ['tooling'],
+  'tools/dev/mac.test.mjs': {
+    scopes: ['shared', 'tooling'],
+    preset: {
+      complete: false,
+      files: [
+        'tools/dev/dev.mjs',
+        'tools/dev/launch.mjs',
+        'tools/maintenance/task-close.ps1',
+        'tools/dev/mac-smoke.mjs',
+        'apps/desktop/tauri-prototype/src/window.rs',
+        'apps/desktop/tauri-prototype/src/runtime.rs',
+        'apps/desktop/tauri-prototype/src/service.rs',
+        'apps/desktop/tauri-prototype/Cargo.toml',
+        'apps/desktop/tauri-prototype/Cargo.lock',
+      ],
+    },
+  },
   'tools/shared/windows-executable-security.test.mjs': ['tooling'],
   'tools/test/platform/verify-save-overlay.mjs': [
     'box',
@@ -471,6 +488,7 @@ const verificationScopes = {
         'apps/desktop/native/Bridge.js',
         'apps/desktop/tauri-prototype/src/bridge.js',
         'apps/desktop/tauri-prototype/src/main.rs',
+        'apps/desktop/tauri-prototype/src/window.rs',
         'apps/desktop/tauri-prototype/src/desktop.rs',
         'apps/desktop/tauri-prototype/src/desktop/wkwebview.rs',
         'apps/desktop/tauri-prototype/src/desktop/webview2.rs',

@@ -408,6 +408,14 @@ function collect(root, task, kept) {
       protectedPages.has(p) ||
         p.startsWith(task.output + '/delivery/') ||
         drafts.has(p) ||
+        (p.startsWith(task.work + '/') &&
+          /^runtime-[a-zA-Z0-9]{6}\/web\/index\.html$/.test(
+            p.slice(task.work.length + 1),
+          ) &&
+          entries.some(
+            (e) =>
+              e.kind === 'mac-session' && e.files.some((f) => f.path === p),
+          )) ||
         entries.some(
           (e) =>
             [
@@ -586,6 +594,7 @@ function collect(root, task, kept) {
       [
         'scene',
         'runtime',
+        'mac-session',
         'resource-probe',
         'wizard-check',
         'fixture-program',

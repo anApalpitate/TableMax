@@ -369,6 +369,16 @@ export function allowed(task, kind, path, sha256) {
       );
     case 'runtime':
       return runtimeMember(name);
+    case 'mac-session':
+      return (
+        task.id.startsWith('mac-') &&
+        (/^runtime-[a-zA-Z0-9]{6}\/(?:node|Node-LICENSE\.txt|runtime-manifest\.json|\.tablemax-development\.json|modules\.json|server\.cjs(?:\.br)?|bot-worker\.cjs|(?:web|games|bots|preinstalled-games)\/.+)$/.test(
+          name,
+        ) ||
+          /^(?:probe-[a-zA-Z0-9]{6}|(?:dev|signed)-[a-f0-9]{64})\/(?:\.tablemax-tauri-prototype|\.tablemax-data\.json|display-settings\.json|(?:room|foundation)\.sqlite(?:-wal|-shm)?|logs\/service\.log|learning\/(?:uno-decisions-v1\.jsonl|preferences\.json)|games\/.+)$/.test(
+            name,
+          ))
+      );
     case 'resource-probe':
       return /^game-resource-byte-proof-[a-zA-Z0-9]{6}\/(entry\.ts|texture\.webp)$/.test(
         name,
@@ -710,7 +720,31 @@ export function recordRuntime(root, id, directory, records) {
   });
 }
 
+// Claim only members of a completed Mac runtime or disposable profile. The
+// caller holds the session lock and has checked the user's preview digest.
+export function recordMacSession(root, id, dir) {
+  const task = activeTask(root, id);
+  assert(task && /^mac-/.test(id) && !/[\\/]/.test(dir));
+  const ledger = JSON.parse(
+    readFileSync(safe(root, task.control + '/mac.json')),
+  );
+  assert.equal(ledger.owner, task.owner.nonce);
+  const files = members(root, task.work + '/' + dir)
+    .sort()
+    .map((path) => snapshot(root, path));
+  assert.equal(
+    hash(JSON.stringify(files)),
+    ledger.items[dir]?.digest,
+    'Mac session changed',
+  );
+  const expected = new Map(files.map((file) => [file.path, file]));
+  register(root, id, 'mac-session', [...expected.keys()], { dir }, (file) =>
+    assert.deepEqual(file, expected.get(file.path)),
+  );
+}
+
 export function recordOutputs(root, id, kind, paths, details = {}) {
+  assert.notEqual(kind, 'mac-session', 'Use verified Mac session registration');
   assert(
     !['web-copy', 'test-shell', 'server-test'].includes(kind),
     'Use verified test web registration',

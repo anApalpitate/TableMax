@@ -1,0 +1,189 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import {
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+  existsSync,
+  rmSync,
+  unlinkSync,
+  linkSync,
+} from 'node:fs';
+import { beginMacTask, withMacTask, requestMacStop } from './mac-task.mjs';
+import { parseMacArgs, launch } from './mac.mjs';
+import { paths } from '../build/stage-apple-silicon-runtime.mjs';
+import { activeTask, safe } from '../maintenance/task-outputs.mjs';
+
+const task = 'mac-fixture',
+  id = 'b'.repeat(64);
+const args = ['--task=' + task, '--runtime=/work/mac', '--sha256=' + id];
+function fixture(t) {
+  const root = process.cwd();
+  const owner = activeTask(root, process.env.TABLEMAX_TASK_ID);
+  assert(owner, 'Run inside an active task');
+  const base = mkdtempSync(join(safe(root, owner.work), 'mac-contract-'));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  beginMacTask(base, task);
+  return base;
+}
+test('CLI refuses implicit LAN, duplicate options, missing proof and mode mixing', () => {
+  assert.equal(parseMacArgs(['dev', ...args]).lan, undefined);
+  assert.equal(parseMacArgs(['dev', ...args, '--lan']).lan, true);
+  for (const input of [
+    ['probe', ...args, '--lan'],
+    ['dev', ...args, '--node-archive=x'],
+    ['stage', ...args, '--task=mac-other'],
+    ['dev', '--task=mac-a', '--runtime=here'],
+    ['stage', '--task=mac-a', '--mode=signed', '--node-archive=node'],
+    ['task', 'close', '--task=mac-a'],
+    ['stop', '--task=../bad'],
+  ])
+    assert.throws(() => parseMacArgs(input));
+});
+test('runtime inventory rejects traversal, credentials, Windows binaries and equivalent names', () => {
+  const file = (path) => ({ path, bytes: 1, sha256: id });
+  for (const name of [
+    '../escape',
+    'x//y',
+    'x/.',
+    'd:/bad',
+    'bin/host.DLL',
+    'node.exe',
+    'secret.pem',
+  ])
+    assert.throws(() => paths([file(name)]));
+  for (const pair of [
+    ['A/a', 'a/A'],
+    ['é/a', 'e\u0301/a'],
+  ])
+    assert.throws(() => paths(pair.map(file)), /Duplicate/);
+  assert.equal(paths([file('中文 空格/a')]).size, 1);
+});
+test('profile roots are isolated, preview is exact and closing cannot remove a changed member', async (t) => {
+  const root = fixture(t);
+  const guard = (fn) => withMacTask(root, task, fn);
+  const paths = [];
+  await guard(async (session) => {
+    await assert.rejects(
+      guard(() => {}),
+      /EEXIST/,
+    );
+    for (const mode of ['development', 'signed']) {
+      const dir = session.profile(mode, id);
+      const marker = join(dir, '.tablemax-tauri-prototype');
+      writeFileSync(marker, 'only in this test');
+      paths.push(marker);
+      session.seal(dir);
+      assert.equal(session.profile(mode, id), dir);
+    }
+  });
+  assert.notEqual(paths[0], paths[1]);
+  const { digest } = await guard((s) => s.preview());
+  await assert.rejects(
+    guard((s) => s.close('bad')),
+    /preview/,
+  );
+  writeFileSync(paths[0], 'outside change');
+  await assert.rejects(
+    guard((s) => s.close(digest)),
+    /changed/,
+  );
+  assert.equal(readFileSync(paths[0], 'utf8'), 'outside change');
+  assert(existsSync(paths[1]));
+});
+test('an untracked item or hard link prevents cleanup of the workspace', async (t) => {
+  const root = fixture(t);
+  await withMacTask(root, task, (session) => {
+    const dir = session.profile('development', id);
+    const file = join(dir, 'display-settings.json');
+    writeFileSync(file, '{}');
+    const other = join(session.work, 'unknown');
+    linkSync(file, other);
+    assert.throws(() => session.seal(dir), /exclusive/);
+    unlinkSync(other);
+    session.seal(dir);
+    writeFileSync(other, 'unowned');
+    assert.throws(
+      () => session.close(session.preview().digest),
+      /Unregistered/,
+    );
+    assert(existsSync(file));
+  });
+});
+test('only the task holding the private pipe can request a graceful stop and retire its files', async (t) => {
+  const root = fixture(t);
+  const profile = await withMacTask(root, task, async (s) => {
+    const dir = s.profile('development', id);
+    const file = join(dir, 'display-settings.json');
+    writeFileSync(file, '{}');
+    const child = launch(
+      process.execPath,
+      [
+        '-e',
+        `process.stdin.resume();process.stdin.once('end',()=>console.log('service-stopped=drained'));`,
+        '--',
+      ],
+      s,
+      false,
+    );
+    assert.equal(requestMacStop(root, task).requested, true);
+    await child;
+    s.seal(dir);
+    return file;
+  });
+  const preview = await withMacTask(root, task, (s) => s.preview());
+  const closed = await withMacTask(root, task, (s) => s.close(preview.digest));
+  assert.equal(closed.status, 'closed');
+  assert.equal(existsSync(profile), false);
+  await assert.rejects(
+    withMacTask(root, task, () => {}),
+    /closed/,
+  );
+});
+test('a zero exit alone does not confirm a saved close or a passing probe', async (t) => {
+  const root = fixture(t);
+  await withMacTask(root, task, async (s) => {
+    await assert.rejects(
+      launch(process.execPath, ['-e', 'process.exit(0)', '--'], s, false),
+      /shutdown/,
+    );
+    await assert.rejects(
+      launch(
+        process.execPath,
+        ['-e', "console.log('service-stopped=drained')", '--'],
+        s,
+        true,
+      ),
+      /bridge/,
+    );
+  });
+});
+
+test('the Mac CLI keeps the Windows development entry points independent', () => {
+  assert.equal(parseMacArgs(['smoke', ...args]).action, 'smoke');
+  const scripts = JSON.parse(readFileSync('package.json')).scripts;
+  assert.equal(scripts.dev, 'node tools/dev/dev.mjs');
+  assert.equal(scripts.start, 'node tools/dev/launch.mjs');
+  assert(
+    !Object.keys(scripts).some((name) => name.startsWith('mac:')),
+    'Mac tooling must stay out of the embedded root package manifest',
+  );
+});
+test('a registered Mac web entry can be retired, unrelated HTML remains protected', async (t) => {
+  const root = fixture(t);
+  await withMacTask(root, task, (s) => {
+    const dir = mkdtempSync(join(s.work, 'runtime-'));
+    mkdirSync(join(dir, 'web'));
+    writeFileSync(join(dir, 'web', 'index.html'), '<title>fixture</title>');
+    s.seal(dir);
+    const preview = s.preview();
+    const other = join(s.work, 'unknown.html');
+    writeFileSync(other, 'keep');
+    assert.throws(() => s.close(preview.digest), /Move review/);
+    assert(existsSync(other));
+    unlinkSync(other);
+    assert.equal(s.close(preview.digest).removedFiles, 1);
+  });
+});

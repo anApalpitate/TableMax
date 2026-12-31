@@ -68,6 +68,8 @@
 
 ## 真实命令
 
+Apple Silicon Mac 使用[独立开发入口](apple-silicon.md)。
+
 见[当前正文](validation.md#真实命令)。
 
 ### 内容绑定的验收计划（2026-10-11）

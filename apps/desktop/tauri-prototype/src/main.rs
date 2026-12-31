@@ -1,6 +1,8 @@
 #[cfg(any(windows, target_os = "macos"))]
 mod desktop;
+mod runtime;
 mod service;
+mod window;
 
 use service::Service;
 use std::{
@@ -13,10 +15,7 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
-use tauri::{
-    webview::{NewWindowResponse, PageLoadEvent},
-    RunEvent, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent,
-};
+use tauri::{RunEvent, Url};
 
 const ONLINE_TITLE: &str = "TableMax prototype online";
 const BRIDGE_RESULT: &str = "TableMax prototype bridge:";
@@ -51,6 +50,8 @@ const HIDDEN_MEASUREMENT: &str = r#"
 "#;
 
 struct Options {
+    identity: Option<serde_json::Value>,
+    stop_on_eof: bool,
     runtime: PathBuf,
     data: PathBuf,
     lan: bool,
@@ -72,6 +73,8 @@ fn invalid(reason: &'static str) -> io::Error {
 fn options() -> io::Result<Options> {
     let mut args = env::args_os().skip(1);
     let (mut runtime, mut data) = (None, None);
+    let mut digest = None;
+    let mut stop_on_eof = false;
     let (mut lan, mut hidden) = (false, false);
     let mut online_action = OnlineAction::KeepOpen;
     while let Some(argument) = args.next() {
@@ -79,6 +82,14 @@ fn options() -> io::Result<Options> {
             Some("--runtime") if runtime.is_none() => runtime = args.next().map(PathBuf::from),
             Some("--data-dir") if data.is_none() => data = args.next().map(PathBuf::from),
             Some("--lan") if !lan => lan = true,
+            Some("--stop-on-eof") if !stop_on_eof => stop_on_eof = true,
+            Some("--runtime-sha256") if digest.is_none() => {
+                digest = Some(
+                    args.next()
+                        .and_then(|arg| arg.into_string().ok())
+                        .ok_or(invalid("Missing runtime receipt"))?,
+                );
+            }
             Some("--hidden") if !hidden => hidden = true,
             Some("--exit-after-online") if online_action == OnlineAction::KeepOpen => {
                 online_action = OnlineAction::Exit;
@@ -105,8 +116,19 @@ fn options() -> io::Result<Options> {
     if !runtime.is_dir() {
         return Err(invalid("Runtime must be a directory"));
     }
+    let identity = match digest {
+        Some(value) => Some(runtime::verify(&runtime, &value)?),
+        None if cfg!(target_os = "macos") => {
+            return Err(invalid(
+                "Expected --runtime-sha256 from the Mac staging command",
+            ))
+        }
+        None => None,
+    };
     let data = isolate_data(&data, &runtime, online_action == OnlineAction::VerifyBridge)?;
     Ok(Options {
+        identity,
+        stop_on_eof,
         runtime,
         data,
         lan,
@@ -250,8 +272,15 @@ fn main() {
     let can_exit = Arc::new(AtomicBool::new(false));
     let bridge_passed = Arc::new(AtomicBool::new(false));
     let (stop, receive_stop) = mpsc::sync_channel(1);
+    if options.stop_on_eof {
+        let launcher = stop.clone();
+        thread::spawn(move || {
+            let mut byte = [0; 1];
+            let _ = io::Read::read(&mut io::stdin(), &mut byte);
+            let _ = launcher.try_send(());
+        });
+    }
     let stop_on_close = stop.clone();
-    let stop_after_load = stop.clone();
     let can_exit_on_close = Arc::clone(&can_exit);
     let can_exit_from_worker = Arc::clone(&can_exit);
     let app = tauri::Builder::default()
@@ -260,6 +289,8 @@ fn main() {
                 mpsc::channel::<io::Result<tauri::WebviewWindow>>();
             let handle = app.handle().clone();
             let Options {
+                identity,
+                stop_on_eof: _,
                 runtime,
                 data,
                 lan,
@@ -269,145 +300,32 @@ fn main() {
             let service_data = data.clone();
             let port_for_worker = Arc::clone(&service_port);
             let bridge_result = Arc::clone(&bridge_passed);
-            let window_app = handle.clone();
-            let open_window = move || -> Result<(), Box<dyn std::error::Error>> {
-            let port_for_navigation = Arc::clone(&service_port);
-            let port_for_load = Arc::clone(&service_port);
-            let port_for_ready = Arc::clone(&service_port);
-            let loaded = AtomicBool::new(false);
-            let online = AtomicBool::new(false);
-            #[cfg(windows)]
-            let cdp = test_cdp_port(hidden)?;
-            #[cfg(not(windows))]
-            let cdp: Option<u16> = None;
-            let (width, height) = if cdp.is_some() { (1440., 960.) } else { (1080., 800.) };
-            // Start WebView2 without a provisional HTTP origin. Only the
-            // exact blank document gets the startup text, never a subframe.
-            #[cfg(windows)]
-            let initial = WebviewUrl::External(Url::parse("about:blank")?);
-            #[cfg(not(windows))]
-            let initial = WebviewUrl::App("index.html".into());
-            let builder =
-                WebviewWindowBuilder::new(&window_app, "management", initial)
-                    .title("TableMax 原型")
-                    .inner_size(width, height)
-                    .visible(!hidden)
-                    .focused(!hidden)
-                    .on_navigation(move |url| {
-                        let port = port_for_navigation.load(Ordering::Acquire);
-                        management_page(url, port) || (port == 0 && bootstrap_page(url))
-                    })
-                    .on_new_window(|_, _| NewWindowResponse::Deny)
-                    .on_page_load(move |_, payload| {
-                        if matches!(payload.event(), PageLoadEvent::Finished)
-                            && management_page(payload.url(), port_for_load.load(Ordering::Acquire))
-                            && !loaded.swap(true, Ordering::AcqRel)
-                        {
-                            println!("webview-loaded-ms={}", start.elapsed().as_millis());
-                        }
-                    })
-                    .on_document_title_changed(move |view, title| {
-                        if !view.url().is_ok_and(|url| {
-                            management_page(&url, port_for_ready.load(Ordering::Acquire))
-                        }) {
-                            return;
-                        }
-                        if title == ONLINE_TITLE && !online.swap(true, Ordering::AcqRel) {
-                            println!("management-online-ms={}", start.elapsed().as_millis());
-                            if online_action == OnlineAction::Exit {
-                                let _ = stop_after_load.try_send(());
-                            } else if online_action == OnlineAction::VerifyBridge
-                                && view.eval(BRIDGE_PROBE).is_err()
-                            {
-                                eprintln!("bridge-probe=dispatch-failed");
-                                let _ = stop_after_load.try_send(());
-                            }
-                        } else if online_action == OnlineAction::VerifyBridge
-                            && online.load(Ordering::Acquire)
-                        {
-                            match title.strip_prefix(BRIDGE_RESULT) {
-                                Some("passed") => {
-                                    bridge_passed.store(true, Ordering::Release);
-                                    println!("bridge-probe=passed");
-                                    let _ = stop_after_load.try_send(());
-                                }
-                                Some("display" | "window" | "audio" | "frame" | "route") => {
-                                    println!("bridge-probe={}", &title[BRIDGE_RESULT.len()..]);
-                                    let _ = stop_after_load.try_send(());
-                                }
-                                _ => {}
-                            }
-                        }
-                    });
-            let builder = if hidden {
-                builder.initialization_script(HIDDEN_MEASUREMENT)
-            } else {
-                builder
-            };
-            #[cfg(any(windows, target_os = "macos"))]
-            let builder = builder.initialization_script(desktop::SCRIPT);
-            #[cfg(windows)]
-            let builder = {
-                if hidden {
-                    let args = cdp.map_or_else(|| "--mute-audio".to_string(), |port| format!(
-                        "--mute-audio --remote-debugging-address=127.0.0.1 --remote-debugging-port={port}"
-                    ));
-                    builder.additional_browser_args(&args)
-                } else {
-                    builder
-                }
-            };
-            #[cfg(windows)]
-            let builder = builder.data_directory(data.join("webview"));
-            #[cfg(target_os = "macos")]
-            let builder = builder.incognito(true);
-            let window = builder.build()?;
-            // WebView2 can already have a blank document before load
-            // handlers are attached. Don't wait for a navigation event or
-            // for the status callback before starting the management page.
-            #[cfg(windows)]
-            window.eval_with_callback(WINDOWS_STARTUP, move |result| {
-                if hidden && result == "true" {
-                    println!("bootstrap-status-ms={}", start.elapsed().as_millis());
-                }
-            })?;
-            #[cfg(windows)]
-            if hidden {
-                desktop::keep_hidden(&window)?;
-            }
-            println!("window-created-ms={}", start.elapsed().as_millis());
-            window.on_window_event(move |event| {
-                if let WindowEvent::CloseRequested { api, .. } = event {
-                    if !can_exit_on_close.load(Ordering::Acquire) {
-                        api.prevent_close();
-                        if hidden {
-                            println!("close-requested-ms={}", start.elapsed().as_millis());
-                        }
-                        let _ = stop_on_close.try_send(());
-                    }
-                }
-            });
-
-            #[cfg(windows)]
-            desktop::attach(window, service_port, data, window_created, hidden)?;
-            #[cfg(target_os = "macos")]
-            desktop::attach(window, service_port, data, window_created)?;
-            #[cfg(not(any(windows, target_os = "macos")))]
-            let _ = window_created.send(Ok(window));
-                Ok(())
+            let window = window::ManagementWindow {
+                app: handle.clone(),
+                service_port,
+                data,
+                hidden,
+                online_action,
+                start,
+                bridge_passed,
+                can_exit: can_exit_on_close,
+                stop: stop_on_close,
+                created: window_created,
             };
             thread::spawn(move || {
                 let result: io::Result<()> = (|| {
                     let service_start = Instant::now();
-                    let mut service = Service::spawn(&runtime, &service_data, lan)?;
+                    let mut service = Service::spawn(&runtime, &service_data, lan, identity)?;
                     // Never initialize a persistent profile on a rejected data root.
                     // The main loop remains responsive to quit during validation.
                     let launch = || {
-                        handle.run_on_main_thread(move || {
-                            if open_window().is_err() {
-                                eprintln!("Management window initialization failed");
-                            }
-                        }).map_err(|_| invalid("Window dispatcher unavailable"))
+                        handle
+                            .run_on_main_thread(move || {
+                                if window.open().is_err() {
+                                    eprintln!("Management window initialization failed");
+                                }
+                            })
+                            .map_err(|_| invalid("Window dispatcher unavailable"))
                     };
                     if let Some(ready) = service.ready(&receive_stop, launch)? {
                         println!(
@@ -422,7 +340,11 @@ fn main() {
                             }
                             match receive_window.recv_timeout(Duration::from_millis(100)) {
                                 Ok(Ok(window)) => break Some(window),
-                                Err(mpsc::RecvTimeoutError::Timeout) if Instant::now() < deadline => continue,
+                                Err(mpsc::RecvTimeoutError::Timeout)
+                                    if Instant::now() < deadline =>
+                                {
+                                    continue
+                                }
                                 other => {
                                     service.stop()?;
                                     return Err(match other {

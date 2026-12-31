@@ -6,6 +6,8 @@
 
 ## 桌面重启与安装包容量
 
+WinForms 重启对照默认使用随机回环端口。为排查浏览器限制端口，可以单独传 `--service-port=default`，使用项目默认端口并核对实际连接值。启动前确认该端口空闲。两类样本分开报告，保留早期失败。
+
 - [Windows 候选运行清单](desktop-upgrade/prepare-windows-manifest.mjs)从同一候选、系统安装证明和保留运行目录生成测量输入。范围 `shared,tooling`，输出到该任务的 `desktop/` 证据目录，原件和当前交付均保持只读。
 - [重启对照](desktop-upgrade/measure-tauri-restart.mjs)配合[窗口及浏览器退出探针](desktop-upgrade/BrowserLifetime.cs)，范围 `shared,tooling`。使用冻结的共同载荷，记录联机、关闭、进程重叠与同配置重启。运行清单、提前观察、匹配测试调度和两款游戏恢复的参数见[桌面复验入口](../../apps/desktop/tauri-prototype/README.md#windows-正常关闭与快速重启)。
 - [封存容量复核](package-upgrade/capacity-report.mjs)用 `node --import=tsx`，范围 `tooling`。传入相同候选的 `--candidate`、`--proof` 和全新 `--report` 路径。逐层对账外层 ZIP 与游戏归档，压缩字节不可跨层累加，也不能推算安装器的实际差额。

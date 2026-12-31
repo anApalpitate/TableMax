@@ -17,7 +17,7 @@ cargo build --locked --manifest-path apps/desktop/tauri-prototype/Cargo.toml --t
 项目内的离线 GNU 环境先按[锁定配方](../../../tools/build/README.md#低频原型工具链的离线恢复)核实。使用隔离副本时，把原包及配方中的独有文件按相对路径复制到任务目录，再指定 `-CacheRoot` 和 `-StageParent` 还原。将 Cargo 的 Windows GNU 链接器指向还原后 `lib/rustlib/x86_64-pc-windows-gnu/bin/self-contained` 下的 `x86_64-w64-mingw32-gcc.exe`，使用 `-C link-self-contained=yes`。若 `dlltool -v` 显示正在找同目录的 `as` 并报创建进程失败，仅在已核验的任务隔离副本内给 `x86_64-w64-mingw32-as.exe` 建立同字节的 `as.exe` 副本，禁止覆盖。先试编导入库再运行完整的 `cargo test --locked --offline` 和构建。常规 WinForms 开发无需这套工具。
 
 - Windows 开发对照使用 `build/desktop/`，其中包含开发装配清单、Node 和网页。用正常的 Windows 原生构建入口准备该目录。
-- Apple Silicon 使用[签名运行目录装配入口](../../../tools/build/README.md)，在 Mac 上装配可保留包内 Node 的执行权限。
+- Apple Silicon 使用[独立装配和真机入口](../../../docs/reference/apple-silicon.md)。以下裸命令只用于 Windows 对照。
 - 启动前建好一个独立的空数据目录。第一次启动会写入原型标记，以后可复用这个目录验证存档和恢复。
 
 ```text
@@ -28,7 +28,7 @@ build/tauri-prototype/debug/tablemax-tauri-prototype --runtime <运行目录> --
 
 ## 已实现的宿主边界
 
-Node 与 WebView 并行初始化。凭证只通过私有父子进程管道交给宿主，之后通过管理页 fragment 初始化。宿主限制顶层导航为该次启动的精确回环端口及管理路由，拒绝弹窗。Windows 使用 WebView2 顶层消息，macOS 使用 WKWebView 专用的 `tablemaxDesktop` 回复处理器。两端使用同一份显示、窗口和两类音频命令，执行前核对来源与活跃顶层文档。普通窗口没有调试端口，Tauri 通用命令权限保持关闭。[WebKit 主框架身份](https://developer.apple.com/documentation/webkit/wkframeinfo/ismainframe) · [WebKit 异步回复协议](https://developer.apple.com/documentation/webkit/wkscriptmessagehandlerwithreply)
+服务发送 `data-ready` 后，主线程才创建 WebView，收到 `ready` 后才进入管理页。Mac 使用 WKWebView 非持久会话。凭证只通过私有父子进程管道交给宿主，之后通过管理页 fragment 初始化。宿主限制顶层导航为该次启动的精确回环端口及管理路由，拒绝弹窗。Windows 使用 WebView2 顶层消息，macOS 使用 WKWebView 专用的 `tablemaxDesktop` 回复处理器。两端使用同一份显示、窗口和两类音频命令，执行前核对来源与活跃顶层文档。普通窗口没有调试端口，Tauri 通用命令权限保持关闭。[WebKit 主框架身份](https://developer.apple.com/documentation/webkit/wkframeinfo/ismainframe) · [WebKit 异步回复协议](https://developer.apple.com/documentation/webkit/wkscriptmessagehandlerwithreply)
 
 Windows 的隐藏 Debug 复验可通过 `TABLEMAX_TAURI_TEST_CDP_PORT` 指定回环端口。该模式使用 1440×960 的逻辑窗口验证实际缩放。当前 WebView2 消息同时经过 Wry 的通用接收器，因此调试控制台会记录它未识别的私有消息；实际处理仍走受限的桌面桥接。
 
@@ -54,15 +54,7 @@ Windows 使用精确的 `about:blank` 启动文档，直接写入本地状态文
 
 ## Apple Silicon 真机验收入口
 
-在装有 Xcode 工具链的 Apple Silicon Mac 上，使用与源码配套的签名运行目录执行调试构建和探针。将 `runtime` 改为实际运行目录。
-
-```sh
-cargo build --locked --manifest-path apps/desktop/tauri-prototype/Cargo.toml --target aarch64-apple-darwin --target-dir build/tauri-prototype
-mkdir -p tmp
-probe_data="$(mktemp -d "$PWD/tmp/tauri-bridge-mac.XXXXXX")"
-runtime="/absolute/path/to/signed-runtime"
-build/tauri-prototype/aarch64-apple-darwin/debug/tablemax-tauri-prototype --runtime "$runtime" --data-dir "$probe_data" --hidden --verify-bridge
-```
+先按[开发移交](../../../docs/reference/apple-silicon.md)建立任务并验证运行目录。使用 `node tools/dev/mac.mjs probe`，启动器会为原型传入所需的 `--runtime-sha256`、独立数据目录和 `--hidden --verify-bridge`。用 `--stop-on-eof` 让启动器的私有输入管道关闭也触发保存退出。
 
 探针要求全新空目录和隐藏调试窗口。它检查显示设置读写、窗口模式、声音申领、子框架桥接隔离，以及管理页改为玩家路径后拒绝桌面命令。成功时记录 `bridge-probe=passed`、`service-stopped=drained` 并以状态 0 退出。管理页导航发起后 30 秒内没有完成探针时，宿主进入排空退出流程。
 

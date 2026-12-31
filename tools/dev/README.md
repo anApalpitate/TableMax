@@ -1,6 +1,8 @@
 # 开发与启动
 
-从项目根目录运行：
+Apple Silicon 从[开发移交](../../docs/reference/apple-silicon.md)进入。运行 `node tools/dev/mac.mjs --help` 查询命令。开发目录和签名对照互相隔离。
+
+以下为 Windows 开发命令，在仓库根目录执行。
 
 ```powershell
 node tools/dev/dev.mjs

@@ -96,7 +96,12 @@ fn attach_job(child: &Child) -> io::Result<OwnedHandle> {
 }
 
 impl Service {
-    pub fn spawn(runtime: &Path, data: &Path, lan: bool) -> io::Result<Self> {
+    pub fn spawn(
+        runtime: &Path,
+        data: &Path,
+        lan: bool,
+        identity: Option<Value>,
+    ) -> io::Result<Self> {
         let executable = runtime.join(if cfg!(windows) { "node.exe" } else { "node" });
         let server = runtime.join("server.cjs");
         if !executable.is_file() || !server.is_file() || !runtime.join("web/index.html").is_file() {
@@ -154,16 +159,17 @@ impl Service {
             #[cfg(windows)]
             _job: job,
         };
-        service.send(json!({
-            "type": "start",
-            "config": {
+        let mut config = json!({
                 "host": if lan { "0.0.0.0" } else { "127.0.0.1" },
                 "port": if lan { 38473 } else { 0 },
                 "dataDir": data,
                 "webDir": runtime.join("web"),
                 "gamesDir": data.join("games")
-            }
-        }))?;
+        });
+        if let Some(value) = identity {
+            config["dataIdentity"] = value;
+        }
+        service.send(json!({"type":"start","config":config}))?;
         Ok(service)
     }
 

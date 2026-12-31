@@ -1,0 +1,84 @@
+# Apple Silicon Mac 开发移交
+
+目标是能在 Mac 上修改、构建和调试完整桌游主机。Windows 正式版继续使用 WinForms。Mac 当前是 Tauri 2 开发原型，原生链接、WKWebView、外网入口、真机体验和产品分发均待验。玩家仍通过浏览器连接。
+
+## 准备工作
+
+本次冻结目录、清单摘要、Windows 样本和已知限制见[移交记录](../reports/apple-silicon-handoff-2026-12-31.md)。开发命令直接调用 `tools/dev/mac.mjs`，不在根项目脚本中注册。服务构建会嵌入根 `package.json`，避免将 Mac 工具内容带入 Windows 服务。
+
+在原生 arm64 终端中检出配套提交，从仓库根目录执行。日常开发只需源码和公开依赖。第一次安装依赖、下载 Node 和 Godot Web 模板、构建 Rust 依赖可能需要联网。之后可在依赖齐备时检查离线运行。不要带 Windows 的 node_modules、编译缓存、用户存档、WebView 配置、密钥或登录信息。
+
+- 安装 [Apple 开发工具](https://v2.tauri.app/start/prerequisites/)、[原生 Rust](https://doc.rust-lang.org/rustc/platform-support/apple-darwin.html)、`.node-version` 指定的 Node 和根 `package.json` 指定的 pnpm。当前开发对照使用 Rust 1.95.0、Node 22.14.0、pnpm 10.12.1 和 Tauri 2.12.7。原型使用 Cargo.lock，禁止用 Windows 的目标标准库代替原生工具链。
+- 下面两条路线均用同一个源码检出和任务 ID。选择新的 `mac-` 前缀小写 ID。开发数据保存在受控的任务目录，仅用于测试。不要把个人文件放入其中。
+
+```sh
+uname -m
+xcrun --sdk macosx --show-sdk-path
+rustc -vV
+pnpm install --frozen-lockfile
+node tools/dev/mac.mjs doctor
+task="mac-$(date +%Y%m%d%H%M%S)"
+node tools/dev/mac.mjs task begin --task="$task"
+```
+
+`node tools/dev/mac.mjs doctor` 应显示 `darwin`、`arm64`、`aarch64-apple-darwin` 和可用 SDK。若任何命令失败，先排除该步原因。诊断报告不证明原生链接通过。
+
+## A 从源码构建
+
+取[官方 Node 文件及摘要](https://nodejs.org/download/release/v22.14.0/SHASUMS256.txt)。示例假设归档尚未下载。已有同名文件时先核对摘要，不覆盖。
+
+```sh
+archive="$PWD/.cache/node-v22.14.0-darwin-arm64.tar.xz"
+mkdir -p .cache
+curl --fail --location --no-clobber -o "$archive" https://nodejs.org/download/release/v22.14.0/node-v22.14.0-darwin-arm64.tar.xz
+echo "4e845cb71b4e897289312743b2e31c405a8a48720655404d82a4dce23fc43527  $archive" | shasum -a 256 -c -
+node tools/dev/mac.mjs stage --task="$task" --node-archive="$archive"
+```
+
+装配器调用全量正式游戏的共享构建，使用本次返回的快照 ID。源码开发模式从本地模块加载全部规则、策略、Worker、网页与资源，无需发行签名或 Windows 目录。修改场景才需另备匹配的 Godot 编辑器并配置 `TABLEMAX_GODOT`，见[场景构建](../../tools/build/README.md#桌面场景)。
+
+在下面的启动步骤中使用 `mode=development`。日常修改网页、规则或服务后，可直接运行 `node tools/dev/mac.mjs dev --task="$task" --node-archive="$archive"` 重新构建。相同任务与相同快照可复用已经复核的开发目录。更换构建后使用独立测试局。只改 Rust 宿主时可继续指定已有运行目录。
+
+## B 接收冻结的签名对照
+
+首轮可先用 B 排查宿主，再与 A 比较。接收完整目录和通过独立渠道拿到的运行清单 SHA-256。交接目录只含 Mac Node、许可证、公共代码、网页和项目签名的全游戏内容。签名描述游戏发行身份，未做 Apple 应用签名、公证或安装。
+
+```sh
+node tools/dev/mac.mjs stage --task="$task" --mode=signed --runtime="$received" --sha256="$expected"
+```
+
+`received` 指向收到的目录，`expected` 取交接记录中的摘要，禁止从待验目录自行生成可信值。装配器在独立副本中设置 Node 执行权限，保留原件。清单错配、混入开发标记、多余成员、链接、缺件或架构不符时停止。不要关闭系统安全机制。下方使用 `mode=signed`。
+
+## 启动与停止
+
+`runtime` 和 `digest` 分别取所选路线 **最后一行 JSON** 的 `output` 和 `manifestSha256`。在当前终端设好 `task`、`mode`、`runtime`、`digest` 后依次执行。第二条首次运行会原生编译，第三条打开可见窗口。
+
+```sh
+node tools/dev/mac.mjs smoke --task="$task" --mode="$mode" --runtime="$runtime" --sha256="$digest"
+node tools/dev/mac.mjs probe --task="$task" --mode="$mode" --runtime="$runtime" --sha256="$digest"
+node tools/dev/mac.mjs dev --task="$task" --mode="$mode" --runtime="$runtime" --sha256="$digest"
+```
+
+1. `smoke` 在独立空目录加载全部正式玩法，用 UNO 人机执行决策、暂停、重开、回退，并核验错误构建拒绝写入和断管退出。Mac 应报告 `bundled-arm64`。Windows 上的 `substituted-win32` 仅验证可移植内容。
+2. `probe` 调用 Cargo 的锁定调试构建和隐藏窗口测试。成功须同时出现 `bridge-probe=passed`、`service-stopped=drained` 和退出码 0。核对显示读写、窗口模式、音频申领、子框架和玩家路径拒绝。
+3. `dev` 默认仅监听 127.0.0.1 的随机端口。显式加 `--lan` 才在真实局域网测试 38473 端口与可达玩家地址。若端口占用、网络权限被拒绝或缺少地址，应停止并检查原因，不改系统防火墙。
+4. 关闭管理窗口，或在另一个终端执行 `node tools/dev/mac.mjs stop --task=<同一任务ID>`。停止命令只请求关闭该会话的私有输入管道。在启动终端核对排空确认和退出码。相同任务、模式、清单对应同一个开发数据根，重复打开可验恢复。异常退出或归属变化时保留原目录，换新 ID 做隔离复现，禁止强行清理或把失败标成已保存。
+5. 测试完毕运行 `node tools/dev/mac.mjs task preview --task="$task"`，核对目录、文件数、字节和未知项。仅当这些测试数据均可回收时，使用预览的 `digest` 执行 `node tools/dev/mac.mjs task close --task="$task" --digest="$previewDigest"`。这会回收登记的运行副本和测试局。预览摘要与运行清单摘要用途不同。活跃任务、内容已变和陌生文件均须保留并复核。
+
+## 维护与复验
+
+| 改动                 | 入口与检查                                                                                                                                                                                                                 |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 桌面接口、浏览器降级 | [公共入口](../../apps/desktop/adapters/client.ts)、[跨宿主脚本测试](../../tools/test/desktop/adapter-contract.test.mjs)。先补 API 行为、拒绝和退订用例，复验 Windows 原生、Mac 桥接与普通浏览器。                          |
+| 窗口或系统消息       | [窗口装配](../../apps/desktop/tauri-prototype/src/window.rs)、[WebKit 消息](../../apps/desktop/tauri-prototype/src/desktop/wkwebview.rs)。只改 Mac 适配器后，复用运行目录，重新执行探针和可见窗口测试。                    |
+| 服务启动、退出与数据 | [私有管道](../../apps/desktop/tauri-prototype/src/service.rs)、[服务预检](../../apps/server/src/service-preflight.ts)。先用 A 重建，检查无法写入、启动中取消、重复启动、强退、端口释放与最后一次保存恢复。                 |
+| 构建、输入与回收     | [运行清单](../../tools/build/stage-apple-silicon-runtime.mjs)、[原生核验](../../apps/desktop/tauri-prototype/src/runtime.rs)、[任务隔离](../../tools/dev/mac-task.mjs)。拒绝过期、损坏或混合输入，验证离线资源及原件保全。 |
+
+签名对照由有权使用项目签名的准备端生成，采用[隔离源码测试目录](../../tools/test/README.md#当前构建的存档与兼容性验证)和同源的 `pnpm build -- --production --shared-runtime`。在独立开发任务中给 `node tools/dev/mac.mjs stage` 传 `--mode=signed --source-proof=<source-runtime.json> --snapshot=<共享快照ID> --node-archive=<官方归档>` 以及 `--task=<任务ID>`。只移交输出目录和摘要，原始测试清单包含本机信息，不随目录分发。
+
+## 真机接收清单
+
+- 记录提交、目标、系统和 SDK、WebKit、运行清单摘要、网络条件与首个失败阶段。分别跑 A 和 B。关闭网络后重开，检查每款游戏入口、图像、声音和场景资源。无 WebGL 2 时仍能从网页棋盘操作。
+- 在普通窗口实测 Retina、跨屏、全屏、键盘、焦点、音频、休眠唤醒和重开。切换两个数据根，确认不沿用旧管理凭证。管理端只见公开信息。实体手机同局校验入座、横屏、反向遮罩和恢复、断线、换机与房主权限。
+- 记录启动至可操作、正常退出、快速重开和强退，核对端口、进程和已保存动作。仅对隔离开发局测试故障。改动一处 Mac 适配器后独立重建，再撤回样例改动，不重新签发游戏。
+- 真实 Mac 未通过前，不确定最低系统、Intel、安装格式、自动更新或 Windows 换壳。正式发布仍按[交付流程](release.md)另行授权。

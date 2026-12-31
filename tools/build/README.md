@@ -24,7 +24,7 @@
 
 `pnpm build -- --production --shared-runtime` 使用全量正式模块构建服务、Worker、页面和游戏资源，将平台无关产物组装到 `build/shared-runtime/`。它跳过 Windows 宿主和 Node 二进制单元，使用独立的 `build/snapshots/latest-shared-runtime.json` 指针。Windows 默认构建和共享构建的组装报告均提供 `sharedRuntime.files` 与其 SHA-256，可在相同构建输入下逐成员对照。该目录供平台装配和开发验证使用，完整正式发行还需要签名游戏闭包、目标平台 Node 与桌面宿主。
 
-Apple Silicon 原型可用 `node tools/build/stage-apple-silicon-runtime.mjs --release-manifest=<完整冻结清单> --node-archive=<Node-22.14.0-darwin-arm64.tar.xz>` 准备运行目录。完整冻结清单旁需保留其 `win-unpacked/preinstalled-games/` 成员，归档可从 [Node 官方发行](https://nodejs.org/download/release/v22.14.0/) 获取。脚本逐项校验共有文件、官方 Node SHA-256、Mach-O 架构、项目签名、玩法集合及预装 blob 哈希，写入 `build/apple-silicon-runtime/runtime-*/` 并附 `runtime-manifest.json`。该入口装配本地开发运行目录，后续桌面原型可用私有管道启动其中的服务。
+Apple Silicon 的[开发与验证入口](../../docs/reference/apple-silicon.md)使用明确的共享快照，支持从源码组装开发目录或用同源签名测试输入准备冻结对照。[装配工具](stage-apple-silicon-runtime.mjs)仍兼容旧 `--release-manifest` 和 `--node-archive` 组合，只有该旧入口会解析相邻的 `win-unpacked`。当前移交流程使用版本 2 运行清单，调用者另持 SHA-256。
 
 ## 暖构建与缓存核验
 
