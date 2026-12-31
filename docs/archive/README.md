@@ -4,6 +4,7 @@
 
 ## 2026 年 12 月专项回顾
 
+- [需求整理前的决策表与修订原文](governance/requirements-superseded-20261231.md)保留管理展示、浏览器入座、声画、起始弃牌及安装布局等旧约定。现行要求见[领域导航](../requirements.md#领域导航)。
 - [公共实现与文档治理](governance/project-governance-2026-12-01.md)记录端口、同步、控件、洗牌和兼容分支的改动与复验。
 - [编码 Agent 提效与项目技能](engineering/development-efficiency-20261225.md)汇总工具和验证方法。[电力公司试点](engineering/agent-power-grid-2026-12-23.md)保留同局对照、失败诊断和暂缓推广的理由。
 - [八款游戏视听专项](visual/game-ui-av-20261224.md)保留改前评分与分批记录。[源码与三端验收](../reports/tabletop-av-2026-12-24.md)已完成，[真人与实机体验](../tasks/README.md#真人与实机体验)仍待跟进。

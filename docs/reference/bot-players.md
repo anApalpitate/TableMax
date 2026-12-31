@@ -1,6 +1,6 @@
 # 电脑玩家（bot）规格
 
-2026-11-30 更新。电脑座位、独立策略、Worker 调度和恢复已实现。8 款游戏、8 个玩法均有本地策略，各玩法的算法、信息权限和运行范围见[游戏索引](../games/README.md)。产品范围见[需求基线](../requirements.md#55-电脑玩家与基础决策)，设计沿革见[决策003](../decisions/003-bot-and-maintainability.md)。本页的 bot 指对局中的电脑玩家。
+2026-11-30 更新。电脑座位、独立策略、Worker 调度和恢复已实现。8 款游戏、8 个玩法均有本地策略，各玩法的算法、信息权限和运行范围见[游戏索引](../games/README.md)。产品范围见[需求基线](../requirements/platform.md#55-电脑玩家与基础决策)，设计沿革见[决策003](../decisions/003-bot-and-maintainability.md)。本页的 bot 指对局中的电脑玩家。
 
 ## 已确认范围
 

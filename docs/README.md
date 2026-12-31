@@ -24,7 +24,7 @@
 - **运行或验证**：查[构建与运行](reference/build-and-run.md)、[按变更范围选检查](reference/validation.md#按变更范围选择检查)、[源码视觉验证](reference/source-visual-verification.md)和[工具命令](../tools/README.md)。
 - **导出安装器或核对交付**：查[冻结与更新契约](reference/build-and-run.md#windows-安装与整个程序更新)、[安装验收](reference/installation-validation.md)、[Release 流程](reference/release.md)与[实际交付](reference/acceptance.md#当前源码与本地交付)。
 
-产品范围见[需求基线](requirements.md)，实现概况见[项目说明](../README.md)。工程结构见[架构](reference/architecture.md)、[目录职责](reference/project-structure.md)及[优化进展](reference/architecture-improvements.md)。
+产品范围按[领域导航](requirements.md#领域导航)阅读。遇到旧约定先查[覆盖关系](requirements.md#状态与覆盖关系)，验收编号查[产品验收场景](requirements/acceptance.md)。实现概况见[项目说明](../README.md)。工程结构见[架构](reference/architecture.md)、[目录职责](reference/project-structure.md)及[优化进展](reference/architecture-improvements.md)。
 
 ## 定向查询
 
