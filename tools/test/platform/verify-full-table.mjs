@@ -195,14 +195,22 @@ await verifyTable(
                 const full = [...el.querySelectorAll('[data-buyer]')];
                 return full.every((row) => {
                   const box = row.getBoundingClientRect();
+                  const name = row.querySelector('.ma-name');
                   return (
                     box.top >= el.getBoundingClientRect().top - 1 &&
                     box.bottom <= el.getBoundingClientRect().bottom + 1 &&
-                    box.height >= 43.9
+                    box.height >= 43.9 &&
+                    name.scrollWidth <= name.clientWidth + 1 &&
+                    row.contains(
+                      el.ownerDocument.elementFromPoint(
+                        box.left + box.width / 2,
+                        box.top + box.height / 2,
+                      ),
+                    )
                   );
                 });
               }),
-              'All five final auction entries visible at their touch size',
+              'All five auction results must show the full name and have a reachable touch target',
             );
           }
           if (gameId === 'manila' && client === player) {

@@ -1,7 +1,7 @@
 import terrain from '../../../assets/games/power-grid/board-v2.webp?url';
 import fuels from '../../../assets/games/power-grid/rules/illustrations-v1/fuels-atlas-v1.webp?url';
 import house from '../../../assets/games/power-grid/rules/illustrations-v1/house-v1.webp?url';
-import cover from '../../../assets/games/power-grid/cover-v1.webp?url';
+import auction from '../../../assets/games/power-grid/introduction-1-v1.svg?url';
 import works from '../../../assets/games/power-grid/works-v1.svg?url';
 
 function stamp(path: string) {
@@ -23,7 +23,7 @@ const guide: [string, string, string][] = [
     '先排序，再拍电厂，逆序采购，逆序建房，最后正序供电结算。城市多的排前，同数看最大厂号。第一轮随机排序，拍完后额外按最大厂号重排。之后一轮内的顺位不变。',
   ],
   [
-    cover,
+    auction,
     '按座号顺时针竞拍',
     '按顺位从可拍电厂选一座，以厂号或更高价起拍。其余有资格的公司按座号顺时针加价或退出，最高者付款购厂。退出本次仍可参加下一场，发起时选本轮不买则整轮失去资格。每轮至多买一厂，首轮人人必须买。别人赢标后，发起者可再选一座起拍。',
   ],

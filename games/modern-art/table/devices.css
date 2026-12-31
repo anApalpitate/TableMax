@@ -1521,3 +1521,34 @@
       max-content max-content max-content;
   }
 }
+
+/* Keep the five final balances and every player's touch target in the
+   playfield. The result header shares a row with the artist values. */
+@container salon (width < 750px) and (height < 420px) {
+  .ma-settle:has(.ma-receipts > button:nth-child(5) > strong) {
+    grid-template-columns: 28% minmax(0, 1fr);
+  }
+  .ma-awards:has(.ma-receipts > button:nth-child(5) > strong) {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    padding-block: 2px;
+    margin-block: 3px 5px;
+    align-items: center;
+  }
+  .ma-awards:has(.ma-receipts > button:nth-child(5) > strong) .ma-ranks {
+    margin: 0;
+    line-height: 1.1;
+  }
+  .ma-receipts:has(> button:nth-child(5) > strong) {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-rows: repeat(5, minmax(44px, 1fr));
+    align-self: stretch;
+  }
+  .ma-receipts:has(> button:nth-child(5) > strong) > button {
+    padding-block: 1px;
+    min-height: 44px;
+    line-height: 1.06;
+  }
+}
