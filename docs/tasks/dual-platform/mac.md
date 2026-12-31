@@ -1,6 +1,6 @@
 # Apple Silicon 接收与验证
 
-[接续步骤](mac-handoff.md) · [Windows 对照](windows.md) · [阶段门槛](migration.md) · [日常操作](../../reference/dual-machine-development.md)
+[双机联验与修复](joint.md) · [接续步骤](mac-handoff.md) · [Windows 对照](windows.md) · [阶段门槛](migration.md) · [日常操作](../../reference/dual-machine-development.md)
 
 ## 接收基线
 
@@ -59,7 +59,7 @@
 原生占用测试首次失败，旧服务在回环端口已被占用时仍记为就绪。M3 实测 127.0.0.1 和 0.0.0.0 两个地址可以按任一先后次序在同端口分别监听。Mac 桌面私有管道在显式 IPv4 局域网模式先占用精确回环地址，再开数据和通配监听。新管理连接在正式服务就绪后交给[同一个 Node HTTP 服务](https://nodejs.org/download/release/v22.14.0/docs/api/http.html#event-connection)，沿用原有权限、Socket.IO、持久化和退出。仅回环及 Windows 调用规则保持原样。变更影响服务构建字节，联合候选须重新独立构建。
 
 - 本机 `775b72cb-96d1-4956-a6cf-33dcf31c35ef` 的 5 文件 71 项通过，含冲突时未发 data-ready、未创建数据库、原监听保留。另跑 `3817ec57-45c6-4558-99df-f74976a234d5` 的依赖边界和构建相关 7 文件。
-- 新共享构建仅重编 platform-server。使用随包 Node 正常保有两种绑定，分别尝试第二个监听者都被拒。通过回环管理 WebSocket 开放 UNO，本机经物理网卡地址入座，改用轮询重新连接原席，管理端无座。另保留一个不完整请求再关服，取得唯一排空确认和退出 0，两端口均可重新绑定。未修改防火墙。仍待两台实体设备互联。
+- 新共享构建仅重编 platform-server。使用随包 Node 正常保有两种绑定，分别尝试第二个监听者都被拒。通过回环管理 WebSocket 开放 UNO，本机经物理网卡地址入座，改用轮询重新连接原席，管理端无座。另保留一个不完整请求再关服，取得唯一排空确认和退出 0，两端口均可重新绑定。未修改防火墙。后续见[两台实机的局域网](joint.md#两台实机的局域网)。
 
 ## 本机安装与退出
 

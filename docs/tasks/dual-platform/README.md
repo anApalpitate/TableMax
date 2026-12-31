@@ -2,6 +2,8 @@
 
 ## 任务接续速查
 
+2027-01-01 更新，先看[两机独立构建、真实联机和修复进度](joint.md)。安装、整包更新、旧版恢复和卸载见[Apple Silicon 本机版](../../reference/apple-silicon.md#本机完整安装包)。
+
 - **目标**。两台机器各自能从源码改游戏、构建、开桌、调试和恢复。Windows 高频工作无需等待闲置的 Mac。Mac 回来后能确定漏验了什么，不能把 Windows 结果算成 Mac 通过。
 - **依据**。2026-12-31 设计基点 `3f88a68a`，Windows x64 正式宿主为 WinForms，Apple Silicon 使用 Tauri 开发原型。源码与交付分别查[当前验收](../../reference/acceptance.md#当前源码与本地交付)和[移交记录](../../reports/apple-silicon-handoff-2026-12-31.md)。
 - **实施**。从两个分支共同的 `d6b16206` 在 `master` 分阶段试验。见[Windows 实施与验收记录](windows.md)、[Mac 接续清单](mac-handoff.md)、[Mac 实施与验收](mac.md)和[迁移门槛](migration.md)。旧 M3 的[专项结果](migration.md#已知起点)不替代本轮同提交双机证据。正式交付与换壳安排不变。
