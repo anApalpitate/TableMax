@@ -1,16 +1,34 @@
-import { it, expect } from 'vitest';
-import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
+import { it, expect, onTestFinished } from 'vitest';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import {
+  execFileSync,
+  spawn,
+  spawnSync,
+  type ChildProcess,
+} from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { once } from 'node:events';
 import { openFoundationDatabase } from './database';
 
-const runtime = resolve('.cache/node/22.14.0/runtime/node.exe');
+// Keep the original Windows runtime check. The Apple Silicon test runner
+// already runs the pinned, native Node binary used by the other pipe tests.
+const pin = readFileSync('.node-version', 'utf8').trim();
+const runtime =
+  process.platform === 'win32'
+    ? resolve('.cache/node', pin, 'runtime/node.exe')
+    : process.execPath;
 function fixture() {
-  const root = resolve(process.env.TABLEMAX_TEST_TMP_ROOT ?? 'tmp');
+  if (process.platform !== 'win32') expect(process.versions.node).toBe(pin);
+  const root = resolve(
+    process.env.TABLEMAX_TEST_TMP_ROOT ??
+      process.env.TABLEMAX_TASK_TMP ??
+      'tmp',
+  );
   mkdirSync(root, { recursive: true });
-  return mkdtempSync(join(root, 'foundation-lease-'));
+  const path = mkdtempSync(join(root, 'foundation-lease-'));
+  onTestFinished(() => rmSync(path, { recursive: true, force: true }));
+  return path;
 }
 function client(path: string, writable: boolean) {
   const source = `const {DatabaseSync}=require('node:sqlite'); let db; try { db=new DatabaseSync(process.argv[1],{readOnly:process.argv[2]!=='write'}); db.prepare("SELECT value FROM foundation WHERE key='starts'").get(); if(process.argv[2]==='write'){db.exec("BEGIN IMMEDIATE; UPDATE foundation SET value=999 WHERE key='starts'; ROLLBACK");} console.log(JSON.stringify({blocked:false})); } catch(e) {console.log(JSON.stringify({blocked:[5,6].includes(e.errcode&255),code:e.errcode}));} finally {db?.close();}`;
@@ -25,6 +43,20 @@ function client(path: string, writable: boolean) {
     blocked: boolean;
     code?: number;
   };
+}
+
+// On POSIX, even closing a second descriptor in the lock holder releases the
+// process's SQLite advisory locks. Measure the bytes from a separate reader.
+function inspectBytes(path: string) {
+  return execFileSync(
+    runtime,
+    [
+      '-e',
+      "process.stdout.write(require('node:fs').readFileSync(process.argv[1]))",
+      path,
+    ],
+    { windowsHide: true, timeout: 8000 },
+  );
 }
 async function stop(child: ChildProcess) {
   if (child.exitCode !== null) return;
@@ -42,12 +74,13 @@ it('keeps D exclusive across processes until the service connection closes, incl
   const directory = fixture();
   const storage = openFoundationDatabase(directory);
   const path = join(directory, 'foundation.sqlite');
-  const original = readFileSync(path);
   try {
     expect(storage.starts).toBe(1);
+    const original = inspectBytes(path);
     expect(client(path, false).blocked).toBe(true);
     expect(client(path, true).blocked).toBe(true);
-    expect(readFileSync(path)).toEqual(original);
+    expect(inspectBytes(path)).toEqual(original);
+    expect(client(path, false).blocked).toBe(true);
     expect(
       storage.database
         .prepare("SELECT value FROM foundation WHERE key='starts'")
