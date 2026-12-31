@@ -1,9 +1,10 @@
+import { desktop } from '../../../desktop/adapters/client';
 import { BoxSymbol } from './BoxSymbol';
 import { useEffect, useId, useState } from 'react';
 import type {
   DisplayPreferences,
   DisplaySnapshot,
-} from '../../../desktop/src/display-types';
+} from '../../../desktop/adapters/client';
 import { BoxOverlayPanel } from './BoxOverlayPanel';
 import type { ScreenRole } from '../navigation';
 import {
@@ -94,7 +95,7 @@ export function InteractionEffectsSetting({ role }: { role: ScreenRole }) {
 export function VideoSettingsFields() {
   const [spatial, setSpatial] = useScenePreference();
   const sceneLabel = useId();
-  const bridge = window.tablemaxDisplay;
+  const bridge = desktop().display;
   const [snapshot, setSnapshot] = useState<DisplaySnapshot | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');

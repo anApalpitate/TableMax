@@ -1,3 +1,4 @@
+import { desktop } from '../../../desktop/adapters/client';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 function subscribe(listener: () => void) {
   document.addEventListener('fullscreenchange', listener);
@@ -7,7 +8,7 @@ export function FullscreenControl() {
   const browserActive = useSyncExternalStore(subscribe, () =>
     Boolean(document.fullscreenElement),
   );
-  const bridge = window.tablemaxWindow;
+  const bridge = desktop().windowMode;
   const [nativeActive, setNativeActive] = useState(false);
   const [failed, setFailed] = useState(false);
   const [pending, setPending] = useState(false);

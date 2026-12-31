@@ -1,9 +1,10 @@
+import { desktop } from '../../../desktop/adapters/client';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { SettingHelp } from '@tablemax/web-host';
 import type {
   WindowMode,
   WindowSnapshot,
-} from '../../../desktop/src/display-types';
+} from '../../../desktop/adapters/client';
 
 function fullscreenDocument() {
   try {
@@ -19,7 +20,7 @@ function subscribe(listener: () => void) {
 }
 
 export function WindowModeSettings() {
-  const bridge = window.tablemaxWindow;
+  const bridge = desktop().windowMode;
   const browserActive = useSyncExternalStore(
     subscribe,
     () => Boolean(fullscreenDocument().fullscreenElement),

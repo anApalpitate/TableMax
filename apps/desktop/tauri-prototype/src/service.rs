@@ -21,6 +21,7 @@ use std::{
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "kebab-case")]
 enum Reply {
+    DataReady,
     Ready {
         port: u16,
         #[serde(rename = "hostToken")]
@@ -107,6 +108,7 @@ impl Service {
         command
             .arg(server)
             .arg("--desktop-pipe")
+            .arg("--desktop-data-ready")
             .current_dir(runtime)
             .env_remove("NODE_OPTIONS")
             .env_remove("NODE_PATH")
@@ -171,33 +173,55 @@ impl Service {
         self.input.flush()
     }
 
-    pub fn ready(&self, stop: &Receiver<()>) -> io::Result<Option<Ready>> {
-        let deadline = Instant::now() + Duration::from_secs(90);
-        while Instant::now() < deadline {
-            match stop.try_recv() {
-                Ok(()) | Err(TryRecvError::Disconnected) => return Ok(None),
-                Err(TryRecvError::Empty) => {}
-            }
-            match self.replies.recv_timeout(Duration::from_millis(100)) {
-                Ok(Ok(Reply::Ready { port, host_token }))
-                    if port > 0
-                        && (32..=128).contains(&host_token.len())
-                        && host_token.bytes().all(|byte| byte.is_ascii_hexdigit()) =>
-                {
-                    return Ok(Some(Ready { port, host_token }));
-                }
-                Ok(Ok(Reply::StartupProgress)) | Err(RecvTimeoutError::Timeout) => {}
-                Ok(Err(error)) => return Err(error),
-                _ => return Err(failed("Service failed before readiness")),
-            }
-        }
-        Err(failed("Service readiness timed out"))
+    pub fn ready(
+        &self,
+        stop: &Receiver<()>,
+        launch: impl FnOnce() -> io::Result<()>,
+    ) -> io::Result<Option<Ready>> {
+        wait_ready(&self.replies, stop, launch)
     }
+}
 
+fn wait_ready(
+    replies: &Receiver<io::Result<Reply>>,
+    stop: &Receiver<()>,
+    launch: impl FnOnce() -> io::Result<()>,
+) -> io::Result<Option<Ready>> {
+    let mut pending = Some(launch);
+    let deadline = Instant::now() + Duration::from_secs(90);
+    while Instant::now() < deadline {
+        match stop.try_recv() {
+            Ok(()) | Err(TryRecvError::Disconnected) => return Ok(None),
+            Err(TryRecvError::Empty) => {}
+        }
+        match replies.recv_timeout(Duration::from_millis(100)) {
+            Ok(Ok(Reply::DataReady)) => {
+                let open = pending
+                    .take()
+                    .ok_or_else(|| failed("Duplicate data readiness"))?;
+                open()?;
+            }
+            Ok(Ok(Reply::Ready { port, host_token }))
+                if pending.is_none()
+                    && port > 0
+                    && (32..=128).contains(&host_token.len())
+                    && host_token.bytes().all(|byte| byte.is_ascii_hexdigit()) =>
+            {
+                return Ok(Some(Ready { port, host_token }));
+            }
+            Ok(Ok(Reply::StartupProgress)) | Err(RecvTimeoutError::Timeout) => {}
+            Ok(Err(error)) => return Err(error),
+            _ => return Err(failed("Service failed before readiness")),
+        }
+    }
+    Err(failed("Service readiness timed out"))
+}
+
+impl Service {
     pub fn monitor(&mut self, stop: &Receiver<()>, deadline: Option<Instant>) -> io::Result<()> {
         loop {
             if deadline.is_some_and(|deadline| Instant::now() >= deadline) {
-                return Ok(());
+                return Err(failed("Management page timed out"));
             }
             match stop.recv_timeout(Duration::from_millis(100)) {
                 Ok(()) | Err(RecvTimeoutError::Disconnected) => return Ok(()),
@@ -218,7 +242,7 @@ impl Service {
                 .recv_timeout(deadline.saturating_duration_since(Instant::now()));
             match reply {
                 Ok(Ok(Reply::Stopped { status })) if status == "drained" => break,
-                Ok(Ok(Reply::StartupProgress | Reply::Ready { .. })) => continue,
+                Ok(Ok(Reply::StartupProgress | Reply::DataReady | Reply::Ready { .. })) => continue,
                 _ => return Err(failed("Service did not confirm a drained shutdown")),
             }
         }
@@ -241,6 +265,58 @@ impl Drop for Service {
         if !matches!(self.child.try_wait(), Ok(Some(_))) {
             let _ = self.child.kill();
             let _ = self.child.wait();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn ready() -> Reply {
+        Reply::Ready {
+            port: 38473,
+            host_token: "a".repeat(64),
+        }
+    }
+
+    #[test]
+    fn webview_requires_exactly_one_data_ready_before_ready() {
+        for (frames, opened, valid) in [
+            (vec![Reply::Error], 0, false),
+            (vec![ready()], 0, false),
+            (vec![Reply::DataReady, Reply::DataReady], 1, false),
+            (
+                vec![Reply::StartupProgress, Reply::DataReady, ready()],
+                1,
+                true,
+            ),
+        ] {
+            let (sender, replies) = mpsc::channel();
+            let (_stop, receiver) = mpsc::channel();
+            for frame in frames {
+                sender.send(Ok(frame)).unwrap();
+            }
+            drop(sender);
+            let mut calls = 0;
+            let result = wait_ready(&replies, &receiver, || {
+                calls += 1;
+                Ok(())
+            });
+            assert_eq!(matches!(result, Ok(Some(_))), valid);
+            assert_eq!(calls, opened);
+        }
+    }
+    #[test]
+    fn cancel_before_validation_never_opens_window() {
+        let (_tx, rx) = mpsc::channel();
+        let (quit, stop) = mpsc::channel();
+        quit.send(()).unwrap();
+        assert!(wait_ready(&rx, &stop, || panic!()).unwrap().is_none());
+    }
+    #[test]
+    fn reject_unterminated_and_oversized_frames() {
+        for mut frame in [&b"{\"type\":\"data-ready\"}"[..], &[b' '; 16_385][..]] {
+            assert!(read_reply(&mut frame).is_err());
         }
     }
 }

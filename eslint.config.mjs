@@ -23,7 +23,12 @@ export default tseslint.config(
   ...tseslint.configs.recommended,
   { languageOptions: { globals: { ...globals.node, ...globals.browser } } },
   {
-    files: ['packages/**/*.{ts,tsx,mjs}', 'games/**/*.{ts,tsx,mjs}'],
+    files: [
+      'packages/**/*.{ts,tsx,mjs}',
+      'games/**/*.{ts,tsx,mjs}',
+      'apps/web/src/**/*.{ts,tsx}',
+      'apps/desktop/adapters/**/*.ts',
+    ],
     plugins: {
       architecture: { rules: { boundaries: dependencyBoundaryRule } },
     },

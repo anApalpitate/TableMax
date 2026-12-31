@@ -22,6 +22,7 @@ const validScopes = ['box', 'shared', 'tooling', ...gameScopes];
 
 // Classify what a test actually exercises, rather than its containing app.
 const unitScopes = {
+  'apps/desktop/adapters/client.test.ts': ['shared'],
   'apps/web/src/session/room-prompt.test.ts': ['box', 'shared'],
   'apps/server/src/data-compatibility.test.ts': ['shared'],
   'packages/platform-core/src/automatic-timing.test.ts': ['shared'],
@@ -462,6 +463,21 @@ const verificationScopes = {
   'tools/maintenance/screenshot-preview.test.mjs': ['tooling'],
   'tools/test/support/screenshots.test.mjs': ['tooling'],
   'tools/test/support/installation-fixture.test.mjs': ['tooling'],
+  'tools/test/desktop/adapter-contract.test.mjs': {
+    scopes: ['shared', 'tooling'],
+    preset: {
+      complete: false,
+      files: [
+        'apps/desktop/native/Bridge.js',
+        'apps/desktop/tauri-prototype/src/bridge.js',
+        'apps/desktop/tauri-prototype/src/main.rs',
+        'apps/desktop/tauri-prototype/src/desktop.rs',
+        'apps/desktop/tauri-prototype/src/desktop/wkwebview.rs',
+        'apps/desktop/tauri-prototype/src/desktop/webview2.rs',
+        'apps/desktop/tauri-prototype/src/verify-bridge.js',
+      ],
+    },
+  },
   'tools/test/desktop/verify-service-stop.mjs': ['shared', 'tooling'],
   'tools/test/desktop/verify-native-safety.mjs': [
     'box',
@@ -1059,7 +1075,7 @@ export function checkCategories(file) {
       normalized,
     );
   const ui =
-    /(?:\/ui\/|\/web\/|^apps\/web\/|^apps\/desktop\/.*(?:audio|display))/.test(
+    /(?:\/ui\/|\/web\/|^apps\/web\/|^apps\/desktop\/.*(?:audio|display|adapters\/))/.test(
       normalized,
     );
   return [...(ui ? ['ui'] : ['rules']), ...(resources ? ['resources'] : [])];

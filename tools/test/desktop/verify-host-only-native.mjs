@@ -726,6 +726,12 @@ try {
             pageTop: visualViewport.pageTop,
           },
         }));
+      // Resize, page zoom and responsive overflow can settle on different
+      // frames. Wait for the final layout before testing capture stability.
+      await host.waitForFunction(
+        () =>
+          !visualViewport || Math.abs(visualViewport.width - innerWidth) <= 1,
+      );
       const css = await measure();
       const screenshotPath = join(
         output,
@@ -926,15 +932,19 @@ try {
             return page;
           });
           const window = await desktop.request('new-window', {
-            url:
-              origin +
-              path +
-              (credential ? '#host=' + encodeURIComponent(credential) : ''),
+            // Attach the request observer before the first App navigation.
+            url: origin + '/catalog.json',
             managed: false,
             partition: `f1-gate-${kind}-${path.replaceAll('/', '-')}`,
           });
           const page = await next;
           try {
+            await page.waitForURL(origin + '/catalog.json');
+            await page.goto(
+              origin +
+                path +
+                (credential ? '#host=' + encodeURIComponent(credential) : ''),
+            );
             await page
               .getByRole('heading', {
                 name: 'TableMax 管理兼展示端',
@@ -992,11 +1002,11 @@ try {
     const page = await next;
     try {
       await page.waitForURL('**/player');
-      const frame = page.frameLocator('iframe');
-      await frame
+      assert.equal(await page.locator('iframe').count(), 0);
+      await page
         .getByRole('heading', { name: '加入牌桌', exact: true })
         .waitFor();
-      await frame.getByLabel('你的昵称', { exact: true }).waitFor();
+      await page.getByLabel('你的昵称', { exact: true }).waitFor();
       assert.equal(
         await page.evaluate(() => typeof window.tablemaxWindow),
         'undefined',

@@ -10,6 +10,7 @@
   const native = window.chrome?.webview;
   const webkit = window.webkit?.messageHandlers?.tablemaxDesktop;
   if (!native && !webkit) return;
+  Object.defineProperty(window, 'tablemaxDesktopVersion', { value: 1 });
 
   const channel = 'tablemax-prototype';
   const pending = new Map();
@@ -17,15 +18,21 @@
   function request(method, params = []) {
     const id = ++sequence;
     const payload = JSON.stringify({ channel, id, method, params });
-    if (webkit) return webkit.postMessage(payload).then(JSON.parse);
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         pending.delete(id);
         reject(new Error('桌面请求超时。'));
       }, 5000);
-      pending.set(id, { resolve, reject, timer });
+      pending.set(id, { resolve, reject, timer, path: location.pathname });
       try {
-        native.postMessage(payload);
+        if (webkit) {
+          Promise.resolve(webkit.postMessage(payload))
+            .then(JSON.parse)
+            .then(
+              (result) => finish({ id, result }),
+              () => finish({ id, error: '桌面请求被拒绝。' }),
+            );
+        } else native.postMessage(payload);
       } catch (error) {
         clearTimeout(timer);
         pending.delete(id);
@@ -34,14 +41,22 @@
     });
   }
 
-  native?.addEventListener('message', ({ data }) => {
-    if (data?.channel !== channel) return;
+  function finish(data) {
     const call = pending.get(data.id);
     if (!call) return;
     pending.delete(data.id);
     clearTimeout(call.timer);
-    if (typeof data.error === 'string') call.reject(new Error(data.error));
+    if (call.path !== location.pathname)
+      call.reject(new Error('管理页面已切换。'));
+    else if (typeof data.error === 'string') call.reject(new Error(data.error));
     else call.resolve(data.result);
+  }
+  if (!webkit)
+    native.addEventListener('message', ({ data }) => {
+      if (data?.channel === channel) finish(data);
+    });
+  window.addEventListener('pagehide', () => {
+    for (const id of pending.keys()) finish({ id, error: '管理页面已关闭。' });
   });
 
   const refresh = [];

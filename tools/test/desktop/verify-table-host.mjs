@@ -69,6 +69,7 @@ const players = [];
 const errors = [];
 const dirPath = safe(process.cwd(), task.work + '/scratch/' + label + '.json');
 const out = safe(process.cwd(), task.output + '/' + label);
+await mkdir(safe(process.cwd(), task.work + '/scratch'), { recursive: true });
 await mkdir(out);
 const notes = {
   scope:

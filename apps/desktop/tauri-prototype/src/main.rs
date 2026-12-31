@@ -269,63 +269,8 @@ fn main() {
             let service_data = data.clone();
             let port_for_worker = Arc::clone(&service_port);
             let bridge_result = Arc::clone(&bridge_passed);
-            thread::spawn(move || {
-                let result: io::Result<()> = (|| {
-                    let service_start = Instant::now();
-                    let mut service = Service::spawn(&runtime, &service_data, lan)?;
-                    if let Some(ready) = service.ready(&receive_stop)? {
-                        println!(
-                            "service-ready-ms={} port={}",
-                            service_start.elapsed().as_millis(),
-                            ready.port
-                        );
-                        if let Ok(window) = receive_window.recv() {
-                            let window = match window {
-                                Ok(window) => window,
-                                Err(error) => {
-                                    service.stop()?;
-                                    return Err(error);
-                                }
-                            };
-                            port_for_worker.store(ready.port, Ordering::Release);
-                            let mut url =
-                                Url::parse(&format!("http://127.0.0.1:{}/host", ready.port))
-                                    .map_err(|_| invalid("Invalid management route"))?;
-                            url.set_fragment(Some(&format!("host={}", ready.host_token)));
-                            if window.navigate(url).is_err() {
-                                service.stop()?;
-                                return Err(invalid("Management window navigation failed"));
-                            }
-                            let deadline = (online_action == OnlineAction::VerifyBridge)
-                                .then(|| Instant::now() + Duration::from_secs(30));
-                            service.monitor(&receive_stop, deadline)?;
-                        }
-                    }
-                    service.stop()?;
-                    println!("service-stopped=drained");
-                    if hidden {
-                        println!("service-drained-ms={}", start.elapsed().as_millis());
-                    }
-                    if online_action == OnlineAction::VerifyBridge
-                        && !bridge_result.load(Ordering::Acquire)
-                    {
-                        return Err(invalid("Bridge verification failed or timed out"));
-                    }
-                    Ok(())
-                })();
-                let code = match result {
-                    Ok(()) => 0,
-                    Err(error) => {
-                        eprintln!("TableMax prototype: {error}");
-                        1
-                    }
-                };
-                can_exit_from_worker.store(true, Ordering::Release);
-                if hidden {
-                    println!("exit-requested-ms={}", start.elapsed().as_millis());
-                }
-                handle.exit(code);
-            });
+            let window_app = handle.clone();
+            let open_window = move || -> Result<(), Box<dyn std::error::Error>> {
             let port_for_navigation = Arc::clone(&service_port);
             let port_for_load = Arc::clone(&service_port);
             let port_for_ready = Arc::clone(&service_port);
@@ -343,12 +288,11 @@ fn main() {
             #[cfg(not(windows))]
             let initial = WebviewUrl::App("index.html".into());
             let builder =
-                WebviewWindowBuilder::new(app, "management", initial)
+                WebviewWindowBuilder::new(&window_app, "management", initial)
                     .title("TableMax 原型")
                     .inner_size(width, height)
                     .visible(!hidden)
                     .focused(!hidden)
-                    .data_directory(data.join("webview"))
                     .on_navigation(move |url| {
                         let port = port_for_navigation.load(Ordering::Acquire);
                         management_page(url, port) || (port == 0 && bootstrap_page(url))
@@ -413,6 +357,10 @@ fn main() {
                     builder
                 }
             };
+            #[cfg(windows)]
+            let builder = builder.data_directory(data.join("webview"));
+            #[cfg(target_os = "macos")]
+            let builder = builder.incognito(true);
             let window = builder.build()?;
             // WebView2 can already have a blank document before load
             // handlers are attached. Don't wait for a navigation event or
@@ -446,6 +394,87 @@ fn main() {
             desktop::attach(window, service_port, data, window_created)?;
             #[cfg(not(any(windows, target_os = "macos")))]
             let _ = window_created.send(Ok(window));
+                Ok(())
+            };
+            thread::spawn(move || {
+                let result: io::Result<()> = (|| {
+                    let service_start = Instant::now();
+                    let mut service = Service::spawn(&runtime, &service_data, lan)?;
+                    // Never initialize a persistent profile on a rejected data root.
+                    // The main loop remains responsive to quit during validation.
+                    let launch = || {
+                        handle.run_on_main_thread(move || {
+                            if open_window().is_err() {
+                                eprintln!("Management window initialization failed");
+                            }
+                        }).map_err(|_| invalid("Window dispatcher unavailable"))
+                    };
+                    if let Some(ready) = service.ready(&receive_stop, launch)? {
+                        println!(
+                            "service-ready-ms={} port={}",
+                            service_start.elapsed().as_millis(),
+                            ready.port
+                        );
+                        let deadline = Instant::now() + Duration::from_secs(30);
+                        let opened = loop {
+                            if !matches!(receive_stop.try_recv(), Err(mpsc::TryRecvError::Empty)) {
+                                break None;
+                            }
+                            match receive_window.recv_timeout(Duration::from_millis(100)) {
+                                Ok(Ok(window)) => break Some(window),
+                                Err(mpsc::RecvTimeoutError::Timeout) if Instant::now() < deadline => continue,
+                                other => {
+                                    service.stop()?;
+                                    return Err(match other {
+                                        Ok(Err(error)) => error,
+                                        _ => invalid("Management window unavailable"),
+                                    });
+                                }
+                            }
+                        };
+                        if let Some(window) = opened {
+                            port_for_worker.store(ready.port, Ordering::Release);
+                            let mut url =
+                                Url::parse(&format!("http://127.0.0.1:{}/host", ready.port))
+                                    .map_err(|_| invalid("Invalid management route"))?;
+                            url.set_fragment(Some(&format!("host={}", ready.host_token)));
+                            if window.navigate(url).is_err() {
+                                service.stop()?;
+                                return Err(invalid("Management window navigation failed"));
+                            }
+                            let deadline = (online_action != OnlineAction::KeepOpen)
+                                .then(|| Instant::now() + Duration::from_secs(30));
+                            if let Err(error) = service.monitor(&receive_stop, deadline) {
+                                service.stop()?;
+                                return Err(error);
+                            }
+                        }
+                    }
+                    service.stop()?;
+                    println!("service-stopped=drained");
+                    if hidden {
+                        println!("service-drained-ms={}", start.elapsed().as_millis());
+                    }
+                    if online_action == OnlineAction::VerifyBridge
+                        && !bridge_result.load(Ordering::Acquire)
+                    {
+                        return Err(invalid("Bridge verification failed or timed out"));
+                    }
+                    Ok(())
+                })();
+                let code = match result {
+                    Ok(()) => 0,
+                    Err(error) => {
+                        eprintln!("TableMax prototype: {error}");
+                        1
+                    }
+                };
+                can_exit_from_worker.store(true, Ordering::Release);
+                if hidden {
+                    println!("exit-requested-ms={}", start.elapsed().as_millis());
+                }
+                handle.exit(code);
+            });
             Ok(())
         })
         .build(tauri::generate_context!());

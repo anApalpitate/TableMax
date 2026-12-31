@@ -1,0 +1,152 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+
+// Execute the actual injection scripts with only their transport replaced.
+// No script in this test is taken from a remote page.
+function inject(kind, { child = false, updates = false } = {}) {
+  const listeners = {},
+    sent = [],
+    timers = new Map();
+  const location = {
+    protocol: 'http:',
+    hostname: '127.0.0.1',
+    pathname: '/host',
+  };
+  const window = {
+    addEventListener(name, fn) {
+      listeners[name] = fn;
+    },
+  };
+  window.top = child ? {} : window;
+  const webkit = kind === 'WKWebView';
+  const winforms = kind === 'WinForms';
+  const transport = {
+    addEventListener(name, fn) {
+      listeners[name] = fn;
+    },
+    postMessage(data) {
+      const frame = winforms ? data : JSON.parse(data);
+      const item = { frame };
+      sent.push(item);
+      if (webkit)
+        return new Promise((resolve, reject) =>
+          Object.assign(item, { resolve, reject }),
+        );
+    },
+  };
+  if (webkit)
+    window.webkit = { messageHandlers: { tablemaxDesktop: transport } };
+  else window.chrome = { webview: transport };
+  const file = winforms
+    ? 'apps/desktop/native/Bridge.js'
+    : 'apps/desktop/tauri-prototype/src/bridge.js';
+  let timer = 0;
+  runInNewContext(readFileSync(file, 'utf8'), {
+    window,
+    location,
+    __WINDOW_ID__: 1,
+    __MANAGED__: true,
+    __TESTING__: false,
+    __UPDATE_ALLOWED__: updates,
+    setTimeout(fn) {
+      timers.set(++timer, fn);
+      return timer;
+    },
+    clearTimeout(id) {
+      timers.delete(id);
+    },
+  });
+  function reply(item, result, error) {
+    if (webkit)
+      return error
+        ? item.reject(Error(error))
+        : item.resolve(JSON.stringify(result));
+    listeners.message({
+      data: { id: item.frame.id, channel: item.frame.channel, result, error },
+    });
+  }
+  return { window, location, timers, listeners, sent, reply };
+}
+
+for (const kind of ['WinForms', 'WebView2', 'WKWebView']) {
+  test(
+    kind + ' exposes only approved channels and preserves request semantics',
+    async () => {
+      const { window: w, reply, sent, timers, listeners } = inject(kind);
+      assert.equal(
+        inject(kind, { child: true }).window.tablemaxDisplay,
+        undefined,
+      );
+      assert.equal(w.tablemaxUpdate, undefined);
+      assert.equal(
+        Boolean(inject(kind, { updates: true }).window.tablemaxUpdate),
+        kind === 'WinForms',
+      );
+      const state = { resolution: 'auto', interfaceScale: 125 };
+      const changed = [];
+      const off = w.tablemaxDisplay.subscribe((v) =>
+        changed.push(v.interfaceScale),
+      );
+      const first = w.tablemaxDisplay.read();
+      const second = w.tablemaxDisplay.update(state);
+      assert.deepEqual(
+        sent.map((x) => x.frame.method),
+        ['display.read', 'display.update'],
+      );
+      assert.deepEqual({ ...sent[1].frame.params[0] }, state);
+      reply(sent[1], state);
+      reply(sent[0], { interfaceScale: 100 });
+      assert.equal((await first).interfaceScale, 100);
+      assert.equal((await second).interfaceScale, 125);
+      const publish = () =>
+        listeners.message?.({
+          data: { type: 'changed', channel: 'display', value: state },
+        });
+      if (kind === 'WinForms') publish();
+      off();
+      publish();
+      reply(sent[1], state);
+      assert.deepEqual(changed, [125]);
+      const failed = w.tablemaxWindow.read();
+      reply(sent.at(-1), null, 'denied');
+      await assert.rejects(failed);
+      for (const [channel, prefix] of [
+        ['tablemaxAudio', 'audio'],
+        ['tablemaxInteractionAudio', 'interaction-audio'],
+      ]) {
+        const claim = w[channel].claimEvent('saved:1');
+        assert.equal(sent.at(-1).frame.method, prefix + '.claim');
+        reply(sent.at(-1), true);
+        assert.equal(await claim, true);
+      }
+      const late = w.tablemaxDisplay.read();
+      assert.equal(timers.size, 1);
+      for (const timeout of [...timers.values()]) timeout();
+      reply(sent.at(-1), state);
+      await assert.rejects(late, /超时/);
+    },
+  );
+  if (kind !== 'WinForms')
+    test(kind + ' ignores replies after navigation and page hide', async () => {
+      const {
+        window: w,
+        location,
+        sent,
+        listeners,
+        reply,
+        timers,
+      } = inject(kind);
+      const first = w.tablemaxWindow.read();
+      location.pathname = '/player';
+      reply(sent[0], { fullscreen: true });
+      await assert.rejects(first, /切换/);
+      location.pathname = '/host';
+      const second = w.tablemaxAudio.connect();
+      listeners.pagehide();
+      reply(sent[1], true);
+      await assert.rejects(second, /关闭/);
+      assert.equal(timers.size, 0);
+    });
+}

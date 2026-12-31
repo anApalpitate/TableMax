@@ -1,3 +1,4 @@
+import { desktop } from '../../../desktop/adapters/client';
 import { HostedGame, type GameClient } from '@tablemax/web-host';
 import { configureGameHost } from '@tablemax/web-host/platform';
 import { ScreenLink } from '../components/ScreenLink';
@@ -22,7 +23,7 @@ configureGameHost({
   useAudioOutput,
   avatarFor,
   avatarChoices,
-  claimAudioEvent: (key) => window.tablemaxAudio?.claimEvent(key) ?? true,
+  claimAudioEvent: (key) => desktop().audio?.claimEvent(key) ?? true,
 });
 
 /** The only platform session adapter. No private capability enters the game. */

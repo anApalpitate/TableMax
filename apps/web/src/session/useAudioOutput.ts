@@ -1,7 +1,7 @@
+import { desktop } from '../../../desktop/adapters/client';
 import { useEffect, useState } from 'react';
-import type {} from '../../../desktop/src/audio-types';
 export function useAudioOutput() {
-  const bridge = window.tablemaxAudio;
+  const bridge = desktop().audio;
   const [canPlay, setCanPlay] = useState(!bridge);
   useEffect(() => {
     if (!bridge) return;

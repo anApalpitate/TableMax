@@ -6,6 +6,13 @@ import { dependencyViolation } from './dependency-boundaries.mjs';
 
 test('production boundaries reject aliases, relative traversal, private sessions and other-game assets', () => {
   const violations = [
+    ['apps/web/src/bad.ts', '../../desktop/native/Bridge.js'],
+    ['apps/desktop/adapters/bad.ts', '../../web/src/main'],
+    [
+      'packages/platform-core/src/bad.ts',
+      '../../../apps/desktop/adapters/client',
+    ],
+    ['games/uno/web/bad.ts', '../../../apps/desktop/adapters/client'],
     ['packages/web-host/src/bad.ts', '../../../games/uno/index'],
     ['packages/platform-core/src/bad.ts', '@tablemax/game-uno'],
     ['games/uno/web/bad.ts', '../../../apps/web/src/session'],
@@ -21,6 +28,7 @@ test('production boundaries reject aliases, relative traversal, private sessions
 });
 test('public contracts, same-game variants and explicit test fixtures remain legal', () => {
   for (const [file, spec] of [
+    ['apps/web/src/ok.ts', '../../desktop/adapters/client'],
     ['games/uno/web/ok.ts', '@tablemax/game-sdk'],
     ['games/uno/web/ok.ts', '@tablemax/web-host'],
     ['games/pokemon-encounters/alternate/web/ok.ts', '../../ui/BoardGrid'],

@@ -1,3 +1,4 @@
+import { desktop } from '../../../desktop/adapters/client';
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import {
   getSoundVolume,
@@ -5,7 +6,6 @@ import {
   subscribeSoundPreference,
   useSoundPreference,
 } from '@tablemax/web-host';
-import type {} from '../../../desktop/src/audio-types';
 import { INTERACTION_CATALOG, type InteractionEvent } from '@tablemax/protocol';
 import { interactionAsset } from './assets';
 import { InteractionAudioPlayer } from './audio-player';
@@ -32,9 +32,7 @@ export function useInteractionAudio(enabled: boolean) {
         },
         canPlay: () => document.visibilityState !== 'hidden',
         claim: async (eventId) =>
-          window.tablemaxInteractionAudio
-            ? window.tablemaxInteractionAudio.claimEvent(eventId)
-            : true,
+          desktop().interactionAudio?.claimEvent(eventId) ?? true,
         now: () => performance.now(),
         maxActiveShots: INTERACTION_CATALOG.maxActiveShots,
         startDeadlineMs: INTERACTION_CATALOG.startDeadlineMs,
@@ -70,7 +68,7 @@ export function useInteractionAudio(enabled: boolean) {
     return subscribeSoundVolume(update);
   }, [engine]);
   useEffect(() => {
-    const bridge = window.tablemaxInteractionAudio;
+    const bridge = desktop().interactionAudio;
     let active = true;
     engine.setOwner(enabled && !bridge);
     const unsubscribe = bridge?.subscribe((value) => {

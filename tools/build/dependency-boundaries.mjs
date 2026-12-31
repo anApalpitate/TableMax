@@ -24,7 +24,9 @@ export function dependencyViolation(
   if (testContext && /\.(test|spec)\.[cm]?[jt]sx?$/.test(source)) return null;
   const game = source.match(/^(?:assets\/)?games\/([^/]+)\//)?.[1];
   const shared = source.startsWith('packages/');
-  if (!game && !shared) return null;
+  const web = source.startsWith('apps/web/src/');
+  const adapter = source.startsWith('apps/desktop/adapters/');
+  if (!game && !shared && !web && !adapter) return null;
   const path = specifier.split('?')[0];
   let target =
     path.startsWith('.') || path.startsWith('/')
@@ -38,6 +40,18 @@ export function dependencyViolation(
         : `packages/${name}/${rest.join('/')}`;
   }
   const targetGame = target.match(/^(?:assets\/)?games\/([^/]+)\//)?.[1];
+  if (
+    web &&
+    target.startsWith('apps/desktop/') &&
+    !/^apps\/desktop\/adapters\/client(?:\.ts)?$/.test(target)
+  )
+    return 'Web code must use the desktop adapter client.';
+  if (
+    adapter &&
+    !target.startsWith('apps/desktop/adapters/') &&
+    !/^apps\/desktop\/src\/(audio|display|update)-types(?:\.ts)?$/.test(target)
+  )
+    return 'Desktop adapters only import portable contracts.';
   if (shared && (targetGame || target.startsWith('apps/')))
     return 'Shared packages cannot depend on games, game assets or application-private state.';
   if (game && targetGame && targetGame !== game)
@@ -95,6 +109,29 @@ export const dependencyBoundaryRule = {
         });
     };
     return {
+      MemberExpression(node) {
+        const key = node.computed ? node.property.value : node.property.name;
+        if (
+          typeof key !== 'string' ||
+          !/^tablemax(?:Audio|Display|Window|InteractionAudio|Update|DesktopVersion)$/.test(
+            key,
+          )
+        )
+          return;
+        const file = normalize(relative(context.cwd, context.filename));
+        if (
+          /^(apps\/web\/src|games|packages)\//.test(file) &&
+          !/\.test\.[jt]sx?$/.test(file)
+        )
+          context.report({
+            node,
+            messageId: 'boundary',
+            data: {
+              reason: 'Read desktop channels only in the adapter client.',
+              source: key,
+            },
+          });
+      },
       ImportDeclaration: (n) => check(n.source),
       ExportNamedDeclaration: (n) => check(n.source),
       ExportAllDeclaration: (n) => check(n.source),

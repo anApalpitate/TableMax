@@ -1,16 +1,17 @@
+import { desktop } from '../../../desktop/adapters/client';
 import { BoxSymbol } from './BoxSymbol';
 import { useEffect, useRef, useState } from 'react';
 import type {
   ApplicationUpdateSnapshot,
   TablemaxUpdate,
-} from '../../../desktop/src/update-types';
+} from '../../../desktop/adapters/client';
 import { BoxOverlayPanel } from './BoxOverlayPanel';
 import { feedbackText } from '../content/feedback';
 import './settings-panel.css';
 import './application-update.css';
 
 export function ApplicationUpdate({ playing }: { playing: boolean }) {
-  const bridge = window.tablemaxUpdate;
+  const bridge = desktop().update;
   const [open, setOpen] = useState(false);
   const [snapshot, setSnapshot] = useState<ApplicationUpdateSnapshot | null>(
     null,

@@ -34,6 +34,12 @@ flowchart TB
 | games/id、assets/games/id                 | 规则、秘密投影、策略、交互、布局、演出与资源内聚；禁止跨游戏私有依赖                      |
 | tools/build、tools/test                   | 目录发现、独立构建、受影响范围验证与证据；不进入运行规则                                  |
 
+## 桌面适配器
+
+网页从 [desktop()](../../apps/desktop/adapters/client.ts) 取本页可用的[通道](../../apps/desktop/adapters/contracts/index.ts)，现有类型继续由 `apps/desktop/src/*-types.ts` 提供。普通浏览器、子页面或不兼容版本没有桌面能力。未声明版本的 WinForms 只沿用已注入对象。窗口、显示、对局音频、交互音频、更新分别可选，缺少更新通道就不显示对应操作。新增能力先补[协议样例](../../tools/test/desktop/adapter-contract.test.mjs)、拒绝场景和浏览器行为，再接入各宿主。具体游戏只通过 GameHost 访问授权操作。
+
+Windows 正式程序仍由 WinForms 和 WebView2 管理。Tauri 试验宿主把 `--desktop-data-ready` 作为私有管道协商参数，先等服务完成数据预检，再在主线程创建窗口，收到 `ready` 后才导航。Mac 使用非持久 WebView 会话，显示偏好与存档由隔离数据目录保存。桌面端仍须独立核验窗口、来源、活跃顶层文档与管理路由。超过期限、收到无效响应或保存失败均不能报告正常退出。
+
 ## 房间状态与提交
 
 [RoomCoordinator](../../packages/platform-core/src/room.ts)仍拥有唯一Save及commit／execute路径，动作进入串行队列后重新核验当前身份、决策及发行；提交成功才广播和演出。保存失败不得发布未保存结果。随机源、规则和人机意图继续走既有契约。
