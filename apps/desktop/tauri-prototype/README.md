@@ -8,7 +8,7 @@
 
 使用 Rust 1.95.0 和平台开发工具，从仓库根目录构建。Cargo 依赖由 `Cargo.lock` 锁定，二进制输出写入 Git 忽略的构建目录。[Tauri 平台前置条件](https://v2.tauri.app/start/prerequisites/)
 
-`--release` 使用体积优先的 `opt-level = "z"` 和单代码生成单元，保留 Thin LTO 与符号剥离。当前体积和启动对照来自 Windows；macOS Release 产物待真机测量。[Cargo 编译配置](https://doc.rust-lang.org/cargo/reference/profiles.html#opt-level)
+`--release` 使用体积优先的 `opt-level = "z"` 和单代码生成单元，保留 Thin LTO 与符号剥离。当前体积和启动对照来自 Windows；Mac 本地独立应用的测量见[真机记录](../../../docs/tasks/macos-adaptation.md#独立应用)。[Cargo 编译配置](https://doc.rust-lang.org/cargo/reference/profiles.html#opt-level)
 
 ```text
 cargo build --locked --manifest-path apps/desktop/tauri-prototype/Cargo.toml --target-dir build/tauri-prototype
@@ -56,6 +56,8 @@ Windows 使用精确的 `about:blank` 启动文档，直接写入本地状态文
 
 先按[开发移交](../../../docs/reference/apple-silicon.md)建立任务并验证运行目录。使用 `node tools/dev/mac.mjs probe`，启动器会为原型传入所需的 `--runtime-sha256`、独立数据目录和 `--hidden --verify-bridge`。用 `--stop-on-eof` 让启动器的私有输入管道关闭也触发保存退出。
 
-探针要求全新空目录和隐藏调试窗口。它检查显示设置读写、窗口模式、声音申领、子框架桥接隔离，以及管理页改为玩家路径后拒绝桌面命令。成功时记录 `bridge-probe=passed`、`service-stopped=drained` 并以状态 0 退出。管理页导航发起后 30 秒内没有完成探针时，宿主进入排空退出流程。
+桥接探针要求全新空目录和隐藏调试窗口。Mac 用近透明、忽略鼠标且不请求焦点的窗口保持 WKWebView 真实前台同步。它检查显示设置读写、窗口模式、声音申领、子框架桥接隔离，以及管理页改为玩家路径后拒绝桌面命令。成功时记录 `bridge-probe=passed`、`service-stopped=drained` 并以状态 0 退出。管理页导航发起后 30 秒内没有完成探针时，宿主进入排空退出流程。
 
 启动耗时继续用 `--hidden --exit-after-online` 采集。真机上的普通窗口、实际音频播放、实体手机与 LAN，以及强制终止后的服务进程、端口和存档恢复按[阶段验收](../../../docs/tasks/architecture-optimization.md#原型顺序与完成标准)另行检查。
+
+Mac 的 `tables` 专项走独立的 `--hidden --verify-table`，只在调试版编入场景检查。先由宿主建立新目录，再由测试服务准备并回退真实对局。80 秒为整次导航后的上限，首帧保留 65 秒等待。正式启动参数与探针分开。独立开发应用绑定构建时的运行清单，应用菜单的退出与 ⌘Q 都等待私有管道排空。

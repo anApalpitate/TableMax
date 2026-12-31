@@ -18,7 +18,7 @@ const timeout = () => AbortSignal.timeout(15000);
 
 // Run the exact staged service and Worker. On Windows only the Node executable
 // is substituted. The Mac binary is never executed on the build machine.
-export async function smoke(staged, task, { all = false } = {}) {
+export async function smoke(staged, task, { all = false, nativeWindow } = {}) {
   const root = staged.output;
   const proof = await verifyAppleRuntime(root, staged.manifestSha256);
   const native = process.platform === 'darwin' && process.arch === 'arm64';
@@ -38,6 +38,7 @@ export async function smoke(staged, task, { all = false } = {}) {
   }
   async function check(keys, key) {
     const dataDir = await mkdtemp(join(task.work, 'probe-'));
+    if (nativeWindow) await nativeWindow(dataDir);
     const config = {
       host: '127.0.0.1',
       port: 0,
@@ -217,6 +218,7 @@ export async function smoke(staged, task, { all = false } = {}) {
       assert.equal(rolled.branch, resumed.branch + 1);
       assert.equal(rolled.history.length, resumed.history.length - 1);
     }, true);
+    if (nativeWindow) await nativeWindow(dataDir, before.game.id);
     task.seal(dataDir);
     return { key, decisions: before.history.length };
   }

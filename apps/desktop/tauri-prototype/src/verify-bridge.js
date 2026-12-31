@@ -1,3 +1,5 @@
+/* global mediaFiles:readonly */
+// The macOS debug host supplies the verified local asset paths.
 // Runs only in the opted-in hidden debug probe, after management is online.
 (async () => {
   const prefix = 'TableMax prototype bridge:';
@@ -43,6 +45,29 @@
     require(!(await interaction.claimEvent('prototype-bridge-probe')));
     await interaction.disconnect();
     require(!(await interaction.claimEvent('prototype-after-disconnect')));
+
+    if (typeof mediaFiles !== 'undefined') {
+      check = 'graphics';
+      const gl = document.createElement('canvas').getContext('webgl2');
+      require(gl && !gl.isContextLost() && typeof Worker === 'function');
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      require(
+        WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])),
+      );
+
+      check = 'decode';
+      const decoder = new OfflineAudioContext(1, 128, 44100);
+      for (const [index, path] of mediaFiles.entries()) {
+        check = 'fetch-' + index;
+        const url = new URL(path, location.origin);
+        require(url.origin === location.origin);
+        const source = await fetch(url, { redirect: 'error' });
+        require(source.ok);
+        check = 'decode-' + index;
+        const audio = await decoder.decodeAudioData(await source.arrayBuffer());
+        require(audio.length > 0 && audio.numberOfChannels > 0);
+      }
+    }
 
     check = 'frame';
     const response = await fetch('/host', { cache: 'no-store' });

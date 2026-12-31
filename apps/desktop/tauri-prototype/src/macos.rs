@@ -71,3 +71,30 @@ mod tests {
         fs::remove_dir(data).unwrap();
     }
 }
+
+// AppKit's predefined Quit invokes terminate: directly. Route both the
+// accelerator and the menu through the service's existing shutdown barrier.
+pub fn menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+    use tauri::menu::{Menu, MenuItem, PredefinedMenuItem as Native, Submenu};
+    let menu = Menu::default(app)?;
+    let quit = MenuItem::with_id(app, "tablemax-quit", "退出 TableMax", true, Some("Cmd+Q"))?;
+    let application = Submenu::with_items(
+        app,
+        "TableMax",
+        true,
+        &[
+            &Native::about(app, None, None)?,
+            &Native::separator(app)?,
+            &Native::services(app, None)?,
+            &Native::separator(app)?,
+            &Native::hide(app, None)?,
+            &Native::hide_others(app, None)?,
+            &Native::show_all(app, None)?,
+            &Native::separator(app)?,
+            &quit,
+        ],
+    )?;
+    menu.remove_at(0)?;
+    menu.insert(&application, 0)?;
+    Ok(menu)
+}

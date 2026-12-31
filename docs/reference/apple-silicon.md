@@ -66,16 +66,19 @@ node tools/dev/mac.mjs stage --task="$task" --mode=signed --runtime="$received" 
 
 ## 启动与停止
 
-`runtime` 和 `digest` 分别取所选路线 **最后一行 JSON** 的 `output` 和 `manifestSha256`。在当前终端设好 `task`、`mode`、`runtime`、`digest` 后依次执行。第二条首次运行会原生编译，第三条打开可见窗口。
+`runtime` 和 `digest` 分别取所选路线 **最后一行 JSON** 的 `output` 和 `manifestSha256`。在当前终端设好 `task`、`mode`、`runtime`、`digest` 后依次执行。第二条首次运行会原生编译，第三条用 WKWebView 逐款验证牌桌，第四条打开可见窗口。
 
 ```sh
 node tools/dev/mac.mjs smoke --task="$task" --mode="$mode" --runtime="$runtime" --sha256="$digest"
 node tools/dev/mac.mjs probe --task="$task" --mode="$mode" --runtime="$runtime" --sha256="$digest"
+node tools/dev/mac.mjs tables --task="$task" --mode="$mode" --runtime="$runtime" --sha256="$digest"
 node tools/dev/mac.mjs dev --task="$task" --mode="$mode" --runtime="$runtime" --sha256="$digest"
 ```
 
 1. `smoke` 在独立空目录加载全部正式玩法，用 UNO 人机执行决策、暂停、重开、回退，并核验错误构建拒绝写入和断管退出。Mac 应报告 `bundled-arm64`。Windows 上的 `substituted-win32` 仅验证可移植内容。
 2. `probe` 调用 Cargo 的锁定调试构建和隐藏窗口测试。成功须同时出现 `bridge-probe=passed`、`service-stopped=drained` 和退出码 0。核对显示读写、窗口模式、音频申领、子框架和玩家路径拒绝。
+   - Mac 调试宿主还检查 WebGL 2、Worker、Wasm 能力与清单中网页 MP3、FLAC 的静音解码。失败时 `fetch-N` 或 `decode-N` 对应按清单原序筛选音频后的零基序号，不输出 URL 或凭证。签名对照中封装于游戏归档内的声音须另验。
+   - `tables` 逐款用全新目录启动、开局、执行人机决策、恢复及回退，再由原生管理窗口进入暂停的牌桌。要求收到匹配的 `table-probe=<游戏 ID>`、排空确认和零退出码。测试不会进入正式数据根，不能替代整局、听感或实体手机。
 3. `dev` 默认仅监听 127.0.0.1 的随机端口。显式加 `--lan` 才在真实局域网测试 38473 端口与可达玩家地址。若端口占用、网络权限被拒绝或缺少地址，应停止并检查原因，不改系统防火墙。
 4. 关闭管理窗口，或在另一个终端执行 `node tools/dev/mac.mjs stop --task=<同一任务ID>`。停止命令只请求关闭该会话的私有输入管道。在启动终端核对排空确认和退出码。相同任务、模式、清单对应同一个开发数据根，重复打开可验恢复。异常退出或归属变化时保留原目录，换新 ID 做隔离复现，禁止强行清理或把失败标成已保存。
 5. 测试完毕运行 `node tools/dev/mac.mjs task preview --task="$task"`，核对目录、文件数、字节和未知项。仅当这些测试数据均可回收时，使用预览的 `digest` 执行 `node tools/dev/mac.mjs task close --task="$task" --digest="$previewDigest"`。这会回收登记的运行副本和测试局。预览摘要与运行清单摘要用途不同。活跃任务、内容已变和陌生文件均须保留并复核。

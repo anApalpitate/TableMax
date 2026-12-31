@@ -25,6 +25,7 @@ const commands = {
     'runtime',
     'sha256',
   ],
+  tables: ['task', 'mode', 'runtime', 'sha256'],
   app: ['task', 'node-archive', 'runtime', 'sha256'],
   dev: ['task', 'mode', 'node-archive', 'runtime', 'sha256', 'lan'],
   probe: ['task', 'mode', 'node-archive', 'runtime', 'sha256'],
@@ -36,7 +37,8 @@ const usage = `From the repository root:
   node tools/dev/mac.mjs task begin --task=mac-example
   node tools/dev/mac.mjs stage --task=mac-example --node-archive=<official tar.xz>
   node tools/dev/mac.mjs smoke --task=mac-example --runtime=<directory> --sha256=<trusted digest> [--mode=signed] [--all]
-  node tools/dev/mac.mjs probe --task=mac-example --runtime=<directory> --sha256=<trusted digest> [--mode=signed] [--all]
+  node tools/dev/mac.mjs probe --task=mac-example --runtime=<directory> --sha256=<trusted digest> [--mode=signed]
+  node tools/dev/mac.mjs tables --task=mac-example --runtime=<directory> --sha256=<trusted digest> [--mode=signed]
   node tools/dev/mac.mjs app --task=mac-example --node-archive=<official tar.xz>
   node tools/dev/mac.mjs dev --task=mac-example --node-archive=<official tar.xz> [--lan]
   node tools/dev/mac.mjs stop --task=mac-example
@@ -91,7 +93,9 @@ export function parseMacArgs(argv) {
       positionals[0] === 'close',
       'Use the preview digest only for close',
     );
-  } else if (['dev', 'app', 'stage', 'probe', 'smoke'].includes(action)) {
+  } else if (
+    ['dev', 'app', 'tables', 'stage', 'probe', 'smoke'].includes(action)
+  ) {
     v.mode ??= 'development';
     assert(['development', 'signed'].includes(v.mode), 'Invalid --mode');
     assert.equal(
@@ -263,8 +267,10 @@ export async function launch(exe, args, task, probe) {
     passed = false;
   lines.on('line', (line) => {
     if (line === 'service-stopped=drained') drained = true;
-    if (line === 'bridge-probe=passed') passed = true;
-    if (/^[a-z-]+=(?:[a-z-]+|[0-9]+)(?: port=[0-9]+)?$/.test(line))
+    if (probe === true && line === 'bridge-probe=passed') passed = true;
+    if (typeof probe === 'string' && line === 'table-probe=' + probe)
+      passed = true;
+    if (/^[a-z-]+=(?:[a-z-]+[0-9]*|[0-9]+)(?: port=[0-9]+)?$/.test(line))
       console.log(line);
   });
   const stop = () => child.stdin.end();
@@ -362,6 +368,28 @@ async function main() {
       return console.log(JSON.stringify(await assembleApp(staged, task, exe)));
     }
     await access(exe, constants.X_OK);
+    if (v.action === 'tables') {
+      const { smoke } = await import('./mac-smoke.mjs');
+      const nativeWindow = (data, gameId) =>
+        launch(
+          exe,
+          [
+            '--runtime',
+            staged.output,
+            '--runtime-sha256',
+            staged.manifestSha256,
+            '--data-dir',
+            data,
+            '--hidden',
+            gameId ? '--verify-table' : '--exit-after-online',
+          ],
+          task,
+          gameId ?? false,
+        );
+      return console.log(
+        JSON.stringify(await smoke(staged, task, { all: true, nativeWindow })),
+      );
+    }
     const probe = v.action === 'probe';
     const data = probe
       ? await mkdtemp(join(task.work, 'probe-'))

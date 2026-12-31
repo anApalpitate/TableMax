@@ -2,8 +2,7 @@
 #[cfg(any(windows, target_os = "macos"))]
 use super::desktop;
 use super::{
-    bootstrap_page, management_page, OnlineAction, BRIDGE_PROBE, BRIDGE_RESULT, HIDDEN_MEASUREMENT,
-    ONLINE_TITLE,
+    bootstrap_page, management_page, OnlineAction, BRIDGE_RESULT, HIDDEN_MEASUREMENT, ONLINE_TITLE,
 };
 #[cfg(windows)]
 use super::{test_cdp_port, WINDOWS_STARTUP};
@@ -30,6 +29,7 @@ pub(super) struct ManagementWindow {
     pub hidden: bool,
     pub online_action: OnlineAction,
     pub start: Instant,
+    pub bridge_script: String,
     pub bridge_passed: Arc<AtomicBool>,
     pub can_exit: Arc<AtomicBool>,
     pub stop: mpsc::SyncSender<()>,
@@ -44,6 +44,7 @@ impl ManagementWindow {
             hidden,
             online_action,
             start,
+            bridge_script,
             bridge_passed,
             can_exit: can_exit_on_close,
             stop: stop_on_close,
@@ -71,7 +72,11 @@ impl ManagementWindow {
         #[cfg(not(windows))]
         let initial = WebviewUrl::App("index.html".into());
         let builder = WebviewWindowBuilder::new(&window_app, "management", initial)
-            .title("TableMax 原型")
+            .title(if cfg!(target_os = "macos") {
+                "TableMax Dev"
+            } else {
+                "TableMax 原型"
+            })
             .inner_size(width, height)
             .visible(!hidden)
             .focused(!hidden)
@@ -108,23 +113,42 @@ impl ManagementWindow {
                     println!("management-online-ms={}", start.elapsed().as_millis());
                     if online_action == OnlineAction::Exit {
                         let _ = stop_after_load.try_send(());
-                    } else if online_action == OnlineAction::VerifyBridge
-                        && view.eval(BRIDGE_PROBE).is_err()
-                    {
+                    } else if online_action.verifies() && view.eval(&bridge_script).is_err() {
                         eprintln!("bridge-probe=dispatch-failed");
                         let _ = stop_after_load.try_send(());
                     }
-                } else if online_action == OnlineAction::VerifyBridge
-                    && online.load(Ordering::Acquire)
-                {
+                } else if online_action.verifies() && online.load(Ordering::Acquire) {
                     match title.strip_prefix(BRIDGE_RESULT) {
-                        Some("passed") => {
+                        Some(result)
+                            if online_action == OnlineAction::VerifyTable
+                                && result.strip_prefix("table-").is_some_and(|id| {
+                                    !id.is_empty()
+                                        && id.len() <= 63
+                                        && id.bytes().all(|b| b.is_ascii_lowercase() || b == b'-')
+                                }) =>
+                        {
+                            bridge_passed.store(true, Ordering::Release);
+                            println!("table-probe={}", &result[6..]);
+                            let _ = stop_after_load.try_send(());
+                        }
+                        Some("passed") if online_action == OnlineAction::VerifyBridge => {
                             bridge_passed.store(true, Ordering::Release);
                             println!("bridge-probe=passed");
                             let _ = stop_after_load.try_send(());
                         }
-                        Some("display" | "window" | "audio" | "frame" | "route") => {
+                        Some(
+                            "display" | "window" | "audio" | "frame" | "route" | "decode"
+                            | "graphics" | "scene",
+                        ) => {
                             println!("bridge-probe={}", &title[BRIDGE_RESULT.len()..]);
+                            let _ = stop_after_load.try_send(());
+                        }
+                        Some(issue)
+                            if issue.split_once('-').is_some_and(|(kind, index)| {
+                                matches!(kind, "decode" | "fetch") && index.parse::<u16>().is_ok()
+                            }) =>
+                        {
+                            println!("bridge-probe={issue}");
                             let _ = stop_after_load.try_send(());
                         }
                         _ => {}

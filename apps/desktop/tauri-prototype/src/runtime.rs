@@ -104,6 +104,23 @@ pub fn verify(dir: &Path, digest: &str) -> io::Result<serde_json::Value> {
     Ok(serde_json::json!({"buildVersion":manifest.build_version,"buildSha256":digest}))
 }
 
+#[cfg(all(target_os = "macos", debug_assertions))]
+pub fn probe_media(dir: &Path) -> io::Result<Vec<String>> {
+    let manifest: Manifest = serde_json::from_slice(&fs::read(dir.join("runtime-manifest.json"))?)?;
+    let paths: Vec<_> = manifest
+        .files
+        .iter()
+        .filter_map(|member| {
+            let name = member.path.strip_prefix("web/")?;
+            (name.ends_with(".mp3") || name.ends_with(".flac")).then(|| format!("/{name}"))
+        })
+        .collect();
+    if paths.is_empty() {
+        return Err(invalid("Missing desktop audio samples"));
+    }
+    Ok(paths)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
