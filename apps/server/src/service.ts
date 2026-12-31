@@ -293,7 +293,18 @@ export async function createService(
     app.get<{ Params: { ref: string; '*': string } }>(
       '/game-packages/:ref/*',
       (request, reply) => {
-        const suffix = request.params['*'];
+        // A retry prefix changes the browser's module identity, never the
+        // release or its public inventory. Allow only generated JS and CSS.
+        const requested = request.params['*'];
+        let suffix = requested;
+        if (requested.startsWith('web/~retry-')) {
+          const retry =
+            /^web\/~retry-[1-9]\d{0,8}\/((?:[\w-]+\/)*[\w-][\w.-]*\.(?:js|css))$/.exec(
+              requested,
+            );
+          if (!retry) return reply.code(404).send();
+          suffix = 'web/' + retry[1];
+        }
         const resource = packages.resolvePublicResource(
           request.params.ref,
           suffix.startsWith('resources/') ? suffix.slice(10) : suffix,

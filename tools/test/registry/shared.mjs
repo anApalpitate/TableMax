@@ -193,6 +193,16 @@ export default [
   ['packages/game-sdk/src/metadata.test.mjs', ['box', 'shared', 'tooling']],
   ['tools/build/lean-catalog.test.mjs', ['box', 'shared', 'tooling']],
   ['tools/build/retry-chunks.test.mjs', ['box', 'shared', 'tooling']],
+  [
+    'tools/build/vite-retry-config.test.mjs',
+    {
+      scopes: ['box', 'shared', 'tooling', ...gameScopes],
+      preset: {
+        complete: false,
+        files: ['apps/web/vite.config.ts', 'tools/build/retry-chunks.d.mts'],
+      },
+    },
+  ],
   ['tools/build/service-proxy.test.mjs', ['box', 'shared', 'tooling']],
   ['tools/build/introduction-resources.test.mjs', ['box', 'shared', 'tooling']],
   ['tools/test/platform/verify-package-crash.mjs', ['shared', 'tooling']],

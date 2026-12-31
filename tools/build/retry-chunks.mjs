@@ -3,15 +3,25 @@ import ts from 'typescript';
 
 // Keep the literal first import so Vite can still resolve CSS, module
 // preloads and chunk hashes. Only a subsequent call after a failed import
-// gets a different module-map key. No timers, reloads or background loops.
-const helper = `const __tmImportRetries = new Map();
+// gets a different module-map key. A release shares its new path across
+// subsequent imports so the table and guide agree on static dependencies.
+const helper = String.raw`const __tmImportRetries = new Map();
 function __tmImportAsset(path, first) {
-  const n = __tmImportRetries.get(path) || 0;
-  const result = n ? import(path + '?tablemax-retry=' + n) : first();
-  return result.catch(error => {
-    __tmImportRetries.set(path, n + 1);
+  const cached = __tmImportRetries.get(path);
+  if (cached) return cached;
+  const url = new URL(path, import.meta.url);
+  const part = /^(\/game-packages\/[a-f0-9]{64}\/web\/)(?:~retry-(\d+)\/)?(.+)$/.exec(url.pathname);
+  const group = part ? part[1] : '?'+path;
+  const n = __tmImportRetries.get(group) || 0;
+  if (part && n) url.pathname = part[1] + '~retry-' + (Number(part[2] || 0) + n) + '/' + part[3];
+  const result = n ? import(part ? url.href : path + '?tablemax-retry=' + n) : first();
+  const pending = result.catch(error => {
+    __tmImportRetries.delete(path);
+    if ((__tmImportRetries.get(group) || 0) === n) __tmImportRetries.set(group, n + 1);
     throw error;
   });
+  __tmImportRetries.set(path, pending);
+  return pending;
 }
 `;
 

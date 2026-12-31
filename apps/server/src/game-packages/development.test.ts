@@ -131,6 +131,33 @@ it('loads Manila on the first source startup and serves the current browser entr
     });
     expect(entry.statusCode).toBe(200);
     expect(entry.body).toContain('sourceRevision = 1');
+    const canonical = descriptor.json().module.entries.web;
+    expect(canonical).toMatch(/^web\//);
+    for (const generation of [1, 2]) {
+      const retry = await service.app.inject({
+        method: 'GET',
+        url: `/game-packages/${ref}/web/~retry-${generation}/${canonical.slice(4)}`,
+      });
+      expect(retry.statusCode).toBe(200);
+      expect(retry.headers['content-type']).toBe(entry.headers['content-type']);
+      expect(retry.rawPayload).toEqual(entry.rawPayload);
+    }
+    for (const path of [
+      'web/~retry-0/' + canonical.slice(4),
+      'web/~retry-01/' + canonical.slice(4),
+      'web/~retry-1/~retry-1/' + canonical.slice(4),
+      'web/~retry-1/web/missing.js',
+      'web/~retry-1/web/details.json',
+      'web/~retry-1/games/manila.cjs',
+      'web/~retry-1/bots/manila.cjs',
+      'web/~retry-1/resources/manila/boat-v1.webp',
+    ]) {
+      const denied = await service.app.inject({
+        method: 'GET',
+        url: `/game-packages/${ref}/${path}`,
+      });
+      expect(denied.statusCode, path).toBe(404);
+    }
     for (const name of [
       'boat-v1.webp',
       'harbor-v1.webp',

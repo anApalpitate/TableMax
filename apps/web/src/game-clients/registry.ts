@@ -8,6 +8,8 @@ type ClientExports = {
   client: GameClient;
   clientsByVariant?: Record<string, GameClient>;
 };
+// Separate source entry points keep the table and guide from importing a
+// failed parent chunk. Production omits both source maps entirely.
 const development = {
   first: import.meta.glob<ClientExports>('../../../../games/*/web/index.tsx'),
   retry: import.meta.glob<ClientExports>('../../../../games/*/web/index.tsx', {
@@ -32,17 +34,23 @@ function sourceLoader(id: string) {
     });
 }
 
-// A failed dynamic import can remain rejected in the document's module map.
-// Retry only the same manifest-approved entry, without reloading the room.
-async function importEntry(entry: URL): Promise<ClientExports> {
-  const key = entry.href;
+// A query on entry.js alone leaves all its relative imports at their old
+// failed URLs. Use one generation for the release, including its style links.
+function releaseWebPrefix(ref: string) {
+  const attempt = entryAttempts.get(ref);
+  return `/game-packages/${ref}/web/` + (attempt ? `~retry-${attempt}/` : '');
+}
+
+async function importEntry(entry: URL, ref?: string): Promise<ClientExports> {
+  const key = ref ?? entry.href;
   const attempt = entryAttempts.get(key) ?? 0;
-  const url = new URL(key);
-  if (attempt) url.searchParams.set('tablemax-retry', String(attempt));
+  const url = new URL(entry.href);
+  if (!ref && attempt) url.searchParams.set('tablemax-retry', String(attempt));
   try {
     return (await import(/* @vite-ignore */ url.href)) as ClientExports;
   } catch (error) {
-    entryAttempts.set(key, attempt + 1);
+    if ((entryAttempts.get(key) ?? 0) === attempt)
+      entryAttempts.set(key, attempt + 1);
     throw error;
   }
 }
@@ -105,9 +113,7 @@ export function useGameClient(
       (client) => {
         if (active) {
           activateGameStyles(
-            releaseRef
-              ? `/game-packages/${releaseRef}/web/`
-              : `/games/${id}/web/`,
+            releaseRef ? releaseWebPrefix(releaseRef) : `/games/${id}/web/`,
           );
           setState({ id: key!, client, error: '' });
         }
@@ -163,9 +169,13 @@ async function loadProduction(
 
 // Validate the whole manifest first. Fetch independent resources together,
 // keeping link order stable and all styles inactive until this client wins.
-async function loadAssets(entry: URL, styles: URL[]): Promise<ClientExports> {
+async function loadAssets(
+  entry: URL,
+  styles: URL[],
+  ref?: string,
+): Promise<ClientExports> {
   const [module] = await Promise.all([
-    importEntry(entry),
+    importEntry(entry, ref),
     Promise.all(styles.map(loadGameStyle)),
   ]);
   return module;
@@ -196,10 +206,13 @@ async function loadRelease(
       !url.pathname.startsWith(prefix + 'web/')
     )
       throw new Error('invalid-web-entry');
+    url.pathname =
+      releaseWebPrefix(ref) + url.pathname.slice(prefix.length + 'web/'.length);
     return url;
   };
   return loadAssets(
     local(item.module.entries.web),
     (item.module.styles ?? []).map(local),
+    ref,
   );
 }
