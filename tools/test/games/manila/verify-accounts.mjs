@@ -429,8 +429,41 @@ await verifyTable('manila', async (env) => {
       await send(hostToken, { type: 'rollback', checkpointId: cp });
       await sync();
       assert(isDeepStrictEqual(committed(), disputed));
+      const restored = host();
+      const pausedRaid = async (label) => {
+        assert.equal(host().paused, true);
+        assert.equal(host().instanceId, restored.instanceId);
+        assert.equal(host().branch, restored.branch);
+        assert.equal(host().revision, restored.revision);
+        assert.equal(g().phase, 'plunder');
+        assert.equal(g().turnSeat, view(tokens[4]).self.seatId);
+        for (const token of [hostToken, ...tokens])
+          assert.deepEqual(view(token).actions, []);
+        // Wait for the real scene, not just the room wrapper. A reload can
+        // otherwise race resume and never render the paused player's view.
+        const table = phone.frame.locator('.mh-table[data-phase=plunder]');
+        await phone.frame.locator('dialog.table-pause[open]').waitFor();
+        await phone.frame
+          .locator('.mh-table[data-phase=plunder], .table-notice [role=alert]')
+          .first()
+          .waitFor();
+        assert.equal(
+          await phone.frame.locator('.table-notice [role=alert]').count(),
+          0,
+        );
+        await table.waitFor();
+        assert.equal(await table.getAttribute('data-acting'), 'false');
+        assert.equal(
+          await table.locator('[data-choice], [data-act=confirm]').count(),
+          0,
+        );
+        assert.equal(await phone.frame.locator('.table-resume').count(), 0);
+        await snap(phone, label);
+      };
+      await pausedRaid('paused');
       await phone.page.reload();
       await phone.sync();
+      await pausedRaid('paused-reloaded');
       assert.equal(
         await phone.frame
           .locator(
@@ -439,10 +472,23 @@ await verifyTable('manila', async (env) => {
           .count(),
         0,
       );
-      if (host().paused) {
-        await send(hostToken, { type: 'resume' });
-        await sync();
+      await send(hostToken, { type: 'resume' });
+      await sync();
+      assert.equal(actor(), tokens[4]);
+      await phone.frame
+        .locator('dialog.table-pause[open]')
+        .waitFor({ state: 'hidden' });
+      await phone.frame
+        .locator('.mh-table[data-phase=plunder][data-acting=true]')
+        .waitFor();
+      for (const id of ['port', 'shipyard']) {
+        await choice(phone, id).waitFor();
+        assert.equal(await choice(phone, id).isEnabled(), true);
+        assert.equal(await choice(admin, id).count(), 0);
+        assert.equal(await choice(desk, id).count(), 0);
       }
+      await snap(phone, 'resumed');
+      assert.deepEqual(committed(), disputed);
       assert.deepEqual(await hear(), heard);
       await admin.frame
         .locator('.mh-table')
@@ -481,6 +527,7 @@ await verifyTable('manila', async (env) => {
         synced: 5,
         muted: true,
         rollback: true,
+        pausedReload: true,
         next: true,
       };
     },

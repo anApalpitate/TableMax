@@ -4,7 +4,7 @@ import { project } from './project';
 import type { State } from './state';
 import type { Action } from './view';
 import { presentationChanges } from '../shared/presentation';
-import { risk } from '../table/voyage';
+import { initialDraft, passage, risk, stageModel } from '../table/voyage';
 import {
   berthLabel,
   insuranceCeiling,
@@ -27,6 +27,60 @@ function feedback(revision: number, branch = 0): Feedback {
   };
 }
 describe('Manila saved presentation boundaries', () => {
+  it('keeps a paused or ungranted captain read-only until the same seat may decide', () => {
+    const gameView = project(fresh(), { role: 'player', seatId: 'A' });
+    gameView.phase = 'plunder';
+    gameView.turnSeat = 'A';
+    gameView.boats = [
+      {
+        cargo: 'ginseng',
+        position: 13,
+        crew: [],
+        plundered: true,
+        destination: 'sea',
+        destinationIndex: null,
+      },
+    ];
+    const options = ['port', 'shipyard'].map((destination) => ({
+      type: 'plunder',
+      cargo: 'ginseng',
+      destination,
+    }));
+    const base = {
+      instanceId: 'harbor',
+      branch: 1,
+      revision: 38,
+      decisionId: 'captain',
+      self: { role: 'player', seatId: 'A' },
+      gameView,
+      seats: seats.map((id) => ({ id, name: id })),
+      actions: options,
+      paused: false,
+    } as unknown as Parameters<typeof passage>[0];
+    const draft = initialDraft(gameView);
+    for (const view of [
+      { ...base, paused: true, actions: [] },
+      { ...base, paused: true },
+      { ...base, actions: [] },
+      { ...base, self: { ...base.self, seatId: 'B' } },
+    ]) {
+      const state = passage(view, false);
+      expect(state.acting).toBe(false);
+      expect(state.actions).toEqual([]);
+      expect(state.raid).toBeUndefined();
+      expect(stageModel(state, draft, false)).toMatchObject({
+        live: [],
+        pending: ['ginseng'],
+      });
+    }
+    const resumed = passage(base, false);
+    expect(resumed.acting).toBe(true);
+    expect(resumed.raid?.cargo).toBe('ginseng');
+    expect(stageModel(resumed, draft, false).live).toEqual([
+      'port',
+      'shipyard',
+    ]);
+  });
   it('recognises another accomplice from the same merchant boarding at 13', () => {
     const g = publicView(fresh());
     g.phase = 'board';

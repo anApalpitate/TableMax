@@ -220,8 +220,14 @@ export function passage(
       ? g.self
       : null;
   const me = claimant?.seatId ?? null;
-  const acting = !host && !!me && me === g.turnSeat && !finished;
-  const actions = acting ? (view.actions as Action[]) : [];
+  // A paused rollback still identifies the next seat, but grants no
+  // decisions. Keep the public position readable until actions return.
+  const paused = view.paused || Boolean(view.botError);
+  const actions =
+    me && me === g.turnSeat && !finished && !paused
+      ? (view.actions as Action[])
+      : [];
+  const acting = actions.length > 0;
   const crew = g.seatOrder.map((id) => view.seats.find((s) => s.id === id)!);
   const label = (id: string | null | undefined) =>
     id
@@ -240,7 +246,7 @@ export function passage(
   const heading = finished && g.phase === 'auction';
   const result = g.phase === 'round-result' || g.phase === 'ended';
   const next =
-    g.phase === 'round-result'
+    !paused && g.phase === 'round-result'
       ? ((view.capabilities.control && view.self.role !== 'public'
           ? view.lifecycleActions.find(isNextVoyage)
           : undefined) ?? actions.find(isNextVoyage))

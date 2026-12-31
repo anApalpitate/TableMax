@@ -440,7 +440,8 @@ function PlayerActions({ send, near }: { send: Send; near: string }) {
           />
         );
       }
-      const id = p.raid!.cargo;
+      if (!p.raid) return <Observers />;
+      const id = p.raid.cargo;
       return (
         <span>
           {names[id]}被掠，海盗均分 <Peso amount={cargo(g, id).payout} />
