@@ -55,7 +55,10 @@ function validateSession(sessionId) {
     typeof sessionId !== 'string' ||
     !sessionId.trim() ||
     sessionId.length > 128 ||
-    /[\x00-\x1f\x7f]/.test(sessionId)
+    [...sessionId].some((character) => {
+      const code = character.charCodeAt(0);
+      return code < 32 || code === 127;
+    })
   )
     throw new Error('Invalid delivery session');
 }

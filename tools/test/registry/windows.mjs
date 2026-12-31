@@ -144,7 +144,18 @@ export default [
   ['tools/test/box/verify-box-repository.mjs', ['box']],
   ['tools/build/build-idle.test.mjs', ['tooling']],
   ['tools/test/support/installation-fixture.test.mjs', ['tooling']],
-  ['tools/test/desktop/verify-service-stop.mjs', ['shared', 'tooling']],
+  [
+    'tools/test/desktop/verify-service-stop.mjs',
+    {
+      scopes: ['shared', 'tooling'],
+      reads: [
+        'apps/desktop/native/ServiceProcess.cs',
+        'tools/test/support/service-stop-child.mjs',
+        'tools/test/support/service-stop-harness.cs',
+        'tools/test/support/service-v1.json',
+      ],
+    },
+  ],
   [
     'tools/test/desktop/verify-native-safety.mjs',
     ['box', 'shared', 'tooling', ...gameScopes],

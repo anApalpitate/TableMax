@@ -4,6 +4,7 @@ import globals from 'globals';
 import hooks from 'eslint-plugin-react-hooks';
 import refresh from 'eslint-plugin-react-refresh';
 import { dependencyBoundaryRule } from './tools/build/dependency-boundaries.mjs';
+import { driverBoundaryRule } from './tools/build/driver-boundaries.mjs';
 
 export default tseslint.config(
   {
@@ -33,6 +34,17 @@ export default tseslint.config(
       architecture: { rules: { boundaries: dependencyBoundaryRule } },
     },
     rules: { 'architecture/boundaries': 'error' },
+  },
+  {
+    files: [
+      'tools/{dev,build,maintenance,shared}/**/*.mjs',
+      'tools/test/runner/*.mjs',
+      'tools/test/desktop/verify-dual-*.mjs',
+    ],
+    plugins: {
+      architecture: { rules: { 'driver-boundaries': driverBoundaryRule } },
+    },
+    rules: { 'architecture/driver-boundaries': 'error' },
   },
   {
     files: ['apps/desktop/native/Bridge.js'],

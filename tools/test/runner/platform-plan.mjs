@@ -48,7 +48,7 @@ export function routePath(file) {
   if (/^(?:apps\/web\/|games\/|assets\/|packages\/|apps\/server\/)/.test(file))
     return { risk: 'product', targets };
   if (
-    /^(?:tools\/|\.node-version$|(?:package|build-version|tsconfig)\.json$|pnpm-(?:workspace|lock)\.yaml$)/.test(
+    /^(?:tools\/|\.node-version$|eslint\.config\.mjs$|(?:package|build-version|tsconfig)\.json$|pnpm-(?:workspace|lock)\.yaml$)/.test(
       file,
     )
   )
@@ -83,6 +83,7 @@ export function registrationProblems(root, discovered) {
   const missing = [
     ...Object.keys(unitScopes),
     ...Object.keys(verificationScopes),
+    ...Object.values(verificationScopes).flatMap((entry) => entry.reads ?? []),
   ].filter((path) => !existsSync(localFile(root, path)));
   const unknown = discovered.filter(
     (path) => !owners.has(path) && !unitTestScopes(path),

@@ -72,3 +72,47 @@ test('the actual lint entry rejects dynamic imports and re-exports as well as st
     );
   }
 });
+
+test('shared tools load only the selected platform through explicit dispatchers', async () => {
+  const lint = new ESLint();
+  const report = async (filePath, code) => {
+    const [r] = await lint.lintText(code, { filePath });
+    assert(!r.fatalErrorCount);
+    return r.messages.filter(
+      (m) => m.ruleId === 'architecture/driver-boundaries',
+    ).length;
+  };
+  for (const [path, code] of [
+    ['tools/dev/local.mjs', "import './mac.mjs'"],
+    ['tools/dev/local.mjs', "export * from './windows-local.mjs'"],
+    ['tools/dev/local.mjs', "void import('./mac-task.mjs')"],
+    ['tools/dev/local.mjs', 'void import(chosen)'],
+    ['tools/dev/doctor.mjs', "require('../build/setup-desktop.mjs')"],
+    ['tools/dev/windows-legacy.mjs', "export {launch} from './mac.mjs'"],
+    ['tools/dev/mac.mjs', 'void import(`./windows-session.mjs`)'],
+    ['tools/build/build.mjs', "void import('./setup-desktop.mjs')"],
+    ['tools/build/node-targets.mjs', "export * from './setup-desktop.mjs'"],
+    [
+      'tools/dev/local.mjs',
+      "import {stage} from '../build/stage-apple-silicon-runtime.mjs'",
+    ],
+    [
+      'tools/test/runner/verify-local.mjs',
+      "import '../desktop/verify-dual-windows.mjs'",
+    ],
+  ])
+    assert.equal(await report(path, code), 1, path + ' ' + code);
+  for (const [path, code] of [
+    ['tools/dev/local.mjs', "void import('./mac.mjs')"],
+    ['tools/dev/doctor.mjs', "void import('../build/setup-desktop.mjs')"],
+    ['tools/build/module-build.mjs', "void import('./setup-desktop.mjs')"],
+    ['tools/dev/windows-local.mjs', "import './windows-session.mjs'"],
+    ['tools/dev/mac.mjs', "import '../build/stage-apple-silicon-runtime.mjs'"],
+    [
+      'tools/test/runner/verify-local.mjs',
+      "void import('../desktop/verify-dual-windows.mjs')",
+    ],
+    ['tools/dev/runtime-manifest.mjs', "import '../build/dual-inputs.mjs'"],
+  ])
+    assert.equal(await report(path, code), 0, path + ' ' + code);
+});

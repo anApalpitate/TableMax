@@ -162,7 +162,14 @@ test('modified state bytes, public version and malformed reservations fail close
 });
 test('invalid session ids do not allocate or confirm a revision', async (t) => {
   const root = await reservationRoot(t);
-  for (const invalid of ['', ' ', '\n', 7])
+  const controls = Array.from({ length: 32 }, (_, i) => i).concat(127);
+  for (const invalid of [
+    '',
+    ' ',
+    '\n',
+    7,
+    ...controls.map((code) => 's' + String.fromCharCode(code) + '1'),
+  ])
     await assert.rejects(
       allocateBuildVersion(root, { sessionId: invalid }),
       /Invalid delivery session/,

@@ -104,3 +104,21 @@ test('Node pin, runtime, target and archive stay coupled', () => {
   assert.equal(mac.name, 'node-v' + nodeVersion + '-darwin-arm64.tar.xz');
   assert.match(mac.executableSha256, /^[0-9a-f]{64}$/);
 });
+
+test('the product input declaration resolves for the same server import as the runtime projection', async () => {
+  const { default: ts } = await import('typescript');
+  const { resolve } = await import('node:path');
+  const result = ts.resolveModuleName(
+    './product-input.mjs',
+    resolve('apps/server/src/data-compatibility.ts'),
+    {
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      module: ts.ModuleKind.ESNext,
+    },
+    ts.sys,
+  );
+  assert.equal(
+    resolve(result.resolvedModule.resolvedFileName),
+    resolve('apps/server/src/product-input.d.mts'),
+  );
+});

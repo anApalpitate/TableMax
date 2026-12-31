@@ -12,6 +12,7 @@ import {
 } from '../../shared/workspace-root.mjs';
 import { fileRecord, localFile } from './evidence.mjs';
 import { validateOwnedChanges } from './plan.mjs';
+import { verificationScopes } from '../registry/index.mjs';
 import {
   allowsScope,
   parseScope,
@@ -213,6 +214,12 @@ export function inspectImpact(
   for (const check of presetCandidates(root, { includePlatforms })) {
     registry.set(check.script, check.scopes);
     for (const file of check.inputs.files ?? []) link(file, check.script);
+  }
+  // C# harnesses and similar explicit readers are selected as obligations
+  // only. Their arguments and execution remain under the original scope rules.
+  for (const [script, entry] of Object.entries(verificationScopes)) {
+    if (entry.reads && existsSync(localFile(root, script)))
+      for (const file of entry.reads) link(file, script);
   }
   const seen = new Set(inputs);
   const deleted = new Set(

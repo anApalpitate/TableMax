@@ -218,3 +218,31 @@ test('WKWebView refreshes display and window once per frame and re-arms Retina c
   assert.equal(sent.length, 4);
   assert.equal(inject('WebView2').listeners.focus, undefined);
 });
+
+test('legacy desktop type entries still expose the complete portable contracts', async () => {
+  const { default: ts } = await import('typescript');
+  const names = ['audio', 'display', 'update'];
+  const entries = names.map((name) => 'apps/desktop/src/' + name + '-types.ts');
+  const compiler = ts.createProgram(entries, {
+    noLib: true,
+    types: [],
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    module: ts.ModuleKind.ESNext,
+  });
+  const checker = compiler.getTypeChecker();
+  const exported = (file) => {
+    const source = compiler.getSourceFile(file);
+    assert(source, 'Missing ' + file);
+    return checker
+      .getExportsOfModule(checker.getSymbolAtLocation(source))
+      .map((s) => s.name)
+      .sort();
+  };
+  for (const [i, name] of names.entries()) {
+    const contract = exported(
+      'apps/desktop/adapters/contracts/' + name + '.ts',
+    );
+    assert(contract.length);
+    assert.deepEqual(exported(entries[i]), contract);
+  }
+});

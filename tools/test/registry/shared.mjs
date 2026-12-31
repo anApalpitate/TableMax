@@ -119,7 +119,13 @@ export default [
   ['packages/platform-core/src/room-status.test.ts', ['shared']],
   ['packages/platform-core/src/session-receipts.test.ts', ['box']],
   ['packages/platform-core/src/transfer.test.ts', ['box']],
-  ['tools/build/dependency-boundaries.test.mjs', ['tooling']],
+  [
+    'tools/build/dependency-boundaries.test.mjs',
+    {
+      scopes: ['tooling'],
+      reads: ['eslint.config.mjs', 'tools/build/driver-boundaries.mjs'],
+    },
+  ],
   ['tools/build/resource-policy.test.mjs', ['tooling']],
   ['tools/shared/application-version.test.mjs', ['tooling']],
   ['tools/release/blob-reuse.test.mjs', ['tooling']],
@@ -138,6 +144,7 @@ export default [
         files: [
           'apps/server/src/entry.ts',
           'apps/server/src/data-compatibility.ts',
+          'apps/server/src/product-input.d.mts',
           '.node-version',
         ],
       },
@@ -231,6 +238,12 @@ export default [
         complete: false,
         files: [
           'apps/desktop/native/Bridge.js',
+          'apps/desktop/src/audio-types.ts',
+          'apps/desktop/src/display-types.ts',
+          'apps/desktop/src/update-types.ts',
+          'apps/desktop/adapters/contracts/audio.ts',
+          'apps/desktop/adapters/contracts/display.ts',
+          'apps/desktop/adapters/contracts/update.ts',
           'apps/desktop/tauri-prototype/src/bridge.js',
           'apps/desktop/tauri-prototype/src/main.rs',
           'apps/desktop/tauri-prototype/src/window.rs',

@@ -26,6 +26,14 @@ test('registration refuses aliases, duplicates, unsafe paths and unknown scopes'
     [['tools/test/a.mjs', ['invalid']]],
     [['tools/test/a.mjs', { scopes: ['shared'], preset: { complete: false } }]],
     [['tools/test/a.mjs', { scopes: ['shared'], runtime: 'shell' }]],
+    [['tools/test/a.mjs', { scopes: ['shared'], reads: ['../outside'] }]],
+    [
+      [
+        'tools/test/a.mjs',
+        { scopes: ['shared'], reads: ['tools/in', 'tools/in'] },
+      ],
+    ],
+    [['tools/test/a.mjs', { scopes: ['shared'], reads: 'tools/in' }]],
     [['tools/test/a.mjs', { scopes: ['shared'], runOn: 'linux' }]],
     [
       [
@@ -193,5 +201,46 @@ test('wrong OS, missing binary or a simulated result cannot stand in for native 
         ],
       }),
     /environment required/,
+  );
+});
+
+test('explicit tool and type inputs retain all readers without dispatching a native harness as a portable script', () => {
+  const paths = [
+    'apps/desktop/native/ServiceProcess.cs',
+    'tools/test/support/service-stop-child.mjs',
+    'tools/test/support/service-stop-harness.cs',
+    'apps/desktop/src/update-types.ts',
+    'apps/server/src/product-input.d.mts',
+    'eslint.config.mjs',
+  ];
+  const plan = platformPlan(process.cwd(), {
+    scope: 'full',
+    target: 'darwin-arm64',
+    paths,
+  });
+  for (const p of paths) assert(!plan.blocked.includes(p), p);
+  for (const check of [
+    'tools/test/desktop/adapter-contract.test.mjs',
+    'tools/build/dual-inputs.test.mjs',
+  ])
+    assert(plan.tests.some((t) => t.script === check));
+  assert(
+    plan.pending.some(
+      (item) =>
+        item.id === 'win32-x64/tools/test/desktop/verify-service-stop.mjs' &&
+        item.mode === 'manual',
+    ),
+  );
+  assert(
+    !plan.obligations.some(
+      (item) =>
+        item.id === 'darwin-arm64/tools/test/desktop/verify-service-stop.mjs',
+    ),
+  );
+  assert(
+    plan.pending.some(
+      (item) =>
+        item.id === 'darwin-arm64/tools/build/dependency-boundaries.test.mjs',
+    ),
   );
 });

@@ -54,10 +54,20 @@ export function combineRegistry(groups) {
                 'localOnly',
                 'runOn',
                 'nativeHost',
+                'reads',
               ].includes(k),
           )
         )
           throw Error('Unexpected registration field: ' + script);
+        if (
+          'reads' in config &&
+          (config.preset ||
+            !Array.isArray(config.reads) ||
+            !config.reads.length ||
+            !config.reads.every(inside) ||
+            new Set(config.reads).size !== config.reads.length)
+        )
+          throw Error('Invalid verifier inputs: ' + script);
         if (
           'nativeHost' in config &&
           (config.runOn !== undefined ||
