@@ -24,6 +24,30 @@ Windows 使用新任务的独立配置和数据根。服务数据只有在正常
 
 入口由 [dev.mjs](dev.mjs) 分派至[原有 Windows 驱动](windows-legacy.mjs)或[本机 CLI](local.mjs)。共享[诊断](doctor.mjs)，仅加载所选[Windows 驱动](windows-local.mjs)与[任务](windows-session.mjs)或 [Mac 驱动](mac.mjs)与[任务](mac-task.mjs)。[本机契约用例](local.test.mjs)及 [Mac 会话用例](mac.test.mjs)走 shared、tooling 范围。见[阶段实测](../../docs/tasks/dual-platform/windows.md)。
 
+## Mac 本地安装包
+
+按[源码 A](../../docs/reference/apple-silicon.md#a-从源码构建)准备 Apple 芯片 Mac，在仓库根目录执行。以下示例用一个新任务。已有本机专属任务时使用该 ID，跳过 begin。开发者日常启动无需创建磁盘映像。
+
+```sh
+source tools/dev/mac-env.sh
+node tools/dev/local.mjs doctor
+xcrun swiftc --version
+task="mac-dmg-$(date +%Y%m%d%H%M%S)"
+node tools/dev/mac.mjs task begin --task="$task"
+node tools/dev/mac.mjs installer --task="$task" --node-archive="$PWD/.cache/node-v$(cat .node-version)-darwin-arm64.tar.xz"
+node tools/dev/mac.mjs task preview --task="$task"
+```
+
+- [Mac CLI](mac.mjs) 调用双机候选完整共享构建、原生 Release、[应用装配](mac-app.mjs)和[DMG 打包](mac-installer.mjs)。最终 JSON 含 `app`、`installer`、`buildVersion`、`manifestSha256`、`bytes`、`sha256`。只使用本轮成功输出。独立应用和镜像在 `build/apple-silicon/local-*/`。已有 dev 应用与原命令保持独立。
+- 原生应用的 `Contents/MacOS/TableMax --verify-bundle` 只核对内置清单和完整载荷，成功输出 `installed-runtime=清单摘要`。组装工具检查签名、DMG 校验和、只读挂载、嵌套应用和全游戏清单，再用[安装演练](../test/desktop/check-macos-install.swift)在任务内复核新装、重复安装、占用、未确认保存、未知项保护、隔离移除和重装。演练不操作真实个人目录和废纸篓。
+- 实现见 [AppKit 安装器](../../apps/desktop/macos/Installer.swift)、[本机安装与替换](../../apps/desktop/macos/InstallKit.swift)、[退出保护](../../apps/desktop/tauri-prototype/src/macos_install.rs)。签名与本机使用限制、更新、恢复和卸载见[安装说明](../../docs/reference/apple-silicon.md#本机完整安装包)。检查后按上方[关闭命令](#双机候选入口)复核并清理任务。禁止复制未通过自检的中间产物。
+
+要复检既有本机包，使用打包当次回传的 `installer`、`sha256` 和 `manifestSha256`，分别填入下方三个变量。仍须使用匹配的源码、版本和已开始的开发任务。只读挂载只接受本仓库完整构建目录的原始 DMG。桌面副本另按 SHA-256 比对。
+
+```sh
+node tools/dev/mac-installer.mjs --task="$task" --dmg="$installer" --sha256="$sha256" --runtime-sha256="$manifestSha256"
+```
+
 ## Windows 原有开发入口
 
 以下为 Windows 开发命令，在仓库根目录执行。

@@ -160,9 +160,16 @@ test('select before routing, never count platform work as covered by mocks', () 
   });
   assert(outside.blocked.includes('tools/dev/mac.test.mjs'));
   assert(!outside.tests.length);
-  assert.deepEqual(routePath('tools/dev/mac-app.mjs').targets, [
-    'darwin-arm64',
-  ]);
+  for (const file of [
+    'tools/dev/mac-app.mjs',
+    'tools/dev/mac-installer.mjs',
+    'apps/desktop/macos/Installer.swift',
+    'apps/desktop/macos/InstallKit.swift',
+    'tools/test/desktop/check-macos-install.swift',
+    'apps/desktop/tauri-prototype/src/macos_install.rs',
+    'apps/desktop/tauri-prototype/src/macos_quit.rs',
+  ])
+    assert.deepEqual(routePath(file).targets, ['darwin-arm64']);
   assert.deepEqual(
     routePath('apps/desktop/tauri-prototype/src/main.rs').targets,
     ['win32-x64', 'darwin-arm64'],

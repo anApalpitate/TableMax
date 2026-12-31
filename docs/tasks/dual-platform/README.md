@@ -4,8 +4,8 @@
 
 - **目标**。两台机器各自能从源码改游戏、构建、开桌、调试和恢复。Windows 高频工作无需等待闲置的 Mac。Mac 回来后能确定漏验了什么，不能把 Windows 结果算成 Mac 通过。
 - **依据**。2026-12-31 设计基点 `3f88a68a`，Windows x64 正式宿主为 WinForms，Apple Silicon 使用 Tauri 开发原型。源码与交付分别查[当前验收](../../reference/acceptance.md#当前源码与本地交付)和[移交记录](../../reports/apple-silicon-handoff-2026-12-31.md)。
-- **实施**。从两个分支共同的 `d6b16206` 在 `master` 分阶段试验。见[Windows 实施与验收记录](windows.md)、[Mac 接续清单](mac-handoff.md)和[迁移门槛](migration.md)。旧 M3 的[专项结果](migration.md#已知起点)不替代本轮同提交双机证据。正式交付与换壳安排不变。
-- **下一步**。Windows 已推进到[本机入口](../../../tools/dev/README.md#双机候选入口)、[平台选测](../../../tools/test/README.md#双机选测与本机执行)和[只读补验](../../../tools/test/README.md#mac-离线后的只读补验)。[阶段与证据](windows.md#阶段与证据)及[共享核对](../../../tools/test/README.md#交接时核对共享文件)供联合演练参考。Mac 从[第一轮接手](mac-handoff.md#第一轮接手)开始，优先做 S0 和 S1。独立工作可并行，双机硬门槛未全部闭合前不切换默认路径。
+- **实施**。从两个分支共同的 `d6b16206` 在 `master` 分阶段试验。见[Windows 实施与验收记录](windows.md)、[Mac 接续清单](mac-handoff.md)、[Mac 实施与验收](mac.md)和[迁移门槛](migration.md)。旧 M3 的[专项结果](migration.md#已知起点)不替代本轮同提交双机证据。正式交付与换壳安排不变。
+- **下一步**。Windows 已推进到[本机入口](../../../tools/dev/README.md#双机候选入口)、[平台选测](../../../tools/test/README.md#双机选测与本机执行)和[只读补验](../../../tools/test/README.md#mac-离线后的只读补验)。[阶段与证据](windows.md#阶段与证据)及[共享核对](../../../tools/test/README.md#交接时核对共享文件)供联合演练参考。Mac 已按[第一轮接手](mac-handoff.md#第一轮接手)完成固定提交的构建对照，另按用户要求新增[本机 DMG](../../reference/apple-silicon.md#本机完整安装包)。独立工作可并行，双机硬门槛未全部闭合前不切换默认路径。
 
 ## 先用起来
 

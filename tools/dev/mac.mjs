@@ -27,6 +27,7 @@ const commands = {
   ],
   tables: ['task', 'mode', 'runtime', 'sha256', 'node-archive'],
   app: ['task', 'node-archive', 'runtime', 'sha256'],
+  installer: ['task', 'node-archive'],
   dev: ['task', 'mode', 'node-archive', 'runtime', 'sha256', 'lan'],
   probe: ['task', 'mode', 'node-archive', 'runtime', 'sha256'],
   stop: ['task'],
@@ -40,6 +41,7 @@ const usage = `From the repository root:
   node tools/dev/mac.mjs probe --task=mac-example --runtime=<directory> --sha256=<trusted digest> [--mode=signed]
   node tools/dev/mac.mjs tables --task=mac-example --runtime=<directory> --sha256=<trusted digest> [--mode=signed]
   node tools/dev/mac.mjs app --task=mac-example --node-archive=<official tar.xz>
+  node tools/dev/mac.mjs installer --task=mac-example --node-archive=<official tar.xz>
   node tools/dev/mac.mjs dev --task=mac-example --node-archive=<official tar.xz> [--lan]
   node tools/dev/mac.mjs stop --task=mac-example
   node tools/dev/mac.mjs task preview --task=mac-example
@@ -94,7 +96,9 @@ export function parseMacArgs(argv) {
       'Use the preview digest only for close',
     );
   } else if (
-    ['dev', 'app', 'tables', 'stage', 'probe', 'smoke'].includes(action)
+    ['dev', 'app', 'installer', 'tables', 'stage', 'probe', 'smoke'].includes(
+      action,
+    )
   ) {
     v.mode ??= 'development';
     assert(['development', 'signed'].includes(v.mode), 'Invalid --mode');
@@ -320,7 +324,7 @@ export function macDebugExecutable() {
 
 export async function buildMacHost(
   staged,
-  { app = false, offline = false } = {},
+  { app = false, offline = false, installed = false } = {},
 ) {
   assert(
     process.platform === 'darwin' && process.arch === 'arm64',
@@ -332,6 +336,9 @@ export async function buildMacHost(
 
   const env = { ...process.env };
   delete env.TABLEMAX_BUNDLED_RECEIPT;
+  delete env.TABLEMAX_LOCAL_EDITION;
+  assert(!installed || app);
+  if (installed) env.TABLEMAX_LOCAL_EDITION = '1';
   if (app) env.TABLEMAX_BUNDLED_RECEIPT = staged.manifestSha256;
   await childResult(
     spawn(
@@ -405,6 +412,9 @@ export async function macMain(
   assertWorkspaceRoot();
   if (argv.includes('--help')) return console.log(usage);
   const v = parseMacArgs(argv);
+  // Installer inputs are always a fresh complete source A build. A transferred
+  // runtime or an old development bundle cannot become an installed edition.
+  if (v.action === 'installer') v.dual = true;
   if (dual) {
     assert(
       ['dev', 'probe', 'tables', 'stage'].includes(v.action) &&
@@ -447,11 +457,15 @@ export async function macMain(
         JSON.stringify(await smoke(staged, task, { all: v.all })),
       );
     }
-    const app = v.action === 'app';
-    const exe = await buildMacHost(staged, { app });
+    const installed = v.action === 'installer';
+    const app = v.action === 'app' || installed;
+    const exe = await buildMacHost(staged, { app, installed });
     if (app) {
       const { assembleApp } = await import('./mac-app.mjs');
-      return console.log(JSON.stringify(await assembleApp(staged, task, exe)));
+      const bundle = await assembleApp(staged, task, exe, { installed });
+      if (!installed) return console.log(JSON.stringify(bundle));
+      const { buildInstaller } = await import('./mac-installer.mjs');
+      return console.log(JSON.stringify(await buildInstaller(bundle, task)));
     }
     await access(exe, constants.X_OK);
     if (v.action === 'tables')

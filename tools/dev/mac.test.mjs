@@ -19,6 +19,7 @@ import {
   inspectMacRuntime,
 } from './mac-task.mjs';
 import { parseMacArgs, launch } from './mac.mjs';
+import { verificationArgs } from './mac-installer.mjs';
 import { paths } from '../build/stage-apple-silicon-runtime.mjs';
 import { activeTask, safe } from '../maintenance/task-outputs.mjs';
 import { closeTask } from '../maintenance/task-close.mjs';
@@ -37,6 +38,10 @@ function fixture(t) {
 }
 test('CLI refuses implicit LAN, duplicate options, missing proof and mode mixing', () => {
   assert.equal(parseMacArgs(['app', ...args]).mode, 'development');
+  assert.equal(
+    parseMacArgs(['installer', '--task=mac-a', '--node-archive=local']).mode,
+    'development',
+  );
   assert.equal(parseMacArgs(['tables', ...args]).mode, 'development');
   assert.equal(
     parseMacArgs(['tables', '--task=' + task, '--node-archive=archive']).mode,
@@ -48,6 +53,10 @@ test('CLI refuses implicit LAN, duplicate options, missing proof and mode mixing
   for (const input of [
     ['probe', ...args, '--lan'],
     ['app', ...args, '--lan'],
+    ['installer', ...args],
+    ['installer', '--task=mac-a'],
+    ['installer', '--task=mac-a', '--node-archive=local', '--lan'],
+    ['installer', '--task=mac-a', '--node-archive=local', '--mode=signed'],
     ['tables', ...args, '--lan'],
     ['tables', '--task=mac-test'],
     ['app', ...args, '--mode=signed'],
@@ -61,6 +70,26 @@ test('CLI refuses implicit LAN, duplicate options, missing proof and mode mixing
   ])
     assert.throws(() => parseMacArgs(input));
 });
+test('manual Mac disk checks require both trusted digests and a local build path', () => {
+  const disk =
+    'build/apple-silicon/local-x12EzZ/TableMax-1.0.9.4-macOS-arm64.dmg';
+  const common = ['--task=mac-a', '--sha256=' + id, '--runtime-sha256=' + id];
+  assert.equal(verificationArgs([...common, '--dmg=' + disk]).dmg, disk);
+  for (const path of [
+    '../' + disk,
+    'tmp/elsewhere.dmg',
+    disk + '.tmp',
+    'https://example.invalid/other.dmg',
+  ])
+    assert.throws(() => verificationArgs([...common, '--dmg=' + path]));
+  for (const input of [
+    common,
+    [...common, '--dmg=' + disk, '--dmg=' + disk],
+    [...common.slice(0, 2), '--dmg=' + disk, '--task=mac-b'],
+  ])
+    assert.throws(() => verificationArgs(input));
+});
+
 test('runtime inventory rejects traversal, credentials, Windows binaries and equivalent names', () => {
   const file = (path) => ({ path, bytes: 1, sha256: id });
   for (const name of [
@@ -311,6 +340,54 @@ test('a registered Mac web entry can be retired, unrelated HTML remains protecte
     unlinkSync(other);
     assert.equal(s.close(preview.digest).removedFiles, 1);
   });
+});
+
+test('a Mac close preserves a validated delivery and refuses stale or external resources', async (t) => {
+  const root = fixture(t);
+  const output = activeTask(root, task).output + '/delivery/';
+  const path = join(root, output);
+  mkdirSync(path);
+  const image = join(path, 'view.png');
+  const page = join(path, 'review.html');
+  writeFileSync(image, 'local image fixture');
+  writeFileSync(
+    join(path, 'preview.json'),
+    JSON.stringify({
+      html: output + 'review.html',
+      before: 'none',
+      limitations: 'fixture',
+      renderings: [
+        {
+          kind: 'actual-rendering',
+          role: 'installer',
+          viewport: '260',
+          path: output + 'view.png',
+        },
+      ],
+    }),
+  );
+  const run = (fn) => withMacTask(root, task, fn);
+  await run((s) =>
+    s.probe((dir) => writeFileSync(join(dir, 'room.sqlite'), 'test')),
+  );
+  writeFileSync(page, '<img src="https://example.invalid/view.png">');
+  await assert.rejects(
+    run((s) => s.preview()),
+    /Remote preview/,
+  );
+  writeFileSync(page, '<img src="view.png">');
+  const first = await run((s) => s.preview());
+  assert.equal(first.retained.length, 3);
+  writeFileSync(image, 'revised fixture');
+  await assert.rejects(
+    run((s) => s.close(first.digest)),
+    /current preview/,
+  );
+  const final = await run((s) => s.preview());
+  const closed = await run((s) => s.close(final.digest));
+  assert.equal(closed.removedFiles, 1);
+  assert.equal(closed.retained, 3);
+  assert.equal(readFileSync(image, 'utf8'), 'revised fixture');
 });
 
 test('only registered Mac data roots can retire their empty cache directories', async (t) => {

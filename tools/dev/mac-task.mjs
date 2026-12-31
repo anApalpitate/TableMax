@@ -190,6 +190,8 @@ export async function withMacTask(root, id, action) {
         items: state.items,
         unknown,
         otherCount: other.count,
+        retained: other.retained.map((item) => item.path),
+        retainedBytes: other.retainedBytes,
         digest: hash(JSON.stringify([state, other.digest])),
       };
     }

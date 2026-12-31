@@ -2,6 +2,10 @@
 mod desktop;
 #[cfg(target_os = "macos")]
 mod macos;
+#[cfg(target_os = "macos")]
+mod macos_install;
+#[cfg(target_os = "macos")]
+mod macos_quit;
 mod runtime;
 mod service;
 mod window;
@@ -134,10 +138,19 @@ fn options() -> io::Result<Options> {
     if lan && hidden {
         return Err(invalid("Hidden measurements use loopback only"));
     }
+    #[cfg(target_os = "macos")]
+    if lan {
+        macos::check_lan(service::LAN_PORT)?;
+    }
     if online_action != OnlineAction::KeepOpen && !hidden {
         return Err(invalid("Automated prototype checks require --hidden"));
     }
-    let runtime = fs::canonicalize(runtime)?;
+    let physical = fs::canonicalize(&runtime)?;
+    #[cfg(target_os = "macos")]
+    if physical != std::path::absolute(&runtime)? {
+        return Err(invalid("Linked runtime directory"));
+    }
+    let runtime = physical;
     if !runtime.is_dir() {
         return Err(invalid("Runtime must be a directory"));
     }
@@ -167,6 +180,10 @@ fn options() -> io::Result<Options> {
 
 fn isolate_data(path: &Path, runtime: &Path, require_empty: bool) -> io::Result<PathBuf> {
     let data = fs::canonicalize(path)?;
+    #[cfg(target_os = "macos")]
+    if data != std::path::absolute(path)? {
+        return Err(invalid("Linked data directory"));
+    }
     if data.starts_with(runtime) || runtime.starts_with(&data) {
         return Err(invalid(
             "Runtime and prototype data directories must be separate",
@@ -288,6 +305,19 @@ mod tests {
 }
 
 fn main() {
+    #[cfg(target_os = "macos")]
+    if macos_install::INSTALLED && env::args_os().skip(1).eq(["--verify-bundle"]) {
+        macos::inspect_installed().unwrap_or_else(|error| {
+            eprintln!("TableMax: {error}");
+            std::process::exit(2);
+        });
+        return;
+    }
+    #[cfg(target_os = "macos")]
+    let install = macos_install::Session::acquire().unwrap_or_else(|error| {
+        eprintln!("TableMax: {error}");
+        std::process::exit(2);
+    });
     let options = match options() {
         Ok(options) => options,
         Err(error) => {
@@ -320,14 +350,19 @@ fn main() {
     #[cfg(target_os = "macos")]
     let builder = {
         let quit = stop.clone();
-        builder.menu(macos::menu).on_menu_event(move |_, event| {
-            if event.id() == "tablemax-quit" {
-                let _ = quit.try_send(());
-            }
-        })
+        builder
+            .activate_ignoring_other_apps(!options.hidden)
+            .menu(macos::menu)
+            .on_menu_event(move |_, event| {
+                if event.id() == "tablemax-quit" {
+                    let _ = quit.try_send(());
+                }
+            })
     };
     let app = builder
         .setup(move |app| {
+            #[cfg(target_os = "macos")]
+            macos_quit::attach(stop_on_close.clone())?;
             let (window_created, receive_window) =
                 mpsc::channel::<io::Result<tauri::WebviewWindow>>();
             let handle = app.handle().clone();
@@ -389,6 +424,13 @@ fn main() {
                             .map_err(|_| invalid("Window dispatcher unavailable"))
                     };
                     if let Some(ready) = service.ready(&receive_stop, launch)? {
+                        #[cfg(target_os = "macos")]
+                        if let Some(session) = &install {
+                            if let Err(error) = session.begin() {
+                                service.stop()?;
+                                return Err(error);
+                            }
+                        }
                         println!(
                             "service-ready-ms={} port={}",
                             service_start.elapsed().as_millis(),
@@ -439,6 +481,12 @@ fn main() {
                         }
                     }
                     service.stop()?;
+                    #[cfg(target_os = "macos")]
+                    if let Some(session) = &install {
+                        if service.was_ready() {
+                            session.drained()?;
+                        }
+                    }
                     println!("service-stopped=drained");
                     if hidden {
                         println!("service-drained-ms={}", start.elapsed().as_millis());
@@ -459,6 +507,9 @@ fn main() {
                 if hidden {
                     println!("exit-requested-ms={}", start.elapsed().as_millis());
                 }
+                #[cfg(target_os = "macos")]
+                macos_quit::finish(handle, code);
+                #[cfg(not(target_os = "macos"))]
                 handle.exit(code);
             });
             Ok(())

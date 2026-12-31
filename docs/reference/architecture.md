@@ -38,6 +38,8 @@ flowchart TB
 
 网页从 [desktop()](../../apps/desktop/adapters/client.ts) 取本页可用的[通道](../../apps/desktop/adapters/contracts/index.ts)，现有类型继续由 `apps/desktop/src/*-types.ts` 提供。普通浏览器、子页面或不兼容版本没有桌面能力。未声明版本的 WinForms 只沿用已注入对象。窗口、显示、对局音频、交互音频、更新分别可选，缺少更新通道就不显示对应操作。新增能力先补[协议样例](../../tools/test/desktop/adapter-contract.test.mjs)、拒绝场景和浏览器行为，再接入各宿主。具体游戏只通过 GameHost 访问授权操作。
 
+Mac 本机安装版沿用同一份服务、规则、Worker 和网页。应用、[安装器](../../apps/desktop/macos/InstallKit.swift)在同一用户根上互斥，完整运行清单绑定每个存档目录。[AppKit 退出适配器](../../apps/desktop/tauri-prototype/src/macos_quit.rs)把系统退出与关窗、菜单退出交给同一服务排空步骤。未确认保存时保留标记，阻止更新和卸载。Mac 桌面显式局域网模式通过[回环监听](../../apps/server/src/macos-loopback.ts)独占管理端地址，HTTP 和 Socket.IO 仍由同一服务处理。维护操作只在本机原生安装器中执行，无网页安装权限。详见[本机安装说明](apple-silicon.md#本机完整安装包)。
+
 Windows 正式程序仍由 WinForms 和 WebView2 管理。Tauri 试验宿主把 `--desktop-data-ready` 作为私有管道协商参数，先等服务完成数据预检，再在主线程创建窗口，收到 `ready` 后才导航。Mac 使用非持久 WebView 会话，显示偏好与存档由隔离数据目录保存。桌面端仍须独立核验窗口、来源、活跃顶层文档与管理路由。超过期限、收到无效响应或保存失败均不能报告正常退出。
 
 ## 房间状态与提交

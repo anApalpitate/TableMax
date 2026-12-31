@@ -6,7 +6,7 @@
 
 ### 产品导出范围
 
-**正式导出暂缓。** Mac 仅考虑包含所有正式玩法和变体的完整版，排除内部模板。开发应用使用本地模块，不具备正式签名映射或公证分发资格。[原服务端包方案](../archive/platform/macos-adaptation-20261217.md)仅供追溯，尚未导出。若恢复导出，先确认输入和范围，沿用现行版本来源。未授权调整版本、发布、部署 Pages 或修改系统安全策略。
+2027-01-01 按用户新增要求，Mac 支持[本机完整 DMG](../reference/apple-silicon.md#本机完整安装包)的新装、更新、回退和卸载，见[双机实施记录](dual-platform/mac.md)。现阶段为 Apple 芯片本机构建。开发应用保留原目录。**公开分发继续暂缓。** Mac 仅考虑包含所有正式玩法和变体的完整版，排除内部模板。开发应用使用本地模块，不具备正式签名映射或公证分发资格。[原服务端包方案](../archive/platform/macos-adaptation-20261217.md)仅供追溯，尚未导出。若恢复导出，先确认输入和范围，沿用现行版本来源。未授权调整版本、发布、部署 Pages 或修改系统安全策略。
 
 ## 桌面方案合并评估
 
@@ -30,7 +30,7 @@ Tauri 2 和系统 WKWebView 提供管理兼展示，浏览器玩家按席位授�
 
 1. 补实体手机在同一 Wi-Fi 的横竖屏、断线重连和换机，实测授权后旧设备失效。外接第二块屏幕复核跨屏缩放和全屏退出。人工休眠唤醒、听感、低电量与长局发热单列。
 2. 在旧系统和低配 Apple Silicon 上复验同一清单，按 WebKit、音频、WebGL 2 和系统 API 的实测交集确定最低版本。仅本机通过不构成最低系统承诺。Intel 未验。
-3. 正式化时先确定稳定数据目录、跨版本兼容与独立新局选择，再评估完整 .app 配 DMG。独立签名嵌套 Node，按签名后字节重建运行清单并绑定宿主，验证 Hardened Runtime、Developer ID、公证与隔离属性下首次启动。更新以完整应用替换和失败回滚为首轮候选，保存未确认不替换。遵循 [Apple 公证说明](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)与 [Tauri 签名文档](https://v2.tauri.app/distribute/sign/macos/)。
+3. 正式化时复核本机 DMG 的数据目录、跨版本兼容与独立新局选择。独立签名嵌套 Node，按签名后字节重建运行清单并绑定宿主，验证 Hardened Runtime、Developer ID、公证与隔离属性下首次启动。更新以完整应用替换和失败回滚为首轮候选，保存未确认不替换。遵循 [Apple 公证说明](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)与 [Tauri 签名文档](https://v2.tauri.app/distribute/sign/macos/)。
 4. 分别测下载、安装、首次运行和存档增量，记录冷启、热启、正常关闭与强退后的首次恢复。按多机多轮中位数和尾延迟确定目标，不挪用 Windows 安装器门槛。
 
 ## 独立应用

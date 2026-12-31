@@ -34,6 +34,8 @@ enum Reply {
     Error,
 }
 
+pub const LAN_PORT: u16 = 38473;
+
 pub struct Ready {
     pub port: u16,
     pub host_token: String,
@@ -176,7 +178,7 @@ impl Service {
         };
         let mut config = json!({
                 "host": if lan { "0.0.0.0" } else { "127.0.0.1" },
-                "port": if lan { 38473 } else { 0 },
+                "port": if lan { LAN_PORT } else { 0 },
                 "dataDir": data,
                 "webDir": runtime.join("web"),
                 "gamesDir": data.join("games")
@@ -280,6 +282,11 @@ fn wait_drained(
 }
 
 impl Service {
+    #[cfg(target_os = "macos")]
+    pub fn was_ready(&self) -> bool {
+        self.ready_received
+    }
+
     pub fn monitor(&mut self, stop: &Receiver<()>, deadline: Option<Instant>) -> io::Result<()> {
         loop {
             if deadline.is_some_and(|deadline| Instant::now() >= deadline) {

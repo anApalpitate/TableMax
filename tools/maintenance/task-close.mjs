@@ -712,8 +712,13 @@ function collect(root, task, kept, windowsSession, macSession) {
     );
   const folders = macFolders(root, task, inventories, macSession);
   if (macSession)
+    // The self-contained, verified delivery is part of the close receipt.
+    // It must survive a Mac close just as it survives a regular task close.
+    // No pin or unregistered workspace member becomes disposable here.
     assert(
-      !unknown.length && !protectedFiles.length && !pins.size,
+      !unknown.length &&
+        !pins.size &&
+        protectedFiles.every((file) => file.path.startsWith(delivery)),
       'Unregistered or pinned Mac task member',
     );
   return {

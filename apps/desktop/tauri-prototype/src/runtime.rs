@@ -36,10 +36,22 @@ fn check_members(
         let key = format!("{prefix}{name}");
         let kind = item.file_type()?;
         if kind.is_dir() {
-            check_members(&item.path(), &format!("{key}/"), expected)?;
+            let child_prefix = format!("{key}/");
+            if !expected.keys().any(|name| name.starts_with(&child_prefix)) {
+                return Err(invalid("Unexpected runtime directory"));
+            }
+            check_members(&item.path(), &child_prefix, expected)?;
         } else if !kind.is_file() {
             return Err(invalid("Linked or special runtime member"));
         } else if key != "runtime-manifest.json" {
+            #[cfg(target_os = "macos")]
+            {
+                use std::os::unix::fs::MetadataExt;
+                let metadata = item.metadata()?;
+                if metadata.nlink() != 1 || (key == "node" && metadata.mode() & 0o111 == 0) {
+                    return Err(invalid("Linked runtime file or non-executable Node"));
+                }
+            }
             let member = expected
                 .remove(&key)
                 .ok_or(invalid("Unexpected runtime member"))?;
@@ -59,6 +71,10 @@ pub fn verify(dir: &Path, digest: &str) -> io::Result<serde_json::Value> {
     let proof = dir.join("runtime-manifest.json");
     if !fs::symlink_metadata(&proof)?.is_file() {
         return Err(invalid("Expected an ordinary runtime manifest"));
+    }
+    #[cfg(target_os = "macos")]
+    if std::os::unix::fs::MetadataExt::nlink(&fs::symlink_metadata(&proof)?) != 1 {
+        return Err(invalid("Linked runtime manifest"));
     }
     let raw = fs::read(proof)?;
     if format!("{:x}", Sha256::digest(&raw)) != digest {
@@ -146,8 +162,23 @@ mod tests {
         let raw=serde_json::to_vec(&serde_json::json!({"schemaVersion":2,"mode":"development","buildVersion":"1.0.9.4","target":"darwin-arm64","files":files})).unwrap();
         let digest = format!("{:x}", Sha256::digest(&raw));
         fs::write(dir.join("runtime-manifest.json"), raw).unwrap();
+        #[cfg(target_os = "macos")]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let node = dir.join("node");
+            fs::set_permissions(&node, fs::Permissions::from_mode(0o600)).unwrap();
+            assert!(verify(&dir, &digest).is_err());
+            fs::set_permissions(&node, fs::Permissions::from_mode(0o700)).unwrap();
+            let linked = dir.with_extension("link");
+            fs::hard_link(&node, &linked).unwrap();
+            assert!(verify(&dir, &digest).is_err());
+            fs::remove_file(linked).unwrap();
+        }
         assert!(verify(&dir, "bad").is_err());
         assert!(verify(&dir, &digest).is_ok());
+        fs::create_dir(dir.join("empty")).unwrap();
+        assert!(verify(&dir, &digest).is_err());
+        fs::remove_dir(dir.join("empty")).unwrap();
         fs::write(dir.join("unknown"), b"x").unwrap();
         assert!(verify(&dir, &digest).is_err());
         fs::remove_file(dir.join("unknown")).unwrap();

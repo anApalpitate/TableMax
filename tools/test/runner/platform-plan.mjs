@@ -24,6 +24,8 @@ export function requiredTargets(script) {
 export function routePath(file) {
   if (verificationScopes[file] && /\.test\./.test(file))
     return { risk: 'tooling', targets: requiredTargets(file) };
+  if (file === 'tools/test/desktop/check-macos-install.swift')
+    return { risk: 'host', targets: [targets[1]] };
   if (file === 'tools/test/desktop/verify-wk-table.js')
     return { risk: 'contract', targets };
   if (/\.md$/i.test(file)) return { risk: 'docs', targets: [] };
@@ -34,7 +36,7 @@ export function routePath(file) {
   )
     return { risk: 'host', targets: [targets[0]] };
   if (
-    /^(?:tools\/(?:dev\/mac(?:[-.]|$)|build\/stage-apple-silicon-runtime\.mjs))|\/(?:wkwebview|macos)\.rs$/.test(
+    /^(?:apps\/desktop\/macos\/|tools\/(?:dev\/mac(?:[-.]|$)|build\/stage-apple-silicon-runtime\.mjs))|\/(?:wkwebview|macos|macos_install|macos_quit)\.rs$/.test(
       file,
     )
   )

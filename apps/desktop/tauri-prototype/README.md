@@ -1,6 +1,6 @@
 # TableMax 桌面壳原型
 
-这个 Tauri 2 宿主使用系统 WebView，启动已装配的 TableMax Node 服务。Apple Silicon 可装配[本地开发应用](../../../docs/reference/apple-silicon.md#本地桌面开发版)。Windows 换壳随[未来 macOS 正式交付合并评估](../../../docs/tasks/macos-adaptation.md#桌面方案合并评估)，暂不单独推进。现有桌面发行、安装器及更新流程见[架构记录](../../../docs/tasks/architecture-optimization.md)。
+这个 Tauri 2 宿主使用系统 WebView，启动已装配的 TableMax Node 服务。Apple Silicon 可装配[本地开发应用](../../../docs/reference/apple-silicon.md#本地桌面开发版)与[完整本机 DMG](../../../docs/reference/apple-silicon.md#本机完整安装包)。安装版使用独立的用户存档和本机维护工具。Windows 换壳随[未来 macOS 正式交付合并评估](../../../docs/tasks/macos-adaptation.md#桌面方案合并评估)，暂不单独推进。现有桌面发行、安装器及更新流程见[架构记录](../../../docs/tasks/architecture-optimization.md)。
 
 [2026-12-23 的 Windows 复验](../../../docs/reports/windows-capacity-2026-12-23.md)记录了首导航改动、快速重开、故障恢复和包体对照。正式交付仍为 WinForms。
 

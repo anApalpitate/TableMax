@@ -72,11 +72,15 @@ impl ManagementWindow {
         #[cfg(not(windows))]
         let initial = WebviewUrl::App("index.html".into());
         let builder = WebviewWindowBuilder::new(&window_app, "management", initial)
-            .title(if cfg!(target_os = "macos") {
-                "TableMax Dev"
-            } else {
-                "TableMax 原型"
-            })
+            .title(
+                if cfg!(target_os = "macos") && option_env!("TABLEMAX_LOCAL_EDITION").is_some() {
+                    "TableMax"
+                } else if cfg!(target_os = "macos") {
+                    "TableMax Dev"
+                } else {
+                    "TableMax 原型"
+                },
+            )
             .inner_size(width, height)
             .visible(!hidden)
             .focused(!hidden)
@@ -188,6 +192,13 @@ impl ManagementWindow {
                 let _: () = msg_send![native, setIgnoresMouseEvents: true];
                 let _: () = msg_send![native, setAlphaValue: 0.001_f64];
                 let _: () = msg_send![native, orderFront: std::ptr::null::<AnyObject>()];
+                let ignores: bool = msg_send![native, ignoresMouseEvents];
+                let key: bool = msg_send![native, isKeyWindow];
+                println!("native-ignores-mouse={ignores}");
+                println!("native-key-window={key}");
+                if !ignores || key {
+                    return Err(super::invalid("Test window may intercept input").into());
+                }
             }
         }
         // WebView2 can already have a blank document before load

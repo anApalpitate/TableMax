@@ -1,13 +1,19 @@
 //! Finder entry for locally assembled Apple Silicon development builds.
 use super::{invalid, isolate_data, runtime, OnlineAction, Options};
-use std::{env, fs, io, os::unix::fs::DirBuilderExt, path::Path};
+use std::{env, fs, io, os::unix::fs::MetadataExt, path::Path};
 
-pub fn bundled(digest: &str) -> io::Result<Options> {
-    let lan = match env::args_os().skip(1).collect::<Vec<_>>().as_slice() {
-        [] => false,
-        [arg] if arg == "--lan" => true,
-        _ => return Err(invalid("This build accepts only an optional --lan")),
-    };
+// Check the two bindings before touching a profile, including when starting
+// an older signed service. Current source A keeps the loopback address held
+// inside the actual service for the entire lifetime of an explicit LAN run.
+pub fn check_lan(port: u16) -> io::Result<()> {
+    for address in ["127.0.0.1", "0.0.0.0"] {
+        std::net::TcpListener::bind((address, port))
+            .map_err(|_| invalid("TableMax LAN port is unavailable"))?;
+    }
+    Ok(())
+}
+
+fn bundle_runtime() -> io::Result<std::path::PathBuf> {
     let exe = env::current_exe()?;
     let contents = exe
         .parent()
@@ -17,21 +23,31 @@ pub fn bundled(digest: &str) -> io::Result<Options> {
     if runtime.canonicalize()? != runtime {
         return Err(invalid("Linked app runtime"));
     }
+    Ok(runtime)
+}
+
+// The packager checks the copied executable's embedded identity, not just
+// Info.plist. This path never creates a data directory or opens a socket.
+pub fn inspect_installed() -> io::Result<()> {
+    let digest = option_env!("TABLEMAX_BUNDLED_RECEIPT").ok_or(invalid("Missing receipt"))?;
+    runtime::verify(&bundle_runtime()?, digest)?;
+    println!("installed-runtime={digest}");
+    Ok(())
+}
+
+pub fn bundled(digest: &str) -> io::Result<Options> {
+    let lan = match env::args_os().skip(1).collect::<Vec<_>>().as_slice() {
+        [] => false,
+        [arg] if arg == "--lan" => true,
+        _ => return Err(invalid("This build accepts only an optional --lan")),
+    };
+    if lan {
+        check_lan(super::service::LAN_PORT)?;
+    }
+    let runtime = bundle_runtime()?;
     // The receipt is bound at compile time, never inferred from the payload.
     let identity = runtime::verify(&runtime, digest)?;
-    let home = env::home_dir()
-        .filter(|path| path.is_absolute())
-        .ok_or(invalid("Missing user home"))?;
-    let data = home
-        .join("Library/Application Support/org.tablemax.development")
-        .join(digest);
-    fs::DirBuilder::new()
-        .recursive(true)
-        .mode(0o700)
-        .create(&data)?;
-    if data.canonicalize()? != data {
-        return Err(invalid("Linked application data"));
-    }
+    let data = super::macos_install::profile(digest)?;
     Ok(Options {
         runtime: runtime.clone(),
         data: isolate_data(&data, &runtime, false)?,
@@ -44,10 +60,16 @@ pub fn bundled(digest: &str) -> io::Result<Options> {
 }
 
 pub fn lock(data: &Path) -> io::Result<fs::File> {
-    let marker = fs::OpenOptions::new()
-        .read(true)
-        .write(true)
-        .open(data.join(".tablemax-tauri-prototype"))?;
+    let path = data.join(".tablemax-tauri-prototype");
+    let expected = fs::symlink_metadata(&path)?;
+    if !expected.is_file() || expected.nlink() != 1 {
+        return Err(invalid("Invalid data lock"));
+    }
+    let marker = fs::OpenOptions::new().read(true).write(true).open(path)?;
+    let actual = marker.metadata()?;
+    if actual.dev() != expected.dev() || actual.ino() != expected.ino() || actual.nlink() != 1 {
+        return Err(invalid("Data lock changed"));
+    }
     marker
         .try_lock()
         .map_err(|_| invalid("TableMax data directory unavailable or already in use"))?;
@@ -57,6 +79,14 @@ pub fn lock(data: &Path) -> io::Result<fs::File> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn lan_rejects_the_occupied_management_origin_without_closing_its_owner() {
+        let local = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let address = local.local_addr().unwrap();
+        assert!(check_lan(address.port()).is_err());
+        assert_eq!(local.local_addr().unwrap(), address);
+    }
+
     #[test]
     fn same_profile_excludes_a_second_host_until_exit() {
         let data = env::temp_dir().join(format!("tablemax-lock-{}", std::process::id()));
