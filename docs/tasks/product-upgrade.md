@@ -6,7 +6,7 @@
 
 ## 接续顺序
 
-仅在相关输入变化时按下表复验。[GitHub v1.0.9](https://github.com/anApalpitate/TableMax/releases/tag/v1.0.9) 已发布。另行安排新交付或换壳时，再按[对应候选](ui-quality-delivery.md#三新版交付)核对安装和恢复。
+仅在相关输入变化时按下表复验。[GitHub v1.0.9](https://github.com/anApalpitate/TableMax/releases/tag/v1.0.9) 已发布。另行安排新交付时，按[对应候选](ui-quality-delivery.md#三新版交付)核对安装和恢复。换壳评估随[未来 macOS 完整版开发](macos-adaptation.md#桌面方案合并评估)一并考虑，暂不单独推进。
 
 ## 阶段记录
 

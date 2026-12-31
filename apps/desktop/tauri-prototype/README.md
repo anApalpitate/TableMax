@@ -1,6 +1,6 @@
 # TableMax 桌面壳原型
 
-这个 Tauri 2 原型使用系统 WebView，启动已装配的 TableMax Node 服务。现有桌面发行、安装器及更新流程见[架构任务](../../../docs/tasks/architecture-optimization.md)。
+这个 Tauri 2 原型使用系统 WebView，启动已装配的 TableMax Node 服务。原型保留供[未来 macOS 完整版开发时合并评估](../../../docs/tasks/macos-adaptation.md#桌面方案合并评估)，迁移暂不单独推进。现有桌面发行、安装器及更新流程见[架构记录](../../../docs/tasks/architecture-optimization.md)。
 
 [2026-12-23 的 Windows 复验](../../../docs/reports/windows-capacity-2026-12-23.md)记录了首导航改动、快速重开、故障恢复和包体对照。正式交付仍为 WinForms。
 
