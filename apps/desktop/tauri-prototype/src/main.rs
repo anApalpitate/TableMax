@@ -203,7 +203,7 @@ fn isolate_data(path: &Path, runtime: &Path, require_empty: bool) -> io::Result<
             ));
         }
         #[cfg(target_os = "macos")]
-        macos_install::write_marker(&marker, PURPOSE.as_bytes())?;
+        macos_install::write_profile_marker(&marker, PURPOSE.as_bytes())?;
         #[cfg(not(target_os = "macos"))]
         {
             use std::io::Write;
