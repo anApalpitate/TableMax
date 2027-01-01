@@ -1,6 +1,5 @@
 import type { RoomView } from '@tablemax/protocol';
-import type { Save } from './model';
-import type { Identity } from './room';
+import type { Identity, Save } from './model';
 import type { LoadedGame } from './game-registry';
 import { projectAutomaticTiming } from './automatic-timing';
 import { projectActionTimings } from './action-timing';
@@ -33,6 +32,7 @@ export function projectRoomView(
   online: ReadonlySet<string>,
   context: ProjectionContext,
 ): RoomView {
+  const control = controlsRoom(d, identity);
   const rules = context.game?.rules;
   const seatId = identity.role === 'player' ? identity.seatId : null;
   const snap = d.snapshot;
@@ -113,8 +113,8 @@ export function projectRoomView(
       : {}),
     capabilities: {
       manage: identity.role === 'host',
-      manageSeats: controlsRoom(d, identity),
-      control: controlsRoom(d, identity),
+      manageSeats: control,
+      control,
     },
     seats: d.seats.map(
       ({ id, name, avatarId, controller, ready, botDifficulty }) => ({
@@ -167,7 +167,7 @@ export function projectRoomView(
           )
         : [],
     lifecycleActions:
-      controlsRoom(d, identity) &&
+      control &&
       context.game &&
       snap &&
       !d.paused &&

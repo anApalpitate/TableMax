@@ -15,6 +15,34 @@ describe('SQLite runtime adapter', () => {
     expect(second.starts).toBe(2);
     second.close();
   });
+  it('releases its exclusive lock when the startup counter cannot commit', () => {
+    const dir = serviceDirectory('tablemax-rollback-');
+    const first = openFoundationDatabase(dir);
+    try {
+      first.database.exec(
+        "CREATE TRIGGER reject_start BEFORE UPDATE ON foundation BEGIN SELECT RAISE(ABORT,'start-refused'); END;",
+      );
+    } finally {
+      first.close();
+    }
+    expect(() => openFoundationDatabase(dir)).toThrow('start-refused');
+    const repair = new DatabaseSync(join(dir, 'foundation.sqlite'));
+    try {
+      repair.exec('DROP TRIGGER reject_start');
+      expect(
+        repair.prepare("SELECT value FROM foundation WHERE key='starts'").get()
+          ?.value,
+      ).toBe(1);
+    } finally {
+      repair.close();
+    }
+    const reopened = openFoundationDatabase(dir);
+    try {
+      expect(reopened.starts).toBe(2);
+    } finally {
+      reopened.close();
+    }
+  });
   it('rolls back the whole transaction when a write fails', () => {
     const dir = serviceDirectory('tablemax-rollback-');
     const storage = openFoundationDatabase(dir);

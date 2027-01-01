@@ -1,7 +1,7 @@
 import { getCard } from '../data/catalog';
 import type { UnoDecisionObservation } from '../rules/project';
 import type { Action } from '../types';
-import type { Memory } from './index';
+import type { Memory } from './memory';
 
 type Play = Extract<Action, { type: 'play' }>;
 

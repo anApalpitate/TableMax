@@ -65,6 +65,49 @@ describe('normalized SQLite save storage', () => {
     );
     database.close();
   });
+  it('retains the reader and can retry when the first writer fails to initialize', () => {
+    const path = directory();
+    const first = new SqliteSaveRepository(path);
+    const original = {
+      ...save(),
+      manifest: lobbyRules.manifest,
+      releaseRef: 'a'.repeat(64),
+    };
+    first.save(original);
+    first.close();
+    const reopened = new SqliteSaveRepository(path);
+    const next = {
+      ...save(1),
+      manifest: lobbyRules.manifest,
+      releaseRef: 'b'.repeat(64),
+    };
+    const prepare = DatabaseSync.prototype.prepare;
+    const reject = vi
+      .spyOn(DatabaseSync.prototype, 'prepare')
+      .mockImplementation(function (this: DatabaseSync, sql) {
+        if (sql === 'SELECT data FROM saves WHERE id=1')
+          throw Error('injected writer initialization failure');
+        return prepare.call(this, sql);
+      });
+    try {
+      try {
+        expect(() => reopened.save(next)).toThrow(
+          'injected writer initialization failure',
+        );
+      } finally {
+        reject.mockRestore();
+      }
+      expect(reopened.load()).toEqual(original);
+      reopened.save(next);
+      expect(reopened.load()).toEqual(next);
+      expect(reopened.referencedReleases().sort()).toEqual([
+        original.releaseRef,
+        next.releaseRef,
+      ]);
+    } finally {
+      reopened.close();
+    }
+  });
   it('rejects unmarked v1 before opening or migrating any files', () => {
     const path = directory();
     legacy(path, [save()]);

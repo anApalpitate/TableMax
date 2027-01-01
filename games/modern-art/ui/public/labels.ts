@@ -16,3 +16,14 @@ export const auctionMarks: Record<AuctionKind, string> = {
 };
 export const money = (amount: number) =>
   `${amount.toLocaleString('zh-CN')} 千元`;
+
+export const entranceThemes: Record<
+  AuctionKind,
+  { color: string; line: string }
+> = {
+  open: { color: '#dc782c', line: '自由加价，一锤定音' },
+  once: { color: '#3094c4', line: '顺时针出价，每人一次机会' },
+  sealed: { color: '#9361c5', line: '秘密落笔，同时揭标' },
+  fixed: { color: '#cf9e32', line: '卖家定价，先买先得' },
+  double: { color: '#33826d', line: '同一画家，两幅联拍' },
+};

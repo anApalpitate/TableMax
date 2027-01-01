@@ -49,7 +49,9 @@ Windows 正式程序仍由 WinForms 和 WebView2 管理。Tauri 试验宿主把 
 
 [RoomCoordinator](../../packages/platform-core/src/room.ts)仍拥有唯一Save及commit／execute路径，动作进入串行队列后重新核验当前身份、决策及发行；提交成功才广播和演出。保存失败不得发布未保存结果。随机源、规则和人机意图继续走既有契约。
 
-内部职责拆分为[RoomOperations](../../packages/platform-core/src/room-operations.ts)（串行、关闭屏障和保存失败标记）、[room-projection](../../packages/platform-core/src/room-projection.ts)（无状态授权视图组合）及[save-draft](../../packages/platform-core/src/save-draft.ts)（原有草稿复制）。前两者分别只接收操作回调或投影上下文，没有第二个仓储／commit入口。管理员只获公开游戏投影，玩家只获本人授权投影；投影调用保留克隆边界。
+- [房间模型](../../packages/platform-core/src/model.ts)定义身份与保存结构。[授权投影](../../packages/platform-core/src/room-projection.ts)只接收本次需要的上下文，管理端只看公开投影，不持有仓储。按请求计算身份，执行前仍须重新确认凭证有效。
+- [串行与关闭](../../packages/platform-core/src/room-operations.ts)负责受理、排空和保存失败状态。[写入草稿](../../packages/platform-core/src/save-draft.ts)只复制可变容器。[命令回执](../../packages/platform-core/src/command-receipts.ts)统一提交重试与状态查询的实例、分支和内容判断。返回值不得和已存回执共享可变对象。
+- [恢复校验](../../packages/platform-core/src/save-validation.ts)在正式打开与缺发行的修复界面都拒绝身份冲突和损坏回执。[存档仓储](../../apps/server/src/save-repository.ts)完成写连接和缓存初始化后再交接读句柄。[启动数据库](../../apps/server/src/database.ts)打开失败时释放独占锁。
 
 存档仍为普通JSON数据，不保存函数、定时器、连接或Promise。SQLite去重和持久事务由仓储维护，启动／安装的兼容预检在真实数据库打开前校验构建标记、数据库身份、格式及当前签名发行，拒绝自动迁移基线前旧存档。平台规格维护[换机身份与授权](phase-02-platform-spec.md#浏览器入座换机与外部连接2026-10-07)和[提交、回退与恢复语义](phase-02-platform-spec.md#提交回退与恢复语义)；旧绑定字段属于[早期阶段记录](phase-02-platform-spec.md#160游戏选择手机房主与独立提交)。发行匹配与兼容失败见[旧局恢复](../games/README.md#模块交付与旧局恢复)。策略、取消和Worker隔离归[人机规格](bot-players.md)。
 

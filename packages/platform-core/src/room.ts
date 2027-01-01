@@ -22,6 +22,7 @@ import {
 } from '@tablemax/protocol';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
+import { isDeepStrictEqual } from 'node:util';
 import {
   actionDelayRemaining,
   remainingActionClock,
@@ -41,7 +42,13 @@ import {
 import { Rejection, requireThat } from './errors';
 import { allowsGameAction } from './game-actions';
 import { GameRegistry, type LoadedGame } from './game-registry';
-import type { BotData, Save, SaveExtras, SaveRepository } from './model';
+import type {
+  Identity,
+  BotData,
+  Save,
+  SaveExtras,
+  SaveRepository,
+} from './model';
 import {
   botModelBinding,
   botOptionsForNewMatch,
@@ -57,14 +64,18 @@ import type {
   LearningEvent,
   LearningPosition,
 } from './bot-learning';
-import { validateSave } from './save-validation';
+import {
+  validateSave,
+  validateSeatIdentities,
+  validateReceipts,
+} from './save-validation';
+import { lookupReceipt, recordReceipt } from './command-receipts';
 import { openCredential, sealCredential } from './session-receipts';
 
 export const token = () => randomBytes(32).toString('hex');
 export const hash = (value: string) =>
   createHash('sha256').update(value).digest('hex');
-export type Identity =
-  { role: 'public' } | { role: 'host' } | { role: 'player'; seatId: string };
+export type { Identity } from './model';
 type AvatarImage = { id: AvatarId; png: Uint8Array };
 export type { RoomShutdownStatus } from './room-operations';
 type TrackedCommand = {
@@ -76,14 +87,6 @@ type RejectedCommand = {
   reply: CommandReply;
   expiresAt: number;
 };
-const instanceChangingCommands = new Set<Command['command']['type']>([
-  'end',
-  'new-room',
-  'replay',
-  'select-game',
-  'select-variant',
-  'remove-seat',
-]);
 
 export class RoomCoordinator {
   private data: Save;
@@ -95,6 +98,7 @@ export class RoomCoordinator {
   private processingCommands = new Map<string, TrackedCommand>();
   private rejectedCommands = new Map<string, RejectedCommand>();
   readonly hostToken: string;
+  private readonly hostTokenHash: string;
   private game: LoadedGame | null;
   private learning?: BotLearningStore;
   private registry: GameRegistry;
@@ -115,6 +119,7 @@ export class RoomCoordinator {
     private readonly botModels?: BotModelProvider,
   ) {
     this.hostToken = hostToken;
+    this.hostTokenHash = hash(hostToken);
     requireThat(
       (!rules && !strategy) ||
         (rules &&
@@ -167,6 +172,8 @@ export class RoomCoordinator {
           ),
         'damaged-save',
       );
+      validateSeatIdentities(repairSave.seats);
+      validateReceipts(repairSave.receipts);
       this.data = structuredClone(repairSave);
       this.data.paused = true;
       this.missingRelease = repairSave.releaseRef ?? 'unbound';
@@ -428,9 +435,10 @@ export class RoomCoordinator {
   }
   identity(credential?: string): Identity {
     if (!credential) return { role: 'public' };
-    if (hash(credential) === hash(this.hostToken)) return { role: 'host' };
+    const tokenHash = hash(credential);
+    if (tokenHash === this.hostTokenHash) return { role: 'host' };
     const seat = this.data.seats.find(
-      (s) => s.controller === 'human' && s.tokenHash === hash(credential),
+      (s) => s.controller === 'human' && s.tokenHash === tokenHash,
     );
     requireThat(seat, 'invalid-identity');
     return { role: 'player', seatId: seat.id };
@@ -972,7 +980,7 @@ export class RoomCoordinator {
           this.rejectedCommands.delete(trackingKey);
           this.rejectedCommands.set(trackingKey, {
             fingerprint,
-            reply,
+            reply: { ...reply },
             expiresAt: Date.now() + 60_000,
           });
           if (this.rejectedCommands.size > 256)
@@ -1000,23 +1008,8 @@ export class RoomCoordinator {
         identity,
         envelope,
       );
-      const receipt = this.data.receipts[key];
-      // Existing instance-changing command acknowledgements remain recoverable.
-      if (
-        envelope.instanceId !== this.data.instanceId &&
-        instanceChangingCommands.has(envelope.command.type) &&
-        receipt?.fingerprint === fingerprint
-      )
-        return { status: 'completed', reply: receipt.reply };
-      requireThat(
-        envelope.instanceId === this.data.instanceId,
-        'stale-instance',
-      );
-      requireThat(envelope.branch === this.data.branch, 'stale-branch');
-      if (receipt) {
-        requireThat(receipt.fingerprint === fingerprint, 'action-id-conflict');
-        return { status: 'completed', reply: receipt.reply };
-      }
+      const reply = lookupReceipt(this.data, envelope, key, fingerprint);
+      if (reply) return { status: 'completed', reply };
       const processing = this.processingCommands.get(trackingKey);
       if (processing) {
         requireThat(
@@ -1029,7 +1022,7 @@ export class RoomCoordinator {
       const rejected = this.rejectedCommands.get(trackingKey);
       if (rejected) {
         requireThat(rejected.fingerprint === fingerprint, 'action-id-conflict');
-        return { status: 'completed', reply: rejected.reply };
+        return { status: 'completed', reply: { ...rejected.reply } };
       }
       return { status: 'unknown' };
     } catch (error) {
@@ -1052,19 +1045,8 @@ export class RoomCoordinator {
   ): Promise<CommandReply> {
     requireThat(identity.role !== 'public', 'unauthorized');
     const { key, fingerprint } = this.commandKeys(identity, envelope);
-    const receipt = this.data.receipts[key];
-    if (
-      envelope.instanceId !== this.data.instanceId &&
-      instanceChangingCommands.has(envelope.command.type) &&
-      receipt?.fingerprint === fingerprint
-    )
-      return receipt.reply;
-    requireThat(envelope.instanceId === this.data.instanceId, 'stale-instance');
-    requireThat(envelope.branch === this.data.branch, 'stale-branch');
-    if (receipt) {
-      requireThat(receipt.fingerprint === fingerprint, 'action-id-conflict');
-      return receipt.reply;
-    }
+    const saved = lookupReceipt(this.data, envelope, key, fingerprint);
+    if (saved) return saved;
     // Deadlines win at their boundary even when the event loop delivers a
     // player's intent before the timer callback. Lost ACKs above remain valid.
     this.settleAutomaticDue();
@@ -1214,12 +1196,7 @@ export class RoomCoordinator {
           extras = { journal: [next] };
         }
         const fresh = this.lobbyWithSeats(game);
-        const reply: CommandReply = {
-          ok: true,
-          revision: fresh.revision,
-          branch: fresh.branch,
-        };
-        fresh.receipts[key] = { fingerprint, reply };
+        const reply = recordReceipt(fresh, key, fingerprint);
         this.commit(fresh, true, [], game, extras);
         this.recordLearning(learningBefore);
         this.restored = false;
@@ -1475,12 +1452,7 @@ export class RoomCoordinator {
           next.revision++;
           this.updateWindows(next);
           const fresh = this.lobbyWithSeats();
-          const reply: CommandReply = {
-            ok: true,
-            revision: fresh.revision,
-            branch: fresh.branch,
-          };
-          fresh.receipts[key] = { fingerprint, reply };
+          const reply = recordReceipt(fresh, key, fingerprint);
           this.commit(fresh, true, [], this.game, { journal: [next] });
           this.recordLearning(learningBefore);
           this.restored = false;
@@ -1511,12 +1483,7 @@ export class RoomCoordinator {
             else fresh.releaseRef = nextGame.releaseRef;
           }
           fresh.playMode = next.playMode ?? 'play';
-          const reply: CommandReply = {
-            ok: true,
-            revision: fresh.revision,
-            branch: fresh.branch,
-          };
-          fresh.receipts[key] = { fingerprint, reply };
+          const reply = recordReceipt(fresh, key, fingerprint);
           this.commit(fresh, true, undefined, nextGame);
           this.restored = false;
           return reply;
@@ -1692,12 +1659,7 @@ export class RoomCoordinator {
     next.revision++;
     if (c.type !== 'set-seat-name')
       this.updateWindows(next, c, identity, committedGame?.rules ?? null);
-    const reply: CommandReply = {
-      ok: true,
-      revision: next.revision,
-      branch: next.branch,
-    };
-    next.receipts[key] = { fingerprint, reply };
+    const reply = recordReceipt(next, key, fingerprint);
     const changedInstance = next.instanceId !== this.data.instanceId;
     this.commit(
       next,
@@ -1819,7 +1781,8 @@ export class RoomCoordinator {
     return this.data.seats
       .filter((s) => s.controller === 'bot')
       .flatMap((s) => {
-        const task = this.botTask(s.id);
+        const task =
+          s.id === first.decision.seatId ? first : this.botTask(s.id);
         return task &&
           (first.concurrent
             ? task.concurrent?.group === first.concurrent.group &&
@@ -1829,7 +1792,7 @@ export class RoomCoordinator {
           : [];
       });
   }
-  botTask(requestedSeat?: string) {
+  private pendingBot(requestedSeat?: string) {
     const d = this.data;
     if (
       !this.game ||
@@ -1848,14 +1811,24 @@ export class RoomCoordinator {
           d.seats.some((s) => s.id === p.seatId && s.controller === 'bot'),
       );
     if (!decision) return null;
-    const data = d.snapshot.bots[decision.seatId]!;
+    return {
+      decision,
+      snapshot: d.snapshot,
+      data: d.snapshot.bots[decision.seatId]!,
+    };
+  }
+  botTask(requestedSeat?: string) {
+    const pending = this.pendingBot(requestedSeat);
+    if (!pending) return null;
+    const { decision, snapshot, data } = pending;
+    const d = this.data;
     const timing = this.rules.botTiming?.(
-      structuredClone(d.snapshot.state),
+      structuredClone(snapshot.state),
       decision.seatId,
       data.difficulty ?? 'default',
     );
     const actions = structuredClone(
-      this.rules.legalActions(d.snapshot.state, decision.seatId),
+      this.rules.legalActions(snapshot.state, decision.seatId),
     );
     const matches = (types: readonly string[] | undefined) =>
       actions.length > 0 &&
@@ -1890,7 +1863,7 @@ export class RoomCoordinator {
       ...(d.playMode ? { playMode: d.playMode } : {}),
       decision: structuredClone(decision),
       view: structuredClone(
-        this.rules.project(d.snapshot.state, {
+        this.rules.project(snapshot.state, {
           role: 'player',
           seatId: decision.seatId,
         }),
@@ -1902,24 +1875,37 @@ export class RoomCoordinator {
   private botTaskCurrent(
     task: NonNullable<ReturnType<RoomCoordinator['botTask']>>,
   ) {
-    const current = this.botTask(task.decision.seatId);
+    const d = this.data;
     if (
-      !current ||
-      task.instanceId !== current.instanceId ||
-      task.branch !== current.branch ||
-      task.rulesVersion !== current.rulesVersion ||
-      task.variantId !== current.variantId ||
-      task.releaseRef !== current.releaseRef ||
-      task.playMode !== current.playMode ||
-      task.decision.id !== current.decision.id ||
-      JSON.stringify(task.data) !== JSON.stringify(current.data)
+      !this.game ||
+      task.instanceId !== d.instanceId ||
+      task.branch !== d.branch ||
+      task.gameId !== this.rules.manifest.id ||
+      task.rulesVersion !== this.rules.manifest.rulesVersion ||
+      task.variantId !== d.variantId ||
+      task.releaseRef !== d.releaseRef ||
+      task.playMode !== d.playMode ||
+      task.revision > d.revision
     )
       return false;
-    return task.concurrent
-      ? current.concurrent?.group === task.concurrent.group &&
-          current.concurrent.floor === task.concurrent.floor &&
-          task.revision >= task.concurrent.floor
-      : task.revision === current.revision;
+    // Only a concurrent action needs a fresh check of the whole action group.
+    // Ordinary replies still pass decision, memory and legal-action checks.
+    const current = task.concurrent
+      ? this.botTask(task.decision.seatId)
+      : this.pendingBot(task.decision.seatId);
+    if (
+      !current ||
+      current.decision.id !== task.decision.id ||
+      !isDeepStrictEqual(task.data, current.data)
+    )
+      return false;
+    if (!task.concurrent) return task.revision === d.revision;
+    return (
+      'concurrent' in current &&
+      current.concurrent?.group === task.concurrent.group &&
+      current.concurrent.floor === task.concurrent.floor &&
+      task.revision >= task.concurrent.floor
+    );
   }
   botActionDelay(
     task: NonNullable<ReturnType<RoomCoordinator['botTask']>>,

@@ -1,6 +1,7 @@
 import type { GameRules, BotStrategy } from '@tablemax/game-sdk';
 import {
   AvatarIdSchema,
+  CommandReplySchema,
   BotDifficultySchema,
   isStoredPlayerName,
 } from '@tablemax/protocol';
@@ -12,6 +13,55 @@ import { pendingActionTimings } from './action-timing';
 import { validateAutomaticClock } from './automatic-timing';
 import { botDifficultiesForMatch } from './bot-difficulty';
 import { requiredBotModelDigest } from './bot-model';
+// Authentication and command-status queries also run in the repair lobby.
+export function validateSeatIdentities(seats: Save['seats']) {
+  const ids = new Set<string>(),
+    credentials = new Set<string>();
+  for (const seat of seats) {
+    requireThat(
+      seat &&
+        typeof seat.id === 'string' &&
+        seat.id.length > 0 &&
+        seat.id !== 'host' &&
+        !ids.has(seat.id),
+      'damaged-save',
+    );
+    ids.add(seat.id);
+    if (seat.controller === 'human') {
+      requireThat(
+        typeof seat.tokenHash === 'string' &&
+          /^[0-9a-f]{64}$/.test(seat.tokenHash) &&
+          !credentials.has(seat.tokenHash),
+        'damaged-save',
+      );
+      credentials.add(seat.tokenHash);
+    } else
+      requireThat(
+        seat.controller === 'bot' && seat.tokenHash === null,
+        'damaged-save',
+      );
+  }
+  return ids;
+}
+
+export function validateReceipts(receipts: Save['receipts']) {
+  requireThat(
+    receipts && typeof receipts === 'object' && !Array.isArray(receipts),
+    'damaged-save',
+  );
+  for (const [key, r] of Object.entries(receipts)) {
+    requireThat(
+      /^[0-9a-f]{64}$/.test(key) &&
+        r &&
+        typeof r.fingerprint === 'string' &&
+        /^[0-9a-f]{64}$/.test(r.fingerprint) &&
+        r.reply?.ok === true &&
+        CommandReplySchema.safeParse(r.reply).success,
+      'damaged-save',
+    );
+  }
+}
+
 export function validateSave(
   input: unknown,
   rules: GameRules | null,
@@ -88,21 +138,15 @@ export function validateSave(
   }
   requireThat(
     Array.isArray(d.seats) &&
-      d.seats.length <= (rules?.manifest.players.max ?? 0) &&
-      new Set(d.seats.map((s) => s.id)).size === d.seats.length,
+      d.seats.length <= (rules?.manifest.players.max ?? 0),
     'damaged-save',
   );
-  for (const s of d.seats)
+  const seatIds = validateSeatIdentities(d.seats);
+  for (const seat of d.seats)
     requireThat(
-      typeof s.id === 'string' &&
-        typeof s.name === 'string' &&
-        isStoredPlayerName(s.name) &&
-        ['human', 'bot'].includes(s.controller) &&
-        typeof s.ready === 'boolean' &&
-        (s.controller === 'human'
-          ? typeof s.tokenHash === 'string' &&
-            /^[0-9a-f]{64}$/.test(s.tokenHash)
-          : s.tokenHash === null),
+      typeof seat.name === 'string' &&
+        isStoredPlayerName(seat.name) &&
+        typeof seat.ready === 'boolean',
       'damaged-save',
     );
   const occupied = new Set<string>();
@@ -155,22 +199,28 @@ export function validateSave(
       d.readyWindow.seats &&
       typeof d.readyWindow.seats === 'object' &&
       Object.entries(d.readyWindow.seats).every(
-        ([seat, value]) =>
-          d.seats.some((entry) => entry.id === seat) && revision(value),
+        ([seat, value]) => seatIds.has(seat) && revision(value),
       ),
     'damaged-save',
   );
   requireThat(
     Array.isArray(d.history) &&
       new Set(d.history.map((h) => h.id)).size === d.history.length &&
-      d.receipts &&
-      typeof d.receipts === 'object' &&
-      !Array.isArray(d.receipts) &&
       d.endReason !== '房主结束' &&
       (d.botError === null || typeof d.botError === 'string') &&
       (d.endReason === null || typeof d.endReason === 'string'),
     'damaged-save',
   );
+  const botSeats = d.seats.filter((s) => s.controller === 'bot');
+  const botIds = new Set(botSeats.map((s) => s.id));
+  const levels =
+    strategy && botSeats.length
+      ? botDifficultiesForMatch(
+          strategy,
+          d.seats.length,
+          d.gameSetup ?? rules?.setup?.defaults,
+        )
+      : [];
   const validateSnapshot = (snap: Snapshot) => {
     requireThat(rules && strategy, 'damaged-save');
     requireThat(
@@ -186,12 +236,7 @@ export function validateSave(
       snap.state,
       d.seats.map((s) => s.id),
     );
-    const levels = botDifficultiesForMatch(
-      strategy,
-      d.seats.length,
-      d.gameSetup ?? rules.setup?.defaults,
-    );
-    for (const seat of d.seats.filter((s) => s.controller === 'bot')) {
+    for (const seat of botSeats) {
       const b = snap.bots[seat.id];
       requireThat(
         b && b.id === strategy.id && b.version === strategy.version,
@@ -225,15 +270,11 @@ export function validateSave(
       b.memory = strategy.validateMemory(b.memory);
     }
     requireThat(
-      Object.keys(snap.bots).every((s) =>
-        d.seats.some((seat) => seat.id === s && seat.controller === 'bot'),
-      ),
+      Object.keys(snap.bots).every((s) => botIds.has(s)),
       'damaged-save',
     );
     requireThat(
-      rules
-        .decisions(snap.state)
-        .every((p) => d.seats.some((s) => s.id === p.seatId)),
+      rules.decisions(snap.state).every((p) => seatIds.has(p.seatId)),
       'damaged-save',
     );
   };
@@ -282,7 +323,7 @@ export function validateSave(
   for (const h of d.history) {
     requireThat(
       typeof h.id === 'string' &&
-        (h.seatId == null || d.seats.some((s) => s.id === h.seatId)) &&
+        (h.seatId == null || seatIds.has(h.seatId)) &&
         (h.roundNumber === undefined ||
           (Number.isSafeInteger(h.roundNumber) && h.roundNumber > 0)) &&
         typeof h.label === 'string' &&
@@ -291,16 +332,7 @@ export function validateSave(
     );
     validateSnapshot(h.before);
   }
-  for (const r of Object.values(d.receipts))
-    requireThat(
-      r &&
-        typeof r.fingerprint === 'string' &&
-        r.reply &&
-        r.reply.ok === true &&
-        Number.isInteger(r.reply.revision) &&
-        Number.isInteger(r.reply.branch),
-      'damaged-save',
-    );
+  validateReceipts(d.receipts);
   requireThat(
     d.sessionReceipts !== undefined &&
       d.sessionReceipts !== null &&

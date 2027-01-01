@@ -2,7 +2,9 @@ import type { BotDifficulty, BotStrategy } from '@tablemax/game-sdk';
 import type { ManilaView } from '../rules/view';
 import { bot as previous } from './index';
 
-const { model: _previousModel, ...strategy } = previous;
+// The production lineup must not advertise the experimental residual model.
+const strategy: BotStrategy = { ...previous };
+delete strategy.model;
 
 function supportsDifficulty(difficulty: BotDifficulty, seatCount: number) {
   return (

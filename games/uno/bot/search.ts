@@ -9,12 +9,8 @@ import {
 } from '../rules/project';
 import { validateState, type State } from '../rules/state';
 import type { Action, UnoView } from '../types';
-import {
-  chooseAction,
-  observe,
-  observeOwnedRolloutMemory,
-  type Memory,
-} from './index';
+import { chooseAction } from './policy';
+import { observe, observeOwnedRolloutMemory, type Memory } from './memory';
 import {
   isUnoSearchSamples,
   unoSearchRuleStepLimit,

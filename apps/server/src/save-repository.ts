@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
-import { existsSync } from 'node:fs';
+import { existsSync, lstatSync } from 'node:fs';
 import type { Save, SaveExtras, SaveRepository } from '@tablemax/platform-core';
 import type { DataIdentity } from '@tablemax/protocol';
 import { readCurrentSave } from './save-audit';
@@ -15,7 +15,6 @@ import {
 export class SqliteSaveRepository implements SaveRepository {
   private database: DatabaseSync;
   private path: string;
-  private writable = false;
   private writer: SaveStorageWriter | undefined;
   constructor(
     dataDir: string,
@@ -50,7 +49,6 @@ export class SqliteSaveRepository implements SaveRepository {
           'PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL;',
         );
         createSaveStorage(this.database, identity);
-        this.writable = true;
         this.writer = new SaveStorageWriter(this.database);
       }
     } catch (error) {
@@ -63,9 +61,10 @@ export class SqliteSaveRepository implements SaveRepository {
   }
   referencedReleases(): string[] {
     const refs = new Set<string>();
-    for (const row of this.database
-      .prepare('SELECT data FROM saves UNION ALL SELECT data FROM journal')
-      .all()) {
+    const entries = this.database.prepare(
+      'SELECT data FROM saves UNION ALL SELECT data FROM journal',
+    );
+    for (const row of entries.iterate()) {
       const stored = JSON.parse(String(row.data));
       const ref = stored.value?.releaseRef;
       if (typeof ref === 'string' && /^[a-f0-9]{64}$/.test(ref)) refs.add(ref);
@@ -79,17 +78,26 @@ export class SqliteSaveRepository implements SaveRepository {
     return row ? (row.png as Uint8Array) : null;
   }
   save(value: Save, extras?: SaveExtras) {
-    if (!this.writable) {
-      this.database.close();
-      this.database = new DatabaseSync(this.path);
-      validateDatabaseIdentity(this.database, this.identity, ROOM_FORMAT);
-      this.database.exec(
-        'PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;',
-      );
-      this.writable = true;
-      this.writer = new SaveStorageWriter(this.database);
+    if (!this.writer) {
+      // Keep the validated reader usable until the write connection and all
+      // its receipt/checkpoint state have been initialized successfully.
+      if (!lstatSync(this.path).isFile()) throw Error('damaged-save-database');
+      const writable = new DatabaseSync(this.path);
+      try {
+        validateDatabaseIdentity(writable, this.identity, ROOM_FORMAT);
+        writable.exec(
+          'PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;',
+        );
+        const writer = new SaveStorageWriter(writable);
+        this.database.close();
+        this.database = writable;
+        this.writer = writer;
+      } catch (error) {
+        writable.close();
+        throw error;
+      }
     }
-    this.writer!.write(value, extras);
+    this.writer.write(value, extras);
   }
   close() {
     this.database.close();

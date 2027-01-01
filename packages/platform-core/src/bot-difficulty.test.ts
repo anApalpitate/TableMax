@@ -453,3 +453,37 @@ it('reaction timers compete independently, freeze on pause and cancel stale wind
     vi.useRealTimers();
   }
 });
+
+it('rechecks the pending bot without constructing another private projection or accepting a mismatched task', async () => {
+  const project = vi.fn(rules.project),
+    legalActions = vi.fn(rules.legalActions);
+  const repo = new Repository();
+  const room = new RoomCoordinator(
+    { ...rules, project, legalActions },
+    bot,
+    repo,
+  );
+  await add(room, 'default');
+  await add(room, 'default');
+  expect(await command(room, { type: 'start' })).toMatchObject({ ok: true });
+  const task = room.botTask()!;
+  const before = structuredClone(repo.value);
+  project.mockClear();
+  legalActions.mockClear();
+  room.botActionDelay(task, task.actions[0]!);
+  expect(project).not.toHaveBeenCalled();
+  expect(legalActions).not.toHaveBeenCalled();
+  for (const changed of [
+    { ...task, gameId: 'unrelated' },
+    { ...task, data: { ...task.data, random: task.data.random + 1 } },
+  ]) {
+    expect(
+      await room.submitBot(changed, task.actions[0]!, null, task.data.random),
+    ).toMatchObject({ ok: false, reason: 'stale-revision' });
+    expect(repo.value).toEqual(before);
+  }
+  expect(
+    await room.submitBot(task, task.actions[0]!, null, task.data.random),
+  ).toMatchObject({ ok: true });
+  expect(repo.value!.revision).toBe(before!.revision + 1);
+});

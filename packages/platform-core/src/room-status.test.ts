@@ -216,3 +216,89 @@ it('recovers the exact saved receipt of an instance-changing command using curre
   ).toEqual({ status: 'unqueryable', reason: 'stale-instance' });
   expect(JSON.stringify(repository.value)).toBe(before);
 });
+
+it('keeps command replies, retries and status results detached from saved and rejected receipts', async () => {
+  const { room, repository, a } = await fixture();
+  const input = envelope(room, a.token, { type: 'ready', ready: true });
+  const saved = await room.command(a.token, input);
+  const expected = { ...saved };
+  expect(saved.ok).toBe(true);
+  const writes = repository.writes;
+  Object.assign(saved, { revision: 98765 });
+  const retry = await room.command(a.token, input);
+  expect(retry).toEqual(expected);
+  Object.assign(retry, { branch: 887 });
+  const result = room.commandStatus(a.token, input);
+  expect(result).toEqual({ status: 'completed', reply: expected });
+  if (result.status === 'completed')
+    Object.assign(result.reply, { revision: 555 });
+  expect(await room.command(a.token, input)).toEqual(expected);
+  const denied = envelope(room, a.token, { type: 'end' });
+  const rejection = await room.command(a.token, denied);
+  expect(rejection).toEqual({ ok: false, reason: 'unauthorized' });
+  Object.assign(rejection, { reason: 'altered' });
+  const query = room.commandStatus(a.token, denied);
+  expect(query).toEqual({
+    status: 'completed',
+    reply: { ok: false, reason: 'unauthorized' },
+  });
+  if (query.status === 'completed') Object.assign(query.reply, { ok: true });
+  expect(room.commandStatus(a.token, denied)).toEqual({
+    status: 'completed',
+    reply: { ok: false, reason: 'unauthorized' },
+  });
+  expect(repository.writes).toBe(writes);
+});
+
+it('rejects ambiguous identities and malformed acknowledgements before recovery without rewriting the original', async () => {
+  const { room, repository, a } = await fixture();
+  await room.command(
+    a.token,
+    envelope(room, a.token, { type: 'ready', ready: true }),
+  );
+  const valid = repository.value!;
+  const writes = repository.writes;
+  for (const corrupt of [
+    (data: Save) => {
+      data.seats[1]!.tokenHash = data.seats[0]!.tokenHash;
+    },
+    (data: Save) => {
+      data.seats[1]!.id = 'host';
+    },
+    (data: Save) => {
+      Object.assign(Object.values(data.receipts)[0]!.reply, { revision: -1 });
+    },
+    (data: Save) => {
+      Object.assign(Object.values(data.receipts)[0]!.reply, {
+        unexpected: 'private',
+      });
+    },
+    (data: Save) => {
+      Object.values(data.receipts)[0]!.fingerprint = 'partial';
+    },
+  ]) {
+    const original = structuredClone(valid);
+    corrupt(original);
+    repository.value = original;
+    expect(() => new RoomCoordinator(rules, bot, repository)).toThrow(
+      'damaged-save',
+    );
+    expect(
+      () =>
+        new RoomCoordinator(
+          null,
+          null,
+          repository,
+          undefined,
+          undefined,
+          undefined,
+          null,
+          undefined,
+          undefined,
+          original,
+        ),
+    ).toThrow('damaged-save');
+    expect(repository.writes).toBe(writes);
+    expect(repository.value).toBe(original);
+  }
+});

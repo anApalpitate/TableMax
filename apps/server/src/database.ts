@@ -19,6 +19,18 @@ export function openFoundationDatabase(
   const path = join(dataDir, 'foundation.sqlite');
   const existing = existsSync(path);
   const database = new DatabaseSync(path);
+  function transaction<T>(action: () => T): T {
+    database.exec('BEGIN IMMEDIATE');
+    try {
+      const value = action();
+      database.exec('COMMIT');
+      return value;
+    } catch (error) {
+      database.exec('ROLLBACK');
+      throw error;
+    }
+  }
+
   try {
     // Keep one service authoritative for D across Windows sessions and even
     // frozen portable versions, which also open this database before saves.
@@ -39,6 +51,28 @@ export function openFoundationDatabase(
       createDatabaseIdentity(database, identity, FOUNDATION_FORMAT);
       database.exec('COMMIT');
     }
+    const starts = transaction(() => {
+      database
+        .prepare(
+          "INSERT INTO foundation(key,value) VALUES ('starts',1) ON CONFLICT(key) DO UPDATE SET value=value+1",
+        )
+        .run();
+      return Number(
+        database
+          .prepare("SELECT value FROM foundation WHERE key='starts'")
+          .get()?.value,
+      );
+    });
+
+    return {
+      starts,
+      version: String(
+        database.prepare('SELECT sqlite_version() AS version').get()?.version,
+      ),
+      database,
+      transaction,
+      close: () => database.close(),
+    };
   } catch (error) {
     database.close();
     const sqliteCode = (error as { errcode?: unknown }).errcode;
@@ -46,38 +80,4 @@ export function openFoundationDatabase(
       throw new Error('data-directory-in-use', { cause: error });
     throw error;
   }
-
-  function transaction<T>(action: () => T): T {
-    database.exec('BEGIN IMMEDIATE');
-    try {
-      const value = action();
-      database.exec('COMMIT');
-      return value;
-    } catch (error) {
-      database.exec('ROLLBACK');
-      throw error;
-    }
-  }
-
-  const starts = transaction(() => {
-    database
-      .prepare(
-        "INSERT INTO foundation(key,value) VALUES ('starts',1) ON CONFLICT(key) DO UPDATE SET value=value+1",
-      )
-      .run();
-    return Number(
-      database.prepare("SELECT value FROM foundation WHERE key='starts'").get()
-        ?.value,
-    );
-  });
-
-  return {
-    starts,
-    version: String(
-      database.prepare('SELECT sqlite_version() AS version').get()?.version,
-    ),
-    database,
-    transaction,
-    close: () => database.close(),
-  };
 }

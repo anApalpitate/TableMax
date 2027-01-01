@@ -55,7 +55,9 @@ it('records identical logical actions and isolates a reused projection buffer fr
 });
 
 it('checks membership in the original legal list even if the bot edits the choices it received', async () => {
-  const { isLegalAction: _custom, ...listedRules } = rules;
+  const listedRules = { ...rules };
+  delete listedRules.isLegalAction;
+  expect(listedRules.isLegalAction).toBeUndefined();
   const list = vi.fn(listedRules.legalActions);
   const editingBot = {
     ...bot,

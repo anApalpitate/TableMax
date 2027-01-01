@@ -1,6 +1,9 @@
 import type { JsonValue, BotDifficulty } from '@tablemax/game-sdk';
 import type { AvatarId, CommandReply, PlayMode } from '@tablemax/protocol';
 
+export type Identity =
+  { role: 'public' } | { role: 'host' } | { role: 'player'; seatId: string };
+
 export interface Seat {
   id: string;
   name: string;

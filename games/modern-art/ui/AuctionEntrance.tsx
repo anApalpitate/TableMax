@@ -5,7 +5,8 @@ import {
   ModernArtSavedFeedback,
   modernArtFeedbackKey,
 } from './presentation-state';
-import { AuctionSpotlight, entranceThemes } from './AuctionSpotlight';
+import { AuctionSpotlight } from './AuctionSpotlight';
+import { entranceThemes } from './public/labels';
 
 /** A fresh public save may illuminate one slot. Keep the consumer mounted
  * across changes of lot so reconnecting never replays an old entrance. */

@@ -1,7 +1,7 @@
 import { getCard } from '../data/catalog';
 import { handValue } from '../rules/scoring';
 import type { Action, UnoView } from '../types';
-import type { Memory } from './index';
+import type { Memory } from './memory';
 import type { UnoSearchResult } from './search';
 import type { UnoSearchSamples } from './search-budget';
 
