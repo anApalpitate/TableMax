@@ -1,8 +1,8 @@
 import { awaitingBid } from '../shared/auction';
 import { shuffleInPlace, type RuleContext } from '@tablemax/game-sdk';
 import { CARGOS, CARGO, MARKET, BERTH_PAYOUTS, emptySpaces } from './catalog';
-import { boardTargets, credit } from './actions';
-import { occupant, workerCount, type State } from './state';
+import { boardTargets } from './actions';
+import { credit, occupant, workerCount, type State } from './state';
 import { finalScores, resolveWinners } from './scoring';
 import { changeCash, startFinance } from './finance';
 import type { Action, BoatView, CargoId } from './view';

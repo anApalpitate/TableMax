@@ -85,6 +85,14 @@ export function scoreDelta(
   return Math.max(0, before + subtotal) - before;
 }
 
+export function winningSeat(state: State) {
+  return [...state.seats].sort((a, b) => {
+    const left = state.players[a]!;
+    const right = state.players[b]!;
+    return total(right) - total(left) || highest(right) - highest(left);
+  })[0]!;
+}
+
 export function settle(state: State) {
   const all = state.seats.map((id) => state.players[id]!);
   for (const p of all) {
@@ -101,11 +109,7 @@ export function settle(state: State) {
   if (state.epoch === 3) {
     state.phase = 'ended';
     state.actor = null;
-    state.winner = [...state.seats].sort((a, b) => {
-      const left = state.players[a]!;
-      const right = state.players[b]!;
-      return total(right) - total(left) || highest(right) - highest(left);
-    })[0]!;
+    state.winner = winningSeat(state);
     return;
   }
   // Preserve the scored tableau until a controller starts the next era.

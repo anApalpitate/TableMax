@@ -746,16 +746,30 @@ await verifyTable('pokemon-encounters', async (env) => {
         at + 2,
       ]);
       await receipts.dispose();
+      await phone.page.setViewportSize({ width: 568, height: 320 });
+      await phone.measureScreen(() => true);
       const readOnly = phone.frame
         .locator('.pk-field .pk-slot:has(.pk-front) + .pk-ability-mark')
         .first();
       const beforeRead = submissions();
+      assert(
+        await readOnly.evaluate((el) => {
+          const card = el.previousElementSibling.getBoundingClientRect();
+          const badge = el.getBoundingClientRect();
+          return (
+            badge.width >= 44 &&
+            badge.height >= 44 &&
+            badge.bottom <= card.top + card.height / 2
+          );
+        }),
+      );
       await readOnly.tap();
       // Native close removes [open] before the asynchronous close event
       // unmounts the dialog and its close button.
       const abilityTip = phone.frame.locator('dialog.pk-ability-tip');
       await abilityTip.waitFor();
       assert.match(await abilityTip.innerText(), /交换自己场地/);
+      await phone.capture('short-tip', () => [innerWidth, innerHeight]);
       await abilityTip.getByRole('button', { name: '关闭能力说明' }).tap();
       await abilityTip.waitFor({ state: 'detached' });
       assert.equal(submissions(), beforeRead);
@@ -764,6 +778,7 @@ await verifyTable('pokemon-encounters', async (env) => {
         0,
       );
       assert.equal(await readOnly.getAttribute('aria-expanded'), 'false');
+      await phone.page.setViewportSize({ width: 844, height: 390 });
       assert.deepEqual(
         await phone.frame
           .locator(

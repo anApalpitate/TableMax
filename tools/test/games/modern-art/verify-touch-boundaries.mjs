@@ -50,6 +50,28 @@ async function verify(env) {
       await ready.waitFor();
       const before = [host().revision, submissions()];
       await aim(p);
+      const overlay = p.locator('.interaction-aim');
+      await ready.focus();
+      await p.keyboard.press('Enter');
+      await p.keyboard.press('Space');
+      await p.keyboard.press('Tab');
+      assert(
+        await overlay
+          .locator('button')
+          .evaluate((el) => document.activeElement === el),
+      );
+      await p.keyboard.press('Escape');
+      await overlay.waitFor({ state: 'detached' });
+      await aim(p);
+      await p.setViewportSize(phoneBox);
+      await p.locator('.phone-orientation-guard[open]').waitFor();
+      await p.setViewportSize(phoneTable);
+      await p
+        .locator('.phone-orientation-guard')
+        .waitFor({ state: 'detached' });
+      assert.equal(await overlay.count(), 0);
+      assert.deepEqual([host().revision, submissions()], before);
+      await aim(p);
       await p.touchscreen.tap(...(await center(ready)));
       await p
         .locator('.interaction-shot')
@@ -76,17 +98,25 @@ async function verify(env) {
       const guard = turn.locator('.phone-orientation-guard[open]');
       await guard.waitFor();
       const real = await turn.evaluate(() => {
-        const stale = new EventTarget();
-        Object.assign(stale, {
-          type: 'portrait-primary',
-          lock: async () => {
-            throw new DOMException('fixture', 'NotSupportedError');
+        // Mutate the live orientation object captured at mount, so this
+        // exercises the rejection path on the original fullscreen controller.
+        window.lockRequests = 0;
+        const stale = screen.orientation ?? new EventTarget();
+        Object.defineProperties(stale, {
+          type: { value: 'portrait-primary', configurable: true },
+          lock: {
+            value: async () => {
+              window.lockRequests++;
+              throw new DOMException('fixture', 'NotSupportedError');
+            },
+            configurable: true,
           },
         });
-        Object.defineProperty(screen, 'orientation', {
-          value: stale,
-          configurable: true,
-        });
+        if (!screen.orientation)
+          Object.defineProperty(screen, 'orientation', {
+            value: stale,
+            configurable: true,
+          });
         return !!document.fullscreenEnabled;
       });
       await guard.locator('button').tap();
@@ -110,7 +140,10 @@ async function verify(env) {
         }),
       );
       // Chromium cannot change native window bounds in actual fullscreen.
-      if (real) await turn.evaluate(() => document.exitFullscreen());
+      if (real) {
+        assert.equal(await turn.evaluate(() => window.lockRequests), 1);
+        await turn.evaluate(() => document.exitFullscreen());
+      }
       await turn.setViewportSize(phoneTable);
       await guard.waitFor({ state: 'detached' });
       await turn.locator('#nickname').fill('雪梨');

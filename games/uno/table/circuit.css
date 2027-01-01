@@ -231,6 +231,11 @@
   padding: 0 0.45em;
   border-radius: 1em;
 }
+.u8-table .u8-options [data-u='accept'][data-only='true']:not(:focus-visible) {
+  outline: 3px solid #fff1ac;
+  outline-offset: 2px;
+  box-shadow: 0 0 14px #ffe865;
+}
 .u8-stack[data-only='true']::before {
   content: '';
   pointer-events: none;
@@ -306,6 +311,7 @@
   transform: rotate(-6deg);
 }
 @media (prefers-reduced-motion: no-preference) {
+  .u8-table[data-guide='true'] .u8-options [data-u='accept'][data-only='true'],
   .u8-table[data-guide='true'] .u8-stack[data-only='true']::before {
     animation: u8-draw-guide 1.45s ease-in-out infinite;
   }

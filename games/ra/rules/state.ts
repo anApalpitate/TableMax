@@ -1,4 +1,4 @@
-import { breakdown } from './scoring';
+import { breakdown, winningSeat } from './scoring';
 import {
   auctionSlots,
   limits,
@@ -244,27 +244,34 @@ export function validateState(input: unknown, seats: readonly string[]): State {
       new Set(allTiles).size === tileIds.length &&
       allTiles.every((id) => Object.hasOwn(tilesIndex, id)),
   );
-  if (s.phase === 'settlement') {
+  if (s.phase === 'settlement' || s.phase === 'ended') {
+    const final = s.phase === 'ended';
     const all = s.seats.map((id) => s.players[id]!);
     invariant(
-      s.epoch < 3 &&
+      (final ? s.epoch === 3 : s.epoch < 3) &&
         s.actor === null &&
-        s.winner === null &&
+        s.winner === (final ? winningSeat(s) : null) &&
         (s.raDrawn === limits[n] || all.every((p) => !p.up.length)),
     );
     const receipt = s.scenes?.at(-1);
+    // Earlier final saves can lack presentation history. Their scores and
+    // tie-break still have to agree with the persisted tiles and disks.
+    const legacy = final && !s.scenes?.length;
     invariant(
-      receipt?.kind === 'settlement' &&
-        receipt.epoch === s.epoch &&
-        Array.isArray(receipt.holdings) &&
-        receipt.holdings.length === n,
+      legacy ||
+        (receipt?.kind === 'settlement' &&
+          receipt.epoch === s.epoch &&
+          Array.isArray(receipt.holdings) &&
+          receipt.holdings.length === n),
     );
     for (const [index, player] of all.entries()) {
-      const recorded = receipt.holdings[index];
-      invariant(
-        recorded?.seat === seats[index] &&
-          JSON.stringify(recorded?.ids) === JSON.stringify(player.held),
-      );
+      if (receipt?.kind === 'settlement') {
+        const recorded = receipt.holdings[index];
+        invariant(
+          recorded?.seat === seats[index] &&
+            JSON.stringify(recorded?.ids) === JSON.stringify(player.held),
+        );
+      }
       const expected = breakdown(player, all, s.epoch);
       const scored = player.scores.at(-1)!.parts;
       invariant(
@@ -273,13 +280,6 @@ export function validateState(input: unknown, seats: readonly string[]): State {
         ),
       );
     }
-  } else if (s.phase === 'ended') {
-    invariant(
-      s.actor === null &&
-        s.epoch === 3 &&
-        s.winner !== null &&
-        seats.includes(s.winner),
-    );
   } else {
     invariant(
       s.winner === null &&

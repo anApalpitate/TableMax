@@ -58,6 +58,8 @@ git rev-parse HEAD origin/master
 
 Windows 日常用 `pnpm dev`，Mac 用[本机入口](apple-silicon.md#启动与停止)。两端的[双机候选](../../tools/dev/README.md#双机候选入口)仍显式选择 `--dual`。代码主线统一不改变默认入口或交付授权。
 
+已推送的主线可手动运行 [Windows 开发检查](../../.github/workflows/windows-check.yml)，命令为 `gh workflow run windows-check.yml --ref master`。对照运行记录中的 `headSha`，逐项核对锁定依赖、类型检查、快速与共享测试、WinForms 构建、八款 WebView2 原局恢复。执行器仅临时准备运行环境，未运行项不能计入通过。实机安装、局域网和硬件表现仍按上表单列。
+
 ## 收工与换机
 
 并行时先约定目标 SHA、写入路径、共享接口负责人和先后顺序。通常 Windows 先推兼容契约，Mac 取新提交、适配并推送，Windows 再同步复验。独立任务按先完成者先推，后推者重新取主干并核对交集。接手后原写者停止改该路径。普通推送后用 `git ls-remote origin refs/heads/master` 对照本地完整提交，失败标「仅本机」。交接只需四行。

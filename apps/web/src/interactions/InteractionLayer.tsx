@@ -5,6 +5,7 @@ import {
   useState,
   type CSSProperties,
 } from 'react';
+import { bindPress } from '@tablemax/web-host';
 import { createPortal } from 'react-dom';
 import {
   INTERACTION_CATALOG,
@@ -29,30 +30,6 @@ import {
   useInteractionButtonPreference,
 } from './useInteractionPreference';
 import './interaction.css';
-
-// Touch browsers can hit-test the compatibility click again after pointerup
-// unmounts the aim layer. The next real press always starts a new gesture.
-function consumeAimClick() {
-  const stop = new AbortController();
-  const options = { capture: true, signal: stop.signal };
-  const timer = window.setTimeout(reset, 800);
-  function reset() {
-    window.clearTimeout(timer);
-    stop.abort();
-  }
-  window.addEventListener('pointerdown', reset, options);
-  window.addEventListener('keydown', reset, options);
-  window.addEventListener(
-    'click',
-    (event) => {
-      if (!event.isTrusted || event.detail === 0) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      reset();
-    },
-    options,
-  );
-}
 
 function useInteractionSurface() {
   const [surface, setSurface] = useState<HTMLElement>(document.body);
@@ -257,6 +234,7 @@ export function InteractionLayer({ session }: { session: RoomSession }) {
   const selection = useRef(-1);
   const [shooting, setShooting] = useState<ShotId | null>(null);
   const aimPointer = useRef<number | null>(null);
+  const cancelAim = useRef<HTMLButtonElement>(null);
   const [speech, setSpeech] = useState(false);
   const [message, setMessage] = useState('');
   const audio = useInteractionAudio(!blocked);
@@ -267,6 +245,7 @@ export function InteractionLayer({ session }: { session: RoomSession }) {
     // Discard that gesture before the new orb can receive another pointer.
     if (pointer.current?.timer) clearTimeout(pointer.current.timer);
     pointer.current = null;
+
     aimPointer.current = null;
     selection.current = -1;
     let active = true;
@@ -274,6 +253,7 @@ export function InteractionLayer({ session }: { session: RoomSession }) {
       if (!active) return;
       setWheel(null);
       setSelected(-1);
+      setShooting(null);
       setDragging(false);
     });
     return () => {
@@ -299,6 +279,9 @@ export function InteractionLayer({ session }: { session: RoomSession }) {
   useEffect(() => {
     const resize = () => {
       setViewport({ width: window.innerWidth, height: window.innerHeight });
+
+      aimPointer.current = null;
+      setShooting(null);
       if (pointer.current?.timer) clearTimeout(pointer.current.timer);
       pointer.current = null;
       setDragging(false);
@@ -312,7 +295,7 @@ export function InteractionLayer({ session }: { session: RoomSession }) {
   }, []);
   useEffect(() => {
     const hide = () => {
-      if (document.visibilityState === 'hidden') {
+      if (document.visibilityState === 'hidden' || !document.hasFocus()) {
         if (pointer.current?.timer) clearTimeout(pointer.current.timer);
         pointer.current = null;
         aimPointer.current = null;
@@ -323,10 +306,32 @@ export function InteractionLayer({ session }: { session: RoomSession }) {
       }
     };
     document.addEventListener('visibilitychange', hide);
+    window.addEventListener('blur', hide);
     const cancel = (event: KeyboardEvent) => {
+      // The portal covers pointer targets but does not make a previously
+      // focused game control inert. Only the cancel button may activate.
+      if (
+        shooting &&
+        event.key !== 'Escape' &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !event.altKey
+      ) {
+        if (event.key === 'Tab') {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          cancelAim.current?.focus({ preventScroll: true });
+        } else if (event.target !== cancelAim.current) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        }
+        return;
+      }
       if (event.key === 'Escape' && (shooting || wheel)) {
         event.preventDefault();
         event.stopImmediatePropagation();
+
+        aimPointer.current = null;
         if (pointer.current?.timer) clearTimeout(pointer.current.timer);
         pointer.current = null;
         selection.current = -1;
@@ -335,10 +340,11 @@ export function InteractionLayer({ session }: { session: RoomSession }) {
         setWheel(null);
       }
     };
-    document.addEventListener('keydown', cancel, true);
+    window.addEventListener('keydown', cancel, true);
     return () => {
       document.removeEventListener('visibilitychange', hide);
-      document.removeEventListener('keydown', cancel, true);
+      window.removeEventListener('keydown', cancel, true);
+      window.removeEventListener('blur', hide);
     };
   }, [shooting, wheel]);
   useEffect(() => {
@@ -669,6 +675,8 @@ export function InteractionLayer({ session }: { session: RoomSession }) {
                 if (event.button !== 0) return;
                 event.preventDefault();
                 event.stopPropagation();
+                if (!event.isPrimary || aimPointer.current !== null) return;
+                bindPress(event);
                 aimPointer.current = event.pointerId;
                 event.currentTarget.setPointerCapture(event.pointerId);
               }}
@@ -676,7 +684,8 @@ export function InteractionLayer({ session }: { session: RoomSession }) {
                 if (event.button !== 0) return;
                 event.preventDefault();
                 event.stopPropagation();
-                consumeAimClick();
+                if (!event.isPrimary) return;
+
                 const beganHere = aimPointer.current === event.pointerId;
                 aimPointer.current = null;
                 const effectId = shooting;
@@ -703,15 +712,17 @@ export function InteractionLayer({ session }: { session: RoomSession }) {
                 <button
                   type="button"
                   className="secondary"
+                  ref={cancelAim}
                   onPointerDown={(event) => {
                     event.stopPropagation();
+                    bindPress(event);
                     event.currentTarget.setPointerCapture(event.pointerId);
                     aimPointer.current = null;
                   }}
                   onPointerUp={(event) => {
                     event.preventDefault();
                     event.stopPropagation();
-                    consumeAimClick();
+
                     setShooting(null);
                   }}
                   onClick={(event) => {

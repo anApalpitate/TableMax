@@ -1,3 +1,4 @@
+import { webview2VersionCommand } from '../shared/webview2.mjs';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
@@ -123,7 +124,7 @@ export async function diagnose() {
       '-NoProfile',
       '-NonInteractive',
       '-Command',
-      "Get-ItemProperty 'HKCU:\\Software\\Microsoft\\EdgeUpdate\\Clients\\*','HKLM:\\Software\\WOW6432Node\\Microsoft\\EdgeUpdate\\Clients\\*','HKLM:\\Software\\Microsoft\\EdgeUpdate\\Clients\\*' -ErrorAction SilentlyContinue | Where-Object { $_.name -match 'WebView2' } | Select-Object -ExpandProperty pv -Unique; exit 0",
+      webview2VersionCommand,
     ]);
   } else {
     facts.rust = output('rustc', ['-vV']);

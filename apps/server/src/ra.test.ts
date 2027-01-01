@@ -337,6 +337,18 @@ describe('Ra retail third printing', () => {
     expect(s.players[winner]!.scores[2]!.parts.monument).toBe(6);
     expect(s.players[caller]!.scores[2]!.total).toBe(0);
     expect(s.winner).toBe(winner);
+    const restored = JSON.parse(JSON.stringify(s)) as State;
+    expect(rules.validateState(restored, s.seats)).toEqual(s);
+    expect(() =>
+      rules.validateState({ ...s, winner: caller }, s.seats),
+    ).toThrow();
+    delete restored.scenes;
+    expect(() => rules.validateState(restored, s.seats)).not.toThrow();
+    const altered = restored.players[winner]!.scores[2]!;
+    altered.parts.monument += 1;
+    altered.delta += 1;
+    altered.total += 1;
+    expect(() => rules.validateState(restored, s.seats)).toThrow();
   });
 
   it('persists the scoring stop and accepts only the current owner or administrator across rollback', async () => {

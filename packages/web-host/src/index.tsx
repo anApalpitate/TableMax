@@ -25,6 +25,7 @@ export * as Miniature from './miniature';
 export { resourceUrl } from './resource-url';
 export { TableScene, type TableSceneProps } from './scene/TableScene';
 export { tableGeometry, type TableRect } from './scene/geometry';
+export { bindPress } from './components/press';
 export { OverlayPanel } from './components/OverlayPanel';
 export { PlayModeBadge } from './components/PlayModeBadge';
 export { RulesGuide } from './components/RulesGuide';

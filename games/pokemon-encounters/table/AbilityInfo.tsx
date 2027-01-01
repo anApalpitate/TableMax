@@ -87,7 +87,9 @@ export function AbilityInfo({
 }) {
   const [opener, open] = useState<HTMLButtonElement>();
   const mark = abilityMark(face);
-  if (!mark || !face || (rect && (rect.w < 60 || rect.h < 94))) return null;
+  // Keep two separate 44px targets even on 568×320. Smaller overview
+  // thumbnails open the seat detail rather than covering the card centre.
+  if (!mark || !face || (rect && (rect.w < 44 || rect.h < 88))) return null;
   const style: CSSProperties | undefined = rect
     ? ({
         left: rect.x + rect.w - 44,

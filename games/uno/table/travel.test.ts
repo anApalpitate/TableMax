@@ -94,6 +94,45 @@ it('guides the acting player to draw only when no card is playable', () => {
   expect(guide(state, 'a')).toBe(false);
 });
 
+it('guides a forced penalty only when the turn has no stacking or challenge option', () => {
+  const penalty = (reply: string, card = 'red-draw-two-a') => {
+    const start = fixture({
+      a: [card, 'yellow-3-a', 'red-9-b'],
+      b: [reply, 'green-1-a'],
+      c: ['blue-9-a'],
+    });
+    start.setup = { drawPenaltyStacking: true, catchUnoDelayMs: 0 };
+    const s = applyAction(
+      start,
+      {
+        type: 'play',
+        cardId: card,
+        ...(card.startsWith('wild') ? { color: 'green' as const } : {}),
+      },
+      'a',
+      context(),
+    );
+    return (id: string) =>
+      decisions({
+        view: {
+          gameView: project(s, { role: 'player', seatId: id }),
+          seats: [],
+          actions: legalActions(s, id),
+          lifecycleActions: [],
+        },
+      } as unknown as TableProps);
+  };
+  const forced = penalty('green-8-a');
+  expect(forced('b')).toMatchObject({
+    penaltyOnly: true,
+    drawOnly: false,
+    cost: 2,
+  });
+  expect(forced('a').penaltyOnly).toBe(false);
+  expect(penalty('blue-draw-two-a')('b').penaltyOnly).toBe(false);
+  expect(penalty('green-8-a', 'wild-draw-four-1')('b').penaltyOnly).toBe(false);
+});
+
 it('draws one car per player and reverses the lights without moving the seats', () => {
   for (const [w, h] of [
     [568, 320],

@@ -1,4 +1,4 @@
-import { TableValue } from '@tablemax/web-host';
+import { bindPress, TableValue } from '@tablemax/web-host';
 import { useId, type ReactNode } from 'react';
 import { LobbyButton, MenuIcon } from '@tablemax/web-host';
 import {
@@ -157,6 +157,7 @@ function Bid({ send }: { send: Send }) {
       <button
         type="button"
         key={p.g.auction.bid}
+        onPointerDown={bindPress}
         data-act="exit"
         disabled={pending}
         onClick={() => commit('pass')}
@@ -219,6 +220,10 @@ function Bid({ send }: { send: Send }) {
           <button
             type="button"
             className="mh-main"
+            // Discard a press that began on a different quote. The input
+            // remains mounted so the player's explicit draft keeps focus.
+            key={p.g.auction.bid}
+            onPointerDown={bindPress}
             data-act="bid"
             disabled={pending || !selected}
             onClick={() => selected && send(selected)}

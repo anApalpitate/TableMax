@@ -98,6 +98,18 @@ describe('Manila classic 2005 rules', () => {
         ).toBe(5);
     },
   );
+  it('rejects a restored bid beyond collateral and a voyage-wide pass in a single-pass game', () => {
+    const s = apply(rules.initialize(context()) as State, {
+      type: 'bid',
+      amount: 54,
+    });
+    expect(() => validateState(s, seats)).not.toThrow();
+    s.auction.bid++;
+    expect(() => validateState(s, seats)).toThrow('Invalid Manila state');
+    const place = fixture();
+    place.players.B!.passed = true;
+    expect(() => validateState(place, seats)).toThrow('Invalid Manila state');
+  });
   it('allows any pending bidder, binds confirmations to one price and restores the same decisions', async () => {
     let s = rules.initialize(context()) as State;
     function send(id: string, action: Action) {

@@ -1,3 +1,4 @@
+import { webview2VersionCommand } from '../../shared/webview2.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import {
   existsSync,
@@ -88,7 +89,7 @@ function environmentFacts(providers, stage) {
     const command =
       provider === 'powershell'
         ? '$PSVersionTable.PSVersion.ToString()'
-        : "Get-ItemProperty 'HKCU:\\Software\\Microsoft\\EdgeUpdate\\Clients\\*','HKLM:\\Software\\WOW6432Node\\Microsoft\\EdgeUpdate\\Clients\\*','HKLM:\\Software\\Microsoft\\EdgeUpdate\\Clients\\*' -ErrorAction SilentlyContinue | Where-Object { $_.name -match 'WebView2' } | Select-Object -ExpandProperty pv -Unique; exit 0";
+        : webview2VersionCommand;
     const started = performance.now();
     const run = (program, args) =>
       execFileSync(program, args, {

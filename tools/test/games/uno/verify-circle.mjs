@@ -886,4 +886,44 @@ await verifyTable('uno', async (env) => {
       assert.equal(await stack.getAttribute('data-only'), 'false');
     },
   );
+
+  await withTable(
+    env,
+    {
+      game,
+      scene: 'penalty',
+      seed: 17,
+      surface: 'flat',
+      names: ['夏至', '凯文', '石榴', '晴天', '小叶', '阿暖'],
+    },
+    async ({ open, tokens, view, submissions, host }) => {
+      assert.deepEqual(
+        view(tokens[2]).actions.map((a) => a.type),
+        ['accept-draw-penalty'],
+      );
+      const c = await open('phone', tokens[2]);
+      const accept = c.frame.locator('[data-u=accept]');
+      await c.page.emulateMedia({ reducedMotion: 'no-preference' });
+      await c.frame.locator('.u8-table[data-guide=true]').waitFor();
+      await accept.waitFor();
+      assert.equal(await accept.getAttribute('data-only'), 'true');
+      assert.equal(
+        await accept.evaluate((e) => getComputedStyle(e).animationName),
+        'u8-draw-guide',
+      );
+      assert(await c.frame.locator('[data-u=draw]').isDisabled());
+      await c.capture('forced', layout);
+      await c.page.emulateMedia({ reducedMotion: 'reduce' });
+      await c.frame.locator('.u8-table[data-quiet=true]').waitFor();
+      assert.equal(
+        await accept.evaluate((e) => getComputedStyle(e).animationName),
+        'none',
+      );
+      const n = submissions();
+      await c.commit(accept);
+      assert.equal(submissions(), n + 1);
+      assert.equal(host().gameView.drawPenalty, null);
+      assert.equal(await c.frame.locator('.u8-levy-burst').count(), 0);
+    },
+  );
 });

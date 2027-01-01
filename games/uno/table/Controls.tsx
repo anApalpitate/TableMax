@@ -601,6 +601,7 @@ function Response({ ctx }: { ctx: Controls }) {
           <button
             className="u8-orange"
             data-u="accept"
+            data-only={t.penaltyOnly && !locked}
             disabled={locked}
             onClick={() => submit(a)}
           >

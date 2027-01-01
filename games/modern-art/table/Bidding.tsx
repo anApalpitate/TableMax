@@ -1,4 +1,4 @@
-import { TableValue } from '@tablemax/web-host';
+import { bindPress, TableValue } from '@tablemax/web-host';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { Action, CardFace } from '../ui/view';
 import { closingOffer } from '../ui/market-value';
@@ -29,6 +29,7 @@ function FooterAction({
     <button
       type="button"
       className={primary ? 'ma-go' : 'ma-pass'}
+      onPointerDown={bindPress}
       disabled={locked || !action}
       onClick={() => action && send(action)}
     >
@@ -384,7 +385,10 @@ function Raise({ lot, amounts }: { lot: Lot; amounts: Money[] }) {
             ? '至少出 ' + min + '，点「最低」跟价'
             : '填 ' + min + ' 到 ' + max + ' 的整数'}
       </div>
-      <div className="ma-decide">
+      <div
+        className="ma-decide"
+        key={lot.kind === 'open' ? lot.currentBid : undefined}
+      >
         {!fixed && (
           <FooterAction
             label={sealed ? '不投标' : lot.kind === 'open' ? '不加价' : '放弃'}
@@ -396,6 +400,7 @@ function Raise({ lot, amounts }: { lot: Lot; amounts: Money[] }) {
           type="button"
           disabled={locked || !chosen || (sealed && chosen.amount === 0)}
           onClick={() => chosen && send(chosen)}
+          onPointerDown={bindPress}
           data-bid={lot.kind}
         >
           {primary}
@@ -451,7 +456,10 @@ export function BidDesk({ lot }: { lot: Lot }) {
                 </>
               )}
             </div>
-            <div className="ma-decide">
+            <div
+              className="ma-decide"
+              key={lot.kind === 'open' ? lot.currentBid : undefined}
+            >
               <FooterAction
                 label={lot.kind === 'open' ? '不加价' : '放弃'}
                 action={legal.find((a) => a.type === 'pass')}

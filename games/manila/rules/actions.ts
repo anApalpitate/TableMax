@@ -1,6 +1,6 @@
 import { awaitingBid } from '../shared/auction';
 import { CARGOS, CARGO } from './catalog';
-import { occupant, turnSeat, workerCount, type State } from './state';
+import { credit, occupant, turnSeat, workerCount, type State } from './state';
 import type { Action, CargoId } from './view';
 
 const setups: Action[] = [];
@@ -19,9 +19,6 @@ for (const a of CARGOS)
             });
         }
     }
-export function credit(s: State, seat: string): number {
-  return s.players[seat]!.shares.filter((x) => !x.mortgaged).length * 12;
-}
 export function boardTargets(s: State): CargoId[] {
   return s.boats
     .filter(

@@ -1,3 +1,4 @@
+import { bindPress } from '@tablemax/web-host';
 import { useState } from 'react';
 import type { Action, ManilaView } from '../rules/view';
 import { actionLabel, cargoNames, seatColors } from './labels';
@@ -392,6 +393,8 @@ export function PlayerControls({
             <button
               className="mn-primary"
               data-mn-primary-control
+              key={'bid-' + game.auction.bid}
+              onPointerDown={bindPress}
               data-manila-action="bid"
               disabled={locked || !bidAction}
               onClick={() => {
@@ -404,6 +407,7 @@ export function PlayerControls({
           {direct.map((action) => (
             <button
               key={game.phase === 'auction' ? game.auction.bid : action.type}
+              onPointerDown={bindPress}
               data-mn-primary-control
               data-manila-action={action.type}
               title={actionLabel(action, game)}

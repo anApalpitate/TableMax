@@ -108,6 +108,7 @@ async function sampleHarbor(client, label, mode) {
     const top = Math.min(...bounds.map((r) => r.top)) - box.top;
     const bottom = box.bottom - Math.max(...bounds.map((r) => r.bottom));
     return {
+      rendering: deck.dataset.render,
       rows: signs.length,
       fares: fares.length,
       boats: boats.length,
@@ -156,6 +157,7 @@ async function sampleHarbor(client, label, mode) {
       }),
     };
   });
+  assert.equal(layout.rendering, mode);
   assert.equal(layout.rows, 14);
   assert.equal(layout.boats, mode === 'stage' ? 0 : 3);
   assert(
@@ -196,6 +198,9 @@ async function delayedFleet(open, token, host, submissions) {
   await sampleHarbor(reader, 'harbor', 'stage');
   await page.unroute(source, hold);
   await page.setViewportSize({ width: 568, height: 320 });
+  // Let the resize observer invalidate the previous frame before testing
+  // readiness. The renderer briefly paints a chart while anchors realign.
+  await reader.measureScreen(() => true);
   await sampleHarbor(reader, 'harbor-short', 'stage');
   await page.locator('.mh-view[data-render=stage] [data-choice=silk]').tap();
   await page.locator('[data-act=confirm]').waitFor();
@@ -568,6 +573,47 @@ await verifyTable('manila', async (env) => {
       );
 
       const amount = player.frame.getByRole('spinbutton', { name: '出价金额' });
+      // A real touch can be re-targeted to a new button even when React
+      // replaced the original. Hold both kinds of offer across a price change.
+      const other = tokens.find((t) => t !== opening && t !== guest);
+      const session = await player.page.context().newCDPSession(player.page);
+      try {
+        for (const [key, bidder, price] of [
+          ['bid', guest, 1],
+          ['exit', other, 2],
+        ]) {
+          const target = control(player, key);
+          const box = await target.boundingBox();
+          const n = submissions();
+          await session.send('Input.dispatchTouchEvent', {
+            type: 'touchStart',
+            touchPoints: [
+              { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+            ],
+          });
+          await act(
+            bidder,
+            view(bidder).actions.find(
+              (a) => a.type === 'bid' && a.amount === price,
+            ),
+          );
+          await player.sync();
+          await session.send('Input.dispatchTouchEvent', {
+            type: 'touchEnd',
+            touchPoints: [],
+          });
+          await player.measureScreen(() => true);
+          assert.equal(
+            submissions(),
+            n + 1,
+            key + ' applied to a different price',
+          );
+          assert.equal(host().gameView.auction.bid, price);
+          assert.deepEqual(host().gameView.auction.passed, []);
+        }
+      } finally {
+        await session.detach();
+      }
       await checkBidEntry(player, amount, control(player, 'bid'));
       await amount.fill('4');
       // Another seat bids while the first bidder is still editing.

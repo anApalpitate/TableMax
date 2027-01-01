@@ -267,6 +267,30 @@ await verifyTable('modern-art', async (env) => {
       }
       assert.equal(g().phase, 'ended');
       assert.equal(results.length, 4);
+      // An empty record does not exercise scrolling. Check that the oldest
+      // actual entry is fully reachable after all four rounds.
+      await phone.page.setViewportSize({ width: 568, height: 320 });
+      await button(phone.frame, '记录').tap();
+      const ledger = phone.frame.getByRole('dialog', { name: '拍卖记录' });
+      await ledger.waitFor();
+      const record = await ledger.locator('.ma-page').evaluate((el) => {
+        el.scrollTop = el.scrollHeight;
+        const items = el.querySelectorAll('.ma-sales-book > li');
+        const last = items[items.length - 1].getBoundingClientRect();
+        const rect = el.getBoundingClientRect();
+        return {
+          count: items.length,
+          scroll: el.scrollTop,
+          reachable:
+            last.bottom <= rect.bottom + 1 &&
+            last.top >= rect.top - 1 &&
+            rect.bottom <= innerHeight + 1,
+        };
+      });
+      assert.equal(record.count, g().history.length);
+      assert(record.scroll > 0 && record.reachable, JSON.stringify(record));
+      await phone.capture('full-record', () => [innerWidth, innerHeight]);
+      await button(ledger, '关闭').tap();
       assert.equal(modes.size, 5);
       assert(selfBuys > 0 && pairs > 0);
       assert.deepEqual(await heard(), []);

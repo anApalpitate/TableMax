@@ -1,7 +1,6 @@
 import type { Viewer } from '@tablemax/game-sdk';
 import { CARGOS, CARGO } from './catalog';
-import { credit } from './actions';
-import { turnSeat, workerCount, type State } from './state';
+import { credit, turnSeat, workerCount, type State } from './state';
 import type { ManilaView } from './view';
 
 export function project(s: State, viewer: Viewer): ManilaView {

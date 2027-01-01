@@ -80,6 +80,9 @@ export function decisions(p: TableProps) {
     plays,
     myTurn,
     drawOnly: myTurn && !plays.length && !!find('draw'),
+    // Stacked +2 with no reply is a forced draw too, but its legal target
+    // is the penalty button. Never steer a player away from a +4 challenge.
+    penaltyOnly: myTurn && !plays.length && !!find('accept-draw-penalty'),
     raced,
     cost,
     find,

@@ -55,6 +55,10 @@ export type State = {
   voyageFinance?: VoyageFinance;
 };
 
+export function credit(s: State, seat: string): number {
+  return s.players[seat]!.shares.filter((x) => !x.mortgaged).length * 12;
+}
+
 export function workerCount(s: State): number {
   return s.seats.length === 3 ? 4 : 3;
 }
@@ -204,7 +208,8 @@ export function validateState(input: unknown, seats: readonly string[]): State {
       !exact(p, ['cash', 'shares', 'usedWorkers', 'passed']) ||
       !integer(p.cash, 0) ||
       !integer(p.usedWorkers, 0, workerCount(s)) ||
-      typeof p.passed !== 'boolean' ||
+      // Version 2 spends a single worker, never every remaining turn.
+      p.passed !== false ||
       !Array.isArray(p.shares) ||
       p.shares.length < 2 ||
       p.shares.length > 20
@@ -241,7 +246,10 @@ export function validateState(input: unknown, seats: readonly string[]): State {
     s.phase === 'auction' &&
     (s.auction.passed.includes(s.auction.actor) ||
       (s.auction.highBidder !== null &&
-        s.auction.actor === s.auction.highBidder))
+        (s.auction.actor === s.auction.highBidder ||
+          s.auction.bid >
+            s.players[s.auction.highBidder]!.cash +
+              credit(s, s.auction.highBidder))))
   )
     invalid();
   if (
@@ -393,8 +401,7 @@ export function validateState(input: unknown, seats: readonly string[]): State {
     if (p.reason === 'place') {
       const space = s.spaces.find((x) => x.id === p.space)!;
       const payer = s.players[p.seatId]!,
-        funds =
-          payer.cash + payer.shares.filter((x) => !x.mortgaged).length * 12;
+        funds = payer.cash + credit(s, p.seatId);
       if (
         p.seatId !==
           s.seats[
