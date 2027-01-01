@@ -44,7 +44,18 @@ function utf8Tail(bytes) {
   return bytes.subarray(start).toString('utf8');
 }
 function tail(path, limit) {
-  const handle = openSync(path, 'r');
+  let handle;
+  try {
+    handle = openSync(path, 'r');
+  } catch (error) {
+    // A lost child log must not replace the original verification failure.
+    if (error.code !== 'ENOENT') throw error;
+    const warning = '[缺失日志文件]';
+    return {
+      text: Buffer.byteLength(warning) <= limit ? warning : '',
+      truncated: true,
+    };
+  }
   try {
     const size = fstatSync(handle).size,
       length = Math.min(size, Math.max(0, limit));

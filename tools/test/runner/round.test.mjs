@@ -13,8 +13,9 @@ import { runBatch } from './test-batch.mjs';
 import { runUnitTests } from './run-unit.mjs';
 
 function fixture(t) {
-  mkdirSync('tmp', { recursive: true });
-  const root = mkdtempSync(resolve('tmp/efficiency-verification-'));
+  const parent = process.env.TABLEMAX_TASK_TMP ?? 'tmp';
+  mkdirSync(parent, { recursive: true });
+  const root = mkdtempSync(resolve(parent, 'efficiency-verification-'));
   const history = new TestHistory(root, 'history');
   t.after(() => {
     history.close();
@@ -98,4 +99,51 @@ test('direct Vitest wrapper shares the parent ledger and finishes once on succes
     /startup failed/,
   );
   assert.equal(finishes, 2);
+});
+
+test('literal unit selection cannot pass on a clean exit with zero executed cases', async (t) => {
+  const f = fixture(t),
+    match = 'a+b [2] (role)';
+  const result = await runUnitTests(['exact.test.ts'], 'shared', f.history, {
+    match,
+    finish: false,
+    executeChild: async (_, args) => {
+      assert.equal(args.length, 2);
+      const pattern = new RegExp(args[1].split('=')[1]);
+      assert(pattern.test('suite > ' + match));
+      assert(!pattern.test('ab 2 role'));
+      return { code: 0 };
+    },
+  });
+  assert.equal(result.run.state, 'failed');
+  assert.equal(result.run.failures, 1);
+  assert.match(result.error, /No test case ran/);
+  assert.equal(result.cases[0].kind, 'vitest-filter');
+  assert.deepEqual(result.unexecuted, ['exact.test.ts']);
+  assert.equal(f.history.completedCases(result.run.id, 'exact.test.ts'), 0);
+});
+
+test('a partial unit run separates the failing file from files without execution records', async (t) => {
+  const f = fixture(t);
+  const result = await runUnitTests(
+    ['a.test.ts', 'b.test.ts'],
+    'shared',
+    f.history,
+    {
+      finish: false,
+      executeChild: async (_, files, env, logs) => {
+        logs.forEach((file) => writeFileSync(file, ''));
+        f.history.record(
+          env.TABLEMAX_TEST_HISTORY_RUN_ID,
+          'failing-case',
+          testIdentity('vitest', files[0], ['broken']),
+          'failed',
+        );
+        return { code: 1 };
+      },
+    },
+  );
+  assert.equal(result.run.state, 'failed');
+  assert.deepEqual(result.unexecuted, ['b.test.ts']);
+  assert.equal(result.cases.length, 1);
 });

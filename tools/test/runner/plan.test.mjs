@@ -195,3 +195,35 @@ test('mutated inputs, incomplete declarations and missing required output cannot
   assert.equal(passed.run.state, 'passed');
   assert.equal(f.index.find(incomplete.tests[0].binding).proof, undefined);
 });
+
+test('a filtered version 2 check requires a case result in addition to a successful process exit', async (t) => {
+  const f = fixture(t);
+  const script = 'games/uno/rules/rules.test.ts',
+    arg = '--testNamePattern=absent';
+  mkdirSync(join(f.root, 'games/uno/rules'), { recursive: true });
+  writeFileSync(join(f.root, script), 'export {}');
+  mkdirSync(join(f.root, 'node_modules/vitest'), { recursive: true });
+  writeFileSync(
+    join(f.root, 'node_modules/vitest/vitest.mjs'),
+    'process.exitCode=0;',
+  );
+  const prepare = (args) =>
+    preparePlan(
+      f.root,
+      {
+        version: 2,
+        tests: [{ id: 'filtered', runtime: 'vitest', script, args }],
+      },
+      undefined,
+      'game:uno',
+      { index: f.index },
+    );
+  assert.throws(() => prepare([arg, arg]), /case filters/);
+  assert.throws(() => prepare(['--testNamePattern=']), /case filters/);
+  const result = await runPlan(prepare([arg]), f.history, { index: f.index });
+  assert.equal(result.run.state, 'failed');
+  assert.equal(result.run.failures, 1);
+  assert.equal(result.reused, 0);
+  assert.match(result.cases[0].details.error, /No test case ran/);
+  assert.equal(prepare([arg]).tests[0].decision, 'execute');
+});

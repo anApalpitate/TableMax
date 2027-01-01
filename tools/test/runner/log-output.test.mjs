@@ -136,3 +136,15 @@ test('direct Vitest pipes large stdout/stderr to full evidence and retains failu
   assert.equal(readFileSync(result.logs[0]).length, 32769);
   assert.equal(readFileSync(result.logs[1]).length, 32769);
 });
+
+test('a missing log cannot hide its surviving sibling or mask the failed result', (t) => {
+  const f = fixture(t);
+  const first = join(f.root, 'stdout.log'),
+    second = join(f.root, 'stderr.log');
+  writeFileSync(second, 'action rejected');
+  const excerpt = failureLogExcerpt([first, second], 1024);
+  assert.match(excerpt.text, /缺失日志/);
+  assert.match(excerpt.text, /action rejected/);
+  assert.equal(excerpt.truncated, true);
+  assert(Buffer.byteLength(excerpt.text) <= 1024);
+});

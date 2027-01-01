@@ -22,7 +22,10 @@ const args = process.argv.slice(2).filter((arg) => arg !== '--');
 function option(name) {
   const matches = args.filter((arg) => arg.startsWith(`--${name}=`));
   if (matches.length > 1) throw new Error(`Duplicate --${name} option`);
-  return matches[0]?.slice(name.length + 3);
+  const value = matches[0]?.slice(name.length + 3);
+  if (value !== undefined && !value.trim())
+    throw Error('Missing --' + name + ' value');
+  return value;
 }
 const scope = option('scope') ?? process.env.TABLEMAX_TEST_SCOPE;
 const planPath = option('plan');
@@ -30,12 +33,16 @@ const preset = option('preset');
 const listOnly = args.includes('--list');
 const changesPath = option('changes');
 const force = args.includes('--force');
+const layer = option('layer');
+const match = option('match');
 const filters = args.filter((arg) => !arg.startsWith('--'));
 if (
   args.some(
     (arg) =>
       arg.startsWith('--') &&
       !arg.startsWith('--scope=') &&
+      !arg.startsWith('--layer=') &&
+      !arg.startsWith('--match=') &&
       !arg.startsWith('--plan=') &&
       !arg.startsWith('--changes=') &&
       !arg.startsWith('--preset=') &&
@@ -43,8 +50,13 @@ if (
   )
 )
   throw new Error(
-    'Usage: node tools/test/runner/test-scoped.mjs --scope=<scope> [exact.test.ts ... | --plan=<plan.json> | --preset=<rules,ui,resources,tooling> --changes=<owned.json>] [--list] [--force (version 2 only)]',
+    'Usage: node tools/test/runner/test-scoped.mjs --scope=<scope> [exact.test.ts [--match=literal] | --layer=quick|source|signed | --plan=<plan.json> | --preset=<rules,ui,resources,tooling> --changes=<owned.json>] [--list] [--force (version 2 only)]',
   );
+
+if ((layer || match) && (planPath || preset || force || changesPath))
+  throw Error('Unit layers and case filters cannot modify a verification plan');
+if (match && (layer || filters.length !== 1))
+  throw Error('--match requires exactly one test file and no layer');
 
 const managed = (id) => {
   if (!id || listOnly || process.env.TABLEMAX_TEST_HISTORY_DIR) return;
@@ -230,7 +242,8 @@ if (planPath || preset) {
 } else {
   if (changesPath || force)
     throw new Error('--changes and --force require a version 2 plan');
-  const selection = selectUnitTests(process.cwd(), scope, filters);
+  const selection = selectUnitTests(process.cwd(), scope, filters, layer);
+  if (match) selection.match = match;
   if (listOnly) console.log(JSON.stringify(selection, null, 2));
   else if (!selection.selected.length)
     throw new Error(
@@ -238,11 +251,17 @@ if (planPath || preset) {
     );
   else {
     const { TestHistory } = await import('./history.mjs');
+    if (layer)
+      console.log(
+        `Unit layer ${layer}: ${selection.selected.length} selected, ${selection.omitted.length} other in-scope files omitted. See --list for paths. This is not full acceptance.`,
+      );
     const { runUnitTests } = await import('./run-unit.mjs');
     const history = openHistory(TestHistory);
     try {
       const report = await runUnitTests(selection.selected, scope, history, {
         standalone,
+        layer,
+        match,
       });
       recordVerification(history.root, report);
       if (report.run.state !== 'passed') process.exitCode = 1;

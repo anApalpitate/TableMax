@@ -4,6 +4,17 @@
 
 ## 日常选测
 
+| 用途               | 从仓库根执行                                                                                 | 能证明什么                                                                                                    |
+| ------------------ | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| 日常反馈           | `pnpm test -- --scope=full --layer=quick`                                                    | 授权、提交、恢复、会话和每款游戏的代表例，约数秒。范围可以换成 `box`、`shared` 或 `game:uno`。                |
+| 指定文件或功能     | `pnpm test -- --scope=shared packages/platform-core/src/room.test.ts --match="player owner"` | 只跑该文件中名称包含指定文字的用例。省略 `--match` 跑整文件。                                                 |
+| 单游戏             | `pnpm test -- --scope=game:uno`                                                              | 该游戏的 Vitest 文件，含登记在该范围内的服务测试。跨范围联验和浏览器需另选。                                  |
+| 全部源码单测与集成 | `pnpm test -- --scope=full --layer=source`                                                   | 包括耗时的策略整局及真实 Worker，不需要正式预装材料。预留十几分钟，按机器和改动实测。                         |
+| 预装专项           | `pnpm test -- --scope=full --layer=signed`                                                   | 仅运行需要[已核验签名输入](runner/README.md#开发环境操作按变更范围选择检查)的 Vitest 文件。缺输入不能判通过。 |
+| 完整 Vitest 回归   | `pnpm test -- --scope=full`                                                                  | 保留上述全部源码和签名测试。工具、真实桌面、场景与安装验收按下表另选。                                        |
+
+实际执行前登记任务。以上命令末尾可加 `--list` 检查文件范围。`full` 只放开范围，显式层、文件和用例筛选依然生效。[筛选细节与时间口径](runner/README.md#单元测试层与用例筛选)
+
 从 Git 变更开始可用 `node tools/test/runner/inspect-impact.mjs --git`，[加入已提交改动及判断建议范围](runner/README.md#只读影响分析)。
 
 ```sh

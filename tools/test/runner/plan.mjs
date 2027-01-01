@@ -90,7 +90,10 @@ export function preparePlan(
     if (item.runtime === 'vitest') {
       if (!allowsScope(allowed, unitTestScopes(item.script)))
         throw new Error('Vitest file outside selected scope');
-      if (item.args.some((arg) => !arg.startsWith('--testNamePattern=')))
+      if (
+        item.args.length > 1 ||
+        item.args.some((arg) => !/^--testNamePattern=.+$/.test(arg))
+      )
         throw new Error('Only explicit Vitest case filters are supported');
     } else validateBatchScope({ version: 1, tests: [item] }, scope);
     for (const field of ['files', 'directories'])

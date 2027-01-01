@@ -769,3 +769,70 @@ test('menu-only validation requires shared and precisely the affected game scope
     /mutually exclusive/,
   );
 });
+
+test('opt-in layers partition the source and signed checks without changing the normal scope', () => {
+  const all = selectUnitTests(root, 'full');
+  const layer = (name, scope = 'full') =>
+    selectUnitTests(root, scope, [], name);
+  const quick = layer('quick'),
+    source = layer('source'),
+    signed = layer('signed');
+  assert.deepEqual(
+    [...source.selected, ...signed.selected].sort(),
+    all.selected,
+  );
+  assert.deepEqual(source.omitted, signed.selected);
+  assert.deepEqual(signed.omitted, source.selected);
+  assert.deepEqual(signed.selected, [
+    'apps/server/src/game-packages/preinstalled.test.ts',
+    'apps/server/src/game-packages/service-integration.test.ts',
+  ]);
+  for (const file of quick.selected) assert(source.selected.includes(file));
+  assert(
+    quick.selected.includes('packages/platform-core/src/transfer.test.ts'),
+  );
+  assert(quick.selected.includes('packages/platform-core/src/room.test.ts'));
+  assert(source.selected.includes('games/power-grid/rules/rules.test.ts'));
+  for (const game of gameIds) {
+    const scope = 'game:' + game;
+    const sample = layer('quick', scope);
+    assert(sample.selected.length > 0, game);
+    assert(
+      sample.selected.every((file) =>
+        unitTestScopes(file).every((s) => s === scope),
+      ),
+    );
+    assert.deepEqual(
+      layer('source', scope).selected,
+      selectUnitTests(root, scope).selected,
+    );
+  }
+  assert.equal(layer('signed', 'box').selected.length, 0);
+  assert.throws(() => layer('fast'), /layer/);
+  assert.throws(
+    () => selectUnitTests(root, 'full', [all.selected[0]], 'quick'),
+    /exact files/,
+  );
+});
+
+test('case filters must name one exact file and cannot silently alter a plan or run a broad scope', () => {
+  for (const extra of [
+    ['--match=no-file'],
+    ['--layer='],
+    ['--layer=quick', '--plan=missing.json'],
+    ['--match=a', '--match=b'],
+    ['--layer=quick', '--layer=source'],
+  ]) {
+    const result = spawnSync(
+      process.execPath,
+      ['tools/test/runner/test-scoped.mjs', '--list', '--scope=full', ...extra],
+      { cwd: root, encoding: 'utf8', windowsHide: true },
+    );
+    assert.equal(result.status, 1, extra.join(' '));
+    assert.match(
+      result.stderr,
+      /--match requires|Missing --layer|cannot modify|Duplicate/,
+    );
+    assert.equal(result.stdout, '');
+  }
+});

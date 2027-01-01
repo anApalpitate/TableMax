@@ -69,7 +69,37 @@ function unitFiles(root, directory) {
   return results;
 }
 
-export function selectUnitTests(root, value, filters = []) {
+// Opt-in feedback only. The default selection always retains the full scope.
+// Signed checks require an independently trusted runtime on both platforms.
+const signedUnits = new Set([
+  'apps/server/src/game-packages/preinstalled.test.ts',
+  'apps/server/src/game-packages/service-integration.test.ts',
+]);
+const quickUnits = new Set([
+  'packages/platform-core/src/admission.test.ts',
+  'packages/platform-core/src/transfer.test.ts',
+  'packages/platform-core/src/session-receipts.test.ts',
+  'packages/platform-core/src/room.test.ts',
+  'packages/platform-core/src/bot-difficulty.test.ts',
+  'packages/platform-core/src/game-action-contract.test.ts',
+  'packages/platform-core/src/room-shutdown.test.ts',
+  'apps/web/src/session/reliableRoomSync.test.ts',
+  'apps/desktop/adapters/client.test.ts',
+  'games/avalon/rules/permissions.test.ts',
+  'games/manila/rules/presentation.test.ts',
+  'games/modern-art/rules/rules.test.ts',
+  'games/pokemon-encounters/rules/public-actions.test.ts',
+  'games/power-grid/ui/player/connection-breakdown.test.ts',
+  'games/ra/web/sun-disk.test.ts',
+  'games/rummikub/rules/rules.test.ts',
+  'games/uno/rules/rules.test.ts',
+]);
+
+export function selectUnitTests(root, value, filters = [], layer) {
+  if (layer !== undefined && !['quick', 'source', 'signed'].includes(layer))
+    throw Error('Choose --layer=quick, source or signed');
+  if (layer && filters.length)
+    throw Error('Choose a unit layer or exact files');
   const allowed = parseScope(value);
   const files = ['apps', 'packages', 'games']
     .flatMap((directory) => unitFiles(root, directory))
@@ -83,15 +113,26 @@ export function selectUnitTests(root, value, filters = []) {
     if (!allowsScope(allowed, unitTestScopes(filter)))
       throw new Error(`Test is outside the selected scope: ${filter}`);
   }
-  const selected = files.filter(
+  const eligible = files.filter(
     (file) =>
       allowsScope(allowed, unitTestScopes(file)) &&
       (!filters.length || normalizedFilters.includes(file)),
   );
+  const selected = eligible.filter((file) => {
+    if (layer === 'quick') return quickUnits.has(file);
+    if (layer === 'source') return !signedUnits.has(file);
+    if (layer === 'signed') return signedUnits.has(file);
+    return true;
+  });
+  const included = new Set(selected);
   return {
     scope: value,
     selected,
-    excluded: files.filter((file) => !selected.includes(file)),
+    ...(layer && {
+      layer,
+      omitted: eligible.filter((file) => !included.has(file)),
+    }),
+    excluded: files.filter((file) => !included.has(file)),
     unclassified: files.filter((file) => !unitTestScopes(file)),
   };
 }

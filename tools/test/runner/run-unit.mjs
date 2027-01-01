@@ -2,7 +2,8 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync, createWriteStream } from 'node:fs';
 import { finished } from 'node:stream/promises';
 import { resolve } from 'node:path';
-import { failureLimit } from './history.mjs';
+import { historyPath } from '../../shared/migration-paths.mjs';
+import { failureLimit, testIdentity } from './history.mjs';
 import { finishVerificationRound } from './round.mjs';
 import { createOutputBudget } from './log-output.mjs';
 
@@ -33,6 +34,8 @@ export async function runUnitTests(
   {
     executeChild = execute,
     standalone = false,
+    layer,
+    match,
     finish = (context) => finishVerificationRound(history.root, context),
   } = {},
 ) {
@@ -48,7 +51,13 @@ export async function runUnitTests(
   try {
     result = await executeChild(
       history.root,
-      files,
+      match
+        ? [
+            ...files,
+            '--testNamePattern=' +
+              match.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&'),
+          ]
+        : files,
       {
         ...process.env,
         TABLEMAX_TEST_SCOPE: scope,
@@ -61,6 +70,22 @@ export async function runUnitTests(
       },
       logs,
     );
+    if (
+      match &&
+      result.code === 0 &&
+      history.completedCases(runId, files[0]) === 0
+    ) {
+      result.error = 'No test case ran for the requested name';
+      history.record(
+        runId,
+        runId + ':selection',
+        testIdentity('vitest-filter', files[0], [match]),
+        'failed',
+        0,
+        { error: result.error },
+      );
+      console.error(result.error);
+    }
     const failures = history.failures(runId);
     state =
       failures >= limit
@@ -81,7 +106,27 @@ export async function runUnitTests(
       }
     }
   }
-  const report = { ...result, ...history.report(runId), output, logs };
+  const recorded = history.report(runId);
+  const started = new Set(
+    recorded.cases
+      .filter(
+        (c) =>
+          c.kind === 'vitest' ||
+          c.kind === 'vitest-module' ||
+          c.kind === 'vitest-suite',
+      )
+      .map((c) => c.file),
+  );
+  const report = {
+    ...result,
+    ...recorded,
+    unexecuted: files.filter((file) => !started.has(historyPath(file))),
+    output,
+    logs,
+    scope,
+    layer,
+    match,
+  };
   writeFileSync(
     resolve(output, 'results.json'),
     JSON.stringify(report, null, 2) + '\n',

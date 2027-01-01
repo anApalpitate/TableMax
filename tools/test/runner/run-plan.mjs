@@ -144,6 +144,10 @@ export async function runPlan(
                 resolve(history.root, item.script),
                 ...item.args,
               ];
+      const filtered = item.runtime === 'vitest' && item.args.length > 0;
+      const completedBefore = filtered
+        ? history.completedCases(runId, item.script)
+        : 0;
       const failuresBefore = history.failures(runId),
         started = performance.now();
       const priorEvidence = new Map(
@@ -186,6 +190,12 @@ export async function runPlan(
       result.timings.executionMs += durationMs;
       result.executed++;
       let error;
+      if (
+        filtered &&
+        execution.code === 0 &&
+        history.completedCases(runId, item.script) === completedBefore
+      )
+        error = 'No test case ran for the requested name';
       const after = fingerprint(history.root, item);
       result.timings.afterFingerprintMs += after.durationMs;
       for (const [field, metric] of [

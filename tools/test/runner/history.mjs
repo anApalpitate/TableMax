@@ -167,6 +167,13 @@ export class TestHistory {
       .run(id, new Date().toISOString(), failureLimit(limit));
     return id;
   }
+  completedCases(runId, file) {
+    return this.db
+      .prepare(
+        "SELECT count(*) AS n FROM attempts a JOIN cases c ON c.id=a.case_id WHERE a.run_id=? AND c.kind='vitest' AND c.file=?",
+      )
+      .get(runId, historyPath(file)).n;
+  }
   failures(id) {
     return (
       this.db.prepare('SELECT failures FROM runs WHERE id=?').get(id)
