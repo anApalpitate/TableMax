@@ -6,6 +6,8 @@
 
 ## 构建与运行
 
+保留 `capabilities/.gitkeep`。当前锁定的 Tauri 构建脚本监听这个目录，缺失时 Cargo 会反复重编，导致两次原生验收之间调试宿主的摘要变化。空文件不授予任何能力，权限配置仍见 [tauri.conf.json](tauri.conf.json)。遇到宿主变化时先查 `cargo build -v` 的 `Dirty` 原因，再重建、探测和选测。参见 [Cargo 构建脚本的变更检测](https://doc.rust-lang.org/cargo/reference/build-scripts.html#rerun-if-changed)。
+
 使用 Rust 1.95.0 和平台开发工具，从仓库根目录构建。Cargo 依赖由 `Cargo.lock` 锁定，二进制输出写入 Git 忽略的构建目录。[Tauri 平台前置条件](https://v2.tauri.app/start/prerequisites/)
 
 `--release` 使用体积优先的 `opt-level = "z"` 和单代码生成单元，保留 Thin LTO 与符号剥离。当前体积和启动对照来自 Windows；Mac 本地独立应用的测量见[真机记录](../../../docs/tasks/macos-adaptation.md#独立应用)。[Cargo 编译配置](https://doc.rust-lang.org/cargo/reference/profiles.html#opt-level)
