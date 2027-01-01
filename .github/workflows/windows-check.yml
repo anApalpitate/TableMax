@@ -1,0 +1,58 @@
+name: Windows development checks
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/master'
+    runs-on: windows-2025
+    timeout-minutes: 30
+    env:
+      TABLEMAX_TASK_ID: win-ci-${{ github.run_id }}-${{ github.run_attempt }}
+      TABLEMAX_TASK_TMP: tmp/win-ci-${{ github.run_id }}-${{ github.run_attempt }}
+      TABLEMAX_AUTO_MAINTENANCE: '0'
+      TSX_DISABLE_CACHE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Open isolated task
+        id: task
+        run: ./tools/maintenance/task-close.ps1 begin $env:TABLEMAX_TASK_ID
+      - name: Install locked dependencies
+        run: |
+          npm install --global pnpm@10.12.1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          pnpm install --frozen-lockfile
+      - name: Type check
+        run: pnpm typecheck
+      - name: Quick regression
+        run: node tools/test/runner/test-scoped.mjs --scope=full --layer=quick
+      - name: Interaction and game checks
+        run: >-
+          node tools/test/runner/test-scoped.mjs --scope=full
+          apps/web/src/components/player-frame.test.ts
+          apps/web/src/components/table-display.test.ts
+          apps/web/src/interactions/model.test.ts
+          apps/server/src/manila.test.ts
+          apps/server/src/ra.test.ts
+          games/ra/rules/settlement.test.ts
+          games/uno/table/travel.test.ts
+          games/pokemon-encounters/table/field.test.ts
+      - name: Build development host and all games
+        run: node tools/build/build.mjs --production --dual --jobs=2
+      - name: Check saved tables on the Windows host
+        run: |
+          $snapshot = (Get-Content build/snapshots/latest-dual.json -Raw | ConvertFrom-Json).id
+          if ($snapshot -notmatch '^[a-f0-9]{64}$') { throw 'Missing frozen snapshot' }
+          node tools/test/runner/verify-local.mjs --scope=full --snapshot=$snapshot --run
+      - name: Close isolated task
+        if: always() && steps.task.outcome == 'success'
+        run: ./tools/maintenance/task-close.ps1 close $env:TABLEMAX_TASK_ID
