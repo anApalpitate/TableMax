@@ -1,7 +1,7 @@
+import { serviceDirectory } from '../../../tools/test/fixtures/service-directory';
 import { expect, it } from 'vitest';
 import { io, type Socket } from 'socket.io-client';
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { rules, bot } from '@tablemax/game-template';
 import {
@@ -26,8 +26,8 @@ function nextInteraction(socket: Socket) {
 
 for (const transport of ['polling', 'websocket']) {
   it(`immediately replaces live mixed interactions over ${transport} without replay or game state changes`, async () => {
-    const dataDir = mkdtempSync(join(tmpdir(), 'interaction-service-data-'));
-    const webDir = mkdtempSync(join(tmpdir(), 'interaction-service-web-'));
+    const dataDir = serviceDirectory('interaction-service-data-');
+    const webDir = serviceDirectory('interaction-service-web-');
     writeFileSync(
       join(webDir, 'index.html'),
       '<html>interaction fixture</html>',

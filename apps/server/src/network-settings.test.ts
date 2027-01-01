@@ -1,30 +1,16 @@
-import { afterEach, expect, it } from 'vitest';
+import { serviceDirectory } from '../../../tools/test/fixtures/service-directory';
+import { expect, it } from 'vitest';
 import {
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   readdirSync,
   renameSync,
-  rmSync,
   writeFileSync,
 } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { NetworkSettings, normalizeUrl } from './network-settings';
 
-const directories: string[] = [];
-const fixtureRoot = resolve('tmp/network-settings-verification');
-const fixture = () => {
-  mkdirSync(fixtureRoot, { recursive: true });
-  const directory = mkdtempSync(join(fixtureRoot, 'run-'));
-  directories.push(directory);
-  return directory;
-};
-afterEach(() => {
-  for (const directory of directories.splice(0)) {
-    expect(dirname(directory)).toBe(fixtureRoot);
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
+const fixture = () => serviceDirectory('network-settings-');
 
 it.each([
   [' https://EXAMPLE.com/ ', 'https://example.com'],

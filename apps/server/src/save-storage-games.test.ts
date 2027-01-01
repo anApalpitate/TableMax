@@ -1,8 +1,8 @@
+import { serviceDirectory } from '../../../tools/test/fixtures/service-directory';
 import { describe, expect, it } from 'vitest';
 import { createHash, randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { BotStrategy, GameRules } from '@tablemax/game-sdk';
 import type { Command } from '@tablemax/protocol';
@@ -149,9 +149,7 @@ describe('real game marked SQLite restoration', () => {
       await legalAction(originalRoom, game, source.value!, credentials);
       expect(source.value!.history.length).toBeGreaterThan(0);
 
-      const legacyPath = mkdtempSync(
-        join(tmpdir(), 'tablemax-storage-old-game-'),
-      );
+      const legacyPath = serviceDirectory('tablemax-storage-old-game-');
       writeLegacy(legacyPath, source);
       const legacyFile = join(legacyPath, 'room.sqlite');
       const originalBytes = readFileSync(legacyFile);
@@ -160,7 +158,7 @@ describe('real game marked SQLite restoration', () => {
       );
       expect(readFileSync(legacyFile)).toEqual(originalBytes);
 
-      const path = mkdtempSync(join(tmpdir(), 'tablemax-storage-game-'));
+      const path = serviceDirectory('tablemax-storage-game-');
       const file = join(path, 'room.sqlite');
       let repository = new SqliteSaveRepository(path);
       for (const value of source.journal) repository.save(value);

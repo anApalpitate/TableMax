@@ -1,7 +1,7 @@
+import { serviceDirectory } from '../../../tools/test/fixtures/service-directory';
 import { expect, it } from 'vitest';
 import { io, type Socket } from 'socket.io-client';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -15,8 +15,8 @@ import { rules, bot } from '@tablemax/game-template';
 import { createService } from './service';
 
 function dirs() {
-  const dataDir = mkdtempSync(join(tmpdir(), 'tablemax-avatar-data-'));
-  const webDir = mkdtempSync(join(tmpdir(), 'tablemax-avatar-web-'));
+  const dataDir = serviceDirectory('tablemax-avatar-data-');
+  const webDir = serviceDirectory('tablemax-avatar-web-');
   writeFileSync(
     join(webDir, 'index.html'),
     '<html>local avatar fixture</html>',

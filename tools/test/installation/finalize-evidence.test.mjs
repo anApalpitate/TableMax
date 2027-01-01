@@ -1,6 +1,7 @@
+import { testDirectory } from '../fixtures/owned-directory.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileRecord } from '../runner/evidence.mjs';
 import {
@@ -8,9 +9,8 @@ import {
   verifyInstalledUpdateLayoutEvidence,
 } from './finalize-evidence.mjs';
 
-function fixture() {
-  mkdirSync(resolve('tmp'), { recursive: true });
-  const root = mkdtempSync(resolve('tmp/finalization-test-'));
+function fixture(t) {
+  const root = testDirectory(t, 'finalization-test-');
   const put = (path, value) => {
     mkdirSync(dirname(resolve(root, path)), { recursive: true });
     writeFileSync(resolve(root, path), JSON.stringify(value));
@@ -43,8 +43,8 @@ function fixture() {
   return { root, receipt, put, report, out };
 }
 
-test('installed settings proof rejects incomplete cases and changed screenshot bytes', async () => {
-  const f = fixture();
+test('installed settings proof rejects incomplete cases and changed screenshot bytes', async (t) => {
+  const f = fixture(t);
   const record = f.put(
     'artifacts/maintenance/case/layout-capture.png',
     'inert image bytes for hash verification',
@@ -72,8 +72,8 @@ test('installed settings proof rejects incomplete cases and changed screenshot b
   );
 });
 
-test('changed execution bytes fail before output; original receipt can be retried with a fresh output', async () => {
-  const f = fixture();
+test('changed execution bytes fail before output; original receipt can be retried with a fresh output', async (t) => {
+  const f = fixture(t);
   f.put(f.report, f.receipt);
   f.put(f.receipt.proof.path, { ownerSid: 'changed raw execution' });
   await assert.rejects(
@@ -84,8 +84,8 @@ test('changed execution bytes fail before output; original receipt can be retrie
   assert.ok(existsSync(resolve(f.root, f.report)));
 });
 
-test('profile cleanup failure cannot be turned into a finalized acceptance proof', async () => {
-  const f = fixture();
+test('profile cleanup failure cannot be turned into a finalized acceptance proof', async (t) => {
+  const f = fixture(t);
   f.put(f.report, f.receipt);
   await assert.rejects(finalizeInstallationEvidence(f), {
     code: 'ERR_ASSERTION',
@@ -93,8 +93,8 @@ test('profile cleanup failure cannot be turned into a finalized acceptance proof
   assert.equal(existsSync(resolve(f.root, f.out)), false);
 });
 
-test('execution method changes invalidate reuse before any output or installer access', async () => {
-  const f = fixture();
+test('execution method changes invalidate reuse before any output or installer access', async (t) => {
+  const f = fixture(t);
   f.put(f.report, f.receipt);
   f.put(f.receipt.methodSources[1].path, 'changed child source');
   await assert.rejects(

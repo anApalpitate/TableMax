@@ -1,6 +1,7 @@
+import { testDirectory } from '../test/fixtures/owned-directory.mjs';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, readFile } from 'node:fs/promises';
-import { resolve, join, dirname } from 'node:path';
+import { mkdir, writeFile, readFile } from 'node:fs/promises';
+import { join, dirname } from 'node:path';
 import test from 'node:test';
 import { createInstallationLifecycleProof } from '../test/support/installation-fixture.mjs';
 import { hash } from './installation-toolchain.mjs';
@@ -10,10 +11,13 @@ import {
   verifyPromotionAttempt,
 } from './installation-promote.mjs';
 
-test('attempt promotion checks exact payload, current pending session and unchanged reservation before writing', async () => {
-  const temp = process.env.TABLEMAX_PACKAGE_TASK_ROOT ?? 'tmp';
+test('attempt promotion checks exact payload, current pending session and unchanged reservation before writing', async (t) => {
+  const temp =
+    process.env.TABLEMAX_PACKAGE_TASK_ROOT ??
+    process.env.TABLEMAX_TASK_TMP ??
+    'tmp';
   assert.match(temp, /^tmp(?:\/[a-z0-9][a-z0-9-]{0,95})?$/);
-  const root = await mkdtemp(resolve(temp, 'installer-reservation-'));
+  const root = testDirectory(t, 'installer-reservation-', temp);
   const id = 'a'.repeat(12) + '-a0B1c2';
   const candidatePath = join(
     root,

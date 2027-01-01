@@ -1,9 +1,10 @@
+import { testDirectory } from '../test/fixtures/owned-directory.mjs';
 import { failureLimit } from '../test/runner/failure-policy.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { constants, createHash, generateKeyPairSync, sign } from 'node:crypto';
-import { mkdtemp, readFile, writeFile, unlink } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { readFile, writeFile, unlink } from 'node:fs/promises';
+import { join } from 'node:path';
 import {
   APPLICATION_UPDATE,
   APPLICATION_UPDATE_TRUST,
@@ -625,8 +626,8 @@ check(
 
 check(
   'signing files use private environment and create reviewed machine body without overwrite or secret output',
-  async () => {
-    const work = await mkdtemp(resolve('tmp/application-update-signing-'));
+  async (t) => {
+    const work = testDirectory(t, 'application-update-signing-');
     const { privateKey, publicKey } = generateKeyPairSync('rsa', {
       modulusLength: 3072,
     });

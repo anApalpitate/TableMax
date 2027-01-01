@@ -302,3 +302,26 @@ test('repeated plans see same-size changes, changed aliases and consumers that o
   );
   assert(check().includes(script));
 });
+
+test('a typed consumer of JavaScript depends on its declaration and runtime independently', (t) => {
+  const { root, write } = fixture(t);
+  for (const ext of ['m', 'c', '']) {
+    const source = 'games/uno/rules/utility.' + ext + 'js';
+    const declaration = 'games/uno/rules/utility.d.' + ext + 'ts';
+    write(source, 'export const score=1');
+    write(declaration, 'export declare const score:number;');
+    write(
+      'games/uno/rules/engine.ts',
+      "export {score} from './utility." + ext + "js';",
+    );
+    for (const file of [source, declaration]) {
+      const info = inspectImpact(root, { paths: [file], scope: 'game:uno' });
+      assert.equal(info.unknown.includes(file), false);
+      assert.deepEqual(
+        info.checks.map((c) => c.script),
+        ['games/uno/rules/rules.test.ts'],
+      );
+      assert.equal(info.outside[0].script, 'apps/server/src/avatar.test.ts');
+    }
+  }
+});

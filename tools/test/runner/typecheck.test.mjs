@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { compilerRealpath, compilerArguments } from './typecheck.mjs';
@@ -45,14 +45,15 @@ test('incremental cache is explicit, workspace confined and cannot override comp
 });
 
 test('the compiler resolves Vitest declarations and still rejects real errors', () => {
-  mkdirSync(join(workspaceRoot, 'tmp'), { recursive: true });
-  const directory = mkdtempSync(join(workspaceRoot, 'tmp/typecheck-'));
+  const parent = resolve(workspaceRoot, process.env.TABLEMAX_TASK_TMP ?? 'tmp');
+  mkdirSync(parent, { recursive: true });
+  const directory = mkdtempSync(join(parent, 'typecheck-'));
   const config = join(directory, 'tsconfig.json');
   const input = join(directory, 'fixture.ts');
   writeFileSync(
     config,
     JSON.stringify({
-      extends: '../../tsconfig.json',
+      extends: join(workspaceRoot, 'tsconfig.json'),
       compilerOptions: { noUnusedLocals: false },
       include: ['fixture.ts'],
     }),

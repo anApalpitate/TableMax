@@ -1,7 +1,8 @@
+import { testDirectory } from '../test/fixtures/owned-directory.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
-import { mkdtemp, writeFile, readFile } from 'node:fs/promises';
+import { writeFile, readFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import {
@@ -112,8 +113,8 @@ test('corrupt checksums, padding, lengths and termination are rejected', async (
 test(
   'fixed system tar decodes xz without extracting and rejects changed bindings or decoder failure',
   { skip: process.platform !== 'win32' },
-  async () => {
-    const root = await mkdtemp(path.resolve('tmp/preserved-tar-test-'));
+  async (t) => {
+    const root = testDirectory(t, 'preserved-tar-test-');
     const source = path.join(root, 'input.tar');
     const archivePath = path.join(root, 'preserved.tar.xz');
     await writeFile(source, tar([{ name: 'tmp/原路径/a.txt' }]));

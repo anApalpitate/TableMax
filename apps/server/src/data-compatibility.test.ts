@@ -1,16 +1,15 @@
+import { serviceDirectory } from '../../../tools/test/fixtures/service-directory';
 import { describe, expect, it } from 'vitest';
 import {
   copyFileSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   readdirSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { tmpdir } from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
 import type { DataIdentity, ServiceConfig } from '@tablemax/protocol';
 import { RoomCoordinator, type Save } from '@tablemax/platform-core';
@@ -35,7 +34,7 @@ const other: DataIdentity = {
 };
 
 function fixture(dataIdentity = origin): ServiceConfig {
-  const root = mkdtempSync(join(tmpdir(), 'tablemax-origin-'));
+  const root = serviceDirectory('tablemax-origin-');
   const webDir = join(root, 'web');
   mkdirSync(webDir);
   writeFileSync(join(webDir, 'index.html'), '<html>local game fixture</html>');

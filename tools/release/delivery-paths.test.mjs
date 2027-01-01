@@ -1,6 +1,7 @@
+import { testDirectory } from '../test/fixtures/owned-directory.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync } from 'node:fs';
+import { mkdirSync, writeFileSync, symlinkSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { deliveryPaths, assertDeliveryPath } from './delivery-paths.mjs';
 import { currentDeliveries } from '../maintenance/current-delivery.mjs';
@@ -9,10 +10,12 @@ import {
   windowsExecutableName,
   legacyWindowsExecutableName,
 } from './windows-executable-name.mjs';
-const testRoot = process.env.TABLEMAX_PACKAGE_TASK_ROOT ?? 'tmp';
+const testRoot =
+  process.env.TABLEMAX_PACKAGE_TASK_ROOT ??
+  process.env.TABLEMAX_TASK_TMP ??
+  'tmp';
 assert.match(testRoot, /^tmp(?:\/[a-z0-9][a-z0-9-]{0,95})?$/);
 const temporary = resolve(testRoot);
-mkdirSync(temporary, { recursive: true });
 
 test('installer names are canonical and historical full/box names require explicit selection', () => {
   assert.equal(
@@ -45,8 +48,8 @@ test('installer names are canonical and historical full/box names require explic
   }
 });
 
-test('new outputs group builds; recorded legacy paths and snapshot restores remain stable', () => {
-  const root = mkdtempSync(join(temporary, 'tablemax-delivery-'));
+test('new outputs group builds; recorded legacy paths and snapshot restores remain stable', (t) => {
+  const root = testDirectory(t, 'tablemax-delivery-', temporary);
   const identity = { root, version: '1.0.6', buildVersion: '1.0.6.18' };
   const old = join(root, 'artifacts/releases/TableMax-1.0.6.18-win-x64.exe');
   const grouped = deliveryPaths(identity);
@@ -107,8 +110,8 @@ test('new outputs group builds; recorded legacy paths and snapshot restores rema
   );
 });
 
-test('a preserved retry has a separate, canonical EXE and sidecar; restore requires the recorded path', () => {
-  const root = mkdtempSync(join(temporary, 'tablemax-retry-'));
+test('a preserved retry has a separate, canonical EXE and sidecar; restore requires the recorded path', (t) => {
+  const root = testDirectory(t, 'tablemax-retry-', temporary);
   const identity = { root, version: '1.0.9', buildVersion: '1.0.9.3' };
   const prior = deliveryPaths(identity);
   mkdirSync(prior.directory, { recursive: true });
@@ -172,8 +175,8 @@ test('a preserved retry has a separate, canonical EXE and sidecar; restore requi
   );
 });
 
-test('wrong version, filename, descendant and workspace escape are rejected', () => {
-  const root = mkdtempSync(join(temporary, 'tablemax-delivery-'));
+test('wrong version, filename, descendant and workspace escape are rejected', (t) => {
+  const root = testDirectory(t, 'tablemax-delivery-', temporary);
   const identity = { root, version: '1.0.6', buildVersion: '1.0.6.18' };
   for (const path of [
     '../TableMax-1.0.6.18-win-x64.exe',
@@ -190,9 +193,9 @@ test('wrong version, filename, descendant and workspace escape are rejected', ()
   assert.throws(() => deliveryPaths({ ...identity, buildVersion: '1.0.7.18' }));
 });
 
-test('linked version directory is rejected before outputs are written', () => {
-  const root = mkdtempSync(join(temporary, 'tablemax-delivery-'));
-  const target = mkdtempSync(join(temporary, 'tablemax-delivery-target-'));
+test('linked version directory is rejected before outputs are written', (t) => {
+  const root = testDirectory(t, 'tablemax-delivery-', temporary);
+  const target = testDirectory(t, 'tablemax-delivery-target-', temporary);
   mkdirSync(join(root, 'artifacts/releases'), { recursive: true });
   symlinkSync(
     target,
@@ -221,8 +224,8 @@ for (const { buildVersion, existingPath } of [
       'artifacts/releases/v1.0.6/1.0.6.19/TableMax-1.0.6.19-win-x64.exe',
   },
 ])
-  test(`${buildVersion} current delivery retains its exact frozen path and byte-hash checks`, () => {
-    const root = mkdtempSync(join(temporary, 'tablemax-delivery-'));
+  test(`${buildVersion} current delivery retains its exact frozen path and byte-hash checks`, (t) => {
+    const root = testDirectory(t, 'tablemax-delivery-', temporary);
     const digest = (value) => createHash('sha256').update(value).digest('hex');
     const put = (path, text) => {
       mkdirSync(resolve(path, '..'), { recursive: true });

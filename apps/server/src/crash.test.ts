@@ -1,14 +1,14 @@
+import { serviceDirectory } from '../../../tools/test/fixtures/service-directory';
 import { it, expect } from 'vitest';
 import { spawn } from 'node:child_process';
 import { resolve, join } from 'node:path';
-import { tmpdir } from 'node:os';
-import { mkdtempSync, statSync, writeFileSync } from 'node:fs';
+import { statSync, writeFileSync } from 'node:fs';
 import { build } from 'esbuild';
 import { io } from 'socket.io-client';
 import type { CommandReply } from '@tablemax/protocol';
 
 it('recovers a transaction ACK after forcibly killing the actual server process', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'tablemax-crash-'));
+  const dir = serviceDirectory('tablemax-crash-');
   const path = join(dir, 'server.cjs');
   const webDir = join(dir, 'web');
   const { mkdirSync } = await import('node:fs');

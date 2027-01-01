@@ -31,7 +31,7 @@ import { importVitest } from './test-history.mjs';
 import { runBatch } from './test-batch.mjs';
 
 const workspace = process.cwd();
-const evidenceParent = resolve('tmp');
+const evidenceParent = resolve(process.env.TABLEMAX_TASK_TMP ?? 'tmp');
 mkdirSync(evidenceParent, { recursive: true });
 assert(!lstatSync(evidenceParent).isSymbolicLink());
 const evidence = mkdtempSync(resolve(evidenceParent, 'test-history-checks-'));

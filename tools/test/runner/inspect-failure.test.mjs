@@ -51,12 +51,16 @@ function fixture(t, log) {
   save();
   const listing = () => readdirSync(root, { recursive: true });
   const run = (...args) =>
-    spawnSync('python', ['-I', '-B', '-X', 'utf8', tool, ...args], {
-      cwd: root,
-      encoding: 'utf8',
-      windowsHide: true,
-      timeout: 10000,
-    });
+    spawnSync(
+      process.platform === 'win32' ? 'python' : 'python3',
+      ['-I', '-B', '-X', 'utf8', tool, ...args],
+      {
+        cwd: root,
+        encoding: 'utf8',
+        windowsHide: true,
+        timeout: 10000,
+      },
+    );
   return { report, file, save, run, listing };
 }
 test('node:test output identifies the failed subtest, reason and first relevant frame even after a long log', (t) => {

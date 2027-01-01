@@ -17,7 +17,11 @@ import { Worker } from 'node:worker_threads';
 import { build } from 'esbuild';
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { basicAction } from './strategy';
+import { availableParallelism } from 'node:os';
+import type {
+  playSeed,
+  Profile,
+} from '../../../tools/test/fixtures/pokemon-fixed-seed';
 import {
   originalScoredChoice,
   horizonFeatures,
@@ -753,134 +757,73 @@ describe('Authorized observations and serializable memory', () => {
 });
 
 it('all three levels finish fixed-seed 2–6-player three-win matches with legal authorized choices', async () => {
-  const covered = new Map<BotDifficulty, Set<string>>();
-  const metrics: unknown[] = [];
-  for (const profile of [
-    'default',
-    'doubao',
-    'juewu',
-    'mixed',
-    'baseline',
-  ] as const) {
+  const profiles = ['default', 'doubao', 'juewu', 'mixed', 'baseline'] as const;
+  const counts = [2, 3, 4, 5, 6];
+  const bundle = await build({
+    entryPoints: ['tools/test/fixtures/pokemon-fixed-seed.ts'],
+    bundle: true,
+    write: false,
+    platform: 'node',
+    format: 'cjs',
+    target: 'node22',
+  });
+  // The 25 matches have independent seeds. Keep one test and one failure
+  // budget, and join every worker before checking coverage or writing metrics.
+  type Round = Awaited<ReturnType<typeof playSeed>>;
+  const rounds: Round[] = [];
+  const jobs = counts.flatMap((count) =>
+    profiles.map((profile) => ({ count, profile })),
+  );
+  const workers = new Set<Worker>();
+  const source =
+    bundle.outputFiles[0]!.text +
+    `
+    const {workerData, parentPort}=require('node:worker_threads');
+    (async()=>{const results=[];
+      for (const {profile,count} of workerData) results.push(await module.exports.playSeed(profile,count));
+      parentPort.postMessage(results);
+    })().catch(e=>{throw e;});`;
+  const limit = Math.min(4, availableParallelism());
+  try {
+    await Promise.all(
+      Array.from(
+        { length: limit },
+        (_, index) =>
+          new Promise<void>((resolve, reject) => {
+            const worker = new Worker(source, {
+              eval: true,
+              workerData: jobs.filter((_, i) => i % limit === index),
+            });
+            workers.add(worker);
+            worker.once('message', (results: Round[]) =>
+              rounds.push(...results),
+            );
+            worker.once('error', reject);
+            worker.once('exit', (code) => {
+              workers.delete(worker);
+              if (code) reject(Error('Match worker exit ' + code));
+              else resolve();
+            });
+          }),
+      ),
+    );
+  } finally {
+    await Promise.all([...workers].map((worker) => worker.terminate()));
+  }
+  const covered = new Map<Profile, Set<string>>();
+  const metrics: Round['metrics'][] = [];
+  expect(rounds).toHaveLength(jobs.length);
+  for (const profile of profiles) {
     const phases = new Set<string>();
     if (profile !== 'mixed' && profile !== 'baseline')
       covered.set(profile, phases);
-    for (let count = 2; count <= 6; count++) {
-      const seats = Array.from(
-        { length: count },
-        (_, index) => `S${index + 1}`,
+    for (const count of counts) {
+      const played = rounds.filter(
+        (r) => r.metrics.players === count && r.metrics.profile === profile,
       );
-      const random = new RandomSource(31 + count);
-      let state = rules.initialize({ seats, random }) as State;
-      const memories = Object.fromEntries(
-        seats.map((seat) => [seat, null as JsonValue]),
-      );
-      let steps = 0;
-      let turns = 0,
-        replacements = 0,
-        blind = 0,
-        discards = 0;
-      const level = (seat: string): BotDifficulty =>
-        profile === 'mixed'
-          ? (['default', 'doubao', 'juewu'] as const)[seats.indexOf(seat) % 3]!
-          : profile === 'baseline'
-            ? 'default'
-            : profile;
-      while (!rules.ended(state) && steps++ < 2000) {
-        phases.add(state.phase);
-        if (state.phase === 'round-result') {
-          state = rules.applyLifecycle(
-            state,
-            { type: 'next-round' },
-            { seats, random },
-          ).state as State;
-          continue;
-        }
-        const decision = rules.decisions(state)[0]!;
-        const difficulty = level(decision.seatId);
-        const ownView = rules.project(state, {
-          role: 'player',
-          seatId: decision.seatId,
-        }) as PokemonView;
-        const result =
-          profile === 'baseline'
-            ? {
-                action: basicAction(
-                  ownView,
-                  rules.legalActions(state, decision.seatId) as Action[],
-                  decision.seatId,
-                ),
-                memory: null,
-              }
-            : await bot.decide({
-                difficulty,
-                view: rules.project(state, {
-                  role: 'player',
-                  seatId: decision.seatId,
-                }),
-                actions: rules.legalActions(state, decision.seatId),
-                decision,
-                memory: memories[decision.seatId]!,
-                random: {
-                  next() {
-                    throw new Error('Unexpected strategy RNG');
-                  },
-                },
-                signal: new AbortController().signal,
-              });
-        expect(rules.legalActions(state, decision.seatId)).toContainEqual(
-          result.action,
-        );
-        const action = result.action as Action;
-        if (state.phase === 'place' && action.type === 'replace') {
-          replacements++;
-          if (
-            !ownView.boards[decision.seatId]![action.slot]!.faceUp &&
-            !(memories[decision.seatId] as StrategyMemory | null)?.cards[
-              action.slot
-            ]
-          )
-            blind++;
-        }
-        if (action.type === 'discard-held') discards++;
-        const previous = state;
-        memories[decision.seatId] = bot.validateMemory(result.memory);
-        state = rules.apply(state, result.action, decision.seatId, {
-          seats,
-          random,
-        }).state as State;
-        if (
-          previous.phase !== 'initial-flip' &&
-          (previous.turnSeat !== state.turnSeat || state.roundResult)
-        )
-          turns++;
-        if (profile !== 'baseline')
-          for (const seat of seats)
-            memories[seat] = bot.observe!({
-              view: rules.project(state, { role: 'player', seatId: seat }),
-              memory: memories[seat]!,
-              seatId: seat,
-              difficulty: level(seat),
-            });
-        rules.validateState(state, seats);
-      }
-      expect(steps, `${profile}/${count} stalled`).toBeLessThan(2000);
-      expect(state.matchWinners.length).toBeGreaterThan(0);
-      metrics.push({
-        profile,
-        players: count,
-        seed: 31 + count,
-        steps,
-        ordinaryTurns: turns,
-        replacements,
-        blind,
-        blindRatio: replacements ? blind / replacements : 0,
-        discards,
-        discardRatio: turns ? discards / turns : 0,
-        rounds: state.roundNumber,
-        winners: state.matchWinners,
-        wins: state.winsBySeat,
-      });
+      expect(played, profile + '/' + count).toHaveLength(1);
+      for (const phase of played[0]!.phases) phases.add(phase);
+      metrics.push(played[0]!.metrics);
     }
   }
   for (const [difficulty, phases] of covered)
@@ -899,7 +842,8 @@ it('all three levels finish fixed-seed 2–6-player three-win matches with legal
       'charizard-view',
     ])
       expect(phases.has(phase), `${difficulty}/${phase}`).toBe(true);
-  const root = process.env.TABLEMAX_TEST_TMP_ROOT ?? 'tmp';
+  const root = process.env.TABLEMAX_POKEMON_METRICS_DIR;
+  if (!root) return;
   await mkdir(root, { recursive: true });
   const output = await mkdtemp(join(root, 'pokemon-original-fixed-seeds-'));
   await writeFile(

@@ -1,6 +1,6 @@
+import { serviceDirectory } from '../../../tools/test/fixtures/service-directory';
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { io, type Socket } from 'socket.io-client';
@@ -59,8 +59,8 @@ function envelope(
   };
 }
 async function fixture(transport: 'polling' | 'websocket', gameRules = rules) {
-  const dataDir = mkdtempSync(join(tmpdir(), 'room-sync-data-'));
-  const webDir = mkdtempSync(join(tmpdir(), 'room-sync-web-'));
+  const dataDir = serviceDirectory('room-sync-data-');
+  const webDir = serviceDirectory('room-sync-web-');
   writeFileSync(join(webDir, 'index.html'), '<html>room sync fixture</html>');
   const service = await createService(
     { host: '127.0.0.1', port: 0, dataDir, webDir },

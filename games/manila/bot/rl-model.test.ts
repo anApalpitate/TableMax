@@ -1,7 +1,7 @@
+import { serviceDirectory } from '../../../tools/test/fixtures/service-directory';
 import { expect, it } from 'vitest';
 import { build } from 'esbuild';
-import { mkdirSync, mkdtempSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import type { JsonValue } from '@tablemax/game-sdk';
 import { WorkerBotExecutor } from '../../../apps/server/src/bot-executor';
 import { RandomSource } from '../../../packages/platform-core/src/random';
@@ -17,9 +17,7 @@ function packed(values: number[]) {
 }
 
 it('validates and uses the same Manila residual model in the real limited Worker', async () => {
-  const root = resolve(process.env.TABLEMAX_TEST_TMP_ROOT ?? 'tmp');
-  mkdirSync(root, { recursive: true });
-  const sandbox = mkdtempSync(join(root, 'manila-rl-worker-'));
+  const sandbox = serviceDirectory('manila-rl-worker-');
   const workerPath = join(sandbox, 'worker.cjs');
   const candidatePath = join(sandbox, 'candidate.cjs');
   await build({

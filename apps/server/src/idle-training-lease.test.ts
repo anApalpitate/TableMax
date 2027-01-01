@@ -1,5 +1,6 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { serviceDirectory } from '../../../tools/test/fixtures/service-directory';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
 import {
   readTrainingLease,
@@ -10,9 +11,7 @@ import { IdleTrainingLease } from './idle-training-lease';
 
 it('allows idle training only after opt-in, revokes it during play and resumes when quiet', async () => {
   vi.useFakeTimers({ now: Date.UTC(2026, 10, 26) });
-  const root = resolve(process.env.TABLEMAX_TEST_TMP_ROOT ?? 'tmp');
-  mkdirSync(root, { recursive: true });
-  const profile = mkdtempSync(join(root, 'training-lease-'));
+  const profile = serviceDirectory('training-lease-');
   mkdirSync(join(profile, 'learning'));
   const file = join(profile, 'learning', 'training-lease.json');
   let enabled = false;
@@ -74,9 +73,7 @@ it('allows idle training only after opt-in, revokes it during play and resumes w
 });
 
 it('halts training allocations at the logical budget without removing retained entries', () => {
-  const root = resolve(process.env.TABLEMAX_TEST_TMP_ROOT ?? 'tmp');
-  mkdirSync(root, { recursive: true });
-  const profile = mkdtempSync(join(root, 'training-quota-'));
+  const profile = serviceDirectory('training-quota-');
   const job = join(profile, 'job');
   mkdirSync(job);
   const previous = join(job, 'checkpoint.json');

@@ -14,6 +14,7 @@ import {
   gameIds,
   parseScope,
   registeredScenes,
+  registeredScopes,
   scopedVitestIncludes,
   selectUnitTests,
   unitTestScopes,
@@ -21,6 +22,27 @@ import {
 } from './scopes.mjs';
 
 const root = process.cwd();
+test('the interruption check covers every dynamically loaded game before dispatch', () => {
+  const script = 'tools/test/platform/verify-table-interruptions.mjs';
+  const required = [
+    'shared',
+    'box',
+    'game:uno',
+    'game:avalon',
+    'game:manila',
+    'game:power-grid',
+  ];
+  const batch = plan(item(script));
+  assert.deepEqual(registeredScopes(script), required);
+  assert.doesNotThrow(() => validateBatchScope(batch, required.join(',')));
+  for (const omit of required)
+    assert.throws(
+      () =>
+        validateBatchScope(batch, required.filter((x) => x !== omit).join(',')),
+      /outside/,
+    );
+});
+
 test('use measured branches only for additional risk checks, never as evidence', () => {
   const result = {
     missingBranches: [],

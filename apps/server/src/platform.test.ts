@@ -1,7 +1,7 @@
+import { serviceDirectory } from '../../../tools/test/fixtures/service-directory';
 import { it, expect } from 'vitest';
 import { io, type Socket } from 'socket.io-client';
-import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { readCurrentSave } from './save-audit';
@@ -208,8 +208,8 @@ it('admits and prepares six phone seats for the authorized variant and rejects a
 });
 
 const dirs = () => {
-  const dataDir = mkdtempSync(join(tmpdir(), 'tablemax-platform-'));
-  const webDir = mkdtempSync(join(tmpdir(), 'tablemax-web-'));
+  const dataDir = serviceDirectory('tablemax-platform-');
+  const webDir = serviceDirectory('tablemax-web-');
   writeFileSync(join(webDir, 'index.html'), '<html>local</html>');
   return { dataDir, webDir, host: '127.0.0.1', port: 0 };
 };

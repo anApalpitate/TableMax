@@ -1,7 +1,7 @@
+import { serviceDirectory } from '../../../tools/test/fixtures/service-directory';
 import { expect, it } from 'vitest';
 import { createRequire } from 'node:module';
-import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
@@ -25,8 +25,8 @@ function picture(color = 80, width = 256) {
   });
 }
 function config() {
-  const dataDir = mkdtempSync(join(tmpdir(), 'tablemax-avatar-upload-'));
-  const webDir = mkdtempSync(join(tmpdir(), 'tablemax-avatar-page-'));
+  const dataDir = serviceDirectory('tablemax-avatar-upload-');
+  const webDir = serviceDirectory('tablemax-avatar-page-');
   writeFileSync(join(webDir, 'index.html'), '<html>avatar upload</html>');
   return { host: '127.0.0.1', port: 0, dataDir, webDir };
 }

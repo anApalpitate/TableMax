@@ -14,7 +14,7 @@ node tools/test/runner/verify-local.mjs --scope=game:uno games/uno/table/index.t
 
 - [注册入口](../registry/index.mjs)组合共享、平台、游戏与场景声明。[兼容入口](../runner/scopes.mjs)仍负责参数和范围授权。[平台计划](../runner/platform-plan.mjs)先列应验全集，再按本机分派。Windows 和 Mac 的新增专用测试带 `localOnly`，不混入旧通用预设。纯脚本替身可在两机分别执行，不能抵扣原生项。
 - Vitest 用例从磁盘读取并单独打包入口时，在所属登记中用 `{ scopes, reads }` 补上静态导入图看不到的源码。例见[服务子进程入口](../registry/games/pokemon-encounters.mjs)。`entry.test.ts` 用 esbuild 编译 `entry.ts`，后者及其依赖变化都要选中这项真实启动检查。声明不能替代范围授权或原生检查。
-- [服务测试目录](../fixtures/service-directory.ts)按使用期回收。单个用例用 `serviceDirectory`，多个用例共享编译出的 Worker 时用 `beforeWorkerSuite`。测试自身应在结束前关闭服务、Worker 与数据库。回收前检查原目录的设备、文件编号与物理路径，遇到被替换的目录立即拒绝。不要将临时网页登记为交付物。
+- 共享 Worker、临时服务和数据库按[测试目录使用期](../runner/README.md#对局测试与临时文件)回收。
 - `blocked` 包含未分类、未决读者及越权检查，须先查清。缺声明时补到所属文件，不为执行方便直接扩大范围。`local` 由现有 v2 计划判断重跑或复用。`pending` 单列手工与另一台机器的工作。单游戏界面只有手工项时，应继续渲染专项。单机成功仍是 `verified: false`。
 - Windows 先执行 `node tools/build/build.mjs --production --dual`，记下本次完整快照 ID。使用 `node tools/test/runner/verify-local.mjs --scope=full --snapshot=完整快照ID` 预览，通过后加 `--run`。[真实恢复检查](verify-dual-windows.mjs)自动核对目录身份、载荷、八款与正式变体、Worker 决策、原发行、回退、桌面绘制、唯一排空与端口关闭。与路径选测分开执行，不能用共享层 ID 或其他电脑的 ID。若见待验 Mac，按[独立接续清单](../../../docs/tasks/dual-platform/mac-handoff.md)处理。
 - Apple Silicon 在 A 依赖就绪后执行 `node tools/dev/local.mjs tables`。该命令用本机归档和新共享快照，经原 Mac 驱动逐款运行。真实环境由[原生工具检查](macos-entry.test.mjs)验证 Rust 测试。Windows 的[环境检查](windows-entry.test.mjs)只核对本机 SDK 和 WebView2 条件。没有任何入口自动生成安装器、改变交付预约或决定切换默认。

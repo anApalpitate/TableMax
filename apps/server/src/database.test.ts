@@ -1,13 +1,13 @@
+import { serviceDirectory } from '../../../tools/test/fixtures/service-directory';
 import { describe, it, expect } from 'vitest';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { openFoundationDatabase } from './database';
 import { DatabaseSync } from 'node:sqlite';
 
 describe('SQLite runtime adapter', () => {
   it('commits a startup record and reads it after reopening', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'tablemax-persistence-'));
+    const dir = serviceDirectory('tablemax-persistence-');
     const first = openFoundationDatabase(dir);
     expect(first.starts).toBe(1);
     first.close();
@@ -16,7 +16,7 @@ describe('SQLite runtime adapter', () => {
     second.close();
   });
   it('rolls back the whole transaction when a write fails', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'tablemax-rollback-'));
+    const dir = serviceDirectory('tablemax-rollback-');
     const storage = openFoundationDatabase(dir);
     expect(() =>
       storage.transaction(() => {
@@ -34,7 +34,7 @@ describe('SQLite runtime adapter', () => {
     storage.close();
   });
   it('preserves a damaged database instead of replacing it', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'tablemax-damage-'));
+    const dir = serviceDirectory('tablemax-damage-');
     const file = join(dir, 'foundation.sqlite');
     const original = Buffer.from('damaged database fixture');
     writeFileSync(file, original);
@@ -42,7 +42,7 @@ describe('SQLite runtime adapter', () => {
     expect(readFileSync(file)).toEqual(original);
   });
   it('refuses an incompatible format before modifying its database', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'tablemax-incompatible-'));
+    const dir = serviceDirectory('tablemax-incompatible-');
     const file = join(dir, 'foundation.sqlite');
     const fixture = new DatabaseSync(file);
     fixture.exec(

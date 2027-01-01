@@ -10,6 +10,12 @@
 - `--match=文字` 只用于一个明确的测试文件，按用例全名做字面匹配，支持组名和标点。预览只列文件与过滤条件，实际执行才知道匹配数。没有执行任何匹配用例则失败，不产生通过证据。v2 计划沿用单个 `--testNamePattern=正则`。不能叠加预设、计划或其他层。
 - 时间按同机器、相同源文件和筛选参数计墙钟。分开记录冷启动、历史复用、强制重跑和未执行项。长局、工作线程时限、真实持久化和平台专项按影响保留。快速层耗时不可用作全量回归收益。
 
+### 对局测试与临时文件
+
+- 测试文件沿用历史顺序、钩子和累计失败预算。宝可梦策略测试在单个用例内用至多 4 个 Worker 计算 25 局互相独立的种子，逐步验证合法操作、存档状态、赢家和阶段覆盖。需要逐局对照时才把 `TABLEMAX_POKEMON_METRICS_DIR` 设到任务的 `scratch` 下。
+- 拉密峰值数据只在明确指定 `TABLEMAX_RUMMIKUB_PEAK_DIRECTORY` 时保存，按模拟测试私有数据管理。回放用 `TABLEMAX_RUMMIKUB_PEAK_REPLAY` 指向对应输入，核对选择与随机状态。未指定输入的条件跳过须单独说明。
+- Vitest 用[服务测试目录](../fixtures/service-directory.ts)按用例或整个 Worker 套件回收。Node 测试用 [testDirectory](../fixtures/owned-directory.mjs) 绑定测试或套件的退出钩子。先关闭持久化连接、服务和子进程。目录被替换时拒绝回收，不清理调用方给出的父目录。
+
 ## 计划、预设与业务入口
 
 按要验证的对象选择[盒子与桌面](../catalog.md#截图盒子与桌面工具)、[测试夹具](../catalog.md#测试夹具索引)、[单游戏](../catalog.md#游戏专项工具)、[平台交付](../catalog.md#平台与交付检查)或[运行器](../catalog.md#测试运行器和共用助手)。马尼拉的参数组合另见[分阶段验证](../games/README.md#马尼拉各阶段验证入口)。
@@ -90,6 +96,8 @@ node tools/test/runner/test-scoped.mjs --scope=game:modern-art games/modern-art/
 ```
 
 ## 只读失败诊断
+
+Windows 使用 `python`，macOS 使用 `python3`。下例采用 Windows 命令名。
 
 `python -B -X utf8 tools/test/runner/inspect-failure.py --brief <运行编号或原 results.json>` 只读已完成的本地轮次，可一次给多个。默认简报上限 4096 字节，用 `--max-bytes=8192` 调整。去掉这两个选项查看完整 JSON、未执行项和相邻通过轮对照。只认项目历史目录下的原报告和同轮日志。
 

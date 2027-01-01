@@ -1,28 +1,15 @@
-import { afterEach, expect, it } from 'vitest';
-import {
-  mkdtempSync,
-  mkdirSync,
-  readFileSync,
-  writeFileSync,
-  rmSync,
-} from 'node:fs';
-import { join, resolve } from 'node:path';
+import { serviceDirectory } from '../../../tools/test/fixtures/service-directory';
+import { expect, it } from 'vitest';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { ModuleManifest } from '@tablemax/game-sdk/module-manifest';
 import type { GameRelease } from './game-packages/types';
 import type { PackageStore } from './game-packages/store';
 import { createGameRegistry } from './game-registry';
 import type { Save } from '@tablemax/platform-core';
 
-const roots: string[] = [];
-afterEach(() => {
-  for (const root of roots.splice(0))
-    rmSync(root, { recursive: true, force: true });
-});
-
 function fixture(active: 'current' | 'mismatch' = 'current') {
-  mkdirSync('tmp', { recursive: true });
-  const root = mkdtempSync(resolve('tmp/registry-versions-'));
-  roots.push(root);
+  const root = serviceDirectory('registry-versions-');
   const source = JSON.parse(
     readFileSync('games/avalon/game-module.json', 'utf8'),
   ) as ModuleManifest;

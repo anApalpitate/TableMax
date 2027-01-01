@@ -1,12 +1,6 @@
+import { testDirectory } from '../test/fixtures/owned-directory.mjs';
 import assert from 'node:assert/strict';
-import {
-  copyFile,
-  mkdir,
-  mkdtemp,
-  readFile,
-  unlink,
-  writeFile,
-} from 'node:fs/promises';
+import { copyFile, mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { hash } from './installation-toolchain.mjs';
@@ -16,9 +10,8 @@ import {
   verifyPreservedRuntime,
 } from './installation-verifier.mjs';
 
-test('installer log evidence retains exact raw bytes after the temporary source is removed', async () => {
-  await mkdir(resolve('tmp'), { recursive: true });
-  const work = await mkdtemp(resolve('tmp/installation-log-test-'));
+test('installer log evidence retains exact raw bytes after the temporary source is removed', async (t) => {
+  const work = testDirectory(t, 'installation-log-test-');
   const directory = join(work, 'evidence');
   await mkdir(directory);
   const source = join(work, 'install.log');
@@ -40,9 +33,8 @@ test('installer log evidence retains exact raw bytes after the temporary source 
   assert.deepEqual(await readFile(record.path), bytes);
 });
 
-test('installer log capture records absence and refuses to overwrite previous evidence', async () => {
-  await mkdir(resolve('tmp'), { recursive: true });
-  const work = await mkdtemp(resolve('tmp/installation-log-test-'));
+test('installer log capture records absence and refuses to overwrite previous evidence', async (t) => {
+  const work = testDirectory(t, 'installation-log-test-');
   const directory = join(work, 'evidence');
   await mkdir(directory);
   const source = join(work, 'reinstall.log');
@@ -81,9 +73,8 @@ test('installer checking uses private temp and loopback without asserting Window
   assert.equal(base.TABLEMAX_INSTALLATION_HEALTH_CHECK, '0');
 });
 
-async function fixture() {
-  await mkdir(resolve('tmp'), { recursive: true });
-  const work = await mkdtemp(resolve('tmp/installation-preserved-test-'));
+async function fixture(t) {
+  const work = testDirectory(t, 'installation-preserved-test-');
   const source = join(work, 'app'),
     destination = join(work, 'verified-runtime');
   await mkdir(source);
@@ -130,16 +121,16 @@ async function fixture() {
   };
 }
 
-test('preserved component copy is verified even after exact source members are removed', async () => {
-  const input = await fixture();
+test('preserved component copy is verified even after exact source members are removed', async (t) => {
+  const input = await fixture(t);
   await verifyPreservedRuntime(input);
   await unlink(join(input.sourceRuntimeRoot, 'node.exe'));
   await unlink(join(input.sourceRuntimeRoot, '.tablemax-release.json'));
   await verifyPreservedRuntime(input);
 });
 
-test('changed retained bytes and unexpected copied members are rejected', async () => {
-  const input = await fixture();
+test('changed retained bytes and unexpected copied members are rejected', async (t) => {
+  const input = await fixture(t);
   const member = join(input.copy.path, 'node.exe'),
     original = await readFile(member);
   await writeFile(member, 'changed');

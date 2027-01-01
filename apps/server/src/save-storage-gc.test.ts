@@ -1,10 +1,10 @@
+import { serviceDirectory } from '../../../tools/test/fixtures/service-directory';
 import { expect, it } from 'vitest';
 import { build } from 'esbuild';
 import { spawnSync } from 'node:child_process';
 import { dirname } from 'node:path';
 import { join } from 'node:path';
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 it('keeps every current storage validation statement alive under Node 22.14 garbage collection', async () => {
@@ -15,15 +15,13 @@ it('keeps every current storage validation statement alive under Node 22.14 garb
       contents: `
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SqliteSaveRepository } from './save-repository';
 import { readCurrentSave,readJournalSave } from './save-audit';
 import { ROOM_FORMAT } from './data-compatibility';
 assert.equal(process.version,'v22.14.0');
 assert.equal(typeof global.gc,'function');
-const path=mkdtempSync(join(tmpdir(),'tablemax-storage-gc-')),file=join(path,'room.sqlite');
+const path=process.argv[2],file=join(path,'room.sqlite');
 const values=[];
 let repository=new SqliteSaveRepository(path);
 for(let revision=0;revision<12;revision++){
@@ -68,13 +66,13 @@ try{
     logLevel: 'silent',
   });
   const script = join(
-    mkdtempSync(join(tmpdir(), 'tablemax-storage-gc-runner-')),
+    serviceDirectory('tablemax-storage-gc-runner-'),
     'runner.cjs',
   );
   writeFileSync(script, bundle.outputFiles[0]!.text);
   const result = spawnSync(
     process.env.TABLEMAX_STORAGE_NODE ?? process.execPath,
-    ['--expose-gc', script],
+    ['--expose-gc', script, serviceDirectory('tablemax-storage-gc-')],
     { encoding: 'utf8', timeout: 30000, windowsHide: true },
   );
   expect(result.error).toBeUndefined();

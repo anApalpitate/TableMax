@@ -1,6 +1,6 @@
+import { serviceDirectory } from '../../../tools/test/fixtures/service-directory';
 import { expect, it } from 'vitest';
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { io, type Socket } from 'socket.io-client';
 import type { Command, CommandReply, RoomView } from '@tablemax/protocol';
@@ -11,8 +11,8 @@ import { createService } from './service';
 import { SqliteSaveRepository } from './save-repository';
 
 it('serializes open bids while accepting concurrent confirmations of the same saved price', async () => {
-  const dataDir = mkdtempSync(join(tmpdir(), 'tablemax-open-auction-'));
-  const webDir = mkdtempSync(join(tmpdir(), 'tablemax-open-web-'));
+  const dataDir = serviceDirectory('tablemax-open-auction-');
+  const webDir = serviceDirectory('tablemax-open-web-');
   writeFileSync(join(webDir, 'index.html'), '<html>local</html>');
   const config = { dataDir, webDir, host: '127.0.0.1', port: 0 };
   let service = await createService(config, {
@@ -196,8 +196,8 @@ it('serializes open bids while accepting concurrent confirmations of the same sa
 }, 30000);
 
 it('restores the bid and each private view on a paused SQLite restart', async () => {
-  const dataDir = mkdtempSync(join(tmpdir(), 'tablemax-open-migration-'));
-  const webDir = mkdtempSync(join(tmpdir(), 'tablemax-open-web-'));
+  const dataDir = serviceDirectory('tablemax-open-migration-');
+  const webDir = serviceDirectory('tablemax-open-web-');
   writeFileSync(join(webDir, 'index.html'), '<html>local</html>');
   const repository = new SqliteSaveRepository(dataDir);
   const predecessor = new RoomCoordinator(

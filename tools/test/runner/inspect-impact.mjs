@@ -195,8 +195,15 @@ function indexSources(root, inputs) {
           if (found) target = pathsOf(relative(root, found.resolvedFileName));
         }
       }
-      if (target && files.has(target)) link(target, file);
-      else uncertain.add(file);
+      if (target && files.has(target)) {
+        link(target, file);
+        // A typed consumer reads the declaration while the runtime still
+        // loads the JavaScript implementation. Keep both dependency edges.
+        if (/\.[cm]?tsx?$/.test(file) && /\.[cm]?js$/.test(target)) {
+          const declaration = target.replace(/\.([cm]?)js$/, '.d.$1ts');
+          if (files.has(declaration)) link(declaration, file);
+        }
+      } else uncertain.add(file);
     }
   }
   return { edges, link, uncertain, scanned };

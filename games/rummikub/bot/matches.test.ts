@@ -1,3 +1,4 @@
+import { serviceDirectory } from '../../../tools/test/fixtures/service-directory';
 import { deepStrictEqual } from 'node:assert';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -25,14 +26,11 @@ const timings: Record<
     passes: number;
     blockedGames: number;
     overReserve1500ms: number;
-    peakPath: string;
+    peakPath: string | null;
   }
 > = {};
 const fixtureRunId = randomUUID();
-const peakDirectory = resolve(
-  process.env.TABLEMAX_RUMMIKUB_PEAK_DIRECTORY ??
-    'artifacts/rummikub/validation/bot-peaks',
-);
+const peakDirectory = process.env.TABLEMAX_RUMMIKUB_PEAK_DIRECTORY;
 const replayPath = process.env.TABLEMAX_RUMMIKUB_PEAK_REPLAY;
 function projectFor(state: State, seatId: string): RummikubView {
   return project(state, { role: 'player', seatId });
@@ -68,7 +66,9 @@ async function decide(
     passes: 0,
     blockedGames: 0,
     overReserve1500ms: 0,
-    peakPath: resolve(peakDirectory, `${difficulty}-${fixtureRunId}.json`),
+    peakPath: peakDirectory
+      ? resolve(peakDirectory, `${difficulty}-${fixtureRunId}.json`)
+      : null,
   });
   timing.decisions++;
   if (elapsed >= 1500) timing.overReserve1500ms++;
@@ -83,39 +83,41 @@ async function decide(
   timing.maxRackTiles = Math.max(timing.maxRackTiles, view.self!.rack.length);
   if (elapsed > timing.longestMs) {
     timing.longestMs = elapsed;
-    mkdirSync(peakDirectory, { recursive: true });
-    writeFileSync(
-      timing.peakPath,
-      JSON.stringify(
-        {
-          dataClass: 'generated-private-strategy-test-fixture',
-          containsPrivateTestData: true,
-          productionData: false,
-          source: 'games/rummikub/bot/matches.test.ts',
-          fixtureRunId,
-          gameId: bot.gameId,
-          rulesVersion: bot.rulesVersion,
-          strategyId: bot.id,
-          strategyVersion: bot.version,
-          difficulty,
-          elapsedMs: elapsed,
-          randomSnapshot,
-          randomAfter: random.state,
-          view,
-          decision,
-          actions,
-          memory: null,
-          choice,
-          tableTileCount,
-          tableMeldCount: view.table.length,
-          rackTileCount: view.self!.rack.length,
-          heapAfterDecision: process.memoryUsage().heapUsed,
-          state,
-        },
-        null,
-        2,
-      ) + '\n',
-    );
+    if (peakDirectory && timing.peakPath) {
+      mkdirSync(peakDirectory, { recursive: true });
+      writeFileSync(
+        timing.peakPath,
+        JSON.stringify(
+          {
+            dataClass: 'generated-private-strategy-test-fixture',
+            containsPrivateTestData: true,
+            productionData: false,
+            source: 'games/rummikub/bot/matches.test.ts',
+            fixtureRunId,
+            gameId: bot.gameId,
+            rulesVersion: bot.rulesVersion,
+            strategyId: bot.id,
+            strategyVersion: bot.version,
+            difficulty,
+            elapsedMs: elapsed,
+            randomSnapshot,
+            randomAfter: random.state,
+            view,
+            decision,
+            actions,
+            memory: null,
+            choice,
+            tableTileCount,
+            tableMeldCount: view.table.length,
+            rackTileCount: view.self!.rack.length,
+            heapAfterDecision: process.memoryUsage().heapUsed,
+            state,
+          },
+          null,
+          2,
+        ) + '\n',
+      );
+    }
   }
   expect(choice.memory).toBeNull();
   expect(rules.isLegalAction!(state, choice.action, decision.seatId)).toBe(
@@ -142,6 +144,8 @@ describe('Rummikub complete seeded local strategy matches', () => {
       expect(
         Number.isInteger(repeatCount) && repeatCount >= 1 && repeatCount <= 32,
       ).toBe(true);
+      const output = peakDirectory ?? serviceDirectory('rummikub-replay-');
+      mkdirSync(output, { recursive: true });
       const profiler =
         process.env.TABLEMAX_RUMMIKUB_CPU_PROFILE === '1'
           ? new Session()
@@ -183,20 +187,22 @@ describe('Rummikub complete seeded local strategy matches', () => {
         if (repeat === 0) firstChoice = choice;
         else expect(choice).toEqual(firstChoice);
       }
+      expect(choice).toEqual(fixture.choice);
+      expect(random.state).toEqual(fixture.randomAfter);
       const elapsedMs = Math.max(...samples.map((sample) => sample.elapsedMs));
       if (profiler) {
         const result = await profiler.post('Profiler.stop');
         const path = resolve(
-          peakDirectory,
+          output,
           'profiles',
           `${fixture.difficulty}-${fixtureRunId}-replay.cpuprofile`,
         );
-        mkdirSync(resolve(peakDirectory, 'profiles'), { recursive: true });
+        mkdirSync(resolve(output, 'profiles'), { recursive: true });
         writeFileSync(path, JSON.stringify(result.profile) + '\n');
         profiler.disconnect();
       }
       const path = resolve(
-        peakDirectory,
+        output,
         `${fixture.difficulty}-${fixtureRunId}-replay.json`,
       );
       writeFileSync(

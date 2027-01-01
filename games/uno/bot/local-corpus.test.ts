@@ -1,6 +1,7 @@
+import { serviceDirectory } from '../../../tools/test/fixtures/service-directory';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import {
   readUnoLearningCorpus,
@@ -12,9 +13,7 @@ import { legalActions, project } from '../rules';
 import { fixture } from '../rules/test-fixtures';
 
 it('imports only the surviving recorded branch of a naturally finished UNO segment', () => {
-  const temporaryRoot = resolve(process.env.TABLEMAX_TEST_TMP_ROOT ?? 'tmp');
-  mkdirSync(temporaryRoot, { recursive: true });
-  const directory = mkdtempSync(join(temporaryRoot, 'uno-learning-corpus-'));
+  const directory = serviceDirectory('uno-learning-corpus-');
   const path = join(directory, 'decisions.jsonl');
   const state = fixture({
     a: ['red-skip-a', 'red-9-a', 'blue-5-a'],
@@ -186,11 +185,7 @@ it('imports only the surviving recorded branch of a naturally finished UNO segme
 });
 
 it('resumes a frozen training checkpoint without accepting newer competing writes', () => {
-  const temporaryRoot = resolve(process.env.TABLEMAX_TEST_TMP_ROOT ?? 'tmp');
-  mkdirSync(temporaryRoot, { recursive: true });
-  const directory = mkdtempSync(
-    join(temporaryRoot, 'uno-training-checkpoint-'),
-  );
+  const directory = serviceDirectory('uno-training-checkpoint-');
   const path = join(directory, 'checkpoint.json');
   const initial = { labelled: [] as number[] };
   const first = openTrainingCheckpoint(path, 'frozen-inputs', initial);

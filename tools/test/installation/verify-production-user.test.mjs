@@ -1,7 +1,8 @@
+import { testDirectory } from '../fixtures/owned-directory.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -99,12 +100,6 @@ ${script}
   assert.ifError(result.error);
   assert.equal(result.status, 0, result.stderr || result.stdout);
   return result.stdout.trim();
-}
-
-async function fixture() {
-  const parent = path.join(repository, 'tmp');
-  await mkdir(parent, { recursive: true });
-  return mkdtemp(path.join(parent, 'production-user-unit-'));
 }
 
 test(
@@ -271,8 +266,8 @@ if ($taskEnvironment.entrypoints.Count -ne $taskExpectedEntrypoints.Count) { thr
 test(
   'method CLI binds both tracked PS sources and rejects duplicate or changed declarations',
   { skip: !windows },
-  async () => {
-    const root = await fixture();
+  async (t) => {
+    const root = testDirectory(t, 'production-user-unit-');
     const records = [];
     for (const sourcePath of [parentPath, childPath]) {
       const bytes = await readFile(sourcePath);
@@ -328,8 +323,8 @@ Assert-TaskRejected { Get-TaskExecutionMethod ${quote(nodePath)} ${quote(entrypo
 test(
   'environment preflight validates inputs, child syntax and required commands without account actions',
   { skip: !windows },
-  async () => {
-    const root = await fixture();
+  async (t) => {
+    const root = testDirectory(t, 'production-user-unit-');
     const entrypoint = path.join(root, 'entry.mjs');
     const invalidChild = path.join(root, 'invalid.ps1');
     await writeFile(entrypoint, 'export {};\n', { flag: 'wx' });
@@ -356,8 +351,8 @@ Assert-TaskRejected { Assert-TaskAcceptanceEnvironment ${quote(systemPowerShell)
 test(
   'child content copy, method identity and self-check reject overwrite or changed bytes',
   { skip: !windows },
-  async () => {
-    const root = await fixture();
+  async (t) => {
+    const root = testDirectory(t, 'production-user-unit-');
     const copy = path.join(root, 'run.ps1');
     const output = runPowerShell(
       importFunctions(parentPath, parentFunctions) +
@@ -383,8 +378,8 @@ Assert-TaskRejected { Assert-TaskChildSource ${quote(copy)} $taskCopied }
 test(
   'isolated Node invocation preserves UTF-8 streams and actual zero/nonzero exit codes',
   { skip: !windows },
-  async () => {
-    const root = await fixture();
+  async (t) => {
+    const root = testDirectory(t, 'production-user-unit-');
     const script = path.join(root, '参数 空格.mjs');
     const firstLog = path.join(root, 'explicit.log');
     const secondLog = path.join(root, 'fallback.log');
@@ -419,8 +414,8 @@ Assert-TaskRejected { Invoke-TaskNode ${quote(script)} @('invalid\\') ${quote(pa
 test(
   'execution receipt preserves raw child proof and successful cleanup independently of later binding',
   { skip: !windows },
-  async () => {
-    const root = await fixture();
+  async (t) => {
+    const root = testDirectory(t, 'production-user-unit-');
     const proof = path.join(root, 'shipping-executable-checks-full.json');
     const isolation = path.join(root, 'isolated-account.json');
     const delivery = path.join(root, 'delivery.json');

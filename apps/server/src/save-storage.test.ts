@@ -1,15 +1,14 @@
+import { serviceDirectory } from '../../../tools/test/fixtures/service-directory';
 import { describe, expect, it, vi } from 'vitest';
 import { DatabaseSync } from 'node:sqlite';
 import {
   copyFileSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   readdirSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { RoomCoordinator, token, type Save } from '@tablemax/platform-core';
 import type { Command } from '@tablemax/protocol';
@@ -18,7 +17,7 @@ import { SqliteSaveRepository } from './save-repository';
 import { readCurrentSave, readJournalSave } from './save-audit';
 import { DATA_IDENTITY_FILE, ROOM_FORMAT } from './data-compatibility';
 
-const directory = () => mkdtempSync(join(tmpdir(), 'tablemax-storage-'));
+const directory = () => serviceDirectory('tablemax-storage-');
 function save(revision = 0): Save {
   return {
     formatVersion: 1,

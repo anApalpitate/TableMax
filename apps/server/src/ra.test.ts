@@ -1,7 +1,7 @@
+import { serviceDirectory } from '../../../tools/test/fixtures/service-directory';
 import type { BotDifficulty } from '@tablemax/game-sdk';
 import { describe, expect, it } from 'vitest';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import type { Command } from '@tablemax/protocol';
 import { RoomCoordinator, type Save } from '@tablemax/platform-core';
 import { bot } from '../../../games/ra/bot';
@@ -329,12 +329,7 @@ describe('Ra retail third printing', () => {
   });
 
   it('persists and rolls back an auction, disaster and draw through SQLite', async () => {
-    const task = resolve(
-      'tmp',
-      process.env.TABLEMAX_TASK_ID ?? 'ra-play-20261116',
-    );
-    mkdirSync(task, { recursive: true });
-    const path = mkdtempSync(join(task, 'ra-db-'));
+    const path = serviceDirectory('ra-db-');
     const rigged = {
       ...rules,
       initialize(ctx: Parameters<typeof rules.initialize>[0]) {
@@ -426,7 +421,6 @@ describe('Ra retail third printing', () => {
       expect((await play(bidder, choice)).ok).toBe(true);
     } finally {
       repository.close();
-      rmSync(path, { recursive: true, force: true });
     }
   });
 });
@@ -520,12 +514,7 @@ describe('Ra strategy styles', () => {
   });
 
   it('runs Mischief in the real Worker and resumes its SQLite state', async () => {
-    const taskRoot = resolve(
-      'tmp',
-      process.env.TABLEMAX_TASK_ID ?? 'ra-bot-rise-20261126',
-    );
-    mkdirSync(taskRoot, { recursive: true });
-    const output = mkdtempSync(join(taskRoot, 'ra-worker-'));
+    const output = serviceDirectory('ra-worker-');
     const workerPath = join(output, 'bot-worker.cjs');
     const strategyPath = join(output, 'ra.cjs');
     await Promise.all([

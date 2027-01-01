@@ -1,13 +1,13 @@
+import { serviceDirectory } from '../../../tools/test/fixtures/service-directory';
 import { it, expect, vi } from 'vitest';
 import { EventEmitter } from 'node:events';
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { WorkerBotExecutor, type WorkerDiagnostic } from './bot-executor';
 import type { RoomCoordinator } from '@tablemax/platform-core';
 
 it('terminates a synchronous infinite strategy loop without blocking the service thread', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'tablemax-worker-'));
+  const dir = serviceDirectory('tablemax-worker-');
   const path = join(dir, 'loop.cjs');
   writeFileSync(path, 'while (true) {}');
   const executor = new WorkerBotExecutor(path);
@@ -21,7 +21,7 @@ it('terminates a synchronous infinite strategy loop without blocking the service
 });
 
 it('applies the 32MiB limit in a real Worker isolate', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'tablemax-worker-limit-'));
+  const dir = serviceDirectory('tablemax-worker-limit-');
   const path = join(dir, 'limits.cjs');
   writeFileSync(
     path,
@@ -36,7 +36,7 @@ it('applies the 32MiB limit in a real Worker isolate', async () => {
 });
 
 it('honors the two-second hard cancellation while the Worker runs a synchronous loop', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'tablemax-worker-deadline-'));
+  const dir = serviceDirectory('tablemax-worker-deadline-');
   const path = join(dir, 'deadline.cjs');
   writeFileSync(path, 'while (true) {}');
   const executor = new WorkerBotExecutor(path);
@@ -58,7 +58,7 @@ it('honors the two-second hard cancellation while the Worker runs a synchronous 
 });
 
 it('observes lifecycle timings without exposing strategy payload or changing successful results', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'tablemax-worker-diagnostic-'));
+  const dir = serviceDirectory('tablemax-worker-diagnostic-');
   const path = join(dir, 'result.cjs');
   writeFileSync(
     path,
@@ -95,9 +95,7 @@ it('observes lifecycle timings without exposing strategy payload or changing suc
 });
 
 it('retains failed-result and cancellation semantics when lifecycle diagnostics are enabled', async () => {
-  const dir = mkdtempSync(
-    join(tmpdir(), 'tablemax-worker-diagnostic-failure-'),
-  );
+  const dir = serviceDirectory('tablemax-worker-diagnostic-failure-');
   const failed = join(dir, 'failed.cjs');
   writeFileSync(
     failed,

@@ -21,8 +21,9 @@ import { TestHistory } from './history.mjs';
 import { runUnitTests } from './run-unit.mjs';
 
 function fixture(t) {
-  mkdirSync('tmp', { recursive: true });
-  const root = mkdtempSync(resolve('tmp/efficiency-verification-'));
+  const parent = process.env.TABLEMAX_TASK_TMP ?? 'tmp';
+  mkdirSync(parent, { recursive: true });
+  const root = mkdtempSync(resolve(parent, 'efficiency-verification-'));
   const result = { root };
   t.after(() => {
     result.history?.close();

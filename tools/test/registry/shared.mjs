@@ -1,6 +1,10 @@
 import { gameScopes } from './domains.mjs';
 export default [
   [
+    'tools/test/fixtures/owned-directory.test.mjs',
+    { scopes: ['tooling'], preset: { complete: false } },
+  ],
+  [
     'packages/game-sdk/src/compatibility.test.mjs',
     { scopes: ['shared'], preset: { complete: true } },
   ],
@@ -428,6 +432,25 @@ export default [
   [
     'tools/test/platform/verify-table-kit.mjs',
     ['shared', 'box', ...gameScopes],
+  ],
+  [
+    'tools/test/platform/verify-table-interruptions.mjs',
+    {
+      scopes: [
+        'shared',
+        'box',
+        'game:uno',
+        'game:avalon',
+        'game:manila',
+        'game:power-grid',
+      ],
+      reads: [
+        'games/uno/index.ts',
+        'games/avalon/index.ts',
+        'games/manila/index.ts',
+        'games/power-grid/index.ts',
+      ],
+    },
   ],
   [
     'tools/test/platform/verify-table-actions.mjs',

@@ -5,12 +5,12 @@ import {
 if (isDirectExecution(import.meta.url)) assertWorkspaceRoot();
 
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import test from 'node:test';
+import { testDirectory } from '../test/fixtures/owned-directory.mjs';
 import { createHash } from 'node:crypto';
 import {
   copyFile,
   mkdir,
-  mkdtemp,
   readFile,
   readdir,
   rename,
@@ -25,9 +25,11 @@ import { packService } from './service-brotli.mjs';
 
 // Reuse a frozen build's exact outputs; never rebuild or change delivery files.
 const require = createRequire(import.meta.url);
-const task = resolve(process.env.TABLEMAX_TEST_TMP ?? 'tmp');
-await mkdir(task, { recursive: true });
-const folder = await mkdtemp(join(task, 'service-brotli-test-'));
+const folder = testDirectory(
+  test,
+  'service-brotli-test-',
+  process.env.TABLEMAX_TEST_TMP,
+);
 const sourceRoot = resolve('build/shared-runtime');
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const results = [];
@@ -154,13 +156,9 @@ test('exact compiled bot bytes and all exports load and decide in real productio
     deadlineMs: 2000,
     decisions: results,
   };
-  await writeFile(
-    join(folder, 'pokemon-bot-results.json'),
-    JSON.stringify(evidence, null, 2) + '\n',
-  );
   t.diagnostic(
     JSON.stringify({
-      evidence: join(folder, 'pokemon-bot-results.json'),
+      evidence,
       sourceBytes: fixtureData.result.sourceBytes,
       payloadBytes: fixtureData.result.payloadBytes,
       loaderBytes: fixtureData.result.loaderBytes,

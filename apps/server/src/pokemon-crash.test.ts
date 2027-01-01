@@ -1,9 +1,9 @@
+import { serviceDirectory } from '../../../tools/test/fixtures/service-directory';
 import { it, expect } from 'vitest';
 import { build } from 'esbuild';
 import { spawn } from 'node:child_process';
 import { join, resolve } from 'node:path';
-import { mkdtempSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { io, type Socket } from 'socket.io-client';
 import type { RoomView, CommandReply, Command } from '@tablemax/protocol';
 import { prepareModuleFixture } from '../../../tools/test/fixtures/prepare-module-fixture';
@@ -31,7 +31,7 @@ it.each([
 ])(
   'V15 recovers a real SIGKILL at $id confirmed ability boundary without revealing another seat',
   async ({ id, playerCount, actions }) => {
-    const dir = mkdtempSync(join(tmpdir(), 'tablemax-pokemon-kill-')),
+    const dir = serviceDirectory('tablemax-pokemon-kill-'),
       webDir = join(dir, 'web');
     mkdirSync(webDir);
     writeFileSync(join(webDir, 'index.html'), '<html>fixture</html>');
