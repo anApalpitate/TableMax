@@ -1,18 +1,19 @@
 # 工具索引
 
-工具已由 `scripts/` 统一迁入 `tools/`，按用途分目录，不另建 npm 包。现有 pnpm 命令名与根目录维护 PowerShell 入口保持不变；直接脚本调用使用下列新路径，旧路径不提供转发。
+先用 `node tools/test/runner/inspect-impact.mjs --git` 查看建议范围，用 `pnpm test -- --help` 选择验证入口。两者都不执行测试。实际写入前按[任务流程](maintenance/README.md#开发任务的开始与收尾)登记。
 
-| 要做的事                   | 分类入口                             | 常用入口与影响                                                        |
-| -------------------------- | ------------------------------------ | --------------------------------------------------------------------- |
-| 开发、启动                 | [dev](dev/README.md)                 | `pnpm dev`／`pnpm start`；构建或启动进程                              |
-| 双端 3D 中期试玩           | [pilot](pilot/README.md)             | 根目录 `TableMax-Pilot.cmd`，只开独立试验桌                           |
-| 准备运行时、构建、组装     | [build](build/README.md)             | `pnpm setup:desktop`／`pnpm build`／`pnpm assemble:win`；写缓存与构建 |
-| 完整EXE、安装候选与发布    | [release](release/README.md)         | 候选封包／签名／验证／推广分门禁；发布需明确授权                      |
-| 按范围验证、查询历史       | [test](test/README.md)               | `pnpm test -- --scope=<范围>`；默认静音，按实际范围选择               |
-| 生成、转换与审计资源       | [assets](assets/README.md)           | 按平台／游戏／规则资料分类；可能写正式素材或清单                      |
-| 空间、预算、内存和策略分析 | [analysis](analysis/README.md)       | 各工具分别说明只读报告、模拟或写入参数                                |
-| 清理、压缩、自动收尾       | [maintenance](maintenance/README.md) | PowerShell 入口归入 `scripts/`；预览、精确清单与保护继续生效          |
-| 工作区与迁移辅助           | [shared](shared/README.md)           | 跨分类内部接口；测试历史身份兼容                                      |
+| 要做的事                   | 分类入口                                                         | 常用入口与影响                                                        |
+| -------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------- |
+| 开发、启动                 | [dev](dev/README.md)                                             | `pnpm dev`／`pnpm start`；构建或启动进程                              |
+| 作者模块契约               | [游戏接入](../docs/reference/game-development.md#作者模块与契约) | `node tools/author/cli.mjs check tools/author/template` 只读检查      |
+| 双端 3D 中期试玩           | [pilot](pilot/README.md)                                         | 根目录 `TableMax-Pilot.cmd`，只开独立试验桌                           |
+| 准备运行时、构建、组装     | [build](build/README.md)                                         | `pnpm setup:desktop`／`pnpm build`／`pnpm assemble:win`；写缓存与构建 |
+| 完整EXE、安装候选与发布    | [release](release/README.md)                                     | 候选封包／签名／验证／推广分门禁；发布需明确授权                      |
+| 按范围验证、查询历史       | [test](test/README.md)                                           | `pnpm test -- --scope=<范围>`；默认静音，按实际范围选择               |
+| 生成、转换与审计资源       | [assets](assets/README.md)                                       | 按平台／游戏／规则资料分类；可能写正式素材或清单                      |
+| 空间、预算、内存和策略分析 | [analysis](analysis/README.md)                                   | 各工具分别说明只读报告、模拟或写入参数                                |
+| 清理、压缩、自动收尾       | [maintenance](maintenance/README.md)                             | PowerShell 入口归入 `scripts/`；预览、精确清单与保护继续生效          |
+| 工作区与迁移辅助           | [shared](shared/README.md)                                       | 跨分类内部接口；测试历史身份兼容                                      |
 
 Node／Python 工具从项目根目录运行，Node 子进程显式使用项目工作目录。PowerShell 维护默认按脚本位置定位源码根，保留受校验的 `-ProjectRoot`。参数、证据及产物位置沿用现有行为，迁移不扩大执行或删除范围。
 

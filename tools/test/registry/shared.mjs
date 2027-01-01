@@ -1,6 +1,18 @@
 import { gameScopes } from './domains.mjs';
 export default [
   [
+    'tools/test/support/audio-audit.test.mjs',
+    { scopes: ['tooling'], preset: { complete: false } },
+  ],
+  [
+    'tools/test/games/modern-art/verify-modern-art-audio.mjs',
+    { scopes: ['shared', 'game:modern-art'], runOn: 'windows' },
+  ],
+  [
+    'tools/test/games/power-grid/verify-power-grid-audio.mjs',
+    { scopes: ['shared', 'game:power-grid'], runOn: 'windows' },
+  ],
+  [
     'tools/test/fixtures/owned-directory.test.mjs',
     { scopes: ['tooling'], preset: { complete: false } },
   ],
@@ -161,7 +173,10 @@ export default [
   ['tools/release/delivery-paths.test.mjs', ['tooling']],
   ['tools/shared/application-update.test.mjs', ['tooling', 'shared']],
   ['tools/release/catalog-history.test.mjs', ['tooling', 'shared']],
-  ['tools/author/author.test.mjs', ['tooling', 'shared']],
+  [
+    'tools/author/author.test.mjs',
+    { scopes: ['tooling', 'shared'], preset: { complete: false } },
+  ],
   [
     'tools/test/platform/verify-save-storage-games.mjs',
     ['shared', 'box', 'tooling', ...gameScopes],
@@ -210,7 +225,6 @@ export default [
   ['tools/build/service-proxy.test.mjs', ['box', 'shared', 'tooling']],
   ['tools/build/introduction-resources.test.mjs', ['box', 'shared', 'tooling']],
   ['tools/test/platform/verify-package-crash.mjs', ['shared', 'tooling']],
-  ['tools/author/verify-author-platform.mjs', ['box', 'shared', 'tooling']],
   [
     'tools/test/platform/verify-package-library.mjs',
     { scopes: ['box', 'shared', 'tooling'], runOn: 'windows' },

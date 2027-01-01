@@ -262,7 +262,7 @@ Windows x64 完整 installer EXE 按[交付容量门禁](release.md#本地交付
 
 运行 `node tools/release/game-packages.mjs --key=<受保护私钥路径>` 生成独立代码／资源 ZIP、签名目录及完整玩法离线 ZIP；单游戏加 `--game=<id>`。私钥默认由 `TABLEMAX_GAME_SIGNING_KEY` 指定，禁止提交、复制进运行目录或输出日志；当前本地配置 `secrets/game-release-ed25519.pem` 受 Git 忽略和当前用户 ACL 保护，程序只内置公钥。`node --import tsx tools/release/verify-game-packages.mjs` 检查签名、闭包、逐文件哈希和资源独立指纹。
 
-单游戏 `node tools/build/build.mjs --only=game:<id>` 只读取目标游戏与公共依赖，输出到独立缓存；同时开发不组装中心运行目录。并发构建检查 `tools/build/verify-concurrent-games.mjs`，作者接入检查 `tools/author/verify-author-platform.mjs <冻结平台目录> <独立证据目录>`。最终组装／便携打包必须等待开发服务与浏览器退出。检查保持历史低通过率排序，失败停线遵守[统一阈值](validation.md#历史通过率与失败阈值)；修正后只重跑受影响项。
+单游戏 `node tools/build/build.mjs --only=game:<id>` 只读取目标游戏与公共依赖，输出到独立缓存；同时开发不组装中心运行目录。并发构建检查 `tools/build/verify-concurrent-games.mjs`，作者模块检查见[源码接入](game-development.md#作者模块与契约)。最终组装／便携打包必须等待开发服务与浏览器退出。检查保持历史低通过率排序，失败停线遵守[统一阈值](validation.md#历史通过率与失败阈值)；修正后只重跑受影响项。
 
 安装数据通过私有配置 `gamesDir` 明确指向便携根 `games/`，不依赖当前目录，也不回退 C 盘。管理员使用游戏库的包管理刷新、更新、导入、取消、设为选局版本和卸载；原生导入经受管文件选择器，浏览器管理员可选择离线 ZIP。各端只访问主机网页／资源；资源 URL 含固定发行哈希。缺包时仍启动盒子，数据库原样保留，补齐原包后暂停恢复。
 

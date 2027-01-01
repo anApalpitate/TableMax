@@ -14,6 +14,12 @@ import { preparePlan } from './plan.mjs';
 import { cleanCommit, localCoverage } from './source-receipts.mjs';
 
 assertWorkspaceRoot();
+if (process.argv.length === 3 && process.argv[2] === '--help') {
+  console.log(
+    'node tools/test/runner/verify-local.mjs --scope=<scope> <files... | --changes=owned.json | --snapshot=id [--mac-task=id]> [--run]\nPreview by default. --run needs a separate active verification task. See tools/test/desktop/README.md.',
+  );
+  process.exit(0);
+}
 const { values, positionals, tokens } = parseArgs({
   options: {
     scope: { type: 'string' },

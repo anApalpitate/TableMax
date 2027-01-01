@@ -26,6 +26,48 @@ export function requiredTargets(script) {
   return targets;
 }
 
+// The direct CLI can run only an existing, registered no-argument Node
+// preset. Never turn an arbitrary file path or a manual harness into a command.
+export function exactNodePlan(
+  root,
+  scope,
+  files,
+  target = process.platform + '-' + process.arch,
+) {
+  const allowed = parseScope(scope);
+  const candidates = new Map(
+    presetCandidates(root, { includePlatforms: true })
+      .filter((c) => c.runtime === 'node')
+      .map((c) => [c.script, c]),
+  );
+  const seen = new Set();
+  if (!files.length) throw Error('Choose an exact registered Node test file');
+  const tests = files.map((input) => {
+    const path = input.replaceAll('\\', '/');
+    const candidate = candidates.get(path);
+    if (!candidate || !path.endsWith('.test.mjs'))
+      throw Error(
+        'Expected a registered Node preset. Use a reviewed plan for ' + input,
+      );
+    if (seen.has(path)) throw Error('Duplicate Node test: ' + input);
+    seen.add(path);
+    if (!allowsScope(allowed, candidate.scopes))
+      throw Error(
+        'Test is outside the selected scope: ' +
+          input +
+          ' (requires ' +
+          candidate.scopes.join(',') +
+          ')',
+      );
+    if (!requiredTargets(path).includes(target))
+      throw Error(
+        'Test requires ' + requiredTargets(path).join(' or ') + ': ' + input,
+      );
+    return candidate;
+  });
+  return { version: 2, tests };
+}
+
 export function routePath(file) {
   if (verificationScopes[file] && /\.test\./.test(file))
     return { risk: 'tooling', targets: requiredTargets(file) };

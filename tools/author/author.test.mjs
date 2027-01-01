@@ -1,4 +1,7 @@
 import test from 'node:test';
+import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { testDirectory } from '../test/fixtures/owned-directory.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, cp, writeFile, readFile, rm, mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -117,4 +120,26 @@ test('media changes leave author code unchanged and remain separately hashed', a
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test('source CLI reports the checked protocol and rejects retired creation without writing', async (t) => {
+  const dir = testDirectory(t, 'author-cli-');
+  const cli = (...args) =>
+    spawnSync(process.execPath, ['tools/author/cli.mjs', ...args], {
+      encoding: 'utf8',
+    });
+  const result = cli('check', 'tools/author/template');
+  assert.equal(result.status, 0, result.stderr);
+  const manifest = JSON.parse(
+    await readFile('tools/author/template/game-module.json', 'utf8'),
+  );
+  assert.equal(
+    JSON.parse(result.stdout).contract,
+    manifest.compatibility.protocol,
+  );
+  const target = resolve(dir, 'new');
+  const rejected = cli('create', target);
+  assert.equal(rejected.status, 1);
+  assert.match(rejected.stderr, /games\/template/);
+  assert.equal(existsSync(target), false);
 });

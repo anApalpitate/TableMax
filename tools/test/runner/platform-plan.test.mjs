@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { combineRegistry, owners } from '../registry/index.mjs';
 import {
   platformPlan,
+  exactNodePlan,
   registrationProblems,
   requiredTargets,
   routePath,
@@ -286,4 +287,34 @@ test('explicit tool and type inputs retain all readers without dispatching a nat
         item.id === 'darwin-arm64/tools/build/dependency-boundaries.test.mjs',
     ),
   );
+});
+
+test('exact Node selectors require reviewed presets, their complete scope and a compatible local target', () => {
+  const root = process.cwd(),
+    path = 'tools/maintenance/read-doc.test.mjs';
+  const select = (files, scope = 'tooling', target = 'darwin-arm64') =>
+    exactNodePlan(root, scope, files, target);
+  const plan = select([path.replaceAll('/', '\\')]);
+  assert.equal(plan.version, 2);
+  assert.equal(plan.tests.length, 1);
+  assert.deepEqual(plan.tests[0].nodeArgs, ['--test']);
+  assert.equal(plan.tests[0].script, path);
+  assert.throws(() => select([path, path]), /Duplicate/);
+  assert.throws(
+    () =>
+      select(
+        ['tools/test/desktop/macos-entry.test.mjs'],
+        'shared,tooling',
+        'win32-x64',
+      ),
+    /requires darwin/,
+  );
+  assert.throws(() => select(['tools/dev/mac.test.mjs']), /outside/);
+  for (const file of [
+    'tools/maintenance/read-doc.mjs',
+    '../test.mjs',
+    'tools/pilot/test/room.test.mjs',
+    'missing.test.mjs',
+  ])
+    assert.throws(() => select([file], 'full'), /registered Node preset/);
 });

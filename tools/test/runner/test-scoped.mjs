@@ -19,6 +19,18 @@ import {
 import { selectUnitTests, validateBatchScope } from './scopes.mjs';
 
 const args = process.argv.slice(2).filter((arg) => arg !== '--');
+const usage = [
+  'pnpm test -- --scope=<box|shared|tooling|game:id|full> [--list]',
+  '  [exact.test.ts ... | exact.test.ts --match=literal | --layer=quick|source|signed]',
+  '  [registered.test.mjs ... | --plan=file.json | --preset=rules,ui,resources,tooling --changes=owned.json]',
+  'Use one mode per call. --force is available for v2 plans and Node presets.',
+  'Preview changed work with node tools/test/runner/inspect-impact.mjs --git',
+  'See tools/test/README.md for scope, prerequisites and remaining checks.',
+].join('\n');
+if (args.length === 1 && args[0] === '--help') {
+  console.log(usage);
+  process.exit(0);
+}
 function option(name) {
   const matches = args.filter((arg) => arg.startsWith(`--${name}=`));
   if (matches.length > 1) throw new Error(`Duplicate --${name} option`);
@@ -49,9 +61,18 @@ if (
       !['--list', '--force'].includes(arg),
   )
 )
-  throw new Error(
-    'Usage: node tools/test/runner/test-scoped.mjs --scope=<scope> [exact.test.ts [--match=literal] | --layer=quick|source|signed | --plan=<plan.json> | --preset=<rules,ui,resources,tooling> --changes=<owned.json>] [--list] [--force (version 2 only)]',
-  );
+  throw new Error(usage);
+const nodeFiles = filters.some((file) => file.endsWith('.test.mjs'));
+if (
+  nodeFiles &&
+  (layer ||
+    match ||
+    planPath ||
+    preset ||
+    changesPath ||
+    !filters.every((file) => file.endsWith('.test.mjs')))
+)
+  throw Error('Run registered Node tests separately from other selectors');
 
 if ((layer || match) && (planPath || preset || force || changesPath))
   throw Error('Unit layers and case filters cannot modify a verification plan');
@@ -62,7 +83,8 @@ const managed = (id) => {
   if (!id || listOnly || process.env.TABLEMAX_TEST_HISTORY_DIR) return;
   if (!activeTask(process.cwd(), id))
     throw new Error(
-      'Open the task with task-close.ps1 begin before running: ' + id,
+      'Open a task before running (see tools/maintenance/README.md or docs/reference/apple-silicon.md): ' +
+        id,
     );
   if (process.env.TABLEMAX_TASK_ID && process.env.TABLEMAX_TASK_ID !== id)
     throw new Error('Scene plan belongs to another task');
@@ -145,14 +167,20 @@ function openHistory(TestHistory) {
   }
   return new TestHistory(root);
 }
-if (planPath || preset) {
+if (planPath || preset || nodeFiles) {
   if (preset && (planPath || !changesPath))
     throw new Error('Presets require --changes and cannot include --plan');
-  if (filters.length)
+  if (filters.length && !nodeFiles)
     throw new Error('Batch plans cannot include Vitest file filters');
-  const raw = preset
-    ? { version: 2 }
-    : JSON.parse(readFileSync(planPath, 'utf8'));
+  const raw = nodeFiles
+    ? (await import('./platform-plan.mjs')).exactNodePlan(
+        process.cwd(),
+        scope,
+        filters,
+      )
+    : preset
+      ? { version: 2 }
+      : JSON.parse(readFileSync(planPath, 'utf8'));
   if (
     raw.sceneInputs &&
     raw.tests?.length &&

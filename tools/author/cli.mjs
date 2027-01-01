@@ -10,6 +10,12 @@ import { runIsolatedDevelopment } from './isolated-dev.mjs';
 import { createBlob } from '../release/game-package-format.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const [command, directory, ...args] = process.argv.slice(2);
+if (command === '--help' && !directory) {
+  console.log(
+    'node tools/author/cli.mjs check|build|verify <directory>\nUse games/template in the source tree. create requires the historical frozen toolkit.',
+  );
+  process.exit(0);
+}
 if (
   !directory ||
   args.some((arg) => !arg.startsWith('--platform=') && arg !== '--no-browser')
@@ -18,21 +24,30 @@ if (
     'Usage: tablemax-author create|check|build|verify|package|dev <directory> [--platform=<frozen runtime>] [--no-browser]',
   );
 if (command === 'create') {
+  if (
+    !existsSync(resolve(here, 'toolkit-manifest.json')) ||
+    !existsSync(resolve(here, 'public'))
+  )
+    throw new Error(
+      'create requires the retired frozen toolkit. Use games/template in the source tree.',
+    );
+  const freeze = JSON.parse(
+    await readFile(resolve(here, 'toolkit-manifest.json'), 'utf8'),
+  );
+  const files = freeze.files.filter((file) => file.path.startsWith('public/'));
+  if (!files.length) throw new Error('Missing frozen public files');
   const target = resolve(directory);
   await mkdir(target, { recursive: false });
   await cp(resolve(here, 'template'), target, { recursive: true });
   await cp(resolve(here, 'public'), resolve(target, 'public'), {
     recursive: true,
   });
-  const freeze = JSON.parse(
-    await readFile(resolve(here, 'toolkit-manifest.json'), 'utf8'),
-  );
   await writeFile(
     resolve(target, 'public-freeze.json'),
     JSON.stringify(
       {
         schemaVersion: 1,
-        files: freeze.files.filter((file) => file.path.startsWith('public/')),
+        files,
       },
       null,
       2,
@@ -89,7 +104,7 @@ if (command === 'create') {
     JSON.stringify({
       gameId: result.manifest.id,
       files: result.files.length,
-      contract: 7,
+      contract: result.manifest.compatibility.protocol,
     }),
   );
 } else if (command === 'build' || command === 'verify') {

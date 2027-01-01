@@ -89,21 +89,15 @@ SDK 正文见 [源码](../../packages/game-sdk/src/index.ts)。`decisions(state)
 
 历史实现曾使用 `restoreOnly` 标记非当前发行，旧大厅开局和旧终局再玩切到当时当前发行。2026-12-20 切换源码的运行入口只接纳当前构建签名映射中的正式存档发行。原对局内部下一轮／下一小局仍使用原发行；当前模块损坏只从本EXE本地载荷修复。移出当前库的历史发行使用匹配的原完整 EXE 继续。
 
-框架例子见 [核心测试](../../packages/platform-core/src/room.test.ts)、[真实通信与 SQLite 测试](../../apps/server/src/platform.test.ts)、[强制终止恢复](../../apps/server/src/crash.test.ts)、[Worker 取消](../../apps/server/src/bot-executor.test.ts)。`pnpm check` 跑全部工程检查，`pnpm build` 构建，`pnpm verify:desktop` 验证真实窗口／手机模拟／人机整局／回退／重启。具体证据与实机限制统一在开发环境维护。
+框架例子见 [核心测试](../../packages/platform-core/src/room.test.ts)、[真实通信与 SQLite 测试](../../apps/server/src/platform.test.ts)、[强制终止恢复](../../apps/server/src/crash.test.ts)、[Worker 取消](../../apps/server/src/bot-executor.test.ts)。[按范围验证](../../tools/test/README.md#日常选测)覆盖源码与签名检查，`pnpm build` 构建，`pnpm verify:desktop` 验证真实窗口／手机模拟／人机整局／回退／重启。具体证据与实机限制统一在开发环境维护。
 
 首版的 [规则测试](../../games/pokemon-encounters/rules/rules.test.ts) 和 [恢复测试](../../games/pokemon-encounters/rules/recovery.test.ts) 是完整能力与 D01–D13 的接入例子；[强制退出测试](../../apps/server/src/pokemon-crash.test.ts) 用真实服务／SQLite 检查查看、传递和币面恢复。pnpm verify:game-ui 另运行合法存档 fixture 对应的真实能力 UI。当前交付与模拟边界见 [验收记录](acceptance.md)。
 
-## 独立作者工具包（2026-10-11）
+## 作者模块与契约
 
-本节追溯原安装型作者工具包，2026-10-12已停止公开导出；`tools/author/export-toolkit.mjs`明确拒绝执行。下述冻结CLI的 `package`候选与分发方法只属于历史验收，不是当前接入流程。现行作者直接在仓库维护模块源码、SDK、模板及资源，由完整EXE构建统一收录。
+在仓库内从 [games/template](../../games/template) 接入，由完整 EXE 统一收录。`node tools/author/cli.mjs check tools/author/template` 只检查作者示例的清单与依赖。`pnpm test -- --scope=tooling,shared tools/author/author.test.mjs` 验证构建、公开依赖边界和契约对局。独立工具包已停止导出，[原验收](../archive/delivery/acceptance-2026-10-09-to-12.md)只供追溯。
 
-`tools/author/export-toolkit.mjs` 导出冻结的 SDK、公开类型与宿主控件、模板、CLI 和清单，工程无需 `apps/` 私有源码。工具包安装锁定的本地依赖后，运行 `node cli.mjs create <新目录>`；在作者目录安装模板声明的精确依赖，使用 `check`、`build`、`verify`、`package` 命令。`package` 生成供项目审核的候选包，没有生产签名私钥；候选不能直接作为正式安装包。构建和规则／投影／动作／人机契约验证不要求修改中心名单。
-
-`node cli.mjs dev <作者目录> --platform=<冻结运行目录>` 只复制运行时白名单，为每次运行分配独立 runtime、data、browser、evidence 和回环端口。平台源码、正式数据库、其他游戏和凭证不复制；开发服务默认静音。共享 SDK 与锁文件由唯一维护者改动，作者工程验证冻结公共依赖哈希。不同游戏／作者任务可以并行，最终桌面组装与发布仍串行。
-
-媒体按 `gameId/路径` 提供稳定 ID，使用公开 `resourceUrl`，CSS 与 glob 由资源构建插件迁移。代码、公共资源和玩法资源各自有完整逐文件哈希。作者必须声明实际版本、玩家权限、预算和资源来源，审核通过后由项目签名目录分发。游戏规则、状态及人机策略版本不能因拆包机械递增。平台接入验收、实际包与实体设备边界见[当前验收](acceptance.md)。
-
-2026-10-11 当时目录字段精简后，旧包内嵌 `introduction`、`botIntroduction` 或 `guidance` 曾兼容读取，网络协议8与模块契约7／8独立管理。旧签名目录、发行ID及原包保持原字节。2026-12-20 新源码的正式目录从 `web/details.json` 读取详情，各字段由同一作者清单生成；缺少详情或当前契约声明须明确拒绝。网络协议8与模块协议8分别核验，游戏规则／状态／策略版本仍独立。
+共享 SDK 与锁文件由一个维护者修改。资源使用 `gameId/路径` 和 `resourceUrl`，声明授权来源、预算、玩家权限和实际版本。由同一作者清单生成 `web/details.json`，缺少详情或当前契约声明须明确拒绝。网络协议 8 与模块协议 8 分别核验，规则、状态和策略版本独立管理。保留旧签名目录、发行 ID 及原包字节。
 
 ## 退役配置与原局恢复（2026-10-11）
 

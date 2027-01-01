@@ -8,6 +8,7 @@
 | ------------------ | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | 日常反馈           | `pnpm test -- --scope=full --layer=quick`                                                    | 授权、提交、恢复、会话和每款游戏的代表例，约数秒。范围可以换成 `box`、`shared` 或 `game:uno`。                |
 | 指定文件或功能     | `pnpm test -- --scope=shared packages/platform-core/src/room.test.ts --match="player owner"` | 只跑该文件中名称包含指定文字的用例。省略 `--match` 跑整文件。                                                 |
+| Node 工具          | `pnpm test -- --scope=tooling tools/maintenance/read-doc.test.mjs --list`                    | 预览已登记预设。去掉 `--list` 执行。                                                                          |
 | 单游戏             | `pnpm test -- --scope=game:uno`                                                              | 该游戏的 Vitest 文件，含登记在该范围内的服务测试。跨范围联验和浏览器需另选。                                  |
 | 全部源码单测与集成 | `pnpm test -- --scope=full --layer=source`                                                   | 包括耗时的策略整局及真实 Worker，不需要正式预装材料。预留十几分钟，按机器和改动实测。                         |
 | 预装专项           | `pnpm test -- --scope=full --layer=signed`                                                   | 仅运行需要[已核验签名输入](runner/README.md#开发环境操作按变更范围选择检查)的 Vitest 文件。缺输入不能判通过。 |
