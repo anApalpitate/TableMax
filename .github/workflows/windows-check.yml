@@ -46,13 +46,28 @@ jobs:
           games/ra/rules/settlement.test.ts
           games/uno/table/travel.test.ts
           games/pokemon-encounters/table/field.test.ts
+      - name: Prepare WebView2 on the disposable runner
+        run: |
+          $client = 'Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+          $keys = @("HKLM:\SOFTWARE\WOW6432Node\$client","HKCU:\Software\$client")
+          if (-not (Get-ItemProperty -LiteralPath $keys -ErrorAction SilentlyContinue | Where-Object { $_.pv -and $_.pv -ne '0.0.0.0' })) {
+            $setup = Join-Path $env:RUNNER_TEMP 'MicrosoftEdgeWebview2Setup.exe'
+            Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $setup
+            $signature = Get-AuthenticodeSignature -FilePath $setup
+            if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'CN=Microsoft Corporation,') {
+              throw 'Invalid WebView2 bootstrapper signature'
+            }
+            $installer = Start-Process -FilePath $setup -ArgumentList '/silent','/install' -Wait -PassThru
+            if ($installer.ExitCode) { throw "WebView2 failed with $($installer.ExitCode)" }
+          }
+          pnpm exec node tools/dev/local.mjs doctor
       - name: Build development host and all games
         run: node tools/build/build.mjs --production --dual --jobs=2
       - name: Check saved tables on the Windows host
         run: |
           $snapshot = (Get-Content build/snapshots/latest-dual.json -Raw | ConvertFrom-Json).id
           if ($snapshot -notmatch '^[a-f0-9]{64}$') { throw 'Missing frozen snapshot' }
-          node tools/test/runner/verify-local.mjs --scope=full --snapshot=$snapshot --run
+          pnpm exec node tools/test/runner/verify-local.mjs --scope=full --snapshot=$snapshot --run
       - name: Close isolated task
         if: always() && steps.task.outcome == 'success'
         run: ./tools/maintenance/task-close.ps1 close $env:TABLEMAX_TASK_ID
