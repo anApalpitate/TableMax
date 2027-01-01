@@ -11,6 +11,9 @@
 - [桌游场景架构](visual/tabletop-scene-architecture.md)与[验证方案](visual/tabletop-scene-validation.md)于 2026-12-25 完成源码切换后归档。场景、反例、恢复及未验范围见[实施记录](../reports/tabletop-scene-implementation.md)。
 - 多端布局的[调研与复算](engineering/layout-research-20261226.md)和[改造计划](engineering/layout-and-validation-20261226.md)保留当时的设计依据。实际结果、失败和适用边界见[实施报告](../reports/layout-rollout-20261226.md)。
 
+- [平台原型与早期验收](platform/phase-02-prototype.md)保存合成样例、原资源计划和交接责任。当前行为见[平台规格](../reference/phase-02-platform-spec.md)。
+- [11–12 月原件和验收](delivery/acceptance-20261116-to-1229.md)及[工作区容量复审](workspace/project-slimming-20261012-to-1228.md)保留历次输入和缺口。现况分别查[当前交付](../reference/acceptance.md)与[工作区留存](../reference/workspace-maintenance.md)。
+
 ## 按主题查找
 
 - **[交付与验收](delivery/)**。验收、安装、更新与发布证据。
@@ -24,12 +27,12 @@
 
 ## 2026-12-23 阶段归档
 
-按已交付的阶段拆卷。历史实测、失败和适用版本归【1】，尚未通过的目标与执行条件归【2】。更早记录随所属主题归档，文件名保持不变。
+按已交付的阶段拆卷。历史实测、失败和适用版本归【1】，接续条件归【2】。产品升级和 UI 交付的第二卷也已归档，现场验证统一由[体验任务](../tasks/README.md#真人与实机体验)接续。更早记录随所属主题归档，文件名保持不变。
 
-| 活动任务                                                                  | 阶段归档                                                                  | 已完成范围                                                       |
+| 第二卷                                                                    | 阶段归档                                                                  | 已完成范围                                                       |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| [产品品质与平台架构升级【2】](../tasks/product-upgrade.md)                | [产品品质与平台架构升级【1】](platform/product-upgrade-part1-20261223.md) | 两款试点、三批推广和 WinForms 候选验收完成。                     |
-| [UI 品质与完整交付【2】](../tasks/ui-quality-delivery.md)                 | [UI 品质与完整交付【1】](visual/ui-quality-delivery-part1-20261223.md)    | 盒子与九个玩法已实装，1.0.9.3 已在本地转正。                     |
+| [产品品质与平台架构升级【2】](platform/product-upgrade-part2-20261225.md) | [产品品质与平台架构升级【1】](platform/product-upgrade-part1-20261223.md) | 两款试点、三批推广和 WinForms 候选验收完成。                     |
+| [UI 品质与完整交付【2】](visual/ui-quality-delivery-part2-20261225.md)    | [UI 品质与完整交付【1】](visual/ui-quality-delivery-part1-20261223.md)    | 盒子与九个玩法已实装，1.0.9.3 已在本地转正。                     |
 | [桌面架构优化【2】](../tasks/architecture-optimization.md)                | [桌面架构优化【1】](platform/architecture-optimization-part1-20261223.md) | 共享装配、Apple Silicon 架构和长局定向检查已完成。               |
 | [人机崛起【2】](../tasks/bot-rise.md)                                     | [人机崛起【1】](bots/bot-rise-part1-20261223.md)                          | 九个玩法接入训练，五项通过原配置整场强度，四套完成签名运行验证。 |
 | [设备布局与局域网同步【2】](../tasks/mobile-room-sync.md)                 | [设备布局与局域网同步【1】](platform/mobile-room-sync-part1-20261223.md)  | 分层同步、六端模拟与布局自动检查已完成。                         |
@@ -97,7 +100,7 @@
 
 [马尼拉完整开发与安装验收（2026-10-16）](games/manila-2026-10-16.md)：经典规则、三档策略、原创写实沙盘、体验优化、系统安装与原EXE安全／原路径启动补证的完成过程；长期规格进入[游戏主题](../games/manila/README.md)，实体设备与未来发布进入[任务](../games/manila/validation-scenarios.md#待验的实体对局)。
 
-[v1.0.7发布后的本地旧交付退役](delivery/local-release-retirement-2026-10-16.md)：旧文件原路径、SHA及原文档入链映射；实际回收和目录占用维护在[瘦身结果](../reference/project-slimming.md#v107发布后旧本地交付退役2026-10-16)。
+[v1.0.7发布后的本地旧交付退役](delivery/local-release-retirement-2026-10-16.md)：旧文件原路径、SHA及原文档入链映射；实际回收和目录占用维护在[瘦身结果](workspace/project-slimming-20261012-to-1228.md#v107发布后旧本地交付退役2026-10-16)。
 
 [安装进度与v1.0.7发布（2026-10-16）](delivery/installer-progress-v107-release-2026-10-16.md)：保留真实进度验证、跨版本资源复用、正式与迁移验收、全部失败及发布方法记录；当前交付和线上身份见[验收](../reference/acceptance.md#当前源码与本地交付)。
 

@@ -34,8 +34,9 @@
 
 [原布局验证](../archive/visual/all-games-layout-rollout-20261217.md)已完成当时的源码与浏览器检查。以下各项按设备和实际输入登记，保留失败样本与未验原因。
 
-- **手机和平板**。Android 与 iPhone／Safari 核对工具栏、安全区、软键盘、字形、播放手势和全屏限制。盒子用 390×844 竖屏，八款对局用 844×390 横屏。分别检查反向遮罩、操作阻断、横放恢复后的有效草稿和焦点。短屏按[现行布局矩阵](../reference/source-visual-verification.md)复核。
-- **电脑与电视**。覆盖真实 Windows DPI、页面倍率、管理缩放、外接屏和物理 4K 的观看距离。CSS 视口模拟单独记录。
+- **手机和平板**。Android 与 iPhone／Safari 核对工具栏、安全区、软键盘、字形、播放手势和全屏限制。大厅和八款对局都用 844×390 横屏操作，390×844 竖放检查遮罩。分别检查反向遮罩、操作阻断、横放恢复后的有效草稿和焦点。短屏按[现行布局矩阵](../reference/source-visual-verification.md)复核。
+- **首次操作**。由未参与实现的体验者识别行动人、对象和代价，记录首次正确操作耗时、步骤、误触与解释次数。
+- **电脑与电视**。覆盖真实 Windows DPI、页面倍率、管理缩放、外接屏和物理 4K 的观看距离。CSS 视口模拟单独记录。平台对照按[原定量测](../archive/platform/product-upgrade-part2-20261225.md#windows-运行与性能)分别复核等待反馈、保存结果和物理 4K 帧间隔。
 - **保存和旧局**。重现 SQLite 写入失败、确认丢失与重复提交，核对未保存动作不生效、重连不重复结算、重启保留已确认状态。验证旧局按原发行继续，缺失时保护原档。区分受控故障注入和真实设备故障。
 - **游戏专项**。共用网络与设备记录，另查[马尼拉长局与港湾](../games/manila/validation-scenarios.md#待验的实体对局)和[宝可梦真人对照](../games/pokemon-encounters/validation-scenarios.md#当前真人验收范围)。[原现场反馈](../archive/governance/bug-assessment-2026-10-19-20261217.md)中的音频、显示菜单还需绑定反馈版本及实际端侧核对可发现性。
 - **交付边界**。浏览器下载标记、SmartScreen、线上正向更新界面与安装后行为按[安装验收](../reference/installation-validation.md)分别取证。新包仅在明确要求导出后验证。真实 LAN 及防火墙仍按上文授权边界执行。

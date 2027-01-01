@@ -24,7 +24,7 @@
 - [game-ui-quality-pilot.md](../visual/game-ui-quality-pilot-20261217.md) → [设计经验进入参考页，执行与复用判断并入联合专项](../../reference/game-ui-lessons.md)。
   原文件 SHA-256 为 `08a9fbf29d8f1aab1488cd28d2d0a0d0db145134b6a5d8a299f54a433fc4f970`。
 
-设备与安装的共性缺口统一见[实机验收](../../tasks/mobile-room-sync.md#仍需独立接续)。界面试点执行与阶段状态见[联合专项](../../tasks/product-upgrade.md#阶段记录)。体验反馈、未验证假设及历史试验结果继续分开记录。
+设备与安装的共性缺口统一见[实机验收](../../tasks/mobile-room-sync.md#仍需独立接续)。界面试点执行与阶段状态见[联合专项](../platform/product-upgrade-part2-20261225.md#阶段记录)。体验反馈、未验证假设及历史试验结果继续分开记录。
 
 ## 局部归档
 

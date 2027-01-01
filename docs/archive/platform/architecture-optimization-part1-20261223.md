@@ -12,7 +12,7 @@
 
 ## 原型与验证记录
 
-现行 Windows 节奏、两端试点和验收结论见[联合专项](../../tasks/product-upgrade.md#阶段记录)与[阶段报告](../../reports/product-upgrade-2026-12-16.md)。下面各阶段沿用桌面原型的七阶段编号。长局增量保存、慢连接合并及 Apple Silicon 装配的已有结果仅覆盖原输入，实机与完整 EXE 另验。
+现行 Windows 节奏、两端试点和验收结论见[联合专项](product-upgrade-part2-20261225.md#阶段记录)与[阶段报告](../../reports/product-upgrade-2026-12-16.md)。下面各阶段沿用桌面原型的七阶段编号。长局增量保存、慢连接合并及 Apple Silicon 装配的已有结果仅覆盖原输入，实机与完整 EXE 另验。
 
 - <a id="从现状到目标"></a>[从现状到目标](architecture-optimization-20261217.md#从现状到目标)
 - <a id="阶段-1-建立现有产品基线"></a>[阶段 1　建立现有产品基线](architecture-optimization-20261217.md#阶段-1-建立现有产品基线)

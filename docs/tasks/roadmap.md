@@ -6,7 +6,7 @@
 
 [多端适配和验证](../reports/layout-rollout-20261226.md)已完成盒子及八款源码迁移。原记录对应早期布局；[横屏对局与双端 3D](game-3d-adaptation.md)已进入八款正式桌面。[八款操作与规则可读性复核](../reports/table-readability-20261228.md)完成后，又按真实对局流程复验了[行动、暂停与结算](../reports/turns-and-results-20261228.md)。后续[大厅和八款体验复核](../reports/lobby-and-eight-games-20261228.md)已完成，包含昵称与头像、手机顶栏、公开记录、配乐和模拟延迟。
 
-[八款游戏三端检查](../reports/tabletop-av-2026-12-24.md#联合验收)已完成。[平台专项](product-upgrade.md)保留 WinForms，[本轮启动指标](architecture-optimization.md#体积与性能门槛)已通过。[真人与实机体验](README.md#真人与实机体验)只保留一项，条件具备时集中记录，不占开发排期。
+[八款游戏三端检查](../reports/tabletop-av-2026-12-24.md#联合验收)已完成。[平台实测](../reports/platform-joint-2026-12-24.md)保留 WinForms，[本轮启动指标](architecture-optimization.md#体积与性能门槛)已通过。[真人与实机体验](README.md#真人与实机体验)只保留一项，条件具备时集中记录，不占开发排期。
 
 ## 版本与容量
 
@@ -20,9 +20,9 @@
 | 1.0.9.4 早期封包                                                                  | `33c95ebaf289-0a0KTO` |      8 | 49,026,457 |    973,543 |
 | 1.0.9.4 上次候选                                                                  | `33c95ebaf289-JiO6b6` |      8 | 49,026,421 |    973,579 |
 | [1.0.9.4 可读性候选](../reports/table-readability-20261228.md#完整安装候选与体积) | `6845d3677219-d65cQ3` |      8 | 47,013,759 |  2,986,241 |
-| [1.0.9.4 本次候选](../reports/installer-check-20261228.md#本地安装候选与占用)     | `a33256245f36-QXyTpt` |      8 | 46,032,423 |  3,967,577 |
+| [1.0.9.4 操作复验候选](../reports/installer-check-20261228.md#本地安装候选与占用) | `a33256245f36-QXyTpt` |      8 | 46,032,423 |  3,967,577 |
 
-各次同号候选均未转正，不影响已发布的 v1.0.9。`949cdcabecaf-li3psR` 基于 `4dbe5178`，不含后续短音效更新。若另行安排[安装与交付](README.md#安装与交付)，按目录和 SHA-256 核对原件。
+[后续设置栏候选](../reports/settings-installer-20261229.md)为 `8b4825db3e27-mi2rD3`，54,550,168 字节，按现行上限计算余量 45,449,832 字节。各次同号候选均未转正，不影响已发布的 v1.0.9。`949cdcabecaf-li3psR` 基于 `4dbe5178`，不含后续短音效更新。若另行安排[安装与交付](README.md#安装与交付)，按目录和 SHA-256 核对原件。
 
 ## P1 · 完善对局与扩充内容
 

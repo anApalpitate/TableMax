@@ -12,4 +12,4 @@
 
 清理和压缩的参数、保护范围见[开发环境](../docs/reference/development.md#清理本地中间物)，内部实现与工具回归见[维护工具](../tools/maintenance/README.md)。
 
-当前交付只保护一个完整EXE、内部payload、manifest及匹配实际证明；历史full／box与ZIP由兼容读取器按原SHA保护。人工深度瘦身使用 `Clean-Intermediates.ps1 -ReviewedFilesManifest <精确清单>`，先预览，再携相同清单SHA执行唯一一次Apply；不绕过进程、路径、链接、近期修改、原件／存档和当前验收保护。本次6GB目标及实际结果见[瘦身记录](../docs/reference/project-slimming.md#深度瘦身至6gb内2026-10-12)，日常10GiB／8GiB阈值不变。
+当前交付只保护一个完整EXE、内部payload、manifest及匹配实际证明；历史full／box与ZIP由兼容读取器按原SHA保护。人工深度瘦身使用 `Clean-Intermediates.ps1 -ReviewedFilesManifest <精确清单>`，先预览，再携相同清单SHA执行唯一一次Apply；不绕过进程、路径、链接、近期修改、原件／存档和当前验收保护。本次6GB目标及实际结果见[瘦身记录](../docs/archive/workspace/project-slimming-2026-10-09-to-12.md#深度瘦身至6gb内2026-10-12)，日常10GiB／8GiB阈值不变。
