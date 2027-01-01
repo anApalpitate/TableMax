@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { dirname, posix, relative, resolve } from 'node:path';
 import ts from 'typescript';
+import { workingChanges } from './git-changes.mjs';
 import {
   boundedLines,
   validateByteBudget,
@@ -10,7 +11,7 @@ import {
   isDirectExecution,
   assertWorkspaceRoot,
 } from '../../shared/workspace-root.mjs';
-import { fileRecord, localFile } from './evidence.mjs';
+import { digest, fileRecord, localFile } from './evidence.mjs';
 import { validateOwnedChanges } from './plan.mjs';
 import { verificationScopes } from '../registry/index.mjs';
 import {
@@ -25,12 +26,76 @@ const source = /\.(?:[cm]?[jt]sx?|css)$/i;
 const limitations =
   'Static imports and declared files only. Review dynamic loads, assets, product checks and unknowns. No tests executed or evidence reused.';
 
+// A quoted example or comment is not an import. Parse only files with
+// possible computed loads; keep malformed syntax in the manual review set.
+function hasDynamicLoad(file, text) {
+  if (
+    !/\b(?:import|require)\s*(?:\(\s*(?:[^'"\s]|['"][^'"]*['"]\s*[^),\s])|\/\*|\.\s*meta\s*\.\s*glob)/.test(
+      text,
+    )
+  )
+    return false;
+  const tree = ts.createSourceFile(file, text, ts.ScriptTarget.Latest);
+  function visit(node) {
+    if (ts.isCallExpression(node)) {
+      const target = node.expression;
+      if (
+        target.kind === ts.SyntaxKind.ImportKeyword ||
+        (ts.isIdentifier(target) && target.text === 'require')
+      ) {
+        if (!node.arguments.length || !ts.isStringLiteral(node.arguments[0]))
+          return true;
+      } else if (
+        ts.isPropertyAccessExpression(target) &&
+        ts.isMetaProperty(target.expression) &&
+        target.name.text.startsWith('glob')
+      )
+        return true;
+    }
+    return ts.forEachChild(node, visit);
+  }
+  return tree.parseDiagnostics.length > 0 || Boolean(visit(tree));
+}
+
+// Repeated in-process plans often ask about different consumers of the same
+// tree. Re-read every file and only reuse parsing of identical bytes. Module
+// resolution, deleted inputs, aliases and scope authorization stay per plan.
+const parsedSources = new Map();
+function moduleRequests(file, text) {
+  const hash = digest(text);
+  const previous = parsedSources.get(file);
+  if (previous?.hash === hash) return previous;
+  const requests = new Set(
+    file.endsWith('.css')
+      ? []
+      : ts
+          .preProcessFile(text, true, true)
+          .importedFiles.map((entry) => entry.fileName),
+  );
+  if (file.endsWith('.css'))
+    for (const [, path] of text.matchAll(
+      /(?:@import\s+|url\(\s*)['"]?([^'"\s)]+)/g,
+    ))
+      if (!/^(?:[a-z]+:|#|\/)/i.test(path))
+        requests.add(path.startsWith('.') ? path : './' + path);
+  const result = {
+    hash,
+    requests,
+    dynamic: !file.endsWith('.css') && hasDynamicLoad(file, text),
+  };
+  if (parsedSources.size >= 2048)
+    parsedSources.delete(parsedSources.keys().next().value);
+  parsedSources.set(file, result);
+  return result;
+}
+
 // Build the reverse index in memory, scoped to ordinary source files. Do not
 // load application modules, walk dependency links, or create history/indexes.
 function indexSources(root, inputs) {
   const inventory = execFileSync(
     'git',
     [
+      '--no-optional-locks',
       'ls-files',
       '-z',
       '-co',
@@ -110,21 +175,8 @@ function indexSources(root, inputs) {
     const text = read(file);
     if (text === undefined) continue;
     scanned++;
-    const requests = new Set(
-      file.endsWith('.css')
-        ? []
-        : ts
-            .preProcessFile(text, true, true)
-            .importedFiles.map((entry) => entry.fileName),
-    );
-    if (file.endsWith('.css'))
-      for (const [, path] of text.matchAll(
-        /(?:@import\s+|url\(\s*)['"]?([^'"\s)]+)/g,
-      ))
-        if (!/^(?:[a-z]+:|#|\/)/i.test(path))
-          requests.add(path.startsWith('.') ? path : './' + path);
-    if (/import\.meta\.glob|\b(?:import|require)\(\s*[^'"\s]/.test(text))
-      uncertain.add(file);
+    const { requests, dynamic } = moduleRequests(file, text);
+    if (dynamic) uncertain.add(file);
     for (const request of requests) {
       const spec = request.split('?')[0];
       if (!spec.startsWith('.') && !spec.startsWith('@tablemax/')) continue;
@@ -148,6 +200,41 @@ function indexSources(root, inputs) {
     }
   }
   return { edges, link, uncertain, scanned };
+}
+
+// Git discovery is advisory. It can include work owned by another task and
+// must never produce an executable plan or automatically expand permission.
+export function inspectGitImpact(root, { since, scope, ...options } = {}) {
+  if (options.paths?.length || options.changes !== undefined)
+    throw Error('Use Git selection without exact paths or --changes');
+  const { head, paths, since: base } = workingChanges(root, since);
+  if (!paths.length) throw Error('No Git changes to inspect');
+  const files = paths.map((path) => {
+    if (
+      /(^|\/)(?:secrets?|\.env(?:\..*)?|[^/]*\.(?:key|pem|pfx|p12))($|\/)/i.test(
+        path,
+      )
+    )
+      throw Error(
+        'Private inputs require a separate review; select exact source paths',
+      );
+    return existsSync(localFile(root, path))
+      ? fileRecord(root, path)
+      : { path, sha256: null };
+  });
+  const result = inspectImpact(root, {
+    scope,
+    changes: { version: 1, files },
+    includePlatforms: true,
+  });
+  const end = workingChanges(root, since);
+  if (
+    end.head !== head ||
+    end.paths.length !== paths.length ||
+    end.paths.some((p, i) => paths[i] !== p)
+  )
+    throw Error('Git selection changed during inspection');
+  return { ...result, git: { head, since: base } };
 }
 
 export function inspectImpact(
@@ -176,6 +263,7 @@ export function inspectImpact(
     })),
     scope,
     scanned: 0,
+    suggestedScopes: [],
     references: [],
     documents: [],
     consumers: [],
@@ -198,6 +286,8 @@ export function inspectImpact(
       /^(?:assets\/|tools\/test\/)?games\/([^/]+)\//,
     )?.[1];
     if (game) specs.add('docs/games/' + game + '/README.md');
+    if (path.startsWith('tools/test/'))
+      specs.add('tools/test/runner/README.md');
     if (path.startsWith('tools/'))
       specs.add(path.split('/').slice(0, 2).join('/') + '/README.md');
     if (path.startsWith('apps/') || path.startsWith('packages/'))
@@ -253,6 +343,13 @@ export function inspectImpact(
     }
   }
   result.unknown = [...new Set(result.unknown)].sort();
+  result.suggestedScopes = [
+    ...new Set(
+      [...result.checks, ...result.outside, ...result.manual].flatMap(
+        (c) => c.scopes,
+      ),
+    ),
+  ].sort();
   for (const list of [result.checks, result.outside, result.manual])
     list.sort((a, b) => a.script.localeCompare(b.script));
   validateOwnedChanges(root, manifest);
@@ -276,7 +373,21 @@ export function formatImpact(result, maxBytes = 4096) {
     [
       limitations,
       `scope=${scope} inputs=${inputs.length} consumers=${consumers.length} checks=${checks.length} outside=${outside.length} manual=${manual.length} unknown=${unknown.length} review=${review.length}`,
+      ...(result.git
+        ? [
+            'GIT ' +
+              result.git.head +
+              ' + worktree; review ownership before execution',
+          ]
+        : []),
+      ...(result.suggestedScopes.length
+        ? [
+            'SUGGESTED scopes (including manual/outside): ' +
+              result.suggestedScopes.join(','),
+          ]
+        : []),
       ...unknown.map((path) => 'UNKNOWN ' + path),
+      ...review.map((file) => 'REVIEW imports ' + file),
       ...documents.map((path) => 'DOC ' + path),
       ...result.references.map((path) => 'READ ' + path),
       ...manual.map(
@@ -289,7 +400,6 @@ export function formatImpact(result, maxBytes = 4096) {
       ),
       ...outside.map((c) => 'OUTSIDE ' + c.scopes.join(',') + ' ' + c.script),
       ...checks.map((c) => 'CHECK ' + c.scopes.join(',') + ' ' + c.script),
-      ...review.map((file) => 'REVIEW imports ' + file),
       ...consumers
         .filter(
           (file) =>
@@ -312,15 +422,20 @@ if (isDirectExecution(import.meta.url)) {
       options = { paths: [] };
     if (args.length === 1 && args[0] === '--help') {
       console.log(
-        'node tools/test/runner/inspect-impact.mjs [--scope=scope] [--json] <file ... | --changes=owned.json>\n' +
+        'node tools/test/runner/inspect-impact.mjs [--scope=scope] [--json] <file ... | --changes=owned.json | --git | --since=full-ancestor-sha>\n' +
           limitations,
       );
       process.exit(0);
     }
-    let json = false;
+    let json = false,
+      fromGit = false;
     for (const arg of args) {
       if (arg === '--json' && !json) json = true;
-      else if (arg.startsWith('--scope=') && options.scope === undefined)
+      else if (arg === '--git' && !fromGit) fromGit = true;
+      else if (arg.startsWith('--since=') && !fromGit) {
+        fromGit = true;
+        options.since = arg.slice(8);
+      } else if (arg.startsWith('--scope=') && options.scope === undefined)
         options.scope = arg.slice(8);
       else if (arg.startsWith('--changes=') && options.changes === undefined)
         options.changes = JSON.parse(
@@ -330,7 +445,9 @@ if (isDirectExecution(import.meta.url)) {
         throw Error('Unknown or duplicate option: ' + arg);
       else options.paths.push(arg);
     }
-    const result = inspectImpact(root, options);
+    const result = fromGit
+      ? inspectGitImpact(root, options)
+      : inspectImpact(root, options);
     process.stdout.write(
       json ? JSON.stringify(result) + '\n' : formatImpact(result),
     );

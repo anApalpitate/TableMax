@@ -4,6 +4,8 @@
 
 ## 日常选测
 
+从 Git 变更开始可用 `node tools/test/runner/inspect-impact.mjs --git`，[加入已提交改动及判断建议范围](runner/README.md#只读影响分析)。
+
 ```sh
 node tools/test/runner/inspect-impact.mjs --scope=game:uno games/uno/rules/engine.ts
 node tools/test/runner/test-scoped.mjs --scope=game:uno --list

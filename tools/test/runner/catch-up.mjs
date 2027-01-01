@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { git, changedPaths, unsavedPaths } from './git-changes.mjs';
 import { readFileSync, existsSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { basename, extname } from 'node:path';
@@ -22,21 +22,6 @@ const fullSha = /^[a-f0-9]{40}$/;
 const lines = (s) => s.split('\n').filter(Boolean);
 const fields = (s) => s.split('\0').filter(Boolean);
 const comparable = (p) => p.normalize('NFC').toLowerCase();
-function git(root, ...args) {
-  return execFileSync(
-    'git',
-    ['--no-optional-locks', '--no-replace-objects', ...args],
-    {
-      cwd: root,
-      encoding: 'utf8',
-      windowsHide: true,
-      env: { ...process.env, GIT_NO_LAZY_FETCH: '1' },
-      maxBuffer: 32 * 1024 * 1024,
-      timeout: 60000,
-    },
-  );
-}
-
 // Read both committed and unsaved paths without touching the index. A rename
 // contributes both ends. A recommendation never performs a merge or a push.
 export function compareIncoming(root, candidate) {
@@ -49,28 +34,11 @@ export function compareIncoming(root, candidate) {
   const head = git(root, 'rev-parse', 'HEAD').trim();
   const bases = lines(git(root, 'merge-base', '--all', head, candidate));
   if (bases.length !== 1) throw Error('A unique merge base is required');
-  const changed = (...args) =>
-    fields(
-      git(
-        root,
-        'diff',
-        '--no-ext-diff',
-        '--no-textconv',
-        '--no-renames',
-        '--name-only',
-        '-z',
-        ...args,
-      ),
-    );
-  const unsaved = new Set([
-    ...changed('--cached', head),
-    ...changed(),
-    ...fields(git(root, 'ls-files', '--others', '--exclude-standard', '-z')),
-  ]);
+  const unsaved = unsavedPaths(root, head);
   const local = new Set(
-    [...changed(bases[0], head), ...unsaved].map(comparable),
+    [...changedPaths(root, bases[0], head), ...unsaved].map(comparable),
   );
-  const incoming = changed(bases[0], candidate);
+  const incoming = changedPaths(root, bases[0], candidate);
   const overlap = incoming.filter((p) => local.has(comparable(p))).sort();
   return {
     head,
@@ -359,21 +327,7 @@ export function historyRange(root, base, target) {
   }
   if (commits !== parents.indexOf(base))
     throw Error('Incomplete first-parent history');
-  const net = new Set(
-    fields(
-      git(
-        root,
-        'diff',
-        '--no-renames',
-        '--no-ext-diff',
-        '--no-textconv',
-        '--name-only',
-        '-z',
-        base,
-        target,
-      ),
-    ),
-  );
+  const net = new Set(changedPaths(root, base, target));
   for (const file of net)
     if (!paths.has(file)) throw Error('Incomplete Git change union');
   return {
