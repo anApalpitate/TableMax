@@ -1,5 +1,7 @@
 # 美术与声音资源
 
+[本机证据路径说明](../docs/reference/acceptance.md#历史证明与缺口)适用于下文的 `artifacts/` 引用。
+
 所有运行和原型资源统一存放在此目录；既有原始生成物、实物参考及当前核验证据保留在 `artifacts/`，历史运行截图和生成副本按[瘦身记录](../docs/reference/project-slimming.md)审计退役，原素材与规则资料继续保护。后续本机美术资源检索、加工与交付候选核验使用外部 [TableMaxMaterial 工作区](../docs/reference/project-structure.md#外部美术素材工作区)，按其 [素材流程](../docs/reference/project-structure.md#素材交接流程)交接；该目录不创建 Git，既有资料不迁移。采用的资源与来源／版本清单仍导入本目录，所有正式游戏的资源随完整 EXE 预装，运行时不请求外站或外部工作区；历史原局固定读取原发行资源。
 
 | 位置                                  | 职责                                                                                                                                              |
@@ -33,6 +35,6 @@
 
 各目录的 `manifest*.json` 保存来源、版本、哈希与核验。`characters/manifest-official.json` 是官方图鉴原图导入记录；`manifest-a/b/c.json` 记录独立 imagegen 尝试，只有百变怪生成成功，其余明确失败。导入角色图不能标成生成原创。官方图鉴 PNG 保留白色柔边；深棕牌心显示为轻微光晕，使用 contain 与内距保留完整角色。
 
-2026-10-02 已清理 19 张退出引用的旧卡面、牌背和硬币 WebP；原始 PNG 保留在 `artifacts/phase-05/imagegen/source/`，历史文件与来源在游戏 `manifest.json` 的 `retiredAssets`，压缩副本可从 Git 历史恢复。未采用的等待背景原图与清单归档在 [theme-preparation](../artifacts/phase-02/theme-preparation/manifest.json)，不留在运行资源目录。
+2026-10-02 已清理 19 张退出引用的旧卡面、牌背和硬币 WebP；原始 PNG 保留在 `artifacts/phase-05/imagegen/source/`，历史文件与来源在游戏 `manifest.json` 的 `retiredAssets`，压缩副本可从 Git 历史恢复。未采用的等待背景原图与清单归档在 theme-preparation `artifacts/phase-02/theme-preparation/manifest.json`，不留在运行资源目录。
 
 生成、核验和导入 UI 分别记录。换图后检查全部 16 类、角标对比、窄卡名称及管理兼展示端和玩家端的效果。模拟视口和实体设备分别注明。维护方法见[资源规格](../docs/games/pokemon-encounters/assets.md)与[维护规则](../docs/reference/maintenance.md#子-agent-与素材记录维护)。

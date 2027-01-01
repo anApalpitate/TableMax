@@ -76,7 +76,7 @@ TypeScript、改动TSX／验证器ESLint、定向Prettier与`git diff --check`�
 
 ## v1.0.8附件替换（2026-10-21）
 
-用户明确选择覆盖现有v1.0.8，Release ID `416648428`。替换前原两附件已下载并核对实际字节及远端摘要，[备份核对](../../../artifacts/maintenance/v1.0.8/replacement-20261021/original-release/backup-verification.json)通过；旧标签源码提交、标签对象和原字节映射保留，下方首次发布记录不改写为新包证明。
+用户明确选择覆盖现有v1.0.8，Release ID `416648428`。替换前原两附件已下载并核对实际字节及远端摘要，备份核对 `artifacts/maintenance/v1.0.8/replacement-20261021/original-release/backup-verification.json`通过；旧标签源码提交、标签对象和原字节映射保留，下方首次发布记录不改写为新包证明。
 
 当时的完整安装器1.0.8.7（本地原件已按上述推广保留策略退役，线上附件保持同字节）预装七款游戏／八玩法，38,168,090字节，SHA256 `1e310d2fe9204ac60b0d12e74208da7db84f014823aa6124c25aa160535b1ede`；内部ZIP46,411,577字节，实际提取99,348,196字节，三项均小于120,000,000字节。冻结快照 `0172cd536654f78c9ec47540edefd13f92e5cfc5ea05c08e5a5c67b244b768ce`；原路径EXE单文件安全标记归一化保留SHA、owner、DACL与数据流，见回执。
 

@@ -147,42 +147,42 @@
 - 状态：**原路径缺失，既有同字节备份**。原路径缺失；既有发行附件备份与原文EXE的SHA一致。只恢复字节身份的可追溯入口，不证明原路径启动或补回缺失的正式报告。
 - 原EXE身份SHA：`a520c73f0f94291c18960e0b4de19716aa994531670fe5eac8a4dd505e806fc2`。
 - 当时保留的本地安装器备份为 38,116,181 字节，SHA-256 为 `a520c73f0f94291c18960e0b4de19716aa994531670fe5eac8a4dd505e806fc2`。该备份于 2026-11-17 按用户授权退役，原路径和哈希可在逐文件清单及执行记录追溯。
-- 现存材料：[backup-verification.json](../../../artifacts/maintenance/v1.0.8/replacement-20261021/original-release/backup-verification.json)，472字节，SHA `18d1c08df7a3634a434afcf2a830f0b7b865897f0d42c0d6cf8c0c55494c87be`。仅按其原版本／方法／范围阅读。
+- 现存材料：`artifacts/maintenance/v1.0.8/replacement-20261021/original-release/backup-verification.json`，472字节，SHA `18d1c08df7a3634a434afcf2a830f0b7b865897f0d42c0d6cf8c0c55494c87be`。仅按其原版本／方法／范围阅读。
 
 ## H16：report.json
 
 - 原文：`docs/reference/acceptance.md` → v1.0.8发行验收（2026-10-19）；源SHA `f62f2bfac272ca0e4609c17199da4bddd04ad83a45fbe9f5e903caede942d3ce`。
 - 原地址：`../../artifacts/maintenance/v1.0.8/release/production-r6/original-executable/report.json`，解析为`artifacts/maintenance/v1.0.8/release/production-r6/original-executable/report.json`。
 - 状态：**原发行证明缺失**。原发行工作树的报告路径在本工作树不存在，当前Git工作树列表也没有原发行工作树。现存附件备份不能替代执行／账户清理／封存／推广或发布审计；原历史声明保留，但不得作为可复用证明。
-- 现存材料：[backup-verification.json](../../../artifacts/maintenance/v1.0.8/replacement-20261021/original-release/backup-verification.json)，472字节，SHA `18d1c08df7a3634a434afcf2a830f0b7b865897f0d42c0d6cf8c0c55494c87be`。仅按其原版本／方法／范围阅读。
+- 现存材料：`artifacts/maintenance/v1.0.8/replacement-20261021/original-release/backup-verification.json`，472字节，SHA `18d1c08df7a3634a434afcf2a830f0b7b865897f0d42c0d6cf8c0c55494c87be`。仅按其原版本／方法／范围阅读。
 
 ## H17：isolated-account.json
 
 - 原文：`docs/reference/acceptance.md` → v1.0.8发行验收（2026-10-19）；源SHA `f62f2bfac272ca0e4609c17199da4bddd04ad83a45fbe9f5e903caede942d3ce`。
 - 原地址：`../../artifacts/maintenance/v1.0.8/release/production-r6/isolated-account.json`，解析为`artifacts/maintenance/v1.0.8/release/production-r6/isolated-account.json`。
 - 状态：**原发行证明缺失**。原发行工作树的报告路径在本工作树不存在，当前Git工作树列表也没有原发行工作树。现存附件备份不能替代执行／账户清理／封存／推广或发布审计；原历史声明保留，但不得作为可复用证明。
-- 现存材料：[backup-verification.json](../../../artifacts/maintenance/v1.0.8/replacement-20261021/original-release/backup-verification.json)，472字节，SHA `18d1c08df7a3634a434afcf2a830f0b7b865897f0d42c0d6cf8c0c55494c87be`。仅按其原版本／方法／范围阅读。
+- 现存材料：`artifacts/maintenance/v1.0.8/replacement-20261021/original-release/backup-verification.json`，472字节，SHA `18d1c08df7a3634a434afcf2a830f0b7b865897f0d42c0d6cf8c0c55494c87be`。仅按其原版本／方法／范围阅读。
 
 ## H18：finalized-installation-r6.json
 
 - 原文：`docs/reference/acceptance.md` → v1.0.8发行验收（2026-10-19）；源SHA `f62f2bfac272ca0e4609c17199da4bddd04ad83a45fbe9f5e903caede942d3ce`。
 - 原地址：`../../artifacts/maintenance/v1.0.8/release/finalized-installation-r6.json`，解析为`artifacts/maintenance/v1.0.8/release/finalized-installation-r6.json`。
 - 状态：**原发行证明缺失**。原发行工作树的报告路径在本工作树不存在，当前Git工作树列表也没有原发行工作树。现存附件备份不能替代执行／账户清理／封存／推广或发布审计；原历史声明保留，但不得作为可复用证明。
-- 现存材料：[backup-verification.json](../../../artifacts/maintenance/v1.0.8/replacement-20261021/original-release/backup-verification.json)，472字节，SHA `18d1c08df7a3634a434afcf2a830f0b7b865897f0d42c0d6cf8c0c55494c87be`。仅按其原版本／方法／范围阅读。
+- 现存材料：`artifacts/maintenance/v1.0.8/replacement-20261021/original-release/backup-verification.json`，472字节，SHA `18d1c08df7a3634a434afcf2a830f0b7b865897f0d42c0d6cf8c0c55494c87be`。仅按其原版本／方法／范围阅读。
 
 ## H19：promotion-final-r6.json
 
 - 原文：`docs/reference/acceptance.md` → v1.0.8发行验收（2026-10-19）；源SHA `f62f2bfac272ca0e4609c17199da4bddd04ad83a45fbe9f5e903caede942d3ce`。
 - 原地址：`../../artifacts/maintenance/v1.0.8/release/promotion-final-r6.json`，解析为`artifacts/maintenance/v1.0.8/release/promotion-final-r6.json`。
 - 状态：**原发行证明缺失**。原发行工作树的报告路径在本工作树不存在，当前Git工作树列表也没有原发行工作树。现存附件备份不能替代执行／账户清理／封存／推广或发布审计；原历史声明保留，但不得作为可复用证明。
-- 现存材料：[backup-verification.json](../../../artifacts/maintenance/v1.0.8/replacement-20261021/original-release/backup-verification.json)，472字节，SHA `18d1c08df7a3634a434afcf2a830f0b7b865897f0d42c0d6cf8c0c55494c87be`。仅按其原版本／方法／范围阅读。
+- 现存材料：`artifacts/maintenance/v1.0.8/replacement-20261021/original-release/backup-verification.json`，472字节，SHA `18d1c08df7a3634a434afcf2a830f0b7b865897f0d42c0d6cf8c0c55494c87be`。仅按其原版本／方法／范围阅读。
 
 ## H20：github-publication.json
 
 - 原文：`docs/reference/acceptance.md` → v1.0.8发行验收（2026-10-19）；源SHA `f62f2bfac272ca0e4609c17199da4bddd04ad83a45fbe9f5e903caede942d3ce`。
 - 原地址：`../../artifacts/maintenance/v1.0.8/windows-editions/85bd35415a6a6dab6b2de0c0f59f6cac9feae8d15e9da78ad8aae804c10018ff/github-publication.json`，解析为`artifacts/maintenance/v1.0.8/windows-editions/85bd35415a6a6dab6b2de0c0f59f6cac9feae8d15e9da78ad8aae804c10018ff/github-publication.json`。
 - 状态：**原发行证明缺失**。原发行工作树的报告路径在本工作树不存在，当前Git工作树列表也没有原发行工作树。现存附件备份不能替代执行／账户清理／封存／推广或发布审计；原历史声明保留，但不得作为可复用证明。
-- 现存材料：[backup-verification.json](../../../artifacts/maintenance/v1.0.8/replacement-20261021/original-release/backup-verification.json)，472字节，SHA `18d1c08df7a3634a434afcf2a830f0b7b865897f0d42c0d6cf8c0c55494c87be`。仅按其原版本／方法／范围阅读。
+- 现存材料：`artifacts/maintenance/v1.0.8/replacement-20261021/original-release/backup-verification.json`，472字节，SHA `18d1c08df7a3634a434afcf2a830f0b7b865897f0d42c0d6cf8c0c55494c87be`。仅按其原版本／方法／范围阅读。
 
 ## H21：TableMax-1.0.7.34-installer-win-x64.exe
 
