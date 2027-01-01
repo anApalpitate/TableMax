@@ -35,12 +35,21 @@ pub fn inspect_installed() -> io::Result<()> {
     Ok(())
 }
 
+fn bundle_lan(installed: bool, args: &[std::ffi::OsString]) -> io::Result<bool> {
+    match args {
+        // Finder and the installer's normal Open action pass no arguments.
+        [] => Ok(installed),
+        [arg] if arg == "--lan" => Ok(true),
+        [arg] if installed && arg == "--local" => Ok(false),
+        _ => Err(invalid("Invalid TableMax network mode")),
+    }
+}
+
 pub fn bundled(digest: &str) -> io::Result<Options> {
-    let lan = match env::args_os().skip(1).collect::<Vec<_>>().as_slice() {
-        [] => false,
-        [arg] if arg == "--lan" => true,
-        _ => return Err(invalid("This build accepts only an optional --lan")),
-    };
+    let lan = bundle_lan(
+        super::macos_install::INSTALLED,
+        &env::args_os().skip(1).collect::<Vec<_>>(),
+    )?;
     if lan {
         check_lan(super::service::LAN_PORT)?;
     }
@@ -79,6 +88,19 @@ pub fn lock(data: &Path) -> io::Result<fs::File> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn finder_allows_phone_join_only_for_the_installed_edition_by_default() {
+        assert!(bundle_lan(true, &[]).unwrap());
+        assert!(!bundle_lan(false, &[]).unwrap());
+        assert!(!bundle_lan(true, &["--local".into()]).unwrap());
+        assert!(bundle_lan(false, &["--local".into()]).is_err());
+        for installed in [true, false] {
+            assert!(bundle_lan(installed, &["--lan".into()]).unwrap());
+            assert!(bundle_lan(installed, &["--lan".into(), "--local".into()]).is_err());
+            assert!(bundle_lan(installed, &["--unknown".into()]).is_err());
+        }
+    }
+
     #[test]
     fn lan_rejects_the_occupied_management_origin_without_closing_its_owner() {
         let local = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();

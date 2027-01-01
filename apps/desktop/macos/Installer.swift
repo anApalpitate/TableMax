@@ -37,15 +37,18 @@ enum Installer {
     panel.runModal()
   }
 
-  private static func launch(_ kit: InstallKit, lan: Bool = false) throws {
-    guard try kit.state().current != nil else { throw InstallIssue("请先安装 TableMax。") }
+  private static func launch(_ kit: InstallKit, networkOverride: String? = nil) throws {
+    guard let current = try kit.state().current else { throw InstallIssue("请先安装 TableMax。") }
     let config = NSWorkspace.OpenConfiguration()
-    config.arguments = lan ? ["--lan"] : []
-    if lan {
+    if let networkOverride {
+      if networkOverride == "--local" && current != kit.release {
+        throw InstallIssue("安装版本已变化，请重新打开安装器。")
+      }
+      config.arguments = [networkOverride]
       guard
         NSRunningApplication.runningApplications(withBundleIdentifier: "org.tablemax.local").isEmpty
       else {
-        throw InstallIssue("请先退出正在运行的 TableMax，再启用局域网。")
+        throw InstallIssue("请先退出正在运行的 TableMax，再切换连接方式。")
       }
     }
     var completed = false
@@ -70,7 +73,8 @@ enum Installer {
         "安装 TableMax",
         """
         本地版 \(release.version)  ·  Apple 芯片
-        包含全部八款游戏，可离线运行。
+        包含全部八款游戏。启动后，同一局域网的手机可扫码加入。
+        请在可信网络使用。仅本机游玩可在安装后选择“维护”。
 
         安装到个人目录 ~/Applications，保留已有存档。
         """, ["安装并打开", "仅安装", "取消"])
@@ -87,7 +91,7 @@ enum Installer {
         当前版本　\(current.label)
         安装版本　\(release.label)
 
-        请先退出游戏。原程序会保留。
+        请先退出游戏。原程序会保留。更新后默认允许局域网扫码加入。
         \(note)
         """, ["更新", "维护…", "取消"])
     }
@@ -97,7 +101,7 @@ enum Installer {
       """
       \(message)　\(current.label)
 
-      要更新，请打开新版本的安装包。选择“维护”可以恢复旧版、查看存档或卸载应用。
+      \(current == release ? "打开后，同一局域网的手机可扫码加入。仅本机游玩请选择“维护”。" : "选择“维护”可以恢复旧版、查看存档或卸载应用。")
       """, ["打开 TableMax", "维护…", "关闭"])
   }
 
@@ -135,7 +139,9 @@ enum Installer {
   private static func maintenance(_ kit: InstallKit, _ state: Installation) throws -> Bool {
     let panel = alert("维护 TableMax", "请选择要执行的操作。", ["继续", "返回"])
     let choices = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 320, height: 30))
-    choices.addItems(withTitles: ["显示数据目录", "以局域网模式打开", "卸载 TableMax…"])
+    // Older builds require an explicit LAN launch and cannot parse --local.
+    let localOnly = state.current == kit.release
+    choices.addItems(withTitles: ["显示数据目录", localOnly ? "仅在本机打开" : "以局域网模式打开", "卸载 TableMax…"])
     for (index, saved) in state.saved.enumerated() {
       choices.addItem(withTitle: "恢复旧版 \(index + 1)　\(saved.edition.label)")
     }
@@ -146,10 +152,14 @@ enum Installer {
     case 0:
       guard NSWorkspace.shared.open(kit.support) else { throw InstallIssue("无法打开数据目录。") }
     case 1:
+      if localOnly {
+        try launch(kit, networkOverride: "--local")
+        return true
+      }
       let confirm = alert(
-        "允许局域网玩家加入？", "本次启动将监听本机网络端口 38473。请只在受信任的网络中使用，正常重开后恢复仅本机模式。", ["局域网打开", "取消"])
+        "允许局域网玩家加入？", "本次启动将监听本机网络端口 38473。请只在受信任的网络中使用。", ["局域网打开", "取消"])
       if confirm.runModal() == .alertFirstButtonReturn {
-        try launch(kit, lan: true)
+        try launch(kit, networkOverride: "--lan")
         return true
       }
     case 2:
