@@ -6,6 +6,8 @@
 
 ```mermaid
 flowchart TB
+  Mac[Tauri / WKWebView] --> Web
+  Mac -->|私有管道 / 生命周期| Server
   Native[WinForms / WebView2] --> Web[apps/web：盒子、路由、会话装配]
   Browser[玩家浏览器] --> Web
   Web --> Host[web-host：公开呈现契约、控件、测量]
@@ -26,6 +28,7 @@ flowchart TB
 | 位置                                      | 所有权与边界                                                                              |
 | ----------------------------------------- | ----------------------------------------------------------------------------------------- |
 | apps/desktop/native、installation-runtime | net48原生窗口、管理凭证私有管道、桥接及安装事务；不实现规则和数据库                       |
+| apps/desktop/tauri-prototype、macos       | Apple Silicon 宿主、受限桥接、独立装配和本机安装维护，使用同一服务与网页                  |
 | apps/server                               | HTTP／Socket.IO、SQLite、模块仓库、Worker适配；将依赖注入核心                             |
 | apps/web                                  | 盒子、身份会话、路由、设备与显示策略、玩家iframe；游戏拿不到完整RoomSession／凭证／Socket |
 | packages/game-sdk、protocol               | 类型、动作、投影和信封契约；不依赖应用或具体游戏                                          |

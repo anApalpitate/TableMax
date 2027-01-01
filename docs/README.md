@@ -1,42 +1,57 @@
-# 文档索引
+# TableMax 开发索引
 
-按任务直达[需求基线](requirements.md)、[公共规范](reference/README.md)和[阶段报告](reports/README.md)。需求、源码实现和验收结果分别核对。
-
-查[开发路线图](tasks/roadmap.md)选择当前工作，查[活动任务](tasks/README.md)核对接续条件。
-
-## 先确认版本与检查范围
-
-- [正式游戏索引](games/README.md)列出源码可开局的八个玩法、人数和规则版本。[模块入口](../games/README.md)对应各自的清单和生产入口。
-- [交付与验收](reference/acceptance.md#当前源码与本地交付)区分工作区源码、已验收安装器、候选包和公开发行。查下载和续局时先匹配构建身份。
-- 查实测可按[平台与场景](reports/README.md#平台架构与开发环境)、[游戏操作与整局](reports/README.md#游戏操作规则与整局)或[界面与声画](reports/README.md#界面渲染与声画)选择报告。各轮独立计数。
+从任务选一节。要判断产品要求，先看[需求与权威来源](requirements.md)，遇到旧口径查[覆盖关系](requirements.md#状态与覆盖关系)。源码、安装候选和发布版各查[当前验收](reference/acceptance.md#当前源码与本地交付)。[路线图](tasks/roadmap.md)只说明排期。
 
 ## 开始开发
 
-- **Windows 主力机与 Mac 辅助机**。日常开工、Git 同步、Codex 指令与换机交接查[双机开发速查](reference/dual-machine-development.md)。架构提案见[双机开发方案](tasks/dual-platform/README.md)、[架构边界](tasks/dual-platform/architecture.md)和[分阶段迁移与验收](tasks/dual-platform/migration.md)。
-- **编写或审阅 Goal**。查[设计与官方用法复核](reference/goal-prompts.md)、[可复制模板](reference/goal-prompts.md#可复制模板)和[电力公司示例](reference/goal-prompts.md#电力公司建城示例)。
-- **新游戏、3D 化和大改**。先按[自由探索](reference/scene-design.md)比较美术方向和操作样件，再查[双端实测与开发接续](tasks/game-3d-adaptation.md)及[项目设计技能](../.agents/skills/frontend-design/SKILL.md)。
-- **改盒子或游戏 UI**：先查[用户美术偏好](reference/art-preferences.md#agent-使用入口)和[通用视觉](reference/visual-design.md)，再查[盒子视觉](reference/box-visual-design.md)或[游戏索引](games/README.md)。复用边界见[界面复用](reference/ui-composition.md)与[跨项目界面经验](reference/game-ui-lessons.md)。
-- **改设置**：查[统一设置](reference/box-visual-design.md#统一设置)；改可编辑阶段、权限或落盘时，再查[平台契约](reference/phase-02-platform-spec.md#游戏所属的开局设置与行动宽限2026-10-20)。
-- **改手机布局**：查[三类工作区](reference/visual-design.md#三类布局与宽高比适配)和[手机大厅与牌桌全程横屏](reference/visual-design.md#手机盒子与横屏对局)。游戏场景按[两端各自的任务](reference/scene-design.md#同一局面两种任务)设计。源码与真机证据见[布局接续](tasks/mobile-room-sync.md#仍需独立接续)。
-- **改游戏规则或人机**：从[游戏索引](games/README.md)查采用版次、来源、秘密及验证。共享人机边界见[人机规格](reference/bot-players.md)，训练方法与强度判定见[本地人机训练](reference/bot-training.md)，本期结论见[阶段收束](tasks/bot-rise.md#任务接续速查)，新模块见[扩展指南](reference/game-development.md)。
-- **改入座、权限或同步**：查[身份、房主与信息权限](reference/phase-02-platform-spec.md#身份房主与信息权限)和[连接与连续游玩](reference/phase-02-platform-spec.md#连接与连续游玩)。
-- **改换机、回退或旧档恢复**：查[换机审批、撤销与重启领回](reference/phase-02-platform-spec.md#浏览器入座换机与外部连接2026-10-07)、[决策点回退与分支状态](reference/phase-02-platform-spec.md#提交回退与恢复语义)。旧档分别查[旧绑定字段兼容](reference/phase-02-platform-spec.md#160游戏选择手机房主与独立提交)和[发行匹配与旧模块缺失](games/README.md#模块交付与旧局恢复)。
-- **运行或验证**：查[构建与运行](reference/build-and-run.md)、[按变更范围选检查](reference/validation.md#按变更范围选择检查)、[源码视觉验证](reference/source-visual-verification.md)和[工具命令](../tools/README.md)。
-- **导出安装器或核对交付**：查[冻结与更新契约](reference/build-and-run.md#windows-安装与整个程序更新)、[安装验收](reference/installation-validation.md)、[Release 流程](reference/release.md)与[实际交付](reference/acceptance.md#当前源码与本地交付)。
+两机只在 `master` 持续开发。按[开工检查](reference/dual-machine-development.md#开工先看这几项)核对修改归属，按[范围](reference/validation.md#按变更范围选择检查)安排验证。以下每节给出要求、代码和验证入口。
 
-产品范围按[领域导航](requirements.md#领域导航)阅读。遇到旧约定先查[覆盖关系](requirements.md#状态与覆盖关系)，验收编号查[产品验收场景](requirements/acceptance.md)。实现概况见[项目说明](../README.md)。工程结构见[架构](reference/architecture.md)、[目录职责](reference/project-structure.md)及[优化进展](reference/architecture-improvements.md)。
+### 新增游戏
+
+接入新游戏先核对[规则证据](requirements/gameplay.md#10-游戏版本与规则检索)，按[自由探索](reference/scene-design.md)试作，再查[模块契约](reference/game-development.md#模块与契约)。从[模块清单](../games/README.md)、[模板](../games/template/)和 [SDK](../packages/game-sdk/src/)定位装配。交付前查[恢复与验证](reference/game-development.md#恢复与验证工具)、[两端场景](reference/scene-design.md#同一局面两种任务)和[登记](../tools/test/registry/games/)。
+
+已有游戏从[规格索引](games/README.md)查版本、规则、秘密、策略与验证场景。跨游戏人机只读[授权与调度](reference/bot-players.md)，涉及强度再读[训练与评估](reference/bot-training.md)。
+
+### 共享模块
+
+改共享功能先看[依赖方向](reference/architecture.md#当前职责与依赖)。[协议](../packages/protocol/src/)与 [SDK](../packages/game-sdk/src/)定义边界，[房间核心](../packages/platform-core/src/)负责授权和提交，[服务](../apps/server/src/)负责持久化与通信。先做[只读影响分析](../tools/test/README.md#只读影响分析)，核对动态读者，再按影响补[真实服务与存档](../tools/test/README.md#当前构建的存档与兼容性验证)。
+
+改入座、房主或重连查[身份权限](reference/phase-02-platform-spec.md#身份房主与信息权限)和[连续游玩](reference/phase-02-platform-spec.md#连接与连续游玩)。改换机、回退或旧档查[凭证撤销](reference/phase-02-platform-spec.md#浏览器入座换机与外部连接2026-10-07)、[恢复语义](reference/phase-02-platform-spec.md#提交回退与恢复语义)和[版本基线](requirements.md#版本兼容基线)。
+
+### Mac 适配
+
+排查 macOS 兼容问题时从[远端接手](reference/dual-machine-development.md#mac-吸纳远端更新)，先查[遗漏与待验项](../tools/test/README.md#mac-离线后的只读补验)。[桌面适配器](../apps/desktop/adapters/)和[原生宿主](../apps/desktop/tauri-prototype/)按[变更类型](reference/apple-silicon.md#维护与复验)验证，另核[Windows 需复测的边界](reference/dual-machine-development.md#哪些时候需要两台机器)。补证走[原生回执](../tools/test/README.md#mac-记录本机原生结果)。默认入口切换另查[迁移门槛](tasks/dual-platform/migration.md)。
+
+### 界面调整与手机横屏
+
+先看[用户偏好](reference/art-preferences.md#agent-使用入口)、[通用视觉](reference/visual-design.md)与[设计技能](../.agents/skills/frontend-design/SKILL.md)，再选[盒子](reference/box-visual-design.md)或[具体游戏](games/README.md)。[装配](../apps/web/src/)与[共享控件](../packages/web-host/src/)按[复用边界](reference/ui-composition.md)分工。改设置从[统一设置](reference/box-visual-design.md#统一设置)进入。
+
+按[横屏与恢复](reference/visual-design.md#手机盒子与横屏对局)分别验证大厅、对局和反向遮罩。查[源码视觉验证](reference/source-visual-verification.md)和[跨浏览器命令](../tools/test/README.md#横屏桌面与跨浏览器)。实体设备缺口见[布局接续](tasks/mobile-room-sync.md#仍需独立接续)。
+
+### 局部测试
+
+先确定要测单个文件、模块还是完整依赖范围。用[选测预览](../tools/test/README.md#双机选测与本机执行)，或按[单测和预设](../tools/test/README.md#计划预设与业务入口)收窄。检查[登记](../tools/test/registry/)里的手工项和另一端待验项。失败先查[原轮日志](../tools/test/README.md#只读失败诊断)，按[阈值与复验](reference/validation.md#失败阈值)处理。
+
+### 准备构建
+
+先查[锁定依赖](reference/build-and-run.md#环境与依赖)和[本机诊断](../tools/dev/README.md#双机候选入口)。Windows 构建选[构建入口](../tools/build/README.md#构建入口)，Mac 选[源码 A](reference/apple-silicon.md#a-从源码构建)。[构建单元](../tools/build/)与[运行目录](reference/build-and-run.md#配置目录与网络)分别核对。两机互验用[共享文件对照](../tools/test/README.md#交接时核对共享文件)。
+
+明确要求导出时再查[更新契约](reference/build-and-run.md#windows-安装与整个程序更新)、[安装验收](reference/installation-validation.md)和[发布流程](reference/release.md)。构建通过不代表已交付。
 
 ## 定向查询
 
-已知章节用 `docs:read` 直读。只有任务线索时，先选范围（平台共性 `docs/reference`、单游戏 `docs/games/<id>`、在办工作 `docs/tasks`），用空格连接主题与区别条件。例如 `node tools/maintenance/find-doc.mjs "换机 旧凭证" --path=docs/reference --read --compact`。并列时按文件、标题行和 SHA 选读正文，核对适用范围、例外和状态。若没有命中，先用一个有辨识度的词核对项目用语，再决定是否扩大范围。续读用原 SHA 对应的游标。[命令与参数](../tools/maintenance/README.md#定向markdown读取与迁移审计)
+知道标题直接用 `node tools/maintenance/read-doc.mjs docs/README.md --heading="局部测试"`。只有线索时用 `node tools/maintenance/find-doc.mjs "主题 关键词" --path=docs/reference --read --compact`。多词用空格分开。并列时按文件、标题行和 SHA 选读。默认不查归档，MORE 用原游标续读。[读取参数](../tools/maintenance/README.md#定向markdown读取与迁移审计)
+
+## 先确认版本与检查范围
+
+[产品验收场景](requirements/acceptance.md)列目标。[报告](reports/README.md)记录具体版本和方法，[历史证明与缺口](reference/acceptance.md#历史证明与缺口)说明复用限制。计划、旧结论和命令示例不能证明当前实现已通过。
 
 ## 维护与追溯
 
-- [参考主题](reference/README.md)、[待办与接续](tasks/README.md)、[重要决策](decisions/README.md)、[协作职责](subagent/README.md)。
-- [维护、来源与迁移规则](reference/maintenance.md)、[历史归档](archive/README.md)、[历史证明与缺口](reference/acceptance.md#历史证明与缺口)。
-- [已导入资源](../assets/README.md)、[原始素材工作区](reference/project-structure.md#外部美术素材工作区)、[用户偏好原话](reference/art-preferences-sources.md)。
-- [工作区维护](reference/workspace-maintenance.md)、[深度瘦身](reference/deep-slimming-methodology.md)、[历次容量结果](reference/project-slimming.md)。
+- 要找规范查[参考索引](reference/README.md)，找命令查[工具索引](../tools/README.md)，查路径归属看[目录职责](reference/project-structure.md)。
+- 进行中查[任务](tasks/README.md)，追溯原因查[决策](decisions/README.md)、[偏好原话](reference/art-preferences-sources.md)与[归档](archive/README.md)。
+- [素材](../assets/README.md)和[原始资料](reference/project-structure.md#外部美术素材工作区)分开维护。产物按[工作区维护](reference/workspace-maintenance.md)与[容量复审](reference/deep-slimming-methodology.md)处理。
 
 ## 开发效率速查
 
-[开发环境](reference/development.md)与[项目技能](reference/maintenance.md#项目技能与按需加载)按需阅读。按[任务收尾检查](reference/maintenance.md#任务完成检查)复核交付。
+[Goal 提示词](reference/goal-prompts.md) · [协作分工](subagent/README.md) · [项目技能](reference/maintenance.md#项目技能与按需加载) · [文档维护与收尾](reference/maintenance.md#任务完成检查)

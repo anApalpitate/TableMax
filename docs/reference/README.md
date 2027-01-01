@@ -1,6 +1,8 @@
 # 参考索引
 
-这里维护跨游戏的现行知识。先查[产品要求](../requirements.md)，规则和版次查[游戏索引](../games/README.md)，排期查[活动任务](../tasks/README.md)，实测查[阶段报告](../reports/README.md)。返回[文档总索引](../README.md)。
+[按任务找代码与验证](../README.md#开始开发) · [产品要求](../requirements.md) · [游戏规则与版次](../games/README.md) · [进行中](../tasks/README.md) · [实测](../reports/README.md)
+
+本页按领域列出规范和现状。改规格时更新对应正文，命令只改[工具手册](../../tools/README.md)。存在不同说法时先核对[覆盖关系](../requirements.md#状态与覆盖关系)。
 
 ## 平台与架构
 
