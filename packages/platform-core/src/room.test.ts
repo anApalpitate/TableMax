@@ -193,6 +193,32 @@ describe('real room invariants', () => {
     await expect(room.join('新人')).rejects.toThrow('joining-closed');
     expect(room.view(first.token).self.seatId).toBe(id);
   });
+  it('lets the player owner pause and resume without granting either player authority to end the table', async () => {
+    const { room, a, b, repository } = await fixture();
+    const ownerId = room.view(a.token).self.seatId;
+    expect(ownerId).not.toBeNull();
+    expect(room.view().ownerSeatId).toBe(ownerId);
+    for (const type of ['pause', 'resume'] as const) {
+      expect(
+        await room.command(b.token, envelope(room, { type }, b.token)),
+      ).toEqual({ ok: false, reason: 'unauthorized' });
+      expect(
+        await room.command(a.token, envelope(room, { type }, a.token)),
+      ).toMatchObject({ ok: true });
+      expect(room.view(b.token).paused).toBe(type === 'pause');
+      const before = structuredClone(repository.value);
+      for (const token of [a.token, b.token]) {
+        expect(
+          await room.command(token, envelope(room, { type: 'end' }, token)),
+        ).toEqual({ ok: false, reason: 'unauthorized' });
+        expect(repository.value).toEqual(before);
+        expect(room.view().status).toBe('playing');
+      }
+    }
+    expect(await host(room, { type: 'end' })).toMatchObject({ ok: true });
+    expect(repository.value?.status).toBe('ended');
+  });
+
   it('projects only public state for host, personal secrets and legal choices for their actual owner', async () => {
     const { room, a, b } = await fixture();
     const publicView = room.view();

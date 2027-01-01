@@ -25,22 +25,32 @@ const strategy: BotStrategy = {
 };
 it('immediate confirmation declarations require every authorized action to match', async () => {
   const immediateStrategy = { ...strategy, immediateActions: ['confirm'] };
-  for (const actions of [
-    [{ type: 'confirm' }],
-    [{ type: 'confirm' }, { type: 'choose', value: 1 }],
-    [],
-  ]) {
+  for (const [actions, expected] of [
+    [[{ type: 'confirm' }], true],
+    [
+      [
+        { type: 'confirm', value: 1 },
+        { type: 'confirm', value: 2 },
+      ],
+      true,
+    ],
+    [[{ type: 'confirm' }, { type: 'choose', value: 1 }], undefined],
+    [[], undefined],
+  ] as const) {
     const room = new RoomCoordinator(
-      { ...rules, legalActions: () => actions },
+      {
+        ...rules,
+        legalActions: () => actions.map((action) => ({ ...action })),
+      },
       immediateStrategy,
       new Repository(),
     );
     await add(room, 'default');
     await add(room, 'default');
-    await command(room, { type: 'start' });
-    expect(room.botTask()!.immediate).toBe(
-      actions.length === 1 ? true : undefined,
-    );
+    expect((await command(room, { type: 'start' })).ok).toBe(true);
+    const task = room.botTask();
+    expect(task?.actions).toEqual(actions);
+    expect(task!.immediate).toBe(expected);
   }
 });
 function command(
@@ -61,9 +71,10 @@ async function add(
   room: RoomCoordinator,
   difficulty: 'default' | 'doubao' | 'juewu',
 ) {
+  const name = `机器人${room.view().seats.length + 1}`;
   expect(
-    (await command(room, { type: 'add-bot', name: difficulty, difficulty })).ok,
-  ).toBe(true);
+    await command(room, { type: 'add-bot', name, difficulty }),
+  ).toMatchObject({ ok: true });
   return room.view().seats.at(-1)!.id;
 }
 
@@ -295,7 +306,7 @@ it('rejects missing saved seat and checkpoint difficulties without selecting def
   const room = new RoomCoordinator(rules, bot, repository);
   await add(room, 'default');
   await add(room, 'default');
-  await command(room, { type: 'start' });
+  expect((await command(room, { type: 'start' })).ok).toBe(true);
   const task = room.botTask()!;
   const action = await bot.decide({
     view: task.view,
@@ -305,25 +316,43 @@ it('rejects missing saved seat and checkpoint difficulties without selecting def
     random: { next: () => 0 },
     signal: new AbortController().signal,
   });
-  await room.submitBot(task, action.action, action.memory, task.data.random);
-  const valid = structuredClone(repository.value!);
-  for (const seat of repository.value!.seats) delete seat.botDifficulty;
-  const missingSeats = structuredClone(repository.value);
-  expect(() => new RoomCoordinator(rules, bot, repository)).toThrow(
-    'incompatible-strategy',
-  );
-  expect(repository.value).toEqual(missingSeats);
-  repository.value = valid;
-  for (const snap of [
-    repository.value!.snapshot!,
-    ...repository.value!.history.map((h) => h.before),
-  ])
-    for (const data of Object.values(snap.bots)) delete data.difficulty;
-  const missingMemory = structuredClone(repository.value);
-  expect(() => new RoomCoordinator(rules, bot, repository)).toThrow(
-    'incompatible-strategy',
-  );
-  expect(repository.value).toEqual(missingMemory);
+  expect(
+    (await room.submitBot(task, action.action, action.memory, task.data.random))
+      .ok,
+  ).toBe(true);
+  const valid = repository.value!;
+  expect(valid.history).toHaveLength(1);
+  const id = task.decision.seatId;
+  for (const missing of [
+    'seat',
+    'current',
+    'checkpoint',
+    'all-seats',
+    'all-memories',
+  ]) {
+    const corrupt = structuredClone(valid);
+    if (missing === 'seat')
+      delete corrupt.seats.find((seat) => seat.id === id)!.botDifficulty;
+    else if (missing === 'all-seats') {
+      for (const seat of corrupt.seats) delete seat.botDifficulty;
+    } else if (missing === 'all-memories') {
+      for (const snapshot of [
+        corrupt.snapshot!,
+        ...corrupt.history.map((h) => h.before),
+      ])
+        for (const data of Object.values(snapshot.bots)) delete data.difficulty;
+    } else {
+      const snapshot =
+        missing === 'current' ? corrupt.snapshot! : corrupt.history[0]!.before;
+      delete snapshot.bots[id]!.difficulty;
+    }
+    repository.value = corrupt;
+    const original = structuredClone(corrupt);
+    expect(() => new RoomCoordinator(rules, bot, repository), missing).toThrow(
+      'incompatible-strategy',
+    );
+    expect(repository.value).toEqual(original);
+  }
 });
 
 it('refuses incompatible or inconsistent saved levels without replacing the save', async () => {
