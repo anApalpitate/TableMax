@@ -1,6 +1,6 @@
 # TableMax：Agent入口
 
-Windows 全数字桌游平台，电脑管理兼展示，真人用玩家端，支持局域网与手动外部入口。按用户最新指示和[需求基线](docs/requirements.md)执行，现状见[README](README.md)。
+Windows 主力开发和交付，macOS 适配和补验，双方只在 `master` 持续开发。开工、同步、冲突和交接查[双机速查](docs/reference/dual-machine-development.md)。全数字桌游平台，电脑管理兼展示，真人用玩家端，支持局域网与手动外部入口。按用户最新指示和[需求基线](docs/requirements.md)执行，现状见[README](README.md)。
 
 ## 最小阅读
 

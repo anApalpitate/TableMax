@@ -1,6 +1,6 @@
 # Apple Silicon Mac 开发移交
 
-目标是能在 Mac 上修改、构建和调试完整桌游主机。Windows 正式版继续使用 WinForms。Mac 已有可独立启动的 Tauri 2 开发版，实测范围与产品缺口见[接续记录](../tasks/macos-adaptation.md)。玩家仍通过浏览器连接。
+先按[双机速查](dual-machine-development.md#mac-吸纳远端更新)同步 `master` 并确定应验项。Mac 可独立开发、运行 Tauri 2 宿主和使用[本机完整安装包](#本机完整安装包)。Windows 正式版继续使用 WinForms。玩家仍通过浏览器连接。实测及缺口见[联合记录](../tasks/dual-platform/joint.md#继续验证)。
 
 ## 准备工作
 

@@ -84,7 +84,7 @@ UNO 的经典 108 牌数据、规则／计分／秘密投影、策略、三端 U
 
 [Windows安装、卸载与盒子内更新](build-and-run.md#windows-安装与整个程序更新)的安装框架与稳定入口归 `apps/desktop/installation/`，共享身份校验和事务协调归 `apps/desktop/installation-runtime/`，原生更新控制在 `apps/desktop/native/`，封包与验证复用 `tools/release/`、`tools/test/installation/`。I/B/D/G及保留边界见运行契约，真实Windows系统证明与候选推广结果见[验收](acceptance.md#当前源码与本地交付)。
 
-桌面能力接口在 `apps/desktop/adapters/`，Windows 保持现有原生程序，Apple Silicon 的 [Tauri 原型](../../apps/desktop/tauri-prototype/README.md)与[开发运行目录](apple-silicon.md)独立接续。最终用户的 [Mac 交付](../tasks/macos-adaptation.md)仍需另行安排。
+桌面能力接口在 `apps/desktop/adapters/`，Windows 保持现有原生程序，Apple Silicon 的 [Tauri 原型](../../apps/desktop/tauri-prototype/README.md)与[开发运行目录](apple-silicon.md)独立接续。[本机 DMG](apple-silicon.md#本机完整安装包)和 Windows 正式交付分别验收。跨平台改动按[双机分工](dual-machine-development.md#哪些时候需要两台机器)选测。
 
 可开新局的游戏及玩法以[正式游戏索引](../games/README.md)为入口。每款游戏放在 `games/<id>/`，资源与规格使用同名目录；退役模块按[旧局恢复契约](../games/README.md#模块交付与旧局恢复)处理。各游戏的 data／rules／bot／ui／types 按实际职责组织，布局 CSS 限定自身根节点；共享平台只按通用契约组装，盒子缩略图由 `apps/web/src/assets/game-covers.ts` 提供。服务与 Worker 注册入口分别加载独立规则和策略，网页适配器加载对应 UI。拉密使用 `shared/` 纯函数共享组合与整回合证明，`ui/` 与 bot 只消费本人授权投影；完整交付状态见 [构建归档](../archive/games/rummikub-2026-10-09.md)。
 

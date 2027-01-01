@@ -4,9 +4,7 @@
 
 ## 第一轮接手
 
-在旧分支上先 `git fetch origin`，再用 `git show origin/master:docs/tasks/dual-platform/mac-handoff.md` 查看本页。对照提交已包含全部工具与测试，本文随后更新。
-
-核对 `git status -sb`，刷新远端引用后用 `git log --left-right --oneline origin/master...origin/mac` 确认分支差异。此轮 Windows 只推进了 `master`。接收时先固定下面的测试提交，保留原 `mac` 检出和未提交内容。使用独立检出时确保示例路径尚不存在。
+本节仅用于复现首次接手的旧提交。当前工作按[Mac 吸纳远端更新](../../reference/dual-machine-development.md#mac-吸纳远端更新)从 `master` 开始。复现旧候选时先刷新远端引用，核实工作区归属，确保下例目录不存在。
 
 ```sh
 target=c059fa8355acbb812fbbd108f844e395f5e594b8
@@ -34,7 +32,7 @@ node tools/test/runner/runtime-handoff.mjs --snapshot=本机共享快照 --peer=
 
 **2027-01-01 接续进度**。最初接收、共享构建、原生桥接和 T7 双机八款恢复已完成。先按[本机记录](mac.md)和[补验结果](joint.md#中断后补验与本机交付)核对提交、输入与失败记录，再选缺项。冻结 B 仍未交到 Mac。下列未勾选的复合项中可能已有单项实测，原件已回收的轮次只能查询摘要。
 
-先按[双机速查](../../reference/dual-machine-development.md)检查两侧独有提交、分支和工作区。固定要验证的完整 SHA。不能仅凭 `mac` 与其上游一致判断已含主干改动。Windows 本轮只推 `master`。使用干净的原生 arm64 终端、相同 Git 输入和独立任务目录，按[开发移交](../../reference/apple-silicon.md)准备。不要同步依赖缓存、真实存档或任何私钥。
+先按[双机速查](../../reference/dual-machine-development.md)固定要验证的完整提交。使用干净的原生 arm64 终端、相同 Git 输入和独立任务目录，按[开发移交](../../reference/apple-silicon.md)准备。不要同步依赖缓存、真实存档或任何私钥。
 
 ## S0 和 S1
 
