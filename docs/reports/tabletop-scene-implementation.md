@@ -2,7 +2,7 @@
 
 > 2026-12-26 已清理历史验证附件和临时文件。原有结论仅对应当时的输入，需要复验时请重新运行。
 
-[目标架构](../archive/visual/tabletop-scene-architecture.md) · [验证方法](../archive/visual/tabletop-scene-validation.md) · [检查入口](../../tools/test/README.md#三端物件定位)
+[目标架构](../archive/visual/tabletop-scene-architecture.md) · [验证方法](../archive/visual/tabletop-scene-validation.md) · [检查入口](../../tools/test/games/README.md#三端物件定位)
 
 本轮覆盖当前八款正式玩法、盒子和房间。使用隔离的源码构建、隐藏静音 Edge、127.0.0.1 回环服务与独立 SQLite。截图与角色均为测试数据。没有用现有安装包证明新画面，未做新导出、真实局域网、真人操作、物理设备或 Windows 系统 DPI 验收。
 

@@ -43,4 +43,4 @@
 
 现场操作、手机系统键盘与安全区、物理 4K、Windows DPI、真实局域网、签名安装与真人体验均未由本次源码检查证明。未重新发布、未导出安装包。首次对照未全绿，因此不作为整轮通过的联合基线。原始报告、手动复算和隔离实验分别标注。联合运行后按游戏定向复验信号，工具开销和实际节省仍需在后续日常改动中累计。
 
-[外框偏好](../reference/ui-composition.md#电脑玩家外框与偏好) · [新增游戏验证](../../tools/dev/README.md#新增场景) · [按场景选择尺寸](../../tools/test/README.md#按场景选择验证尺寸) · [真人与实机](../tasks/README.md#真人与实机体验)
+[外框偏好](../reference/ui-composition.md#电脑玩家外框与偏好) · [新增游戏验证](../../tools/dev/README.md#新增场景) · [按场景选择尺寸](../../tools/test/platform/README.md#按场景选择验证尺寸) · [真人与实机](../tasks/README.md#真人与实机体验)

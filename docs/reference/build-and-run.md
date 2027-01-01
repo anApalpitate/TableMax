@@ -55,7 +55,7 @@ candidate以dontcopy内嵌，在 PrepareToInstall 显式提取并同步完成hel
 
 后续本地启动在`ApplicationUpdate`构造读取真实信任根与安装receipt后同步调用`InstallationLaunch.CleanupFinished`，不联网、不等待或终止helper。只由本安装B的`handoff-UUID`记录索引私有TEMP，要求同安装实例／SID／根、全部安装事务终态、原RSA目标与各自已完成事务清单／receipt及旧helper／元数据／审计SHA匹配。历史成功目标不高于当前版本也可清理；目标就是当前版本时，另核清单全字段及receipt原字节一致。运行中、pending、链接、未知、篡改及已有清理记录（包括中断的prepared）保留。清理前先取得全部已知文件的独占原句柄并核SHA，再按原句柄删除TEMP的h／存在的i／元数据和B旧helper，最后删除已空私有目录；B公共审计、签名描述及handoff保留，`cleanup.json`记录阶段与精确元组。canonical大下载保留并单独计缓存，不冒称已回收；不遍历整TEMP、G或D，不修改既有ACL或系统策略。组件与实际下一启动分别按[验证要求](installation-validation.md#完整安装与程序更新的证据分层)记录。
 
-安装验证的层次、三链与正式GUID／迁移要求统一见[验证](installation-validation.md#完整安装与程序更新的证据分层)；fixture模式、固定步骤和参数统一见[测试工具](../../tools/test/README.md#完整安装与程序更新验证)。
+安装验证的层次、三链与正式GUID／迁移要求统一见[验证](installation-validation.md#完整安装与程序更新的证据分层)；fixture模式、固定步骤和参数统一见[测试工具](../../tools/test/installation/README.md#完整安装与程序更新验证)。
 
 深路径WebView2启动调查与原方法范围见[整理归档](../archive/delivery/tooling-delivery-organization-2026-10-15.md#深路径webview2启动调查)。不承诺任意深I／D在所有依赖中可用。
 

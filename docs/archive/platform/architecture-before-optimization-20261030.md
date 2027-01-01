@@ -28,7 +28,7 @@ Inno负责框架与系统登记，helper独占程序切换及自身替换的持�
 
 ### 安装执行与证据模块
 
-安装验证按实际执行和证据封存分工：installation-verifier.mjs 编排实际安装／启动／保存／卸载；installation-evidence.mjs 提供保留runtime成员核验、容量清单与日志归档，不承担产品执行入口。finalize-evidence.mjs 只消费已完成执行与成功账户清理的精确记录并写新proof，不重复业务操作。方法输入由 execution-method.mjs 复用runner version2指纹展开，PowerShell父／子方法及动态C#源显式加入依赖，不另建registry。操作见[测试工具](../../../tools/test/README.md#正式执行记录与证明封存)，具体产物、方法源与通过范围只在[验收](../../reference/acceptance.md#当前源码与本地交付)维护，旧证明不自动覆盖方法改动。
+安装验证按实际执行和证据封存分工：installation-verifier.mjs 编排实际安装／启动／保存／卸载；installation-evidence.mjs 提供保留runtime成员核验、容量清单与日志归档，不承担产品执行入口。finalize-evidence.mjs 只消费已完成执行与成功账户清理的精确记录并写新proof，不重复业务操作。方法输入由 execution-method.mjs 复用runner version2指纹展开，PowerShell父／子方法及动态C#源显式加入依赖，不另建registry。操作见[测试工具](../../../tools/test/installation/README.md#正式执行记录与证明封存)，具体产物、方法源与通过范围只在[验收](../../reference/acceptance.md#当前源码与本地交付)维护，旧证明不自动覆盖方法改动。
 
 ### 安装执行与证据模块（接口待验证）
 

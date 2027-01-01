@@ -118,13 +118,13 @@ node tools/dev/mac.mjs dev --task="$task" --mode="$mode" --runtime="$runtime" --
 | 服务启动、退出与数据 | [私有管道](../../apps/desktop/tauri-prototype/src/service.rs)、[服务预检](../../apps/server/src/service-preflight.ts)。先用 A 重建，检查无法写入、启动中取消、重复启动、强退、端口释放与最后一次保存恢复。                 |
 | 构建、输入与回收     | [运行清单](../../tools/build/stage-apple-silicon-runtime.mjs)、[原生核验](../../apps/desktop/tauri-prototype/src/runtime.rs)、[任务隔离](../../tools/dev/mac-task.mjs)。拒绝过期、损坏或混合输入，验证离线资源及原件保全。 |
 
-签名对照由有权使用项目签名的准备端生成，采用[隔离源码测试目录](../../tools/test/README.md#当前构建的存档与兼容性验证)和同源的 `pnpm build -- --production --shared-runtime`。在独立开发任务中给 `node tools/dev/mac.mjs stage` 传 `--mode=signed --source-proof=<source-runtime.json> --snapshot=<共享快照ID> --node-archive=<官方归档>` 以及 `--task=<任务ID>`。只移交输出目录和摘要，原始测试清单包含本机信息，不随目录分发。
+签名对照由有权使用项目签名的准备端生成，采用[隔离源码测试目录](../../tools/test/desktop/README.md#当前构建的存档与兼容性验证)和同源的 `pnpm build -- --production --shared-runtime`。在独立开发任务中给 `node tools/dev/mac.mjs stage` 传 `--mode=signed --source-proof=<source-runtime.json> --snapshot=<共享快照ID> --node-archive=<官方归档>` 以及 `--task=<任务ID>`。只移交输出目录和摘要，原始测试清单包含本机信息，不随目录分发。
 
 ## Mac 浏览器回归
 
-回环服务和模拟视口可在没有外部设备时验证。测试版本、双机摘要和原生窗口状态见[联合记录](../tasks/dual-platform/joint.md)。若系统锁屏，仍可以完成随包 Node 验证与隔离安装维护。原生窗口日志只有加载完成、`webview-visible=false` 时，保留失败阶段。等本机用户正常解锁后，使用同一候选重新运行 `probe` 和[本机原生验收](../../tools/test/README.md#mac-记录本机原生结果)，核对管理联机、桌面桥接和八款恢复。不要跳过可见性检查或更改锁屏设置。
+回环服务和模拟视口可在没有外部设备时验证。测试版本、双机摘要和原生窗口状态见[联合记录](../tasks/dual-platform/joint.md)。若系统锁屏，仍可以完成随包 Node 验证与隔离安装维护。原生窗口日志只有加载完成、`webview-visible=false` 时，保留失败阶段。等本机用户正常解锁后，使用同一候选重新运行 `probe` 和[本机原生验收](../../tools/test/desktop/README.md#mac-记录本机原生结果)，核对管理联机、桌面桥接和八款恢复。不要跳过可见性检查或更改锁屏设置。
 
-在仓库根目录、已经开始的独占测试任务中运行。指定同一任务 ID，每次使用未登记过的轮名。锁定的浏览器由 Playwright 安装，Mac Chromium 场景使用 ANGLE Metal，WebKit 保持独立。下例按顺序验证八款标准和轻量场景、断线、换桌与一局 UNO。完整组合见[快速整局](../../tools/test/README.md#横屏桌面与跨浏览器)。源码测试与原生 `tables` 分开记录。
+在仓库根目录、已经开始的独占测试任务中运行。指定同一任务 ID，每次使用未登记过的轮名。锁定的浏览器由 Playwright 安装，Mac Chromium 场景使用 ANGLE Metal，WebKit 保持独立。下例按顺序验证八款标准和轻量场景、断线、换桌与一局 UNO。完整组合见[快速整局](../../tools/test/platform/README.md#横屏桌面与跨浏览器)。源码测试与原生 `tables` 分开记录。
 
 ```sh
 export PLAYWRIGHT_BROWSERS_PATH="$PWD/.cache/playwright"

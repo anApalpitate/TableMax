@@ -16,9 +16,9 @@
 
 Node／Python 工具从项目根目录运行，Node 子进程显式使用项目工作目录。PowerShell 维护默认按脚本位置定位源码根，保留受校验的 `-ProjectRoot`。参数、证据及产物位置沿用现有行为，迁移不扩大执行或删除范围。
 
-安装与更新验证从[test](test/README.md#完整安装与程序更新验证)选具体工具，证明层次见[验证规格](../docs/reference/installation-validation.md#完整安装与程序更新的证据分层)，封包及推广命令见[release](release/README.md)。本索引不记录当前通过状态，也不授权账户、UAC或发布操作。
+安装与更新验证从[test](test/installation/README.md#完整安装与程序更新验证)选具体工具，证明层次见[验证规格](../docs/reference/installation-validation.md#完整安装与程序更新的证据分层)，封包及推广命令见[release](release/README.md)。本索引不记录当前通过状态，也不授权账户、UAC或发布操作。
 
-正式执行与只读证据封存分别承担业务执行和原件核验，参数见[测试工具](test/README.md#正式执行记录与证明封存)；工具盘点不替代runner既有范围与方法指纹。
+正式执行与只读证据封存分别承担业务执行和原件核验，参数见[测试工具](test/installation/README.md#正式执行记录与证明封存)；工具盘点不替代runner既有范围与方法指纹。
 
 不构建安装器的源码视觉回归流程见[专门说明](../docs/reference/source-visual-verification.md)，脚本入口和安装验收边界均列在其中。
 

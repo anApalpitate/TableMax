@@ -6,7 +6,7 @@
 
 ## 执行方式
 
-先按[任务入口](../../tools/maintenance/README.md#开发任务的开始与收尾)取得唯一任务 ID，使用当前[场景计划](../../tools/test/README.md#从锚点或改动生成场景计划)。示例只跑马尼拉派遣、横屏入桌与立体场景。改动范围不同就换选择，轮名每次唯一。
+先按[任务入口](../../tools/maintenance/README.md#开发任务的开始与收尾)取得唯一任务 ID，使用当前[场景计划](../../tools/test/games/README.md#从锚点或改动生成场景计划)。示例只跑马尼拉派遣、横屏入桌与立体场景。改动范围不同就换选择，轮名每次唯一。
 
 ```powershell
 $id = $env:TABLEMAX_TASK_ID

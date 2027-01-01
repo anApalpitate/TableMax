@@ -14,27 +14,27 @@
 
 ### 共享模块
 
-改共享功能先看[依赖方向](reference/architecture.md#当前职责与依赖)。[协议](../packages/protocol/src/)与 [SDK](../packages/game-sdk/src/)定义边界，[房间核心](../packages/platform-core/src/)负责授权和提交，[服务](../apps/server/src/)负责持久化与通信。先做[只读影响分析](../tools/test/README.md#只读影响分析)，核对动态读者，再按影响补[真实服务与存档](../tools/test/README.md#当前构建的存档与兼容性验证)。
+改共享功能先看[依赖方向](reference/architecture.md#当前职责与依赖)。[协议](../packages/protocol/src/)与 [SDK](../packages/game-sdk/src/)定义边界，[房间核心](../packages/platform-core/src/)负责授权和提交，[服务](../apps/server/src/)负责持久化与通信。先做[只读影响分析](../tools/test/runner/README.md#只读影响分析)，核对动态读者，再按影响补[真实服务与存档](../tools/test/desktop/README.md#当前构建的存档与兼容性验证)。
 
 改入座、房主或重连查[身份权限](reference/phase-02-platform-spec.md#身份房主与信息权限)和[连续游玩](reference/phase-02-platform-spec.md#连接与连续游玩)。改换机、回退或旧档查[凭证撤销](reference/phase-02-platform-spec.md#浏览器入座换机与外部连接2026-10-07)、[恢复语义](reference/phase-02-platform-spec.md#提交回退与恢复语义)和[版本基线](requirements.md#版本兼容基线)。
 
 ### Mac 适配
 
-排查 macOS 兼容问题时从[远端接手](reference/dual-machine-development.md#mac-吸纳远端更新)，先查[遗漏与待验项](../tools/test/README.md#mac-离线后的只读补验)。[桌面适配器](../apps/desktop/adapters/)和[原生宿主](../apps/desktop/tauri-prototype/)按[变更类型](reference/apple-silicon.md#维护与复验)验证，另核[Windows 需复测的边界](reference/dual-machine-development.md#哪些时候需要两台机器)。补证走[原生回执](../tools/test/README.md#mac-记录本机原生结果)。默认入口切换另查[迁移门槛](tasks/dual-platform/migration.md)。
+排查 macOS 兼容问题时从[远端接手](reference/dual-machine-development.md#mac-吸纳远端更新)，先查[遗漏与待验项](../tools/test/desktop/README.md#mac-离线后的只读补验)。[桌面适配器](../apps/desktop/adapters/)和[原生宿主](../apps/desktop/tauri-prototype/)按[变更类型](reference/apple-silicon.md#维护与复验)验证，另核[Windows 需复测的边界](reference/dual-machine-development.md#哪些时候需要两台机器)。补证走[原生回执](../tools/test/desktop/README.md#mac-记录本机原生结果)。默认入口切换另查[迁移门槛](tasks/dual-platform/migration.md)。
 
 ### 界面调整与手机横屏
 
 先看[用户偏好](reference/art-preferences.md#agent-使用入口)、[通用视觉](reference/visual-design.md)与[设计技能](../.agents/skills/frontend-design/SKILL.md)，再选[盒子](reference/box-visual-design.md)或[具体游戏](games/README.md)。[装配](../apps/web/src/)与[共享控件](../packages/web-host/src/)按[复用边界](reference/ui-composition.md)分工。改设置从[统一设置](reference/box-visual-design.md#统一设置)进入。
 
-按[横屏与恢复](reference/visual-design.md#手机盒子与横屏对局)分别验证大厅、对局和反向遮罩。查[源码视觉验证](reference/source-visual-verification.md)和[跨浏览器命令](../tools/test/README.md#横屏桌面与跨浏览器)。实体设备缺口见[布局接续](tasks/mobile-room-sync.md#仍需独立接续)。
+按[横屏与恢复](reference/visual-design.md#手机盒子与横屏对局)分别验证大厅、对局和反向遮罩。查[源码视觉验证](reference/source-visual-verification.md)和[跨浏览器命令](../tools/test/platform/README.md#横屏桌面与跨浏览器)。实体设备缺口见[布局接续](tasks/mobile-room-sync.md#仍需独立接续)。
 
 ### 局部测试
 
-先确定要测单个文件、模块还是完整依赖范围。用[选测预览](../tools/test/README.md#双机选测与本机执行)，或按[单测和预设](../tools/test/README.md#计划预设与业务入口)收窄。检查[登记](../tools/test/registry/)里的手工项和另一端待验项。失败先查[原轮日志](../tools/test/README.md#只读失败诊断)，按[阈值与复验](reference/validation.md#失败阈值)处理。
+先确定要测单个文件、模块还是完整依赖范围。用[选测预览](../tools/test/desktop/README.md#双机选测与本机执行)，或按[单测和预设](../tools/test/runner/README.md#计划预设与业务入口)收窄。检查[登记](../tools/test/registry/)里的手工项和另一端待验项。失败先查[原轮日志](../tools/test/runner/README.md#只读失败诊断)，按[阈值与复验](reference/validation.md#失败阈值)处理。
 
 ### 准备构建
 
-先查[锁定依赖](reference/build-and-run.md#环境与依赖)和[本机诊断](../tools/dev/README.md#双机候选入口)。Windows 构建选[构建入口](../tools/build/README.md#构建入口)，Mac 选[源码 A](reference/apple-silicon.md#a-从源码构建)。[构建单元](../tools/build/)与[运行目录](reference/build-and-run.md#配置目录与网络)分别核对。两机互验用[共享文件对照](../tools/test/README.md#交接时核对共享文件)。
+先查[锁定依赖](reference/build-and-run.md#环境与依赖)和[本机诊断](../tools/dev/README.md#双机候选入口)。Windows 构建选[构建入口](../tools/build/README.md#构建入口)，Mac 选[源码 A](reference/apple-silicon.md#a-从源码构建)。[构建单元](../tools/build/)与[运行目录](reference/build-and-run.md#配置目录与网络)分别核对。两机互验用[共享文件对照](../tools/test/desktop/README.md#交接时核对共享文件)。
 
 明确要求导出时再查[更新契约](reference/build-and-run.md#windows-安装与整个程序更新)、[安装验收](reference/installation-validation.md)和[发布流程](reference/release.md)。构建通过不代表已交付。
 

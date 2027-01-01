@@ -26,7 +26,7 @@ node tools/dev/local.mjs build-shared
 node tools/test/runner/runtime-handoff.mjs --snapshot=本机共享快照 --peer=c059fa8355acbb812fbbd108f844e395f5e594b8/1.0.9.4/5d2b885141ce8c341d5ee42936515bde61a029dfa962155912f392eba64f9ff7
 ```
 
-共享对照通过后，再用本机 `probe` 及[原生验证](../../../tools/test/README.md#mac-记录本机原生结果)。只需验证时不改分支、不合并。从这里确定的工作点继续下面清单，不把这份检出当成 S0 或冻结 B 的匹配检出。
+共享对照通过后，再用本机 `probe` 及[原生验证](../../../tools/test/desktop/README.md#mac-记录本机原生结果)。只需验证时不改分支、不合并。从这里确定的工作点继续下面清单，不把这份检出当成 S0 或冻结 B 的匹配检出。
 
 ## 接收前
 
@@ -69,13 +69,13 @@ node tools/test/runner/runtime-handoff.mjs --snapshot=本机共享快照 --peer=
 
 ## S6 平台选测与回收
 
-- [x] 先按[平台选测](../../../tools/test/README.md#双机选测与本机执行)对同 SHA 的 `apps/desktop/native/DesktopContext.cs`、`apps/desktop/tauri-prototype/src/macos.rs` 做混合预览。比对 Windows 与 Mac 的应验 ID、范围、手工项和未决项。Mac 自动项不得调用 .NET、WebView2 和 PowerShell。原生工具检查须在本机具备锁定 Cargo 依赖后执行。
-- [x] `node tools/dev/local.mjs tables` 启动本机完整 A 候选验证，保留报告的实际运行目录身份和 `bundled-arm64`。需要绑定本机证据时按[Mac 原生验证](../../../tools/test/README.md#mac-记录本机原生结果)使用本机探针的 `--mac-task` 与共享 `--snapshot`。核对执行计划与结果原件的两个目标、引擎、宿主和每款的两次原生排空加两次服务排空。Windows 的快照 ID 不可传给 Mac。见[本机对照](windows-host.md#s6-平台选测证据与回收)。用原件而非摘要检查证据，变化的 WebKit、Rust、Cargo.lock、命令、结果和宿主都必须使复用失效。
+- [x] 先按[平台选测](../../../tools/test/desktop/README.md#双机选测与本机执行)对同 SHA 的 `apps/desktop/native/DesktopContext.cs`、`apps/desktop/tauri-prototype/src/macos.rs` 做混合预览。比对 Windows 与 Mac 的应验 ID、范围、手工项和未决项。Mac 自动项不得调用 .NET、WebView2 和 PowerShell。原生工具检查须在本机具备锁定 Cargo 依赖后执行。
+- [x] `node tools/dev/local.mjs tables` 启动本机完整 A 候选验证，保留报告的实际运行目录身份和 `bundled-arm64`。需要绑定本机证据时按[Mac 原生验证](../../../tools/test/desktop/README.md#mac-记录本机原生结果)使用本机探针的 `--mac-task` 与共享 `--snapshot`。核对执行计划与结果原件的两个目标、引擎、宿主和每款的两次原生排空加两次服务排空。Windows 的快照 ID 不可传给 Mac。见[本机对照](windows-host.md#s6-平台选测证据与回收)。用原件而非摘要检查证据，变化的 WebKit、Rust、Cargo.lock、命令、结果和宿主都必须使复用失效。
 - [ ] 按 [S6.3–S6.4](integration.md#s6-测试与回收)验证预览只读、预算停止，任务正常关闭时回收本任务的目录和空缓存子目录。另测被替换目录、链接、在用锁、独立 .app、用户根和未知项必须保留。不可从其他会话执行关闭。
 
 ## S7 间歇集成
 
-- [ ] 用[只读补验](../../../tools/test/README.md#mac-离线后的只读补验)在干净的目标 SHA 上重算，不把 Windows 回执、最近拉取、旧分支的通过点当成本机通过。首次缺可信起点时不填基点，执行完整基线。保留旧失败 ID。对照[固定历史样本](integration.md#s7-间歇集成)，核对 100、2,181、914、885、29 五个数。
+- [ ] 用[只读补验](../../../tools/test/desktop/README.md#mac-离线后的只读补验)在干净的目标 SHA 上重算，不把 Windows 回执、最近拉取、旧分支的通过点当成本机通过。首次缺可信起点时不填基点，执行完整基线。保留旧失败 ID。对照[固定历史样本](integration.md#s7-间歇集成)，核对 100、2,181、914、885、29 五个数。
 - [ ] 用本机有原件的回执和未完成轮次分别验证，缺原件、规则或系统变化、浅历史、侧支必须恢复基线。核对新增与删除的读者、撤回项以及投影和存档跨版风险。风险未决、缺环境或部分完成，均不得推进总通过点。
 - [ ] 先用 `--incoming` 列出交叉路径，再按[分工和交接](../../reference/dual-machine-development.md#收工与换机)处理。用隔离副本复核主干前进、两个游戏并行、同一协议竞争、未结版本预约和默认切换拦截。不要修改真实交付状态。
 
@@ -85,7 +85,7 @@ node tools/test/runner/runtime-handoff.mjs --snapshot=本机共享快照 --peer=
 
 前置为 S0–S7 两端应验项闭合。Windows 的 W1、W2 和临时 Git 演练仅作对照。不要检出或复用临时提交。[当前双机实测](joint.md)按任务候选分别记录，正式联合切换门槛尚未闭合。
 
-- [ ] **S8.1**。由 Windows 协调。两机从同一干净主干各改一处不相交内容，固定集成后的完整 SHA 为 T1。独立安装、构建、使用[共享文件核对](../../../tools/test/README.md#交接时核对共享文件)，从已知改动验证实际界面和代码生效。共享文件数、路径、长度和 SHA 不得有未解释差异。各自记录原生二进制和运行身份。
+- [ ] **S8.1**。由 Windows 协调。两机从同一干净主干各改一处不相交内容，固定集成后的完整 SHA 为 T1。独立安装、构建、使用[共享文件核对](../../../tools/test/desktop/README.md#交接时核对共享文件)，从已知改动验证实际界面和代码生效。共享文件数、路径、长度和 SHA 不得有未解释差异。各自记录原生二进制和运行身份。
 - [ ] **S8.2**。Mac 暂停一轮，Windows 提交兼容共享变更和单游戏变更，固定 T2。仅用 Git 与四行交接重算。列出全部待验并逐一复核。另在隔离副本让本机单测通过但保留手工项，再缺失一项高风险证据，须阻断通过点和默认切换。对照[Windows 反例](windows.md#兼容性变化补验反例和回退)。
 - [ ] **S8.3**。T1、T2 各做一次完整 [Mac 原生八款恢复](../../../tools/dev/README.md#双机候选入口)。逐款比对变体、原发行、至少 1 次 Worker 决策、历史、投影、保存、恢复、回退、唯一排空和端口。另做 UNO 换机与现代艺术秘密信息。无越权、无确认丢失或重复。
 - [ ] **S8.4**。在隔离环境制造一次失败，退回 S0 验证过的对应 Mac 入口及数据，再恢复新入口。双向错误身份都要拒绝且存档不变。核对进程、端口、原件、预约、预览回收和接续。最后按[联合门槛](integration.md#s8-联合切换)复核。两轮任一未过，保持旧默认。

@@ -187,13 +187,13 @@ typed catch空白已修正，改用系统PS的`-Command`只调用`Parser.ParseIn
 
 ## 阶段 1 完成记录（2026-10-15）
 
-此标题保留原入链。保存关闭长期行为见[平台规格](../../reference/phase-02-platform-spec.md)及[保存关闭与安装隔离底座](../../reference/installation-validation.md#保存关闭与安装隔离底座2026-10-15)，操作入口见[保存关闭屏障与隔离底座](../../../tools/test/README.md#保存关闭屏障与隔离底座)。
+此标题保留原入链。保存关闭长期行为见[平台规格](../../reference/phase-02-platform-spec.md)及[保存关闭与安装隔离底座](../../reference/installation-validation.md#保存关闭与安装隔离底座2026-10-15)，操作入口见[保存关闭屏障与隔离底座](../../../tools/test/desktop/README.md#保存关闭屏障与隔离底座)。
 
 原始异步关闭失败、房间／服务专项、私有入口与隔离、原生停止8场景和隐藏窗口退出继续限定阶段1源码／合成数据／隔离候选，不抵扣后来installer系统验收。
 
 ## 接续维护
 
-安装范围、I／B／D／G、默认卸载及旧便携迁移契约归[构建与运行](../../reference/build-and-run.md#windows-安装与整个程序更新)；RSA、密钥、版本及发布门禁归[Release流程](../../reference/release.md#完整安装器与免费应用签名2026-10-15)。入口见[测试工具](../../../tools/test/README.md#完整安装与程序更新验证)和[交付工具](../../../tools/release/README.md)。实施前建议不再作为当前事实保留于任务页。
+安装范围、I／B／D／G、默认卸载及旧便携迁移契约归[构建与运行](../../reference/build-and-run.md#windows-安装与整个程序更新)；RSA、密钥、版本及发布门禁归[Release流程](../../reference/release.md#完整安装器与免费应用签名2026-10-15)。入口见[测试工具](../../../tools/test/installation/README.md#完整安装与程序更新验证)和[交付工具](../../../tools/release/README.md)。实施前建议不再作为当前事实保留于任务页。
 
 工程进程退出后已完成[一次现有安全维护（原件已退役）](../workspace/history-cleanup-20261024.md)：退役7项缓存4,185,200字节、67项白名单副本86,289,239字节。安全候选耗尽，不追加第二轮；[全量逻辑体积（原件已退役）](../workspace/history-cleanup-20261024.md)为12,596,402,720字节，未达到8GiB目标。候选13、原current、双PE素材及准备报告SHA保留；维护前后时点不同，不能直接相减作为回收量。当前只读文档维护不再执行cleanup。
 
@@ -365,7 +365,7 @@ resume-02停止时，UTF8输出和逐流解码修复只完成静态审阅／格�
 
 [旧事务报告（原件已退役）](../workspace/history-cleanup-20261024.md)保持21通过与无效迁移夹具失败；[旧Inno失败诊断（原件已退役）](../workspace/history-cleanup-20261024.md)和[helper-only健康（原件已退役）](../workspace/history-cleanup-20261024.md)均不升级为系统安装证明。失败修订11／12保留，修订13不复用其编号或结果。
 
-仍未执行：真实干净标准用户的正式GUID首装、同根重装、实际快捷方式／卸载登记、默认卸载、完整首次启动容量，以及不同PE实际Apply／helper自身升级。临时账户及所需UAC已获用户授权，本轮因三失败停止；current推广另待精确完整证明，发布仍须明确授权。临时RSA、测试GUID、隔离环境变量、静态提取或向导取消均不能替代系统门禁。运行与发布契约分别归[构建与运行](../../reference/build-and-run.md#windows-安装与整个程序更新)、[Release流程](../../reference/release.md#完整安装器与免费应用签名2026-10-15)，实际入口见[验证工具](../../../tools/test/README.md#完整安装与程序更新验证)。
+仍未执行：真实干净标准用户的正式GUID首装、同根重装、实际快捷方式／卸载登记、默认卸载、完整首次启动容量，以及不同PE实际Apply／helper自身升级。临时账户及所需UAC已获用户授权，本轮因三失败停止；current推广另待精确完整证明，发布仍须明确授权。临时RSA、测试GUID、隔离环境变量、静态提取或向导取消均不能替代系统门禁。运行与发布契约分别归[构建与运行](../../reference/build-and-run.md#windows-安装与整个程序更新)、[Release流程](../../reference/release.md#完整安装器与免费应用签名2026-10-15)，实际入口见[验证工具](../../../tools/test/installation/README.md#完整安装与程序更新验证)。
 
 工程进程退出后已完成[一次安全维护（原件已退役）](../workspace/history-cleanup-20261024.md)，回收7项缓存4,185,200字节及67项白名单副本86,289,239字节，安全候选耗尽后停止；[全量逻辑体积（原件已退役）](../workspace/history-cleanup-20261024.md)12,596,402,720字节，未达8GiB。原current、候选13、双PE素材／准备报告SHA仍匹配；维护前后测量时点不同，不按差值推算回收量。只读文档收尾不追加cleanup。
 

@@ -4,7 +4,7 @@
 
 `pnpm package:win`增量构建并导出预装全部正式游戏与玩法的唯一完整EXE和本地清单；`pnpm package:release`只重新封装当前已验证内部载荷，不分配新修订号。`--edition`已退役并明确拒绝，部分游戏载荷不能交付。新构建EXE／sidecar按构建分组，历史交付按记录的精确路径读取，布局与旧路径边界见[目录职责](../../docs/reference/project-structure.md#交付文件布局与历史元数据)；内部payload／manifest／指针不随之移动，内部ZIP不是用户下载包。
 
-新签名构建采用 `current-closure-v1`，每个玩法只保留当前发行及其实际依赖。历史清单仅用于核实原件身份与复用完全一致的归档，不能把未选中的发行或旧协议目录带入新包。旧目录的签名、公开附件备份及恢复证明仍按其原始字节核验。验收方式见[当前构建测试](../test/README.md#当前构建的存档与兼容性验证)。
+新签名构建采用 `current-closure-v1`，每个玩法只保留当前发行及其实际依赖。历史清单仅用于核实原件身份与复用完全一致的归档，不能把未选中的发行或旧协议目录带入新包。旧目录的签名、公开附件备份及恢复证明仍按其原始字节核验。验收方式见[当前构建测试](../test/desktop/README.md#当前构建的存档与兼容性验证)。
 
 本页维护打包、签名和推广的精确操作参数；当前已验交付及线上边界统一见[验收](../../docs/reference/acceptance.md#当前源码与本地交付)，产品发布规则见[Release流程](../../docs/reference/release.md)。
 
@@ -63,7 +63,7 @@ installation-promote只接受同一候选的正式GUID证明，核对候选冻�
 node tools/release/installation-promote.mjs "--candidate=<封包输出candidatePath>" "--proof=<最终正式proof.json>"
 ```
 
-正式执行结束并成功清理账户／profile后，由[finalize-evidence](../test/README.md#正式执行记录与证明封存)只读核验execution receipt绑定的原始proof、隔离报告及完整方法源，并创建新proof。它不执行installer，不替代实际verifier CLI，也不授权推广；实际通过范围只在[验收](../../docs/reference/acceptance.md#当前源码与本地交付)维护。
+正式执行结束并成功清理账户／profile后，由[finalize-evidence](../test/installation/README.md#正式执行记录与证明封存)只读核验execution receipt绑定的原始proof、隔离报告及完整方法源，并创建新proof。它不执行installer，不替代实际verifier CLI，也不授权推广；实际通过范围只在[验收](../../docs/reference/acceptance.md#当前源码与本地交付)维护。
 
 签名、切换current与本地验收不代表发布授权；最终EXE字节变化须重新绑定SHA、验收与签名。账户与profile操作须另有明确授权，不能通过环境变量、改DACL或取消登记绕过系统证明。
 

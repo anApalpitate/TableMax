@@ -28,13 +28,13 @@
 
 独立验证使用 `node tools/test/runner/test-scoped.mjs --scope=<范围> --plan=<计划.json>`；先校验整份计划，再交给独立批次统计，运行后保存 `scope.json`。`verify-rules-guides.mjs --game=<id>` 为对应游戏；`verify-player-display.mjs` 须同时指定 `--game=<id> --visual-audit` 才为单游戏，默认及`--quick`仍包含盒子检查，且不支持`--game=all`。工具机制回归用 `node --test tools/test/runner/scopes.test.mjs`，不启动产品。
 
-[操作命令唯一入口](../../../tools/test/README.md#开发环境操作按变更范围选择检查)
+[操作命令唯一入口](../../../tools/test/runner/README.md#开发环境操作按变更范围选择检查)
 
 ## 内容绑定的验收计划（2026-10-11）
 
 统一入口新增version 2计划，version 1和直接Vitest命令保持兼容。先使用`--list`预览；新计划默认复用完整通过证据，`--force`强制执行选中项。`--changes=<文件>`只消费本任务路径及当前SHA-256，不自动读取全部工作区diff；清单为`{"version":1,"files":[{"path":"仓库相对路径","sha256":"当前内容SHA-256"}]}`，已删除路径使用`null`。变化清单过期即停止，不能把其他任务改动记成本任务。
 
-[操作命令唯一入口](../../../tools/test/README.md#开发环境操作内容绑定的验收计划2026-10-11)
+[操作命令唯一入口](../../../tools/test/runner/README.md#开发环境操作内容绑定的验收计划2026-10-11)
 
 每项仍明确`id`、`runtime`、`script`和`args`；`runtime`可选node、powershell或vitest。输入用`inputs.files`、`inputs.directories`登记，源码静态依赖自动展开，目录成员增加／删除也改变指纹。动态读取、Worker入口、PowerShell点引入、资源及旧报告必须显式登记；完成依赖审查后才能标记`inputs.complete:true`，缺口项执行但不缓存。`combination`登记游戏、玩法、人数、控制器／难度、种子或局面和验证类别；固定局面、快速自然整局、普通节奏检查点及完整自然整局不能互用。Vitest仅允许准确测试文件及`--testNamePattern=`，保持生命周期和失败统计。Node额外启动参数仅允许`nodeArgs:["--import=tsx"]`或`--test`。
 
@@ -58,13 +58,13 @@ version 2子检查关闭各自自动维护，父轮结束只尝试一次。多�
 
 一次完整结束的用例调用计一次，跳过、取消和未开始的用例不计入分母；失败的收集／模块或组生命周期单独记录，不能把未运行的测试正文补记为失败或通过。显式用例 `retry`／`repeat` 的最终调用结果计一次，重试／重复次数另留诊断，不自动添加重试。运行器未捕获的错误留在本轮报告并使本轮失败，不伪造有名称的用例。默认 reporter 与自定义 runner 配套使用，使用CLI自选 reporter 时须同时保留 `tools/test/runner/vitest-history.mjs`。
 
-[操作命令唯一入口](../../../tools/test/README.md#开发环境操作历史通过率与失败阈值)
+[操作命令唯一入口](../../../tools/test/runner/README.md#开发环境操作历史通过率与失败阈值)
 
 没有逐项结果的旧汇总报告不能推算各项次数，初始未知保持未知；已有逐项Vitest JSON可按上例导入。`TABLEMAX_TEST_HISTORY_DIR` 可将本次隔离统计改到项目内部的独立目录，不能指向项目外部。临时环境变量只作用于当前终端／子进程，不修改系统配置。测试工具回归的实际日志和独立数据库保存在 `artifacts/maintenance/v1.0.4/test-history-verification-20261008/`；首次跨文件回归曾遇到沙箱Vite临时转换文件缺失，改用各自项目内临时目录后通过，原失败日志保留。
 
 独立的 `verify-*.mjs`／PowerShell检查用 `node tools/test/runner/test-scoped.mjs --scope=<范围> --plan=<计划.json>`，先校验整份计划的实际覆盖范围，再交给底层 `test-batch.mjs` 统一记录和排序；`--list` 可预览，真正运行后保存 `scope.json`。计划须明确测试ID、运行器、仓库内脚本及参数数组。每个计划项对应一次独立检查命令，其内部矩阵不能由退出码推算逐场景通过率；需要逐场景排序时应拆成脚本实际支持的独立选项。`verify-rules-guides.mjs --game=<id>` 为对应游戏；`verify-player-display.mjs` 须同时指定 `--game=<id> --visual-audit` 才为单游戏，默认仍检查盒子布局及共享显示，`--quick`也包含盒子。不指定游戏仍属多游戏矩阵。示例盒子计划如下，执行前填入本轮实际包哈希和独立证据名：
 
-[操作命令唯一入口](../../../tools/test/README.md#开发环境操作历史通过率与失败阈值)
+[操作命令唯一入口](../../../tools/test/runner/README.md#开发环境操作历史通过率与失败阈值)
 
 批次串行、隐藏启动且沿用各脚本默认静音，达到同一失败阈值即停止派发，原始输出／错误／运行明细保存在历史目录的 `runs/<编号>/`。未执行或范围排除项不计次数；非零退出、启动失败及异常结束均为失败。阈值停止后依据证据在已有授权内修复，记录实质变化后自动新建轮次定向复验，不放宽断言或重复全套测试。底层批次API保留给工具夹具，日常执行用上述范围入口；单独验证命令同样必须满足本次范围约束。
 
@@ -245,7 +245,7 @@ Vitest 的测试文件并发限制为 4：完整种子局增加后，无界 CPU 
 
 更新配图先源后包：
 
-[操作命令唯一入口](../../../tools/test/README.md#开发环境操作图文规则维护与验证)
+[操作命令唯一入口](../../../tools/test/platform/README.md#开发环境操作图文规则维护与验证)
 
 旧规则截图及原 PNG 保留在各游戏 `assets/games/<id>/rules/`，历史无损 WebP 继续保留对应像素核验记录；现代艺术当前入口仅加载 `rules/illustrations-v2/` 的九图，宝可梦仅加载 `rules/illustrations-v1/` 九图。原创场景与真实 UI 验收截图分别记录，不能把生成图标为真实渲染。新图 WebP 为有损导出，记录实际质量和哈希，不标成与原 PNG 像素相同。源图／组件检查不替代最终同 ZIP 规则浮层检查。电力公司视觉专项仍用 `pnpm verify:power-grid-ui --maintenance=<安全名称> --evidence=<独立名>`，`--map-only` 定向核验横向地图的 42 个正向城市、83 边、坐标转换和键盘／指针；完整矩阵另核验阶段顺序、竞拍草稿、价区及容量。`node tools/test/platform/verify-power-grid.mjs --seats=6 --display --evidence=<独立名>` 走真实混合局／恢复／三游戏切换，保存五阶段 host／public 游玩图与手机操作前后帧，并在三端投影上核对实际顺序、价区和同步时的报价控件。加 `--portable` 验同一最终 ZIP，不能将组件 fixture 写成完整对局证据。
 
