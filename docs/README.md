@@ -40,7 +40,7 @@
 
 ## 定向查询
 
-知道标题直接用 `node tools/maintenance/read-doc.mjs docs/README.md --heading="局部测试"`。只有线索时用 `node tools/maintenance/find-doc.mjs "主题 关键词" --path=docs/reference --read --compact`。多词用空格分开。并列时按文件、标题行和 SHA 选读。默认不查归档，MORE 用原游标续读。[读取参数](../tools/maintenance/README.md#定向markdown读取与迁移审计)
+有链接时直接用仓库相对路径，如 `node tools/maintenance/read-doc.mjs "docs/README.md#局部测试"`。只有线索时用 `node tools/maintenance/find-doc.mjs "主题 关键词" --path=docs/reference --read --compact`。多词用空格分开。并列时按文件、标题行和 SHA 选读。默认不查归档，MORE 用原游标续读。[读取参数](../tools/maintenance/README.md#定向markdown读取与迁移审计)
 
 ## 先确认版本与检查范围
 

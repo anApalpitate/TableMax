@@ -301,13 +301,15 @@ node tools/maintenance/audit-efficiency-docs.mjs --changes=<本任务路径及SH
 
 `node tools/maintenance/find-doc.mjs "换机" --path=docs/reference --read --compact` 在最优匹配等级只有一个章节时直接按 SHA 读正文。并列、含后续标题的序言或空间不足时返回定位结果。缩小 `--limit` 不消除并列。命中仅是线索，按需核对父节和引用。构建工具源码 `tools/build` 可读，构建产物目录仍排除。
 
-`find-doc.mjs` 对应 `pnpm docs:find <查询> --path=<仓库文件或目录> --limit=5 --max-bytes=8192`。默认排除归档，`--history` 纳入历史。工具按原文检索，无需 YAML。标题整句精确命中优先，其次为标题包含整句、标题含全部词、正文含整句。空格分隔的多个词还可命中同节标题及直属正文，当前标题命中时父标题可补足主题。标题证据优先于纯正文散词，并列时按标题命中词数、路径和行号排序；同级标题包含整句时较短标题在前。`--literal` 只查连续短语。
+`find-doc.mjs` 对应 `pnpm docs:find <查询> --path=<仓库文件或目录> --limit=5 --max-bytes=8192`。默认排除归档，`--history` 纳入历史。普通查询排除空的旧链接锚点和带引号的查询示例，查这些原文可显式用 `--literal`。标题整句精确命中优先，其次为标题包含整句、标题含全部词、正文含整句。空格分隔的多个词还可命中同节标题及直属正文，当前标题命中时父标题可补足主题。标题证据优先于纯正文散词，并列时按标题命中词数、路径和行号排序；同级标题包含整句时较短标题在前。`--literal` 只查连续短语。
 
 默认返回标题路径、行号、SHA、摘录、父章节和引用的补读位置及读取命令。`--compact` 只返回定位所需的标题路径、行号、SHA 和摘录。复制文件、行号和 SHA 到 `node tools/maintenance/read-doc.mjs <文件> --heading-line=<标题行> --expect-sha256=<SHA>`；序言省略 `--heading-line`。两种输出均注明范围、数量和截断。依正文的父节与引用核对适用前提、例外和状态。
 
 Git进程因EPERM／EACCES／ENOENT不可用时，仅显式指定的非仓库根`--path`可回退到受边界保护的源码目录枚举；输出标明`enumeration=filesystem-path-fallback`及未应用Git忽略规则。固定生成物与历史排除继续生效，链接路径及嵌套仓库拒绝；默认全仓查找和审计不静默回退。该结果只覆盖声明的窄路径，不代表全库完整。
 
 ### 读取与续读游标
+
+可直接用索引的仓库相对路径与锚点，如 `node tools/maintenance/read-doc.mjs "docs/README.md#mac-适配"`。接受原字符或 URL 编码，重名标题按文档顺序加 `-1`、`-2`。显式旧锚点紧接新标题时读取新节，段内转链只读所在节，不自动打开其他文件。缺失、歧义或同时指定标题选择器会停止。
 
 `read-doc.mjs`对应`pnpm docs:read <文件.md>`。`--outline`列真实标题；`--heading=完整标题`必须精确且唯一；同名标题用`--heading-line=N`选择标题起行，两种选择器不能同时使用。`--expect-sha256=SHA`核对查找到首次读取之间的原文版本。续读仅使用返回的`v1`游标，它绑定文件原字节SHA、路径、章节、模式和位置，并恢复原选择；文件、模式或显式选择条件变化时拒绝续读。旧`line:column`游标已停止接受，须重新定位。MORE不表示省略内容不存在；END仅表示本次选择的内容完整。
 

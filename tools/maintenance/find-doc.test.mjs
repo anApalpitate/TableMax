@@ -474,3 +474,24 @@ test('filesystem fallback rejects encountered nested repositories and links with
     '# Preserved',
   );
 });
+
+test('navigation aliases and quoted search examples cannot outrank an actual answer', (t) => {
+  const input = fixture(t, {
+    'index.md':
+      '# Guide\n<a id="换机"></a>\n`node tools/maintenance/find-doc.mjs "换机 旧凭证"`\n`pnpm docs:find \'换机 旧凭证\'`',
+    'policy.md': '# 换机\n撤销旧凭证。',
+  });
+  const hit = findDocuments({ ...input, query: '换机 旧凭证', read: true });
+  assert.equal(hit.totalMatches, 1);
+  assert.equal(hit.opened.path, 'policy.md');
+  assert.equal(
+    findDocuments({ ...input, query: '换机 旧凭证', literal: true }).results[0]
+      .path,
+    'index.md',
+  );
+  assert.equal(findDocuments({ ...input, query: 'id="换机"' }).totalMatches, 0);
+  assert.equal(
+    findDocuments({ ...input, query: 'id="换机"', literal: true }).totalMatches,
+    1,
+  );
+});

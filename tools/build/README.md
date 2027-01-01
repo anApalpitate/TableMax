@@ -10,7 +10,9 @@
 
 改动 `games/<id>/scene/` 后，用 `TABLEMAX_GODOT` 指向标准版 `4.8.stable.official.6b1d9928d` 可执行文件，运行 [`node tools/build/pack-table.mjs manila`](pack-table.mjs)，将末尾换为实际游戏 ID。Windows 默认识别上述缓存里的 `Godot_v4.8-stable_win64_console.exe`。修改[共享场景](scene/surface.gd)后重建所有引用它的包。带上源码、`assets/games/<id>/table.pck` 和 `table-pack.json` 同步提交。打包时执行无窗口加载，核对脚本报错。正式构建另验自有目录、输入指纹、字节和校验值。引擎复用与加载边界见[构建与运行](../../docs/reference/build-and-run.md#godot-web-桌面场景)。
 
-## 构建入口
+<a id="构建入口"></a>
+
+## Windows 构建与共享入口
 
 常用入口：`pnpm setup:desktop`、`pnpm build`、`pnpm assemble:win <快照路径>`。准备工具沿用锁定版本与工作区缓存；模块构建写 `.cache/build-modules/v1/` 和 `build/snapshots/`，组装写 `build/desktop/`。`--only`、`--production` 等已有参数以各入口校验为准；只选择实际受影响单元。迁移后的旧冻结快照可能因源路径变化被拒绝，不改写旧指纹。工具回归放在实现旁。
 

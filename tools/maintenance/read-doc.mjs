@@ -1,4 +1,5 @@
 import {
+  anchorHeadingLine,
   documentHeadings,
   formatDocumentError,
   loadMarkdown,
@@ -100,7 +101,8 @@ export function readDocument({
   maxBytes = 8192,
 }) {
   validateByteBudget(maxBytes);
-  const document = loadMarkdown(root, file);
+  const link = typeof file === 'string' && /^(.+\.md)#(.*)$/i.exec(file);
+  const document = loadMarkdown(root, link ? link[1] : file);
   if (expectSha256 !== undefined && !/^[a-f0-9]{64}$/i.test(expectSha256))
     throw new Error('expect-sha256 must contain a full SHA256');
   if (
@@ -110,6 +112,11 @@ export function readDocument({
     throw new Error(
       'Document SHA256 changed; locate the current section again',
     );
+  if (link) {
+    if (heading !== undefined || headingLine !== undefined)
+      throw new Error('Use a fragment or a heading selector, not both');
+    headingLine = anchorHeadingLine(document, decodeURIComponent(link[2]));
+  }
   const continuation = cursor === undefined ? undefined : decodeCursor(cursor);
   if (
     continuation &&
@@ -121,7 +128,7 @@ export function readDocument({
   let range;
   if (continuation) {
     range = { start: continuation.s[0], end: continuation.s[1] };
-    if (heading !== undefined || headingLine !== undefined) {
+    if (link || heading !== undefined || headingLine !== undefined) {
       const explicit = selectRange(document, heading, headingLine);
       if (explicit.start !== range.start || explicit.end !== range.end)
         throw new Error('Cursor section conflicts with the selected heading');
@@ -246,7 +253,7 @@ export function readDocument({
 export function readDocMain(args = process.argv.slice(2)) {
   if (args.includes('--help')) {
     console.log(
-      'docs:read <file.md> [--outline] [--heading=exact-title|--heading-line=N] [--expect-sha256=SHA256] [--cursor=v1.token] [--max-bytes=8192]',
+      'docs:read <file.md[#anchor]> [--outline] [--heading=exact-title|--heading-line=N] [--expect-sha256=SHA256] [--cursor=v1.token] [--max-bytes=8192]',
     );
     return;
   }

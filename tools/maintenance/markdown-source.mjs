@@ -365,17 +365,64 @@ export function markdownLinks(source) {
   return links;
 }
 
-export function explicitMarkdownAnchors(source) {
+export function headingSlug(title) {
+  return title
+    .trim()
+    .toLowerCase()
+    .replace(/[`*_~]/g, '')
+    .replace(/[^\p{L}\p{N}\s_-]/gu, '')
+    .replace(/\s/g, '-');
+}
+
+export function headingAnchors(headings) {
+  const duplicates = new Map();
+  return headings.map(({ line, title }) => {
+    const slug = headingSlug(title);
+    const count = duplicates.get(slug) ?? 0;
+    duplicates.set(slug, count + 1);
+    return { line, id: slug + (count ? '-' + count : '') };
+  });
+}
+
+function anchorTags(source) {
   const { visible } = markdownLines(source);
   const text = visible
     .map((line) => line.replace(/(`+)(.*?)\1/g, ''))
     .join('\n');
-  const anchors = new Set();
+  const anchors = [];
+  let offset = 0,
+    line = 1;
   for (const tag of text.matchAll(/<a\b([^>]*)>/gi)) {
+    for (; offset < tag.index; offset++) if (text[offset] === '\n') line++;
     for (const attribute of tag[1].matchAll(
       /(?:^|\s)(?:id|name)\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s'"=<>`]+))/gi,
     ))
-      anchors.add(attribute[1] ?? attribute[2] ?? attribute[3]);
+      anchors.push({ id: attribute[1] ?? attribute[2] ?? attribute[3], line });
   }
   return anchors;
+}
+
+export function explicitMarkdownAnchors(source) {
+  return new Set(anchorTags(source).map(({ id }) => id));
+}
+
+// A compatibility anchor can precede a renamed heading or sit inside a
+// redirect paragraph. Never follow links into a different document implicitly.
+export function anchorHeadingLine(document, id) {
+  const tags = anchorTags(document.source).filter((tag) => tag.id === id);
+  const headings = headingAnchors(document.headings).filter(
+    (heading) => heading.id === id,
+  );
+  if (!id || tags.length + headings.length !== 1)
+    throw new Error(
+      'Fragment must match exactly one anchor; use --outline or --heading-line',
+    );
+  if (headings.length) return headings[0].line;
+  const { line } = tags[0];
+  const next = document.headings.find((item) => item.line > line);
+  if (next) {
+    const between = document.lines.slice(line - 1, next.line - 1).join('\n');
+    if (!between.replace(/<a\b[^>]*>\s*<\/a>/gi, '').trim()) return next.line;
+  }
+  return document.headings.findLast((item) => item.line <= line)?.line;
 }

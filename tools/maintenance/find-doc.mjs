@@ -79,7 +79,7 @@ function matchSection(title, body, parents, query, terms) {
     return { match: 'heading-context', rank: 5, titleHits };
 }
 
-function findInDocument(document, query, terms) {
+function findInDocument(document, query, terms, literal) {
   const candidates = [];
   const preambleEnd =
     (document.headings[0]?.line ?? document.lines.length + 1) - 1;
@@ -109,7 +109,14 @@ function findInDocument(document, query, terms) {
         )
         .join('\n'),
     );
-    const hit = matchSection(title, body, section.parents, query, terms);
+    // Old URL aliases and quoted search examples are navigation, not prose.
+    // Literal mode still finds the original markup and commands.
+    const searchable = literal
+      ? body
+      : body
+          .replace(/<a\b[^>]*>\s*<\/a>/gi, ' ')
+          .replace(/(find-doc\.mjs|docs:find)\s+(?:"[^"]*"|'[^']*')/gu, '$1 ');
+    const hit = matchSection(title, searchable, section.parents, query, terms);
     if (hit) candidates.push({ document, section, titleHits: 0, ...hit });
   }
   return candidates;
@@ -244,7 +251,12 @@ export function findDocuments({
   const keep = read ? Math.max(2, limit) : limit;
   let totalMatches = 0;
   for (const file of documents) {
-    const candidates = findInDocument(loadMarkdown(root, file), needle, terms);
+    const candidates = findInDocument(
+      loadMarkdown(root, file),
+      needle,
+      terms,
+      literal,
+    );
     totalMatches += candidates.length;
     if (candidates.length)
       best = best.concat(candidates).sort(compareCandidates).slice(0, keep);

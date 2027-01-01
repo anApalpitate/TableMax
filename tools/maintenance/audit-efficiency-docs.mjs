@@ -3,6 +3,7 @@ import { resolve, dirname, relative, isAbsolute, sep } from 'node:path';
 import {
   boundedLines,
   documentHeadings,
+  headingAnchors,
   documentSections,
   explicitMarkdownAnchors,
   formatDocumentError,
@@ -16,14 +17,7 @@ import { fileRecord, localFile } from '../test/runner/evidence.mjs';
 import { isDirectExecution } from '../shared/workspace-root.mjs';
 import { auditTaskDelivery } from './task-delivery.mjs';
 
-export function headingSlug(title) {
-  return title
-    .trim()
-    .toLowerCase()
-    .replace(/[`*_~]/g, '')
-    .replace(/[^\p{L}\p{N}\s_-]/gu, '')
-    .replace(/\s/g, '-');
-}
+export { headingSlug } from './markdown-source.mjs';
 
 export function auditMigration(root, migration) {
   const canonical = (text) => {
@@ -183,13 +177,8 @@ export function auditDocumentLinks(
     if (!anchors.has(key)) {
       const source = readFileSync(file, 'utf8');
       const values = explicitMarkdownAnchors(source);
-      const duplicates = new Map();
-      for (const heading of documentHeadings(source).headings) {
-        const slug = headingSlug(heading.title);
-        const count = duplicates.get(slug) ?? 0;
-        values.add(slug + (count ? `-${count}` : ''));
-        duplicates.set(slug, count + 1);
-      }
+      for (const { id } of headingAnchors(documentHeadings(source).headings))
+        values.add(id);
       anchors.set(key, values);
     }
     return anchors.get(key);

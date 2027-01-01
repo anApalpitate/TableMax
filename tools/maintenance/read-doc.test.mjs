@@ -329,3 +329,71 @@ test('CLI option parsing errors also obey the requested byte budget', (t) => {
   assert.match(result.stderr, /Unknown option/);
   assert.match(result.stderr, /TRUNCATED/);
 });
+
+test('linked sections share the audit slugs, including repeated titles, and preserve cursor identity', (t) => {
+  const input = fixture(
+    t,
+    '# Root\n## A 与 B！\nfirst\n## A 与 B！\n' +
+      '后页'.repeat(800) +
+      '\n## Other\nunrelated',
+  );
+  const file = input.file + '#' + encodeURIComponent('a-与-b-1');
+  const page = readDocument({ ...input, file, maxBytes: 700 });
+  assert.deepEqual(page.range, { start: 4, end: 5 });
+  assert.ok(page.nextCursor);
+  assert.doesNotMatch(page.text, /first|unrelated/);
+  const next = readDocument({ ...input, cursor: page.nextCursor });
+  assert.deepEqual(next.range, page.range);
+  assert.match(next.text, /后页/);
+  assert.throws(
+    () =>
+      readDocument({
+        ...input,
+        file: 'example.md#a-与-b',
+        cursor: page.nextCursor,
+      }),
+    /conflicts/,
+  );
+  assert.throws(
+    () => readDocument({ ...input, file, headingLine: 4 }),
+    /fragment/,
+  );
+  assert.throws(
+    () => readDocument({ ...input, file, expectSha256: '0'.repeat(64) }),
+    /SHA256 changed/,
+  );
+});
+
+test('explicit aliases locate renamed sections or redirect prose without opening unrelated content', (t) => {
+  const input = fixture(
+    t,
+    [
+      '# Root',
+      '## Previous',
+      'unrelated',
+      '<a id="alias"></a>',
+      '<a name="legacy"></a>',
+      '',
+      '## Current',
+      'body',
+      '## Redirects',
+      '<a id="moved"></a>[Read](missing.md)',
+      '`<a id="inline"></a>`',
+      '<!-- <a id="comment"></a> -->',
+      '```',
+      '<a id="fake"></a>',
+      '```',
+      '<a id="duplicate"></a>',
+      '<a id="duplicate"></a>',
+    ].join('\n'),
+  );
+  const read = (id) => readDocument({ ...input, file: input.file + '#' + id });
+  for (const id of ['alias', 'legacy', 'current']) {
+    assert.deepEqual(read(id).range, { start: 7, end: 8 });
+    assert.doesNotMatch(read(id).text, /unrelated|missing/);
+  }
+  assert.match(read('moved').text, /missing\.md/);
+  for (const id of ['', 'unknown', 'inline', 'comment', 'fake', 'duplicate'])
+    assert.throws(() => read(id), /exactly one anchor/);
+  assert.throws(() => read('%GG'), /URI/);
+});
