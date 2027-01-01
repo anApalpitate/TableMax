@@ -74,6 +74,12 @@ node tools/test/runner/catch-up.mjs --checkpoint=本机原有轮次的results.js
 
 ## 横屏桌面与跨浏览器
 
+以下三项均使用版本 2 的 Node 计划，`nodeArgs` 为 `["--import=tsx"]`，`args` 为已有任务 ID 和全新轮名。用 `full` 或覆盖该游戏与共享层的授权范围。先预览，再按[同一提交的记录](../../docs/tasks/dual-platform/joint.md)核对实际运行。
+
+- [现代艺术五人回执](games/modern-art/verify-receipts.mjs)核对四轮的每件馆藏、收入和现金可见性。另检查自购付银行、成交记录、终局结果、静音与短屏裁切。
+- [电力公司六人建城](games/power-grid/verify-construction.mjs)从第八轮开始。观察实际画布的城市和线路，检查键盘、鼠标、双指与转屏、4K 账单、拒写重试、余额和回退。全图包含 42 城，本局城市册列选定五区的 35 城。
+- [马尼拉五人账册](games/manila/verify-accounts.mjs)核对质押、赎回、保险及送港和送修两个分支。暂停时先等真实牌桌出现，刷新后再次核对同一修订、无操作和无错误页。继续后核对行动者、平面模式下的分账文字与两个可选去向。声音按已保存的修订核实实际播放的 FLAC，理赔和结算铃可在同一次保存依次出现。
+
 先按[重构测试取舍](../../docs/reference/validation.md#重构时如何取舍测试)选入口。现用场景测试从真实决策出发。下文保留的历史 EXE、多窗口或直挂旧组件指令仅用于原版本和回溯，旧版 `/public/game`、竖屏玩法和固定 DOM 都不作为新游戏准入条件。针对同一风险修改测量方式时保留失败与新观察，不能把当前产品问题当成模板差异删除。
 
 [Windows 管理窗口](desktop/verify-table-host.mjs)配合开发签名目录使用。版本 2 Node 计划采用 `full` 范围，`args` 传任务 ID、独占轮名和同一任务里的 `source-runtime-XXXXXX` 目录名。使用 [桌面夹具](support/desktop-fixture-binding.mjs)运行实际程序，隐藏、静音，只监听回环地址。按签名清单检查八款开桌、授权显示、退桌和实际写入发行映射。全程不读写真实玩家配置，也不作为安装器验收。

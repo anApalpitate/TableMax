@@ -36,7 +36,11 @@ Apple Silicon 的[开发与验证入口](../../docs/reference/apple-silicon.md)�
 
 构建缓存命中时仍核对清单、输出路径、字节和 SHA。只在实际编译时加载 Vite、React 插件和 esbuild。同一读取阶段复用文件、语法分析及同一来源文件的依赖解析。逐单元检查导入权限和资源 glob，编译后、冻结前及组装前后各自重新读取并核验，不跨阶段相信 mtime。
 
-游戏网页和源码场景共用[分块重试插件](retry-chunks.mjs)。首个导入保留编译器的字面路径、样式预加载与分块指纹。只在该分块加载失败后，由下一次调用给原路径附加重试序号。动态变量、外部网址和未登记文件不参与改写。客户端入口仍须先核对来源、玩法、发行与目录。构建盒子时，输入扫描和 Vite 都只移除开发映射声明，生产入口不带全游戏源码。修改此处须复核[分块测试](retry-chunks.test.mjs)、[依赖范围](dual-snapshot.test.mjs)和[断载恢复](../test/box/verify-living-room.mjs)。
+游戏网页和源码场景共用[分块重试插件](retry-chunks.mjs)。首次导入保留字面路径、样式预加载与分块指纹。若导入失败，重试须让浏览器重新请求失败的静态依赖。仅更换父模块的查询参数会继续命中原有的[模块记录](https://html.spec.whatwg.org/multipage/webappapis.html#module-map)。源码分块使用查询参数，已装发行的入口和相对依赖共享 `/game-packages/<ref>/web/~retry-N/` 前缀。动态变量、外部网址和未登记文件不参与改写。
+
+[入口](../../apps/web/src/game-clients/registry.ts)先核对来源、玩法、发行与目录。[服务](../../apps/server/src/service.ts)只接受合法代次的 JS、CSS，并按原公开清单取文件。JS 保留代次地址。CSS 先验证文件存在，再用 [Fastify 重定向](https://fastify.dev/docs/latest/Reference/Reply/#redirectdest-code)返回同发行的规范地址，使图片相对于实际样式文件解析。禁止为图片、规则代码、策略或整个资源目录开代次别名。除核实文件字节，还需在浏览器中断载、重试、检查最终请求与图片解码。
+
+构建盒子时，输入扫描和 Vite 都只移除开发映射声明，生产入口不带全游戏源码。修改插件、声明或 Vite 配置时复核[分块测试](retry-chunks.test.mjs)、[真实配置与选测](vite-retry-config.test.mjs)、[依赖范围](dual-snapshot.test.mjs)和[断载恢复](../test/box/verify-living-room.mjs)。
 
 `originalBuildDurationMs` 保留原构建耗时，`currentDurationMs` 和 `timings` 记录本次读取与核验，原 `durationMs` 兼容保留。`readPhases` 分阶段记录读取字节、哈希、解析和依赖查找次数。不同单元的活动时间可能重叠，整轮对照用实际经过时间。
 

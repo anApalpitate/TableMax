@@ -122,6 +122,8 @@ node tools/dev/mac.mjs dev --task="$task" --mode="$mode" --runtime="$runtime" --
 
 ## Mac 浏览器回归
 
+回环服务和模拟视口可在没有外部设备时验证。测试版本、双机摘要和原生窗口状态见[联合记录](../tasks/dual-platform/joint.md)。若系统锁屏，仍可以完成随包 Node 验证与隔离安装维护。原生窗口日志只有加载完成、`webview-visible=false` 时，保留失败阶段。等本机用户正常解锁后，使用同一候选重新运行 `probe` 和[本机原生验收](../../tools/test/README.md#mac-记录本机原生结果)，核对管理联机、桌面桥接和八款恢复。不要跳过可见性检查或更改锁屏设置。
+
 在仓库根目录、已经开始的独占测试任务中运行。指定同一任务 ID，每次使用未登记过的轮名。锁定的浏览器由 Playwright 安装，Mac Chromium 场景使用 ANGLE Metal，WebKit 保持独立。下例按顺序验证八款标准和轻量场景、断线、换桌与一局 UNO。完整组合见[快速整局](../../tools/test/README.md#横屏桌面与跨浏览器)。源码测试与原生 `tables` 分开记录。
 
 ```sh

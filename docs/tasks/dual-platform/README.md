@@ -27,4 +27,4 @@
 
 在 `e154b3b3..3f88a68a` 的 100 个第一父链提交里，87 个碰过 `tools/`，4 个碰过 `apps/desktop/`，21 个碰过 `tools/test/runner/scopes.mjs`。这是该批次的变更频率，不代表实际冲突次数。优先把平台专属登记、输入和证据分开，可以先减少两台电脑争用公共文件的机会。
 
-保留单仓库、同一份服务和所有游戏。维持 Windows 现有交付，Mac 先独立开发。统一 Tauri、Mac 面向用户的完整导出、Intel 支持、远程 CI 和正式发布均不在这次迁移内。后续桌面选型见[原型评估](../architecture-optimization.md)和[Mac 任务](../macos-adaptation.md)。[完整迁移估算](migration.md#工期与依赖)不包括这些工作。
+保留单仓库、同一份服务和所有游戏。维持 Windows 现有交付。Mac 独立开发并按用户新增要求导出[本机完整安装包](../../reference/apple-silicon.md#本机完整安装包)，通过完整映像更新，支持恢复旧版和保留存档卸载。统一宿主、Intel 支持、远程 CI 和公开分发另行决定。后续桌面选型见[原型评估](../architecture-optimization.md)和[Mac 任务](../macos-adaptation.md)。[原估算](migration.md#工期与依赖)不含本机安装器和这些后续工作。
