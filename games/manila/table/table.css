@@ -170,13 +170,6 @@
   justify-content: center;
   line-height: 1;
 }
-.mh-money svg {
-  width: 1.4em;
-  height: 1.4em;
-  fill: none;
-  stroke: none;
-  flex: none;
-}
 .mh-wallet {
   gap: 0.68em;
   font-size: var(--call) !important;
@@ -419,10 +412,6 @@
   stroke-width: 1.7;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-.mh-player .mh-money svg {
-  width: 1.2em;
-  height: 1.2em;
 }
 .mh-player.mh-acting {
   color: #3a2318;
@@ -1610,10 +1599,6 @@
   white-space: nowrap;
   box-shadow: inset 0 -2px #083341;
 }
-.mh-cost .mh-money svg {
-  width: 1.24em;
-  height: 1.24em;
-}
 .mh-fare {
   font-size: var(--text);
   color: #fff9d9;
@@ -1622,28 +1607,55 @@
   color: #ffda77;
   gap: 2px;
 }
-.mh-fare .mh-money svg {
-  width: 1.05em;
-  height: 1.05em;
-}
 
 .mh-fare > span:not(.mh-money, .mh-seat) {
   color: #a1f1d4;
   border-left: 1px solid #f0d59391;
   padding-left: 0.28em;
 }
-.mh-fare[data-blind='true'] .mh-money svg {
-  display: none;
-}
 .mh-plaque button.mh-seal[aria-pressed='true'] .mh-fare,
 .mh-plaque button.mh-seal[aria-pressed='true'] .mh-fare > span {
   color: #4f280d;
   border-color: #9b6114;
 }
-.mh-post button.mh-seal,
 .mh-lane button.mh-seal {
   background: linear-gradient(150deg, #135f5b6b, #1038434f);
   box-shadow: inset 0 0 0 1px #ffeaa982;
+}
+/* The 3D tablet and its left-hand piece already share a full pick area.
+   The marker describes only the free inscription area on the right. */
+.mh-view[data-render='stage'] .mh-post button.mh-seal,
+.mh-view[data-render='stage'] .mh-post button.mh-seal:enabled:hover {
+  background: none;
+  box-shadow: none;
+  color: #fff2bc;
+}
+.mh-view[data-render='stage']
+  .mh-post
+  button.mh-seal[aria-pressed='true']
+  .mh-fare,
+.mh-view[data-render='stage']
+  .mh-post
+  button.mh-seal[aria-pressed='true']
+  .mh-fare
+  > span {
+  color: #fff2bc;
+}
+.mh-view[data-render='stage']
+  .mh-post
+  button.mh-seal:is([aria-pressed='true'], :focus-visible, :hover)
+  b {
+  background: #fff0b1;
+  color: #3a2616;
+  border-radius: 0.35em;
+  padding-inline: 0.23em;
+}
+.mh-view[data-render='stage'] .mh-post button.mh-seal:focus-visible {
+  outline: none;
+}
+.mh-view[data-render='stage'] .mh-post button.mh-seal:focus-visible b {
+  outline: 2px solid #152737;
+  box-shadow: 0 0 0 4px #ffd960;
 }
 .mh-fare .mh-money,
 .mh-fare span {
@@ -2030,10 +2042,6 @@
     width: 21px;
     height: 21px;
   }
-  .mh-ledger .mh-rank .mh-money svg {
-    width: 1.15em;
-    height: 1.15em;
-  }
   .mh-ledger .mh-change {
     padding: 0.18em 0;
   }
@@ -2149,10 +2157,6 @@
   white-space: normal;
   overflow-wrap: anywhere;
   text-align: left;
-}
-.mh-roster .mh-money svg {
-  width: 1.16em;
-  height: 1.16em;
 }
 .mh-roster tr[data-current='true'] {
   background: #ffce6a54;
@@ -2294,11 +2298,6 @@
   font-size: 16px;
   padding-inline: 4px;
 }
-.mh-table .mh-stock .mh-money svg,
-.mh-table .mh-offer .mh-money svg {
-  width: 1em;
-  height: 1em;
-}
 
 .mh-offer > span,
 .mh-stock .mh-seal > span {
@@ -2378,5 +2377,157 @@
   .mh-view .mh-post .mh-fare .tm-player-mark img {
     width: 1.32em;
     height: 1.32em;
+  }
+}
+
+/* Public outcomes play above the water, leaving the action rail available. */
+.mh-landings {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(6px, 1.4cqw, 22px);
+  pointer-events: none;
+  animation: mh-land 1900ms ease both;
+}
+.mh-landings > [data-landing] {
+  width: min(29cqw, clamp(145px, 38cqh, 440px));
+  background: linear-gradient(155deg, #0e776c, #0f3645 78%);
+  border: 2px solid #ffd782;
+  border-radius: 15% 15% 12px 12px/30% 30% 12px 12px;
+  padding: 0.35em;
+  box-shadow:
+    0 5px 0 #552914,
+    0 12px 22px #001c2e66;
+  text-align: center;
+  font-size: var(--call);
+  color: #fff4d1;
+}
+.mh-landings [data-landing='raid'] {
+  background: linear-gradient(160deg, #b34e36, #471d40 75%);
+}
+.mh-landings [data-landing='shipyard'] {
+  background: linear-gradient(160deg, #206591, #173153 75%);
+}
+.mh-landings b {
+  display: block;
+  color: var(--coin);
+  margin-bottom: 0.12em;
+}
+.mh-seascape {
+  aspect-ratio: 144/70;
+  max-height: 19cqh;
+  position: relative;
+  margin: auto;
+  overflow: hidden;
+}
+.mh-shore,
+.mh-ship {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.mh-ship {
+  top: 12%;
+  height: 81%;
+  width: 71%;
+  animation: mh-moor 1200ms ease-out both;
+}
+.mh-ship svg {
+  width: 100%;
+  height: 100%;
+}
+[data-landing='raid'] .mh-ship {
+  animation-name: mh-caught;
+}
+.mh-corsair {
+  animation: mh-intercept 1050ms ease-out both;
+}
+[data-landing='shipyard'] .mh-ship {
+  animation: mh-sink 1350ms ease-in both;
+}
+.mh-breakers {
+  animation: mh-surge 560ms alternate 3 ease-in-out both;
+}
+@keyframes mh-land {
+  0% {
+    opacity: 0;
+    transform: translateY(10%);
+  }
+  15%,
+  80% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-8%);
+  }
+}
+@keyframes mh-moor {
+  from {
+    transform: translate(-90%, 8%) rotate(8deg);
+  }
+  62% {
+    transform: translate(7%, 0) rotate(-5deg);
+  }
+  81% {
+    transform: translate(-2%, 3%) rotate(3deg);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes mh-intercept {
+  from {
+    transform: translate(60%, 8%);
+  }
+  54% {
+    transform: translate(-5%, 0);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes mh-caught {
+  from {
+    transform: translate(-19%, 0);
+  }
+  48% {
+    transform: translate(0, 0);
+  }
+  61% {
+    transform: translate(-27%, -9%) rotate(-16deg);
+  }
+  to {
+    transform: translate(-15%, 0) rotate(4deg);
+  }
+}
+@keyframes mh-sink {
+  from {
+    transform: translate(19%, 0);
+  }
+  44% {
+    transform: translate(23%, 8%) rotate(12deg);
+  }
+  to {
+    transform: translate(24%, 66%) rotate(36deg);
+  }
+}
+@keyframes mh-surge {
+  from {
+    transform: translate(-3%, 7%);
+  }
+  to {
+    transform: translate(2%, -9%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mh-landings {
+    display: none;
   }
 }

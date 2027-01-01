@@ -237,3 +237,181 @@
     display: none;
   }
 }
+
+.sun-passage:has(.sun-omen) {
+  z-index: 5;
+}
+.sun-omen {
+  --rays: #ffe2936b;
+  --glow: #ffc857;
+  --horizon: #993b02bf;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  background: radial-gradient(
+    ellipse at 50% 41%,
+    var(--glow) 0%,
+    var(--horizon) 38%,
+    #071b2d9c 85%
+  );
+  animation: sun-apparition 1260ms ease both;
+}
+.sun-omen[data-omen='disaster'] {
+  --glow: #ffac57;
+  --rays: #ff89588c;
+  --horizon: #882024dc;
+}
+.sun-omen[data-omen='god'] {
+  --glow: #e0fff8;
+  --rays: #a1fff158;
+  --horizon: #04848fe0;
+}
+.sun-halo,
+.sun-omen .sun-wings,
+.sun-medallion {
+  position: absolute;
+  top: 39%;
+  left: 50%;
+  translate: -50% -50%;
+}
+.sun-halo {
+  width: max(145cqw, 160cqh);
+  aspect-ratio: 1;
+  background: repeating-conic-gradient(
+    transparent 0 9deg,
+    var(--rays) 9deg 12deg,
+    transparent 12deg 18deg
+  );
+  animation: sun-fan 1260ms ease-out both;
+}
+.sun-omen .sun-wings {
+  width: min(88cqw, 155cqh);
+  height: auto;
+  filter: drop-shadow(0 5px 5px #3221097a);
+  animation: sun-unfold 680ms cubic-bezier(0.2, 0.86, 0.28, 1.17) both;
+}
+.sun-medallion {
+  aspect-ratio: 1;
+  width: min(41cqh, 29cqw);
+  border-radius: 50%;
+  border: max(2px, 0.58cqh) solid #ffecac;
+  background: radial-gradient(
+    #fffaaf 38%,
+    #ffb239 58%,
+    #a03c0c 60%,
+    #ea8918 62%,
+    #ffeb76 68%
+  );
+  box-shadow:
+    0 0 0 0.62cqh #9e530f,
+    0 0 3cqh var(--glow);
+  display: grid;
+  place-items: center;
+}
+.sun-medallion img {
+  grid-area: 1/1;
+  display: block;
+  width: 80%;
+  filter: drop-shadow(0 5px 4px #46160976);
+  animation: sun-bloom 530ms cubic-bezier(0.22, 0.63, 0.27, 1.15) both;
+}
+.sun-omen[data-omen='god'] .sun-offering {
+  animation: sun-offer 530ms ease-in both;
+}
+.sun-omen[data-omen='god'] .sun-reveal {
+  animation-delay: 335ms;
+}
+.sun-omen[data-omen='disaster'] .sun-medallion {
+  animation: sun-impact 545ms ease-out both;
+}
+.sun-cartouche {
+  position: absolute;
+  top: 64%;
+  padding: 0.2em 1.65em 0.35em;
+  display: grid;
+  justify-items: center;
+  font-size: clamp(18px, 4.7cqh, 42px);
+  background: linear-gradient(180deg, #124c52, #092b3e);
+  border: 2px solid #ffe799;
+  border-radius: 0.85em;
+  color: #fff6d4;
+  box-shadow:
+    0 0.14em #99531b,
+    0 0.3em 0.6em #1c060553;
+  animation: sun-bloom 390ms ease-out both;
+}
+.sun-cartouche strong {
+  color: #ffda78;
+  font-size: 1.55em;
+  letter-spacing: 0.11em;
+  text-indent: 0.11em;
+}
+@keyframes sun-apparition {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  14%,
+  72% {
+    opacity: 1;
+  }
+}
+@keyframes sun-fan {
+  from {
+    transform: rotate(-18deg) scale(0.55);
+  }
+  to {
+    transform: rotate(12deg) scale(1);
+  }
+}
+@keyframes sun-unfold {
+  from {
+    transform: scale(0.22, 0.32) translateY(55%);
+  }
+  to {
+    transform: scale(1, 1);
+  }
+}
+@keyframes sun-bloom {
+  from {
+    opacity: 0;
+    transform: scale(0.46) translateY(25%);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes sun-offer {
+  0% {
+    transform: translateX(-45%) rotate(-25deg);
+  }
+  45% {
+    opacity: 1;
+    transform: rotate(0);
+  }
+  100% {
+    opacity: 0;
+    transform: rotateY(90deg) scale(0.3);
+  }
+}
+@keyframes sun-impact {
+  0% {
+    transform: translateY(-90%) scale(0.75);
+  }
+  47% {
+    transform: translateY(4%) rotate(5deg);
+  }
+  58% {
+    transform: translateX(-3%) rotate(-4deg);
+  }
+  78% {
+    transform: translateX(3%) rotate(2deg);
+  }
+  100% {
+    transform: none;
+  }
+}

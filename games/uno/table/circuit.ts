@@ -141,29 +141,59 @@ function track(f: Frame, x: number, y: number, w: number, h: number) {
     K.at(object, [r * cos(a), 1.478, r * sin(a)]);
   return { object, coord };
 }
+function circuitTrack(f: Frame) {
+  const p = f.publicTable;
+  const radius = p ? f.inner * ry : Math.min(f.inner * 0.199, f.w * 0.144);
+  const road = track(
+    f,
+    p ? f.desk.x : f.topCard.x,
+    p ? f.desk.y : f.top,
+    p ? f.w * rx : Math.min(f.w * 0.193, f.inner * 0.429),
+    radius,
+  );
+  return { ...road, radius };
+}
 export function markerPositions(f: Frame) {
-  const t = track(f, f.desk.x, f.desk.y, rx * f.w, ry * f.inner);
+  const t = circuitTrack(f);
   return f.points.map((p) => {
     const [x, y] = f.lens.screen(t.coord(p.angle));
     return { ...p, x, y };
   });
 }
-// Reuse the projection of the inside kerb for the passing highlight.
-export function lapPath(f: Frame, g: UnoView) {
-  const p = f.publicTable;
-  const curve = track(
-    f,
-    p ? f.desk.x : f.topCard.x,
-    p ? f.desk.y : f.top,
-    p ? f.w * rx : Math.min(f.w * 0.193, f.inner * 0.429),
-    p ? f.inner * ry : Math.min(f.inner * 0.199, f.w * 0.144),
+export function carScale(f: Frame) {
+  return f.publicTable
+    ? f.across * 0.73
+    : Math.min(f.w * 0.053, f.inner * 0.107);
+}
+// The lightweight cars and animated lights share the projected lap with the 3D models.
+export function playerLap(f: Frame, direction: UnoView['direction']) {
+  const road = circuitTrack(f);
+  function at(theta: number, r = 1) {
+    const [x, y] = f.lens.screen(road.coord(theta, r));
+    const [nx, ny] = f.lens.screen(road.coord(theta + 0.001 * direction, r));
+    return { x, y, angle: Math.atan2(ny - y, nx - x) };
+  }
+  const count = f.points.length;
+  const spacing = K.tau / count;
+  const steps = count >= 4 ? 1 : count === 3 ? 2 : 3;
+  const cars = f.points.map((p) => at(p.angle));
+  const lights = f.points.flatMap((p) =>
+    Array.from({ length: steps }, (_, i) =>
+      at(p.angle + (spacing * (i + 1)) / (steps + 1), 1.055),
+    ),
   );
+  return { cars, lights, radius: road.radius };
+}
+// Reuse the projection of the inside kerb for the passing highlight.
+export function lapPath(f: Frame, g: UnoView, radius = 0.855) {
+  const p = f.publicTable;
+  const curve = circuitTrack(f);
   const start = p
     ? (f.points[g.seatOrder.indexOf(g.latest?.actor ?? '')]?.angle ?? 0)
     : PI / 2;
   return Array.from({ length: 81 }, (_, i) => {
     const [x, y] = f.lens.screen(
-      curve.coord(start + (g.direction * i * K.tau) / 80, 0.855),
+      curve.coord(start + (g.direction * i * K.tau) / 80, radius),
     );
     return (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1);
   }).join(' ');
@@ -171,7 +201,7 @@ export function lapPath(f: Frame, g: UnoView) {
 
 function park(scene: K.Diorama, driver: Driver, elapsed: number) {
   const { g, f } = driver,
-    { w, inner, desk, lens, points, publicTable } = f;
+    { lens, points, publicTable } = f;
   const sign = g.direction;
   // The stored direction is immediately authoritative. An accent travels
   // from the player who reversed the lap in that new direction.
@@ -185,104 +215,92 @@ function park(scene: K.Diorama, driver: Driver, elapsed: number) {
     const phase = (((theta - origin) * sign + K.tau * 2) % K.tau) / K.tau;
     return sin(PI * limit((elapsed - phase * 405) / 207));
   }
-  const center = publicTable ? desk : { x: w * 0.43, y: f.top };
-  const radius = publicTable ? inner * ry : Math.min(inner * 0.199, w * 0.144);
-  const road = track(
-    f,
-    center.x,
-    center.y,
-    publicTable ? w * rx : Math.min(w * 0.193, inner * 0.429),
-    radius,
-  );
+  const road = circuitTrack(f);
+  const { radius } = road;
   scene.put(lap, road.object);
   const gap = (2 * PI) / points.length;
-  for (let i = 0; i < (publicTable ? points.length * 3 : 8); i++) {
-    const theta = publicTable
-      ? points[Math.floor(i / 3)]!.angle + (gap * ((i % 3) + 1)) / 4
-      : (i * PI) / 4;
-    const at = road.coord(theta, 1.061);
-    const pulse = sweep(theta);
-    at[1] += 1 + pulse * radius * 0.065;
-    const tangent = Math.atan2(
-      sin(theta),
-      (cos(theta) * road.object.z[2]) / road.object.x[0],
-    );
-    scene.put(
-      arrow,
-      pose(
-        at,
-        radius * (publicTable ? 0.155 : 0.3) * (1 + pulse * 0.56),
-        0,
-        -Math.PI / 2 - tangent + (sign < 0 ? PI : 0),
-      ),
-      pulse * 0.87,
-    );
-  }
+  // Idle player lights run in CSS so the rest of the scene can sleep.
   if (publicTable)
-    for (const [i, p] of points.entries()) {
-      const seat = g.seatOrder[i]!,
-        active = seat === g.turnSeat;
-      const place = road.coord(p.angle);
-      const [cx, cy] = lens.screen(place);
-      const s = f.across * 0.73;
-      const pulse = sweep(p.angle);
-      const skip =
-        g.latest?.verb === 'play' &&
-        g.latest.card?.kind === 'skip' &&
-        g.latest.targets[0] === seat
-          ? sin(PI * limit(elapsed / 551))
-          : 0;
-      const yaw =
-        -Math.atan2(
-          cos(p.angle) * road.object.z[2],
-          -sin(p.angle) * road.object.x[0],
-        ) + (sign < 0 ? PI : 0);
-      if (active)
-        scene.put(
-          marker(i),
-          lens.seat(cx, cy, place[1] + 2, s * 1.11, lens.front - 0.57),
-        );
+    for (let i = 0; i < points.length * 3; i++) {
+      const theta =
+        points[Math.floor(i / 3)]!.angle + (gap * ((i % 3) + 1)) / 4;
+      const at = road.coord(theta, 1.061);
+      const pulse = sweep(theta);
+      at[1] += 1 + pulse * radius * 0.065;
+      const tangent = Math.atan2(
+        sin(theta),
+        (cos(theta) * road.object.z[2]) / road.object.x[0],
+      );
       scene.put(
-        raceCar(i),
+        arrow,
+        pose(
+          at,
+          radius * 0.155 * (1 + pulse * 0.56),
+          0,
+          -Math.PI / 2 - tangent + (sign < 0 ? PI : 0),
+        ),
+        pulse * 0.87,
+      );
+    }
+  for (const [i, p] of points.entries()) {
+    const seat = g.seatOrder[i]!,
+      active = seat === g.turnSeat;
+    const place = road.coord(p.angle);
+    const [cx, cy] = lens.screen(place);
+    const s = carScale(f);
+    const handover =
+      active && driver.cue && driver.cue.previous.turnSeat !== seat
+        ? sin(PI * limit(elapsed / 500))
+        : 0;
+    const pulse = Math.max(handover, sweep(p.angle));
+    const skip =
+      g.latest?.verb === 'play' &&
+      g.latest.card?.kind === 'skip' &&
+      g.latest.targets[0] === seat
+        ? sin(PI * limit(elapsed / 551))
+        : 0;
+    const yaw =
+      -Math.atan2(
+        cos(p.angle) * road.object.z[2],
+        -sin(p.angle) * road.object.x[0],
+      ) + (sign < 0 ? PI : 0);
+    if (active)
+      scene.put(
+        marker(i),
         lens.seat(
           cx,
           cy,
-          place[1] + (active ? s * 0.105 : 3) + s * pulse * 0.15,
-          s * (active ? 1.087 : 0.87),
-          -0.08 + pulse * 0.19,
-          yaw + sign * pulse * 0.13 - skip * 0.21,
+          place[1] + 2,
+          s * (publicTable ? 1.11 : 0.94),
+          lens.front - 0.57,
         ),
-        (active ? 0.32 : 0) + pulse * 0.42 - skip * 0.35,
       );
-      const amount = Math.min(6, g.players[seat]!.handCount);
-      const sx = cx + (p.dx > 0.25 ? -1 : 1) * s * 0.73;
-      for (let j = 0; j < amount; j++) {
-        const pos = lens.seat(
-          sx + (j - (amount - 1) * 0.5) * s * 0.089,
-          cy + s * 0.051,
-          place[1] + s * (0.067 + 0.017 * j),
-          s * 0.242,
-          lens.front - 0.172,
-          0.048 * (j - amount * 0.5),
-        );
-        scene.put(face(null), pos);
-      }
-    }
-  else {
-    const theta = sign === 1 ? 0.82 : PI - 0.82;
-    const pos = road.coord(theta);
-    const [x, y] = lens.screen(pos);
     scene.put(
-      raceCar(Math.max(0, g.seatOrder.indexOf(g.turnSeat ?? ''))),
+      raceCar(i),
       lens.seat(
-        x,
-        y - 2,
-        pos[1] + 2,
-        Math.min(w * 0.083, inner * 0.177),
-        -0.06,
-        sign === 1 ? -2.68 : -0.455,
+        cx,
+        cy,
+        place[1] + (active ? s * 0.105 : 3) + s * pulse * 0.15,
+        s * (active ? 1.087 : 0.87),
+        -0.08 + pulse * 0.19,
+        yaw + sign * pulse * 0.13 - skip * 0.21,
       ),
+      (active ? 0.32 : 0) + pulse * 0.42 - skip * 0.35,
     );
+    if (!publicTable) continue;
+    const amount = Math.min(6, g.players[seat]!.handCount);
+    const sx = cx + (p.dx > 0.25 ? -1 : 1) * s * 0.73;
+    for (let j = 0; j < amount; j++) {
+      const pos = lens.seat(
+        sx + (j - (amount - 1) * 0.5) * s * 0.089,
+        cy + s * 0.051,
+        place[1] + s * (0.067 + 0.017 * j),
+        s * 0.242,
+        lens.front - 0.172,
+        0.048 * (j - amount * 0.5),
+      );
+      scene.put(face(null), pos);
+    }
   }
 }
 function stackOn(

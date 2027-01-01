@@ -6,6 +6,7 @@ export function PhoneOrientationGuard({
   goFullscreen?: (() => void) | undefined;
   declined?: boolean;
 }) {
+  const wechat = /MicroMessenger/i.test(navigator.userAgent);
   const modal = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const el = modal.current!;
@@ -48,6 +49,10 @@ export function PhoneOrientationGuard({
           {declined
             ? '若画面没有转动，请关闭方向锁，手动横放设备。'
             : '大厅和对局都使用横屏。横放设备即可继续。'}
+          {wechat && (
+            <span>微信里无法横屏？点右上角「…」，选择在浏览器中打开。</span>
+          )}
+          {!wechat && declined && <span>仍未转动时，请用系统浏览器打开。</span>}
         </p>
         {goFullscreen && (
           <button type="button" onClick={goFullscreen}>

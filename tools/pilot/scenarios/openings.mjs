@@ -66,6 +66,9 @@ export function manilaOpening(rules, context) {
     { type: 'pass' },
     { type: 'pass' },
     { type: 'bid', amount: 1 },
+    // The previous two confirmations applied to zero, not the new price.
+    { type: 'pass' },
+    { type: 'pass' },
     { type: 'skip-share' },
     {
       type: 'setup',

@@ -112,7 +112,11 @@ function RaScreen({ session }: { session: GameHost }) {
       ? game?.players.find((player) => player.seat === session.self?.id)
       : undefined;
   const projectedParts =
-    ownBoard?.private && game && !game.pending && game.phase !== 'ended'
+    ownBoard?.private &&
+    game &&
+    !game.pending &&
+    game.phase !== 'ended' &&
+    game.phase !== 'settlement'
       ? holdingsBreakdown(
           ownBoard.held.map((tile) => tile.id),
           game.players.map((player) => player.held.map((tile) => tile.id)),
@@ -323,7 +327,7 @@ function RaScreen({ session }: { session: GameHost }) {
               }
             />
           )}
-          <RoomManagement session={session} />
+          <RoomManagement session={session} lifecycleLabel="进入下一时代" />
         </div>
         <SessionFeedback session={session} mode="toolbar-save" />
       </header>
@@ -451,6 +455,24 @@ function RaScreen({ session }: { session: GameHost }) {
                       '剩余拍品不计分'
                     ) : (
                       '第三时代已结算'
+                    )
+                  ) : game.phase === 'settlement' ? (
+                    session.view?.lifecycleActions.some(
+                      (a) => (a as Action).type === 'nextEpoch',
+                    ) ? (
+                      <button
+                        disabled={session.locked}
+                        onClick={() =>
+                          session.command({
+                            type: 'lifecycle',
+                            action: { type: 'nextEpoch' },
+                          })
+                        }
+                      >
+                        进入下一时代
+                      </button>
+                    ) : (
+                      '等待房主或管理员继续'
                     )
                   ) : game.epoch > 1 ? (
                     `第 ${game.epoch - 1} 时代已结算`
@@ -829,6 +851,7 @@ export const client: GameClient = {
     Preferences: RaPreferences,
     theme: 'papyrus',
     ambience: 'desert',
+    lifecycleLabel: '进入下一时代',
   },
   SetupSettings: RaSetupSettings,
   savedChanges: () => [],

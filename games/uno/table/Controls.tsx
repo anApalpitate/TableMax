@@ -16,6 +16,7 @@ import { COLORS, type Action, type Card } from '../types';
 import { COLOR_LABELS, cardLabel } from '../data/catalog';
 import { markerPositions, type Driver, type Drag } from './circuit';
 import { type Box } from './layout';
+import { Racers } from './Racers';
 import { type Position, describe } from './decisions';
 import { glyph, paint, seatInk, symbols } from './paint';
 import { drawDelay, drawTime, fromHand } from './travel';
@@ -360,6 +361,29 @@ export function Hood({ ctx }: { ctx: Controls }) {
   );
 }
 
+function Penalty({ ctx }: { ctx: Controls }) {
+  const {
+    d: { f, cue },
+    t: { cost },
+  } = ctx;
+  if (!cost) return null;
+  const previous = cue?.previous;
+  const changed =
+    previous &&
+    (previous.drawPenalty?.count ?? (previous.drawFour ? 4 : 0)) !== cost;
+  return (
+    <div
+      key={cost}
+      className="u8-float u8-levy-burst"
+      style={at(f.draw.x, f.draw.y - f.draw.h * 0.08)}
+      data-bump={!!changed}
+      aria-hidden="true"
+    >
+      <b>+{cost}</b>
+    </div>
+  );
+}
+
 export function PublicTrack({ ctx }: { ctx: Controls }) {
   const {
     t,
@@ -410,6 +434,7 @@ export function PublicTrack({ ctx }: { ctx: Controls }) {
       <div className="u8-float u8-object" style={hit(f.draw)}>
         <Paper card={null} />
       </div>
+      <Penalty ctx={ctx} />
       <div className="u8-float u8-object" style={hit(f.topCard)}>
         <Discard ctx={ctx} />
       </div>
@@ -645,7 +670,9 @@ export function Cockpit({ ctx }: { ctx: Controls }) {
   ) : undefined;
   return (
     <>
+      <Racers f={f} g={g} />
       <button
+        data-only={t.drawOnly && !locked}
         data-u="draw"
         className="u8-float u8-object u8-stack"
         aria-label={'摸一张，牌库 ' + g.drawCount + ' 张'}
@@ -655,13 +682,12 @@ export function Cockpit({ ctx }: { ctx: Controls }) {
       >
         <Paper card={null} />
         <span className="u8-draw">
-          {draw ? '摸 1 张' : '牌库'}{' '}
-          <b>
-            {draw ? '余 ' : ''}
-            {g.drawCount}
-          </b>
+          {draw ? '摸 1 张' : '牌库'}
+          {!draw && <b> {g.drawCount}</b>}
         </span>
+        {draw && <span className="u8-stock">余 {g.drawCount} 张</span>}
       </button>
+      <Penalty ctx={ctx} />
       <div
         role="img"
         className="u8-float u8-object u8-discard"

@@ -1,3 +1,4 @@
+import { awaitingBid } from '../shared/auction';
 import type { BotDifficulty, BotStrategy } from '@tablemax/game-sdk';
 import type { Action, ManilaView } from '../rules/view';
 import { evaluateDefault } from './default';
@@ -17,7 +18,7 @@ const baseline: BotStrategy = {
   id: 'manila-local',
   version: '1.1.0',
   gameId: 'manila',
-  rulesVersion: 'manila-classic-2005-v1',
+  rulesVersion: 'manila-classic-2005-v2',
   difficulties: ['default', 'doubao', 'juewu', 'mischief'],
   validateMemory(input) {
     if (input !== null) throw new Error('Invalid Manila bot memory');
@@ -38,7 +39,9 @@ const baseline: BotStrategy = {
     const v = view as ManilaView;
     if (
       v.self?.seatId !== decision.seatId ||
-      v.turnSeat !== decision.seatId ||
+      (v.phase === 'auction'
+        ? !awaitingBid(v.auction, decision.seatId)
+        : v.turnSeat !== decision.seatId) ||
       !actions.length
     )
       throw new Error('No authorized Manila decision');

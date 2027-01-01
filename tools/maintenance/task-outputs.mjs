@@ -160,7 +160,6 @@ export function members(root, base) {
 export function checkRoundBudget(root, id, limit = retention.roundBytes) {
   const task = activeTask(root, id);
   assert(task, 'Missing active task');
-  let total = 0;
   const roots = new Set([task.work, task.output, task.control]);
   for (const name of readdirSync(safe(root, task.control))) {
     if (!/^[a-f0-9-]{36}\.json$/.test(name)) continue;
@@ -170,16 +169,27 @@ export function checkRoundBudget(root, id, limit = retention.roundBytes) {
     if (entry.kind === 'verification' && entry.nonce === task.owner.nonce)
       roots.add(historyRun(entry.details.run));
   }
-  for (const base of roots) {
-    for (const file of members(root, base)) {
-      total += lstatSync(safe(root, file)).size;
-      assert(
-        total <= limit,
-        'Task byte budget exhausted; finish or split the task before another round',
-      );
-    }
+  // Another isolated test can release its own directory between enumeration
+  // and stat. Recount from zero once. Path checks and byte limits still apply.
+  try {
+    return measure();
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    return measure();
   }
-  return total;
+  function measure() {
+    let total = 0;
+    for (const base of roots) {
+      for (const file of members(root, base)) {
+        total += lstatSync(safe(root, file)).size;
+        assert(
+          total <= limit,
+          'Task byte budget exhausted; finish or split the task before another round',
+        );
+      }
+    }
+    return total;
+  }
 }
 export function historyRun(run) {
   assert(

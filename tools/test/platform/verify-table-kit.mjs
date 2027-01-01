@@ -30,6 +30,40 @@ const imageMetrics = () => [
   innerHeight,
   document.documentElement.scrollWidth,
 ];
+async function checkScrollEnd(dialog, where) {
+  const problems = await dialog.evaluate(async (root) => {
+    const issues = [];
+    const rect = root.getBoundingClientRect();
+    if (rect.top < -1 || rect.bottom > innerHeight + 1)
+      issues.push(['dialog', rect.top, rect.bottom, innerHeight]);
+    for (const el of [root, ...root.querySelectorAll('*')]) {
+      if (
+        !el.clientHeight ||
+        el.scrollHeight <= el.clientHeight + 1 ||
+        !['auto', 'scroll'].includes(getComputedStyle(el).overflowY)
+      )
+        continue;
+      const start = el.scrollTop;
+      el.scrollTo({ top: el.scrollHeight, behavior: 'instant' });
+      const box = el.getBoundingClientRect();
+      if (
+        el.scrollHeight - el.clientHeight - el.scrollTop > 1 ||
+        box.bottom > innerHeight + 1 ||
+        box.top < -1
+      )
+        issues.push([
+          el.className,
+          box.top,
+          box.bottom,
+          el.scrollHeight - el.clientHeight - el.scrollTop,
+        ]);
+      el.scrollTo({ top: start, behavior: 'instant' });
+    }
+    return issues;
+  });
+  assert.deepEqual(problems, [], where + ' ' + JSON.stringify(problems));
+}
+
 async function settings(frame) {
   await button(frame, '设置').first().click();
   const dialog = frame.locator('dialog.table-menu[open]');
@@ -200,6 +234,7 @@ await verifyTable('catalog', async (env) => {
           const guide = frame.locator('.tm-guide');
           await guide.locator('article img').first().waitFor();
           await c.capture('guide', imageMetrics);
+          await checkScrollEnd(guide, id + ' rules');
           await guide.locator('.tm-index button').last().click();
           assert(
             await guide
@@ -229,6 +264,12 @@ await verifyTable('catalog', async (env) => {
           const rect = await log.boundingBox();
           assert(rect.width > 0 && rect.height > 0);
           await c.capture('record', imageMetrics);
+          await checkScrollEnd(log, id + ' record');
+          await c.page.setViewportSize({ width: 568, height: 320 });
+          await log.waitFor();
+          await c.measureScreen(() => true);
+          await checkScrollEnd(log, id + ' short record');
+          await c.page.setViewportSize({ width: 844, height: 390 });
           if (id === 'pokemon-encounters') {
             await button(log, '图鉴').click();
             const cards = log.locator('.pk-dex article');

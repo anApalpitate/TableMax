@@ -115,6 +115,7 @@ async function fixture() {
       return host;
     },
     observer,
+    connect,
     tokens,
     players,
     actor,
@@ -124,6 +125,55 @@ async function fixture() {
     restart,
   };
 }
+
+it('binds simultaneous confirmations to one price and resumes an unfinished public auction', async () => {
+  const f = await fixture();
+  try {
+    const view = (i: number) => f.service.room.view(f.tokens[i]!);
+    const offer = (i: number, amount?: number) => {
+      const v = view(i);
+      expect(v.decisionId).toBeTruthy();
+      return envelope(v, {
+        type: 'game',
+        decisionId: v.decisionId!,
+        action:
+          amount === undefined ? { type: 'pass' } : { type: 'bid', amount },
+      });
+    };
+    const old = offer(0),
+      outbid = offer(1, 6),
+      raise = offer(2, 7);
+    expect((await f.send(f.players[2]!, raise)).ok).toBe(true);
+    expect((await f.send(f.players[0]!, old)).ok).toBe(false);
+    expect((await f.send(f.players[1]!, outbid)).ok).toBe(false);
+    expect(view(2).actions).toEqual([]);
+    expect((await f.send(f.players[0]!, offer(0))).ok).toBe(true);
+    expect((await f.send(f.players[1]!, offer(1, 9))).ok).toBe(true);
+    expect(view(0).gameView).toMatchObject({
+      auction: { bid: 9, passed: [], highBidder: view(1).self.seatId },
+    });
+    f.players[0]!.disconnect();
+    const socket = await f.connect(f.tokens[0]);
+    const first = offer(0),
+      second = offer(2);
+    expect(first.revision).toBe(second.revision);
+    const results = await Promise.all([
+      f.send(socket, first),
+      f.send(f.players[2]!, second),
+    ]);
+    expect(results.map((x) => x.ok)).toEqual([true, true]);
+    expect(view(1).gameView).toMatchObject({
+      phase: 'share',
+      harborMaster: view(1).self.seatId,
+      self: { cash: 21 },
+    });
+    const latest = view(1).revision;
+    expect((await f.send(socket, first)).ok).toBe(true);
+    expect(view(1).revision).toBe(latest);
+  } finally {
+    await f.close();
+  }
+});
 
 it('discovers Manila metadata, the scoped strength levels, and Mischief', async () => {
   const registry = createGameRegistry();

@@ -80,7 +80,21 @@ function raRules(mode) {
         throw new Error('太阳神试点存档超出范围');
       return s;
     },
-    // Native settlement advances epoch only after every disaster is resolved.
+    // This isolated one-epoch pilot stops at the next opening. Official
+    // tables wait on the saved settlement for a controller's explicit action.
+    apply(s, action, seat, ctx) {
+      const result = base.apply(s, action, seat, ctx);
+      if (result.state.phase === 'settlement') {
+        const { scenes } = result.state;
+        result.state = base.applyLifecycle(
+          result.state,
+          { type: 'nextEpoch' },
+          ctx,
+        ).state;
+        result.state.scenes = scenes;
+      }
+      return result;
+    },
     ended: (s) => s.epoch > 1 || (mode !== 'play' && s.lastAuction !== null),
   };
 }

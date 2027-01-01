@@ -471,6 +471,9 @@
 /* Folios and the end-of-round register. */
 .ma-dimmer {
   display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
   position: absolute;
   inset: 0;
   z-index: 9;
@@ -478,6 +481,8 @@
   background: #21181ad6;
 }
 .ma-ledger {
+  min-height: 0;
+  min-width: 0;
   width: min(94%, 54em);
   max-height: 93%;
   display: flex;
@@ -487,6 +492,7 @@
   box-shadow: 0 16px 65px #090609a6;
 }
 .ma-ledger > header {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -501,6 +507,7 @@
   overflow-wrap: anywhere;
 }
 .ma-page {
+  min-height: 0;
   padding: 1em;
   color: var(--ink);
 }

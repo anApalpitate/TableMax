@@ -187,7 +187,7 @@ function ManilaScreen({ session }: { session: GameHost }) {
     (action) => action.type === 'next-voyage',
   );
   const actor =
-    game && !['round-result', 'ended'].includes(game.phase)
+    game && !['round-result', 'ended', 'auction'].includes(game.phase)
       ? view?.seats.find((seat) => seat.id === game.turnSeat)
       : undefined;
   const actionJump = game &&
@@ -300,6 +300,12 @@ function ManilaScreen({ session }: { session: GameHost }) {
                 ) : (
                   '收支已结算，等待启程'
                 )
+              ) : game.phase === 'auction' ? (
+                actions.length ? (
+                  '公开竞价'
+                ) : (
+                  '等待其他席位'
+                )
               ) : game.turnSeat ? (
                 <>
                   <span className="mn-actor-name">
@@ -321,7 +327,7 @@ function ManilaScreen({ session }: { session: GameHost }) {
                 {game.auction.highBidder ? (
                   <>
                     <span className="mn-leading-bid">
-                      最高 {game.auction.bid} ₱
+                      最高 ₱{game.auction.bid}
                     </span>{' '}
                     <span className="mn-leading-player">
                       领先：{names[game.auction.highBidder] ?? '商人'}
@@ -659,7 +665,11 @@ function ManilaScreen({ session }: { session: GameHost }) {
                       game.phase !== 'round-result' &&
                       game.phase !== 'ended' && (
                         <PlayerControls
-                          boundary={boundary}
+                          boundary={
+                            game.phase === 'auction'
+                              ? `${view?.instanceId}:${view?.branch}:${game.voyage}:auction`
+                              : boundary
+                          }
                           game={game}
                           actions={actions}
                           locked={locked || !active}

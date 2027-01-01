@@ -6,6 +6,12 @@ html[data-table-obscured] body {
   overflow: hidden;
   overscroll-behavior: none;
 }
+/* Root fullscreen can enter the top layer above an already-open dialog.
+   Keep layout and drafts mounted but never paint the inert room through it. */
+html[data-table-obscured] .player-viewport {
+  opacity: 0;
+  pointer-events: none;
+}
 html[data-table-obscured]
   :is(.interaction-layer, dialog:not(.phone-orientation-guard)) {
   visibility: hidden;
@@ -136,6 +142,11 @@ html[data-table-obscured]
   margin: 8px auto 20px;
   max-width: 15em;
   line-height: 1.55;
+}
+.turn-card p span {
+  display: block;
+  margin-top: 0.5em;
+  font-size: 16px;
 }
 .turn-card button {
   display: inline-flex;

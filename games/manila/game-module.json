@@ -21,7 +21,7 @@
       "match-scoped-bot-difficulties"
     ],
     "webHost": 1,
-    "rulesVersion": "manila-classic-2005-v1",
+    "rulesVersion": "manila-classic-2005-v2",
     "stateVersion": 1,
     "gameVersion": "1.0.0",
     "strategyVersion": "1.3.0"

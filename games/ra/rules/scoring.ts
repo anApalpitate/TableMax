@@ -108,9 +108,20 @@ export function settle(state: State) {
     })[0]!;
     return;
   }
+  // Preserve the scored tableau until a controller starts the next era.
+  state.phase = 'settlement';
+  state.actor = null;
+}
+
+export function beginEpoch(state: State) {
+  if (state.phase !== 'settlement' || state.epoch >= 3)
+    throw new Error('当前不能进入下一时代');
+  state.scenes = [];
+  state.serial++;
   for (const id of state.lot) if (id !== null) state.removed.push(id);
   state.lot.fill(null);
-  for (const p of all) {
+  for (const seat of state.seats) {
+    const p = state.players[seat]!;
     state.removed.push(...p.held.filter((id) => !persists(id)));
     p.held = p.held.filter(persists);
     p.up = disks(p).sort((a, b) => a - b);

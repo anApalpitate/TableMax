@@ -1,4 +1,8 @@
 export default [
+  [
+    'tools/test/games/modern-art/verify-touch-boundaries.mjs',
+    ['box', 'shared', 'game:modern-art'],
+  ],
   ['apps/server/src/modern-art-open.test.ts', ['game:modern-art']],
   ['apps/server/src/modern-art.test.ts', ['game:modern-art']],
   [

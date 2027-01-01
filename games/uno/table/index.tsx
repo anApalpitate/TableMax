@@ -288,6 +288,7 @@ export default function Circuit(p: TableProps) {
       data-stage={panel}
       data-role={me ? 'player' : 'host'}
       data-quiet={p.reducedMotion}
+      data-guide={!p.reducedMotion && !locked && !tab && !held}
       onKeyDown={(e) => {
         if (e.key === 'Escape' && chosen && !tab) {
           e.preventDefault();

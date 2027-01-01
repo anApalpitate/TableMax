@@ -4,7 +4,13 @@ import { project } from './project';
 import type { State } from './state';
 import type { Action } from './view';
 import { presentationChanges } from '../shared/presentation';
-import { initialDraft, passage, risk, stageModel } from '../table/voyage';
+import {
+  initialDraft,
+  passage,
+  risk,
+  stageModel,
+  shipOutcomes,
+} from '../table/voyage';
 import {
   berthLabel,
   insuranceCeiling,
@@ -27,6 +33,63 @@ function feedback(revision: number, branch = 0): Feedback {
   };
 }
 describe('Manila saved presentation boundaries', () => {
+  it('keeps a concurrent player draft scoped to this auction while rechecking current prices and permissions', () => {
+    const first = fresh();
+    function snapshot(s: State, branch = 1) {
+      const seatId = 'C';
+      const pending = rules.decisions(s).find((d) => d.seatId === seatId);
+      const view = {
+        instanceId: 'test',
+        branch,
+        revision: s.serial,
+        decisionId: pending?.id ?? null,
+        self: { role: 'player', seatId },
+        gameView: project(s, { role: 'player', seatId }),
+        seats: seats.map((id) => ({ id, name: id })),
+        actions: rules.legalActions(s, seatId),
+        paused: false,
+      } as unknown as Parameters<typeof passage>[0];
+      return passage(view, false);
+    }
+    const initial = snapshot(first);
+    expect(initial.acting).toBe(true);
+    const raised = rules.apply(first, { type: 'bid', amount: 9 }, 'B', context)
+      .state as State;
+    const current = snapshot(raised);
+    expect(current.scope).toBe(initial.scope);
+    expect(current.version).not.toBe(initial.version);
+    expect(current.bids[0]?.amount).toBe(10);
+    expect(snapshot(raised, 2).scope).not.toBe(current.scope);
+    const passed = rules.apply(raised, { type: 'pass' }, 'C', context)
+      .state as State;
+    expect(snapshot(passed).acting).toBe(false);
+    expect(snapshot(passed).bids).toEqual([]);
+    const again = rules.apply(passed, { type: 'bid', amount: 10 }, 'A', context)
+      .state as State;
+    expect(snapshot(again).acting).toBe(true);
+  });
+  it('separates new arrivals, new captures, and the later pirate destination', () => {
+    const before = publicView(fresh());
+    before.boats = before.cargos.slice(0, 3).map((c) => ({
+      cargo: c.id,
+      destination: 'sea',
+      position: 11,
+      destinationIndex: null,
+      crew: [],
+      plundered: false,
+    }));
+    const after = structuredClone(before);
+    after.boats[0]!.destination = 'port';
+    after.boats[1]!.plundered = true;
+    after.boats[2]!.destination = 'shipyard';
+    expect(shipOutcomes(before, after)).toEqual(after.boats);
+    expect(shipOutcomes(after, structuredClone(after))).toEqual([]);
+    const landed = structuredClone(after);
+    landed.boats[1]!.destination = 'port';
+    expect(shipOutcomes(after, landed)).toEqual([landed.boats[1]]);
+    expect(shipOutcomes(landed, after)).toEqual([]);
+    expect(shipOutcomes(before, { ...after, voyage: 2 })).toEqual([]);
+  });
   it('keeps a paused or ungranted captain read-only until the same seat may decide', () => {
     const gameView = project(fresh(), { role: 'player', seatId: 'A' });
     gameView.phase = 'plunder';
@@ -134,17 +197,17 @@ describe('Manila saved presentation boundaries', () => {
     player.boats = g.boats;
     player.spaces = g.spaces;
     const offer = player.spaces.find((s) => s.kind === 'insurance')!;
-    expect(risk(player, offer)).toMatch(/先收 10\s+送修最多赔 14$/);
+    expect(risk(player, offer)).toMatch(/先收 ₱10\s+送修最多赔 ₱14$/);
     const atSea = structuredClone(player);
     atSea.boats[0]!.destination = 'sea';
     atSea.boats[0]!.destinationIndex = null;
-    expect(risk(atSea, offer)).toMatch(/最多赔 29$/);
+    expect(risk(atSea, offer)).toMatch(/最多赔 ₱29$/);
     g.spaces.find((s) => s.kind === 'shipyard' && s.index === 0)!.occupant =
       'A';
     g.spaces.find((s) => s.kind === 'insurance')!.occupant = 'A';
     expect(insuranceCeiling(g, 'A')).toBe(8);
-    expect(risk(player, offer)).toMatch(/最多赔 8$/);
-    expect(risk(g, offer)).toMatch(/最多赔 14$/);
+    expect(risk(player, offer)).toMatch(/最多赔 ₱8$/);
+    expect(risk(g, offer)).toMatch(/最多赔 ₱14$/);
     const next = structuredClone(g);
     next.result = {
       voyage: 1,

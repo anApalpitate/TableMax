@@ -79,6 +79,7 @@ export function decisions(p: TableProps) {
     labels,
     plays,
     myTurn,
+    drawOnly: myTurn && !plays.length && !!find('draw'),
     raced,
     cost,
     find,

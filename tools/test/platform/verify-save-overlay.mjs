@@ -97,7 +97,7 @@ window.renderSaveCase=(options={})=>{
   externalJoinUrl:null,refreshNetwork:noop,networkMessage:'',
   saveConfirmation:feedback==='saved'?++saveConfirmation:saveConfirmation,
  });
- flushSync(()=>root.render(id==='box'?<BoxScreen key={id+'-'+role} session={session}/>:<PlatformGame key={id+'-'+role} session={session} client={item.client}/>));
+ flushSync(()=>root.render(id==='box'?<BoxScreen key={id+'-'+role} session={session}/>:<PlatformGame key={id+'-'+role} session={session} client={options.sdkControls?{...item.client,table:undefined}:item.client}/>));
  window.fixtureSession=session;
  return {actor,minimum:view.actions.find(a=>a.type==='bid')?.amount,maximum:view.actions.filter(a=>a.type==='bid').at(-1)?.amount};
 };
@@ -107,7 +107,7 @@ window.renderSaveCase();
 const report = {
   result: 'running',
   scope:
-    'Actual source components, real authorized initial rule projections and platform feedback adapter. Browser viewport/DPR emulation only; no transport, installed-runtime, physical-device, native-DPI or system acceptance proof.',
+    'SDK Screen for the standalone Manila controls, source components, real authorized initial rule projections and platform feedback adapter. Browser viewport/DPR emulation only; no transport, installed-runtime, physical-device, native-DPI or system acceptance proof.',
   verifierSha256: createHash('sha256').update(source).digest('hex'),
   output,
   work,
@@ -319,6 +319,8 @@ try {
             ),
           );
           await page.evaluate(() => scrollTo(0, 0));
+          await page.evaluate(() => document.fonts.ready);
+          await settle();
           const before = await measure();
           if (
             dpr === 1 &&
@@ -412,6 +414,7 @@ try {
         const range = await page.evaluate(() =>
           window.renderSaveCase({
             id: 'manila',
+            sdkControls: true,
             role: 'player',
             feedback: 'saved',
           }),
@@ -421,9 +424,7 @@ try {
         const geometry = await page.evaluate(() => {
           const controls = document.querySelector('.mn-controls');
           const targets = [
-            ...controls.querySelectorAll(
-              '.mn-auction-actions > button,.mn-auction-actions > details > summary',
-            ),
+            ...controls.querySelectorAll('.mn-auction-actions > button'),
           ];
           const rect = (n) => {
             const r = n.getBoundingClientRect();
@@ -460,7 +461,6 @@ try {
                 return { left: b.left, right: b.right };
               })(),
             })),
-            heading: rect(controls.querySelector('h2')),
             range: rect(controls.querySelector('.mn-bid-range')),
             input: rect(controls.querySelector('input')),
           };
@@ -468,7 +468,7 @@ try {
         report.auction.push({ width, height, geometry });
         assert.deepEqual(
           geometry.buttons.map((b) => b.text),
-          ['出价', '退出竞拍', '股份操作'],
+          ['出价', '不加价'],
         );
         assert(
           Math.max(...geometry.buttons.map((b) => b.top)) -
@@ -478,7 +478,9 @@ try {
         assert(
           geometry.buttons.every(
             (b) =>
-              b.height === 48 &&
+              b.height >= 44 &&
+              b.bottom <= height + 1 &&
+              b.top >= 0 &&
               b.width >= 44 &&
               b.font >= 18 &&
               b.rows.length <= 1,
@@ -490,18 +492,28 @@ try {
           ),
           'Action text must stay inside its button',
         );
-        assert(
-          Math.abs(
-            geometry.heading.top +
-              geometry.heading.height / 2 -
-              geometry.range.top -
-              geometry.range.height / 2,
-          ) < 1,
-        );
-        assert(
-          geometry.heading.bottom <= geometry.input.top &&
-            geometry.input.bottom <= geometry.buttons[0].top,
-        );
+        const { input: field, buttons, range: limits } = geometry;
+        // Wide controls share a single row. Compact controls may wrap.
+        for (const box of [field, limits, ...buttons]) {
+          assert(
+            box.left >= 0 &&
+              box.right <= width + 1 &&
+              box.width > 0 &&
+              box.height > 0,
+          );
+        }
+        assert(field.height >= 44 && field.width >= 44);
+        for (const [a, b] of [
+          [limits, field],
+          [field, buttons[0]],
+          [buttons[0], buttons[1]],
+        ]) {
+          assert(
+            a.bottom <= b.top + 1 ||
+              (a.right <= b.left + 1 && a.bottom >= b.top && a.top <= b.bottom),
+            'Overlapping or out-of-order auction controls',
+          );
+        }
         const input = page.locator('#mn-bid-amount'),
           bid = page.locator('[data-manila-action="bid"]');
         await input.fill(String(range.minimum - 1));
@@ -528,23 +540,29 @@ try {
           (await page.evaluate(() => window.commands.at(-1))).action.type,
           'pass',
         );
-        const shares = page.locator('.mn-auction-actions > details > summary');
+        const shares = page.getByRole('button', {
+          name: '股份抵押与赎回',
+          exact: true,
+        });
         await shares.click();
-        assert(
-          (await page
-            .locator('.mn-auction-actions > details')
-            .getAttribute('open')) !== null,
+        const financing = page.getByRole('dialog', { name: '股份抵押与赎回' });
+        await financing.waitFor();
+        assert.equal(
+          await financing
+            .locator('[data-manila-action=mortgage]:enabled')
+            .count(),
+          2,
         );
         await page.keyboard.press('Escape');
-        assert.equal(
-          await page
-            .locator('.mn-auction-actions > details')
-            .getAttribute('open'),
-          null,
-        );
+        await financing.waitFor({ state: 'detached' });
         assert(await shares.evaluate((n) => n === document.activeElement));
         await page.evaluate(() =>
-          window.renderSaveCase({ id: 'manila', role: 'player', locked: true }),
+          window.renderSaveCase({
+            id: 'manila',
+            sdkControls: true,
+            role: 'player',
+            locked: true,
+          }),
         );
         await settle();
         assert(await bid.isDisabled());
@@ -552,12 +570,14 @@ try {
         await page.evaluate(() =>
           window.renderSaveCase({
             id: 'manila',
+            sdkControls: true,
             role: 'player',
             noFinance: true,
           }),
         );
         await settle();
-        assert.equal(await shares.count(), 0);
+        assert(await shares.isDisabled());
+        assert.equal(await financing.count(), 0);
         assert.equal(
           await page.locator('.mn-auction-actions > button').count(),
           2,

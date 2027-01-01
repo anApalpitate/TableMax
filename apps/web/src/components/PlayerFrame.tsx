@@ -15,13 +15,21 @@ import {
 } from './table-display';
 
 function orientation() {
-  if (!screen.orientation?.type && typeof window.orientation === 'number')
-    return Math.abs(window.orientation) === 90;
-  return phoneIsLandscape(
-    screen.orientation?.type,
-    screen.width,
-    screen.height,
-  );
+  const legacy = window.orientation;
+  const type =
+    screen.orientation?.type ??
+    (typeof legacy === 'number'
+      ? Math.abs(legacy) === 90
+        ? 'landscape'
+        : 'portrait'
+      : undefined);
+  return phoneIsLandscape(type, screen.width, screen.height, {
+    width: window.innerWidth,
+    height: window.innerHeight,
+    editing: !!document.activeElement?.matches(
+      'input, textarea, [contenteditable="true"]',
+    ),
+  });
 }
 
 function classify(): PlayerDevice {
@@ -85,6 +93,7 @@ export function PlayerFrame({
     };
     const sync = () => {
       display.changed();
+      changed();
       setFullscreen(Boolean(document.fullscreenElement));
     };
     const enter = (event: MouseEvent) => {
@@ -105,13 +114,13 @@ export function PlayerFrame({
     };
     display.setTable(true);
     changed();
-    screen.orientation?.addEventListener('change', changed);
+    screen.orientation?.addEventListener?.('change', changed);
     window.addEventListener('orientationchange', changed);
     window.addEventListener('resize', changed);
     document.addEventListener('fullscreenchange', sync);
     document.addEventListener('click', enter, true);
     return () => {
-      screen.orientation?.removeEventListener('change', changed);
+      screen.orientation?.removeEventListener?.('change', changed);
       window.removeEventListener('orientationchange', changed);
       window.removeEventListener('resize', changed);
       document.removeEventListener('fullscreenchange', sync);
@@ -143,6 +152,7 @@ export function PlayerFrame({
       </div>
       {blocked && (
         <PhoneOrientationGuard
+          key={fullscreen ? 'above-fullscreen' : 'normal'}
           declined={declined || fullscreen}
           goFullscreen={
             fullscreen

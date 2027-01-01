@@ -212,9 +212,44 @@ await verifyTable('pokemon-encounters', async (env) => {
         env.report.skills.push({ scene, measured, reducedPhone: quiet });
         const count = submissions();
         if (scene === 'rocket') {
+          const mark = phone.frame.locator('.pk-hero .pk-ability-mark');
+          const tip = phone.frame.getByRole('dialog', {
+            name: '火箭队能力说明',
+          });
+          await mark.tap();
+          await tip.waitFor();
+          assert.match(await tip.innerText(), /喵喵面.*皮卡丘面/);
+          assert(
+            await tip.evaluate((el) => {
+              const box = el.getBoundingClientRect();
+              return (
+                box.left >= 0 &&
+                box.top >= 0 &&
+                box.right <= innerWidth &&
+                box.bottom <= innerHeight
+              );
+            }),
+          );
+          await phone.capture('ability-tip', () => [innerWidth, innerHeight]);
+          await button(phone, '关闭能力说明').tap();
+          await tip.waitFor({ state: 'detached' });
+          assert.equal(
+            await phone.frame.locator('.pk-picked,.pk-carry').count(),
+            0,
+          );
+          assert.equal(submissions(), count);
           await slot(phone, 0).tap();
           const list = phone.frame.locator('.pk-replace');
           await list.waitFor();
+          await mark.tap();
+          await tip.waitFor();
+          await phone.page.keyboard.press('Escape');
+          await tip.waitFor({ state: 'detached' });
+          assert.equal(
+            await slot(phone, 0).getAttribute('aria-pressed'),
+            'true',
+          );
+          assert.equal(submissions(), count);
           assert.equal(await list.locator('.pk-badge img').count(), 6);
           const rows = await phone.frame
             .locator('.pk-replace > span')

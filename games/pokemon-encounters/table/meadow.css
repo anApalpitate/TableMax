@@ -512,24 +512,90 @@
     radial-gradient(ellipse at center, #fffbd6ac, transparent 72%),
     repeating-conic-gradient(#fff7cc44 0 7deg, transparent 7deg 18deg);
 }
-.pk-front .pk-ability-mark {
-  box-shadow: 0 2px #955e32;
-  border: 1px solid #9c6f37;
-}
-.pk-ability-mark {
+
+.pk-meadow .pk-ability-mark {
   position: absolute;
-  top: 2%;
-  right: 2%;
-  width: 23%;
-  display: grid;
-  place-items: center;
-  aspect-ratio: 1;
-  background-color: #fff8df;
+  top: 0;
+  right: 0;
+  z-index: 3;
+  width: 44px;
+  height: 44px;
+  padding: 2px;
+  align-items: flex-start;
+  justify-content: flex-end;
   border-radius: 50%;
+  --pin: 32px;
 }
 .pk-ability-mark img {
-  width: 85%;
-  height: 85%;
+  width: var(--pin);
+  height: var(--pin);
+  background: #fff8df;
+  border-radius: 50%;
+  border: 1px solid #915621;
+  padding: 2px;
+  box-shadow:
+    0 2px #8c5026,
+    0 2px 5px #4c321265;
+}
+.pk-ability-mark:hover img {
+  background: #fff198;
+}
+.pk-ability-mark:active img {
+  transform: translateY(2px);
+}
+.pk-field .pk-slot:has(+ .pk-ability-mark) .pk-picked {
+  top: auto;
+  bottom: 0;
+}
+.pk-meadow .pk-ability-tip {
+  position: fixed;
+  margin: 0;
+  width: min(340px, calc(100vw - 16px));
+  max-width: none;
+  max-height: calc(100dvh - 16px);
+  border: 2px solid #efbc59;
+  border-radius: 18px;
+  padding: 0;
+  color: var(--pk-ink);
+  background: #fff9e6;
+  overflow: auto;
+  box-shadow:
+    0 4px #864926,
+    0 10px 25px #11363052;
+}
+.pk-ability-tip::backdrop {
+  background: #092a3421;
+}
+.pk-ability-tip header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 4px 3px 10px;
+  font-size: 18px;
+  color: #fff9d9;
+  background: var(--pk-board);
+}
+.pk-ability-tip header img {
+  width: 30px;
+  height: 30px;
+  padding: 3px;
+  border-radius: 50%;
+  background: var(--pk-cream);
+}
+.pk-meadow .pk-ability-tip button {
+  margin-left: auto;
+  font-size: 25px;
+  border-radius: 12px;
+  background: #ffffff20;
+}
+.pk-ability-tip p {
+  font-size: 16px;
+  line-height: 1.55;
+  margin: 10px 14px 14px;
+}
+.pk-ability-tip p b {
+  margin-right: 8px;
+  color: #8d440f;
 }
 .pk-field .pk-slot[data-pick='true'],
 .pk-slot[data-over='true'],

@@ -190,7 +190,7 @@ await verifyTable('manila', async (env) => {
         const dialog = journal(desk);
         await dialog
           .locator('button[data-ticket]')
-          .filter({ hasText: type === 'mortgage' ? '质押 +12' : '赎回 15' })
+          .filter({ hasText: type === 'mortgage' ? '质押 +₱12' : '赎回 ₱15' })
           .first()
           .click();
         assert.equal(await admin.frame.locator('[data-ticket]').count(), 0);
@@ -219,7 +219,7 @@ await verifyTable('manila', async (env) => {
       await snap(desk, 'risk');
       assert.match(
         await desk.frame.locator('.mh-placement').innerText(),
-        /先收 10.*最多赔 14/s,
+        /先收 ₱10.*最多赔 ₱14/s,
       );
       await save(desk, confirm(desk));
       await checkSavedSound('premium');
@@ -276,7 +276,7 @@ await verifyTable('manila', async (env) => {
         1,
       );
       await choose(phone, 'shipyard');
-      assert.match(await choice(phone, 'shipyard').innerText(), /修理费 6/);
+      assert.match(await choice(phone, 'shipyard').innerText(), /修理费 ₱6/);
       await snap(phone, 'yard-choice');
       await inspectPort(phone, 'inspect-yard', '13 格');
       assert.equal(
@@ -308,12 +308,18 @@ await verifyTable('manila', async (env) => {
           .filter({ hasText: names[g().seatOrder.indexOf(id)] });
         await cells.waitFor();
         assert.equal(
-          Number(await cells.locator(':scope > b').innerText()),
-          row.closingCash - row.openingCash,
+          await cells.locator(':scope > b').innerText(),
+          (row.closingCash > row.openingCash
+            ? '+'
+            : row.closingCash < row.openingCash
+              ? '-'
+              : '') +
+            '₱' +
+            Math.abs(row.closingCash - row.openingCash),
         );
         assert.equal(
-          Number(await cells.locator(':scope > strong').innerText()),
-          row.closingCash,
+          await cells.locator(':scope > strong').innerText(),
+          '₱' + row.closingCash,
         );
       }
       for (const token of tokens)
@@ -395,11 +401,11 @@ await verifyTable('manila', async (env) => {
       await control(desk, 'ledger').click();
       const details = journal(desk).locator('.mh-receipt');
       await details.waitFor();
-      assert.match(await details.innerText(), /借还 -3/);
+      assert.match(await details.innerText(), /借还 -₱3/);
       for (const [label, amount] of [
-        ['质押借款', '+12'],
-        ['赎回', '-15'],
-        ['保险理赔', '-6'],
+        ['质押借款', '+₱12'],
+        ['赎回', '-₱15'],
+        ['保险理赔', '-₱6'],
       ]) {
         assert.equal(
           await details
@@ -514,7 +520,7 @@ await verifyTable('manila', async (env) => {
           contrast: (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05),
         };
       });
-      assert.match(card.text, /人参\s*每人\s*9/);
+      assert.match(card.text, /人参\s*每人\s*₱9/);
       assert(card.contrast >= 4.5, JSON.stringify(card));
       assert.equal(await choice(light, 'port').isEnabled(), true);
       assert.equal(await choice(light, 'shipyard').isEnabled(), true);

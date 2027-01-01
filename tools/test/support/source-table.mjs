@@ -131,8 +131,16 @@ async function inventory(game) {
 // the production entry, package registry, installed games or working save directory.
 const joint = process.argv[4] === '--joint';
 const samplingArgs = () => process.argv.slice(joint ? 5 : 4);
+// The original SDK Screen remains a separate compatibility target. Only the
+// isolated Vite fixture omits the optional scene adapter for those tests.
+export function verifyScreen(game, run) {
+  return verifyTable(game, run, undefined, { screenOnly: true });
+}
+
 export function verifyBidding(game, run) {
-  return verifyTable(game, run, parseViewportOptions(game, samplingArgs()));
+  return verifyTable(game, run, parseViewportOptions(game, samplingArgs()), {
+    screenOnly: true,
+  });
 }
 
 async function runMenus(env, menus, run) {
@@ -234,6 +242,7 @@ export async function verifyTable(
     historyCache = false,
     match,
     webkitFixture = false,
+    screenOnly = false,
   } = {},
 ) {
   assertWorkspaceRoot();
@@ -301,6 +310,7 @@ export async function verifyTable(
     const files = await inventory(game);
     const input = JSON.stringify(files, null, 2) + '\n';
     report.inputSha256 = digest(input);
+    if (screenOnly) report.presentation = 'sdk-screen';
     await writeFile(join(output, 'inputs.json'), input);
     const buildStart = performance.now();
     const bundle = await materializeScene(
@@ -313,6 +323,18 @@ export async function verifyTable(
         root: resolve('apps/web'),
         cacheDir: join(work, 'vite'),
         plugins: [
+          screenOnly && {
+            name: 'sdk-screen-fixture',
+            enforce: 'pre',
+            transform(code, id) {
+              if (
+                id.replaceAll('\\', '/') !==
+                resolve('games', game, 'web/index.tsx').replaceAll('\\', '/')
+              )
+                return;
+              return code + '\ndelete client.table;\n';
+            },
+          },
           react(),
           godotWebPlugin(),
           retryChunks(),

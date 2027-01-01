@@ -87,9 +87,7 @@ function Exchange() {
         {bid ? (
           <>
             <span>{lead ? '最高出价' : '等候开价'}</span>
-            <strong>
-              {g.auction.bid} <small>比索</small>
-            </strong>
+            <strong>₱{g.auction.bid}</strong>
             <b>
               {lead ? (
                 <>
@@ -109,7 +107,7 @@ function Exchange() {
             </strong>
             <b>
               {p.heading
-                ? '先叫价'
+                ? '上航次'
                 : g.phase === 'setup'
                   ? '备货中'
                   : '限购一股'}
@@ -146,7 +144,7 @@ function Course({ b }: { b: BoatView }) {
         : !vacant
           ? '舱满'
           : place
-            ? '付' + fee + ' 均分' + pay
+            ? '付₱' + fee + ' 均分₱' + pay
             : '余 ' + vacant + ' 舱';
   const ruler = anchors?.tags['ruler-' + id];
   const wide = ruler && ruler[2] > 0.281;
@@ -178,7 +176,7 @@ function Course({ b }: { b: BoatView }) {
           fee !== undefined ? (
             <span className="mh-fare" aria-label={line}>
               <Peso amount={fee} />
-              <span>均分{pay}</span>
+              <span>均分₱{pay}</span>
             </span>
           ) : (
             <span>{line}</span>
@@ -225,9 +223,9 @@ function Place({ s }: { s: SpaceView }) {
   const blind = p.spaces.includes(s) && fee < s.cost;
   const rate =
     owner ??
-    (s.kind === 'insurance' ? '先收10' : (blind ? '盲乘' : '付') + fee);
+    (s.kind === 'insurance' ? '先收₱10' : (blind ? '盲乘₱' : '付₱') + fee);
   const gain =
-    s.kind === 'port' || s.kind === 'shipyard' ? '收' + s.payout : '';
+    s.kind === 'port' || s.kind === 'shipyard' ? '收₱' + s.payout : '';
   return (
     <Post
       id={s.id}
@@ -468,7 +466,7 @@ function Plunder() {
           <b>
             {names[id]}{' '}
             {model.pending.length === 1 && pirates
-              ? '每人 ' + cargo(g, id).payout / pirates
+              ? '每人 ₱' + cargo(g, id).payout / pirates
               : ''}
           </b>
         </Post>
@@ -481,11 +479,11 @@ function Plunder() {
         const effect =
           dest === 'port'
             ? p.raid
-              ? '股价升至 ' + nextGrade(g.market[p.raid.cargo])
+              ? '股价升至 ₱' + nextGrade(g.market[p.raid.cargo])
               : '行情涨一档'
             : worker && worker === occupier(g, 'insurance')
               ? '自有坞免付'
-              : '修理费 ' + fee;
+              : '修理费 ₱' + fee;
         return (
           <Post key={dest} id={dest} className="mh-dock">
             <Seal
@@ -514,9 +512,9 @@ function Bank() {
     <>
       <Post id="debt" className="mh-debt">
         <b>
-          {reasons[pay.reason]} {pay.amount}
+          {reasons[pay.reason]} ₱{pay.amount}
         </b>
-        <span>还差 {pay.amount - player.cash} 比索</span>
+        <span>还差 ₱{pay.amount - player.cash}</span>
       </Post>
       <Post id="cashier" className="mh-cashier">
         {p.acting ? (
@@ -526,7 +524,7 @@ function Bank() {
             <b>
               <Seat id={pay.seatId} full /> 正在筹款
             </b>
-            <span>现金 {player.cash} 比索</span>
+            <span>现金 ₱{player.cash}</span>
             <span>已质押 {player.mortgageCount} 股</span>
           </>
         )}

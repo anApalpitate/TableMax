@@ -33,7 +33,8 @@ export function transition(
   if (g.phase === 'ended' && old.phase !== 'ended') {
     return { kind: 'final', source };
   }
-  if (g.epoch > old.epoch) return { kind: 'epoch', source };
+  if (g.phase === 'settlement' && old.phase !== 'settlement')
+    return { kind: 'epoch', source };
   if (g.scenes.some((s) => s.kind === 'won')) return { kind: 'won', source };
   if (g.scenes.some((s) => s.kind === 'god')) return { kind: 'god', source };
   if (g.scenes.some((s) => s.kind === 'disaster'))

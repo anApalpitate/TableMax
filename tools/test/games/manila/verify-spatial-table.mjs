@@ -567,10 +567,25 @@ await verifyTable('manila', async (env) => {
         view(guest).self.seatId,
       );
 
-      const last = committed();
-      const revision = host().revision;
       const amount = player.frame.getByRole('spinbutton', { name: '出价金额' });
       await checkBidEntry(player, amount, control(player, 'bid'));
+      await amount.fill('4');
+      // Another seat bids while the first bidder is still editing.
+      const competing = view(guest).actions.find(
+        (a) => a.type === 'bid' && a.amount === 5,
+      );
+      assert(competing);
+      await act(guest, competing);
+      await player.sync();
+      assert.equal(await amount.inputValue(), '4');
+      assert.equal(
+        await amount.evaluate((el) => el.ownerDocument.activeElement === el),
+        true,
+      );
+      assert(await control(player, 'bid').isDisabled());
+      assert.equal(await amount.getAttribute('min'), '6');
+      const last = committed();
+      const revision = host().revision;
       await amount.fill('40');
       let rejected = submissions();
       await withBlockedSave(env, scene, async () => {
@@ -692,7 +707,7 @@ await verifyTable('manila', async (env) => {
       await control(player, 'ledger').tap();
       const wealth = player.frame.getByRole('dialog', { name: '航次账册' });
       await wealth
-        .getByText('现金 + 股份市值 − 每张未赎回抵押股份 15 比索')
+        .getByText('现金 + 股份市值 − 每张未赎回抵押股份 ₱15')
         .waitFor();
       assert.equal(
         await wealth.locator('[data-winner=true]').count(),

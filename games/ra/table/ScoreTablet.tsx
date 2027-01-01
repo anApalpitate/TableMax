@@ -89,33 +89,39 @@ export function ScoreTablet({
   seat,
 }: {
   t: Table;
-  score: Score;
+  score: Score | null | undefined;
   before: Tile[] | undefined;
   seat?: Seat;
 }) {
   const basis = before ? evidence(before, t, seat) : undefined;
   const capped =
+    score &&
     Object.values(score.parts).reduce((a, b) => a + b, 0) !== score.delta;
   return (
     <>
       <div className="sun-lines">
-        {(score.epoch === 3 ? endParts : parts).map((k) => (
+        {((score?.epoch ?? t.game.epoch) === 3 ? endParts : parts).map((k) => (
           <div key={k}>
             <img src={art(glyphs[k])} alt="" />
             <strong>{names[k]}</strong>
             <span>{basis?.[k] ?? '—'}</span>
-            <b
-              className={
-                score.parts[k] > 0 ? 'gain' : score.parts[k] < 0 ? 'cost' : ''
-              }
-            >
-              {plus(score.parts[k])}
-            </b>
+            {score && (
+              <b
+                className={
+                  score.parts[k] > 0 ? 'gain' : score.parts[k] < 0 ? 'cost' : ''
+                }
+              >
+                {plus(score.parts[k])}
+              </b>
+            )}
           </div>
         ))}
       </div>
       {capped && <p>累计分最低为 0，本次实际变化 {plus(score.delta)} 分。</p>}
-      {score.epoch < 3 && <p>纪念物和太阳盘在第三时代计分。</p>}
+      {!score && <p>本局隐藏计分，仅本人可见本席分数。</p>}
+      {(score?.epoch ?? t.game.epoch) < 3 && (
+        <p>纪念物和太阳盘在第三时代计分。</p>
+      )}
     </>
   );
 }

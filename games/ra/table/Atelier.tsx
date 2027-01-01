@@ -148,7 +148,11 @@ function Plan({ stage }: { stage: Stage }) {
   const placard = (p: { x: number; y: number; w: number }, key: string) => {
     const number = Number(key);
     const style = { left: p.x, top: p.y, width: p.w };
-    return Number.isNaN(number) ? (
+    return key === 'back' ? (
+      <span key={p.x + '-' + p.y} style={style}>
+        ◆
+      </span>
+    ) : Number.isNaN(number) ? (
       <img
         key={p.x + '-' + p.y}
         style={style}
@@ -189,7 +193,11 @@ function Plan({ stage }: { stage: Stage }) {
   const epoch = l.mode === 'handover';
   const tiles = sale?.tiles ?? [];
   const selected =
-    t.get(stage.selectedSeat) ?? t.me ?? t.get(t.game.winner) ?? t.actor;
+    t.get(stage.selectedSeat) ??
+    t.me ??
+    t.get(t.game.winner) ??
+    t.actor ??
+    t.game.players[0];
   const restored = epoch && selected ? t.disks(selected) : [];
   return (
     <div className="sun-flat" aria-hidden="true">
@@ -224,7 +232,7 @@ function Plan({ stage }: { stage: Stage }) {
               y: l.handover.y,
               w: size * 0.91,
             },
-            String(disk),
+            disk === null ? 'back' : String(disk),
           );
         })
       ) : (

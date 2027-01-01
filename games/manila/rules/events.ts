@@ -14,7 +14,7 @@ const labels: Record<string, string> = {
   board: '海盗登上货船',
   pilot: '领航调整完成',
   plunder: '海盗掠夺货船',
-  'insurance-income': '保险行收入10比索',
+  'insurance-income': '保险行收入₱10',
   'insurance-pay': '保险行完成本航次赔付',
   result: '本航次收益已结算',
   ended: '最终财富已结算',

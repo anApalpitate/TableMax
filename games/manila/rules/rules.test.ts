@@ -61,7 +61,7 @@ function finalPlacement(positions = [3, 3, 3]): State {
   return s;
 }
 function passPlacements(s: State, random = { next: () => 0 }): State {
-  for (let i = 0; i < 10 && s.phase === 'place'; i++)
+  for (let i = 0; i < s.seats.length * 4 && s.phase === 'place'; i++)
     s = apply(s, { type: 'pass' }, random);
   return s;
 }
@@ -98,10 +98,58 @@ describe('Manila classic 2005 rules', () => {
         ).toBe(5);
     },
   );
-  it('all-pass opening retains first seat; winning bidder alone pays and starts placing', () => {
+  it('allows any pending bidder, binds confirmations to one price and restores the same decisions', async () => {
+    let s = rules.initialize(context()) as State;
+    function send(id: string, action: Action) {
+      const result = rules.apply(s, action, id, context());
+      s = validateState(JSON.parse(JSON.stringify(result.state)), seats);
+    }
+    const decision = (id: string) =>
+      rules.decisions(s).find((x) => x.seatId === id);
+    const initial = decision('C')!;
+    expect(rules.decisions(s).map((x) => x.seatId)).toEqual(seats);
+    expect(new Set(rules.decisions(s).map((x) => x.id)).size).toBe(4);
+    expect(initial.concurrencyGroup).toBeTruthy();
+    expect(rules.legalActions(s, 'stranger')).toEqual([]);
+    const answer = await bot.decide({
+      view: rules.project(s, { role: 'player', seatId: 'C' }),
+      actions: rules.legalActions(s, 'C'),
+      decision: initial,
+      memory: null,
+      difficulty: 'default',
+      random: new RandomSource(44),
+      signal: new AbortController().signal,
+    });
+    expect(rules.legalActions(s, 'C')).toContainEqual(answer.action);
+    send('D', { type: 'pass' });
+    expect(decision('C')).toEqual(initial);
+    expect(() => send('D', { type: 'pass' })).toThrow('Illegal');
+    send('C', { type: 'bid', amount: 8 });
+    expect(decision('C')).toBeUndefined();
+    expect(decision('D')).toBeDefined();
+    expect(decision('D')!.concurrencyGroup).not.toBe(initial.concurrencyGroup);
+    const before = decision('A')!;
+    send('B', { type: 'pass' });
+    expect(decision('A')).toEqual(before);
+    expect(() => send('B', { type: 'bid', amount: 9 })).toThrow('Illegal');
+    send('D', { type: 'bid', amount: 9 });
+    expect(decision('A')!.id).not.toEqual(before.id);
+    expect(rules.decisions(s).map((x) => x.seatId)).toEqual(['A', 'B', 'C']);
+    send('A', { type: 'pass' });
+    send('C', { type: 'pass' });
+    expect(s.phase).toBe('auction');
+    send('B', { type: 'pass' });
+    expect(s.phase).toBe('share');
+    expect(s.harborMaster).toBe('D');
+    expect(s.latest).toContain('第4座');
+    expect(s.players.D!.cash).toBe(21);
+    expect(s.players.C!.cash).toBe(30);
+  });
+  it('winning bidder alone pays after prior confirmations reset and starts placing', () => {
     let s = rules.initialize(context()) as State;
     s = apply(s, { type: 'pass' });
     s = apply(s, { type: 'bid', amount: 3 });
+    s = apply(s, { type: 'pass' });
     s = apply(s, { type: 'pass' });
     s = apply(s, { type: 'pass' });
     expect(s.phase).toBe('share');
@@ -116,7 +164,7 @@ describe('Manila classic 2005 rules', () => {
     });
     expect(turnSeat(s)).toBe('B');
   });
-  it('raises strictly, forbids passed re-entry and does not leak or pre-charge losing collateral', () => {
+  it('raises strictly, forbids same-price re-entry and does not leak or pre-charge losing collateral', () => {
     let s = rules.initialize(context()) as State;
     s.players.A!.cash = 1;
     delete s.voyageFinance;
@@ -254,7 +302,31 @@ describe('Manila classic 2005 rules', () => {
         .availableWorkers,
     ).toBe(2);
   });
-  it('passing permanently forfeits subsequent placements in that voyage, but sail still resolves', () => {
+  it.each([3, 4, 5])(
+    'skips exactly one placement and permits the next after reload at %i seats',
+    (count) => {
+      const ids = [...seats, 'E'].slice(0, count);
+      let s = fixture(ids);
+      const before = structuredClone(s);
+      for (let i = 0; i < count; i++) s = apply(s, { type: 'pass' });
+      s = validateState(JSON.parse(JSON.stringify(s)), ids);
+      expect(s.placementRound).toBe(2);
+      expect(turnSeat(s)).toBe('A');
+      expect(s.movement).toBe(count === 3 ? 0 : 1);
+      expect(s.spaces.every((x) => x.occupant === null)).toBe(true);
+      const view = rules.project(s, {
+        role: 'player',
+        seatId: 'A',
+      }) as ManilaView;
+      expect(view.players.A!.availableWorkers).toBe(count === 3 ? 3 : 2);
+      expect(view.players.A!.passed).toBe(false);
+      s = apply(s, { type: 'place', space: 'pirate-0' });
+      expect(s.spaces.find((x) => x.id === 'pirate-0')!.occupant).toBe('A');
+      expect(s.players.A!.usedWorkers).toBe(2);
+      expect(validateState(before, ids).players.A!.usedWorkers).toBe(0);
+    },
+  );
+  it('repeated single passes still complete all three rolls', () => {
     let s = fixture();
     s = apply(s, { type: 'pass' });
     expect(rules.legalActions(s, 'A')).toEqual([]);

@@ -144,6 +144,7 @@ function crossing(board: boolean) {
   const t = expedition(3, [4, 3, 3, 4, 4, 3, 1, 3, 4]);
   t.pass(2);
   t.move({ type: 'bid', amount: 1 });
+  t.pass(2);
   t.move({ type: 'skip-share' });
   t.move({ ...load, positions: [5, 3, 1] });
   for (const space of [
@@ -299,7 +300,7 @@ function shortfall() {
   t.move({ type: 'skip-share' });
   t.move(load);
   t.station('insurance');
-  t.pass(3);
+  t.pass(11);
   assert.equal(t.read().g.payment?.reason, 'insurance');
   assert.equal(t.read(null).actions.length, 0);
   t.pledge();

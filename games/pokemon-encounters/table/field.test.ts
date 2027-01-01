@@ -211,3 +211,30 @@ describe('Meadow table', () => {
     }
   });
 });
+
+it('reads public seats down each column, then across, for every table size and scoring layout', () => {
+  for (const [w, h] of [
+    [844, 390],
+    [1280, 720],
+    [1024, 768],
+    [3840, 2160],
+  ] as const) {
+    for (const score of [false, true])
+      for (let count = 2; count <= 6; count++) {
+        const { boards } = landscape(w, h, count, true, score);
+        const order = boards.map(({ frame }, i) => ({
+          i,
+          cx: Math.round(frame.x + frame.w / 2),
+          y: frame.y,
+        }));
+        expect(
+          [...order].sort((a, b) => a.cx - b.cx || a.y - b.y).map(({ i }) => i),
+        ).toEqual(boards.map((_, i) => i));
+        for (let i = 1; i < order.length; i++)
+          if (order[i]!.cx === order[i - 1]!.cx) {
+            const label = boards[i - 1]!.caption;
+            expect(label.y + label.h).toBeLessThan(order[i]!.y);
+          }
+      }
+  }
+});

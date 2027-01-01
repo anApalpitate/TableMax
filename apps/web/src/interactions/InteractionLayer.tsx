@@ -30,6 +30,30 @@ import {
 } from './useInteractionPreference';
 import './interaction.css';
 
+// Touch browsers can hit-test the compatibility click again after pointerup
+// unmounts the aim layer. The next real press always starts a new gesture.
+function consumeAimClick() {
+  const stop = new AbortController();
+  const options = { capture: true, signal: stop.signal };
+  const timer = window.setTimeout(reset, 800);
+  function reset() {
+    window.clearTimeout(timer);
+    stop.abort();
+  }
+  window.addEventListener('pointerdown', reset, options);
+  window.addEventListener('keydown', reset, options);
+  window.addEventListener(
+    'click',
+    (event) => {
+      if (!event.isTrusted || event.detail === 0) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      reset();
+    },
+    options,
+  );
+}
+
 function useInteractionSurface() {
   const [surface, setSurface] = useState<HTMLElement>(document.body);
   useEffect(() => {
@@ -652,6 +676,7 @@ export function InteractionLayer({ session }: { session: RoomSession }) {
                 if (event.button !== 0) return;
                 event.preventDefault();
                 event.stopPropagation();
+                consumeAimClick();
                 const beganHere = aimPointer.current === event.pointerId;
                 aimPointer.current = null;
                 const effectId = shooting;
@@ -680,11 +705,13 @@ export function InteractionLayer({ session }: { session: RoomSession }) {
                   className="secondary"
                   onPointerDown={(event) => {
                     event.stopPropagation();
+                    event.currentTarget.setPointerCapture(event.pointerId);
                     aimPointer.current = null;
                   }}
                   onPointerUp={(event) => {
                     event.preventDefault();
                     event.stopPropagation();
+                    consumeAimClick();
                     setShooting(null);
                   }}
                   onClick={(event) => {

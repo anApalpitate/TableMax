@@ -134,7 +134,11 @@ export function Account({ t, p }: { t: Table; p: Seat }) {
   const saved = t.history(p);
   const detail = saved.find((s) => s.epoch === epoch) ?? latest;
   const estimate =
-    p === t.me && p.private && !t.game.pending && !t.finished
+    p === t.me &&
+    p.private &&
+    !t.game.pending &&
+    !t.finished &&
+    t.game.phase !== 'settlement'
       ? scoreDelta(
           p.private.score,
           holdingsBreakdown(

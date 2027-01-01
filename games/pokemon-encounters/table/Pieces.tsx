@@ -1,8 +1,6 @@
 import type { CSSProperties } from 'react';
 import { cardArt } from '../../../assets/games/pokemon-encounters/catalog';
 import { points, type Face, type Field } from './field';
-import { AbilityIcon } from '../ui/AbilityIcon';
-import { abilityMark } from '../ui/ability-mark';
 
 export function Totem() {
   // The same decorated back is rendered for every concealed card.
@@ -68,7 +66,6 @@ export function Tile({
   copy?: number | undefined;
 }) {
   const art = face ? cardArt(face.categoryId) : null;
-  const mark = abilityMark(face);
   return (
     <span
       className={'pk-tile ' + (face ? 'pk-front' : 'pk-back')}
@@ -83,15 +80,6 @@ export function Tile({
           >
             {points(copy ?? face.value)}
           </b>
-          {mark && large && (
-            <span
-              className="pk-ability-mark"
-              aria-label={mark.label}
-              title={mark.label}
-            >
-              <AbilityIcon kind={mark.kind} />
-            </span>
-          )}
           {large && <span className="pk-cardname">{face.name}</span>}
         </>
       ) : (

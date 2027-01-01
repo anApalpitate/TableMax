@@ -145,6 +145,8 @@ export function evaluateRa(
   return (action: Action) => {
     if (signal.aborted) throw new Error('太阳神策略已取消。');
     switch (action.type) {
+      case 'nextEpoch':
+        throw new Error('人机不能开始下一时代');
       case 'bid': {
         const utility = lotValue - costOf(action.disk);
         if (!detailed) return utility;

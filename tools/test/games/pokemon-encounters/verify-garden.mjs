@@ -191,6 +191,12 @@ await verifyTable('pokemon-encounters', async (env) => {
         assert.equal(m.surface, 'valley');
         assert.equal(m.revision, host().revision);
         assert.equal(m.exposed, 0);
+        assert.equal(
+          await c.frame
+            .locator('.pk-slot:has(.pk-back) + .pk-ability-mark')
+            .count(),
+          0,
+        );
         assert.equal(m.privatePeek, 0);
         assert.equal(m.hidden, 0);
         assert.equal(m.segmentedEdges, 0, label + ' card edge');
@@ -740,11 +746,31 @@ await verifyTable('pokemon-encounters', async (env) => {
         at + 2,
       ]);
       await receipts.dispose();
+      const readOnly = phone.frame
+        .locator('.pk-field .pk-slot:has(.pk-front) + .pk-ability-mark')
+        .first();
+      const beforeRead = submissions();
+      await readOnly.tap();
+      // Native close removes [open] before the asynchronous close event
+      // unmounts the dialog and its close button.
+      const abilityTip = phone.frame.locator('dialog.pk-ability-tip');
+      await abilityTip.waitFor();
+      assert.match(await abilityTip.innerText(), /交换自己场地/);
+      await abilityTip.getByRole('button', { name: '关闭能力说明' }).tap();
+      await abilityTip.waitFor({ state: 'detached' });
+      assert.equal(submissions(), beforeRead);
       assert.equal(
-        await phone.frame
-          .locator('.pk-field button,.pk-controls button')
-          .count(),
+        await phone.frame.locator('.pk-picked,.pk-carry').count(),
         0,
+      );
+      assert.equal(await readOnly.getAttribute('aria-expanded'), 'false');
+      assert.deepEqual(
+        await phone.frame
+          .locator(
+            '.pk-field button:not(.pk-ability-mark[aria-haspopup="dialog"]),.pk-controls button',
+          )
+          .evaluateAll((nodes) => nodes.map((el) => el.className)),
+        [],
       );
       assert.equal(await deck(phone).count(), 0);
       assert.equal(await deck(desk).count(), 1);

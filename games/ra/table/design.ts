@@ -52,6 +52,7 @@ export function offer(t: Table, draft: Draft): Action | undefined {
 }
 
 function chooseMode(t: Table, draft: Draft): Mode {
+  if (t.game.phase === 'settlement') return 'handover';
   if (t.finished) return t.game.epoch === 1 && t.last ? 'sale' : 'handover';
   if (t.host) return 'show';
   if (!t.turn) return 'watch';

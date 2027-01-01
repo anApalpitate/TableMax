@@ -1,4 +1,5 @@
-import type { PointerEventHandler } from 'react';
+import { Fragment, type PointerEventHandler } from 'react';
+import { AbilityInfo } from './AbilityInfo';
 import { LobbyButton, MenuIcon } from '@tablemax/web-host';
 import { coinArt } from '../../../assets/games/pokemon-encounters/catalog';
 import {
@@ -323,48 +324,54 @@ function Grid({
           'data-saved': !!arrived,
           'data-changed': changedCells?.includes(i) || undefined,
         };
-        return movable ? (
-          <button
-            key={slot.slotId}
-            type="button"
-            {...attrs}
-            data-spot={i}
-            aria-pressed={chosen}
-            disabled={blocked}
-            onKeyDown={(event) => {
-              if (event.altKey || event.ctrlKey || event.metaKey) return;
-              const delta = {
-                ArrowUp: -3,
-                ArrowDown: 3,
-                ArrowLeft: -1,
-                ArrowRight: 1,
-              }[event.key];
-              if (delta === undefined) return;
-              event.preventDefault();
-              const next = i + delta;
-              if (
-                Math.abs(delta) === 1 &&
-                Math.floor(next / 3) !== Math.floor(i / 3)
-              )
-                return;
-              // Only rendered, authorized choices can take focus. Navigation
-              // never selects a face or crosses into another player's field.
-              event.currentTarget
-                .closest('.pk-field')
-                ?.querySelector<HTMLButtonElement>(
-                  'button[data-spot="' + next + '"]:enabled',
-                )
-                ?.focus({ preventScroll: true });
-            }}
-            onPointerDown={t.swap ? c.take : undefined}
-            onClick={() => c.select(t.picked(d, i))}
-          >
-            {appearance}
-          </button>
-        ) : (
-          <span key={slot.slotId} {...attrs} role="img">
-            {appearance}
-          </span>
+        return (
+          <Fragment key={slot.slotId}>
+            {movable ? (
+              <button
+                type="button"
+                {...attrs}
+                data-spot={i}
+                aria-pressed={chosen}
+                disabled={blocked}
+                onKeyDown={(event) => {
+                  if (event.altKey || event.ctrlKey || event.metaKey) return;
+                  const delta = {
+                    ArrowUp: -3,
+                    ArrowDown: 3,
+                    ArrowLeft: -1,
+                    ArrowRight: 1,
+                  }[event.key];
+                  if (delta === undefined) return;
+                  event.preventDefault();
+                  const next = i + delta;
+                  if (
+                    Math.abs(delta) === 1 &&
+                    Math.floor(next / 3) !== Math.floor(i / 3)
+                  )
+                    return;
+                  // Only rendered, authorized choices can take focus. Navigation
+                  // never selects a face or crosses into another player's field.
+                  event.currentTarget
+                    .closest('.pk-field')
+                    ?.querySelector<HTMLButtonElement>(
+                      'button[data-spot="' + next + '"]:enabled',
+                    )
+                    ?.focus({ preventScroll: true });
+                }}
+                onPointerDown={t.swap ? c.take : undefined}
+                onClick={() => c.select(t.picked(d, i))}
+              >
+                {appearance}
+              </button>
+            ) : (
+              <span {...attrs} role="img">
+                {appearance}
+              </span>
+            )}
+            {!flight && (
+              <AbilityInfo key={face?.categoryId} face={face} rect={rect} />
+            )}
+          </Fragment>
         );
       })}
       {(l.publicTable || score) && <Caption c={c} b={b} seat={seat} />}
@@ -402,43 +409,44 @@ function Piles({ c }: { c: CampProps }) {
             )}
           </span>
         );
-        if (!action)
-          return (
-            <div
-              className="pk-source"
-              key={name}
-              data-legal={false}
-              data-empty={!!empty}
-              style={style(r)}
-            >
-              {deck}
-              <button
-                className="pk-tag"
-                type="button"
-                aria-label={label}
-                onClick={() => c.show('piles')}
-              >
-                {name} {count}
-              </button>
-            </div>
-          );
         return (
-          <button
-            key={name}
-            aria-label={label}
-            type="button"
-            className="pk-source"
-            data-legal
-            data-empty={!!empty}
-            style={style(r)}
-            disabled={c.blocked}
-            onClick={() => c.send(action)}
-          >
-            {deck}
-            <span className="pk-tag">
-              {name} {count}
-            </span>
-          </button>
+          <Fragment key={name}>
+            {!action ? (
+              <div
+                className="pk-source"
+                data-legal={false}
+                data-empty={!!empty}
+                style={style(r)}
+              >
+                {deck}
+                <button
+                  className="pk-tag"
+                  type="button"
+                  aria-label={label}
+                  onClick={() => c.show('piles')}
+                >
+                  {name} {count}
+                </button>
+              </div>
+            ) : (
+              <button
+                aria-label={label}
+                type="button"
+                className="pk-source"
+                data-legal
+                data-empty={!!empty}
+                style={style(r)}
+                disabled={c.blocked}
+                onClick={() => c.send(action)}
+              >
+                {deck}
+                <span className="pk-tag">
+                  {name} {count}
+                </span>
+              </button>
+            )}
+            <AbilityInfo key={card?.categoryId} face={card} rect={r} />
+          </Fragment>
         );
       })}
     </>
@@ -569,6 +577,7 @@ function Hero({ c }: { c: CampProps }) {
         {art}
       </div>
       {pose && t.game.coin && <Coin area={pose.coin} side={t.game.coin} />}
+      <AbilityInfo key={hero?.categoryId} face={hero ?? null} />
       {selected ? (
         <Refill c={c} />
       ) : (

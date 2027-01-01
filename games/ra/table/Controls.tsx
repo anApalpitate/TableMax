@@ -202,11 +202,13 @@ export function Header({ ctx }: { ctx: Props }) {
   const priority = t.sequence(draft?.kind === 'bid' ? draft.value : undefined);
   return (
     <header className="sun-crown" style={{ height: l.bar }}>
-      <LobbyButton />
-      <button aria-label={'设置'} title="设置" onClick={menu}>
-        <MenuIcon />
-      </button>
-      {t.finished ? (
+      <div className="sun-tools">
+        <LobbyButton />
+        <button aria-label="设置" title="设置" onClick={menu}>
+          <MenuIcon />
+        </button>
+      </div>
+      {t.finished || g.phase === 'settlement' ? (
         <span className="sun-end">{note}</span>
       ) : (
         <div
@@ -264,57 +266,65 @@ export function Header({ ctx }: { ctx: Props }) {
           </b>
         </div>
       )}
-      <div className="sun-now" aria-live="polite">
-        <strong>
-          {final ? (
-            <>
-              <Portrait t={t} p={t.get(g.winner) ?? self} />
-              <span data-table-hint={t.who(g.winner)}>
-                {l.compact && [...t.who(g.winner)].length > 4
-                  ? ''
-                  : t.who(g.winner)}
-              </span>
-              <b>获胜</b>
-            </>
-          ) : t.finished ? (
-            <>
-              <b>
-                {l.mode === 'sale'
-                  ? '下一手'
-                  : l.compact
-                    ? '新首席'
-                    : '第二时代首席'}
-              </b>
-              <Who t={t} />
-            </>
-          ) : (
-            <>
-              <Who t={t} />
-              <b>{note}</b>
-            </>
-          )}
-        </strong>
-        <span>
-          {t.finished ? (
-            final ? (
-              l.compact ? (
-                ''
-              ) : (
-                '点名次查看分项'
-              )
+      {g.phase === 'settlement' ? (
+        !l.compact && (
+          <span className="sun-later">
+            {g.raDrawn === g.limit ? '拉轨到达终点' : '太阳盘已用完'}
+          </span>
+        )
+      ) : (
+        <div className="sun-now" aria-live="polite">
+          <strong>
+            {final ? (
+              <>
+                <Portrait t={t} p={t.get(g.winner) ?? self} />
+                <span data-table-hint={t.who(g.winner)}>
+                  {l.compact && [...t.who(g.winner)].length > 4
+                    ? ''
+                    : t.who(g.winner)}
+                </span>
+                <b>获胜</b>
+              </>
+            ) : t.finished ? (
+              <>
+                <b>
+                  {l.mode === 'sale'
+                    ? '下一手'
+                    : l.compact
+                      ? '新首席'
+                      : '第二时代首席'}
+                </b>
+                <Who t={t} />
+              </>
             ) : (
-              '试玩结束'
-            )
-          ) : typeof priority === 'string' ? (
-            priority
-          ) : (
-            <>
-              {priority.label}
-              <Player t={t} id={priority.id} />
-            </>
-          )}
-        </span>
-      </div>
+              <>
+                <Who t={t} />
+                <b>{note}</b>
+              </>
+            )}
+          </strong>
+          <span>
+            {t.finished ? (
+              final ? (
+                l.compact ? (
+                  ''
+                ) : (
+                  '点名次查看分项'
+                )
+              ) : (
+                '试玩结束'
+              )
+            ) : typeof priority === 'string' ? (
+              priority
+            ) : (
+              <>
+                {priority.label}
+                <Player t={t} id={priority.id} />
+              </>
+            )}
+          </span>
+        </div>
+      )}
       <button
         className="sun-overview"
         aria-label="各席藏品"
@@ -334,6 +344,22 @@ export function Header({ ctx }: { ctx: Props }) {
           </span>
         )}
       </button>
+      {!t.finished &&
+        g.phase === 'settlement' &&
+        (t.nextEpoch ? (
+          <button
+            type="button"
+            className="sun-again"
+            disabled={ctx.locked}
+            onClick={() => t.nextEpoch && ctx.send(t.nextEpoch)}
+          >
+            进入{eraLabel(g.epoch + 1)}
+          </button>
+        ) : (
+          <span className="sun-later">
+            {l.compact ? '等房主继续' : '等待房主或管理员继续'}
+          </span>
+        ))}
       {t.finished &&
         (ctx.replay ? (
           <button

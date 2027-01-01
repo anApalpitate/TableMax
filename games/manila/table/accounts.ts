@@ -63,7 +63,7 @@ export function priceChange(
   const before = record.port.includes(cargo)
     ? grades[grades.indexOf(price) - 1]
     : undefined;
-  return before !== undefined ? before + ' → ' + price : String(price);
+  return before !== undefined ? '₱' + before + ' → ₱' + price : '₱' + price;
 }
 export function insurers(g: ManilaView) {
   const by = occupier(g, 'insurance');

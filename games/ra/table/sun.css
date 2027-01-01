@@ -92,6 +92,12 @@
     0 4px 0 #692e19,
     0 6px 20px #041d2d7a;
 }
+.sun-tools {
+  display: flex;
+  align-items: center;
+  gap: clamp(2px, 0.45cqw, 10px);
+}
+.sun-tools button,
 .sun-crown > button {
   display: grid;
   place-items: center;
@@ -1266,4 +1272,24 @@
 .sun-bank .sun-trade > span {
   font: 800 1em/1 system-ui;
   overflow: visible;
+}
+
+.sun-bank .sun-sum {
+  display: grid;
+  justify-items: end;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.12;
+  grid-column: 4;
+}
+.sun-bank .sun-sum b {
+  font-size: max(18px, 1.05em);
+}
+.sun-bank .sun-sum .gain {
+  color: #0c5b3b;
+}
+.sun-bank .sun-sum .cost {
+  color: #a12917;
+}
+.sun-bank .sun-parties button:has(.sun-tie) > .sun-sum {
+  grid-row: 1/3;
 }

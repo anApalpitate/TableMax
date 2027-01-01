@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { TableProps } from '@tablemax/web-host';
+import { ShipOutcomes } from './ShipOutcomes';
 import { GodotStage } from './GodotStage';
 import { Chart, Plaques, type Anchors, type WindowTab } from './signs';
 import { Logbook } from './tally';
@@ -13,6 +14,7 @@ import {
   passage,
   replaceCargo,
   stageModel,
+  shipOutcomes,
   steer,
   type Action,
   type CargoId,
@@ -81,6 +83,13 @@ export default function Manila({
     (before.current?.version === version
       ? arrival.current
       : committed(before.current, p));
+  const outcomes = useRef<ReturnType<typeof shipOutcomes>>([]);
+  const landings =
+    !animate || !before.current
+      ? []
+      : before.current.version === version
+        ? outcomes.current
+        : shipOutcomes(before.current.g, g);
   const model = { ...stageModel(p, d, animate), remit: remittances(g) };
   // Keep the last complete set of labels only while the next frame of the
   // same layout is being drawn. Never cross a phase, resize or rollback.
@@ -104,10 +113,11 @@ export default function Manila({
   const onStage = freeze ?? { p, d, model };
   useFoley(p, muted || !pilotAudio);
   useLayoutEffect(() => {
+    outcomes.current = landings;
     arrival.current = animate;
     stream.current = resync;
     before.current = p;
-  }, [p, animate, resync]);
+  });
   useLayoutEffect(() => {
     if (locked || book) setHint(null);
     if (sheet && (!book || (locked && !saving))) show(null);
@@ -281,6 +291,9 @@ export default function Manila({
               <Stations />
             </div>
           </Chart>
+          {landings.length > 0 && (
+            <ShipOutcomes key={version} boats={landings} />
+          )}
         </div>
         <Rail
           replay={

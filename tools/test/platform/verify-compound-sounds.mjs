@@ -47,7 +47,7 @@ await verifyTable('catalog', async (env) => {
       const insurer = g().turnSeat;
       await play('place', (a) => a.space === 'insurance');
       await check(host().revision, ['premium']);
-      for (let i = 0; i < 4 && g().phase === 'place'; i++) await play('pass');
+      for (let i = 0; i < 11 && g().phase === 'place'; i++) await play('pass');
       assert.equal(g().phase, 'round-result');
       assert(g().result.finance.players[insurer].expenses.insurance > 0);
       await check(host().revision, ['claim', 'yard-result']);
@@ -57,7 +57,7 @@ await verifyTable('catalog', async (env) => {
   await withTable(
     env,
     { game: ra, scene: 'disaster', names, seed: 1 },
-    async ({ host, open, view, tokens, act }) => {
+    async ({ host, open, view, tokens, act, send, hostToken }) => {
       const { client, check } = await listen(
         open,
         'ra',
@@ -66,6 +66,15 @@ await verifyTable('catalog', async (env) => {
       );
       for (let i = 0; i < 400 && host().status === 'playing'; i++) {
         const g = host().gameView;
+        if (g.phase === 'settlement') {
+          assert.deepEqual(host().lifecycleActions, [{ type: 'nextEpoch' }]);
+          await send(hostToken, {
+            type: 'lifecycle',
+            action: { type: 'nextEpoch' },
+          });
+          await client.sync();
+          continue;
+        }
         const t = tokens.find((k) => view(k).self.seatId === g.actor);
         const options = view(t).actions;
         const take = (type) => options.find((a) => a.type === type);

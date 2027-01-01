@@ -300,6 +300,21 @@ await verifyTable('uno', async (env) => {
       await desk.frame.locator('.u8-table[data-art=paper]').waitFor();
       await phone.frame.locator('.u8-table[data-quiet=true]').waitFor();
       for (const c of clients) await snap(c, 'start');
+      const lane = phone.frame.locator('.u8-racers');
+      const lights = lane.locator('.u8-beacon');
+      assert.equal(await lane.locator('.u8-paper-car:visible').count(), 6);
+      assert.equal(
+        await lane.locator('.u8-paper-car[data-active=true]').count(),
+        1,
+      );
+      assert.equal(await lights.count(), 6);
+      assert.equal(
+        await lights
+          .first()
+          .evaluate((el) => getComputedStyle(el).animationName),
+        'none',
+      );
+      assert.equal(await lane.getAttribute('data-way'), '1');
       const start = submissions();
       const initial = await order(phone);
       assert.equal(initial.length, 7);
@@ -378,6 +393,11 @@ await verifyTable('uno', async (env) => {
       await save(phone, card(phone, 'blue-reverse-b'));
       const origin = await motion.flight(120, 0);
       assert.equal(table().direction, -1);
+      assert.equal(await lane.getAttribute('data-way'), '-1');
+      assert.equal(
+        await lane.locator('.u8-paper-car').nth(2).getAttribute('data-active'),
+        'true',
+      );
       const reverse = admin.frame.locator('.u8-flow');
       assert.equal(await reverse.getAttribute('aria-label'), '逆时针');
       assert.match(
@@ -411,6 +431,10 @@ await verifyTable('uno', async (env) => {
       await save(desk, card(desk, 'blue-draw-two-b'));
       await admin.frame.locator('.u8-levy').waitFor();
       assert.equal(table().drawPenalty.count, 2);
+      assert.equal(
+        await phone.frame.locator('.u8-levy-burst').innerText(),
+        '+2',
+      );
       assert.equal(tokenFor(table().turnSeat), wildSeat);
       const wild = await open('phone', wildSeat);
       clients.push(wild);
@@ -494,11 +518,15 @@ await verifyTable('uno', async (env) => {
         .locator('.u8-table[data-role=player] [data-u=challenge]:enabled')
         .waitFor();
       await snap(reply, 'challenge');
+      for (const c of [admin, phone, reply])
+        assert.equal(await c.frame.locator('.u8-levy-burst').innerText(), '+6');
       const pending = committed();
       try {
         await motion.arm();
         await save(reply, reply.frame.locator('[data-u=challenge]'));
         assert.equal(table().latest.drawCount, 6);
+        for (const c of clients)
+          assert.equal(await c.frame.locator('.u8-levy-burst').count(), 0);
         assert.deepEqual(table().latest.targets, [view(wildSeat).self.seatId]);
         assert.equal(table().self, null);
         for (const t of tokens)
@@ -697,6 +725,23 @@ await verifyTable('uno', async (env) => {
           '.u8-table',
         );
       const skip = card(phone, 'red-skip-b');
+      assert.equal(
+        await skip.evaluate(
+          (el) => getComputedStyle(el, '::after').animationName,
+        ),
+        'u8-ready',
+      );
+      assert.equal(
+        await phone.frame
+          .locator('.u8-beacon')
+          .first()
+          .evaluate((el) => getComputedStyle(el).animationName),
+        'u8-direction',
+      );
+      assert.equal(
+        await button(phone, 'draw').getAttribute('data-only'),
+        'false',
+      );
       const pos = await skip.boundingBox();
       const oldFace = await phone.frame
         .locator('.u8-discard .u8-paper')
@@ -726,6 +771,17 @@ await verifyTable('uno', async (env) => {
       await phone.frame.locator('.u8-rival[data-impact="跳过"]').waitFor();
       await admin.frame.locator('.u8-marker[data-impact="跳过"]').waitFor();
       await phone.capture('skip-receipt', () => ({ width: innerWidth }));
+      const onlyDraw = !view(tokens[2]).actions.some((a) => a.type === 'play');
+      assert.equal(
+        await button(drawer, 'draw').getAttribute('data-only'),
+        String(onlyDraw),
+      );
+      assert.equal(
+        await button(drawer, 'draw').evaluate(
+          (el) => getComputedStyle(el, '::before').animationName,
+        ),
+        onlyDraw ? 'u8-draw-guide' : 'none',
+      );
       const draw = await observe(drawer, '.u8-flight[data-trip=draw]', 177);
       const witness = await observe(phone, '.u8-flight[data-trip=draw]', 169);
       await drawer.commit(button(drawer, 'draw'), { observer: admin });
@@ -790,6 +846,44 @@ await verifyTable('uno', async (env) => {
         draw: true,
         actions: submissions() - accepted,
       };
+    },
+  );
+
+  await withTable(
+    env,
+    {
+      game,
+      scene: 'guide',
+      seed: 1,
+      surface: 'spatial',
+      names: ['夏至', '凯文', '石榴', '晴天', '小叶', '阿暖'],
+    },
+    async ({ open, view, tokens, host, submissions }) => {
+      assert.deepEqual(
+        view(tokens[0]).actions.map((a) => a.type),
+        ['draw'],
+      );
+      const phone = await open('phone', tokens[0]);
+      const cards = phone.frame.locator('.u8-held[data-legal=true]');
+      const stack = phone.frame.locator('[data-u=draw]');
+      const animation = () =>
+        stack.evaluate((el) => getComputedStyle(el, '::before').animationName);
+      await phone.page.emulateMedia({ reducedMotion: 'no-preference' });
+      await phone.frame
+        .locator('.u8-table[data-art=painted][data-quiet=false]')
+        .waitFor();
+      assert.equal(await cards.count(), 0);
+      assert.equal(await stack.getAttribute('data-only'), 'true');
+      assert.equal(await animation(), 'u8-draw-guide');
+      await phone.capture('only-draw', layout);
+      await phone.page.emulateMedia({ reducedMotion: 'reduce' });
+      await phone.frame.locator('.u8-table[data-quiet=true]').waitFor();
+      assert.equal(await animation(), 'none');
+      const start = submissions();
+      await phone.commit(stack);
+      assert.equal(host().gameView.latest.drawCount, 1);
+      assert.equal(submissions(), start + 1);
+      assert.equal(await stack.getAttribute('data-only'), 'false');
     },
   );
 });

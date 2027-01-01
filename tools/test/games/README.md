@@ -109,6 +109,8 @@ node tools/test/runner/test-scoped.mjs --scope=full --plan=tmp/table-review/cand
 
 [WebView2 配置目录对照](../../analysis/desktop-upgrade/compare-webview-profiles.mjs)只用 `shared,tooling` 及相同的 WinForms 前置输入，指定 `--pairs=6`。仅在隔离的测试构建中选择默认或命名配置目录。该试验与 Tauri 的启动判定分开记录。
 
+下面两份 `verify-bidding` 及[尼罗河时代检查](ra/verify-epochs.mjs)单独验证 SDK `Screen` 兼容组件，报告标识 `sdk-screen`。现行牌桌的两种画质分别由[太阳船](ra/verify-sun-boat.mjs)和[画廊](modern-art/verify-receipts.mjs)覆盖。[触屏误触、横屏和浮窗](modern-art/verify-touch-boundaries.mjs)使用 `box,shared,game:modern-art` 范围，检查真实全屏可用时的遮挡、模拟微信降级、手势独占和短屏滚动。
+
 [本机真实竞拍](ra/verify-bidding.mjs)使用 version 2 计划，范围 `game:ra,shared`，Node 参数 `--import=tsx`，脚本参数为任务 ID 和新轮次 ID。与下方真实出价对照共用隔离服务、宽屏玩家和模拟手机入口。固定种子 2 和四席，分别覆盖呼唤、过牌、强制出价、低盘禁用、唯一合法动作、存储拒绝、重试、换盘、刷新及回退。检查匿名、管理和各席私有投影。静音、减少动态，不代替物理显示或安装验收。
 
 ## 现代艺术玩家布局与服务端拍卖几何

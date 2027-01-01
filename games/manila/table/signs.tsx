@@ -143,30 +143,7 @@ export function BookMark({
 export function Peso({ amount }: { amount: number }) {
   return (
     <span className="mh-money" aria-label={amount + ' 比索'}>
-      <svg aria-hidden="true" viewBox="0 0 28 28">
-        <ellipse cx="14" cy="16" rx="12" ry="11" fill="#a95314" />
-        <circle
-          cx="14"
-          cy="13"
-          r="11.5"
-          fill="#ffc85b"
-          stroke="#ffec9d"
-          strokeWidth="2"
-        />
-        <circle
-          cx="14"
-          cy="13"
-          r="8"
-          fill="none"
-          stroke="#ca741a"
-          strokeWidth="1.5"
-        />
-        <path
-          d="M14 6.5 16.1 10.5 20.5 11 17.2 14 18.3 18.5 14 16.3 9.7 18.5 10.8 14 7.5 11 11.9 10.5Z"
-          fill="#aa591d"
-        />
-      </svg>
-      {amount}
+      ₱{amount}
     </span>
   );
 }
@@ -187,7 +164,9 @@ export function Plaques() {
             id={'seat' + i}
             className={
               'mh-player' +
-              (g.turnSeat === id ? ' mh-acting' : '') +
+              ((bidding ? g.auction.highBidder === id : g.turnSeat === id)
+                ? ' mh-acting'
+                : '') +
               (!anchors.compact && g.seatOrder.length > 3
                 ? ' mh-full-seat'
                 : '')
@@ -198,13 +177,11 @@ export function Plaques() {
                 <Seat id={id} />
                 <span>
                   {out ? (
-                    '弃拍'
+                    '不加价'
                   ) : g.auction.highBidder === id ? (
                     <Peso amount={g.auction.bid} />
-                  ) : g.turnSeat === id ? (
-                    '竞价中'
                   ) : (
-                    '等出价'
+                    '竞价中'
                   )}
                 </span>
               </>
@@ -217,7 +194,7 @@ export function Plaques() {
                     ? '期末'
                     : out
                       ? bidding
-                        ? '弃拍'
+                        ? '不加价'
                         : '收手'
                       : player.shareCount + '股'}
                 </span>
@@ -227,7 +204,7 @@ export function Plaques() {
         );
       })}
       <Post id="paddle" className="mh-paddle">
-        {g.auction.bid}
+        ₱{g.auction.bid}
       </Post>
     </>
   );

@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import type { PokemonView } from './field';
 import { describe, slots } from './field';
 import { Stars, Tile } from './Pieces';
+import { AbilityInfo } from './AbilityInfo';
 
 type Seat = {
   id: string;
@@ -120,7 +121,15 @@ export function WholeTable({
         </button>
       </header>
       <div className="pk-whole-body">
-        <div ref={switches} className="pk-whole-seats" data-detail={!!active}>
+        <div
+          ref={switches}
+          className="pk-whole-seats"
+          data-detail={!!active}
+          style={{
+            gridTemplateRows:
+              'repeat(' + Math.ceil(seats.length / (active ? 2 : 3)) + ',auto)',
+          }}
+        >
           {seats.map((seat) => (
             <button
               type="button"
@@ -184,12 +193,13 @@ export function WholeTable({
                 <span
                   key={i}
                   className="pk-detail-slot"
-                  role="img"
+                  role="group"
                   aria-label={slots[i] + ' ' + describe(card)}
                   title={describe(card)}
                   data-face={!!card}
                 >
                   <Tile face={card} large />
+                  <AbilityInfo key={card?.categoryId} face={card} />
                 </span>
               ))}
             </div>

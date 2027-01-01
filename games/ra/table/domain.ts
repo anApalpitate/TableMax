@@ -187,6 +187,10 @@ export function pilgrimage({
   const me = game.players.find((p) => p.seat === viewer);
   const actor = game.players.find((p) => p.seat === game.actor);
   const turn = !!me && me === actor && !finished;
+  const nextEpoch =
+    game.phase === 'settlement' && !finished
+      ? (view.lifecycleActions as Action[]).find((a) => a.type === 'nextEpoch')
+      : undefined;
   const actions: Action[] = turn ? (view.actions as Action[]) : [];
   const simple = (type: Action['type']) => actions.find((a) => a.type === type);
   const bids = actions.filter((a): a is Bid => a.type === 'bid');
@@ -253,6 +257,7 @@ export function pilgrimage({
   // the bag or the unprojected disaster queue is needed to name the next bidder.
   function sequence(draft?: number) {
     if (game.phase === 'ended') return '整局结算';
+    if (game.phase === 'settlement') return '时代结算';
     if (finished)
       return game.epoch === 1
         ? turnOf('下一手 ', game.actor)
@@ -295,6 +300,7 @@ export function pilgrimage({
     actor,
     turn,
     actions,
+    nextEpoch,
     simple,
     bids,
     swaps,

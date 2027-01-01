@@ -808,7 +808,8 @@ body .settings-panel .connection-help__address select {
   }
 }
 body .decision-dialog .dialog-actions {
-  padding: 0 1px 4px;
+  /* Keep the 3px focus ring and 4px offset inside the panel scroller. */
+  padding: 8px;
 }
 body .settings-panel .connection-help__entry {
   gap: 10px;

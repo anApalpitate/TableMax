@@ -54,9 +54,9 @@ export function spaceName(space: SpaceView): string {
 export function actionLabel(action: Action, game: ManilaView): string {
   switch (action.type) {
     case 'bid':
-      return `出价 ${action.amount} 比索`;
+      return `出价 ₱${action.amount}`;
     case 'pass':
-      return game.phase === 'auction' ? '退出竞拍' : '放弃本航次余下派遣';
+      return game.phase === 'auction' ? '不加价' : '本次不派人';
     case 'buy-share':
       return `购买${cargoNames[action.cargo]}股份`;
     case 'skip-share':

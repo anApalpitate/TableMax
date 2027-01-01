@@ -461,6 +461,7 @@
   min-height: 0;
 }
 .pk-whole-seats {
+  grid-auto-flow: column;
   flex: 1 1 0;
   min-width: 0;
   display: grid;
@@ -844,5 +845,23 @@
   }
   .pk-journal .pk-events .pk-log-latest {
     margin-left: auto;
+  }
+}
+
+.pk-meadow .pk-notebook {
+  grid-auto-flow: column;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(var(--half-rows), auto);
+}
+@container meadow (width < 690px) {
+  .pk-meadow .pk-notebook {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(var(--seats), auto);
+  }
+}
+@container meadow (width >= 1140px) {
+  .pk-meadow .pk-notebook {
+    grid-template-columns: repeat(min(3, var(--seats)), minmax(0, 1fr));
+    grid-template-rows: repeat(var(--third-rows), auto);
   }
 }

@@ -16,7 +16,7 @@ type Props = {
   choose(action: Action): void;
 };
 function Money({ amount }: { amount: number }) {
-  return <span className="mn-money">{amount} ₱</span>;
+  return <span className="mn-money">₱{amount}</span>;
 }
 export function PlayerControls({
   boundary,
@@ -87,15 +87,15 @@ export function PlayerControls({
   );
   const directLabel = (action: Action) =>
     action.type === 'pass' && game.phase !== 'auction'
-      ? '结束派遣'
+      ? '本次不派人'
       : actionLabel(action, game);
   const payment = (cost: number) => {
     const funds = (game.self?.cash ?? 0) + (game.self?.availableCredit ?? 0);
     return cost === 0
       ? '免费派遣'
       : cost > funds
-        ? `付尽 ${funds} ₱ 盲乘`
-        : `支付 ${cost} ₱${cost > (game.self?.cash ?? 0) ? '，需选择股份抵押' : ''}`;
+        ? `付尽 ₱${funds} 盲乘`
+        : `支付 ₱${cost}${cost > (game.self?.cash ?? 0) ? '，需选择股份抵押' : ''}`;
   };
   const chosenSpace =
     draft?.type === 'place'
@@ -127,7 +127,7 @@ export function PlayerControls({
               : game.phase === 'auction' && actions.length
                 ? bids.length
                   ? '竞拍港务长'
-                  : '本轮无法加价，可退出竞拍'
+                  : '额度不足，请确认不加价'
                 : game.phase === 'financing' && actions.length
                   ? '选择股份抵押付款'
                   : game.phase === 'round-result'
@@ -151,7 +151,7 @@ export function PlayerControls({
           <span className="mn-bid-range">
             出价范围{' '}
             <span className="mn-money">
-              {bids[0]!.amount}–{bids.at(-1)!.amount} ₱
+              ₱{bids[0]!.amount}–₱{bids.at(-1)!.amount}
             </span>
           </span>
         )}
@@ -244,7 +244,7 @@ export function PlayerControls({
             >
               +
             </button>
-            <span>比索</span>
+            <span>₱</span>
           </div>
           {!bidAction ? (
             <p className="mn-bid-credit" role="status">
@@ -403,7 +403,7 @@ export function PlayerControls({
           )}
           {direct.map((action) => (
             <button
-              key={action.type}
+              key={game.phase === 'auction' ? game.auction.bid : action.type}
               data-mn-primary-control
               data-manila-action={action.type}
               title={actionLabel(action, game)}

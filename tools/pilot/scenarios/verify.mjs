@@ -1,7 +1,8 @@
 // TABLEMAX_TASK_ID=<active ID> node --import tsx tools/pilot/scenarios/verify.mjs
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
+import { createTestDirectory } from '../../test/fixtures/owned-directory.mjs';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve, sep } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -21,7 +22,8 @@ assert.ok(
 );
 const scratch = resolve('tmp', task, 'decisions-study');
 mkdirSync(scratch, { recursive: true });
-const work = mkdtempSync(join(scratch, 'verify-'));
+const { path: work, release } = createTestDirectory('verify-', scratch);
+process.once('exit', release);
 process.env.TMP = process.env.TEMP = work;
 const webDir = join(work, 'empty');
 mkdirSync(webDir);
@@ -191,7 +193,18 @@ await table('manila', 'play', 3, async ({ view, move }) => {
     0,
     view(0).actions.find((a) => a.type === 'setup'),
   );
-  for (const i of [0, 1, 2]) await move(i, pass);
+  // Each pass spends one worker opportunity, including the initial extra
+  // placement in a three-player game.
+  let opportunities = 0;
+  while (view().gameView.phase === 'place') {
+    const actor = [0, 1, 2].find((i) =>
+      view(i).actions.some((a) => a.type === 'pass'),
+    );
+    assert.notEqual(actor, undefined);
+    assert(++opportunities <= 12);
+    await move(actor, pass);
+  }
+  assert.equal(opportunities, 12);
   const v = view().gameView;
   assert.equal(v.phase, 'round-result');
   assert.equal(v.result.dice.length, 3);

@@ -14,6 +14,44 @@ import {
 } from './domain';
 import { Gallery, Portrait, Player, Disk, Exchange } from './Ledger';
 import { ScoreTablet } from './ScoreTablet';
+import { persists } from '../rules/data';
+import type { Receipt } from './feedback';
+
+function Tally({
+  score,
+  motion,
+}: {
+  score: NonNullable<ReturnType<Table['latest']>>;
+  motion: Receipt | undefined;
+}) {
+  const [amount, setAmount] = useState(score.total);
+  useLayoutEffect(() => {
+    if (!motion || !score.delta) return;
+    const start =
+      motion.at +
+      (motion.scene.game.scenes.some(
+        (c) => c.kind === 'ra' || c.kind === 'god' || c.kind === 'disaster',
+      )
+        ? 710
+        : 80);
+    const step = () => {
+      const f = Math.min(1, Math.max(0, (performance.now() - start) / 700));
+      setAmount(score.total - Math.round(score.delta * (1 - f)));
+      if (f === 1) clearInterval(tick);
+    };
+    const tick = window.setInterval(step, 48);
+    step();
+    return () => clearInterval(tick);
+  }, [motion, score.delta, score.total]);
+  return (
+    <span className="sun-sum">
+      <span className={score.delta < 0 ? 'cost' : 'gain'}>
+        {plus(score.delta)}
+      </span>
+      <b>{motion ? amount : score.total} 分</b>
+    </span>
+  );
+}
 
 function Shift({
   t,
@@ -24,7 +62,10 @@ function Shift({
   p: Seat;
   before: Tile[] | undefined;
 }) {
-  const retained = p.held;
+  const retained =
+    t.game.phase === 'settlement'
+      ? p.held.filter((item) => persists(item.id))
+      : p.held;
   const out = before?.filter((a) => !retained.some((b) => b.id === a.id));
   if (t.game.phase === 'ended')
     return (
@@ -108,7 +149,7 @@ function Sequence({ t }: { t: Table }) {
         <p>第三时代结束。总分最高者获胜，同分时比较最高的单枚太阳盘。</p>
       ) : (
         <p>
-          未拍出的石板清空，中央盘 {t.game.center}{' '}
+          进入下一时代时，未拍出的石板清空，中央盘 {t.game.center}{' '}
           留在原位。各席太阳盘恢复可用，拉进度归零。
         </p>
       )}
@@ -120,12 +161,15 @@ export function Handover({
   ctx,
   seat,
   change,
+  motion,
 }: {
   ctx: Props;
   seat: Seat;
   change: (seat: string) => void;
+  motion: Receipt | undefined;
 }) {
   const { l, t } = ctx;
+  const waiting = t.game.phase === 'settlement';
   const final = t.game.phase === 'ended';
   const [era, viewEra] = useState<number>();
   const latest = t.latest(seat);
@@ -133,9 +177,9 @@ export function Handover({
   const before = score === latest ? t.settled(seat) : undefined;
   const ranks = finalRanks(t.game);
   const [tab, flip] = useState<'score' | 'shift' | 'last' | 'seats'>(
-    final ? 'seats' : score ? 'score' : 'shift',
+    final || waiting ? 'seats' : score ? 'score' : 'shift',
   );
-  const shown = tab === 'score' && !score ? 'shift' : tab;
+  const shown = tab === 'score' && !score && !waiting ? 'shift' : tab;
   const scroll = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (scroll.current) scroll.current.scrollTop = 0;
@@ -144,7 +188,11 @@ export function Handover({
   const size = l.handover;
   const tableLeft = l.gallery ? 0.399 : 0.398;
   const tabs = (
-    score ? ['score', 'shift', 'last', 'seats'] : ['shift', 'last', 'seats']
+    waiting
+      ? ['seats', 'score', 'shift', 'last']
+      : score
+        ? ['score', 'shift', 'last', 'seats']
+        : ['shift', 'last', 'seats']
   ) as (typeof tab)[];
   return (
     <>
@@ -168,6 +216,11 @@ export function Handover({
             <span>
               {eraLabel(score.epoch)} {plus(score.delta)}
             </span>
+          </>
+        ) : waiting ? (
+          <>
+            <b>藏品 {seat.held.length} 枚</b>
+            <span>计分仅本人可见</span>
           </>
         ) : (
           <>
@@ -202,7 +255,7 @@ export function Handover({
             >
               {
                 {
-                  score: '分项',
+                  score: score ? '分项' : '依据',
                   shift: final ? '藏品' : '去留',
                   last: '收尾',
                   seats: final ? '名次' : '各席',
@@ -212,7 +265,7 @@ export function Handover({
           ))}
         </nav>
         <div ref={scroll} className="sun-pages" tabIndex={0}>
-          {shown === 'score' && score && (
+          {shown === 'score' && (
             <>
               {final && (
                 <nav aria-label="时代计分">
@@ -220,7 +273,7 @@ export function Handover({
                     <button
                       type="button"
                       key={s.epoch}
-                      aria-pressed={s.epoch === score.epoch}
+                      aria-pressed={s.epoch === score?.epoch}
                       onClick={() => viewEra(s.epoch)}
                     >
                       {eraLabel(s.epoch)}
@@ -244,7 +297,7 @@ export function Handover({
                   onClick={() => {
                     change(p.seat);
                     viewEra(undefined);
-                    flip(t.latest(p) ? 'score' : 'shift');
+                    flip(waiting || t.latest(p) ? 'score' : 'shift');
                   }}
                 >
                   <Portrait t={t} p={p} />
@@ -256,9 +309,11 @@ export function Handover({
                         : '第 ' +
                           ranks.find((r) => r.seat === p.seat)?.rank +
                           ' 名'
-                      : p === t.actor
-                        ? '新首席'
-                        : '保留 ' + p.held.length + ' 枚'}
+                      : waiting
+                        ? '藏品 ' + p.held.length + ' 枚'
+                        : p === t.actor
+                          ? '新首席'
+                          : '保留 ' + p.held.length + ' 枚'}
                   </span>
                   {final && ranks.find((r) => r.seat === p.seat)?.tied && (
                     <span
@@ -268,7 +323,9 @@ export function Handover({
                       最高盘 {ranks.find((r) => r.seat === p.seat)?.highest}
                     </span>
                   )}
-                  {t.score(p) !== undefined && <b>{t.score(p)} 分</b>}
+                  {t.latest(p) && (
+                    <Tally score={t.latest(p)!} motion={motion} />
+                  )}
                 </button>
               ))}
             </div>

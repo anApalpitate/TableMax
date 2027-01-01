@@ -76,6 +76,20 @@ await verifyTable('ra', async (env) => {
       }
       await placed(admin, 'standard');
       await placed(phone, 'light');
+      for (const c of [admin, phone]) {
+        const gap = await board(c)
+          .locator('.sun-tools')
+          .evaluate((el) => {
+            const [home, settings] = [...el.children].map((node) =>
+              node.getBoundingClientRect(),
+            );
+            return settings.left - home.right;
+          });
+        assert(
+          gap >= 0 && gap <= 11,
+          'Keep table settings together with the lobby shortcut',
+        );
+      }
       privacy(host(), tokens.map(view));
       await phone.commit(object(phone, 'invoke'), { observer: admin });
       assert(current().auction);
@@ -205,6 +219,7 @@ await verifyTable('ra', async (env) => {
       let readDuringTurn = false,
         enlargedTile = false;
       const seenScenes = new Set();
+      const inspectedOmens = new Set();
       const eras = [current().epoch];
       let steps = 0;
       let disasters = 0;
@@ -230,7 +245,7 @@ await verifyTable('ra', async (env) => {
         // clients display the preceding revision before the candidate move.
         if (
           !wasReading &&
-          seenScenes.size < 4 &&
+          (seenScenes.size < 4 || inspectedOmens.size < 3) &&
           (current().auction ||
             current().pending ||
             !seenScenes.has('sun') ||
@@ -300,6 +315,33 @@ await verifyTable('ra', async (env) => {
                 : cues.some((c) => c.kind === 'ra')
                   ? 'sun'
                   : '';
+        const omen = cues.some((x) => x.kind === 'god')
+          ? 'god'
+          : cues.some((x) => x.kind === 'disaster')
+            ? 'disaster'
+            : cues.some((x) => x.kind === 'ra')
+              ? 'ra'
+              : null;
+        const inspectOmen =
+          omen &&
+          !inspectedOmens.has(omen) &&
+          !wasReading &&
+          current().phase !== 'ended';
+        const checkOmen = async (client) => {
+          const layer = board(client).locator(
+            '.sun-omen[data-omen=' + omen + ']',
+          );
+          assert(
+            await layer.evaluate(
+              (el) =>
+                getComputedStyle(el).pointerEvents === 'none' &&
+                el.getBoundingClientRect().width >=
+                  el.parentElement.clientWidth - 1 &&
+                !!el.querySelector('.sun-reveal')?.naturalWidth,
+            ),
+          );
+          inspectedOmens.add(omen);
+        };
         if (
           moment &&
           !seenScenes.has(moment) &&
@@ -340,6 +382,12 @@ await verifyTable('ra', async (env) => {
                   'sun-sink',
                   'sun-catch',
                   'sun-azimuth',
+                  'sun-apparition',
+                  'sun-bloom',
+                  'sun-unfold',
+                  'sun-fan',
+                  'sun-offer',
+                  'sun-impact',
                 ],
                 moment === 'loss'
                   ? cues.some((x) => x.kind === 'won')
@@ -371,10 +419,11 @@ await verifyTable('ra', async (env) => {
                     .filter((x) => x.kind === 'disaster')
                     .flatMap((x) => x.discarded).length,
                 );
+                if (inspectOmen) await checkOmen(c);
                 if (moment === 'epoch')
                   assert.equal(
                     await layer.locator('.sun-wheel b').innerText(),
-                    current().epoch === 2 ? 'Ⅱ' : 'Ⅲ',
+                    current().epoch === 1 ? 'Ⅰ' : 'Ⅱ',
                   );
                 if (moment === 'win' && c === phone)
                   assert.equal(
@@ -409,6 +458,63 @@ await verifyTable('ra', async (env) => {
               .getByRole('button', { name: '关闭' })
               .click();
           }
+        } else if (inspectOmen) {
+          const revision = host().revision;
+          const sample = await watchMotion(
+            admin,
+            '.sun-omen[data-omen=' + omen + '] .sun-halo',
+            [
+              'sun-apparition',
+              'sun-bloom',
+              'sun-unfold',
+              'sun-fan',
+              'sun-offer',
+              'sun-impact',
+            ],
+            650,
+            '.sun-omen',
+            revision,
+          );
+          await sample(env, 'omen-' + omen, revision, () => checkOmen(admin));
+        }
+        if (current().phase === 'settlement') {
+          const epoch = current().epoch;
+          assert.equal(actor(), undefined);
+          assert.deepEqual(host().lifecycleActions, [{ type: 'nextEpoch' }]);
+          assert.equal(committed().phase, 'settlement');
+          for (const c of [admin, phone]) {
+            await c.sync();
+            const summary = board(c).getByRole('region', {
+              name: epoch === 1 ? '第一时代结算' : '第二时代结算',
+            });
+            await summary.waitFor();
+            assert.equal(
+              await summary.locator('.sun-parties button').count(),
+              names.length,
+            );
+            assert.equal(
+              await summary.locator('.sun-sum').count(),
+              c === admin ? 0 : 1,
+            );
+            if (c === admin) {
+              await summary.locator('.sun-parties button').first().click();
+              assert.equal(
+                await summary.locator('.sun-lines > div').count(),
+                5,
+              );
+              assert.equal(await summary.locator('.sun-lines b').count(), 0);
+            }
+            await c.capture('settled-' + epoch, () => ({
+              rows: document.querySelectorAll('.sun-lines > div').length,
+            }));
+          }
+          const advance = board(admin).getByRole('button', {
+            name: epoch === 1 ? '进入第二时代' : '进入第三时代',
+          });
+          await admin.commit(advance, { observer: phone });
+          assert.equal(current().epoch, epoch + 1);
+          assert.equal(current().phase, 'turn');
+          assert.deepEqual(host().lifecycleActions, []);
         }
         if (!eras.includes(current().epoch)) {
           eras.push(current().epoch);
@@ -422,6 +528,7 @@ await verifyTable('ra', async (env) => {
       }
       assert.deepEqual([...seenScenes].sort(), ['epoch', 'loss', 'sun', 'win']);
       assert.deepEqual(eras, [1, 2, 3]);
+      assert.deepEqual([...inspectedOmens].sort(), ['disaster', 'god', 'ra']);
       assert(enlargedTile && readDuringTurn);
       assert.equal(current().phase, 'ended');
       assert(disasters > 0 && exchanges > 0);

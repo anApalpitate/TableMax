@@ -28,17 +28,29 @@ export function Mast({
 }) {
   const { p, open } = useChart();
   const { g } = p;
-  const current =
-    (p.result ? (p.me ?? g.harborMaster) : g.turnSeat) ?? g.harborMaster;
-  const title = p.result
+  const auction = g.phase === 'auction' && !p.heading;
+  const current = auction
+    ? (p.me ?? g.auction.highBidder ?? g.harborMaster)
+    : ((p.result ? (p.me ?? g.harborMaster) : g.turnSeat) ?? g.harborMaster);
+  const title = auction
     ? p.me
-      ? '我的席位'
-      : '港务长'
-    : p.acting
-      ? '轮到我'
-      : p.heading
-        ? '先叫价'
-        : '行动席';
+      ? p.acting
+        ? '可竞价'
+        : current === g.auction.highBidder
+          ? '领先'
+          : '我的席位'
+      : g.auction.highBidder
+        ? '领先'
+        : '港务长'
+    : p.result
+      ? p.me
+        ? '我的席位'
+        : '港务长'
+      : p.acting
+        ? '轮到我'
+        : p.heading
+          ? '上航次'
+          : '行动席';
   return (
     <header className="mh-mast">
       <span
@@ -144,11 +156,12 @@ function Bid({ send }: { send: Send }) {
     <>
       <button
         type="button"
+        key={p.g.auction.bid}
         data-act="exit"
         disabled={pending}
         onClick={() => commit('pass')}
       >
-        弃拍
+        不加价
       </button>
       {!low ? (
         <span>额度不足，无法加价</span>
@@ -156,11 +169,11 @@ function Bid({ send }: { send: Send }) {
         <>
           {selected ? (
             <span className="mh-cap" data-table-hint="含可抵押股份的借款额度">
-              最多出 {high}
+              最多出 ₱{high}
             </span>
           ) : (
             <span id={errorId} className="mh-price-limit" role="status">
-              填 {low} 到 {high} 的整数
+              填 ₱{low}–₱{high} 的整数
             </span>
           )}
           <div className="mh-price">
@@ -210,7 +223,7 @@ function Bid({ send }: { send: Send }) {
             disabled={pending || !selected}
             onClick={() => selected && send(selected)}
           >
-            出价 {selected?.amount ?? '—'}
+            出价 ₱{selected?.amount ?? '—'}
           </button>
           {selected && amount > (p.self?.cash ?? 0) && (
             <span className="mh-on-credit">
@@ -267,13 +280,13 @@ function PlayerActions({ send, near }: { send: Send; near: string }) {
         return (
           <Confirm
             name={'买' + names[selected.cargo] + '股'}
-            text={'支付 ' + n + ' 比索' + credit(n)}
+            text={'支付 ₱' + n + credit(n)}
           />
         );
       }
       return (
         <>
-          <span>每航次可购一股，最低 5 比索</span>
+          <span>每航次可购一股，最低 ₱5</span>
           <button
             type="button"
             data-act="skip-share"
@@ -354,7 +367,7 @@ function PlayerActions({ send, near }: { send: Send; near: string }) {
             disabled={pending}
             onClick={() => commit('pass')}
           >
-            本航次不再派人
+            本次不派人
           </button>
         </>
       );
@@ -434,7 +447,7 @@ function PlayerActions({ send, near }: { send: Send; near: string }) {
             name={names[id] + (port ? '送港口' : '送修船坞')}
             text={
               port
-                ? '进港，股价涨至 ' + nextGrade(g.market[id])
+                ? '进港，股价涨至 ₱' + nextGrade(g.market[id])
                 : '股价不涨，计入修理费'
             }
           />
@@ -452,7 +465,7 @@ function PlayerActions({ send, near }: { send: Send; near: string }) {
       return d.title ? (
         <BondCheck />
       ) : (
-        <span>点股份抵押，每股借 12，凑够即付款</span>
+        <span>点股份抵押，每股借 ₱12，凑够即付款</span>
       );
     default:
       return null;
@@ -466,6 +479,8 @@ function Observers() {
   const headline = () => {
     switch (g.phase) {
       case 'auction':
+        if (p.me && g.auction.passed.includes(p.me))
+          return '已确认不加价，报价提高后可再次竞价';
         return lead
           ? '还有 ' +
               (g.seatOrder.length - g.auction.passed.length - 1) +
@@ -477,7 +492,7 @@ function Observers() {
             以 <Peso amount={g.auction.bid} /> 赢得港务长
           </>
         ) : (
-          '全体弃拍，港务长留任'
+          '无人出价，港务长留任'
         );
       case 'setup':
         return '三船起点均在 0 到 5，合计 9 格';
@@ -559,7 +574,7 @@ export function Rail({
                 </>
               ) : (
                 <>
-                  下航次 <Seat id={g.harborMaster} /> 先叫价
+                  本航次港务长 <Seat id={g.harborMaster} />
                 </>
               )}
             </span>

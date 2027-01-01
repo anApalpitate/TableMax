@@ -128,7 +128,7 @@ function render(state: State, role: GameHost['role'], seat = 'A') {
 }
 
 describe('Manila experience uses authorized public and player views', () => {
-  it('starts at the legal bid floor and reserves price controls for the bidder', () => {
+  it('starts at the legal bid floor and enables all pending seats and removes controls after a response', () => {
     const state = fresh();
     const bidder = turnSeat(state)!;
     const bids = (rules.legalActions(state, bidder) as Action[]).filter(
@@ -142,14 +142,17 @@ describe('Manila experience uses authorized public and player views', () => {
     expect(input).toContain(`value="${bids[0]!.amount}"`);
     expect(input).toContain(`max="${bids.at(-1)!.amount}"`);
     expect(html).toMatch(/aria-label="降低到上一个可出金额" disabled/);
+    for (const seat of ids) {
+      expect(render(state, 'player', seat).html).toContain('mn-bid-amount');
+    }
+    const raised = apply(state, { type: 'bid', amount: 7 });
+    const passed = apply(raised, { type: 'pass' });
+    expect(render(passed, 'player', 'C').html).toContain('mn-bid-amount');
     for (const view of [
       render(state, 'host'),
       render(state, 'public'),
-      render(
-        state,
-        'player',
-        ids.find((id) => id !== bidder)!,
-      ),
+      render(raised, 'player', bidder),
+      render(passed, 'player', 'B'),
     ]) {
       expect(view.html).not.toContain('mn-bid-amount');
       expect(view.html).not.toContain('提高到下一个可出金额');
@@ -276,9 +279,9 @@ describe('Manila experience uses authorized public and player views', () => {
     const state = apply(fresh(), { type: 'bid', amount: 7 });
     for (const role of ['host', 'public', 'player'] as const) {
       const { html, text } = render(state, role, 'C');
-      expect(text).toMatch(/最高\s*7\s*₱\s*领先：甲/);
-      expect(html).toContain('class="mn-actor-avatar"');
-      expect(html).toContain('alt="乙正在行动"');
+      expect(text).toMatch(/最高\s*₱7\s*领先：甲/);
+      expect(html).not.toContain('alt="乙正在行动"');
+      if (role === 'player') expect(html).toContain('data-manila-action="bid"');
       if (role !== 'player') {
         expect(html).not.toContain('class="mn-private"');
         expect(html).not.toContain('data-manila-action=');
@@ -315,9 +318,9 @@ describe('Manila experience uses authorized public and player views', () => {
     state = apply(state, { type: 'pass' });
     expect(state.phase).toBe('financing');
     const debtor = render(state, 'player', 'A');
-    expect(debtor.text).toMatch(/待支付\s*40\s*₱/);
-    expect(debtor.text).toMatch(/待支付\s*40\s*₱\s*还差\s*10\s*₱/);
-    expect(debtor.text).toMatch(/港务长竞拍款\s*现金\s*30\s*₱/);
+    expect(debtor.text).toMatch(/待支付\s*₱40/);
+    expect(debtor.text).toMatch(/待支付\s*₱40\s*还差\s*₱10/);
+    expect(debtor.text).toMatch(/港务长竞拍款\s*现金\s*₱30/);
     expect(debtor.html).toContain('data-manila-action="mortgage"');
     expect(debtor.html.match(/data-manila-action="mortgage"/g)).toHaveLength(
       rules

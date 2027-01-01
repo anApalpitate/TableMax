@@ -8,9 +8,11 @@ import {
   tile,
   tileIds,
 } from './data';
-import { legal, play, type Action } from './round';
-import { highestSeat, total } from './scoring';
+import { legal, play, type Action as PlayerAction } from './round';
+import { beginEpoch, highestSeat, total } from './scoring';
 import { playerCount, validateState, type State } from './state';
+
+type Action = PlayerAction | { type: 'nextEpoch' };
 
 function validateAction(input: unknown): Action {
   if (!input || typeof input !== 'object' || Array.isArray(input))
@@ -18,6 +20,7 @@ function validateAction(input: unknown): Action {
   const a = input as Record<string, unknown>;
   const keys = Object.keys(a).length;
   switch (a.type) {
+    case 'nextEpoch':
     case 'draw':
     case 'invokeRa':
     case 'pass':
@@ -201,6 +204,7 @@ export const rules: GameRules<State, Action, RaView> = {
   apply(input, intent, seat) {
     const action = validateAction(intent);
     if (
+      action.type === 'nextEpoch' ||
       !legal(input, seat).some(
         (candidate) => JSON.stringify(candidate) === JSON.stringify(action),
       )
@@ -228,8 +232,24 @@ export const rules: GameRules<State, Action, RaView> = {
     };
   },
   project,
-  lifecycleActions: () => [],
-  applyLifecycle() {
-    throw new Error('太阳神没有额外的局内管理动作');
+  lifecycleActions: (state) =>
+    state.phase === 'settlement' ? [{ type: 'nextEpoch' }] : [],
+  lifecyclePermission: () => 'control',
+  applyLifecycle(input, action) {
+    if (validateAction(action).type !== 'nextEpoch')
+      throw new Error('非法的时代切换动作');
+    const state = structuredClone(input);
+    beginEpoch(state);
+    return {
+      state: validateState(state, input.seats),
+      events: [
+        { kind: 'epoch-start', text: '第 ' + state.epoch + ' 时代开始' },
+      ],
+      decision: {
+        label: '第 ' + state.epoch + ' 时代开始前',
+        roundNumber: input.epoch,
+        revealedInformation: true,
+      },
+    };
   },
 };

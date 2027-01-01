@@ -39,6 +39,64 @@ function SunWheel() {
   );
 }
 
+function Omen({
+  omen,
+}: {
+  omen: NonNullable<ReturnType<typeof passage>['omen']>;
+}) {
+  return (
+    <div className="sun-omen" data-omen={omen.kind}>
+      <div className="sun-halo" />
+      <svg className="sun-wings" viewBox="0 0 800 206" fill="none">
+        {[false, true].map((flip) => (
+          <g
+            key={String(flip)}
+            transform={flip ? 'translate(800 0) scale(-1 1)' : undefined}
+          >
+            <path
+              d="M383 134 Q254 31 12 22 Q81 138 250 164 Q299 174 375 162 Z"
+              fill="#0b3642"
+              stroke="#ffd180"
+              strokeWidth="4"
+            />
+            {Array.from({ length: 14 }, (_, i) => {
+              const x = 24 + i * 21;
+              const y = 29 + 0.00075 * (x - 25) ** 2;
+              const tip = 65 + 117 * (1 - ((i - 14) / 14) ** 2);
+              return (
+                <path
+                  key={i}
+                  d={`M${x} ${y} Q${x + 15} ${tip - 7} ${x + 47} ${tip} L${x + 63} ${tip + 2} L${x + 20} ${y + 5}Z`}
+                  fill={i % 3 === 2 ? '#d36a35' : '#18988c'}
+                  stroke="#f3c06b"
+                  strokeWidth="2.6"
+                />
+              );
+            })}
+            <path
+              d="M375 120 Q227 52 10 17 Q198 103 349 135 Z"
+              fill="#ffcf75"
+              stroke="#a56722"
+              strokeWidth="3"
+            />
+            <path d="M351 128 Q188 63 40 28" stroke="#fff5c4" strokeWidth="4" />
+          </g>
+        ))}
+      </svg>
+      <div className="sun-medallion">
+        {omen.kind === 'god' && (
+          <img src={art('god')} alt="" className="sun-offering" />
+        )}
+        <img src={art(omen.face)} alt="" className="sun-reveal" />
+      </div>
+      <div className="sun-cartouche">
+        <strong>{omen.title}</strong>
+        <span>{omen.caption}</span>
+      </div>
+    </div>
+  );
+}
+
 /** One noninteractive layer. Geometry is tied to the current camera, even in
  * the lightweight renderer. A compound win can also resolve a disaster. */
 export function Passage({
@@ -72,6 +130,7 @@ export function Passage({
   ];
   return (
     <div className="sun-passage" data-cue={plan.kind} aria-hidden="true">
+      {plan.omen && <Omen omen={plan.omen} />}
       {sky && (
         <>
           <div className="sun-daylight" style={{ top: bar }} />

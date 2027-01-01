@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { captureBrowserScreenshot } from '../../support/screenshots.mjs';
 import * as game from '../../../../games/ra/index.ts';
-import { verifyTable, withTable } from '../../support/source-table.mjs';
+import { verifyScreen, withTable } from '../../support/source-table.mjs';
 import { beginFrameSample } from '../../support/frame-sample.mjs';
 import { paintedTable } from '../../support/table-scene.mjs';
 import { beginPlaybackSample } from '../../support/playback-sample.mjs';
@@ -55,13 +55,23 @@ function layout(root) {
     low: Math.round(boxes.at(-1)?.bottom ?? 0),
   };
 }
-await verifyTable('ra', async (env) => {
+await verifyScreen('ra', async (env) => {
   const scene = 'river';
   const names = ['阿顿', '白鹭', '伊西斯', '北风', '绿洲'];
   await withTable(
     env,
     { scene, game, names, seed: 1 },
-    async ({ open, act, host, view, tokens, committed, submissions }) => {
+    async ({
+      open,
+      act,
+      host,
+      view,
+      tokens,
+      committed,
+      submissions,
+      send,
+      hostToken,
+    }) => {
       const table = () => host().gameView;
       const ready = (role, seat) =>
         paintedTable(env.report, open, role, seat, '.ra-board');
@@ -325,6 +335,29 @@ await verifyTable('ra', async (env) => {
           const paid = admin.frame.locator('.ra-scene-flight[data-move=paid]');
           await paid.waitFor();
           const originalFlight = await paid.elementHandle();
+          // Observe during the resize sequence as well. On a busy renderer
+          // waiting for two resizes and audio first can miss the entire flight.
+          const progress = admin.page.evaluate(async () => {
+            const node = document.querySelector(
+              '.ra-scene-flight[data-move="received"]',
+            );
+            if (!node) return { problem: 'missing received disk' };
+            const motion = node
+              .getAnimations()
+              .find((a) => a.animationName === 'ra-disc-path');
+            if (!motion)
+              return {
+                problem: 'no disk animation',
+                style: getComputedStyle(node).animationName,
+              };
+            while (
+              node.isConnected &&
+              motion.currentTime < 590 &&
+              motion.playState === 'running'
+            )
+              await new Promise((done) => requestAnimationFrame(done));
+            return { at: motion.currentTime, playState: motion.playState };
+          });
           for (const [width, height] of [
             [1420, 790],
             [1280, 720],
@@ -383,12 +416,8 @@ await verifyTable('ra', async (env) => {
               (s) => s.volume === 0.5 && s.result === 'started',
             ),
           );
-          await admin.page.waitForFunction(() =>
-            document
-              .querySelector('[data-move="received"]')
-              ?.getAnimations()
-              .some((a) => a.currentTime >= 590),
-          );
+          const sampled = await progress;
+          assert(sampled.at >= 590, JSON.stringify(sampled));
           const evidence = await receipt.evaluate((el) => {
             const bounds = el.querySelector('small').getBoundingClientRect();
             const banner = el
@@ -416,7 +445,7 @@ await verifyTable('ra', async (env) => {
           env.report.playback = await hear();
         }
         if (now.scenes.some((s) => s.kind === 'won')) wins++;
-        if (now.epoch !== before.epoch || now.phase === 'ended') {
+        if (now.phase === 'settlement' || now.phase === 'ended') {
           privacy();
           const state = committed();
           for (const id of state.seats) {
@@ -445,6 +474,15 @@ await verifyTable('ra', async (env) => {
             await sceneShot('scoring');
           }
           await hide();
+          if (now.phase === 'settlement') {
+            assert.equal(now.actor, null);
+            assert.deepEqual(host().lifecycleActions, [{ type: 'nextEpoch' }]);
+            await send(hostToken, {
+              type: 'lifecycle',
+              action: { type: 'nextEpoch' },
+            });
+            assert.equal(table().epoch, before.epoch + 1);
+          }
           await all('epoch-' + before.epoch);
         }
       }

@@ -23,10 +23,12 @@ import {
   names,
   palette,
   postName,
-  signed,
   type VoyageResult,
 } from './voyage';
 
+function cashChange(n: number) {
+  return (n > 0 ? '+' : n < 0 ? '-' : '') + '₱' + Math.abs(n);
+}
 export function Tickets() {
   const { p, d, edit, pending } = useChart();
   const person = p.self;
@@ -35,7 +37,7 @@ export function Tickets() {
     <div className="mh-tickets">
       {person.shares.map((s, i) => {
         const action = legal(p, s.id);
-        const verb = s.mortgaged ? '赎回 15' : '质押 +12';
+        const verb = s.mortgaged ? '赎回 ₱15' : '质押 +₱12';
         return (
           <button
             key={s.id}
@@ -52,7 +54,7 @@ export function Tickets() {
             <span>
               {s.mortgaged ? '已质押' : s.revealed ? '已公开' : '未公开'}
             </span>
-            <strong>{action ? verb : '市价 ' + p.g.market[s.cargo]}</strong>
+            <strong>{action ? verb : '市价 ₱' + p.g.market[s.cargo]}</strong>
           </button>
         );
       })}
@@ -66,7 +68,7 @@ function Sources({ record, id }: { record: VoyageResult; id: string }) {
   if (!a)
     return (
       <div className="mh-list">
-        <b>结算时变动 {signed(record.income[id]!)}</b>
+        <b>结算时变动 {cashChange(record.income[id]!)}</b>
         <span>缺少航次完整流水</span>
       </div>
     );
@@ -86,7 +88,7 @@ function Sources({ record, id }: { record: VoyageResult; id: string }) {
           出航 <Peso amount={a.entry.openingCash} />
         </span>
         <b className={a.net < 0 ? 'mh-negative' : 'mh-positive'}>
-          变化 {signed(a.net)}
+          变化 {cashChange(a.net)}
         </b>
       </div>
       <div className="mh-lines">
@@ -94,17 +96,17 @@ function Sources({ record, id }: { record: VoyageResult; id: string }) {
           <div key={l.label}>
             <span>{l.label}</span>
             <b className={l.amount > 0 ? 'mh-positive' : 'mh-negative'}>
-              {signed(l.amount)}
+              {cashChange(l.amount)}
             </b>
           </div>
         ))}
         {!a.items.length && <span>本航次无收支</span>}
       </div>
       <div className="mh-subtotals">
-        <span>收入 {a.income}</span>
-        <span>支出 {a.expense}</span>
+        <span>收入 ₱{a.income}</span>
+        <span>支出 ₱{a.expense}</span>
         {a.entry.redeemed || a.entry.borrowed ? (
-          <span>借还 {signed(a.loan)}</span>
+          <span>借还 {cashChange(a.loan)}</span>
         ) : null}
       </div>
     </>
@@ -120,7 +122,7 @@ function Totals({ record }: { record: VoyageResult }) {
         {p.g.seatOrder.map((id) => (
           <div key={id}>
             <Seat id={id} full />
-            {signed(record.income[id]!)}
+            {cashChange(record.income[id]!)}
           </div>
         ))}
         <span>缺少航次完整流水</span>
@@ -147,13 +149,13 @@ function Totals({ record }: { record: VoyageResult }) {
             onClick={() => open('receipts', id)}
           >
             <Seat id={id} full />
-            <span>{a.income}</span>
-            <span>{a.expense}</span>
-            <span>{signed(a.loan)}</span>
+            <span>₱{a.income}</span>
+            <span>₱{a.expense}</span>
+            <span>{cashChange(a.loan)}</span>
             <b className={a.net >= 0 ? 'mh-positive' : 'mh-negative'}>
-              {signed(a.net)}
+              {cashChange(a.net)}
             </b>
-            <strong>{a.entry.closingCash}</strong>
+            <strong>₱{a.entry.closingCash}</strong>
           </button>
         );
       })}
@@ -179,18 +181,19 @@ function PaidRoutes({ id }: { id: string }) {
       const count = boat.plundered ? '名海盗' : '个舱位';
       why.push(
         source +
-          ' ' +
+          ' ₱' +
           total +
-          ' 比索，' +
+          '，' +
           (pieces === 1 ? '独得' : pieces + ' ' + count + '平分，') +
           (mine > 1 ? '我占 ' + mine + ' 份，' : '') +
           (pieces === 1 ? '' : '我得 ') +
+          '₱' +
           own.amount,
       );
     }
     if (job?.occupant === id && job.payout && !ownDamage)
       why.push(
-        source + '抵达' + destination(boat) + '，岗位收入 ' + job.payout,
+        source + '抵达' + destination(boat) + '，岗位收入 ₱' + job.payout,
       );
     return why;
   });
@@ -253,7 +256,7 @@ function FinalWealth({ compact = false }: { compact?: boolean }) {
   const order = [...g.seatOrder].sort((a, b) => scores[b]! - scores[a]!);
   return (
     <section className="mh-final" aria-label="终局财富">
-      {!compact && <p>现金 + 股份市值 − 每张未赎回抵押股份 15 比索</p>}
+      {!compact && <p>现金 + 股份市值 − 每张未赎回抵押股份 ₱15</p>}
       <div className="mh-final-ranks">
         {order.map((id) => {
           const player = g.players[id]!;
@@ -286,8 +289,8 @@ function FinalWealth({ compact = false }: { compact?: boolean }) {
                         { '--cargo': palette[share.cargo] } as CSSProperties
                       }
                     >
-                      {names[share.cargo]} {g.market[share.cargo]}
-                      {share.mortgaged && '（押 −15）'}
+                      {names[share.cargo]} ₱{g.market[share.cargo]}
+                      {share.mortgaged && '（押 −₱15）'}
                     </span>
                   ))}
                   {!player.revealedShares.length && <span>无股份</span>}
@@ -320,10 +323,13 @@ function Table() {
         <tbody>
           {g.seatOrder.map((id) => {
             const player = g.players[id]!;
-            const passed =
-              g.phase === 'auction' && g.auction.passed.includes(id);
-            const status = passed
-              ? '已弃拍'
+            const bidding = g.phase === 'auction';
+            const status = bidding
+              ? g.auction.passed.includes(id)
+                ? '不加价'
+                : id === g.auction.highBidder
+                  ? '领先'
+                  : '竞价中'
               : player.passed
                 ? '已收手'
                 : g.turnSeat === id
@@ -333,7 +339,11 @@ function Table() {
             const exposed = player.revealedShares;
             return (
               <Fragment key={id}>
-                <tr data-current={g.turnSeat === id}>
+                <tr
+                  data-current={
+                    bidding ? id === g.auction.highBidder : g.turnSeat === id
+                  }
+                >
                   <th scope="row">
                     <Seat id={id} full />
                   </th>
@@ -364,7 +374,7 @@ function Table() {
                       )}
                       {g.scores && (
                         <b>
-                          {g.winners.includes(id) ? '胜出 ' : ''}财富{' '}
+                          {g.winners.includes(id) ? '胜出 ' : ''}财富 ₱
                           {g.scores[id]}
                         </b>
                       )}
@@ -381,12 +391,12 @@ function Table() {
         {g.cargos.map((c) => (
           <div className="mh-line" key={c.id}>
             <b style={{ color: palette[c.id] }}>{c.name}</b>
-            <span>市价 {g.market[c.id]}</span>
+            <span>市价 ₱{g.market[c.id]}</span>
             <span>余 {g.stock[c.id]} 股</span>
             <span>
               分红 <Peso amount={c.payout} />
             </span>
-            <span>舱费 {c.costs.join(' / ')}</span>
+            <span>舱费 ₱{c.costs.join(' / ₱')}</span>
           </div>
         ))}
       </div>
@@ -624,7 +634,7 @@ function Receipts({ id }: { id: string }) {
       {!p.ended && (
         <div className="mh-line">
           <b>
-            <Seat id={g.harborMaster} full /> 下一航次先叫价
+            本航次港务长 <Seat id={g.harborMaster} full />
           </b>
         </div>
       )}
@@ -641,7 +651,7 @@ export function BondCheck() {
     <>
       <span className="mh-proposal">
         {names[share.cargo]} #{p.self.shares.indexOf(share) + 1}{' '}
-        {share.mortgaged ? '赎回后公开' : '借 12 还 15'}
+        {share.mortgaged ? '赎回后公开' : '借 ₱12 还 ₱15'}
       </span>
       <button
         type="button"
@@ -658,7 +668,7 @@ export function BondCheck() {
         disabled={pending}
         onClick={() => commit(d.title)}
       >
-        {share.mortgaged ? '赎回 15' : '质押 +12'}
+        {share.mortgaged ? '赎回 ₱15' : '质押 +₱12'}
       </button>
     </>
   );
@@ -758,8 +768,8 @@ export function Logbook({
             <>
               <div className="mh-line">
                 <b>现金 {p.self?.cash}</b>
-                <span>可借 {p.self?.availableCredit}</span>
-                <span>每股借 12 还 15</span>
+                <span>可借 ₱{p.self?.availableCredit}</span>
+                <span>每股借 ₱12 还 ₱15</span>
               </div>
               <Tickets />
             </>

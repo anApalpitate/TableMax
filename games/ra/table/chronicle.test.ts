@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { rules } from '../rules';
+import type { State } from '../rules/state';
+import { omenFor } from './arrival';
 import { recordChange, recordGap, type RecordLine } from './chronicle';
 
 const before = {
@@ -35,5 +38,45 @@ describe('尼罗河纪事的可见范围', () => {
     expect(after[1]).toBe(rows[0]);
     expect(recordGap(after)).toBe(after);
     expect(recordGap([])).toEqual([]);
+  });
+});
+
+describe('从已确认的公开局面识别特殊石板', () => {
+  const ctx = { seats: ['a', 'b'], random: { next: () => 0.5 } };
+  const project = (state: State) => rules.project(state, { role: 'public' });
+  it('区分拉轨开拍和直接结算', () => {
+    const s = rules.initialize(ctx);
+    s.bag = s.bag.filter((id) => id !== 'ra-1');
+    s.bag.push('ra-1');
+    for (const drawn of [2, 5]) {
+      s.raDrawn = drawn;
+      const next = rules.apply(s, { type: 'draw' }, s.actor!, ctx).state;
+      const omen = omenFor(project(next), project(s));
+      expect(omen?.kind).toBe('ra');
+      expect(omen?.caption).toMatch(drawn === 2 ? /开始竞拍/ : /时代结算/);
+    }
+  });
+  it('灾难上船不提前弃牌，神明换入时只描述被实际弃掉的数量', () => {
+    const s = rules.initialize(ctx);
+    const target = ctx.seats.find((id) => id !== s.actor)!;
+    const held = ['god-1', 'nile-1'];
+    s.players[target]!.held = held;
+    s.bag = s.bag.filter((id) => ![...held, 'drought-1'].includes(id));
+    s.bag.push('drought-1');
+    const lot = rules.apply(s, { type: 'draw' }, s.actor!, ctx).state;
+    expect(omenFor(project(lot), project(s))).toMatchObject({
+      kind: 'disaster',
+      caption: '进入拍卖行 · 得主处理',
+    });
+    expect(omenFor(project(lot), project(lot))).toBeUndefined();
+    const swap = rules
+      .legalActions(lot, target)
+      .find((a) => a.type === 'spendGod')!;
+    const exchanged = rules.apply(lot, swap, target, ctx).state;
+    expect(omenFor(project(exchanged), project(lot))).toMatchObject({
+      kind: 'god',
+      face: 'drought',
+      caption: '神明换得旱灾 · 弃置 1 枚',
+    });
   });
 });

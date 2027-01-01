@@ -110,6 +110,13 @@ describe('Ra retail third printing', () => {
       expect(rules.project(s, { role: 'public' }).limit).toBe(limits[n]);
       const difficulties = bot.difficulties!;
       for (let i = 0; i < 550 && !rules.ended(s); i++) {
+        if (s.phase === 'settlement') {
+          expect(rules.decisions(s)).toEqual([]);
+          const [next] = rules.lifecycleActions(s);
+          expect(next).toEqual({ type: 'nextEpoch' });
+          s = rules.applyLifecycle(s, next!, ctx).state;
+          continue;
+        }
         const decision = rules.decisions(s)[0]!;
         const actions = rules.legalActions(s, decision.seatId);
         const choice = await bot.decide({
@@ -313,6 +320,10 @@ describe('Ra retail third printing', () => {
         s = apply(s, { type: 'draw' });
         while (s.phase === 'auction') s = apply(s, { type: 'pass' });
       }
+      if (epoch < 3) {
+        expect(s.phase).toBe('settlement');
+        s = rules.applyLifecycle(s, { type: 'nextEpoch' }, context(2)).state;
+      }
     }
     expect(s.players[winner]!.scores[0]!.parts).toMatchObject({
       pharaoh: 5,
@@ -326,6 +337,80 @@ describe('Ra retail third printing', () => {
     expect(s.players[winner]!.scores[2]!.parts.monument).toBe(6);
     expect(s.players[caller]!.scores[2]!.total).toBe(0);
     expect(s.winner).toBe(winner);
+  });
+
+  it('persists the scoring stop and accepts only the current owner or administrator across rollback', async () => {
+    const path = serviceDirectory('ra-db-');
+    const rigged = {
+      ...rules,
+      initialize(ctx: Parameters<typeof rules.initialize>[0]) {
+        const s = arrange(rules.initialize(ctx), [], {}, ['ra-1']);
+        s.raDrawn = limits[2] - 1;
+        return s;
+      },
+    };
+    let db = new SqliteSaveRepository(path);
+    let room = new RoomCoordinator(rigged, bot, db);
+    const send = (token: string, command: Command['command']) => {
+      const { instanceId, revision, branch } = room.view(token);
+      return room.command(token, {
+        actionId: crypto.randomUUID(),
+        instanceId,
+        revision,
+        branch,
+        command,
+      });
+    };
+    const next = { type: 'lifecycle', action: { type: 'nextEpoch' } } as const;
+    try {
+      const a = await room.join('青梅'),
+        b = await room.join('栗子');
+      for (const { token } of [a, b])
+        expect((await send(token, { type: 'ready', ready: true })).ok).toBe(
+          true,
+        );
+      expect((await send(room.hostToken, { type: 'start' })).ok).toBe(true);
+      const actor = [a, b].find((p) => room.view(p.token).decisionId)!.token;
+      expect(
+        (
+          await send(actor, {
+            type: 'game',
+            decisionId: room.view(actor).decisionId!,
+            action: { type: 'draw' },
+          })
+        ).ok,
+      ).toBe(true);
+      const stop = room.view().gameView as RaView;
+      expect(stop).toMatchObject({
+        phase: 'settlement',
+        epoch: 1,
+        actor: null,
+      });
+      expect(stop.players.every((p) => !p.private)).toBe(true);
+      expect(room.view(b.token).lifecycleActions).toEqual([]);
+      expect(room.botTasks()).toEqual([]);
+      expect((await send(b.token, next)).ok).toBe(false);
+      db.close();
+      db = new SqliteSaveRepository(path);
+      room = new RoomCoordinator(rigged, bot, db);
+      expect(room.view().gameView).toEqual(stop);
+      expect((await send(room.hostToken, { type: 'resume' })).ok).toBe(true);
+      expect(room.view(a.token).lifecycleActions).toEqual([next.action]);
+      expect((await send(a.token, next)).ok).toBe(true);
+      expect((await send(a.token, next)).ok).toBe(false);
+      const started = room.view().gameView;
+      expect(started).toMatchObject({ epoch: 2, phase: 'turn' });
+      const checkpointId = room.view(room.hostToken).history.at(-1)!.id;
+      expect(
+        (await send(room.hostToken, { type: 'rollback', checkpointId })).ok,
+      ).toBe(true);
+      expect(room.view().gameView).toEqual(stop);
+      expect((await send(room.hostToken, { type: 'resume' })).ok).toBe(true);
+      expect((await send(room.hostToken, next)).ok).toBe(true);
+      expect(room.view().gameView).toEqual(started);
+    } finally {
+      db.close();
+    }
   });
 
   it('persists and rolls back an auction, disaster and draw through SQLite', async () => {

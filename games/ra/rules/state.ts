@@ -1,3 +1,4 @@
+import { breakdown } from './scoring';
 import {
   auctionSlots,
   limits,
@@ -7,7 +8,8 @@ import {
   type PlayerCount,
 } from './data';
 
-export type Phase = 'turn' | 'auction' | 'godChain' | 'disaster' | 'ended';
+export type Phase =
+  'turn' | 'auction' | 'godChain' | 'disaster' | 'settlement' | 'ended';
 export type Cause = 'drawRa' | 'invokeFull' | 'invokeOpen';
 export type Bid = { seat: string; disk: number | null };
 export type Auction = { cause: Cause; caller: string; bids: Bid[] };
@@ -114,7 +116,9 @@ export function validateState(input: unknown, seats: readonly string[]): State {
   invariant(Number.isInteger(s.epoch) && s.epoch >= 1 && s.epoch <= 3);
   invariant(Number.isSafeInteger(s.serial) && s.serial >= 0);
   invariant(
-    ['turn', 'auction', 'godChain', 'disaster', 'ended'].includes(s.phase),
+    ['turn', 'auction', 'godChain', 'disaster', 'settlement', 'ended'].includes(
+      s.phase,
+    ),
   );
   invariant(
     Number.isInteger(s.raDrawn) && s.raDrawn >= 0 && s.raDrawn <= limits[n],
@@ -145,7 +149,12 @@ export function validateState(input: unknown, seats: readonly string[]): State {
     invariant(
       p.held.every((id) => !['ra', 'disaster'].includes(tile(id).kind)),
     );
-    invariant(p.scores.length === (s.phase === 'ended' ? 3 : s.epoch - 1));
+    invariant(
+      p.scores.length ===
+        (s.phase === 'ended' || s.phase === 'settlement'
+          ? s.epoch
+          : s.epoch - 1),
+    );
     let prior = 10;
     p.scores.forEach((score, i) => {
       const keys = [
@@ -235,7 +244,36 @@ export function validateState(input: unknown, seats: readonly string[]): State {
       new Set(allTiles).size === tileIds.length &&
       allTiles.every((id) => Object.hasOwn(tilesIndex, id)),
   );
-  if (s.phase === 'ended') {
+  if (s.phase === 'settlement') {
+    const all = s.seats.map((id) => s.players[id]!);
+    invariant(
+      s.epoch < 3 &&
+        s.actor === null &&
+        s.winner === null &&
+        (s.raDrawn === limits[n] || all.every((p) => !p.up.length)),
+    );
+    const receipt = s.scenes?.at(-1);
+    invariant(
+      receipt?.kind === 'settlement' &&
+        receipt.epoch === s.epoch &&
+        Array.isArray(receipt.holdings) &&
+        receipt.holdings.length === n,
+    );
+    for (const [index, player] of all.entries()) {
+      const recorded = receipt.holdings[index];
+      invariant(
+        recorded?.seat === seats[index] &&
+          JSON.stringify(recorded?.ids) === JSON.stringify(player.held),
+      );
+      const expected = breakdown(player, all, s.epoch);
+      const scored = player.scores.at(-1)!.parts;
+      invariant(
+        (Object.keys(expected) as (keyof Breakdown)[]).every(
+          (k) => expected[k] === scored[k],
+        ),
+      );
+    }
+  } else if (s.phase === 'ended') {
     invariant(
       s.actor === null &&
         s.epoch === 3 &&

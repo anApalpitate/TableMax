@@ -1,3 +1,4 @@
+import { awaitingBid } from '../shared/auction';
 import { shuffleInPlace, type RuleContext } from '@tablemax/game-sdk';
 import { CARGOS, CARGO, MARKET, BERTH_PAYOUTS, emptySpaces } from './catalog';
 import { boardTargets, credit } from './actions';
@@ -63,7 +64,7 @@ export function initialize(context: RuleContext): State {
     plunderQueue: [],
     dice: [],
     result: null,
-    latest: '首航竞选港务长：首座先叫价。',
+    latest: '公开竞拍港务长，所有席位均可出价。',
     scores: null,
     winners: [],
     payment: null,
@@ -85,7 +86,7 @@ function payment(
   s.payment = { seatId, amount, reason, cargo, space };
   if (s.players[seatId]!.cash < amount && credit(s, seatId) > 0) {
     s.phase = 'financing';
-    s.latest = `待付${amount}比索：选择要质押的股份。`;
+    s.latest = `待付₱${amount}：选择要质押的股份。`;
   } else completePayment(s, context);
 }
 function completePayment(s: State, context: RuleContext): void {
@@ -333,30 +334,24 @@ function stepPlacement(s: State, context: RuleContext): void {
     afterPlacement(s, context);
   } else skipUnavailable(s, context);
 }
-function finishAuction(s: State, context: RuleContext): void {
+function continueAuction(s: State, seat: string, context: RuleContext): void {
+  const a = s.auction;
+  // Keep a deterministic first candidate for simulations and bot scheduling.
+  // Every other eligible seat can respond at once.
+  const start = s.seats.indexOf(seat);
+  for (let n = 1; n <= s.seats.length; n++) {
+    const id = s.seats[(start + n) % s.seats.length]!;
+    if (awaitingBid(a, id)) {
+      a.actor = id;
+      return;
+    }
+  }
   s.phase = 'share';
-  s.latest = `港务长由第${s.seats.indexOf(s.harborMaster) + 1}座担任，成交${s.auction.bid}比索。`;
-  if (s.auction.highBidder) {
-    s.harborMaster = s.auction.highBidder;
-    payment(s, s.harborMaster, s.auction.bid, 'auction', context);
-  }
-}
-function nextAuctionActor(s: State, context: RuleContext): void {
-  if (
-    (s.auction.highBidder && s.auction.passed.length === s.seats.length - 1) ||
-    s.auction.passed.length === s.seats.length
-  ) {
-    finishAuction(s, context);
-    return;
-  }
-  let index = s.seats.indexOf(s.auction.actor);
-  do {
-    index = (index + 1) % s.seats.length;
-  } while (
-    s.auction.passed.includes(s.seats[index]!) ||
-    s.seats[index] === s.auction.highBidder
-  );
-  s.auction.actor = s.seats[index]!;
+  if (a.highBidder) {
+    s.harborMaster = a.highBidder;
+    s.latest = `第${s.seats.indexOf(s.harborMaster) + 1}座以₱${a.bid}当选港务长。`;
+    payment(s, s.harborMaster, a.bid, 'auction', context);
+  } else s.latest = '无人出价，港务长留任。';
 }
 export function nextVoyage(s: State): void {
   s.voyage++;
@@ -399,8 +394,8 @@ export function execute(
     }
     s.latest =
       action.type === 'mortgage'
-        ? '一张股份质押，获得12比索。'
-        : '偿还15比索，赎回并公开一张股份。';
+        ? '一张股份质押，获得₱12。'
+        : '偿还₱15，赎回并公开一张股份。';
     if (s.payment && (p.cash >= s.payment.amount || credit(s, seat) === 0))
       completePayment(s, context);
     return;
@@ -409,9 +404,13 @@ export function execute(
     if (action.type === 'bid') {
       s.auction.bid = action.amount;
       s.auction.highBidder = seat;
-      s.latest = `第${s.seats.indexOf(seat) + 1}座出价${action.amount}比索。`;
-    } else s.auction.passed.push(seat);
-    nextAuctionActor(s, context);
+      s.auction.passed = [];
+      s.latest = `第${s.seats.indexOf(seat) + 1}座出价₱${action.amount}。`;
+    } else {
+      s.auction.passed.push(seat);
+      s.latest = `第${s.seats.indexOf(seat) + 1}座确认不加价。`;
+    }
+    continueAuction(s, seat, context);
   } else if (action.type === 'buy-share' || action.type === 'skip-share') {
     if (action.type === 'buy-share')
       payment(
@@ -440,8 +439,8 @@ export function execute(
     startPlacement(s, context);
   } else if (s.phase === 'place') {
     if (action.type === 'pass') {
-      p.passed = true;
-      s.latest = '放弃本航次剩余派遣。';
+      p.usedWorkers++;
+      s.latest = `第${s.seats.indexOf(seat) + 1}座本次不派人。`;
     } else if (action.type === 'place') {
       const space = s.spaces.find((x) => x.id === action.space)!;
       if (space.kind === 'insurance') {

@@ -60,6 +60,8 @@ export function publicRecord(t: Table, old?: Table) {
   const lot = g.lot.find((item, i) => item && item.id !== before?.lot[i]?.id);
   if (before && lot && before.phase === 'turn')
     push('抽出' + glyph(lot), before.actor, [lot]);
+  if (before?.phase === 'settlement' && g.epoch > before.epoch)
+    push('第 ' + g.epoch + ' 时代开始', null);
   if (before?.phase === 'godChain' && g.scenes.length === 0)
     push('结束神明行动', before.actor);
   const ra = g.scenes.find((a) => a.kind === 'ra');

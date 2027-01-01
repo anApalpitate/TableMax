@@ -116,7 +116,7 @@ export default function Sun(props: TableProps & { pilot?: boolean }) {
   useLayoutEffect(() => {
     if (finished) show(undefined);
     inspect(undefined);
-  }, [finished]);
+  }, [finished, table.settlement?.epoch]);
 
   function set(d: Draft) {
     if (!denied && version === current.current) pick({ key, draft: d });
@@ -126,7 +126,7 @@ export default function Sun(props: TableProps & { pilot?: boolean }) {
       denied ||
       submitting.current ||
       version !== current.current ||
-      !table.actions.includes(a)
+      (!table.actions.includes(a) && a !== table.nextEpoch)
     )
       return;
     submitting.current = true;
@@ -176,7 +176,7 @@ export default function Sun(props: TableProps & { pilot?: boolean }) {
       {!!size[0] && (
         <>
           <Atelier stage={stage} onState={present} light={!!props.light} />
-          {moving && !table.finished && (
+          {moving && (
             <Passage
               key={moving.id}
               epoch={table.game.epoch}
@@ -201,6 +201,7 @@ export default function Sun(props: TableProps & { pilot?: boolean }) {
                   table.game.players[0]!
                 }
                 change={inspect}
+                motion={moving}
               />
             ) : (
               <Controls ctx={ctx} />

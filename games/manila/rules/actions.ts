@@ -1,3 +1,4 @@
+import { awaitingBid } from '../shared/auction';
 import { CARGOS, CARGO } from './catalog';
 import { occupant, turnSeat, workerCount, type State } from './state';
 import type { Action, CargoId } from './view';
@@ -89,7 +90,9 @@ function pilotActions(s: State): Action[] {
   return actions;
 }
 export function legalActions(s: State, seat: string): Action[] {
-  if (turnSeat(s) !== seat || s.phase === 'ended') return [];
+  if (s.phase === 'auction') {
+    if (!s.seats.includes(seat) || !awaitingBid(s.auction, seat)) return [];
+  } else if (turnSeat(s) !== seat || s.phase === 'ended') return [];
   let actions: Action[] = [];
   if (s.phase === 'financing')
     return s.players[seat]!.shares.filter((x) => !x.mortgaged).map((share) => ({

@@ -1,3 +1,4 @@
+import { awaitingBid } from '../shared/auction';
 import type { TableProps } from '@tablemax/web-host';
 import { insuranceCeiling } from '../ui/presentation';
 import type {
@@ -79,6 +80,17 @@ export function destination(b: BoatView) {
     : (b.destination === 'port' ? '港口' : '修船坞') +
         berths[b.destinationIndex!];
 }
+// Discriminate capture at sea from the captain's later choice of berth.
+export function shipOutcomes(previous: ManilaView, next: ManilaView) {
+  if (previous.voyage !== next.voyage) return [];
+  return next.boats.filter((boat) => {
+    const old = previous.boats.find((b) => b.cargo === boat.cargo);
+    return (
+      old?.destination === 'sea' &&
+      (boat.destination !== 'sea' || (boat.plundered && !old.plundered))
+    );
+  });
+}
 export function actualCost(g: ManilaView, s: SpaceView) {
   return Math.min(
     s.cost,
@@ -87,7 +99,7 @@ export function actualCost(g: ManilaView, s: SpaceView) {
 }
 export function payoutHint(g: ManilaView, b: BoatView) {
   const n = b.crew.length + 1;
-  return '按当前人数，进港每人分 ' + cargo(g, b.cargo).payout / n;
+  return '按当前人数，进港每人分 ₱' + cargo(g, b.cargo).payout / n;
 }
 export function risk(g: ManilaView, space: SpaceView) {
   const boat = g.boats.find((b) => b.cargo === space.cargo);
@@ -95,7 +107,7 @@ export function risk(g: ManilaView, space: SpaceView) {
     case 'cargo':
       return boat ? payoutHint(g, boat) : '进港均分';
     case 'insurance':
-      return `先收 ${space.payout}  送修最多赔 ${insuranceCeiling(g, g.self?.seatId)}`;
+      return `先收 ₱${space.payout}  送修最多赔 ₱${insuranceCeiling(g, g.self?.seatId)}`;
     case 'port':
     case 'shipyard':
       return (
@@ -103,7 +115,7 @@ export function risk(g: ManilaView, space: SpaceView) {
         (space.index + 1) +
         ' 船' +
         (space.kind === 'port' ? '入港' : '送修') +
-        ' 收 ' +
+        ' 收 ₱' +
         space.payout
       );
     case 'pilot':
@@ -224,7 +236,10 @@ export function passage(
   // decisions. Keep the public position readable until actions return.
   const paused = view.paused || Boolean(view.botError);
   const actions =
-    me && me === g.turnSeat && !finished && !paused
+    me &&
+    (g.phase === 'auction' ? awaitingBid(g.auction, me) : me === g.turnSeat) &&
+    !finished &&
+    !paused
       ? (view.actions as Action[])
       : [];
   const acting = actions.length > 0;
@@ -274,12 +289,13 @@ export function passage(
     view.self.role,
     view.self.seatId,
   ].join('/');
-  const scope = [
-    session,
-    view.decisionId ?? view.revision,
-    g.phase,
-    g.turnSeat,
-  ].join('/');
+  // A new price can invalidate an amount without erasing what was typed.
+  const scope =
+    g.phase === 'auction'
+      ? `${session}/auction/${g.voyage}`
+      : [session, view.decisionId ?? view.revision, g.phase, g.turnSeat].join(
+          '/',
+        );
   const version = [session, view.revision, view.decisionId].join(':');
   const page =
     g.phase === 'auction' && !heading
@@ -416,7 +432,7 @@ export function stageModel(p: Passage, d: Draft, show: boolean) {
     host,
     page,
     local: index(me),
-    active: index(g.turnSeat),
+    active: index(g.phase === 'auction' ? g.auction.highBidder : g.turnSeat),
     count: g.seatOrder.length,
     lead: index(g.auction.highBidder),
     bid,

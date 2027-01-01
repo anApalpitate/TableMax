@@ -101,27 +101,19 @@ export function landscape(
   if (publicTable) {
     const head = top + Math.max(6, h * 0.016);
     const bottom = h - Math.max(9, h * 0.02);
-    // With five or six seats, two rows leave enough height for readable
-    // cards. Continue clockwise from the lower left around the outside.
     const crowded = count >= 5 && w >= 960 && w / h > 1.38;
     const bay = crowded ? w * 0.266 : Math.min(w * 0.37, (h - top) * 0.75);
     const center = crowded ? w - bay / 2 : w / 2;
     const margin = w * 0.015;
     const column = (w - bay - margin * 2) / (crowded ? 3 : 2);
-    const left = Math.ceil(count / 2);
+    // Fill each column from the top, retaining the central bay on narrow tables.
+    const rows = crowded ? 2 : Math.ceil(count / 2);
     for (let i = 0; i < count; i++) {
-      const west = i < left;
-      const levels = crowded ? 2 : west ? left : count - left;
+      const x = Math.floor(i / rows);
+      const row = i % rows;
+      const levels = crowded ? rows : Math.min(rows, count - x * rows);
       const step = (bottom - head) / levels;
-      const row = crowded
-        ? i === 0 || i >= 4
-          ? 1
-          : 0
-        : west
-          ? left - i - 1
-          : i - left;
-      const x = crowded ? (i === 0 ? 0 : i < 4 ? i - 1 : 6 - i) : west ? 0 : 1;
-      const cx = margin + (x + 0.5) * column + (!crowded && !west ? bay : 0);
+      const cx = margin + (x + 0.5) * column + (!crowded && x ? bay : 0);
       boards.push(
         fieldBoard(
           cx,

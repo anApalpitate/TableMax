@@ -113,6 +113,7 @@ export function legal(s: State, seat: string): Action[] {
       return [{ type: 'finishGod' }, ...godOptions(s, seat)];
     case 'disaster':
       return discardOptions(s);
+    case 'settlement':
     case 'ended':
       return [];
   }

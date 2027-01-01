@@ -39,7 +39,16 @@ function Notebook({ c, close }: { c: CampProps; close: () => void }) {
           牌堆
         </button>
       </div>
-      <div className="pk-notebook">
+      <div
+        className="pk-notebook"
+        style={
+          {
+            '--seats': t.order.length,
+            '--half-rows': Math.ceil(t.order.length / 2),
+            '--third-rows': Math.ceil(t.order.length / 3),
+          } as CSSProperties
+        }
+      >
         {t.order.map((id) => {
           const score = t.result?.scores[id];
           const seat = t.member(id);
