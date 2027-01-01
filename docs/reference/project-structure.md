@@ -1,6 +1,8 @@
 # 目录职责
 
-## 唯一完整 EXE 交付（2026-10-12）
+<a id="唯一完整-exe-交付2026-10-12"></a>
+
+## 交付目录与代码归属
 
 游戏源码与资源分别归 games/<id>/ 和 assets/。完整载荷的 app/preinstalled-games/ 保存签名目录、预装清单与模块；运行仓库为配置根下的 games/，受管理安装位于安装根 data/games/，旧便携位于旁边 TableMax/games/，均在可替换app之外。内部payload、快照及逐文件清单归 artifacts/package-payloads/ 和构建缓存，完整EXE及本地清单归 artifacts/releases/。分发及恢复规则见[Release流程](release.md)。
 
