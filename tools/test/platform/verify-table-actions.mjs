@@ -1,3 +1,4 @@
+import { checkFieldGuide } from '../support/field-guide.mjs';
 import assert from 'node:assert/strict';
 import { verifyTable, withTable } from '../support/source-table.mjs';
 import { withBlockedSave } from '../support/blocked-save.mjs';
@@ -187,14 +188,7 @@ await verifyTable('catalog', async (env) => {
           assert.equal(await button(dialog, '决策点回退').count(), 0);
           await button(dialog, '规则').click();
           const guide = dialog.locator('.table-guide');
-          await guide.locator('article section img').first().waitFor();
-          const count = await guide
-            .locator('article img')
-            .evaluateAll(async (images) => {
-              await Promise.all(images.map((img) => img.decode()));
-              return images.length;
-            });
-          assert(count >= 3);
+          await checkFieldGuide(guide, id);
           assert((await resources(frame)).some((p) => p.includes('/guide-')));
           await back(frame);
           await button(dialog, '游戏').click();

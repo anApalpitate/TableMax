@@ -176,7 +176,7 @@ export const rules: GameRules = {
     return {
       state,
       decision: {
-        label: `座位 ${before.seatOrder.indexOf(seat) + 1} ${before.phase === 'double' ? '决定组合拍卖' : before.auction?.kind === 'sealed' ? '提交暗标' : '拍卖选择'}之前`,
+        label: `座位 ${before.seatOrder.indexOf(seat) + 1} ${before.phase === 'double' ? '决定是否为双重拍卖补画' : before.auction?.kind === 'sealed' ? '提交暗标' : '拍卖选择'}之前`,
         revealedInformation:
           ['offer', 'add-double', 'bid', 'set-price'].includes(action.type) ||
           (before.auction?.kind === 'sealed' &&

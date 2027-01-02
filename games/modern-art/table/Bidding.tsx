@@ -138,7 +138,7 @@ export function Forecast({ card }: { card: CardFace }) {
           {closing}，{game.auction ? '两幅' : ''}不成交
         </strong>
       ) : game.auction ? (
-        <strong>接任主拍，收全部货款</strong>
+        <strong>补画后由你主持双重拍卖</strong>
       ) : (
         <span>上拍后 {artist.playedCount + 1} 幅</span>
       )}
@@ -166,7 +166,7 @@ function Price({ lot }: { lot: Lot }) {
       return lot.fixedPrice === null ? (
         <>
           请<Seat id={lot.seller} />
-          挂价
+          定价
         </>
       ) : (
         <>
@@ -253,11 +253,11 @@ function Detail({ lot }: { lot: Lot }) {
     case 'sealed':
       return <>全员提交后同时揭晓</>;
     case 'fixed':
-      return <>没人买，主拍要按标价买下</>;
+      return <>无人买入，拍卖师须自购</>;
     case 'once':
-      return <>每人一次，主拍最后报价</>;
+      return <>每人一次，拍卖师最后出价</>;
     case 'double':
-      return <>补画者接任主拍</>;
+      return <>补画者担任拍卖师</>;
   }
 }
 
@@ -300,11 +300,11 @@ function Raise({ lot, amounts }: { lot: Lot; amounts: Money[] }) {
   const bump = (step: number) => edit(String(movePrice(raw, step, min, max)));
   const sealed = lot.kind === 'sealed',
     fixed = lot.kind === 'fixed';
-  const label = sealed ? '密封金额' : fixed ? '挂牌金额' : '出价金额';
+  const label = sealed ? '暗标金额' : fixed ? '一口价金额' : '出价金额';
   const primary = sealed
     ? '投暗标'
     : fixed
-      ? '挂价'
+      ? '定价'
       : lot.kind === 'once'
         ? '报价'
         : '出价';

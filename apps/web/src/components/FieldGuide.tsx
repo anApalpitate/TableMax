@@ -1,11 +1,21 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
+import type { GuideChapter } from '@tablemax/web-host';
 import './table-kit.css';
+import './guide-chapters.css';
 
-type Chapter = readonly [string, string, string];
+type IllustrationData = { src: string; title: string; alt: string };
+const titleOf = (page: GuideChapter) =>
+  'title' in page ? page.title : page[1];
 
-function Illustration({ page, close }: { page: Chapter; close: () => void }) {
+function Illustration({
+  page,
+  close,
+}: {
+  page: IllustrationData;
+  close: () => void;
+}) {
   const modal = useRef<HTMLDialogElement>(null);
-  const [src, title] = page;
+  const { src, title, alt } = page;
   const caption = useId();
   useLayoutEffect(() => {
     const el = modal.current!;
@@ -33,7 +43,7 @@ function Illustration({ page, close }: { page: Chapter; close: () => void }) {
             ×
           </button>
         </header>
-        <img src={src} alt={title + '示意图'} />
+        <img src={src} alt={alt} />
       </div>
     </dialog>
   );
@@ -43,14 +53,14 @@ export function FieldGuide({
   pages,
   theme,
 }: {
-  pages: readonly Chapter[];
+  pages: readonly GuideChapter[];
   theme?: string;
 }) {
   const id = useId();
   const body = useRef<HTMLElement>(null);
   const index = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState(0);
-  const [zoom, enlarge] = useState<Chapter | null>(null);
+  const [zoom, enlarge] = useState<IllustrationData | null>(null);
   const entry = (n: number) => index.current?.querySelectorAll('button')[n];
   const reveal = (i: number) => {
     const pane = body.current;
@@ -83,7 +93,7 @@ export function FieldGuide({
           role="navigation"
           aria-label="规则目录"
         >
-          {pages.map(([, name], i) => (
+          {pages.map((page, i) => (
             <button
               key={i}
               type="button"
@@ -105,7 +115,7 @@ export function FieldGuide({
                 entry(target)?.focus();
               }}
             >
-              {name}
+              {titleOf(page)}
             </button>
           ))}
         </div>
@@ -176,34 +186,41 @@ export function FieldGuide({
         }}
       >
         {pages.map((page, i) => {
-          const [src, name, description] = page;
+          const name = titleOf(page);
+          const rich = 'title' in page;
+          const figure = rich
+            ? page.figure
+            : { src: page[0], alt: name + '示意图' };
           return (
             <section
+              className={rich ? 'tm-chapter' : undefined}
               tabIndex={-1}
               key={i}
               id={id + '-part-' + i}
               aria-labelledby={id + '-title-' + i}
             >
-              <button
-                className="tm-figure"
-                type="button"
-                aria-haspopup="dialog"
-                aria-label={'放大示意图，' + name}
-                onClick={() => enlarge(page)}
-              >
-                <img src={src} alt="" />
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  aria-hidden="true"
+              {figure && (
+                <button
+                  className="tm-figure"
+                  type="button"
+                  aria-haspopup="dialog"
+                  aria-label={'放大示意图，' + name}
+                  onClick={() => enlarge({ title: name, ...figure })}
                 >
-                  <circle cx="10" cy="10" r="6.5" />
-                  <path d="M15 15l6 6M7 10h6M10 7v6" />
-                </svg>
-              </button>
+                  <img src={figure.src} alt={rich ? figure.alt : ''} />
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    aria-hidden="true"
+                  >
+                    <circle cx="10" cy="10" r="6.5" />
+                    <path d="M15 15l6 6M7 10h6M10 7v6" />
+                  </svg>
+                </button>
+              )}
               <div>
                 <h3 id={id + '-title-' + i}>
                   <span aria-hidden="true">
@@ -211,7 +228,7 @@ export function FieldGuide({
                   </span>
                   {name}
                 </h3>
-                <p>{description}</p>
+                {rich ? page.body : <p>{page[2]}</p>}
               </div>
             </section>
           );

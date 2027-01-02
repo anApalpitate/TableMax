@@ -5,7 +5,7 @@ export const modernArtIntroduction = {
     {
       icon: 'auction',
       title: '出画，开启拍卖',
-      text: '轮到你时打出画作，牌面图标决定拍卖方式：公开竞价、暗标、定价等。',
+      text: '打出一幅画，按图标进行公开拍卖、顺序拍卖、暗标拍卖、一口价或双重拍卖。',
     },
     {
       icon: 'painting',

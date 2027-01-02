@@ -7,7 +7,10 @@ import type {
   ModernArtView,
 } from '../ui/view';
 import { getArtist } from '../data/catalog';
+import { auctionNames as names } from '../ui/public/labels';
 import { prices } from '../rules/scoring';
+
+export { names };
 
 export type Game = ModernArtView;
 export type Lot = NonNullable<Game['auction']>;
@@ -17,13 +20,6 @@ export type Money = Extract<Action, { amount: number }>;
 export type Sheet =
   'market' | 'collections' | 'hand' | 'record' | CardFace | { seat: string };
 
-export const names: Record<AuctionKind, string> = {
-  open: '公开',
-  once: '一轮',
-  fixed: '定价',
-  sealed: '暗标',
-  double: '双拍',
-};
 export const pigments: Record<ArtistId, string> = {
   manuel: '#855509',
   sigrid: '#225a9b',
@@ -31,8 +27,7 @@ export const pigments: Record<ArtistId, string> = {
   ramon: '#176451',
   rafael: '#b13817',
 };
-export const auctionName = (kind: AuctionKind) =>
-  kind === 'double' ? '双拍征集' : names[kind] + '拍卖';
+export const auctionName = (kind: AuctionKind) => names[kind];
 export const cardName = (card: CardFace) =>
   getArtist(card.artistId).name +
   ' ' +
@@ -111,7 +106,7 @@ export function seatStatus(game: Game, id: string) {
       game.seatOrder.length;
     if (offset(id) < offset(a.actingSeats[0]!)) return '已过';
   }
-  return a.seller === id ? '主拍' : '候场';
+  return a.seller === id ? '拍卖师' : '候场';
 }
 export function amountKind(action: Action): action is Money {
   return 'amount' in action;

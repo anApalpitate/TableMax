@@ -14,6 +14,11 @@ export function project(s: State, viewer: Viewer): ModernArtView {
     viewer.role === 'player' && s.seatOrder.includes(viewer.seatId)
       ? viewer.seatId
       : null;
+  // Present the current terminology without mutating saved event text.
+  const history = structuredClone(s.history);
+  for (const entry of history) {
+    if (entry.verb === 'double-decline') entry.text = '本次双重拍卖不补画。';
+  }
   return {
     round: s.round,
     phase: s.phase,
@@ -78,7 +83,7 @@ export function project(s: State, viewer: Viewer): ModernArtView {
       : null,
     finalCash: s.phase === 'ended' ? { ...s.cash } : null,
     winners: [...s.winners],
-    latest: s.history.length ? structuredClone(s.history.at(-1)!) : null,
-    history: structuredClone(s.history),
+    latest: history.at(-1) ?? null,
+    history,
   };
 }

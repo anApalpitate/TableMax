@@ -81,6 +81,19 @@ describe('Modern Art risk boundaries', () => {
       );
     }
   });
+  it('uses the current auction name for past declines without editing the save', () => {
+    const state = apply(
+      offer(fixture([[['manuel', 'double']], filler, filler])),
+      { type: 'decline-double' },
+      'S1',
+    );
+    const past = state.history.at(-1)!;
+    past.text = '本次不加入组合拍卖。';
+    const display = view(state);
+    expect(display.latest?.text).toBe('本次双重拍卖不补画。');
+    expect(display.history.at(-1)).toEqual(display.latest);
+    expect(past.text).toBe('本次不加入组合拍卖。');
+  });
   it('ends immediately when a double first card is the fifth; no second card is consumed', () => {
     let s = fixture(
       [

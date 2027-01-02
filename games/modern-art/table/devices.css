@@ -55,6 +55,7 @@
 }
 .ma-rack > header {
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
   min-height: 44px;
@@ -63,6 +64,9 @@
 }
 .ma-rack > header > strong {
   font-size: max(18px, 1.16em);
+}
+.ma-rack > header select {
+  width: auto;
 }
 .ma-salon select {
   cursor: pointer;
@@ -120,6 +124,13 @@
 .ma-work .ma-artist,
 .ma-work .ma-method {
   gap: 0.1em;
+}
+.ma-work .ma-method {
+  flex-wrap: wrap;
+  text-wrap: balance;
+}
+.ma-work .ma-method b {
+  white-space: nowrap;
 }
 .ma-work .ma-artist {
   font-family: Georgia, serif;
@@ -759,6 +770,13 @@
 }
 .ma-signature {
   display: none;
+}
+/* Keep the selected painting and its full auction name above the action row. */
+@container desk (height<300px) {
+  .ma-rack:has(.ma-decide) .ma-work .ma-print {
+    max-width: 30cqh;
+    align-self: center;
+  }
 }
 @container desk (height<260px) or (width<375px) {
   .ma-rack .ma-work {

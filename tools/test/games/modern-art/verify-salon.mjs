@@ -112,6 +112,22 @@ async function chooseAction(
       if (client.device === 'phone') await preview.tap();
       else await preview.click();
       assert.equal(await preview.getAttribute('aria-pressed'), 'true');
+      await preview.evaluate(async (work) => {
+        await new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        );
+        const method = work.querySelector('.ma-method');
+        const area = work.closest('.ma-scrollworks').getBoundingClientRect();
+        const label = method.getBoundingClientRect();
+        if (
+          method.scrollWidth > method.clientWidth + 1 ||
+          label.top < area.top - 1 ||
+          label.bottom > area.bottom + 1
+        )
+          throw Error(
+            'Selected auction type is clipped: ' + method.textContent,
+          );
+      });
       control = rack.locator('.ma-go');
       break;
     }
@@ -123,7 +139,8 @@ async function chooseAction(
     case 'sealed-bid': {
       const field = desk.getByRole('textbox', {
         name:
-          { sealed: '密封金额', fixed: '挂牌金额' }[auction.kind] ?? '出价金额',
+          { sealed: '暗标金额', fixed: '一口价金额' }[auction.kind] ??
+          '出价金额',
         exact: true,
       });
       if (!checkedPrices.has(auction.kind)) {

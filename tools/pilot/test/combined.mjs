@@ -1,3 +1,4 @@
+import { checkFieldGuide } from '../../test/support/field-guide.mjs';
 import assert from 'node:assert/strict';
 import { additions } from '../library.mjs';
 import {
@@ -38,12 +39,7 @@ for (const game of requested.length ? requested : additions) {
       assert.equal(await revision(phone), frozen);
       await button(phone, '桌面菜单').tap();
       await button(phone, '玩法').tap();
-      const images = phone.locator('.pilot-guide img');
-      await images.first().waitFor();
-      assert((await images.count()) >= 3);
-      await images.evaluateAll((els) =>
-        Promise.all(els.map((img) => img.decode())),
-      );
+      await checkFieldGuide(phone.locator('.pilot-guide'), game);
       await button(phone, /回到桌面/).tap();
       assert.equal(await revision(host), frozen);
       await button(phone, '继续游戏').tap();

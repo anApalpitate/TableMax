@@ -115,7 +115,7 @@ export function Works({
                 <ArtistMark artistId={card.artistId} />
               </span>
               <AuctionMark kind={card.auctionKind} />
-              {names[card.auctionKind]}
+              <span>{names[card.auctionKind]}</span>
               {game.roundResult && (
                 <b>+{game.roundResult.values[card.artistId]}</b>
               )}

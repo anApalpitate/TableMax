@@ -13,6 +13,7 @@ import {
 import type { GameHost, GameClient, GameHostSlots } from './types';
 import { presentationServices } from './presentation-services';
 export type {
+  GuideChapter,
   TableProps,
   GameHost,
   GameClient,

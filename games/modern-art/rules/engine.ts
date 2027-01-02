@@ -253,7 +253,7 @@ export class AuctionFlow {
       note(s, seat, 'double-add', '加入同画家画作，接任拍卖师。', a.cards);
       if (!this.match.finishIfNeeded()) this.configure();
     } else if (action.type === 'decline-double') {
-      note(s, seat, 'double-decline', '本次不加入组合拍卖。');
+      note(s, seat, 'double-decline', '本次双重拍卖不补画。');
       if (++a.index === a.queue.length) this.sell(a.seller, 0);
     } else if (action.type === 'sealed-bid') {
       a.sealedBids[seat] = action.amount;
@@ -282,14 +282,7 @@ export class AuctionFlow {
       a.highBidder = seat;
       a.bidRevision++;
       a.passes = [];
-      note(
-        s,
-        seat,
-        'bid',
-        `公开出价 ${action.amount}。`,
-        a.cards,
-        action.amount,
-      );
+      note(s, seat, 'bid', `出价 ${action.amount}。`, a.cards, action.amount);
       if (a.kind === 'once' && ++a.index === a.queue.length)
         this.sell(seat, action.amount);
     } else if (action.type === 'pass') {

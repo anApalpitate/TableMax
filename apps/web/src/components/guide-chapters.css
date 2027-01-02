@@ -1,0 +1,177 @@
+/* Only structured chapters opt in. Artwork, when present, follows the text on a short screen. */
+.tm-guide article section.tm-chapter {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  background: var(--paper);
+  padding: clamp(12px, 1.6vw, 22px);
+  font-size: 17px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.tm-guide .tm-chapter > div {
+  min-width: 0;
+}
+.tm-guide .tm-chapter > .tm-figure {
+  order: 1;
+  justify-self: center;
+}
+.tm-guide .tm-chapter img {
+  max-height: 154px;
+}
+@media (min-width: 940px) and (min-height: 540px) {
+  .tm-guide article section.tm-chapter:has(.tm-figure) {
+    grid-template-columns: minmax(0, 1fr) 31%;
+  }
+}
+.tm-guide .tm-chapter h3 {
+  font-weight: 850;
+  margin: 0 0 10px;
+  color: var(--trim);
+}
+.tm-guide .tm-chapter h3 span {
+  font-variant-numeric: tabular-nums;
+}
+.tm-guide .tm-chapter h4 {
+  font-size: 18px;
+  font-weight: 800;
+  margin: 14px 0 3px;
+  line-height: 1.45;
+  color: var(--trim);
+}
+.tm-guide .tm-chapter :is(h3, aside) + h4,
+.tm-guide .tm-chapter aside h4 {
+  margin-top: 0;
+}
+.tm-guide .tm-chapter p {
+  font-size: inherit;
+  line-height: inherit;
+  text-wrap: pretty;
+}
+.tm-guide .tm-chapter p + p {
+  margin-top: 6px;
+}
+.tm-guide .tm-chapter strong {
+  font-weight: 850;
+}
+.tm-guide .tm-chapter em {
+  font-style: normal;
+  font-size: max(18px, 1em);
+  font-weight: 850;
+  color: #006462;
+}
+.tm-guide .tm-chapter mark {
+  color: #713900;
+  background: #ffe8ac;
+  border-radius: 4px;
+  padding: 0 0.12em;
+  font-weight: 750;
+  box-decoration-break: clone;
+}
+.tm-guide .tm-chapter aside {
+  margin-top: 12px;
+  padding: 10px 14px;
+  background: #f2f3f4;
+  border-left: 4px solid #899597;
+  border-radius: 4px 9px 9px 4px;
+}
+.tm-guide .tm-chapter aside h4 {
+  color: #344449;
+}
+.tm-guide .tm-chapter small {
+  display: block;
+  margin-top: 14px;
+  border-top: 1px solid var(--wash);
+  padding-top: 8px;
+  font-size: 16px;
+}
+.tm-guide .tm-chapter ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  list-style: none;
+  padding: 8px 0;
+  margin: 4px 0;
+  font-weight: 800;
+  color: var(--trim);
+}
+.tm-guide .tm-chapter li:not(:last-child)::after {
+  content: ' →';
+}
+.tm-guide .tm-chapter dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  margin: 8px 0;
+  line-height: 1.5;
+  background: color-mix(in srgb, var(--wash) 46%, var(--paper));
+  border-radius: 8px;
+}
+.tm-guide .tm-chapter :is(dt, dd) {
+  padding: 8px 10px;
+  margin: 0;
+}
+.tm-guide .tm-chapter dt {
+  font-weight: 800;
+  color: var(--trim);
+  background: var(--wash);
+}
+.tm-guide .tm-chapter dd {
+  position: relative;
+  padding-left: 28px;
+}
+.tm-guide .tm-chapter dd::before {
+  position: absolute;
+  left: 6px;
+  content: '→';
+  color: var(--trim);
+}
+.tm-guide .tm-chapter dt:not(:first-of-type),
+.tm-guide .tm-chapter dd:not(:first-of-type) {
+  border-top: 2px solid var(--paper);
+}
+.tm-guide .tm-chapter table {
+  table-layout: fixed;
+  font-size: inherit;
+  border-spacing: 3px;
+  width: 100%;
+  max-width: 32em;
+  margin: 8px auto;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.tm-guide .tm-chapter :is(th, td) {
+  padding: 4px 0;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--paper), var(--wash));
+  text-align: center;
+}
+.tm-guide .tm-chapter :is(th, td:has(strong)) {
+  background: var(--wash);
+  color: var(--trim);
+}
+.tm-guide .tm-chapter aside table {
+  max-width: 17em;
+}
+.tm-guide .tm-chapter aside td {
+  background: white;
+  border: 1px solid #c3d1cc;
+  font-weight: 700;
+  font-size: 18px;
+}
+.tm-guide .tm-chapter aside td:has(strong) {
+  background: var(--wash);
+  border-color: var(--trim);
+}
+@media (max-height: 540px), (max-width: 800px) {
+  .tm-guide article section.tm-chapter {
+    padding: 10px 12px;
+    font-size: 16px;
+    line-height: 1.5;
+  }
+  .tm-guide .tm-chapter img {
+    max-height: 94px;
+  }
+  .tm-guide .tm-chapter :is(dt, dd) {
+    padding-block: 6px;
+  }
+}

@@ -84,7 +84,7 @@ export function AuctionTheme({
       )}
       {kind === 'once' && (
         <>
-          <div className="ma-theme__ring" aria-label="顺时针一次出价席位">
+          <div className="ma-theme__ring" aria-label="顺序拍卖出价席位">
             <svg viewBox="0 0 180 150" aria-hidden="true">
               <path d="M90 17a58 58 0 1 1-45 21" />
               <path d="m38 31 7 8 10-3" />
@@ -170,7 +170,7 @@ export function AuctionTheme({
                   <>
                     {identity(acting)}
                     <span>
-                      {acting === auction.seller ? '卖家自购' : '正在询价'}
+                      {acting === auction.seller ? '拍卖师自购' : '正在询价'}
                     </span>
                   </>
                 ) : (
@@ -179,7 +179,7 @@ export function AuctionTheme({
             </div>
           )}
           <span className="ma-theme__caption">
-            顺时针询价 → 无人买入则卖家按原价自购
+            顺时针询价 → 无人买入则拍卖师按原价自购
           </span>
         </>
       )}
@@ -193,7 +193,7 @@ export function AuctionTheme({
                   artistPresentation[auction.cards[0]!.artistId].color,
               } as CSSProperties
             }
-            aria-label="同画家双拍配对"
+            aria-label="双重拍卖的同画家配对"
           >
             <span>
               <ArtistMark artistId={auction.cards[0]!.artistId} />
@@ -204,7 +204,7 @@ export function AuctionTheme({
           <strong>
             {artistPresentation[auction.cards[0]!.artistId].shortName}
           </strong>
-          <span>同画家，非双拍</span>
+          <span>同画家，不能是双重拍卖</span>
           <div className="ma-theme__lead">
             {message ??
               (acting ? (

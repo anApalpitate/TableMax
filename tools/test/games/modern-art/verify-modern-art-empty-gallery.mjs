@@ -629,8 +629,8 @@ async function geometry(page, label, requested, display, expectedCards, seats) {
       assert.ok(
         description.includes(
           {
-            open: '公开竞价',
-            once: '一次出价',
+            open: '公开拍卖',
+            once: '顺序拍卖',
             sealed: '暗标拍卖',
             fixed: '一口价',
             double: '双重拍卖',

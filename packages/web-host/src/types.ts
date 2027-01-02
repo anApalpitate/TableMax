@@ -95,12 +95,20 @@ export interface GameSetupSettingsProps {
   disabled: boolean;
   onChange(value: JsonValue): void;
 }
+export type GuideChapter =
+  | readonly [string, string, string]
+  | {
+      title: string;
+      body: ReactNode;
+      figure?: { src: string; alt: string };
+    };
+
 export interface GameClient {
   /** Loaded on entry to a running table, never for lobby settings or bot help. */
   table?: {
     scene(): Promise<{ default: ComponentType<TableProps> }>;
     guide(): Promise<{
-      default: readonly (readonly [string, string, string])[];
+      default: readonly GuideChapter[];
     }>;
     Preferences?: ComponentType<{ role: GameHost['role'] }>;
     theme?: string;

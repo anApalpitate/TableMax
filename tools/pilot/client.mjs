@@ -10,6 +10,7 @@ const inputs = [
   'tools/pilot/library.mjs',
   ...additions.flatMap((id) => ['games/' + id, 'assets/games/' + id]),
   'apps/web/src/components/table-kit.css',
+  'apps/web/src/components/guide-chapters.css',
   'apps/web/src/components/FieldGuide.tsx',
   'apps/web/src/components/EnvironmentSetting.tsx',
   'apps/web/src/session/roomTone.ts',

@@ -119,7 +119,7 @@ function Header() {
         ) : lot ? (
           <>
             <Seat id={lot.seller} />
-            主拍
+            拍卖师
           </>
         ) : game.turnSeat ? (
           <>

@@ -16,7 +16,7 @@ import nile from '../../../assets/games/ra/tiles/nile.webp?url';
 import pharaoh from '../../../assets/games/ra/tiles/pharaoh.webp?url';
 
 /** Only the first voyage and the first epoch, in the order the choices arise. */
-type Notes = [string, string, string][];
+type Notes = readonly import('@tablemax/web-host').GuideChapter[];
 const extraBooks = import.meta.glob<{ default: Notes }>(
   '../../../games/*/table/guide.ts',
 );

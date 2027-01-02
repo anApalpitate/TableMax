@@ -633,9 +633,9 @@ export function AuctionStage({
             {opening}
           </h2>
           <p
-            title={`拍卖人 ${sellerNumber === null ? '' : `${sellerNumber} `}${names[auction.seller] ?? '玩家'}`}
+            title={`拍卖师 ${sellerNumber === null ? '' : `${sellerNumber} `}${names[auction.seller] ?? '玩家'}`}
           >
-            拍卖人{' '}
+            拍卖师{' '}
             {sellerNumber !== null && (
               <>
                 <b
