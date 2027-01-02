@@ -427,7 +427,8 @@ function Fleet() {
                     : '空船'}
               </span>
               {!!g.dice.length && (
-                <span>
+                <span className="mh-history">
+                  已掷
                   {g.dice.map((die) => (
                     <Die
                       key={die.movement}

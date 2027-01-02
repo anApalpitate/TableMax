@@ -6,8 +6,9 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  names,
   seatColors,
-  palette,
+  type CargoId,
   type Draft,
   type Passage,
   type StageModel,
@@ -219,19 +220,29 @@ const pips = [
   [0, 2, 4, 6, 8],
   [0, 2, 3, 5, 6, 8],
 ];
+// Same cargo colours as the physical dice in the harbour.
+const diceInk = {
+  nutmeg: '#cf5c20',
+  silk: '#ae3762',
+  ginseng: '#dee1ca',
+  jade: '#148362',
+};
 export function Die({
   cargo,
   n,
 }: {
-  cargo: keyof typeof palette;
-  n: number | undefined;
+  cargo: CargoId;
+  n: number | '?' | undefined;
 }) {
   if (!n) return null;
+  const ink = cargo === 'ginseng' ? '#19212b' : '#fffbe3';
   return (
     <svg
       className="mh-die"
       role="img"
-      aria-label={n + ' 点'}
+      aria-label={
+        names[cargo] + (n === '?' ? '，第三掷待投' : '，' + n + ' 点')
+      }
       viewBox="0 0 24 24"
     >
       <rect
@@ -241,17 +252,27 @@ export function Die({
         height="22"
         rx="4"
         stroke="#ffe8bc"
-        fill={palette[cargo]}
+        fill={diceInk[cargo]}
       />
-      {pips[n]?.map((i) => (
-        <circle
-          key={i}
-          cx={6 + 6 * (i % 3)}
-          cy={6 + 6 * Math.floor(i / 3)}
-          r={n === 1 ? 3 : 2}
-          fill="#fffbe3"
+      {n === '?' ? (
+        <path
+          d="M7.9 8.7C8 3.8 16.4 3.8 16.4 8.5C16.4 11.8 12 11.3 12 14.6M12 18.6v.1"
+          stroke={ink}
+          strokeWidth="2.8"
+          strokeLinecap="round"
+          fill="none"
         />
-      ))}
+      ) : (
+        pips[n]?.map((i) => (
+          <circle
+            key={i}
+            cx={6 + 6 * (i % 3)}
+            cy={6 + 6 * Math.floor(i / 3)}
+            r={n === 1 ? 3 : 2}
+            fill={ink}
+          />
+        ))
+      )}
     </svg>
   );
 }

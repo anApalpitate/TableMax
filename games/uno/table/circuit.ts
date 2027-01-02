@@ -1,7 +1,7 @@
 import { Miniature as K } from '@tablemax/web-host';
 import { COLORS, type Card, type UnoView } from '../types';
 import { pigment, seatColors } from './paint';
-import { type Frame, type Box } from './layout';
+import { fanAngle, type Frame, type Box } from './layout';
 import {
   source,
   recipient,
@@ -17,7 +17,6 @@ import {
   face,
   halo,
   axle,
-  arrow,
   colorBase,
   raceCar,
   stack,
@@ -166,7 +165,7 @@ export function carScale(f: Frame) {
     : Math.min(f.w * 0.053, f.inner * 0.107);
 }
 // The lightweight cars and animated lights share the projected lap with the 3D models.
-export function playerLap(f: Frame, direction: UnoView['direction']) {
+export function raceLap(f: Frame, direction: UnoView['direction']) {
   const road = circuitTrack(f);
   function at(theta: number, r = 1) {
     const [x, y] = f.lens.screen(road.coord(theta, r));
@@ -175,13 +174,27 @@ export function playerLap(f: Frame, direction: UnoView['direction']) {
   }
   const count = f.points.length;
   const spacing = K.tau / count;
-  const steps = count >= 4 ? 1 : count === 3 ? 2 : 3;
+  const steps = Math.min(3, Math.floor((f.publicTable ? 12 : 6) / count));
   const cars = f.points.map((p) => at(p.angle));
-  const lights = f.points.flatMap((p) =>
-    Array.from({ length: steps }, (_, i) =>
-      at(p.angle + (spacing * (i + 1)) / (steps + 1), 1.055),
-    ),
-  );
+  // Leave the side nameplates clear whether they sit above or below a driver.
+  type Seat = Frame['points'][number];
+  const gap = (p: Seat, neighbor: Seat) =>
+    f.publicTable &&
+    Math.abs(p.dx) > 0.9 &&
+    (p.dy < -0.15 ? neighbor.dy < p.dy : neighbor.dy > p.dy + 0.1)
+      ? 0.24
+      : 0;
+  const lights = f.points.flatMap((p, index) => {
+    const next = f.points[(index + 1) % count]!;
+    const start = gap(p, next);
+    const end = 1 - gap(next, p);
+    return Array.from({ length: steps }, (_, i) =>
+      at(
+        p.angle + spacing * mix(start, end, (i + 1) / (steps + 1)),
+        f.publicTable ? 1.02 : 1.055,
+      ),
+    );
+  });
   return { cars, lights, radius: road.radius };
 }
 // Reuse the projection of the inside kerb for the passing highlight.
@@ -216,32 +229,8 @@ function park(scene: K.Diorama, driver: Driver, elapsed: number) {
     return sin(PI * limit((elapsed - phase * 405) / 207));
   }
   const road = circuitTrack(f);
-  const { radius } = road;
+  // Direction lights live in the projected SVG. Keep WebGL asleep between moves.
   scene.put(lap, road.object);
-  const gap = (2 * PI) / points.length;
-  // Idle player lights run in CSS so the rest of the scene can sleep.
-  if (publicTable)
-    for (let i = 0; i < points.length * 3; i++) {
-      const theta =
-        points[Math.floor(i / 3)]!.angle + (gap * ((i % 3) + 1)) / 4;
-      const at = road.coord(theta, 1.061);
-      const pulse = sweep(theta);
-      at[1] += 1 + pulse * radius * 0.065;
-      const tangent = Math.atan2(
-        sin(theta),
-        (cos(theta) * road.object.z[2]) / road.object.x[0],
-      );
-      scene.put(
-        arrow,
-        pose(
-          at,
-          radius * 0.155 * (1 + pulse * 0.56),
-          0,
-          -Math.PI / 2 - tangent + (sign < 0 ? PI : 0),
-        ),
-        pulse * 0.87,
-      );
-    }
   for (const [i, p] of points.entries()) {
     const seat = g.seatOrder[i]!,
       active = seat === g.turnSeat;
@@ -464,7 +453,7 @@ export function draw(d: Driver, now: number) {
         lift = focused === card.id || held?.id === card.id;
       if (held?.id === card.id) continue;
       const step = lift ? -0.142 : live ? -0.08 : 0.043;
-      const rotation = (i - (cards.length - 1) / 2) * 0.014;
+      const rotation = fanAngle(i, cards.length);
       const incoming = cue?.travel.received.indexOf(card.id) ?? -1;
       if (
         incoming >= 0 &&

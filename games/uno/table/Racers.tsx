@@ -2,11 +2,13 @@ import { memo } from 'react';
 import type { UnoView } from '../types';
 import type { Frame } from './layout';
 import { seatInk } from './paint';
-import { carScale, playerLap, lapPath } from './circuit';
+import { carScale, raceLap, lapPath } from './circuit';
 
 export const Racers = memo(function Racers({ f, g }: { f: Frame; g: UnoView }) {
-  const { cars, lights, radius } = playerLap(f, g.direction);
-  const size = carScale(f);
+  const { cars, lights, radius } = raceLap(f, g.direction);
+  const size = carScale(f) * (f.publicTable ? 0.75 : 1);
+  const lane = lapPath(f, g, 1) + 'Z';
+  const lightSize = radius * (f.publicTable ? 0.008 : 0.0155);
   const place = (
     { x, y, angle }: { x: number; y: number; angle: number },
     scale: number,
@@ -27,15 +29,22 @@ export const Racers = memo(function Racers({ f, g }: { f: Frame; g: UnoView }) {
       data-way={g.direction}
       viewBox={'0 0 ' + f.w + ' ' + f.h}
     >
-      <path
-        className="u8-paper-track"
-        d={lapPath(f, g, 1)}
-        strokeWidth={radius * 0.31}
-        stroke="#143951"
-        fill="none"
-      />
+      <g className="u8-paper-track" fill="none">
+        {f.publicTable && (
+          <>
+            <path d={lane} strokeWidth={radius * 0.4} stroke="#ffeac7" />
+            <path
+              d={lane}
+              strokeWidth={radius * 0.4}
+              stroke="#ca392f"
+              strokeDasharray={radius * 0.16}
+            />
+          </>
+        )}
+        <path d={lane} strokeWidth={radius * 0.31} stroke="#143951" />
+      </g>
       {lights.map((p, i) => (
-        <g key={i} transform={place(p, radius * 0.0155)}>
+        <g key={i} transform={place(p, lightSize)}>
           <path
             className="u8-beacon"
             d="M-4 -7 4 0 -4 7"

@@ -15,7 +15,7 @@ import {
   signed,
   type Action,
 } from './voyage';
-import { BookMark, Die, Peso, Seat, useChart } from './signs';
+import { BookMark, Peso, Seat, useChart } from './signs';
 import { BondCheck } from './tally';
 import { nextGrade } from './accounts';
 
@@ -66,7 +66,9 @@ export function Mast({
       <h2>{p.name}</h2>
       <span className="mh-journal">第 {g.voyage} 航次</span>
       {g.boats.length > 0 && (
-        <span className="mh-journal">航行 {g.movement} / 3</span>
+        <span className="mh-journal">
+          {p.page === 'pilot' ? '第三掷待投' : '已掷 ' + g.movement + ' / 3'}
+        </span>
       )}
       {(art === 'loading' || art === 'fallback') && (
         <span className="mh-art-state" role="status">
@@ -419,7 +421,7 @@ function PlayerActions({ send, near }: { send: Send; near: string }) {
           <span className="mh-proposal">
             {spent
               ? pilotLabel(g, d.moves)
-              : '可调 ' + limit + ' 格，越过 13 即入港'}
+              : '可调 ' + limit + ' 格，过 13 入港，领航后再掷骰'}
           </span>
           {!!spent && (
             <button
@@ -506,9 +508,9 @@ function Observers() {
       case 'board':
         return '停在 13 格，可免费登空舱或留守';
       case 'pilot-small':
-        return '可移动一船一格';
+        return '可移动一船一格，领航后再掷骰';
       case 'pilot-large':
-        return '可调整两格，可分两船';
+        return '可调两格，领航后再掷骰';
       case 'plunder':
         return '船长逐船决定送港或送修';
       case 'financing':
@@ -522,22 +524,7 @@ function Observers() {
         return '';
     }
   };
-  const die = g.dice.at(-1);
-  return (
-    <>
-      <span>{headline()}</span>
-      {die && (
-        <span className="mh-roll">
-          第 {die.movement} 掷{' '}
-          {g.boats.map((b) => (
-            <span key={b.cargo}>
-              {names[b.cargo]} <Die cargo={b.cargo} n={die.values[b.cargo]} />
-            </span>
-          ))}
-        </span>
-      )}
-    </>
-  );
+  return <span>{headline()}</span>;
 }
 
 export function Rail({

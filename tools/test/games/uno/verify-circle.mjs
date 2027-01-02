@@ -10,7 +10,7 @@ import {
 } from '../../support/source-table.mjs';
 import { beginFrameSample } from '../../support/frame-sample.mjs';
 import { beginPlaybackSample } from '../../support/playback-sample.mjs';
-import { watchMotion } from '../../support/motion-check.mjs';
+import { watchMotion, motionShot } from '../../support/motion-check.mjs';
 import { withBlockedSave } from '../../support/blocked-save.mjs';
 
 // Sample the public render only. The local visual clock is stepped during a
@@ -201,6 +201,164 @@ function layout(root) {
     overflow: document.documentElement.scrollWidth - innerWidth,
   };
 }
+
+// Check the running clocks before sampling both ends of the visible pulse.
+// Only local CSS animation times change. The real room and game run as usual.
+async function guidance(env, client, revision, mode, direction = 1) {
+  const table = client.frame.locator('.u8-table[data-guide=true]');
+  await table.waitFor();
+  const host = client.device === 'host';
+  const art = await table.getAttribute('data-art');
+  const lane = table.locator('.u8-racers');
+  assert.equal(await lane.getAttribute('data-way'), String(direction));
+  assert.equal(
+    await lane.locator('.u8-paper-car:visible').count(),
+    art === 'painted' ? 0 : 6,
+  );
+  assert.equal(
+    await lane.locator('.u8-paper-car[data-active=true]').count(),
+    1,
+  );
+  if (host) {
+    assert.equal(
+      await table
+        .locator('.u8-held, [data-only=true], [data-u=draw], [data-u=accept]')
+        .count(),
+      0,
+    );
+    assert.equal(
+      await table.locator('.u8-marker[data-active=true]').count(),
+      1,
+    );
+  } else {
+    assert.equal(await table.locator('.u8-rival + .u8-rival').count(), 4);
+    const legal = table.locator('.u8-held[data-legal=true]');
+    if (mode === 'play') assert.ok(await legal.count());
+    else assert.equal(await legal.count(), 0);
+    assert.equal(
+      await table.locator('[data-only=true]').count(),
+      mode === 'play' ? 0 : 1,
+    );
+  }
+  const metrics = await table.evaluate(
+    async (root, { mode, direction }) => {
+      const lights = [...root.querySelectorAll('.u8-beacon')];
+      const playing = mode === 'play';
+      const target = playing
+        ? root.querySelector('.u8-held[data-legal=true]')
+        : root.querySelector('[data-only=true]');
+      const pseudo = mode === 'accept' ? null : '::before';
+      const names = ['u8-direction', 'u8-ready', 'u8-edge', 'u8-draw-guide'];
+      const animations = root
+        .getAnimations({ subtree: true })
+        .filter((a) => names.includes(a.animationName));
+      await Promise.all(animations.map((a) => a.ready));
+      const start = animations.map((a) => a.currentTime);
+      await new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done)),
+      );
+      const running = animations.every(
+        (a, i) =>
+          a.playState === 'running' &&
+          a.currentTime > start[i] &&
+          a.effect.getTiming().iterations === Infinity,
+      );
+      const sweep = lights.map((light) =>
+        parseFloat(getComputedStyle(light).animationDelay),
+      );
+      const ordered = sweep.every(
+        (delay, i) => !i || direction * (delay - sweep[i - 1]) > 0,
+      );
+      const valid = [...root.querySelectorAll('.u8-held')].every(
+        (el) =>
+          (getComputedStyle(el, '::before').animationName === 'u8-edge') ===
+          (el.dataset.legal === 'true'),
+      );
+      const badges = [...root.querySelectorAll('.u8-marker')].map((el) =>
+        el.getBoundingClientRect(),
+      );
+      const visible = lights.every((light) => {
+        const b = light.getBoundingClientRect();
+        return (
+          b.width > 0 &&
+          b.height > 0 &&
+          b.left >= 0 &&
+          b.right <= innerWidth &&
+          b.top >= 0 &&
+          b.bottom <= innerHeight &&
+          badges.every(
+            (rect) =>
+              b.left >= rect.right ||
+              b.right <= rect.left ||
+              b.bottom <= rect.top ||
+              b.top >= rect.bottom,
+          )
+        );
+      });
+      for (const a of animations) a.pause();
+      await Promise.all(animations.map((a) => a.ready));
+      function sample(peak) {
+        for (const a of animations) {
+          const t = a.effect.getTiming();
+          a.currentTime =
+            t.duration *
+            (peak ? (a.animationName === 'u8-direction' ? 0.18 : 0.5) : 0);
+        }
+        const light = getComputedStyle(lights[0]);
+        return {
+          stroke: light.stroke,
+          width: parseFloat(light.strokeWidth),
+          opacity: target
+            ? parseFloat(getComputedStyle(target, pseudo).opacity)
+            : null,
+        };
+      }
+      return {
+        running,
+        ordered,
+        valid,
+        visible,
+        lights: lights.length,
+        base: sample(false),
+        peak: sample(true),
+      };
+    },
+    { mode, direction },
+  );
+  try {
+    assert.ok(
+      metrics.running && metrics.ordered && metrics.valid && metrics.visible,
+      JSON.stringify(metrics),
+    );
+    assert.equal(metrics.lights, host ? 12 : 6);
+    assert.notEqual(metrics.base.stroke, metrics.peak.stroke);
+    assert.ok(metrics.base.width < metrics.peak.width);
+    if (!host)
+      assert.ok(
+        metrics.peak.opacity - metrics.base.opacity > 0.25,
+        JSON.stringify(metrics),
+      );
+    await motionShot(
+      env,
+      client,
+      mode + '-' + art + (direction === -1 ? '-reverse' : ''),
+      revision,
+      metrics,
+    );
+  } finally {
+    await table.evaluate((root) => {
+      for (const a of root.getAnimations({ subtree: true }))
+        if (
+          a.playState === 'paused' &&
+          ['u8-direction', 'u8-ready', 'u8-edge', 'u8-draw-guide'].includes(
+            a.animationName,
+          )
+        )
+          a.play();
+    });
+  }
+}
+
 await verifyTable('uno', async (env) => {
   const scene = 'circle';
   await withTable(
@@ -300,6 +458,41 @@ await verifyTable('uno', async (env) => {
       await desk.frame.locator('.u8-table[data-art=paper]').waitFor();
       await phone.frame.locator('.u8-table[data-quiet=true]').waitFor();
       for (const c of clients) await snap(c, 'start');
+      const flatHost = await open('host', hostToken, { surface: 'flat' });
+      await flatHost.frame.locator('.u8-marker').first().waitFor();
+      await snap(flatHost, 'flat');
+      await flatHost.page.emulateMedia({ reducedMotion: 'no-preference' });
+      await guidance(env, flatHost, host().revision, 'track');
+      await guidance(env, admin, host().revision, 'track');
+      await flatHost.page.close();
+      for (const device of ['desktop', 'phone']) {
+        for (const surface of ['flat', 'spatial']) {
+          const c =
+            device === 'phone' && surface === 'flat'
+              ? phone
+              : await open(device, reverseSeat, { surface });
+          await c.page.emulateMedia({ reducedMotion: 'no-preference' });
+          const art = surface === 'flat' ? 'paper' : 'painted';
+          await c.frame
+            .locator('.u8-table[data-art=' + art + '][data-guide=true]')
+            .waitFor();
+          await guidance(env, c, host().revision, 'play');
+          const legal = c.frame.locator('.u8-held[data-legal=true]').first();
+          await legal.focus();
+          assert.equal(
+            await legal.evaluate(
+              (el) => getComputedStyle(el, '::before').animationName,
+            ),
+            'none',
+          );
+          await legal.blur();
+          if (c !== phone) await c.page.close();
+          else {
+            await phone.page.emulateMedia({ reducedMotion: 'reduce' });
+            await phone.frame.locator('.u8-table[data-quiet=true]').waitFor();
+          }
+        }
+      }
       const lane = phone.frame.locator('.u8-racers');
       const lights = lane.locator('.u8-beacon');
       assert.equal(await lane.locator('.u8-paper-car:visible').count(), 6);
@@ -427,6 +620,7 @@ await verifyTable('uno', async (env) => {
         1,
       );
       assert.equal(await phone.frame.locator('.u8-table canvas').count(), 0);
+      await guidance(env, admin, host().revision, 'track', -1);
       await snap(desk, 'turn');
       await save(desk, card(desk, 'blue-draw-two-b'));
       await admin.frame.locator('.u8-levy').waitFor();
@@ -754,14 +948,26 @@ await verifyTable('uno', async (env) => {
         flight(env, 'leave', host().revision, async ({ animated }) => {
           assert(animated.includes('u8-close-hand'));
           assert(animated.includes('u8-uncover'));
-          const under = phone.frame.locator('.u8-discard .u8-under');
-          assert(await under.isVisible());
-          assert.equal(await under.innerText(), oldFace);
-          const start = await phone.frame
+          // Read all four observations in the same rendered frame. Holding CSS
+          // keyframes doesn't stop the room or the receipt's expiry timer.
+          const sample = await phone.frame
             .locator('.u8-flight')
-            .evaluate((el) => el.offsetLeft + el.offsetWidth / 2);
-          assert(Math.abs(start - pos.x - pos.width / 2) < 2);
-          assert.equal(await phone.frame.locator('.u8-held').count(), 6);
+            .evaluate((el) => {
+              const under = document.querySelector('.u8-discard .u8-under');
+              return {
+                visible: under.checkVisibility({ visibilityProperty: true }),
+                text: under.innerText,
+                start: el.offsetLeft + el.offsetWidth / 2,
+                hand: document.querySelectorAll('.u8-held').length,
+              };
+            });
+          assert(sample.visible);
+          assert.equal(sample.text, oldFace);
+          assert(
+            Math.abs(sample.start - pos.x - pos.width / 2) < 2,
+            JSON.stringify({ sample, pos }),
+          );
+          assert.equal(sample.hand, 6);
         }),
         noTurn(env, 'skip', host().revision),
       ]);
@@ -875,6 +1081,12 @@ await verifyTable('uno', async (env) => {
       assert.equal(await cards.count(), 0);
       assert.equal(await stack.getAttribute('data-only'), 'true');
       assert.equal(await animation(), 'u8-draw-guide');
+      await guidance(env, phone, host().revision, 'draw');
+      const desk = await open('desktop', tokens[0], { surface: 'flat' });
+      await desk.frame.locator('.u8-table[data-art=paper]').waitFor();
+      await desk.page.emulateMedia({ reducedMotion: 'no-preference' });
+      await guidance(env, desk, host().revision, 'draw');
+      await desk.page.close();
       await phone.capture('only-draw', layout);
       await phone.page.emulateMedia({ reducedMotion: 'reduce' });
       await phone.frame.locator('.u8-table[data-quiet=true]').waitFor();
@@ -912,6 +1124,12 @@ await verifyTable('uno', async (env) => {
         'u8-draw-guide',
       );
       assert(await c.frame.locator('[data-u=draw]').isDisabled());
+      await guidance(env, c, host().revision, 'accept');
+      const desk = await open('desktop', tokens[2], { surface: 'spatial' });
+      await desk.frame.locator('.u8-table[data-art=painted]').waitFor();
+      await desk.page.emulateMedia({ reducedMotion: 'no-preference' });
+      await guidance(env, desk, host().revision, 'accept');
+      await desk.page.close();
       await c.capture('forced', layout);
       await c.page.emulateMedia({ reducedMotion: 'reduce' });
       await c.frame.locator('.u8-table[data-quiet=true]').waitFor();

@@ -117,6 +117,8 @@ export function fitted(
   };
 }
 export type Frame = ReturnType<typeof fitted>;
+export const fanAngle = (i: number, count: number) =>
+  (i - (count - 1) / 2) * 0.014;
 export function pileOrder(hand: Card[], ids: readonly string[]) {
   const fresh = hand.filter((c) => !ids.includes(c.id));
   const rest = ids.flatMap((id) => hand.find((c) => c.id === id) ?? []);

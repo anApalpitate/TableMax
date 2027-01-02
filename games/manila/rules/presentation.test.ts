@@ -10,6 +10,7 @@ import {
   risk,
   stageModel,
   shipOutcomes,
+  voyageReceipt,
 } from '../table/voyage';
 import {
   berthLabel,
@@ -89,6 +90,55 @@ describe('Manila saved presentation boundaries', () => {
     expect(shipOutcomes(after, landed)).toEqual([landed.boats[1]]);
     expect(shipOutcomes(landed, after)).toEqual([]);
     expect(shipOutcomes(before, { ...after, voyage: 2 })).toEqual([]);
+  });
+  it('keeps old faces out of decisions and shows a new roll only on its own voyage', () => {
+    const g = publicView(fresh());
+    g.boats = g.cargos.slice(0, 3).map((c) => ({
+      cargo: c.id,
+      position: 11,
+      destination: 'sea',
+      destinationIndex: null,
+      crew: [],
+      plundered: false,
+    }));
+    const values = Object.fromEntries(g.boats.map((b, i) => [b.cargo, 4 + i]));
+    g.movement = 2;
+    g.dice = [
+      { movement: 1, values },
+      { movement: 2, values },
+    ];
+    for (const phase of [
+      'place',
+      'board',
+      'pilot-small',
+      'pilot-large',
+    ] as const) {
+      g.phase = phase;
+      const p = passage(
+        {
+          gameView: g,
+          instanceId: 'harbor',
+          branch: 1,
+          revision: 8,
+          self: { role: 'host' },
+          seats: seats.map((id) => ({ id, name: id })),
+          actions: [],
+        } as unknown as Parameters<typeof passage>[0],
+        false,
+      );
+      expect(
+        stageModel(p, initialDraft(g), true).boats.map((b) => b.die),
+      ).toEqual([0, 0, 0]);
+      expect(voyageReceipt(g, structuredClone(g)).roll).toBeUndefined();
+    }
+    const third = { movement: 3, values };
+    const next = { ...g, movement: 3, dice: [...g.dice, third] };
+    expect(voyageReceipt(g, next).roll).toEqual(third);
+    expect(voyageReceipt(next, g).roll).toBeUndefined();
+    expect(
+      voyageReceipt(g, { ...next, voyage: g.voyage + 1 }).roll,
+    ).toBeUndefined();
+    expect(voyageReceipt(g, { ...next, dice: g.dice }).roll).toBeUndefined();
   });
   it('keeps a paused or ungranted captain read-only until the same seat may decide', () => {
     const gameView = project(fresh(), { role: 'player', seatId: 'A' });

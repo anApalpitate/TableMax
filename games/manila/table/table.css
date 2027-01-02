@@ -286,8 +286,7 @@
   margin: 0;
 }
 .mh-cap,
-.mh-guide,
-.mh-roll {
+.mh-guide {
   font-size: var(--text);
   font-weight: 700;
   color: #744431;
@@ -1148,7 +1147,6 @@
   }
   .mh-mast .mh-top-button span,
   .mh-mast .mh-firing,
-  .mh-rail .mh-roll,
   .mh-controls .mh-guide {
     display: none;
   }
@@ -1443,15 +1441,6 @@
   }
 }
 
-.mh-plaque .mh-last-die {
-  display: inline-block;
-  font: 700 16px/1.12 var(--tm-ui);
-  color: #ffeaa4;
-  padding: 0 4px;
-  margin-inline-start: 5px;
-  background: #012835;
-  border-radius: 4px;
-}
 .mh-player .mh-seat > span {
   font-size: clamp(16px, 1.25cqw, 34px);
 }
@@ -1785,9 +1774,6 @@
   box-shadow:
     inset 0 0 0 2px #ffea80,
     inset 0 -3px #ae601d;
-}
-.mh-plain .mh-plaque .mh-seal[aria-pressed='true'] .mh-last-die {
-  color: #fff2c8;
 }
 .mh-plain .mh-lane .mh-seal,
 .mh-plain .mh-load .mh-seal {
@@ -2319,10 +2305,6 @@
   height: 1.4em;
   filter: drop-shadow(0 1px 0 #613417);
 }
-.mh-table .mh-roll > span {
-  white-space: nowrap;
-  margin-inline-start: 0.55em;
-}
 .mh-table .mh-paper-body .mh-fleet {
   grid-template-columns: 1fr 0.8fr minmax(8.3em, 2fr) 1fr;
 }
@@ -2377,6 +2359,109 @@
   .mh-view .mh-post .mh-fare .tm-player-mark img {
     width: 1.32em;
     height: 1.32em;
+  }
+}
+
+.mh-table .mh-lane .mh-die {
+  width: clamp(24px, 7cqh, 42px);
+  height: auto;
+  filter: drop-shadow(0 2px 0 #001829);
+}
+.mh-history {
+  display: flex;
+  align-items: center;
+  gap: 0.15em;
+  flex-wrap: wrap;
+}
+.mh-throw {
+  pointer-events: none;
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  margin: auto;
+  width: fit-content;
+  height: fit-content;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(5.5em, 1fr));
+  padding: 0.5em 0.9em 0.7em;
+  font-size: var(--call);
+  text-align: center;
+  color: var(--ivory);
+  background: radial-gradient(ellipse at top, #236c6b, #0d3244 83%);
+  border: 2px solid #f4ca7b;
+  border-radius: 1em;
+  box-shadow:
+    inset 0 0 0 4px #12383d,
+    0 4px #87562c,
+    0 10px 26px #07222abb;
+  animation: mh-land 1650ms ease both;
+}
+.mh-throw strong {
+  grid-column: 1/-1;
+  color: var(--coin);
+  margin-bottom: 0.25em;
+}
+.mh-throw > div {
+  display: grid;
+  gap: 0.25em;
+  justify-items: center;
+  perspective: 260px;
+}
+.mh-throw > div + div {
+  border-inline-start: 1px solid #ffdf8c63;
+}
+.mh-table .mh-toss .mh-die {
+  width: clamp(38px, 9cqh, 88px);
+  height: auto;
+  filter: drop-shadow(0 3px 0 #092530);
+}
+.mh-toss {
+  animation: mh-toss 490ms ease-out both;
+}
+.mh-crossing {
+  position: relative;
+  width: 86%;
+  height: 1.32em;
+  border-bottom: 2px solid #7adcd7;
+}
+.mh-crossing i {
+  position: absolute;
+  display: flex;
+  bottom: 0;
+  width: 2.4em;
+  left: calc((100% - 2.4em) * var(--to));
+  animation: mh-sail 560ms 490ms ease-in-out both;
+}
+@keyframes mh-sail {
+  from {
+    left: calc((100% - 2.4em) * var(--from));
+  }
+  to {
+    left: calc((100% - 2.4em) * var(--to));
+  }
+}
+.mh-throw > div > span:last-child {
+  animation: mh-reveal 220ms 740ms ease-out both;
+}
+@keyframes mh-toss {
+  from {
+    transform: translateY(-35%) rotateX(460deg) rotateZ(-85deg);
+  }
+  70% {
+    transform: translateY(4%) rotateX(-25deg) rotateZ(10deg);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes mh-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-0.26em);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 

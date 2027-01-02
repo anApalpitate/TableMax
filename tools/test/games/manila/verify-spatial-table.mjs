@@ -1,4 +1,4 @@
-import { motionShot } from '../../support/motion-check.mjs';
+import { motionShot, watchMotion } from '../../support/motion-check.mjs';
 import { seed, names, sequence, voyageGame } from './voyage-fixture.mjs';
 import { checkBidEntry } from '../../support/bid-entry.mjs';
 import assert from 'node:assert/strict';
@@ -174,6 +174,10 @@ async function sampleHarbor(client, label, mode) {
 async function delayedFleet(open, token, host, submissions) {
   const snapshot = [host().revision, submissions()];
   const reader = await open('phone', token, { surface: 'spatial' });
+  // Finish the initial navigation before intercepting the reload's worker.
+  await reader.frame
+    .locator('.mh-view[data-render=stage]')
+    .waitFor({ timeout: 45000 });
   const page = reader.page;
   let release;
   const gate = new Promise((ok) => {
@@ -468,12 +472,18 @@ await verifyTable('manila', async (env) => {
         view(first).self.seatId,
       ]);
       assert.deepEqual(silk.boats[1].crew, before.boats[1].crew);
-      await Promise.all([ready(captain), ready(admin), mate.sync()]);
-      await captain.page.waitForTimeout(58);
-      await motionShot(env, captain, 'captain-leap', host().revision, {
-        motion: 'boarding',
-      });
-      await flash(env, 'captain-landed', host().revision);
+      // The glint lives only from 552–955 ms on the captain's renderer.
+      // Do not gate its sample on either peer's GPU or the leap screenshot.
+      await Promise.all([
+        ready(admin),
+        mate.sync(),
+        flash(env, 'captain-landed', host().revision),
+        ready(captain).then(() =>
+          motionShot(env, captain, 'captain-leap', host().revision, {
+            motion: 'boarding',
+          }),
+        ),
+      ]);
       await slot(mate, 'jade').waitFor();
       assert.equal(await boardable(captain).count(), 0);
       assert.equal(await boardable(mate).count(), 2);
@@ -498,6 +508,175 @@ await verifyTable('manila', async (env) => {
       await ready(admin);
       await admin.page.waitForTimeout(960);
       await admin.capture('both-aboard', () => true);
+      assert.equal(await admin.frame.locator('.mh-lane .mh-die').count(), 0);
+      const crew = [admin, captain, mate];
+      const pendingDice = async (c) => {
+        const dice = c.frame.locator('.mh-lane .mh-die');
+        assert.deepEqual(
+          await dice.evaluateAll((nodes) =>
+            nodes.map((el) => el.getAttribute('aria-label')),
+          ),
+          ['丝绸', '翡翠', '人参'].map((n) => n + '，第三掷待投'),
+        );
+        assert.equal(
+          await c.frame.locator('.mh-throw,.mh-roll,.mh-last-die').count(),
+          0,
+        );
+        const visible = await dice.evaluateAll((nodes) =>
+          nodes.map((el) => {
+            const r = el.getBoundingClientRect(),
+              lane = el.closest('.mh-lane').getBoundingClientRect();
+            return (
+              r.width >= 23 &&
+              r.left >= lane.left - 1 &&
+              r.right <= lane.right + 1 &&
+              r.top >= lane.top - 1 &&
+              r.bottom <= lane.bottom + 1
+            );
+          }),
+        );
+        assert.deepEqual(visible, [true, true, true]);
+      };
+      for (let i = 0; i < names.length; i++) {
+        const post =
+          actor() === first
+            ? 'pilot-small'
+            : actor() === second
+              ? 'pilot-large'
+              : null;
+        await play((a) =>
+          post ? a.type === 'place' && a.space === post : a.type === 'pass',
+        );
+      }
+      assert.equal(host().gameView.phase, 'pilot-small');
+      await Promise.all([ready(admin), ready(captain), mate.sync()]);
+      for (const c of crew) {
+        await pendingDice(c);
+        await c.capture('pilot', () => true);
+      }
+      await captain.frame.locator('[data-journal]').click();
+      await captain.frame.getByRole('button', { name: '船队与岗位' }).click();
+      const history = captain.frame.locator('.mh-history .mh-die');
+      assert.equal(await history.count(), 6);
+      assert.deepEqual(
+        await history.evaluateAll((nodes) =>
+          nodes.map((el) => el.getAttribute('aria-label')),
+        ),
+        landed.boats.flatMap((b, i) =>
+          landed.dice.map(
+            (d) =>
+              ['丝绸', '翡翠', '人参'][i] + '，' + d.values[b.cargo] + ' 点',
+          ),
+        ),
+      );
+      await captain.capture('history', () => true);
+      await captain.frame.getByRole('button', { name: '合上账册' }).click();
+      await captain.page.setViewportSize({ width: 568, height: 320 });
+      await captain.measureScreen(() => true);
+      await ready(captain);
+      await pendingDice(captain);
+      await captain.frame.getByRole('button', { name: '丝绸后退一格' }).tap();
+      await pendingDice(captain);
+      const pilot = (c) => c.frame.locator('[data-act=pilot]');
+      await captain.commit(pilot(captain), { observer: admin });
+      assert.equal(committed().phase, 'pilot-large');
+      assert.deepEqual(committed().dice, landed.dice);
+      await Promise.all([ready(admin), ready(captain), mate.sync()]);
+      for (const c of crew) await pendingDice(c);
+      await captain.capture('large-short', () => true);
+      await mate.frame.getByRole('button', { name: '翡翠后退一格' }).click();
+      await withBlockedSave(env, 'fleet', async () => {
+        await pilot(mate).click();
+        await mate.frame
+          .getByRole('alert')
+          .filter({ hasText: '未保存，可重试' })
+          .waitFor();
+        assert.deepEqual(committed().dice, landed.dice);
+        await pendingDice(mate);
+      });
+      const observers = [admin, captain];
+      const throws = await Promise.all(
+        observers.map((c) =>
+          watchMotion(
+            c,
+            '.mh-throw',
+            ['mh-land', 'mh-toss', 'mh-reveal', 'mh-sail'],
+            1090,
+          ),
+        ),
+      );
+      const arrivals = await Promise.all(
+        observers.map((c) =>
+          watchMotion(c, '.mh-landings', ['mh-land', 'mh-moor'], 860),
+        ),
+      );
+      await mate.commit(pilot(mate), { observer: admin });
+      const saved = committed();
+      assert.equal(saved.dice.length, 3);
+      const actual = saved.dice[2];
+      await Promise.all(
+        observers.map(async (c, i) => {
+          const receipt = c.frame.locator('.mh-throw');
+          await receipt.waitFor();
+          assert.deepEqual(
+            await receipt
+              .locator('.mh-die')
+              .evaluateAll((nodes) =>
+                nodes.map((el) => el.getAttribute('aria-label')),
+              ),
+            saved.boats.map(
+              (b, i) =>
+                ['丝绸', '翡翠', '人参'][i] +
+                '，' +
+                actual.values[b.cargo] +
+                ' 点',
+            ),
+          );
+          assert.equal(await c.frame.locator('.mh-landings').count(), 0);
+          await throws[i](
+            env,
+            'third-roll',
+            host().revision,
+            ({ animated }) => {
+              assert.equal(
+                animated.filter((name) => name === 'mh-toss').length,
+                3,
+              );
+              assert.equal(
+                animated.filter((name) => name === 'mh-reveal').length,
+                3,
+              );
+            },
+          );
+          await arrivals[i](env, 'landings', host().revision, async () => {
+            assert.equal(await receipt.count(), 0);
+            assert.deepEqual(
+              await c.frame
+                .locator('.mh-landings [data-landing]')
+                .evaluateAll((nodes) => nodes.map((el) => el.dataset.landing)),
+              saved.boats.map((b) => b.destination),
+            );
+          });
+        }),
+      );
+      await mate.sync();
+      assert.equal(
+        await mate.frame.locator('.mh-throw,.mh-landings').count(),
+        0,
+      );
+      await captain.page.reload();
+      await captain.sync();
+      await captain.frame.locator('.mh-table').waitFor();
+      assert.equal(
+        await captain.frame.locator('.mh-throw,.mh-landings').count(),
+        0,
+      );
+      env.report.pilots = {
+        pending: 3,
+        history: 6,
+        final: actual,
+        phase: saved.phase,
+      };
       env.report.doubleBoarding = {
         positions: [13, 13, 13],
         choices: [3, 2],

@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
 import { nextGrade } from './accounts';
 import { Vessel } from './Vessel';
-import { Peso, Post, Seat, Seal, useChart } from './signs';
+import { Die, Peso, Post, Seat, Seal, useChart } from './signs';
 import {
   actualCost,
   adjust,
@@ -129,7 +129,6 @@ function Course({ b }: { b: BoatView }) {
   const open = g.spaces.find((x) => x.cargo === id && !x.occupant);
   const fee = s ? actualCost(g, s) : open?.cost;
   const pay = cargo(g, id).payout;
-  const tick = g.dice.at(-1)?.values[id];
   const sailing = b.destination === 'sea';
   const aboard = !!p.me && b.crew.includes(p.me);
   const loc = sailing
@@ -168,7 +167,6 @@ function Course({ b }: { b: BoatView }) {
             {b.destination === 'sea' && (
               <i className="mh-distance">{b.position}</i>
             )}
-            {!anchors && tick && <span className="mh-last-die">骰 {tick}</span>}
           </b>
           {place &&
           b.destination === 'sea' &&
@@ -179,7 +177,9 @@ function Course({ b }: { b: BoatView }) {
               <span>均分₱{pay}</span>
             </span>
           ) : (
-            <span>{line}</span>
+            <span>
+              {p.page === 'pilot' && <Die cargo={id} n="?" />} {line}
+            </span>
           )}
         </Seal>
         {sailing && (

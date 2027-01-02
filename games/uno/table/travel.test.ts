@@ -3,7 +3,7 @@ import { context, fixture } from '../rules/test-fixtures';
 import { applyAction } from '../rules/engine';
 import { legalActions, project } from '../rules';
 import type { TableProps } from '@tablemax/web-host';
-import { draw, playerLap } from './circuit';
+import { draw, raceLap } from './circuit';
 import { raceCar } from './toys';
 import { decisions } from './decisions';
 import { getCard } from '../data/catalog';
@@ -133,60 +133,80 @@ it('guides a forced penalty only when the turn has no stacking or challenge opti
   expect(penalty('green-8-a', 'wild-draw-four-1')('b').penaltyOnly).toBe(false);
 });
 
-it('draws one car per player and reverses the lights without moving the seats', () => {
-  for (const [w, h] of [
-    [568, 320],
-    [844, 390],
-    [1280, 720],
-  ] as const)
-    for (let n = 2; n <= 6; n++) {
-      const hands = Object.fromEntries(
-        Array.from({ length: n }, (_, i) => [
-          'seat' + i,
-          ['red-' + (i + 1) + '-b'],
-        ]),
-      );
-      const g = project(fixture(hands), { role: 'player', seatId: 'seat0' });
-      const f = fitted(w, h, false, n, 1, 'pit');
-      const turn = playerLap(f, 1);
-      const back = playerLap(f, -1);
-      expect(back.cars.map((p) => [p.x, p.y])).toEqual(
-        turn.cars.map((p) => [p.x, p.y]),
-      );
-      for (const [i, light] of turn.lights.entries()) {
-        expect(Math.cos(light.angle - back.lights[i]!.angle)).toBeLessThan(
-          -0.99,
+it.each([false, true])(
+  'draws one car per player and reverses the lights without moving the seats (public=%s)',
+  (publicTable) => {
+    for (const [w, h] of [
+      [568, 320],
+      [844, 390],
+      [1280, 720],
+    ] as const)
+      for (let n = 2; n <= 6; n++) {
+        const hands = Object.fromEntries(
+          Array.from({ length: n }, (_, i) => [
+            'seat' + i,
+            ['red-' + (i + 1) + '-b'],
+          ]),
         );
-        expect(light.y).toBeGreaterThan(f.bar);
-        expect(light.y).toBeLessThan(f.h - f.tray - 46);
+        const g = project(
+          fixture(hands),
+          publicTable
+            ? { role: 'public' }
+            : { role: 'player', seatId: 'seat0' },
+        );
+        const f = fitted(
+          w,
+          h,
+          publicTable,
+          n,
+          publicTable ? 0 : 1,
+          publicTable ? 'track' : 'pit',
+        );
+        const turn = raceLap(f, 1);
+        const back = raceLap(f, -1);
+        expect(turn.cars).toHaveLength(n);
+        expect(turn.lights.length).toBeGreaterThanOrEqual(n);
+        const bottom = publicTable ? f.h : f.h - f.tray - 46;
+        expect(back.cars.map((p) => [p.x, p.y])).toEqual(
+          turn.cars.map((p) => [p.x, p.y]),
+        );
+        for (const [i, light] of turn.lights.entries()) {
+          expect(Math.cos(light.angle - back.lights[i]!.angle)).toBeLessThan(
+            -0.99,
+          );
+          expect(light.y).toBeGreaterThan(f.bar);
+          expect(light.y).toBeLessThan(bottom);
+          expect(light.x).toBeGreaterThan(0);
+          expect(light.x).toBeLessThan(f.w);
+        }
+        const scene = draw(
+          {
+            g,
+            f,
+            cards: g.self?.hand ?? [],
+            total: publicTable ? 0 : 1,
+            legal: new Set(),
+            focused: '',
+            picked: '',
+            held: null,
+            cue: null,
+          },
+          0,
+        );
+        for (const [i, p] of turn.cars.entries()) {
+          const instance = scene.groups.get(raceCar(i))!.items;
+          expect(instance).toHaveLength(13);
+          const [x, y] = f.lens.screen([
+            instance[9]!,
+            instance[10]!,
+            instance[11]!,
+          ]);
+          expect(x).toBeCloseTo(p.x);
+          expect(y).toBeCloseTo(p.y);
+          expect(instance[12]).toBe(i === 0 ? 0.32 : 0);
+          expect(p.y).toBeGreaterThan(f.bar);
+          expect(p.y).toBeLessThan(bottom);
+        }
       }
-      const scene = draw(
-        {
-          g,
-          f,
-          cards: g.self!.hand,
-          total: 1,
-          legal: new Set(),
-          focused: '',
-          picked: '',
-          held: null,
-          cue: null,
-        },
-        0,
-      );
-      for (const [i, p] of turn.cars.entries()) {
-        const instance = scene.groups.get(raceCar(i))!.items;
-        expect(instance).toHaveLength(13);
-        const [x, y] = f.lens.screen([
-          instance[9]!,
-          instance[10]!,
-          instance[11]!,
-        ]);
-        expect(x).toBeCloseTo(p.x);
-        expect(y).toBeCloseTo(p.y);
-        expect(instance[12]).toBe(i === 0 ? 0.32 : 0);
-        expect(p.y).toBeGreaterThan(f.bar);
-        expect(p.y).toBeLessThan(f.h - f.tray - 46);
-      }
-    }
-});
+  },
+);

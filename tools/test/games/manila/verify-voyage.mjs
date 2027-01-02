@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
-import { verifyTable, withTable, digest } from '../../support/source-table.mjs';
+import { withBlockedSave } from '../../support/blocked-save.mjs';
+import { verifyTable, withTable } from '../../support/source-table.mjs';
 import { paintedTable } from '../../support/table-scene.mjs';
 import { seed, names, sequence, voyageGame } from './voyage-fixture.mjs';
 const scene = 'voyage',
@@ -18,231 +16,139 @@ const position = (state) =>
       passengers: crew.length,
     }),
   );
-function inspect(root) {
-  const doc = root.ownerDocument;
-  const bounds = (el) => {
-    if (!el) return null;
-    const b = el.getBoundingClientRect();
-    return { x: b.x, y: b.y, w: b.width, h: b.height };
-  };
-  const axis = root.querySelector('.mn-harbor').dataset.mnAxis;
-  const lanes = [...root.querySelectorAll('.mn-lane')].map((lane) => {
-    const boat = lane.querySelector('.mn-boat');
-    const ink = lane.querySelector('.mn-boat picture img');
-    const box = bounds(ink);
-    const tags = [...lane.querySelectorAll('[data-mn-cell]')];
-    const visible = tags.filter((el) => {
-      const s = getComputedStyle(el);
-      return (
-        el.offsetWidth &&
-        el.offsetHeight &&
-        s.visibility !== 'hidden' &&
-        Number(s.opacity) > 0
-      );
-    });
-    const collisions = visible
-      .filter((el) => {
-        const range = doc.createRange();
-        range.selectNodeContents(el);
-        const b = range.getBoundingClientRect();
-        return (
-          b.width &&
-          box.x < b.right &&
-          box.x + box.w > b.left &&
-          box.y < b.bottom &&
-          box.y + box.h > b.top
-        );
-      })
-      .map((el) => el.dataset.mnCell);
-    return {
-      cargo: lane.dataset.mnCargo,
-      boat: bounds(boat),
-      art: box,
-      loaded: ink.naturalWidth > 0,
-      position: boat.style.getPropertyValue('--boat-position'),
-      state: lane.dataset.mnLaneState,
-      dice: bounds(lane.querySelector('.mn-die')),
-      track: bounds(lane.querySelector('.mn-track')),
-      marks: tags.length,
-      numbers: visible.map((el) => el.dataset.mnCell),
-      collisions,
-    };
-  });
-  return {
-    width: doc.defaultView.innerWidth,
-    height: doc.defaultView.innerHeight,
-    overflow: doc.documentElement.scrollWidth - doc.defaultView.innerWidth,
-    axis,
-    lanes,
-  };
-}
-
-async function record(page, work, directoryName) {
-  const client = await page.context().newCDPSession(page);
-  const frames = [];
-  client.on('Page.screencastFrame', ({ data, sessionId, metadata }) => {
-    void client.send('Page.screencastFrameAck', { sessionId }).catch(() => {});
-    frames.push({
-      time: metadata.timestamp,
-      bytes: Buffer.from(data, 'base64'),
+// Read the current scene and the actual projected course. The old HTML
+// board is absent when a release supplies a Godot table.
+async function chart(c, label) {
+  await c.frame
+    .locator('.mh-view[data-render=stage] canvas[data-renderer]')
+    .waitFor();
+  const lanes = await c.capture(label, (root) => {
+    const doc = root.ownerDocument;
+    return [...root.querySelectorAll('.mh-lane,.mh-boarding')].map((el) => {
+      const r = el.getBoundingClientRect();
+      return {
+        name: el.dataset.spot,
+        position: el.querySelector('.mh-distance')?.textContent,
+        visible:
+          r.width > 0 &&
+          r.height > 0 &&
+          r.left >= -1 &&
+          r.right <= innerWidth + 1 &&
+          r.top >= -1 &&
+          r.bottom <= innerHeight + 1,
+        overflow: doc.documentElement.scrollWidth - innerWidth,
+        stale: el.querySelectorAll('.mh-die').length,
+      };
     });
   });
-  await client.send('Page.startScreencast', {
-    format: 'jpeg',
-    quality: 93,
-    everyNthFrame: 1,
-  });
-  return async () => {
-    await client.send('Page.stopScreencast');
-    await client.detach();
-    const directory = join(work, directoryName);
-    await mkdir(directory);
-    const shots = [];
-    for (const [i, f] of frames.entries()) {
-      const name = 'frame-' + i + '.jpg';
-      await writeFile(join(directory, name), f.bytes);
-      shots.push({
-        name,
-        ms: Math.round((f.time - frames[0].time) * 1000),
-        sha256: digest(f.bytes),
-      });
-    }
-    await writeFile(join(directory, 'frames.json'), JSON.stringify(shots));
-    return {
-      count: shots.length,
-      duration: shots.at(-1)?.ms,
-      index: digest(JSON.stringify(shots)),
-    };
-  };
+  assert.equal(lanes.length, 3);
+  for (const l of lanes)
+    assert(l.visible && l.overflow <= 1 && !l.stale, JSON.stringify(lanes));
+  return lanes;
 }
-
-async function trace(client) {
-  await client.frame.locator('.mn-screen').evaluate((el) => {
+async function startTrace(c) {
+  return c.frame.evaluateHandle(() => {
     const frames = [];
-    const collisions = new Set();
-    el.voyageCollisions = collisions;
     const start = performance.now();
-    const sample = (time) => {
-      const boats = [...el.querySelectorAll('.mn-boat')].map((n) => {
-        const r = n.getBoundingClientRect();
-        const hull = n.querySelector('.mn-model');
-        const graphic = (hull ?? n).getBoundingClientRect();
-        if (hull?.dataset.voyaging === 'true') {
-          const ink = hull.querySelector('picture img').getBoundingClientRect();
-          for (const cell of n
-            .closest('.mn-lane')
-            .querySelectorAll('[data-mn-cell]')) {
-            const style = getComputedStyle(cell);
-            if (
-              !cell.offsetWidth ||
-              style.visibility === 'hidden' ||
-              Number(style.opacity) === 0
-            )
-              continue;
-            const range = el.ownerDocument.createRange();
-            range.selectNodeContents(cell);
-            const b = range.getBoundingClientRect();
-            if (
-              b.width &&
-              b.left < ink.right &&
-              b.right > ink.left &&
-              b.top < ink.bottom &&
-              b.bottom > ink.top
-            )
-              collisions.add(n.dataset.mnCargo + ':' + cell.dataset.mnCell);
-          }
-        }
-        return [
-          +(r.x + r.width / 2).toFixed(1),
-          +(r.y + r.height / 2).toFixed(1),
-          n.dataset.mnLocalEffect ?? '',
-          +(graphic.x + graphic.width / 2).toFixed(1),
-          +(graphic.y + graphic.height / 2).toFixed(1),
-          hull?.dataset.voyaging === 'true',
-        ];
-      });
+    let id;
+    function sample() {
+      const roll = document.querySelector('.mh-throw');
+      const scene = document.querySelector('.mh-table');
+      const boats = Array.from(
+        roll?.querySelectorAll('.mh-crossing i') ?? [],
+        (el) => {
+          const line = el.parentElement.getBoundingClientRect();
+          const hull = el.getBoundingClientRect();
+          const digit =
+            el.parentElement.nextElementSibling.getBoundingClientRect();
+          const die =
+            el.parentElement.previousElementSibling.getBoundingClientRect();
+          return {
+            x: (hull.x - line.x) / (line.width - hull.width),
+            loaded:
+              !!el.querySelector('svg') && hull.width > 0 && hull.height > 0,
+            overlaps:
+              hull.bottom > digit.top + 1 ||
+              (hull.top < die.bottom - 1 &&
+                getComputedStyle(el.parentElement.previousElementSibling)
+                  .transform === 'none'),
+          };
+        },
+      );
       frames.push({
-        ms: +(time - start).toFixed(2),
-        motion: el.dataset.motion,
+        ms: Math.round(performance.now() - start),
+        phase: scene?.dataset.phase,
         boats,
+        faces: Array.from(roll?.querySelectorAll('.mh-die') ?? [], (n) =>
+          n.getAttribute('aria-label'),
+        ),
+        arrival: !!document.querySelector('.mh-landings'),
       });
-      if (performance.now() - start < 3600) requestAnimationFrame(sample);
+      id = requestAnimationFrame(sample);
+    }
+    sample();
+    return () => {
+      cancelAnimationFrame(id);
+      return frames;
     };
-    el.trackFrames = frames;
-    requestAnimationFrame(sample);
   });
 }
-async function readTrace(client) {
-  const { frames, collisions, reduced } = await client.frame
-    .locator('.mn-screen')
-    .evaluate((el) => ({
-      frames: el.trackFrames,
-      collisions: [...el.voyageCollisions],
-      reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
-    }));
-  const gaps = frames
-    .slice(1)
-    .map((f, i) => f.ms - frames[i].ms)
-    .sort((a, b) => a - b);
-  return {
-    device: client.device,
-    collisions,
-    reduced,
-    frames,
-    active: frames.filter((f) => f.motion === 'sail').length,
-    p95: gaps[Math.ceil(gaps.length * 0.95) - 1],
-    over33: gaps.filter((g) => g > 1000 / 30).length,
-    modelPoses: frames[0].boats.map(
-      (_, index) =>
-        new Set(frames.map((f) => f.boats[index].slice(3, 5).join(' '))).size,
-    ),
-    poses: frames[0].boats.map(
-      (_, index) =>
-        new Set(frames.map((f) => f.boats[index].slice(0, 2).join(' '))).size,
-    ),
-  };
-}
-
-function checkTravel(trace) {
-  const { device, frames, modelPoses, reduced } = trace;
-  assert.deepEqual(trace.collisions, [], device + ' sailing through digits');
-  assert.equal(reduced, device === 'phone-reduced');
-  const axis = 0;
-  for (const [i, count] of modelPoses.entries()) {
-    const moving = frames.filter((f) => f.boats[i][5]);
-    if (reduced) {
-      assert.equal(moving.length, 0);
-      assert.equal(count, 2);
-      continue;
+async function checkTravel(c, stop, before, after) {
+  const frames = await stop.evaluate((done) => done());
+  await stop.dispose();
+  const motion = frames.filter((f) => f.boats.length);
+  assert.equal(frames[0].phase, 'place');
+  assert.equal(frames.at(-1).phase, 'board');
+  const arrival = frames.find((f) => f.arrival);
+  if (c.device === 'phone-reduced') {
+    assert.equal(motion.length, 0);
+    assert(!arrival);
+  } else {
+    assert(
+      motion.length > 2 && arrival && arrival.ms > motion.at(-1).ms,
+      c.device + ' roll before arrival',
+    );
+    for (const f of motion) {
+      assert.equal(f.boats.length, 3);
+      assert(
+        f.boats.every((b) => b.loaded && !b.overlaps),
+        JSON.stringify(f),
+      );
+      assert.deepEqual(
+        f.faces,
+        after.boats.map(
+          (b, i) =>
+            ['丝绸', '翡翠', '人参'][i] +
+            '，' +
+            after.dice[1].values[b.cargo] +
+            ' 点',
+        ),
+      );
     }
-    assert(
-      moving.length > 2 && count > 2,
-      device + ' must show intermediate poses',
-    );
-    const start = frames[0].boats[i][axis + 3];
-    const end = frames.at(-1).boats[i][axis + 3];
-    const path = moving.map((f) => f.boats[i][axis + 3]);
-    assert(
-      Math.abs(path[0] - start) < 2,
-      device +
-        ' boat ' +
-        i +
-        ' jumped at departure: ' +
-        start +
-        ' to ' +
-        path[0],
-    );
-    assert(
-      path.some(
-        (p) =>
-          (p - start) / (end - start) > 0.2 &&
-          (p - start) / (end - start) < 0.8,
-      ),
-      device + ' skipped midcourse',
-    );
-    assert.equal(frames.at(-1).boats[i][5], false);
-    assert(end > start, device + ' wrong direction');
+    for (const [i, b] of before.boats.entries()) {
+      const path = motion.map((f) => f.boats[i].x * 14);
+      const end = after.boats[i].position;
+      assert(
+        Math.abs(path[0] - b.position) < 0.05 &&
+          Math.abs(path.at(-1) - end) < 0.05,
+        JSON.stringify(path),
+      );
+      assert(
+        end > b.position &&
+          new Set(path).size > 2 &&
+          path.some(
+            (x) => Math.abs((x - b.position) / (end - b.position) - 0.5) < 0.3,
+          ),
+        c.device + ' skipped midcourse',
+      );
+    }
   }
+  return {
+    device: c.device,
+    frames: frames.length,
+    rolling: motion.length,
+    arrival: arrival?.ms,
+  };
 }
 
 await verifyTable('manila', async (env) => {
@@ -282,7 +188,7 @@ await verifyTable('manila', async (env) => {
       const mover = actor();
       assert.equal(mover, tokens[4]);
       const ready = (role, seat) =>
-        paintedTable(report, open, role, seat, '.mn-harbor');
+        paintedTable(report, open, role, seat, '.mh-table');
       const admin = await ready('host'),
         player = await ready('desktop', mover),
         phone = await ready('phone', tokens[1]),
@@ -298,32 +204,29 @@ await verifyTable('manila', async (env) => {
       await tablet.page.emulateMedia({ reducedMotion: 'no-preference' });
       const clients = [admin, player, phone, still, tablet];
       report.reduced = still.device;
-      const capture = async (c, name) => {
-        const result = await c.capture(
-          c === still
-            ? 'reduced-' + name
-            : c === tablet
-              ? 'tablet-' + name
-              : name,
-          inspect,
-        );
-        assert(result.overflow <= 1);
-        assert.equal(result.axis, 'horizontal');
-        assert.equal(result.lanes.length, 3);
-        for (const lane of result.lanes) {
-          assert.equal(lane.marks, 14);
-          assert(lane.loaded);
-          assert.deepEqual(
-            lane.collisions,
-            [],
-            c.device + ' ' + name + ' ' + lane.cargo,
-          );
-        }
-        return result;
-      };
       for (const c of clients) {
-        await c.frame.locator('.mn-harbor').waitFor();
-        await capture(c, 'before');
+        const lanes = await chart(c, 'before');
+        assert.deepEqual(
+          lanes.map((l) => Number(l.position)),
+          [9, 8, 3],
+        );
+        await c.frame.locator('[data-journal]').click();
+        await c.frame.getByRole('button', { name: '船队与岗位' }).click();
+        const tracks = c.frame.locator('.mh-run');
+        assert.deepEqual(
+          await tracks.evaluateAll((rows) =>
+            rows.map((row) => [
+              row.querySelectorAll('i').length,
+              row.querySelectorAll('i[data-sailed=true]').length,
+            ]),
+          ),
+          [
+            [14, 9],
+            [14, 8],
+            [14, 3],
+          ],
+        );
+        await c.frame.getByRole('button', { name: '合上账册' }).click();
       }
       assert.equal(host().gameView.self, null);
       assert(
@@ -331,53 +234,29 @@ await verifyTable('manila', async (env) => {
           (id) => host().gameView.players[id].revealedShares.length === 0,
         ),
       );
-      const space = 'cargo-ginseng-1';
-      const target = player.frame.locator(
-        '[data-mn-space="' + space + '"] button.mn-space--legal',
-      );
-      const confirm = player.frame.getByRole('button', {
-        name: '确认派遣',
-        exact: true,
-      });
+      const target = player.frame.locator('[data-choice=ginseng]');
+      const confirm = player.frame.locator('[data-act=confirm]');
+      const cancel = player.frame.locator('[data-act=cancel]');
+      const effect = '.mh-throw,.mh-landings';
       const rev = host().revision;
       await target.click();
       await confirm.waitFor();
-      await capture(player, 'draft');
+      await chart(player, 'draft');
       assert.equal(host().revision, rev);
-      assert.equal(
-        await player.frame.locator('[data-motion="sail"]').count(),
-        0,
-      );
-      await player.frame
-        .locator('.mn-confirm')
-        .getByText('取消', { exact: true })
-        .click();
+      assert.equal(await player.frame.locator(effect).count(), 0);
+      await cancel.click();
       assert.equal(host().revision, rev);
       await target.click();
-      const disk = new DatabaseSync(join(env.work, scene, 'room.sqlite'));
-      try {
-        disk.exec(
-          "CREATE TRIGGER stop_roll BEFORE UPDATE OF data ON saves BEGIN SELECT RAISE(ABORT,'fixture write rejection'); END",
-        );
+      await withBlockedSave(env, scene, async () => {
         await confirm.click();
-        await player.frame.getByText(/操作未确认保存/).waitFor();
+        await player.frame.getByText('未保存，可重试').waitFor();
         assert.deepEqual(committed(), before);
         for (const c of clients)
-          assert.equal(
-            await c.frame.locator('[data-motion="sail"]').count(),
-            0,
-          );
-        await capture(player, 'rejected');
-        disk.exec('DROP TRIGGER stop_roll');
-      } finally {
-        disk.close();
-      }
-      if (!(await confirm.isVisible())) await target.click();
+          assert.equal(await c.frame.locator(effect).count(), 0);
+        await chart(player, 'rejected');
+      });
       await confirm.waitFor();
-      const finish = await record(admin.page, env.work, 'public-film');
-      const finishPhone = await record(phone.page, env.work, 'phone-film');
-      await Promise.all(clients.map(trace));
-      await admin.page.waitForTimeout(250);
+      const traces = await Promise.all(clients.map(startTrace));
       const start = performance.now();
       await confirm.click();
       await admin.frame
@@ -385,12 +264,17 @@ await verifyTable('manila', async (env) => {
         .waitFor();
       report.commandToHostMs = performance.now() - start;
       await Promise.all(clients.map((c) => c.sync()));
-      await admin.page.waitForTimeout(2010);
-      report.film = await finish();
-      report.phoneFilm = await finishPhone();
-      report.trace = await Promise.all(clients.map(readTrace));
-      for (const sample of report.trace) checkTravel(sample);
       const after = committed();
+      await Promise.all(
+        clients.map(async (c) => {
+          await c.frame.locator('.mh-table[data-phase=board]').waitFor();
+          await c.frame.locator(effect).first().waitFor({ state: 'detached' });
+          await c.measureScreen(() => true);
+        }),
+      );
+      report.trace = await Promise.all(
+        clients.map((c, i) => checkTravel(c, traces[i], before, after)),
+      );
       report.after = position(after);
       report.dice = after.dice;
       assert.equal(host().revision, rev + 1);
@@ -406,35 +290,22 @@ await verifyTable('manila', async (env) => {
       assert.equal(after.phase, 'board');
       for (const token of tokens)
         assert.deepEqual(position(view(token).gameView), report.after);
-      for (const c of clients) await capture(c, 'arrived');
-      const boarded = player.frame.locator('[data-manila-drop="board:jade"]');
+      for (const c of clients) await chart(c, 'arrived');
+      const boarded = player.frame.locator('[data-choice=jade]');
       await boarded.waitFor();
       await boarded.click();
-      await player.frame.locator('.mn-confirm').waitFor();
+      await confirm.waitFor();
       assert.equal(host().revision, rev + 1);
-      await player.frame
-        .locator('.mn-confirm')
-        .getByText('取消', { exact: true })
-        .click();
+      await cancel.click();
       await player.page.reload();
       await player.sync();
-      await player.frame.locator('.mn-harbor').waitFor();
-      assert.equal(
-        await player.frame
-          .locator('[data-motion="sail"],[data-mn-local-effect~="wake"]')
-          .count(),
-        0,
-      );
+      await player.frame.locator('.mh-table').waitFor();
+      assert.equal(await player.frame.locator(effect).count(), 0);
       const checkpointId = host().history.at(-1).id;
       await send(hostToken, { type: 'rollback', checkpointId });
       await admin.sync();
       assert.deepEqual(committed(), before);
-      assert.equal(
-        await admin.frame
-          .locator('[data-motion="sail"],[data-mn-local-effect~="wake"]')
-          .count(),
-        0,
-      );
+      assert.equal(await admin.frame.locator(effect).count(), 0);
       report.restored = true;
     },
   );

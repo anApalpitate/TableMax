@@ -172,12 +172,6 @@ export const raceCar = K.cache((seat: number) =>
     b.slab(0.503, 0.139, 0, 0.103, 0.055, 0.688, chrome, 0.026, 0.007);
   }),
 );
-export const arrow = mesh((b) => {
-  for (const s of [-1, 1])
-    b.local(pose([-0.05, 0, s * 0.148], 1, 0, s * 0.654), () =>
-      b.slab(0, 0, 0, 0.61, 0.067, 0.117, glow(0xffe3a0), 0.033, 0.01),
-    );
-});
 export const stripe = mesh((b) =>
   b.slab(0, 0, 0, 1, 0.054, 0.124, ivory, 0.038, 0.014),
 );

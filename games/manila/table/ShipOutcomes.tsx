@@ -1,16 +1,71 @@
 import { useState, type CSSProperties } from 'react';
+import { Die } from './signs';
 import { Hull } from './Vessel';
-import { names, palette, destination, type BoatView } from './voyage';
+import {
+  names,
+  palette,
+  destination,
+  type voyageReceipt,
+  type BoatView,
+} from './voyage';
 
-export function ShipOutcomes({ boats }: { boats: BoatView[] }) {
-  const [done, finish] = useState(false);
-  if (done || !boats.length) return null;
+export function ShipOutcomes({
+  boats,
+  roll,
+  fleet,
+  origins,
+}: ReturnType<typeof voyageReceipt> & { fleet: BoatView[] }) {
+  const [phase, setPhase] = useState(roll ? 'throw' : 'landing');
+  if (phase === 'throw' && roll)
+    return (
+      <div
+        key="throw"
+        className="mh-throw"
+        role="status"
+        onAnimationEnd={(event) => {
+          if (event.target === event.currentTarget) setPhase('landing');
+        }}
+      >
+        <strong>第 {roll.movement} 掷</strong>
+        {fleet.map((boat) => {
+          const from = origins.find((b) => b.cargo === boat.cargo)!;
+          return (
+            <div key={boat.cargo}>
+              <b>{names[boat.cargo]}</b>
+              <span className="mh-toss">
+                <Die cargo={boat.cargo} n={roll.values[boat.cargo]} />
+              </span>
+              <span className="mh-crossing" aria-hidden="true">
+                <i
+                  style={
+                    {
+                      '--cargo': palette[boat.cargo],
+                      '--from': from.position / 14,
+                      '--to': boat.position / 14,
+                    } as CSSProperties
+                  }
+                >
+                  <Hull />
+                </i>
+              </span>
+              <span>
+                {boat.plundered && boat.destination === 'sea'
+                  ? '被掠夺'
+                  : destination(boat)}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    );
+  if (phase === 'done' || !boats.length) return null;
   return (
     <div
+      key="landing"
       className="mh-landings"
       role="status"
       onAnimationEnd={(e) => {
-        if (e.target === e.currentTarget) finish(true);
+        if (e.target === e.currentTarget) setPhase('done');
       }}
     >
       {boats.map((boat) => {

@@ -490,11 +490,30 @@ export function HarborBoard({
                     </span>
                   )}
                   <div className="mn-dice">
-                    {cargo && game.dice.at(-1)?.values[cargo] !== undefined && (
-                      <Die
-                        value={game.dice.at(-1)!.values[cargo]!}
-                        label={cargoNames[cargo]}
-                      />
+                    {cargo && game.phase.startsWith('pilot-') ? (
+                      <span
+                        className="mn-die"
+                        role="img"
+                        aria-label={cargoNames[cargo] + '，第三掷待投'}
+                        style={{
+                          background: cargoColors[cargo],
+                          color: 'white',
+                          textShadow: '0 1px 3px #142932',
+                        }}
+                      >
+                        ?
+                      </span>
+                    ) : (
+                      cargo &&
+                      game.dice.at(-1)?.values[cargo] !== undefined && (
+                        <>
+                          <span>已掷</span>
+                          <Die
+                            value={game.dice.at(-1)!.values[cargo]!}
+                            label={cargoNames[cargo]}
+                          />
+                        </>
+                      )
                     )}
                   </div>
                 </div>

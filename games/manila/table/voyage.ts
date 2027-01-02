@@ -80,6 +80,19 @@ export function destination(b: BoatView) {
     : (b.destination === 'port' ? '港口' : '修船坞') +
         berths[b.destinationIndex!];
 }
+export function voyageReceipt(previous: ManilaView, next: ManilaView) {
+  const roll = next.dice.at(-1);
+  return {
+    roll:
+      previous.voyage === next.voyage &&
+      next.movement === previous.movement + 1 &&
+      roll?.movement === next.movement
+        ? roll
+        : undefined,
+    origins: previous.boats,
+    boats: shipOutcomes(previous, next),
+  };
+}
 // Discriminate capture at sea from the captain's later choice of berth.
 export function shipOutcomes(previous: ManilaView, next: ManilaView) {
   if (previous.voyage !== next.voyage) return [];
@@ -412,7 +425,9 @@ export function stageModel(p: Passage, d: Draft, show: boolean) {
           id: b.cargo,
           pos: b.position,
           end: b.destination,
-          die: g.dice.at(-1)?.values[b.cargo] ?? 0,
+          // Godot keeps this face until the next decision. Rolls belong to the
+          // saved receipt, never to the next placement or pilot control.
+          die: 0,
           crew: b.crew.map(index),
           boardingSlot: boardingSlot(g, b),
           target: b.cargo,

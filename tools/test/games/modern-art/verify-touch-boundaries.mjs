@@ -193,14 +193,40 @@ async function verify(env) {
       );
       assert(Math.abs(hit[0] - x) < 2 && Math.abs(hit[1] - y) < 2);
       assert.equal(await p.locator('.ma-ledger').count(), 0);
-      for (const width of [568, 740, 844]) {
-        await p.setViewportSize({
+      const desk = await open('desktop', tokens[1], { surface: 'spatial' });
+      const admin = await open('host', undefined, { surface: 'spatial' });
+      for (const [client, width] of [
+        [p, 568],
+        [p, 740],
+        [p, 844],
+        [desk.page, 1280],
+        [admin.page, 1280],
+      ]) {
+        const touch = client === p;
+        const activate = (target) => (touch ? target.tap() : target.click());
+        const labels = ['行情', '馆藏', '记录'];
+        if (client !== admin.page) labels.unshift('手牌');
+        else
+          assert.equal(
+            await client.locator('.ma-nav [aria-label="手牌"]').count(),
+            0,
+          );
+
+        await client.setViewportSize({
           width,
-          height: width === 568 ? 320 : width === 740 ? 360 : 390,
+          height: !touch
+            ? 720
+            : width === 568
+              ? 320
+              : width === 740
+                ? 360
+                : 390,
         });
-        for (const label of ['手牌', '行情', '馆藏', '记录']) {
-          await button(label).tap();
-          const page = p.locator('.ma-page');
+        for (const label of labels) {
+          await activate(
+            client.locator('.ma-nav [aria-label="' + label + '"]'),
+          );
+          const page = client.locator('.ma-page');
           await page.waitFor();
           const result = await page.evaluate((el) => {
             el.scrollTop = el.scrollHeight;
@@ -222,7 +248,7 @@ async function verify(env) {
             JSON.stringify({ width, label, result }),
           );
           if (label === '手牌' && width === 568) assert(result.scroll > 0);
-          await p.locator('.ma-ledger header button').last().tap();
+          await activate(client.locator('.ma-ledger header button').last());
           await page.waitFor({ state: 'hidden' });
         }
       }

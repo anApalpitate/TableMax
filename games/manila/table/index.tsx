@@ -14,7 +14,7 @@ import {
   passage,
   replaceCargo,
   stageModel,
-  shipOutcomes,
+  voyageReceipt,
   steer,
   type Action,
   type CargoId,
@@ -83,13 +83,13 @@ export default function Manila({
     (before.current?.version === version
       ? arrival.current
       : committed(before.current, p));
-  const outcomes = useRef<ReturnType<typeof shipOutcomes>>([]);
+  const outcomes = useRef<ReturnType<typeof voyageReceipt> | null>(null);
   const landings =
     !animate || !before.current
-      ? []
+      ? null
       : before.current.version === version
         ? outcomes.current
-        : shipOutcomes(before.current.g, g);
+        : voyageReceipt(before.current.g, g);
   const model = { ...stageModel(p, d, animate), remit: remittances(g) };
   // Keep the last complete set of labels only while the next frame of the
   // same layout is being drawn. Never cross a phase, resize or rollback.
@@ -291,8 +291,8 @@ export default function Manila({
               <Stations />
             </div>
           </Chart>
-          {landings.length > 0 && (
-            <ShipOutcomes key={version} boats={landings} />
+          {landings && (landings.roll || landings.boats.length > 0) && (
+            <ShipOutcomes key={version} {...landings} fleet={g.boats} />
           )}
         </div>
         <Rail

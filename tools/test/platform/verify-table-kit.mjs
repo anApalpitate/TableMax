@@ -201,40 +201,39 @@ await verifyTable('catalog', async (env) => {
       async ({ open, host, tokens, submissions, send, hostToken }) => {
         if (host().paused) await send(hostToken, { type: 'resume' });
         const admin = await open('host'),
-          user = await open('phone', tokens[0]);
+          user = await open('phone', tokens[0]),
+          desk = await open('desktop', tokens[1]);
         const before = [host().revision, submissions()];
-        for (const c of [admin, user]) {
+        for (const c of [user, desk, admin]) {
           const { frame } = c;
           await checkTablePaint(frame, id, c.device);
           await verifyFonts(frame);
           const s = await settings(frame);
           if (id === 'ra') await c.capture('aligned', imageMetrics);
-          await audio(frame, s, c === admin);
-          if (c === admin) {
+          if (c !== desk) await audio(frame, s, c === admin);
+          if (c === user) {
+            await c.capture('audio', imageMetrics);
+            await button(s, '游戏').click();
+            await c.capture('settings', imageMetrics);
+            await button(s, '视频').click();
+            await s.getByRole('switch', { name: '立体桌面' }).click();
             await close(frame);
-            continue;
+            await checkTablePaint(frame, id, c.device, true);
+            await checkTablePaint(admin.frame, id, admin.device);
+            await c.capture('light', imageMetrics);
+            const next = await settings(frame);
+            assert.equal(
+              await next
+                .getByRole('slider', { name: '音乐音量', exact: true })
+                .inputValue(),
+              '25',
+            );
           }
-          await c.capture('audio', imageMetrics);
-          await button(s, '游戏').click();
-          await c.capture('settings', imageMetrics);
-          await button(s, '视频').click();
-          await s.getByRole('switch', { name: '立体桌面' }).click();
-          await close(frame);
-          await checkTablePaint(frame, id, c.device, true);
-          await checkTablePaint(admin.frame, id, admin.device);
-          await c.capture('light', imageMetrics);
-          const next = await settings(frame);
-          assert.equal(
-            await next
-              .getByRole('slider', { name: '音乐音量', exact: true })
-              .inputValue(),
-            '25',
-          );
           await button(frame, '规则').click();
           const guide = frame.locator('.tm-guide');
           await guide.locator('article img').first().waitFor();
           await c.capture('guide', imageMetrics);
-          await checkScrollEnd(guide, id + ' rules');
+          await checkScrollEnd(guide, id + ' ' + c.device + ' rules');
           await guide.locator('.tm-index button').last().click();
           assert(
             await guide
@@ -247,7 +246,7 @@ await verifyTable('catalog', async (env) => {
             .locator('.table-playfield header ' + record)
             .first()
             .click();
-          if (id === 'pokemon-encounters') {
+          if (id === 'pokemon-encounters' && c !== admin) {
             const all = frame.locator('[data-pk-view=whole]');
             await all.waitFor();
             assert.equal(await all.locator('.pk-whole-seat').count(), count);
@@ -259,12 +258,17 @@ await verifyTable('catalog', async (env) => {
             .getByRole('dialog')
             .last();
           await log.waitFor();
+          if (id === 'pokemon-encounters' && c === admin) {
+            await log.locator('[data-reading=boards]').waitFor();
+            await checkScrollEnd(log, 'pokemon host boards');
+          }
           if (id === 'power-grid' || id === 'pokemon-encounters')
             await button(log, '记录').click();
           const rect = await log.boundingBox();
           assert(rect.width > 0 && rect.height > 0);
           await c.capture('record', imageMetrics);
-          await checkScrollEnd(log, id + ' record');
+          await checkScrollEnd(log, id + ' ' + c.device + ' record');
+          if (c !== user) continue;
           await c.page.setViewportSize({ width: 568, height: 320 });
           await log.waitFor();
           await c.measureScreen(() => true);

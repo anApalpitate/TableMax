@@ -15,7 +15,7 @@ import {
 import { COLORS, type Action, type Card } from '../types';
 import { COLOR_LABELS, cardLabel } from '../data/catalog';
 import { markerPositions, type Driver, type Drag } from './circuit';
-import { type Box } from './layout';
+import { fanAngle, type Box } from './layout';
 import { Racers } from './Racers';
 import { type Position, describe } from './decisions';
 import { glyph, paint, seatInk, symbols } from './paint';
@@ -392,6 +392,7 @@ export function PublicTrack({ ctx }: { ctx: Controls }) {
   const slots = markerPositions(f);
   return (
     <>
+      <Racers f={f} g={g} />
       {g.seatOrder.map((id, i) => {
         const seat = g.players[id]!,
           p = slots[i]!;
@@ -949,6 +950,7 @@ function Fan({ ctx }: { ctx: Controls }) {
             style={
               {
                 ...at(b.x, b.y, Math.max(44, Math.min(b.w, f.step)), b.h),
+                '--tilt': -fanAngle(i, cards.length) + 'rad',
                 '--from-x': dx + 'px',
                 '--delay': drawDelay(receive) + drawTime + 'ms',
               } as CSSProperties
