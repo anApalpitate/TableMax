@@ -9,7 +9,7 @@
 - **游戏介绍**　加读 [W04](#w04-桌游说明) 的“介绍”。短提示和按钮另查 [G03](../art-preferences.md#g03-文字与层级)、[G05](../art-preferences.md#g05-图标按钮与视觉居中)。
 - **设置 → 规则及编辑稿**　读完 W01 至 W04，查 [W05](#w05-游戏偏好) 对应游戏，配合[规则撰写技能](../../../.agents/skills/tablemax-rule-writing/SKILL.md)。规则专用要求仅在此生效。
 
-[改稿与批注依据](../art-preferences-sources.md#八款规则编辑器批注2027-01-03)
+[改稿与批注依据](../art-preferences-sources.md#文字与规则)
 
 ## W01 标题与用语
 

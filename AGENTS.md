@@ -4,7 +4,7 @@
 
 ## 最小阅读
 
-- **长文撰写**。撰写、改写或审阅大段文字前，先按[段落文字偏好](docs/reference/art-preferences/paragraph-writing.md#agent-选读)选读。设置内的规则另用 [tablemax-rule-writing](.agents/skills/tablemax-rule-writing/SKILL.md)。
+- **[用户偏好](docs/reference/README.md#用户偏好)**。撰写、改写或审阅大段文字前，先按[段落文字偏好](docs/reference/art-preferences/paragraph-writing.md#agent-选读)选读。设置内的规则另用 [tablemax-rule-writing](.agents/skills/tablemax-rule-writing/SKILL.md)。
 - **开工**。先查 Git 状态与任务 diff，明确归属、范围和验收。大工作区先看分支和分类计数，再看任务路径。按[双机速查](docs/reference/dual-machine-development.md)同步和交接。同一文件同时一人写，保护其他改动。问答或单次读取不启动维护，指定单条命令不附加检查。
 - **找正文**。已注入的入口只补 diff。已知章节直读，未知从[开发索引](docs/README.md#开始开发)选任务，或运行 `node tools/maintenance/find-doc.mjs "线索" --read --compact`。默认 8 KiB，MORE 按原游标续读。归档仅追溯，生成物只查已知证据。
 - **选入口**。[新增游戏](docs/README.md#新增游戏) · [共享模块](docs/README.md#共享模块) · [Mac 适配](docs/README.md#mac-适配) · [界面与横屏](docs/README.md#界面调整与手机横屏) · [局部测试](docs/README.md#局部测试) · [准备构建](docs/README.md#准备构建) · [工具](tools/README.md)。起草或审阅 `/goal` 查[指导](docs/reference/goal-prompts.md)，每条提示词写明先复核官方用法和当前环境。

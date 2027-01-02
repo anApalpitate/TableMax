@@ -28,6 +28,10 @@
 
 按[横屏与恢复](reference/visual-design.md#手机盒子与横屏对局)分别验证大厅、对局和反向遮罩。查[源码视觉验证](reference/source-visual-verification.md)和[跨浏览器命令](../tools/test/platform/README.md#横屏桌面与跨浏览器)。实体设备缺口见[布局接续](tasks/mobile-room-sync.md#仍需独立接续)。
 
+### 文字与规则页
+
+长文撰写与审稿先按[段落文字偏好](reference/art-preferences/paragraph-writing.md#agent-选读)选读。设置内规则与编辑稿另用[规则撰写技能](../.agents/skills/tablemax-rule-writing/SKILL.md)，核对[采用版](games/README.md)、[图文展示](reference/visual-design.md#顶层图文规则说明)与[规则编辑器](../tools/author/rule-editor/README.md)。交付前查[复核项](reference/art-preferences/paragraph-writing.md#交付前复核)。
+
 ### 局部测试
 
 先确定要测单个文件、模块还是完整依赖范围。用[选测预览](../tools/test/desktop/README.md#双机选测与本机执行)，或按[单测和预设](../tools/test/runner/README.md#计划预设与业务入口)收窄。检查[登记](../tools/test/registry/)里的手工项和另一端待验项。失败先查[原轮日志](../tools/test/runner/README.md#只读失败诊断)，按[阈值与复验](reference/validation.md#失败阈值)处理。
@@ -48,8 +52,8 @@
 
 ## 维护与追溯
 
-- 要找规范查[参考索引](reference/README.md)，找命令查[工具索引](../tools/README.md)，查路径归属看[目录职责](reference/project-structure.md)。
-- 进行中查[任务](tasks/README.md)，追溯原因查[决策](decisions/README.md)、[偏好原话](reference/art-preferences-sources.md)与[归档](archive/README.md)。
+- 要找规范查[参考索引](reference/README.md)，查写作与设计要求看[用户偏好](reference/README.md#用户偏好)，找命令查[工具索引](../tools/README.md)，查路径归属看[目录职责](reference/project-structure.md)。
+- 进行中查[任务](tasks/README.md)，追溯原因查[决策](decisions/README.md)、[偏好来源](reference/art-preferences-sources.md#按主题追溯)与[归档](archive/README.md)。
 - [素材](../assets/README.md)和[原始资料](reference/project-structure.md#外部美术素材工作区)分开维护。产物按[工作区维护](reference/workspace-maintenance.md)与[容量复审](reference/deep-slimming-methodology.md)处理。
 
 ## 开发效率速查
