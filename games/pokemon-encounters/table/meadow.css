@@ -1,4 +1,5 @@
 .pk-meadow {
+  --tm-name-ink: #105b65;
   position: absolute;
   inset: 0;
   isolation: isolate;

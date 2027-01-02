@@ -313,7 +313,10 @@ export function Settlement() {
             交回燃料
             {totalStock(item.burned) ? <StockLine stock={item.burned} /> : '无'}
           </p>
-          <p>供电数不能超过已建城市数。终局不再发收入。</p>
+          <p>
+            供电数<bdi data-table-cue="limit">不能超过已建城市数</bdi>
+            。终局不再发收入。
+          </p>
         </div>
         {props.replay && (
           <button

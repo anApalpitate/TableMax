@@ -94,7 +94,7 @@ function Exchange() {
               {lead ? (
                 <>
                   <Seat id={lead} />
-                  {p.label(lead)}
+                  <bdi data-player-name>{p.label(lead)}</bdi>
                 </>
               ) : (
                 '无人出价'
@@ -521,7 +521,9 @@ function Bank() {
         <b>
           {reasons[pay.reason]} ₱{pay.amount}
         </b>
-        <span>还差 ₱{pay.amount - player.cash}</span>
+        <span>
+          还差 <bdi data-table-cue="limit">₱{pay.amount - player.cash}</bdi>
+        </span>
       </Post>
       <Post id="cashier" className="mh-cashier">
         {p.acting ? (
@@ -560,7 +562,9 @@ export function Stations() {
             </Post>
           ))}
           <Post id="loading" className="mh-unloaded">
-            <b>{p.label(p.g.harborMaster)} 正在装货</b>
+            <b>
+              <bdi data-player-name>{p.label(p.g.harborMaster)}</bdi> 正在装货
+            </b>
             <span>三船各选一种货</span>
           </Post>
         </>

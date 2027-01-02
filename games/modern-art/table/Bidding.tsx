@@ -254,15 +254,35 @@ function Device({ lot }: { lot: Lot }) {
 function Detail({ lot }: { lot: Lot }) {
   switch (lot.kind) {
     case 'open':
-      return <>有人加价后，其他人可再出价</>;
+      return (
+        <>
+          有人加价后，其他人<bdi data-table-cue="turn">可再出价</bdi>
+        </>
+      );
     case 'sealed':
-      return <>全员提交后同时揭晓</>;
+      return (
+        <>
+          <bdi data-table-cue="limit">全员提交</bdi>后同时揭晓
+        </>
+      );
     case 'fixed':
-      return <>无人买入，拍卖师须自购</>;
+      return (
+        <>
+          无人买入，拍卖师<bdi data-table-cue="limit">须自购</bdi>
+        </>
+      );
     case 'once':
-      return <>每人一次，拍卖师最后出价</>;
+      return (
+        <>
+          <bdi data-table-cue="value">每人一次</bdi>，拍卖师最后出价
+        </>
+      );
     case 'double':
-      return <>补画者担任拍卖师</>;
+      return (
+        <>
+          <bdi data-table-cue="turn">补画者</bdi>担任拍卖师
+        </>
+      );
   }
 }
 
@@ -456,7 +476,11 @@ export function BidDesk({ lot }: { lot: Lot }) {
             <Price lot={lot} />
           </strong>
           {title ? (
-            <span>{title}</span>
+            <span>
+              <bdi data-table-cue={lot.kind === 'once' ? 'value' : 'limit'}>
+                {title}
+              </bdi>
+            </span>
           ) : (
             <span className="ma-recipient">
               {game.self?.seatId === lot.seller ? (

@@ -1,4 +1,5 @@
 .avl {
+  --tm-name-ink: #792643;
   position: absolute;
   inset: 0;
   isolation: isolate;

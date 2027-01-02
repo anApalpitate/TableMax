@@ -158,7 +158,7 @@ export function Account({ t, p }: { t: Table; p: Seat }) {
     <section className="sun-account">
       <h3>
         <Portrait t={t} p={p} />
-        {t.who(p.seat)}
+        <bdi data-player-name>{t.who(p.seat)}</bdi>
         {p === t.me && <small>我</small>}
         {score !== undefined && <b>{score} 分</b>}
         {p === t.actor && <em>{t.finished ? '下一手' : '行动中'}</em>}
@@ -167,7 +167,10 @@ export function Account({ t, p }: { t: Table; p: Seat }) {
       <Gallery items={p.held} />
       {estimate !== undefined && (
         <p className="sun-estimate">
-          按当前石板估算 <b>{plus(estimate)} 分</b>
+          按当前石板估算{' '}
+          <b data-table-cue={estimate < 0 ? 'limit' : 'value'}>
+            {plus(estimate)} 分
+          </b>
           {t.game.epoch === 3 && <span> 太阳盘另计</span>}
         </p>
       )}
@@ -214,13 +217,13 @@ function Bidding({
     <>
       <h3>
         <Portrait t={t} p={t.get(sale.caller)!} />
-        {t.who(sale.caller)} {reason(sale.cause)}
+        <bdi data-player-name>{t.who(sale.caller)}</bdi> {reason(sale.cause)}
       </h3>
       <div className="sun-bids">
         {bids.map((b) => (
           <div key={b.seat}>
             <Portrait t={t} p={t.get(b.seat)!} />
-            {t.who(b.seat)}
+            <bdi data-player-name>{t.who(b.seat)}</bdi>
             <b>
               {b.disk === null ? (
                 '跳过'
@@ -250,7 +253,7 @@ function History({ t, sale }: { t: Table; sale: Sale }) {
         <>
           <h3>
             <Portrait t={t} p={t.get(sale.winner)!} />
-            {t.who(sale.winner)} 拍得
+            <bdi data-player-name>{t.who(sale.winner)}</bdi> 拍得
           </h3>
           <div className="sun-exchange" aria-label="成交换盘明细">
             <div>
@@ -448,7 +451,7 @@ export function Ledger({
                     onClick={() => open({ page: 'seats', seat: p.seat })}
                   >
                     <Portrait t={t} p={p} />
-                    <span>{t.name(p.seat)}</span>
+                    <span data-player-name>{t.name(p.seat)}</span>
                   </button>
                 ))}
               </nav>
@@ -507,7 +510,7 @@ export function Ledger({
                     {event.seat && (
                       <>
                         <Portrait t={t} p={t.get(event.seat)!} />
-                        <b>{t.who(event.seat)}</b>
+                        <b data-player-name>{t.who(event.seat)}</b>
                       </>
                     )}
                     <span>
@@ -542,7 +545,7 @@ export function Ledger({
                 <Bidding t={t} sale={t.auction} />
                 <h3>
                   {t.actor && <Portrait t={t} p={t.actor} />}轮到{' '}
-                  {t.who(t.game.actor)} 出价
+                  <bdi data-player-name>{t.who(t.game.actor)}</bdi> 出价
                 </h3>
                 {t.game.players.map((p) => (
                   <Account key={p.seat} t={t} p={p} />

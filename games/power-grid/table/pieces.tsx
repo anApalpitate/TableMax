@@ -117,7 +117,7 @@ export function Person({
         {seat.avatar && <img src={seat.avatar} alt="" />}
         <b>{seat.no}</b>
       </span>
-      {label && <strong>{seat.name}</strong>}
+      {label && <strong data-player-name>{seat.name}</strong>}
     </span>
   );
 }

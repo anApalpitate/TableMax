@@ -62,7 +62,7 @@ function Notebook({ c, close }: { c: CampProps; close: () => void }) {
               <div className="pk-line">
                 <Badge t={t} id={id} picture={c.avatar(id)} />
                 <h3>
-                  {t.name(id)}
+                  <bdi data-player-name>{t.name(id)}</bdi>
                   {t.me === id ? '（你）' : ''}
                 </h3>
                 <Stars count={t.game.winsBySeat[id]!} />
@@ -72,16 +72,18 @@ function Notebook({ c, close }: { c: CampProps; close: () => void }) {
                   ? '电脑'
                   : seat?.online
                     ? '在线'
-                    : '离线'}
-                {t.winners.includes(id)
-                  ? ' · 胜出'
-                  : t.dealt
-                    ? t.active(id)
-                      ? ' · 待翻牌'
-                      : ' · 已翻牌'
-                    : t.active(id)
-                      ? ' · 行动中'
-                      : ''}
+                    : '离线'}{' '}
+                {t.winners.includes(id) ? (
+                  <bdi data-table-cue="value">胜出</bdi>
+                ) : t.dealt ? (
+                  t.active(id) ? (
+                    <bdi data-table-cue="turn">待翻牌</bdi>
+                  ) : (
+                    '已翻牌'
+                  )
+                ) : (
+                  t.active(id) && <bdi data-table-cue="turn">行动中</bdi>
+                )}
                 {score && <strong>总分 {score.total}</strong>}
               </div>
               <div className="pk-overview">

@@ -149,7 +149,10 @@ function Companies({ start }: { start: string | undefined }) {
             <span>{seatStatus(s, grid)}</span>
           </button>
         ))}
-        <p>采购和建城按逆序进行。加价按座号顺时针进行。</p>
+        <p>
+          采购和建城按<bdi data-table-cue="value">逆序</bdi>进行。加价按座号
+          <bdi data-table-cue="turn">顺时针</bdi>进行。
+        </p>
       </div>
       <div className="kw-profile kw-paper" key={current}>
         <h2>
@@ -157,7 +160,9 @@ function Companies({ start }: { start: string | undefined }) {
         </h2>
         <div className="kw-counts">
           <b>城市 {p.cities.length}</b>
-          <b>额定产能 {p.capacity} 城</b>
+          <b>
+            额定产能 <bdi data-table-cue="value">{p.capacity} 城</bdi>
+          </b>
           <b>
             {grid.phase === 'ended'
               ? '终局供电'

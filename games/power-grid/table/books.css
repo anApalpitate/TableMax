@@ -297,7 +297,7 @@
 }
 .kw-counts {
   padding: 0.5em 0;
-  gap: 1em;
+  gap: 0.45em 0.65em;
   flex-wrap: wrap;
 }
 .kw-tariff h2 {

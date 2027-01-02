@@ -350,7 +350,8 @@ function Finish({ ctx }: { ctx: Controls }) {
           {p.finished ? '达到 500 分' : '第 ' + result.roundNumber + ' 局'}
         </span>
         <b>
-          <Rider t={t} id={result.winner} /> {t.name(result.winner)}
+          <Rider t={t} id={result.winner} />{' '}
+          <bdi data-player-name>{t.name(result.winner)}</bdi>
           {p.finished ? '赢得整场' : '先清空手牌'}
         </b>
         <strong>+{result.points} 分</strong>
@@ -370,7 +371,7 @@ function Finish({ ctx }: { ctx: Controls }) {
             <div key={id} className={result.winner === id ? 'u8-leading' : ''}>
               <span>
                 <DriverFlag t={t} id={id} />
-                {t.name(id)}
+                <bdi data-player-name>{t.name(id)}</bdi>
               </span>
               <b>{result.handValues[id] ?? 0}</b>
               <b>{result.winner === id ? '+' + result.points : '—'}</b>
@@ -472,17 +473,19 @@ function Notes({
                 return (
                   <div key={id} data-active={id === g.turnSeat}>
                     <DriverFlag t={t} id={id} />
-                    <b>{t.labels[g.seatOrder.indexOf(id)]}</b>
+                    <b data-player-name>{t.labels[g.seatOrder.indexOf(id)]}</b>
                     <span>{s.handCount} 张</span>
                     <span>{s.score} 分</span>
                     <span>
-                      {id === g.turnSeat
-                        ? '行动中'
-                        : s.uno
-                          ? '已喊 UNO'
-                          : id === g.dealer
-                            ? '发牌'
-                            : '等待'}
+                      {id === g.turnSeat ? (
+                        <bdi data-table-cue="turn">行动中</bdi>
+                      ) : s.uno ? (
+                        '已喊 UNO'
+                      ) : id === g.dealer ? (
+                        '发牌'
+                      ) : (
+                        '等待'
+                      )}
                     </span>
                   </div>
                 );
@@ -497,8 +500,10 @@ function Notes({
           <>
             <h2>质疑{proof.guilty ? '成功' : '失败'}</h2>
             <p>
-              <Rider t={t} id={proof.offender} /> {t.name(proof.offender)} 打出
-              +4 时{proof.guilty ? '仍有' : '没有'}
+              <Rider t={t} id={proof.offender} />{' '}
+              <bdi data-player-name>{t.name(proof.offender)}</bdi> 打出
+              <bdi data-table-cue="limit">+4</bdi> 时
+              {proof.guilty ? '仍有' : '没有'}
               {COLOR_LABELS[proof.previousColor]}
               色牌。这里只向提出质疑的你展示。
             </p>
@@ -550,7 +555,8 @@ function Notes({
               <div className="u8-lap" key={r.roundNumber}>
                 <span>第 {r.roundNumber} 局</span>
                 <strong>
-                  <Rider t={t} id={r.winner} /> {t.name(r.winner)}
+                  <Rider t={t} id={r.winner} />{' '}
+                  <bdi data-player-name>{t.name(r.winner)}</bdi>
                 </strong>
                 <b>+{r.points}</b>
                 <span>累计 {r.scores[r.winner]} 分</span>

@@ -2,6 +2,7 @@
 @import './score.css';
 
 .rm-table {
+  --tm-name-ink: #075249;
   --grain: url('../../../assets/games/rummikub/table/walnut-v1.svg');
   --body: clamp(16px, 1.42cqw, 34px);
   --key: clamp(18px, 1.63cqw, 42px);

@@ -146,7 +146,7 @@ export function WholeTable({
                   {seat.avatar && <img alt="" src={seat.avatar} />}
                   <b>{seat.number}</b>
                 </span>
-                <strong>{seat.mine ? '你' : seat.name}</strong>
+                <strong data-player-name>{seat.mine ? '你' : seat.name}</strong>
                 <Stars count={seat.wins} />
               </span>
               <span className="pk-whole-status">{seat.status}</span>
@@ -177,7 +177,9 @@ export function WholeTable({
             aria-label={active.name + '的公开场地'}
           >
             <div className="pk-whole-detail-head">
-              <h2>{active.name}的场地</h2>
+              <h2>
+                <bdi data-player-name>{active.name}</bdi>的场地
+              </h2>
               {active.total !== undefined && <span>{active.total} 分</span>}
               <button
                 type="button"

@@ -72,7 +72,12 @@ export function Account({ t }: { t: Council }) {
         <Votes q={last} /> 通过
       </>
     );
-  if (g.phase === 'vote') return '全员密投 至少 ' + t.passing + ' 票赞成';
+  if (g.phase === 'vote')
+    return (
+      <>
+        全员密投 至少 <bdi data-table-cue="value">{t.passing} 票</bdi>赞成
+      </>
+    );
   if (g.phase === 'team' && last && !last.approved)
     return (
       <>
@@ -100,7 +105,14 @@ export function Headline({ t }: { t: Council }) {
   const { g, size } = t;
   switch (g.phase) {
     case 'reveal':
-      return '确认身份 ' + g.submittedSeats.length + '/' + g.seatOrder.length;
+      return (
+        <>
+          确认身份{' '}
+          <bdi data-table-cue="value">
+            {g.submittedSeats.length}/{g.seatOrder.length}
+          </bdi>
+        </>
+      );
     case 'team':
       return (
         <>
@@ -118,9 +130,23 @@ export function Headline({ t }: { t: Council }) {
         </>
       );
     case 'vote':
-      return '队伍表决 ' + g.submittedSeats.length + '/' + g.seatOrder.length;
+      return (
+        <>
+          队伍表决{' '}
+          <bdi data-table-cue="value">
+            {g.submittedSeats.length}/{g.seatOrder.length}
+          </bdi>
+        </>
+      );
     case 'quest':
-      return '匿名交牌 ' + g.submittedSeats.length + '/' + size;
+      return (
+        <>
+          匿名交牌{' '}
+          <bdi data-table-cue="value">
+            {g.submittedSeats.length}/{size}
+          </bdi>
+        </>
+      );
     case 'assassinate':
       return (
         <>

@@ -118,7 +118,11 @@ export function Seat({
         name={p.label(id)}
         tint={seatColors[i]!}
       />
-      {full && <span data-table-hint={p.label(id)}>{p.label(id)}</span>}
+      {full && (
+        <span data-player-name data-table-hint={p.label(id)}>
+          {p.label(id)}
+        </span>
+      )}
     </span>
   );
 }

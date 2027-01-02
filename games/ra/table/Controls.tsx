@@ -173,7 +173,7 @@ function Who({ t, prefix = '' }: { t: Table; prefix?: string }) {
       <Portrait t={t} p={actor} />
       <span title={t.who(actor.seat)}>
         {prefix}
-        {t.name(actor.seat)}
+        <bdi data-player-name>{t.name(actor.seat)}</bdi>
       </span>
     </>
   ) : null;
@@ -279,7 +279,7 @@ export function Header({ ctx }: { ctx: Props }) {
             {final ? (
               <>
                 <Portrait t={t} p={t.get(g.winner) ?? self} />
-                <span data-table-hint={t.who(g.winner)}>
+                <span data-player-name data-table-hint={t.who(g.winner)}>
                   {l.compact && [...t.who(g.winner)].length > 4
                     ? ''
                     : t.who(g.winner)}
@@ -921,7 +921,9 @@ function StageNotes({ ctx }: { ctx: Props }) {
       t.simple('draw') ? (
         <Note ctx={ctx} side={-1}>
           <b>再抽到太阳神</b>
-          <span>直接结算，不开拍</span>
+          <span>
+            直接结算，<bdi data-table-cue="limit">不开拍</bdi>
+          </span>
         </Note>
       ) : disaster ? (
         <Note ctx={ctx} side={-1}>
@@ -984,7 +986,9 @@ function StageNotes({ ctx }: { ctx: Props }) {
           </b>
           <span>
             {risk.length ? (
-              '含 ' + risk.length + ' 枚灾难'
+              <>
+                含 <bdi data-table-cue="limit">{risk.length} 枚灾难</bdi>
+              </>
             ) : (
               <>
                 中央盘 <Disk value={current.center} />
@@ -1006,13 +1010,17 @@ function StageNotes({ ctx }: { ctx: Props }) {
           )}
         </b>
         <span>
-          {current.pending
-            ? disasterText(current.pending.tile)
-            : current.lot.every(Boolean)
-              ? '全跳过，清空拍品'
-              : t.turn
-                ? '别人全过，你须出盘'
-                : '别人全过，喊拉者出盘'}
+          {current.pending ? (
+            disasterText(current.pending.tile)
+          ) : current.lot.every(Boolean) ? (
+            '全跳过，清空拍品'
+          ) : t.turn ? (
+            <>
+              别人全过，你<bdi data-table-cue="limit">须出盘</bdi>
+            </>
+          ) : (
+            '别人全过，喊拉者出盘'
+          )}
         </span>
       </Note>
     </>
@@ -1056,7 +1064,7 @@ export function Audience({ ctx }: { ctx: Props }) {
               data-narrow={d < 162}
             >
               <Portrait t={t} p={owner} />
-              <b>{t.who(owner.seat)}</b>
+              <b data-player-name>{t.who(owner.seat)}</b>
               <em>{text}</em>
             </span>
           </button>

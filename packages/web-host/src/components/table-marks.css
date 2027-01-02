@@ -1,3 +1,53 @@
+/* Only mark the identity, never the surrounding instruction or an action.
+   Keep the caller's display, wrapping, truncation and pointer semantics. */
+.table-playfield [data-player-name]:not(:empty) {
+  --name-ink: var(--tm-name-ink, #15486a);
+  box-sizing: border-box;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  padding-inline: 0.46em 0.39em;
+  border-radius: 0.72em 0.34em 0.72em 0.34em;
+  color: var(--name-ink);
+  background: linear-gradient(
+    165deg,
+    #fffdf2 5%,
+    color-mix(in srgb, var(--name-ink) 13%, white) 92%
+  );
+  box-shadow:
+    inset 0.17em 0 var(--name-ink),
+    inset 0 0 0 1px color-mix(in srgb, var(--name-ink) 46%, white),
+    0 1px 1px #1c102119;
+  text-shadow: none;
+  font-weight: 800;
+  font-style: normal;
+  unicode-bidi: isolate;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+/* Read-only prompts. The wording carries the information even without color. */
+.table-playfield [data-table-cue] {
+  --cue-bg: #ffe6a3;
+  --cue-ink: #683606;
+  padding-inline: 0.28em;
+  background: var(--cue-bg);
+  color: var(--cue-ink);
+  font-weight: 800;
+  text-shadow: none;
+  font-style: normal;
+  border-radius: 0.27em;
+  box-shadow: inset 0 -0.1em color-mix(in srgb, var(--cue-ink) 24%, transparent);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.table-playfield [data-table-cue='limit'] {
+  --cue-bg: #ffdfd3;
+  --cue-ink: #922914;
+}
+.table-playfield [data-table-cue='turn'] {
+  --cue-bg: #c6f4e3;
+  --cue-ink: #084d47;
+}
 .tm-player-mark.tm-player-mark {
   display: inline-flex;
   position: relative;

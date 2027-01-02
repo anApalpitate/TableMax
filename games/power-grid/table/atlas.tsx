@@ -489,8 +489,10 @@ export function Atlas({ study = false }: { study?: boolean }) {
                 )}
           </strong>
           <span>
-            {owner ? area.length + ' / ' : ''}
-            {grid.regionCount} 区
+            <bdi data-table-cue="value">
+              {owner ? area.length + ' / ' : ''}
+              {grid.regionCount} 区
+            </bdi>
           </span>
           {owner && area.length === grid.regionCount && !match && (
             <b>区域需连通</b>

@@ -49,6 +49,23 @@ async function checkNames(frame, book, id) {
     const label = book.locator(selector).filter({ hasText: nickname }).first();
     await label.waitFor({ timeout: 2800 });
     await label.scrollIntoViewIfNeeded();
+    const identity = book
+      .locator('[data-player-name]:visible')
+      .filter({ hasText: nickname });
+    assert(
+      await identity.evaluateAll((matches) =>
+        matches.some((node) => {
+          const style = getComputedStyle(node);
+          return (
+            style.backgroundImage !== 'none' &&
+            node.tabIndex < 0 &&
+            !node.matches('button, a, [role=button]') &&
+            node.scrollWidth <= node.clientWidth + 1
+          );
+        }),
+      ),
+      id + ' readable identity ' + i,
+    );
     assert(
       await label.evaluate((el) => {
         const range = document.createRange();

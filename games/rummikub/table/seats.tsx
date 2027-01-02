@@ -50,7 +50,7 @@ export function Seats({ scene }: { scene: Scene }) {
             <span className="rm-seated">
               <Medal scene={scene} id={id} />
               <span className="rm-seat-line">
-                <strong>{name(scene, id)}</strong>
+                <strong data-player-name>{name(scene, id)}</strong>
                 <span>
                   <b>{player.rackCount} 张</b>{' '}
                   {player.opened ? '已首出' : '未首出'}
@@ -119,7 +119,7 @@ export function Ledger({
                 <div>
                   <Medal scene={scene} id={id} />
                   <span>
-                    {name(scene, id)}
+                    <bdi data-player-name>{name(scene, id)}</bdi>
                     {id === game.self?.seatId && '（我）'}
                   </span>
                 </div>
@@ -169,7 +169,8 @@ export function Honours({ scene }: { scene: Scene }) {
   const final = game.phase === 'ended';
   const winners = (final ? game.winners : result.winners).map((id) => (
     <span key={id}>
-      <Medal scene={scene} id={id} /> {name(scene, id)}
+      <Medal scene={scene} id={id} />{' '}
+      <bdi data-player-name>{name(scene, id)}</bdi>
     </span>
   ));
   return (

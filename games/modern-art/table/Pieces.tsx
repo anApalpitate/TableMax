@@ -21,7 +21,11 @@ export function Seat({ id, full = false }: { id: string; full?: boolean }) {
         number={numberOf(game, id)}
         tint="#a82c26"
       />
-      {full && <span className="ma-name">{seat.name}</span>}
+      {full && (
+        <span className="ma-name" data-player-name>
+          {seat.name}
+        </span>
+      )}
     </>
   );
 }
@@ -184,7 +188,9 @@ export function Patrons() {
               <Seat id={id} />
             </button>
             <div className="ma-identity">
-              <span className="ma-name">{person.name}</span>
+              <span className="ma-name" data-player-name>
+                {person.name}
+              </span>
               {game.self?.seatId === id && <span>我</span>}
             </div>
             <strong className="ma-ticket">

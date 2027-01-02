@@ -209,9 +209,13 @@ function Gallery({ seat }: { seat?: string }) {
                     ? '在线'
                     : '离线'}
               </span>
-              <span>手牌 {game.players[id]!.handCount}</span>
               <span>
-                {game.roundResult ? '本轮收藏' : '馆藏'} {works.length}
+                手牌{' '}
+                <bdi data-table-cue="value">{game.players[id]!.handCount}</bdi>
+              </span>
+              <span>
+                {game.roundResult ? '本轮收藏' : '馆藏'}{' '}
+                <bdi data-table-cue="value">{works.length}</bdi>
               </span>
               {game.roundResult && (
                 <span>

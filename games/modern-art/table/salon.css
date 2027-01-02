@@ -1,5 +1,6 @@
 /* The brass fascia and spectator rail frame one continuous exhibition room. */
 .ma-salon {
+  --tm-name-ink: #842a39;
   position: absolute;
   inset: 0;
   overflow: hidden;

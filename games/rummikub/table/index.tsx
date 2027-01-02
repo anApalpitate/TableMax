@@ -142,9 +142,18 @@ export default function TileTable(host: TableProps) {
           )}
           {game.self && game.phase === 'playing' && (
             <p>
-              {game.self.opened
-                ? '重组桌面时，至少要打出一张自己的手牌。'
-                : '首出只能用自己的牌，合计至少 30 点。完成首出后的下一回合才能重组桌面。'}
+              {game.self.opened ? (
+                <>
+                  重组桌面时，至少要打出
+                  <bdi data-table-cue="value">一张自己的手牌</bdi>。
+                </>
+              ) : (
+                <>
+                  首出只能用自己的牌，合计
+                  <bdi data-table-cue="value">至少 30 点</bdi>。完成首出后的
+                  <bdi data-table-cue="limit">下一回合</bdi>才能重组桌面。
+                </>
+              )}
             </p>
           )}
         </Panel>
@@ -412,24 +421,32 @@ function Turn({
   ) : (
     '第 ' + game.turnNumber + ' 回合'
   );
-  const status = sending
-    ? '正在保存…'
-    : failed
-      ? '未保存，可重试'
-      : forced
-        ? '牌池已空，无牌可出'
-        : waiting
-          ? last
-          : !changed
-            ? self?.opened
-              ? '可重组桌面，至少出 1 张手牌'
-              : '选手牌再点「拼新组」，首出满 30 点'
-            : check.issue || (
-                <>
-                  出 <TableValue kind="cards">{count} 张</TableValue>，余{' '}
-                  <TableValue kind="cards">{draft.rack.length} 张</TableValue>
-                </>
-              );
+  const status = sending ? (
+    '正在保存…'
+  ) : failed ? (
+    '未保存，可重试'
+  ) : forced ? (
+    '牌池已空，无牌可出'
+  ) : waiting ? (
+    last
+  ) : !changed ? (
+    self?.opened ? (
+      <>
+        可重组桌面，至少出 <bdi data-table-cue="value">1 张手牌</bdi>
+      </>
+    ) : (
+      <>
+        选手牌再点「拼新组」，首出满 <bdi data-table-cue="value">30 点</bdi>
+      </>
+    )
+  ) : (
+    check.issue || (
+      <>
+        出 <TableValue kind="cards">{count} 张</TableValue>，余{' '}
+        <TableValue kind="cards">{draft.rack.length} 张</TableValue>
+      </>
+    )
+  );
   const firstError = check.errors.keys().next().value;
   const prior = history.current.at(-1);
   const seam = prior?.cut;
@@ -499,7 +516,7 @@ function Turn({
                   '轮到你'
                 ) : (
                   <>
-                    <span>{name(scene, actor)} </span>行动中
+                    <span data-player-name>{name(scene, actor)}</span> 行动中
                   </>
                 )}
               </strong>

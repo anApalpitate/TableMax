@@ -46,7 +46,7 @@ function Person({ t, id }: { t: Council; id: string }) {
   return (
     <span className="avl-person">
       <Seal t={t} id={id} />
-      <span>{t.seat(id).name}</span>
+      <span data-player-name>{t.seat(id).name}</span>
     </span>
   );
 }
@@ -126,7 +126,8 @@ function Mission({ t, submit }: Props) {
   return (
     <div className="avl-mission">
       <h2>
-        第 {t.g.questNumber} 次任务 {t.needed} 张失败牌才失败
+        第 {t.g.questNumber} 次任务{' '}
+        <bdi data-table-cue="limit">{t.needed} 张失败牌</bdi>才失败
       </h2>
       <p>
         {canFail ? '你可以掩护或破坏这次远征。' : '你只能交成功牌。'}
@@ -156,7 +157,9 @@ function Attendance({ t }: { t: Council }) {
           return (
             <span key={a}>
               {' '}
-              {a} {party.length} 人 ·{' '}
+              <bdi data-table-cue="value">
+                {a} {party.length} 人
+              </bdi>{' '}
               {[...new Set(party)]
                 .map(
                   (r) =>

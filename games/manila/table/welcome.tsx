@@ -61,7 +61,7 @@ export function Mast({
       >
         {current && <Seat id={current} />}
         <span className="mh-actor-label">{title}</span>
-        <strong>{p.label(current)}</strong>
+        <strong data-player-name>{p.label(current)}</strong>
         {(p.acting || (p.result && p.me)) && <em>我</em>}
       </span>
       <h2>{p.name}</h2>
@@ -235,7 +235,10 @@ function Bid({ send }: { send: Send }) {
           </button>
           {selected && amount > (p.self?.cash ?? 0) && (
             <span className="mh-on-credit">
-              中标须抵押 {Math.ceil((amount - p.self!.cash) / 12)} 股
+              中标须抵押{' '}
+              <bdi data-table-cue="limit">
+                {Math.ceil((amount - p.self!.cash) / 12)} 股
+              </bdi>
             </span>
           )}
         </>
@@ -294,7 +297,9 @@ function PlayerActions({ send, near }: { send: Send; near: string }) {
       }
       return (
         <>
-          <span>每航次可购一股，最低 ₱5</span>
+          <span>
+            每航次可购一股，最低 <bdi data-table-cue="value">₱5</bdi>
+          </span>
           <button
             type="button"
             data-act="skip-share"

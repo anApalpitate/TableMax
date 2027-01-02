@@ -77,7 +77,7 @@ function Sources({ record, id }: { record: VoyageResult; id: string }) {
       <div className="mh-cash-head">
         <strong>
           <Seat id={id} />
-          {id === p.me ? '我的收支' : p.label(id)}
+          {id === p.me ? '我的收支' : <bdi data-player-name>{p.label(id)}</bdi>}
         </strong>
         <b>
           结余 <Peso amount={a.entry.closingCash} />
@@ -304,12 +304,29 @@ function FinalWealth({ compact = false }: { compact?: boolean }) {
   );
 }
 
+// The public engine message starts with a fixed seat number, never a nickname.
+function Latest({ text, order }: { text: string; order: readonly string[] }) {
+  const prefix = /^第(\d+)座/.exec(text);
+  const seat = prefix && order[Number(prefix[1]) - 1];
+  if (!seat || !prefix) return <>{text}</>;
+  return (
+    <>
+      <Seat id={seat} full />
+      {text.slice(prefix[0].length)}
+    </>
+  );
+}
+
 function Table() {
   const { p } = useChart();
   const { g } = p;
   return (
     <>
-      {g.latest && <p className="mh-log-stamp">{g.latest}</p>}
+      {g.latest && (
+        <p className="mh-log-stamp">
+          <Latest text={g.latest} order={g.seatOrder} />
+        </p>
+      )}
       <table className="mh-list mh-roster" aria-label="同桌">
         <thead>
           <tr>
@@ -354,8 +371,18 @@ function Table() {
                   <td>{player.mortgageCount}</td>
                   <td>{player.availableWorkers}</td>
                   <td>
-                    {chief && <span>港务长</span>}
-                    {status && <b>{status}</b>}
+                    {chief && <span data-table-cue="value">港务长</span>}
+                    {status && (
+                      <b
+                        data-table-cue={
+                          status === '领先' || status === '行动中'
+                            ? 'turn'
+                            : undefined
+                        }
+                      >
+                        {status}
+                      </b>
+                    )}
                   </td>
                 </tr>
                 {(exposed.length > 0 || g.scores) && (
@@ -467,8 +494,8 @@ function Fleet() {
                 {s.kind === 'insurance' ? (
                   <span>
                     先收 <Peso amount={s.payout!} />
-                    。送修 1 艘赔 ₱6，2 艘共赔 ₱14，3 艘共赔
-                    ₱29。空岗照赔，自有坞位免赔。
+                    。送修 1 艘赔 ₱6，2 艘共赔 ₱14，3 艘共赔 ₱29。
+                    <bdi data-table-cue="limit">空岗照赔</bdi>，自有坞位免赔。
                   </span>
                 ) : (
                   <>

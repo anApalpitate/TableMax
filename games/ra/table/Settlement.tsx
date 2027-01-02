@@ -204,7 +204,9 @@ export function Handover({
         onClick={() => flip('seats')}
       >
         <Portrait t={t} p={seat} />
-        <b data-table-hint={label}>{label}</b>
+        <b data-player-name data-table-hint={label}>
+          {label}
+        </b>
       </button>
       <div
         className="sun-anchor sun-total"
@@ -303,7 +305,7 @@ export function Handover({
                   }}
                 >
                   <Portrait t={t} p={p} />
-                  <strong>{t.who(p.seat)}</strong>
+                  <strong data-player-name>{t.who(p.seat)}</strong>
                   <span className="sun-position">
                     {final
                       ? p.seat === t.game.winner
@@ -404,7 +406,7 @@ export function Acquired({ ctx }: { ctx: Props }) {
             key={item.seat}
           >
             <Portrait t={t} p={t.get(item.seat)!} />
-            {l.wide && <strong>{t.who(item.seat)}</strong>}
+            {l.wide && <strong data-player-name>{t.who(item.seat)}</strong>}
             <b>{item.disk === null ? '过' : <Disk value={item.disk} />}</b>
           </span>
         ))}

@@ -72,7 +72,7 @@ function Top({
           aria-label={t.who(seat.id)}
         >
           <Seal t={t} id={seat.id} />
-          <span>{seat.name}</span>
+          <span data-player-name>{seat.name}</span>
         </span>
       ) : (
         <strong>阿瓦隆</strong>
@@ -284,7 +284,7 @@ function Knight({ id, play }: { id: string; play: Play }) {
           {portrait && p.avatarFor && (
             <img alt="" src={p.avatarFor(s.avatarId)} />
           )}
-          {!badgeOnly && <span>{self ? '你' : s.name}</span>}
+          {!badgeOnly && <span data-player-name>{self ? '你' : s.name}</span>}
         </span>
         <span className="avl-rank">
           <ControlMark bot={s.controller === 'bot'} online={s.online} />

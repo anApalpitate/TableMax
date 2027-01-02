@@ -80,7 +80,7 @@ function Header({ c }: { c: CampProps }) {
         {owner && !c.finished && (
           <span title={t.name(owner)} className="pk-owner">
             <Badge t={t} id={owner} picture={c.avatar(owner)} />
-            <span>{t.who(owner)}</span>
+            <span data-player-name>{t.who(owner)}</span>
           </span>
         )}
         <strong>{title}</strong>
@@ -172,7 +172,7 @@ function Caption({ c, seat, b }: { c: CampProps; seat: string; b: Board }) {
             data-on={t.active(seat) || t.winners.includes(seat)}
           >
             <Badge t={t} id={seat} picture={c.avatar(seat)} />
-            <b>{t.name(seat)}</b>
+            <b data-player-name>{t.name(seat)}</b>
             <span className="pk-tally">
               {score && <strong>{score.total} 分</strong>}
               {t.dealt && t.game.initialDone.includes(seat) && (
@@ -503,9 +503,9 @@ function Hero({ c }: { c: CampProps }) {
   const owner = hero
     ? hero.name + ' ' + points(hero.value)
     : t.dealt
-      ? '先手 · ' + t.name(role)
+      ? '先手 ' + t.name(role)
       : t.name(role);
-  const label = t.peek ? '仅你可见 · ' + slots[t.peek.slot] : owner;
+  const label = t.peek ? '仅你可见 ' + slots[t.peek.slot] : owner;
   const photo = t.member(role)?.avatarId.startsWith('custom-');
   const size = Math.min(
     l.stage.h * (photo ? 0.54 : 0.7),
@@ -582,7 +582,14 @@ function Hero({ c }: { c: CampProps }) {
         <Refill c={c} />
       ) : (
         <span className="pk-hero-name">
-          {label}
+          {t.peek || hero ? (
+            label
+          ) : (
+            <>
+              {t.dealt && '先手 '}
+              <bdi data-player-name>{t.name(role)}</bdi>
+            </>
+          )}
           {pose && t.game.coin && (
             <b>{t.game.coin === 'pikachu' ? '皮卡丘面' : '喵喵面'}</b>
           )}
@@ -604,7 +611,7 @@ function Prize({ c }: { c: CampProps }) {
           {t.winners.map((id) => (
             <span key={id} data-table-hint={t.name(id)}>
               <Badge t={t} id={id} picture={c.avatar(id)} />
-              {t.winners.length <= 2 && <b>{t.who(id)}</b>}
+              {t.winners.length <= 2 && <b data-player-name>{t.who(id)}</b>}
             </span>
           ))}
         </div>
@@ -650,11 +657,17 @@ function hint(c: CampProps) {
     { phase, actor, game } = t;
   if (c.finished && !t.result) return '对局已结束';
   if (t.dealt)
-    return t.playing
-      ? c.guidance && !c.l.tiny
-        ? '选自己的任意一格。首翻不会发动能力'
-        : '选一张翻开'
-      : '等待其他人翻牌';
+    return t.playing ? (
+      c.guidance && !c.l.tiny ? (
+        <>
+          选自己的任意一格。首翻<bdi data-table-cue="limit">不会发动能力</bdi>
+        </>
+      ) : (
+        '选一张翻开'
+      )
+    ) : (
+      '等待其他人翻牌'
+    );
   if (t.passing && actor)
     return (
       <span className="pk-event-action" data-verb="relay">
@@ -679,7 +692,11 @@ function hint(c: CampProps) {
     case 'mew-other':
       return c.d.target ? '点选对手场上的一张牌' : '先选对手，再选一张牌';
     case 'mew-self':
-      return '选自己的一格换入，不发动能力';
+      return (
+        <>
+          选自己的一格换入，<bdi data-table-cue="limit">不发动能力</bdi>
+        </>
+      );
     case 'charizard-choice':
       return '选一张自己的暗牌';
     case 'charizard-view':
@@ -687,9 +704,17 @@ function hint(c: CampProps) {
     case 'snorlax-choice':
       return '选两格，保持牌面朝向';
     case 'rocket-pikachu':
-      return '选一格，每人都要换掉这格的牌';
+      return (
+        <>
+          选一格，<bdi data-table-cue="limit">每人</bdi>都要换掉这格的牌
+        </>
+      );
     case 'rocket-meowth':
-      return '选一格换入火箭队，不能弃掉';
+      return (
+        <>
+          选一格换入火箭队，<bdi data-table-cue="limit">不能弃掉</bdi>
+        </>
+      );
     case 'place': {
       const incoming = game.held?.categoryId ?? '';
       const skill = ability(incoming);
@@ -697,9 +722,13 @@ function hint(c: CampProps) {
         return incoming === 'special-ditto'
           ? '结算时复制邻牌'
           : '换入后可' + skill;
-      return t.find('discard-held')
-        ? '选一格替换，或直接弃掉'
-        : '从弃牌顶取牌，必须换入';
+      return t.find('discard-held') ? (
+        '选一格替换，或直接弃掉'
+      ) : (
+        <>
+          从弃牌顶取牌，<bdi data-table-cue="limit">必须换入</bdi>
+        </>
+      );
     }
     case 'draw':
       return game.deckCount

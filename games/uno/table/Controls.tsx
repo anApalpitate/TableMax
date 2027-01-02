@@ -286,12 +286,16 @@ export function Hood({ ctx }: { ctx: Controls }) {
         <div className="u8-headline">
           {holder && <DriverFlag t={t} id={holder} />}
           <b data-table-hint={t.status}>
-            {f.w < 740 &&
-            !t.myTurn &&
-            g.phase === 'playing' &&
-            t.status.length > 6
-              ? t.instruction
-              : t.status}
+            {g.phase === 'playing' && !t.myTurn && holder ? (
+              <>
+                {(f.w >= 740 || t.status.length <= 6) && (
+                  <bdi data-player-name>{t.name(holder)}</bdi>
+                )}
+                {t.instruction}
+              </>
+            ) : (
+              t.status
+            )}
           </b>
         </div>
       )}
@@ -421,7 +425,7 @@ export function PublicTrack({ ctx }: { ctx: Controls }) {
             style={at(p.x, y)}
           >
             <DriverFlag t={t} id={id} />
-            <strong>{t.name(id)}</strong>
+            <strong data-player-name>{t.name(id)}</strong>
             <HandTotal n={seat.handCount} />
             <ScoreTotal n={seat.score} />
             {seat.uno ? (
@@ -458,7 +462,10 @@ export function PublicTrack({ ctx }: { ctx: Controls }) {
       </div>
       {t.cost > 0 && (
         <div className="u8-float u8-levy" style={at(f.w * 0.72, f.desk.y)}>
-          累计补 <TableValue kind="cards">{t.cost} 张</TableValue>
+          累计补{' '}
+          <bdi data-table-cue="limit">
+            <TableValue kind="cards">{t.cost} 张</TableValue>
+          </bdi>
         </div>
       )}
       <div
@@ -580,21 +587,36 @@ function Response({ ctx }: { ctx: Controls }) {
     <div className="u8-float u8-response" style={at(f.w * 0.86, f.top)}>
       {t.cost > 0 ? (
         <strong>
-          累计补 <TableValue kind="cards">{t.cost} 张</TableValue>
+          累计补{' '}
+          <bdi data-table-cue="limit">
+            <TableValue kind="cards">{t.cost} 张</TableValue>
+          </bdi>
         </strong>
       ) : pass ? (
-        <strong>只能出新摸的牌</strong>
+        <strong>
+          只能出<bdi data-table-cue="limit">新摸的牌</bdi>
+        </strong>
       ) : (
         <strong>
-          {t.myTurn
-            ? t.plays.length
-              ? '选一张打出'
-              : t.find('draw')
-                ? '请摸一张'
-                : '等待出牌'
-            : g.turnSeat
-              ? '等 ' + (g.seatOrder.indexOf(g.turnSeat) + 1) + ' 号行动'
-              : '等待下一局'}
+          {t.myTurn ? (
+            t.plays.length ? (
+              '选一张打出'
+            ) : t.find('draw') ? (
+              '请摸一张'
+            ) : (
+              '等待出牌'
+            )
+          ) : g.turnSeat ? (
+            <>
+              等{' '}
+              <bdi data-player-name>
+                {g.seatOrder.indexOf(g.turnSeat) + 1} 号
+              </bdi>
+              行动
+            </>
+          ) : (
+            '等待下一局'
+          )}
         </strong>
       )}
       {a ? (

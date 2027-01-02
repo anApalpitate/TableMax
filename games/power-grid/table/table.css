@@ -1,4 +1,5 @@
 .kw-table {
+  --tm-name-ink: #075041;
   position: absolute;
   inset: 0;
   isolation: isolate;
