@@ -26,7 +26,7 @@ Windows 使用新任务的独立配置和数据根。服务数据只有在正常
 
 ## Mac 本地安装包
 
-按[源码 A](../../docs/reference/apple-silicon.md#a-从源码构建)准备 Apple 芯片 Mac，在仓库根目录执行。以下示例用一个新任务。已有本机专属任务时使用该 ID，跳过 begin。开发者日常启动无需创建磁盘映像。
+按[源码 A](../../docs/reference/apple-silicon.md#a-从源码构建)准备 Apple 芯片 Mac，在仓库根目录执行。以下示例用一个新任务。已有本机专属任务时使用该 ID，跳过 begin。开发者日常启动无需创建磁盘映像。出包前和任务收尾时按 [Mac 可执行文件与安装包留存规则](../../docs/reference/workspace-maintenance.md#mac-可执行文件与安装包只保留必要副本)核对现有副本，默认只保留最新已验收的一套。
 
 ```sh
 source tools/dev/mac-env.sh

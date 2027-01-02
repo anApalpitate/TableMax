@@ -48,6 +48,20 @@ Thumbs.db
 # Isolated local trial rooms and player identities
 /.pilot-rooms/
 
+# TableMax saves and machine-local state outside the normal data roots
+room.sqlite
+room.sqlite-wal
+room.sqlite-shm
+room.sqlite-journal
+foundation.sqlite
+foundation.sqlite-wal
+foundation.sqlite-shm
+foundation.sqlite-journal
+.tablemax-data.json
+.tablemax-tauri-prototype
+.pending-save
+network-settings.json
+
 # Atomic local build revision allocation
 build-version.lock
 build-version.json.next
