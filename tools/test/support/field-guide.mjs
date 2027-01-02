@@ -14,6 +14,34 @@ export async function checkFieldGuide(guide, game) {
   }
 
   const chapters = guide.locator('.tm-index button');
+  const headings = await article.locator('h3,h4').allTextContents();
+  for (const heading of [...headings, ...(await chapters.allTextContents())]) {
+    assert(
+      !/[，。！？；：?!]/u.test(heading),
+      'Use a phrase for the heading: ' + heading,
+    );
+  }
+  assert(
+    !((await guide.textContent()) ?? '').includes('\u00b7'),
+    'Unexpected middle dot in the rulebook',
+  );
+  for (const tag of ['dfn', 'b', 'em', 'mark']) {
+    const sample = article.locator(tag).first();
+    assert(await sample.count(), game + ' missing inline style: ' + tag);
+    assert(
+      await sample.evaluate((el) => {
+        const css = getComputedStyle(el);
+        if (el.tagName === 'DFN')
+          return (
+            css.textDecorationStyle === 'dotted' &&
+            css.textDecorationLine.includes('underline')
+          );
+        if (el.tagName === 'B') return css.backgroundImage.includes('gradient');
+        return css.backgroundColor !== 'rgba(0, 0, 0, 0)';
+      }),
+      game + ' inline style: ' + tag,
+    );
+  }
   const sections = article.locator('section');
   assert.equal(await chapters.count(), await sections.count());
   assert((await article.locator('ol li').count()) >= 2);
