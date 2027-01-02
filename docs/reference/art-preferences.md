@@ -199,9 +199,9 @@
 
 #### G10 介绍与规则图
 
-从设置按需打开顶层规则页，不增加强制教程。文风、标注、配图和试点反馈由[段落文字偏好](art-preferences/paragraph-writing.md#agent-选读)维护。展示行为见[图文规则规范](visual-design.md#顶层图文规则说明)。
+从设置按需打开顶层规则页，不增加强制教程。文风、标注、问答、配图与各游戏写法由[段落文字偏好](art-preferences/paragraph-writing.md#agent-选读)维护。展示行为见[图文规则规范](visual-design.md#顶层图文规则说明)。
 
-来源与边界见 S09、S12、S13、S16、D01 和[规则修订记录](art-preferences-sources.md#段落文字与规则修订2027-01-02)。
+来源与边界见 S09、S12、S13、S16、D01、[规则修订记录](art-preferences-sources.md#段落文字与规则修订2027-01-02)和[八款规则批注](art-preferences-sources.md#八款规则编辑器批注2027-01-03)。
 
 ## 新游戏设计选用
 
