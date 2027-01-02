@@ -23,7 +23,7 @@ export const pokemonRulebook = {
         <>
           <p>
             2–6
-            人，每人六张暗牌，排成两行三列。每人选一张翻开，全员完成后开始顺时针回合。其余五张不能偷看，初翻不发动能力。
+            人，每人六张暗牌，排成两行三列。每人选一张翻开，全员完成后按编号递增轮流行动。其余五张不能偷看，初翻不发动能力。
           </p>
           <GuideScene
             name="setup"
@@ -137,14 +137,17 @@ export const pokemonRulebook = {
               <div>
                 <h4>皮卡丘面</h4>
                 <RuleFlow
-                  steps={['选一个位置，全桌同位弃底', '从本人起顺时针补牌朝上']}
+                  steps={[
+                    '选一个位置，全桌同位弃底',
+                    '从本人起按编号递增补牌朝上',
+                  ]}
                 />
               </div>
             </div>
           </GuideScene>
           <p>
             分值
-            12，正常回合新摸到必须执行。皮卡丘面将所有玩家同一位置的牌及新摸火箭队放到弃牌底，全部移出后再从本人起顺时针各补一张。
+            12，正常回合新摸到必须执行。皮卡丘面将所有玩家同一位置的牌及新摸火箭队放到弃牌底，全部移出后再从本人起按编号递增各补一张。
           </p>
           <div className="pk-rule-callout">
             <strong>补牌不发动能力</strong>
@@ -158,12 +161,12 @@ export const pokemonRulebook = {
     {
       id: 'pokemon-rules-zapdos',
       label: '闪电鸟',
-      title: '闪电鸟：顺时针接力，各自选格',
+      title: '闪电鸟：按编号递增接力，各自选格',
       content: (
         <>
           <GuideScene
             name="zapdos"
-            caption="其余玩家顺时针各接一次，最后换出的牌放弃牌底，不再传回起点。"
+            caption="其余玩家按编号递增各接一次，最后换出的牌放弃牌底，不再传回起点。"
           >
             <RuleFlow
               steps={[

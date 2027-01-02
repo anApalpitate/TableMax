@@ -1,3 +1,4 @@
+import './specimen.css';
 import type { CSSProperties } from 'react';
 import { cardArt } from '../../../assets/games/pokemon-encounters/catalog';
 import { points, type Face, type Field } from './field';
@@ -8,7 +9,7 @@ export function Totem() {
 }
 // The existing group illustration has a flat turquoise backdrop. Only its
 // backdrop has significantly more green than red. Keep the white ink rim.
-export function TrioMatte() {
+export function TrioMatte({ id = 'pk-trio-matte' }: { id?: string }) {
   return (
     <svg
       aria-hidden="true"
@@ -17,7 +18,7 @@ export function TrioMatte() {
       style={{ position: 'absolute', pointerEvents: 'none' }}
     >
       <defs>
-        <filter id="pk-trio-matte" colorInterpolationFilters="sRGB">
+        <filter id={id} colorInterpolationFilters="sRGB">
           <feColorMatrix
             type="matrix"
             values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  12 -12 0 1 2"
@@ -56,6 +57,25 @@ export function Portrait({ id }: { id: string }) {
     />
   );
 }
+export function Specimen({ card }: { card: Face }) {
+  return (
+    <span
+      className="pk-specimen"
+      style={{ '--pk-frame': cardArt(card.categoryId).frame } as CSSProperties}
+    >
+      <Portrait id={card.categoryId} />
+      <span
+        className="pk-value"
+        aria-label={
+          card.value === null ? '可变分值' : points(card.value) + ' 分'
+        }
+      >
+        {points(card.value)}
+      </span>
+    </span>
+  );
+}
+
 export function Tile({
   face,
   large = false,

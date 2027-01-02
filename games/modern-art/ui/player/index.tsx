@@ -1,3 +1,4 @@
+import { AuctionBadge, Banknotes, Cash } from '../Notation';
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Action, ModernArtView } from '../view';
 import { ArtCard } from '../ArtCard';
@@ -8,7 +9,6 @@ import {
   AuctionMark,
 } from '../painting-display';
 import { artistPresentation } from '../artist-presentation';
-import { auctionNames } from '../public/labels';
 import type { CSSProperties, ReactNode } from 'react';
 import { sortPaintings, type PaintingSort } from '../sorting';
 import { closingOffer } from '../market-value';
@@ -62,7 +62,7 @@ function AmountControls({
   const invalid =
     !chosen &&
     (amount.trim() && Number.isInteger(value) && value < minimum
-      ? `至少 ${minimum} 千元`
+      ? `最低金额 ${minimum}`
       : '请填写范围内的整数');
   const label =
     type === 'sealed-bid'
@@ -87,7 +87,9 @@ function AmountControls({
           <span>{fieldLabel}</span>
         )}
         <small className="ma-bid__range" id="ma-bid-range">
-          {minimum}–{maximum} 千元
+          <Cash>
+            {minimum}–{maximum}
+          </Cash>
         </small>
       </label>
       <div className="ma-bid__field">
@@ -132,7 +134,9 @@ function AmountControls({
           disabled={locked}
           onChange={(event) => setAmount(event.target.value)}
         />
-        <span>千元</span>
+        <span>
+          <Banknotes />
+        </span>
         <button
           type="button"
           className="ma-bid__step"
@@ -155,11 +159,17 @@ function AmountControls({
           data-ma-action={type}
           disabled={locked || !chosen}
         >
-          {type === 'sealed-bid' && chosen?.amount === 0
-            ? '不投标（提交 0 千元）'
-            : chosen
-              ? `${label} ${money(chosen.amount)}`
-              : label}
+          {type === 'sealed-bid' && chosen?.amount === 0 ? (
+            <>
+              不投标（提交 <Cash>0</Cash>）
+            </>
+          ) : chosen ? (
+            <>
+              {label} <Cash>{chosen.amount}</Cash>
+            </>
+          ) : (
+            label
+          )}
         </button>
         {pass && (
           <button
@@ -303,7 +313,7 @@ export function PlayerControls({
               </span>
               <span>
                 {view.phase === 'auction'
-                  ? `第 ${view.seatOrder.indexOf(self.seatId) + 1} 席 · 可用资金`
+                  ? `${view.seatOrder.indexOf(self.seatId) + 1} 号玩家 可用资金`
                   : '你的博物馆'}
               </span>
             </div>
@@ -311,7 +321,7 @@ export function PlayerControls({
               <span aria-hidden="true" className="ma-coin">
                 $
               </span>
-              {money(self.cash)}
+              <Cash>{self.cash}</Cash>
             </strong>
           </div>
           <div className="ma-controls" aria-label="拍卖操作">
@@ -332,7 +342,7 @@ export function PlayerControls({
                   disabled={locked}
                   onClick={() => choose(buy)}
                 >
-                  买入 {money(view.auction?.fixedPrice ?? 0)}
+                  买入 <Cash>{view.auction?.fixedPrice ?? 0}</Cash>
                 </button>
               )}
               {pass && !moneyActions.length && (
@@ -360,9 +370,13 @@ export function PlayerControls({
               <p className="ma-private-bid">
                 <span>你的暗标</span>{' '}
                 <strong>
-                  {self.sealedBid === 0
-                    ? '0 千元（不投标）'
-                    : money(self.sealedBid)}
+                  {self.sealedBid === 0 ? (
+                    <>
+                      <Cash>0</Cash>（不投标）
+                    </>
+                  ) : (
+                    <Cash>{self.sealedBid}</Cash>
+                  )}
                 </strong>{' '}
                 <span>已提交</span>
               </p>
@@ -505,7 +519,7 @@ export function PlayerControls({
                   </span>
                   <span className="ma-collection-summary__kind">
                     <AuctionMark kind={card.auctionKind} />
-                    {auctionNames[card.auctionKind]}
+                    <AuctionBadge kind={card.auctionKind} />
                   </span>
                   <b>×{count}</b>
                 </div>

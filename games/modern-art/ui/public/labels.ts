@@ -15,7 +15,7 @@ export const auctionMarks: Record<AuctionKind, string> = {
   double: 'Ⅱ',
 };
 export const money = (amount: number) =>
-  `${amount.toLocaleString('zh-CN')} 千元`;
+  `金额 ${amount.toLocaleString('zh-CN')}`;
 
 export const entranceThemes: Record<
   AuctionKind,

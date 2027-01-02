@@ -232,7 +232,7 @@ export class AuctionFlow {
       s,
       seat,
       'offer',
-      `出画：${getArtist(card.artistId).name} · ${card.title}。`,
+      `出画：${getArtist(card.artistId).name}，${card.title}。`,
       [cardId],
     );
     if (!this.match.finishIfNeeded()) this.configure();

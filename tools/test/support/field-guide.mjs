@@ -50,14 +50,21 @@ export async function checkFieldGuide(guide, game) {
     await article.locator('section:not(:has(img)) .tm-figure').count(),
     0,
   );
-  const examples = await images.evaluateAll((items) =>
-    items.map((image) => ({
-      src: image.currentSrc,
-      alt: image.alt,
-      caption: image.closest('button')?.textContent.trim(),
-    })),
+  for (const type of ['note', 'special'])
+    assert(await article.locator('[data-rule-block=' + type + ']').count());
+  const examples = await article
+    .locator('.tm-figure img')
+    .evaluateAll((items) =>
+      items.map((image) => ({
+        src: image.currentSrc,
+        alt: image.alt,
+        caption: image.closest('button')?.textContent.trim(),
+      })),
+    );
+  assert.equal(
+    new Set(examples.map((image) => image.src)).size,
+    game === 'modern-art' ? 3 : 2,
   );
-  assert.equal(new Set(examples.map((image) => image.src)).size, 3);
   assert(examples.every((image) => image.alt && image.caption));
   for (let i = 0; i < (await chapters.count()); i++) {
     await chapters.nth(i).click();
@@ -69,6 +76,41 @@ export async function checkFieldGuide(guide, game) {
         (el) => el.scrollWidth <= el.clientWidth + 1 && el.scrollTop === 0,
       ),
     );
+    if (game === 'pokemon-encounters' && i === 2) {
+      const figures = section.locator('button[data-guide-image]');
+      assert.deepEqual(
+        (
+          await figures.evaluateAll((els) =>
+            els.map((el) => el.dataset.guideImage),
+          )
+        ).sort(),
+        [
+          'special-charizard',
+          'special-ditto',
+          'special-mew',
+          'special-snorlax',
+          'special-team-rocket',
+          'special-zapdos',
+        ],
+      );
+      for (const figure of await figures.all()) {
+        const id = await figure.getAttribute('data-guide-image');
+        assert.equal(
+          await figure.locator('img').getAttribute('data-portrait'),
+          id,
+        );
+        await figure.click();
+        const zoom = guide.locator('.tm-enlarged[open]');
+        await zoom.waitFor();
+        assert.equal(
+          await zoom.locator('img').getAttribute('data-portrait'),
+          id,
+        );
+        await zoom.getByRole('button', { name: '关闭大图' }).click();
+        await zoom.waitFor({ state: 'detached' });
+        assert(await figure.evaluate((el) => document.activeElement === el));
+      }
+    }
     const photo = section.locator('.tm-figure');
     if (await photo.count()) {
       const obscured = await photo.evaluate(
@@ -89,6 +131,12 @@ export async function checkFieldGuide(guide, game) {
     }
   }
   const body = await article.textContent();
+  if (game === 'modern-art') {
+    assert(!body.includes('千元'));
+    assert.equal(await article.locator('h4 .ma-kind svg').count(), 5);
+    assert((await article.locator('.ma-cash .ma-notes').count()) > 0);
+    assert(body.includes('双重拍卖补充说明'));
+  } else assert(!body.includes('顺时针'));
   if (game === 'modern-art') {
     for (const name of [
       '公开拍卖',

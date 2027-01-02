@@ -1,8 +1,9 @@
+import { AuctionBadge, Cash } from './Notation';
 import { useEffect, useState, type CSSProperties } from 'react';
 import { OverlayPanel } from '@tablemax/web-host';
 import { paintingImage } from '../../../assets/games/modern-art/catalog';
 import type { CardFace, ModernArtView } from './view';
-import { auctionNames, money } from './public/labels';
+import { auctionNames } from './public/labels';
 import { marketValueParts } from './market-value';
 import { ArtistMark, AuctionMark } from './painting-display';
 import { artistPresentation } from './artist-presentation';
@@ -61,8 +62,10 @@ export function ArtCard({
       </span>
       <span className="ma-card__foot">
         <strong>{card.title}</strong>
-        <span>{auctionNames[card.auctionKind]}</span>
-        {ending && <b className="ma-card__ending">{ending} · 不成交</b>}
+        <span>
+          <AuctionBadge kind={card.auctionKind} />
+        </span>
+        {ending && <b className="ma-card__ending">{ending} 不成交</b>}
       </span>
       {inspect && (
         <button
@@ -141,13 +144,21 @@ export function AuctionPainting({
             </div>
             <figcaption>
               <strong>
-                {auctionNames[card.auctionKind]} · 已上拍 {artist.playedCount} /
-                5
+                <AuctionBadge kind={card.auctionKind} /> 已上拍{' '}
+                {artist.playedCount} / 5
               </strong>
-              <b>每幅预估 {money(artist.currentValue)}</b>
+              <b>
+                每幅预估 <Cash>{artist.currentValue}</Cash>
+              </b>
               <span>
-                历史 {historical}{' '}
-                {eligible ? `＋ 本轮 ${increment}` : '· 本轮暂未入前三'}
+                历史 <Cash>{historical}</Cash>{' '}
+                {eligible ? (
+                  <>
+                    ＋ 本轮 <Cash>{increment}</Cash>
+                  </>
+                ) : (
+                  '本轮暂未入前三'
+                )}
               </span>
             </figcaption>
           </figure>

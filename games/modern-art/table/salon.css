@@ -581,12 +581,7 @@
   display: block;
   width: clamp(18px, 2.5cqw, 68px);
   aspect-ratio: 1;
-  background: radial-gradient(circle at 30% 18%, #fff2b7, #ffc758, #c77218);
-  border: 4px double #b36a2b;
-  border-radius: 50%;
-  box-shadow:
-    0 2px 0 #9b470d,
-    0 5px 5px #3919005e;
+  filter: drop-shadow(0 3px 3px #3919005e);
 }
 .ma-consignment {
   display: flex;
@@ -938,7 +933,7 @@
   align-items: center;
   gap: 3px;
 }
-.ma-salon .ma-sale .tm-table-value {
+.ma-salon .ma-sale .ma-cash {
   color: #793716;
   background: #ffedb1;
   border-radius: 5px;

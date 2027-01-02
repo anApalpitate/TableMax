@@ -2,6 +2,7 @@ import type { GuideChapter } from '@tablemax/web-host';
 import offer from '../../../assets/games/modern-art/rules/play-examples/offer.jpg?url';
 import pair from '../../../assets/games/modern-art/rules/play-examples/pair.jpg?url';
 import market from '../../../assets/games/modern-art/rules/play-examples/market.jpg?url';
+import { AuctionBadge, Cash } from '../ui/Notation';
 import { auctionNames } from '../ui/public/labels';
 
 const chapters: GuideChapter[] = [
@@ -16,21 +17,24 @@ const chapters: GuideChapter[] = [
     ),
     figure: {
       src: offer,
-      alt: '第一席选中 Rafael 的第 16 号作品，画下方标有双重拍卖',
-      caption: '第 1 席选中 Rafael 16。画框下方的符号表示双重拍卖。',
+      alt: '1 号玩家选中 Rafael 的第 16 号作品，画下方标有双重拍卖',
+      caption: '1 号玩家选中 Rafael 16。画框下方的符号表示双重拍卖。',
     },
     body: (
       <>
         <h4>游戏准备</h4>
         <p>
-          每人领取 <em>100</em> 现金，金额以千元为单位。洗匀五位画家的 70
-          幅画，按人数发牌。手牌是待拍的作品，
+          每人领取 <Cash>100</Cash> 现金。钞票捆图标表示金额。洗匀五位画家的 70
+          幅画，按玩家人数发牌。手牌是待拍的作品，
           <mark>不能直接算作收藏</mark>
-          。手牌内容和现金保密，手牌张数和收藏公开。
+          。手牌张数和收藏公开，手牌内容保密。
         </p>
         <p>
-          三人局每人发 10 张，四人局发 9 张，五人局发 8 张。TableMax 由第 1
-          席担任首位<dfn>拍卖师</dfn>。
+          三人局每人发 10 张，四人局发 9 张，五人局发 8 张。由房间内的 1
+          号玩家担任首位<dfn>拍卖师</dfn>。
+        </p>
+        <p data-rule-block="note">
+          对局期间，每位玩家只能查看自己的现金。成交金额和每轮收入公开。游戏结束后，公开所有玩家的最终现金。
         </p>
         <h4>拍卖流程</h4>
         <p>每轮包含多场拍卖。每场拍卖依下列顺序进行。</p>
@@ -63,11 +67,12 @@ const chapters: GuideChapter[] = [
         </p>
         <h4>游戏结束</h4>
         <p>
-          第四轮结算后比较现金，最高者获胜，并列最高者共享胜利。若所有人的手牌提前用完，最后待拍的单幅或两幅画不成交，结算后直接结束游戏。
+          第四轮结算后比较现金，<b>数目最高者</b>
+          获胜，并列最高者共享胜利。若所有人的手牌提前用完，最后待拍的单幅或两幅画不成交，结算后直接结束游戏。
         </p>
         <small>
-          依据 CMON《Modern Art》规则书第 2–5
-          页。首席先手、线上确认、零定价、并列胜利及手牌耗尽时的结算按 TableMax
+          依据 CMON《Modern Art》规则书第 2–5 页。1
+          号玩家先手、线上确认、零定价、并列胜利及手牌耗尽时的结算按 TableMax
           约定处理。
         </small>
       </>
@@ -79,7 +84,7 @@ const chapters: GuideChapter[] = [
     lead: (
       <>
         每轮结束时，银行按<dfn>历轮累计升值</dfn>与<dfn>本轮升值</dfn>之和，收购
-        <b>排名前三</b>的画家的作品。其余画家本轮每幅兑付 <em>0</em>
+        <b>排名前三</b>的画家的作品。其余画家本轮每幅兑付 <Cash>0</Cash>
         ，历轮升值仍保留。
       </>
     ),
@@ -98,7 +103,7 @@ const chapters: GuideChapter[] = [
         </p>
         <h4>本轮升值</h4>
         <p>
-          前三名依次升值 <em>30</em>、<em>20</em>、<em>10</em>
+          前三名依次升值 <Cash>30</Cash>、<Cash>20</Cash>、<Cash>10</Cash>
           。图中 Ramon、Rafael 和 Sigrid 分别上拍 5、4、3 幅，依此顺序升值。
         </p>
         <h4>收藏兑付</h4>
@@ -108,12 +113,13 @@ const chapters: GuideChapter[] = [
         <aside>
           <h4>兑付示例</h4>
           <p>
-            Ramon 上轮升值 10，本轮再升值 30，每幅兑付 <em>10 ＋ 30 ＝ 40</em>
-            。收藏两幅，共兑付 <em>40 × 2 ＝ 80</em>。
+            Ramon 上轮升值 <Cash>10</Cash>，本轮再升值 <Cash>30</Cash>，每幅兑付{' '}
+            <Cash>10 ＋ 30 ＝ 40</Cash>
+            。收藏两幅，共兑付 <Cash>40 × 2 ＝ 80</Cash>。
           </p>
           <p>
-            Manuel 虽然已积累
-            30，这轮却只上拍一幅，没进前三。因此银行本轮不为他的画付款。
+            Manuel 虽然已积累 <Cash>30</Cash>
+            ，这轮却只上拍一幅，没进前三。因此银行本轮不为他的画付款。
           </p>
         </aside>
       </>
@@ -125,52 +131,65 @@ const chapters: GuideChapter[] = [
     lead: (
       <>
         每幅画上的符号决定拍卖方式。前四种方式适用于单幅画作。
-        <dfn>双重拍卖</dfn>须先征询补画，再依第二幅画的符号决定拍卖方式。
+        <AuctionBadge kind="double" />
+        须先征询补画，再依第二幅画的符号决定拍卖方式。
       </>
     ),
     body: (
       <>
-        <h4>{auctionNames.open}</h4>
+        <h4>
+          <AuctionBadge kind="open" />
+        </h4>
         <p>
-          所有人都能参与，包括拍卖师。出价不分先后，首次出价至少为
-          1，之后必须高于当前最高价。最高出价者得画。
+          所有人都能参与，包括拍卖师。出价不分先后，首次出价至少为{' '}
+          <Cash>1</Cash>，之后必须高于当前最高价。最终价高者得。
         </p>
         <p>
-          线上由领先者自动确认，其他人可加价或确认“不加价”。确认后不能再对当前价加价。其余玩家都确认就成交。
-          有人加价后，<mark>原先的确认失效</mark>。例如你在 12
-          时选择不加价，别人出到 15，你仍可出到 16。
+          线上由领先者自动确认，其他人可加价或确认“不加价”。确认后不能再对当前价加价。其余玩家都确认不加价后成交。
+          有人加价后，<mark>原先的确认失效</mark>。例如你在 <Cash>12</Cash>{' '}
+          时选择不加价，别人出到 <Cash>15</Cash>，你仍可出到 <Cash>16</Cash>。
         </p>
-        <h4>{auctionNames.once}</h4>
+        <h4>
+          <AuctionBadge kind="once" />
+        </h4>
         <p>
           从拍卖师左侧起，顺时针每人只有<em>一次</em>
-          出价或放弃的机会。首次出价至少为 1，此后都要高于当前价。
-          <b>拍卖师最后决定</b>，最高出价者得画。
+          出价或放弃的机会。首次出价至少为 <Cash>1</Cash>，此后都要高于当前价。
+          <b>拍卖师最后决定</b>
+          ，可加价买下画作并向银行付款。若拍卖师放弃且有人出价，其他玩家中价高者得。
         </p>
-        <h4>{auctionNames.sealed}</h4>
+        <h4>
+          <AuctionBadge kind="sealed" />
+        </h4>
         <p>
-          所有人各自秘密报价，填 <em>0</em> 表示不投标。
+          所有人各自秘密报价，填 <Cash>0</Cash> 表示不投标。
           <mark>提交后不得修改</mark>
-          ，全部提交后一起揭标。若最高价相同，拍卖师在其中就优先得画。否则从拍卖师左侧起，顺时针最先遇到的最高出价者得画。
+          ，全员提交后<b>一起揭标</b>
+          。若最高价相同，拍卖师在其中就优先得画。否则从拍卖师左侧起，顺时针最先遇到的最高出价者得画。
         </p>
-        <p>
+        <p data-rule-block="special">
           <strong>以上三种方式</strong>若全员均未出价，拍卖师免费取得画作。
         </p>
-        <h4>{auctionNames.fixed}</h4>
+        <h4>
+          <AuctionBadge kind="fixed" />
+        </h4>
         <p>
-          拍卖师报一个自己付得起的价格，线上允许定价为
-          0。从拍卖师左侧起顺时针逐人询问，第一位接受的玩家按原价买下。若无人接受，
+          拍卖师报一个自己付得起的价格，线上允许定价为 <Cash>0</Cash>
+          。从拍卖师左侧起顺时针逐人询问，第一位接受的玩家按原价买下。若无人接受，
           拍卖师<mark>必须按原价买下</mark>，向银行付款。
         </p>
-        <h4>{auctionNames.double}</h4>
+        <h4>
+          <AuctionBadge kind="double" />
+        </h4>
         <p>
-          原拍卖师先决定是否补画。没有人补画时，原拍卖师免费取得第一幅画。若有人补画，按“双重拍卖”一节处理。
+          原拍卖师先决定是否补画。没有人补画时，原拍卖师免费取得第一幅画。若有人补画，按“双重拍卖补充说明”处理。
         </p>
       </>
     ),
   },
   {
     label: auctionNames.double,
-    title: '双重拍卖',
+    title: '双重拍卖补充说明',
     lead: (
       <>
         两幅画能够开拍时，由补上第二幅画的人主持拍卖。两幅画必须属于
@@ -181,18 +200,19 @@ const chapters: GuideChapter[] = [
     figure: {
       src: pair,
       alt: 'Rafael 16 和 07 一起上拍。第二幅画把本场拍卖方式定为顺序拍卖。',
-      caption: '第 2 席补上 Rafael 07，接任拍卖师。现在两幅画一起按顺序拍卖。',
+      caption: '2 号玩家补上 Rafael 07，接任拍卖师。现在两幅画一起按顺序拍卖。',
     },
     body: (
       <>
         <h4>补画顺序</h4>
         <p>
-          若双重拍卖牌已是该画家本轮的第五幅，<mark>不再补画</mark>
+          若<AuctionBadge kind="double" />
+          牌已是该画家本轮的第五幅，<mark>不再补画</mark>
           ，这幅画不成交。否则，原拍卖师可以先补画。若他放弃，从其左侧起顺时针逐人询问，直到有人补画或全员放弃。
         </p>
         <h4>第五幅画的判定</h4>
-        <p>
-          若第二幅恰好是第五幅，<mark>两幅都不成交</mark>
+        <p data-rule-block="special">
+          若补上的第二幅恰好是第五幅，<mark>两幅都不成交</mark>
           ，但都计入本轮排名。例如这位画家已有三幅，打出第四幅后又补上第五幅，没人取得这两幅画，也没人收款。
         </p>
         <h4>画作与货款归属</h4>
@@ -210,9 +230,10 @@ const chapters: GuideChapter[] = [
         <aside>
           <h4>成交示例</h4>
           <p>
-            第 1 席打出 Rafael 16 后放弃补画。第 2 席补上 07，按顺序拍卖。若第 3
-            席以 24 买下这两幅画，他只向第 2 席付 <em>24</em>。下一场从第 3
-            席开始。
+            1 号玩家打出 Rafael 16 后放弃补画。2 号玩家补上 07，按
+            <AuctionBadge kind="once" />
+            合拍。若 3 号玩家以 <Cash>24</Cash> 买下这两幅画，他只向 2 号玩家付{' '}
+            <Cash>24</Cash>。下一场从 3 号玩家开始。
           </p>
         </aside>
         <p>

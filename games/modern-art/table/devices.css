@@ -386,7 +386,12 @@
   text-align: center;
 }
 .ma-apparatus .ma-personal {
+  display: block;
+  white-space: nowrap;
   color: #ffdd93;
+}
+.ma-personal .ma-cash[data-rule-object] {
+  display: inline;
 }
 .ma-icon svg {
   width: min(5em, 18cqh);
@@ -559,6 +564,8 @@
 }
 .ma-samples {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
   gap: 0.38em;
 }
 .ma-samples button {
@@ -578,7 +585,7 @@
   display: inline-flex;
 }
 .ma-valuation .ma-prices {
-  grid-template-columns: minmax(10em, 1.65fr) 3.6em minmax(6em, 1fr) 3em 4.5em;
+  grid-template-columns: minmax(10em, 1.65fr) 3.6em minmax(8em, 1fr) 4em 4.6em;
   padding: 0.92em 0;
 }
 .ma-valuation p {
@@ -748,7 +755,7 @@
 }
 @container salon (width<760px) {
   .ma-valuation .ma-prices {
-    grid-template-columns: minmax(8em, 1fr) 2.8em 5.5em 2.7em 4.2em;
+    grid-template-columns: minmax(0, 1fr) 2.8em 7.6em 3.8em 4.5em;
     gap: 0.15em;
   }
   .ma-valuation .ma-artist {

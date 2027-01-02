@@ -1,7 +1,8 @@
 import type { GuideChapter } from '@tablemax/web-host';
 import draw from '../../../assets/games/pokemon-encounters/rules/play-examples/draw.jpg?url';
 import score from '../../../assets/games/pokemon-encounters/rules/play-examples/score.jpg?url';
-import coin from '../../../assets/games/pokemon-encounters/rules/play-examples/coin.jpg?url';
+import { AbilityEntry, CardName, powerPictures } from './RuleCards';
+import { TrioMatte } from './Pieces';
 import { original } from '../variants/original';
 
 const chapters: GuideChapter[] = [
@@ -33,34 +34,45 @@ const chapters: GuideChapter[] = [
         </p>
         <h4>回合流程</h4>
         <p>
-          从先手玩家开始，按<b>顺时针</b>方向轮流进行回合。
+          从先手玩家开始，按<b>玩家编号递增</b>的顺序轮流行动。末号玩家之后轮到
+          1 号玩家。
         </p>
         <ol>
           <li>
-            <b>摸牌</b>。
-            从牌库顶摸一张，或拿走弃牌堆顶的明牌。摸到梦幻、火箭队或闪电鸟时，直接按“特殊能力”处理，跳过普通替换。
+            <b>摸牌</b>。 从牌库顶摸一张，或拿走弃牌堆顶的明牌。摸到
+            <CardName id="special-mew" />、<CardName id="special-team-rocket" />
+            或<CardName id="special-zapdos" />
+            时，直接按“特殊能力”处理，跳过普通替换。
           </li>
           <li>
             <b>替换</b>。
-            选自己的一张明牌或暗牌，把新牌正面朝上放在原位。换出的牌翻到正面，放上弃牌堆顶。若从牌库摸来的是普通牌、百变怪或可选发动的能力牌，也可以不做替换，直接弃掉新牌。
-            从弃牌堆拿的牌<mark>不能直接弃掉</mark>。
+            选自己的一张明牌或暗牌，把新牌正面朝上放在原位。换出的牌翻到正面，放上弃牌堆顶。若从牌库摸来的是普通牌、
+            <CardName id="special-ditto" />
+            或可选发动的能力牌，也可以不做替换，直接弃掉新牌。 从弃牌堆拿的牌
+            <mark>不能直接弃掉</mark>。
           </li>
           <li>
-            <b>特殊效果</b>。
-            若刚换入喷火龙或卡比兽，决定是否使用能力。传牌、补牌或查看暗牌都要处理完，才检查小局是否结束。
+            <b>特殊效果</b>。 若刚换入
+            <CardName id="special-charizard" />或
+            <CardName id="special-snorlax" />
+            ，决定是否使用能力。传牌、补牌或查看暗牌都要处理完，才检查小局是否结束。
           </li>
         </ol>
         <h4>小局结算</h4>
         <p>
-          只要有一人场上的<b>六张牌全部翻开</b>，小局就结束。 其余玩家
+          本回合的所有效果处理完后，只要有一人场上的<b>六张牌全部翻开</b>
+          ，小局就结束。 其余玩家
           <mark>不再行动</mark>。
           翻开所有暗牌，按“分数结算”计算各自的总分。并列最低者各得一颗星。
         </p>
         <h4>大局胜负</h4>
-        <p>
+        <p data-rule-block="special">
           若多人同时集齐三颗星，他们共同获胜。若无人达标，收齐全部牌重新洗牌，由本小局赢家先手。赢家有多人时，从中随机选一人。
         </p>
-        <small>TableMax 支持 2 至 6 人，六人局为扩展玩法。</small>
+        <p data-rule-block="note">
+          四人局从 3 号玩家开始时，行动顺序为 3 号、4 号、1 号、2 号。六人局为
+          TableMax 扩展玩法。
+        </p>
       </>
     ),
   },
@@ -83,14 +95,20 @@ const chapters: GuideChapter[] = [
       <>
         <h4>百变怪计分</h4>
         <p>
-          <dfn>百变怪</dfn>只能复制<b>同一行相邻</b>
-          的一张牌。若相邻的牌也是百变怪，可沿同一行继续复制，直到取得分值。结算时，系统为场上的百变怪选出
+          <CardName id="special-ditto" />
+          只能复制<b>同一行相邻</b>
+          的一张牌。若相邻的牌也是
+          <CardName id="special-ditto" />
+          ，可沿同一行继续复制，直到取得分值。结算时，系统为场上的
+          <CardName id="special-ditto" />
+          选出
           <b>总分最低</b>的组合。
         </p>
-        <h4>计分示例</h4>
+        <h4>示例</h4>
         <p>
           左列 3 加 8 得 <em>11 分</em>，右列 7 加 9 得 <em>16 分</em>
-          。百变怪位于下排中间，可复制左边的 8 或右边的 9。
+          。<CardName id="special-ditto" />
+          位于下排中间，可复制左边的 8 或右边的 9。
         </p>
         <dl>
           <dt>复制左边的 8</dt>
@@ -103,7 +121,8 @@ const chapters: GuideChapter[] = [
           </dd>
         </dl>
         <p>
-          百变怪复制 9，与上方的 9 配对，总分减少 <em>17 分</em>。
+          <CardName id="special-ditto" />
+          复制 9，与上方的 9 配对，总分减少 <em>17 分</em>。
         </p>
       </>
     ),
@@ -117,92 +136,89 @@ const chapters: GuideChapter[] = [
         传来、换来和补入的牌<mark>不连锁发动</mark>。
       </>
     ),
-    figure: {
-      src: coin,
-      alt: '摸到火箭队，硬币显示皮卡丘面，等待选择全员共同替换的位置',
-      caption: '硬币朝上的是皮卡丘。选在左上角，全桌就一起换左上角。',
-    },
+    pictures: powerPictures,
     body: (
       <>
+        <TrioMatte id="pk-guide-matte" />
         <h4>强制能力</h4>
-        <p>
-          <dfn>火箭队</dfn>（12 分） 摸到后<b>立即掷硬币</b>。若为
-          <dfn>喵喵面</dfn>，把火箭队换进自己的场地，换出的牌放到弃牌堆顶。若为
-          <dfn>皮卡丘面</dfn>
-          ，由你选一格，所有人把同一格的牌连同刚摸到的火箭队放到弃牌堆底。从你开始顺时针各补一张明牌。
-        </p>
-        <p>
-          <dfn>梦幻</dfn>（2 分）{' '}
-          摸到后，用梦幻替换另一位玩家场上的一张明牌或暗牌。再把换来的牌正面朝上换进自己的场地，把自己换出的牌放到弃牌堆顶。两次均由
-          <b>行动玩家</b>选位置。
-        </p>
-        <p>
-          <dfn>闪电鸟</dfn>（10 分）{' '}
-          摸到后，把闪电鸟换进自己的场地，将换出的牌传给下家。下家自行选一格换入，再传出旧牌。其他人各接一次，最后一人把换出的牌放到
-          <mark>弃牌堆底</mark>。
+        <AbilityEntry id="special-team-rocket" />
+        <AbilityEntry id="special-mew" />
+        <AbilityEntry id="special-zapdos" />
+        <p data-rule-block="note">
+          四人局中，3 号玩家发动
+          <CardName id="special-zapdos" />
+          ，4 号、1 号、2 号依次接牌。若 3 号玩家发动
+          <CardName id="special-team-rocket" />
+          并掷出皮卡丘面，则由 3 号、4 号、1 号、2 号依次补牌。
         </p>
         <h4>可选能力</h4>
-        <p>玩家摸到下列牌并换入自己的场地后，可以发动能力，也可以放弃。</p>
-        <p>
-          <dfn>喷火龙</dfn>（10 分）{' '}
-          私下查看自己的一张暗牌，然后原样盖回。没有暗牌则跳过。
-        </p>
-        <p>
-          <dfn>卡比兽</dfn>（10 分）{' '}
-          交换场上任意两张自己的牌，包括刚放下的卡比兽。两张牌各自
-          <b>保持原来的朝向</b>。
-        </p>
+        <AbilityEntry id="special-charizard" />
+        <AbilityEntry id="special-snorlax" />
         <h4>结算能力</h4>
-        <p>
-          <dfn>百变怪</dfn>（可变分值）{' '}
-          结算时自动复制同一行相邻牌的分值，详见“分数结算”。
-        </p>
+        <AbilityEntry id="special-ditto" />
       </>
     ),
   },
   {
     label: '疑难问答',
     title: '疑难问答',
-    lead: (
-      <>
-        一张牌能否再次发动能力，取决于<b>本次取得这张牌的方式</b>。
-      </>
-    ),
+    lead: null,
     body: (
       <>
         <h4>弃牌堆取牌</h4>
         <p>
-          <strong>被替换掉的喷火龙，再次从弃牌堆顶拿到时，还能发动吗？</strong>
+          <strong>被替换到弃牌堆的能力牌，再次从堆顶拿到时还能发动吗？</strong>
         </p>
         <p>
-          <b>可以。</b>
-          拿走喷火龙后必须将它换入场地。换入后若仍有暗牌，可以私下查看其中一张。若换掉的是最后一张暗牌，则跳过查看。
+          可以。玩家在自己的回合从弃牌堆顶取牌，仍须按该牌的时机处理，不能直接弃掉。
         </p>
+        <ul>
+          <li>
+            <b>强制能力</b>在摸到时必须执行。
+          </li>
+          <li>
+            <b>可选能力</b>在换入后可以发动。若换入
+            <CardName id="special-charizard" />
+            后已没有暗牌，则跳过查看。
+          </li>
+          <li>
+            <b>结算能力</b>只在计分时生效。
+            <CardName id="special-ditto" />
+            换入时不复制分值。
+          </li>
+        </ul>
         <h4>传牌与补牌</h4>
         <p>
           <strong>
-            闪电鸟传来的喷火龙，或用梦幻换来的喷火龙，也能发动吗？
+            <CardName id="special-zapdos" />
+            传牌过程中，换入的卡牌能发动特殊能力吗？
           </strong>
         </p>
         <p>
-          <mark>不能。</mark>
-          传牌和换牌均属于前一张牌的效果。火箭队补位时翻出的牌同样不会发动能力。
+          <mark>不能。</mark>接到的牌、
+          <CardName id="special-mew" />
+          换来的牌和
+          <CardName id="special-team-rocket" />
+          补入的牌都不发动主动能力。
+          <CardName id="special-ditto" />
+          在结算时仍按规则计分。
         </p>
         <h4>小局结束时机</h4>
         <p>
           <strong>传牌时已有玩家的六张牌全部翻开，还要继续传牌吗？</strong>
         </p>
         <p>
-          <b>要。</b>
-          最后一人把换出的牌放到弃牌堆底后，才检查小局是否结束。用梦幻换开了对方最后一张暗牌，也要先完成自己场地上的第二次替换。
+          <b>要。</b>最后一人把换出的牌放到弃牌堆底后，才检查小局是否结束。用
+          <CardName id="special-mew" />
+          换开对方最后一张暗牌，也要先完成自己场地上的第二次替换。
         </p>
         <h4>牌库耗尽</h4>
         <p>
-          <strong>重洗时要保留弃牌堆顶的明牌吗？</strong>
+          <strong>牌库耗尽重新洗牌时，还需要保留弃牌堆顶的明牌吗？</strong>
         </p>
         <p>
           <mark>不留。</mark>
-          下次需要从空牌库取牌时，把整个弃牌堆洗匀，作为新牌库。火箭队补牌时也这样处理。
+          下次需要从空牌库取牌时，把整个弃牌堆洗匀，作为新的牌库。
         </p>
       </>
     ),

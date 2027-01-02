@@ -1616,3 +1616,60 @@ test('a scoped producer records new report PNGs without overwriting existing fil
   close();
   assert(!has(path));
 });
+
+test('rule editor retirement requires a verified successor and preserves user changes', (t) => {
+  const { root, id, output, work, put, has, close } = fixture(t);
+  const dir = output + '/delivery/',
+    path = dir + 'editor.html',
+    copy = work + '/scratch/check.html';
+  const base = Array.from({ length: 2 }, () =>
+    Array.from({ length: 4 }, () => ({ body: 'draft' })),
+  );
+  const data = {
+    base,
+    id: 'editor2-' + hash(JSON.stringify(base)).slice(0, 12),
+    photos: {},
+    objects: {},
+    pictures: {},
+  };
+  const html = (fields) =>
+    `<meta content="default-src 'none'; img-src data:; font-src data:;"><script type="application/json" id="data">${JSON.stringify({ ...data, ...fields })}</script>`;
+  const note = [{ text: 'original' }];
+  function saved(notes) {
+    const book = structuredClone(base);
+    book[0][0].notes = notes;
+    return book;
+  }
+  const successor = html({ saved: saved(note) });
+  put(path, successor);
+  put(dir + 'preview.json', {
+    html: dir + 'view.html',
+    before: 'old',
+    limitations: 'desktop',
+    renderings: [
+      {
+        kind: 'actual-rendering',
+        role: 'player',
+        viewport: '844',
+        path: dir + 'view.png',
+      },
+    ],
+  });
+  put(dir + 'view.html', '<img src="view.png">');
+  put(dir + 'view.png');
+  put(copy, html({ saved: saved(note) }));
+  recordOutputs(root, id, 'scratch', [copy]);
+  assert.throws(() => close(), /Move review/);
+  recordOutputs(root, id, 'scratch', [copy], {
+    verifiedRuleEditor: { path, sha256: hash(successor) },
+  });
+  assert.equal(close({ apply: false }).count, 1);
+  put(path, html({}));
+  assert.throws(() => close(), /Verified editor changed/);
+  put(path, successor);
+  put(copy, html({ game: 1, chapter: 1 }));
+  assert.throws(() => close());
+  put(copy, html({ saved: saved([{ text: 'new' }]) }));
+  assert.throws(() => close(), /Review notes differ/);
+  assert(has(path) && has(copy));
+});

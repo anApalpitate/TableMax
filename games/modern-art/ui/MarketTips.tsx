@@ -1,3 +1,4 @@
+import { Cash, AuctionBadge } from './Notation';
 import { useEffect, useState } from 'react';
 
 const tips = [
@@ -8,7 +9,7 @@ const tips = [
   '双重拍卖补到第 5 幅，两幅不成交',
   '别人补画，接任拍卖师收款',
   '收藏每轮清空，手牌跨轮保留',
-  '前三名增值 30／20／10 千元',
+  '前三名增值 30／20／10',
 ];
 
 export function MarketTips() {
@@ -37,7 +38,18 @@ export function MarketTips() {
     >
       <span aria-hidden="true">◇</span>
       <p key={index} title={tips[index]}>
-        {tips[index]}
+        {index === 7 ? (
+          <>
+            前三名增值 <Cash>30／20／10</Cash>
+          </>
+        ) : index === 4 ? (
+          <>
+            <AuctionBadge kind="double" />
+            补到第 5 幅，两幅不成交
+          </>
+        ) : (
+          tips[index]
+        )}
       </p>
     </div>
   );

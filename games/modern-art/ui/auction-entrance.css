@@ -70,7 +70,6 @@
   display: block;
   font-size: clamp(36px, 6vw, 90px);
   font-weight: 900;
-  text-shadow: 3px 4px #21161f88;
 }
 .ma-entrance .ma-entrance__banner p {
   font-size: clamp(18px, 2vw, 28px);

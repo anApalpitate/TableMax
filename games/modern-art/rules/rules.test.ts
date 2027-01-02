@@ -149,6 +149,36 @@ describe('Modern Art risk boundaries', () => {
     expect(s.collections.S4).toHaveLength(2);
     expect(s.turnSeat).toBe('S4');
   });
+  it.each([3, 4, 5])(
+    'keeps cash private through a final self bid at %i seats',
+    (count) => {
+      const hands: Spec[][] = Array.from({ length: count }, () => []);
+      hands[0] = [
+        ['manuel', 'once'],
+        ['daniel', 'open'],
+      ];
+      let s = offer(fixture(hands));
+      s = apply(s, { type: 'bid', amount: 23 }, 'S2');
+      for (const seat of s.seatOrder.slice(2))
+        s = apply(s, { type: 'pass' }, seat);
+      s = apply(s, { type: 'bid', amount: 24 }, 'S1');
+      expect(s.cash.S1).toBe(76);
+      for (const seat of s.seatOrder.slice(1)) expect(s.cash[seat]).toBe(100);
+      for (const seat of [undefined, ...s.seatOrder]) {
+        const v = view(s, seat);
+        expect(v.finalCash).toBeNull();
+        expect(Object.values(v.players).every((p) => p.cash === null)).toBe(
+          true,
+        );
+        if (seat) expect(v.self?.cash).toBe(s.cash[seat]);
+        else expect(v.self).toBeNull();
+      }
+      const end = offer(s);
+      expect(end.phase).toBe('ended');
+      for (const seat of [undefined, ...s.seatOrder])
+        expect(view(end, seat).finalCash).toEqual(end.cash);
+    },
+  );
   it('pays other sellers, while self purchases pay the bank', () => {
     let s = offer(
       fixture([

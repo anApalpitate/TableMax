@@ -102,6 +102,9 @@ export type GuideChapter =
       title: string;
       lead: ReactNode;
       body: ReactNode;
+      pictures?: Readonly<
+        Record<string, { title: string; content: ReactNode }>
+      >;
       figure?: { src: string; alt: string; caption: string; wide?: boolean };
     };
 

@@ -287,6 +287,52 @@ describe('Pokemon adopted rules V00–V11', () => {
     ) as State;
     expect(s.coin).toBe('meowth');
   });
+  it.each([2, 4, 6])(
+    'matches the numbered turns, passes and refills at %i seats',
+    (count) => {
+      // Seat IDs need not sort in the same order as the numbers on screen.
+      const seats = ['y', 'a', 'k', 'h', 'p', 'd'].slice(0, count);
+      const start = count === 4 ? 2 : count - 1;
+      const order = [...seats.slice(start), ...seats.slice(0, start)];
+      const setup = (category: string) => {
+        for (let seed = 1; seed <= 100; seed++) {
+          let s = rules.initialize({
+            seats,
+            random: new RandomSource(seed),
+          }) as State;
+          const index = s.deck.findIndex((id) => id.startsWith(category));
+          if (index < 0) continue;
+          s.turnSeat = order[0]!;
+          s.deck.push(...s.deck.splice(index, 1));
+          for (const id of seats)
+            s = apply(s, { type: 'initial-flip', slot: 0 }, id);
+          return rules.apply(s, { type: 'draw', source: 'deck' }, order[0]!, {
+            seats,
+            random: { next: () => 0.9 },
+          }).state as State;
+        }
+        throw Error('Missing test card');
+      };
+      expect(apply(setup('ordinary-'), { type: 'discard-held' }).turnSeat).toBe(
+        order[1],
+      );
+      let pass = setup('special-zapdos');
+      const last = pass.boards[order.at(-1)!]![1]!.instanceId;
+      for (const id of order) {
+        expect(actor(pass)).toBe(id);
+        pass = apply(pass, { type: 'replace', slot: 1 }, id);
+      }
+      expect(pass.discard[0]).toBe(last);
+      expect(pass.turnSeat).toBe(order[1]);
+      const rocket = setup('special-team-rocket');
+      expect(rocket.phase).toBe('rocket-pikachu');
+      const refill = apply(rocket, { type: 'replace', slot: 1 });
+      expect(order.map((id) => refill.boards[id]![1]!.instanceId)).toEqual(
+        rocket.deck.slice(-count).reverse(),
+      );
+      expect(refill.turnSeat).toBe(order[1]);
+    },
+  );
   it('V05 Pikachu places all same-slot discards in exact P03 order and refills without chaining', () => {
     const base = fixture('V05');
     const random = { next: () => 0.9 };

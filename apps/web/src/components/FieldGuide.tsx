@@ -1,9 +1,17 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import type { GuideChapter } from '@tablemax/web-host';
 import './table-kit.css';
 import './guide-chapters.css';
 
-type IllustrationData = { src: string; title: string; alt: string };
+type IllustrationData =
+  | { title: string; content: ReactNode }
+  | { src: string; title: string; alt: string };
 const titleOf = (page: GuideChapter) =>
   'title' in page ? page.label : page[1];
 
@@ -15,7 +23,7 @@ function Illustration({
   close: () => void;
 }) {
   const modal = useRef<HTMLDialogElement>(null);
-  const { src, title, alt } = page;
+  const { title } = page;
   const caption = useId();
   useLayoutEffect(() => {
     const el = modal.current!;
@@ -43,7 +51,11 @@ function Illustration({
             ×
           </button>
         </header>
-        <img src={src} alt={alt} />
+        {'content' in page ? (
+          page.content
+        ) : (
+          <img src={page.src} alt={page.alt} />
+        )}
       </div>
     </dialog>
   );
@@ -52,16 +64,20 @@ function Illustration({
 export function FieldGuide({
   pages,
   theme,
+  initialIndex = 0,
 }: {
   pages: readonly GuideChapter[];
   theme?: string;
+  initialIndex?: number;
 }) {
   const id = useId();
   const book = pages[0] && 'title' in pages[0];
   const pendingChapter = useRef(false);
   const body = useRef<HTMLElement>(null);
   const index = useRef<HTMLDivElement>(null);
-  const [current, setCurrent] = useState(0);
+  const [current, setCurrent] = useState(
+    pages[initialIndex] ? initialIndex : 0,
+  );
   const [zoom, enlarge] = useState<IllustrationData | null>(null);
   const entry = (n: number) => index.current?.querySelectorAll('button')[n];
   const reveal = (i: number) => {
@@ -93,7 +109,8 @@ export function FieldGuide({
     }
     const list = index.current;
     const target = entry(current);
-    if (!target || !list || list.contains(document.activeElement)) return;
+    if (!target || !list || list.contains(list.ownerDocument.activeElement))
+      return;
     const rect = target.getBoundingClientRect(),
       box = list.getBoundingClientRect();
     if (rect.top < box.top) list.scrollTop += rect.top - box.top - 2;
@@ -212,6 +229,17 @@ export function FieldGuide({
             : { src: page[0], alt: name + '示意图' };
           return (
             <section
+              onClick={
+                rich && page.pictures
+                  ? (e) => {
+                      const key = (e.target as Element).closest<HTMLElement>(
+                        '[data-guide-image]',
+                      )?.dataset.guideImage;
+                      const picture = key && page.pictures?.[key];
+                      if (picture) enlarge(picture);
+                    }
+                  : undefined
+              }
               hidden={book && current !== i}
               tabIndex={-1}
               key={i}
@@ -226,7 +254,7 @@ export function FieldGuide({
                     </span>
                     {page.title}
                   </h3>
-                  <p className="tm-lead">{page.lead}</p>
+                  {page.lead && <p className="tm-lead">{page.lead}</p>}
                 </>
               )}
               {figure && (

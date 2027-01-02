@@ -548,3 +548,56 @@ body
     margin-left: 12px;
   }
 }
+
+/* Allow for the default interaction button on the right edge of the viewport. */
+@media (max-width: 1200px) {
+  body
+    .dialog-surface.table-menu
+    .box-overlay-panel.table-guide:has(.tm-book)
+    > .panel-heading:not([hidden]),
+  .tm-book .tm-page-turn,
+  .tm-book .tm-enlarged header button {
+    margin-right: min(44px, var(--interaction-orb-inset, 0px));
+  }
+}
+
+.tm-book article [data-rule-block],
+.rule-copy [data-rule-block] {
+  --accent: var(--trim);
+  margin: 14px 0;
+  padding: 10px 15px;
+  clear: both;
+  border-left: 4px solid var(--accent);
+  border-radius: 0 10px 10px 0;
+  background: color-mix(in srgb, var(--accent) 6%, #fff);
+}
+[data-rule-block]::before {
+  content: '补充说明';
+  display: block;
+  color: var(--accent);
+  font-weight: 800;
+  font-size: 16px;
+  line-height: 1.5;
+  margin-bottom: 3px;
+}
+.tm-book article [data-rule-block='special'],
+.rule-copy [data-rule-block='special'] {
+  --accent: var(--warn);
+  background: var(--warning);
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--warn) 28%, white);
+}
+[data-rule-block='special']::before {
+  content: '特殊规则';
+  display: inline-block;
+  background: var(--warn);
+  color: white;
+  padding: 1px 8px;
+  border-radius: 5px;
+  margin-right: 8px;
+}
+.tm-book .tm-enlarged header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}

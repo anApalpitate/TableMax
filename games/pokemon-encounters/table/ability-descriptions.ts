@@ -1,11 +1,19 @@
+import { abilityMark } from '../ui/ability-mark';
+import type { Face } from './field';
+
+export function abilityTiming(card: Face) {
+  if (card.categoryId === 'special-ditto') return '结算时复制';
+  return abilityMark(card)?.kind === 'optional' ? '可选发动' : '必须发动';
+}
+
 // Keep the reference album and the illustrated guide in sync.
 export const abilityDescriptions = {
   'special-mew':
-    '必须用梦幻换走一位朋友场地上的一张明牌或暗牌。你再用得到的牌换入自己的任意一格，把换出的牌公开放到弃牌顶。两步都由你选位，转移的牌不发动能力。',
+    '必须用梦幻换走另一位玩家场地上的一张明牌或暗牌。你再用得到的牌换入自己的任意一格，把换出的牌公开放到弃牌堆顶。两步都由你选位，转移的牌不发动能力。',
   'special-team-rocket':
-    '取到时立即掷币。喵喵面须把火箭队换入自己的场地。皮卡丘面由你选一格，全员同一格的牌和新摸的火箭队都放到弃牌底。从你开始顺时针补入明牌，补牌不发动能力。',
+    '摸到后立即掷硬币。喵喵面，须把火箭队换入自己的场地。皮卡丘面，由你选一格，全员同一格的牌和火箭队均放到弃牌堆底。从你本人开始按编号递增各补一张明牌，末号后回到 1 号。补牌不发动能力。',
   'special-zapdos':
-    '必须先换入自己场地，把换出的牌传给顺时针下一位。其余每人各接一次，自己选位换入，继续传出旧牌。最后一人换出的牌放在弃牌底。传来的牌不发动能力。',
+    '将闪电鸟换入自己的场地，把换出的牌传给下一号玩家。按编号递增传牌，末号后回到 1 号。其余每人各接一次，自己选位换入，继续传出旧牌。最后一人换出的牌放在弃牌堆底。传来的牌不发动能力。',
   'special-snorlax':
     '本回合新取到并换入卡比兽后，可以交换自己场地上的任意两张牌，也可以放弃。可以选刚放入的卡比兽。交换时明牌仍是明牌，暗牌仍是暗牌。',
   'special-charizard':

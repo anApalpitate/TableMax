@@ -323,7 +323,7 @@ await verifyBidding('modern-art', async (env) => {
             await c.sync();
             assert.doesNotMatch(
               await c.frame.locator('.ma-screen').innerText(),
-              /37\s*千元/,
+              /(?<!\d)37(?!\d)/,
             );
           }
         } else {
@@ -458,7 +458,11 @@ await verifyBidding('modern-art', async (env) => {
           const panel = c.frame.locator('.ma-record');
           await panel.waitFor();
           const bill = await panel.locator('.ma-record__payment').innerText();
-          assert.match(bill, /37 千元/);
+          assert.match(bill, /(?<!\d)37(?!\d)/);
+          await panel
+            .locator('.ma-record__payment .ma-cash .ma-notes')
+            .first()
+            .waitFor();
           assert.match(bill, /夏至/);
           assert.match(bill, /云帆/);
           assert.equal(
@@ -474,7 +478,7 @@ await verifyBidding('modern-art', async (env) => {
               await panel
                 .locator('.ma-record__sealed [data-winner]')
                 .innerText(),
-              /37 千元/,
+              /(?<!\d)37(?!\d)/,
             );
           const ok = await panel.evaluate(
             (el) => el.scrollWidth <= el.clientWidth + 1,
@@ -493,7 +497,7 @@ await verifyBidding('modern-art', async (env) => {
         await admin.frame.getByRole('button', { name: /提示音已开启/ }).click();
         assert.match(
           await phone.frame.locator('.ma-sale-receipt').innerText(),
-          /你以 37 千元 拍得/,
+          /你以\s*37\s*拍得/,
         );
         await receipt(phone).tap();
         await phone.frame.locator('.ma-record').waitFor();

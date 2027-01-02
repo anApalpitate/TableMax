@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src data:; font-src data:; frame-src 'self' about:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <title>TableMax 规则编辑器（批注版）</title>
+    <style id="readerCSS">
+      /*READER*/
+    </style>
+    <style>
+      /*EDITOR*/
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="top">
+        <div class="brand">
+          <svg
+            viewBox="0 0 32 32"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M16 8Q9 3 2 6v21q7-3 14 0 7-3 14 0V6q-7-3-14 2v19M6 12l6 1m-6 5 6 1m8-6 6-1m-6 7 6-1"
+            /></svg
+          >规则编辑器<span>TableMax</span>
+        </div>
+        <div class="commands">
+          <span id="status" role="status">本地编辑</span
+          ><button id="notesToggle" aria-expanded="false" aria-controls="panel">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path
+                d="M4 3h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-9l-6 4v-4H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"
+              />
+              <path d="M7 8h10M7 12h6" /></svg
+            >批注 <span id="count">0</span></button
+          ><button id="export">导出 Markdown</button
+          ><button
+            class="primary"
+            id="save"
+            title="保存两款游戏的全部章节，快捷键 Ctrl+S"
+          >
+            另存 HTML
+          </button>
+        </div>
+      </div>
+    </header>
+    <main class="layout">
+      <aside id="nav">
+        <div id="games"></div>
+        <p class="hint">
+          <strong>编辑说明</strong
+          >点击标题、正文或图注即可修改。光标放在段落内可添加说明或特殊规则，再点一次取消。选中文字，在上方标记术语、重点、数值或限制。选择“清除”可取消标记。<br /><br />选中文字后点“加批注”。不选文字时可写章节备注。<br /><br />另存
+          HTML 和导出 Markdown 都会保留批注。
+        </p>
+        <button id="importOld">导入修订稿</button
+        ><input hidden type="file" accept=".html,.htm" id="importFile" /><button
+          id="reset"
+        >
+          恢复本章原稿
+        </button>
+      </aside>
+      <div id="mobile">
+        <button id="mobileImport" title="导入旧稿">导入</button
+        ><select id="game" aria-label="选择游戏"></select
+        ><select id="chapter" aria-label="选择章节"></select
+        ><button id="mreset">恢复本章</button>
+      </div>
+      <div id="workspace">
+        <div class="tools" role="toolbar" aria-label="编辑工具">
+          <button id="undo" aria-label="撤销" title="撤销 Ctrl+Z">
+            <svg
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="2"
+              fill="none"
+            >
+              <path d="M4 10h11a6 6 0 0 1 0 12H9M10 4l-6 6 6 6" />
+            </svg>
+          </button>
+          <button id="redo" aria-label="重做" title="重做 Ctrl+Y">
+            <svg
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="2"
+              fill="none"
+            >
+              <path d="M20 10H9a6 6 0 0 0 0 12h6M14 4l6 6-6 6" />
+            </svg>
+          </button>
+          <i></i
+          ><button id="strong" aria-label="加粗" title="加粗 Ctrl+B">B</button
+          ><button id="term" title="术语使用彩色虚线"><dfn>术语</dfn></button
+          ><button id="action" title="关键动作使用底色笔划"><b>重点</b></button
+          ><button id="red" title="分值和公式"><em>数值</em></button
+          ><button id="gold" title="限制和例外"><mark>限制</mark></button
+          ><button id="plain" title="清除选中文字的格式">清除</button><i></i
+          ><button id="subtitle">小标题</button><button id="para">正文</button
+          ><button
+            class="noteNew"
+            id="newNote"
+            title="选中文字后加批注，也可以直接写章节备注 Ctrl+Alt+M"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path
+                d="M4 3h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-9l-6 4v-4H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"
+              />
+              <path d="M7 8h10M7 12h6" />
+            </svg>
+            加批注</button
+          ><button id="mode">游戏预览</button>
+        </div>
+        <div class="objectTools">
+          <button data-block="note">补充说明</button
+          ><button data-block="special">特殊规则</button
+          ><button id="pick">插入牌名</button><button id="amount">金额</button>
+          <label>目录短名 <input id="label" maxlength="10" size="8" /></label>
+        </div>
+        <article id="leaf" class="rule-copy">
+          <h1>
+            <span id="no"></span>
+            <div
+              id="title"
+              data-placeholder="章节标题"
+              aria-label="章节标题"
+            ></div>
+          </h1>
+          <div
+            id="lead"
+            data-placeholder="本章概述"
+            aria-label="本章概述"
+          ></div>
+          <hr />
+          <figure id="photo">
+            <button id="zoom" aria-label="放大图片">
+              <img id="pic" alt="" />
+            </button>
+            <figcaption>
+              <div id="caption" aria-label="图注" data-placeholder="图注"></div>
+            </figcaption>
+          </figure>
+          <div
+            id="body"
+            data-placeholder="点击输入正文"
+            aria-label="规则正文"
+          ></div>
+        </article>
+        <div class="actions">
+          <button id="prev">上一章</button><span id="position"></span
+          ><button id="next">下一章</button>
+        </div>
+      </div>
+      <aside id="panel" hidden aria-label="批注列表">
+        <header>
+          批注<button id="closePanel" aria-label="收起批注">×</button>
+        </header>
+        <div class="noteRow">
+          <select id="scope" aria-label="批注范围">
+            <option value="chapter">当前章节</option>
+            <option value="all">全部批注</option>
+            <option value="open">待处理</option>
+            <option value="done">已解决</option></select
+          ><button id="addGeneral">＋ 章节备注</button>
+        </div>
+        <div id="noteList"></div>
+      </aside>
+      <dialog id="noteForm" aria-labelledby="formTitle">
+        <h2 id="formTitle">添加批注</h2>
+        <div id="noteWhere"></div>
+        <blockquote id="ref"></blockquote>
+        <textarea
+          id="noteText"
+          aria-label="批注内容"
+          rows="5"
+          placeholder="写下修改建议或希望核对的问题"
+        ></textarea>
+        <footer>
+          <small>Ctrl + Enter 保存</small><button id="noteCancel">取消</button
+          ><button id="noteOK" class="primary">保存批注</button>
+        </footer>
+      </dialog>
+      <dialog id="removeAsk">
+        <h2>删除这条批注？</h2>
+        <p id="toDelete"></p>
+        <div class="noteActions">
+          <button id="removeNo">取消</button
+          ><button id="removeYes">删除批注</button>
+        </div>
+      </dialog>
+    </main>
+    <dialog id="viewer">
+      <div>
+        <button id="desktop">电脑</button
+        ><button id="mobileView">手机横屏</button
+        ><button id="closeView">返回编辑</button>
+      </div>
+      <iframe title="游戏规则预览"></iframe>
+    </dialog>
+    <dialog id="picker">
+      <h2>插入对象</h2>
+      <div id="choices"></div>
+      <button id="closePicker">取消</button>
+    </dialog>
+    <dialog id="cashDialog">
+      <label>金额或算式 <input id="cashText" maxlength="48" /></label
+      ><button id="cashOK" class="primary">插入金额</button
+      ><button id="cashCancel">取消</button>
+    </dialog>
+    <dialog id="diff">
+      <h2>导入修订稿</h2>
+      <p>勾选要合并的文字。未勾选的项目保留当前内容。所有批注都会合并。</p>
+      <div id="changes"></div>
+      <div>
+        <button id="apply" class="primary">合并所选</button
+        ><button id="dismiss">取消</button>
+      </div>
+    </dialog>
+    <dialog id="art" class="rule-zoom">
+      <div></div>
+      <button>关闭大图</button>
+    </dialog>
+    <dialog id="big"><img alt="" /><button>关闭大图</button></dialog>
+    <dialog id="ask">
+      <h2>恢复本章原稿？</h2>
+      <p>恢复当前章节的文字，保留全部批注。这次操作可以撤销。</p>
+      <div>
+        <button id="cancel">取消</button
+        ><button class="primary" id="yes">恢复原稿</button>
+      </div>
+    </dialog>
+    <div id="notice" role="status" hidden></div>
+    <script type="application/json" id="data">
+      EDITOR_DATA
+    </script>
+    <script>
+      /*PREVIEW*/
+    </script>
+    <script>
+      /*LOGIC*/
+    </script>
+  </body>
+</html>

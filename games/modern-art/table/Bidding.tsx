@@ -1,4 +1,5 @@
-import { bindPress, TableValue } from '@tablemax/web-host';
+import { Cash, AuctionBadge, Banknotes } from '../ui/Notation';
+import { bindPress } from '@tablemax/web-host';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { Action, CardFace } from '../ui/view';
 import { closingOffer } from '../ui/market-value';
@@ -9,7 +10,6 @@ import {
   currentArt,
   matchPrice,
   movePrice,
-  names,
   type Lot,
   type Money,
 } from './catalogue';
@@ -21,7 +21,7 @@ function FooterAction({
   primary = false,
 }: {
   action: Action | undefined;
-  label: string;
+  label: React.ReactNode;
   primary?: boolean;
 }) {
   const { locked, send } = useMuseum();
@@ -114,9 +114,14 @@ export function OfferRack({
             <FooterAction
               primary
               label={
-                close
-                  ? '确认封馆'
-                  : (pair ? '补画' : '上拍') + ' ' + names[selected.auctionKind]
+                close ? (
+                  '确认封馆'
+                ) : (
+                  <>
+                    {pair ? '补画' : '上拍'}{' '}
+                    <AuctionBadge kind={selected.auctionKind} />
+                  </>
+                )
               }
               action={send}
             />
@@ -170,9 +175,9 @@ function Price({ lot }: { lot: Lot }) {
         </>
       ) : (
         <>
-          一口价{' '}
+          <AuctionBadge kind="fixed" />{' '}
           <b>
-            <TableValue kind="coin">{lot.fixedPrice}</TableValue>
+            <Cash>{lot.fixedPrice}</Cash>
           </b>
         </>
       );
@@ -182,7 +187,7 @@ function Price({ lot }: { lot: Lot }) {
           <Seat id={lot.highBidder} />
           出价{' '}
           <b>
-            <TableValue kind="coin">{lot.currentBid}</TableValue>
+            <Cash>{lot.currentBid}</Cash>
           </b>
         </>
       ) : (
@@ -275,7 +280,13 @@ export function Watching({ lot }: { lot: Lot }) {
         </strong>
         {submitted ? (
           <strong className="ma-personal">
-            {self.sealedBid ? '我的暗标 ' + self.sealedBid : '我不投标'}
+            {self.sealedBid ? (
+              <>
+                我的暗标 <Cash>{self.sealedBid}</Cash>
+              </>
+            ) : (
+              '我不投标'
+            )}
           </strong>
         ) : (
           passed && (
@@ -330,18 +341,21 @@ function Raise({ lot, amounts }: { lot: Lot; amounts: Money[] }) {
           >
             −
           </button>
-          <input
-            type="text"
-            inputMode="numeric"
-            autoComplete="off"
-            spellCheck={false}
-            value={raw}
-            aria-describedby={helpId}
-            aria-invalid={!chosen}
-            aria-label={label}
-            onFocus={(e) => e.target.select()}
-            onChange={(e) => edit(e.target.value)}
-          />
+          <span className="ma-money-input">
+            <Banknotes />
+            <input
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              spellCheck={false}
+              value={raw}
+              aria-describedby={helpId}
+              aria-invalid={!chosen}
+              aria-label={label}
+              onFocus={(e) => e.target.select()}
+              onChange={(e) => edit(e.target.value)}
+            />
+          </span>
           <button
             type="button"
             aria-label="增加 1"
@@ -377,13 +391,25 @@ function Raise({ lot, amounts }: { lot: Lot; amounts: Money[] }) {
         id={helpId}
         aria-live="polite"
       >
-        {chosen
-          ? sealed && chosen.amount === 0
-            ? '出 0 请点「不投标」'
-            : null
-          : /^\d+$/.test(raw) && Number(raw) < min
-            ? '至少出 ' + min + '，点「最低」跟价'
-            : '填 ' + min + ' 到 ' + max + ' 的整数'}
+        {chosen ? (
+          sealed && chosen.amount === 0 ? (
+            <>
+              出 <Cash>0</Cash> 请点「不投标」
+            </>
+          ) : null
+        ) : /^\d+$/.test(raw) && Number(raw) < min ? (
+          <>
+            至少出 <Cash>{min}</Cash>，点「最低」跟价
+          </>
+        ) : (
+          <>
+            填{' '}
+            <Cash>
+              {min} 至 {max}
+            </Cash>{' '}
+            的整数
+          </>
+        )}
       </div>
       <div
         className="ma-decide"
@@ -451,7 +477,7 @@ export function BidDesk({ lot }: { lot: Lot }) {
             <div className="ma-consequence">
               {buy ? null : (
                 <>
-                  现金 {game.self!.cash}，不足以
+                  现金 <Cash>{game.self!.cash}</Cash>，不足以
                   {lot.kind === 'fixed' ? '买入' : '加价'}
                 </>
               )}

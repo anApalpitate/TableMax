@@ -778,52 +778,6 @@
   cursor: grab;
 }
 
-/* One full-height portrait for the stage, cards, album and event log.
-   Frame (536,35)–(936,615) in the 1154×649 source, in its original proportions. */
-.pk-trio {
-  display: grid;
-  place-items: center;
-  container-type: size;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-.pk-trio-frame {
-  display: block;
-  position: relative;
-  width: min(100cqw, calc(100cqh * 20 / 29));
-  aspect-ratio: 20 / 29;
-  overflow: hidden;
-  /* The fourth figure and its tail enter the left margin at two heights. */
-  clip-path: polygon(
-    0 0,
-    100% 0,
-    100% 100%,
-    0 100%,
-    0 90%,
-    15% 88%,
-    15% 86%,
-    8% 77%,
-    0 74%,
-    0 59%,
-    9% 54%,
-    9% 27%,
-    0 25%
-  );
-}
-.pk-meadow .pk-trio .pk-trio-frame img[data-portrait] {
-  position: absolute;
-  width: 288.5%;
-  height: auto;
-  max-width: none;
-  max-height: none;
-  left: -134%;
-  top: calc(-100% * 35 / 580);
-  border-radius: 0;
-  transform: none;
-  animation: none;
-  filter: url(#pk-trio-matte);
-}
 .pk-standee .pk-trio {
   filter: drop-shadow(1px 3px 0 #35182d88) drop-shadow(0 5px 4px #28132466);
 }

@@ -1,0 +1,133 @@
+.ma-kind[data-method='open'] {
+  --method: #934000;
+  --inked: #ffecd2;
+}
+.ma-kind[data-method='once'] {
+  --method: #125889;
+  --inked: #def3ff;
+}
+.ma-kind[data-method='sealed'] {
+  --method: #693991;
+  --inked: #f3e6ff;
+}
+.ma-kind[data-method='fixed'] {
+  --method: #754904;
+  --inked: #fff1a9;
+}
+.ma-kind[data-method='double'] {
+  --method: #075d52;
+  --inked: #d3faec;
+}
+.ma-kind[data-method],
+.ma-hall .ma-label .ma-kind[data-method] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2em;
+  vertical-align: baseline;
+  white-space: nowrap;
+  padding: 0.06em 0.39em 0.09em 0.26em;
+  border-radius: 0.37em 0.75em 0.75em 0.37em;
+  line-height: 1.22;
+  font-weight: 800;
+  background: var(--inked);
+  color: var(--method);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--method) 43%, transparent),
+    inset 0.17em 0 var(--method);
+}
+.ma-kind[data-method] svg,
+.ma-hall .ma-label .ma-kind[data-method] svg {
+  color: var(--method);
+  width: 1em;
+  height: 1em;
+  flex: none;
+}
+.ma-work .ma-method .ma-kind {
+  padding: 0 0.04em;
+  gap: 0;
+  line-height: 1.22;
+  border-radius: 0.25em;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--method) 35%, transparent);
+}
+.ma-cash[data-rule-object] {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.14em;
+  white-space: nowrap;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  vertical-align: baseline;
+  line-height: 1.2;
+}
+.ma-cash svg.ma-notes,
+svg.ma-notes,
+.ma-salon svg.ma-notes {
+  display: inline-block;
+  height: 1.04em;
+  width: 1.25em;
+  flex: none;
+  vertical-align: -0.15em;
+  filter: drop-shadow(0 1px 0 #fff7);
+}
+.tm-book .ma-cash {
+  background: #fff1cb;
+  color: #713e11;
+  border-radius: 0.28em;
+  padding: 0.03em 0.3em;
+  box-shadow: inset 0 0 0 1px #e4bf80;
+}
+.ma-work .ma-method .ma-cash svg {
+  width: 1.06em;
+}
+.ma-types .ma-money-input {
+  position: relative;
+  min-width: 0;
+  display: grid;
+}
+.ma-types .ma-money-input input {
+  width: 100%;
+  padding-left: 1.1em;
+  padding-right: 0.1em;
+}
+.ma-types .ma-money-input svg.ma-notes {
+  position: absolute;
+  z-index: 4;
+  top: 50%;
+  left: 0.21em;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.ma-samples .ma-kind {
+  align-self: center;
+}
+.ma-salon .ma-coin svg.ma-notes {
+  width: 100%;
+  height: 100%;
+}
+@container desk (width<375px) or (height<260px) {
+  .ma-rack .ma-work .ma-method .ma-kind {
+    display: flex;
+    flex-direction: column;
+    background: none;
+    box-shadow: none;
+    gap: 0;
+    line-height: 1.15;
+    padding: 0;
+  }
+  .ma-rack .ma-work .ma-method .ma-kind svg {
+    background: var(--inked);
+    border-radius: 4px;
+  }
+  .ma-rack .ma-work .ma-method {
+    position: relative;
+  }
+  .ma-rack .ma-work .ma-method .ma-signature {
+    position: absolute;
+    left: calc(50% - 1.6em);
+    top: 0;
+  }
+  .ma-rack .ma-work .ma-method .ma-kind svg {
+    margin-left: 1em;
+  }
+}

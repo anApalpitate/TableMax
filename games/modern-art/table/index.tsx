@@ -1,16 +1,10 @@
+import { Cash, AuctionBadge } from '../ui/Notation';
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import {
-  LobbyButton,
-  MenuIcon,
-  TableValue,
-  type TableProps,
-} from '@tablemax/web-host';
+import { LobbyButton, MenuIcon, type TableProps } from '@tablemax/web-host';
 import type { Action, CardFace } from '../ui/view';
 import type { PaintingSort } from '../ui/sorting';
-import { AuctionMark } from '../ui/painting-display';
 import { Museum, useMuseum } from './cabinet';
 import {
-  auctionName,
   cardName,
   pigments,
   currentArt,
@@ -30,7 +24,7 @@ import './auction.css';
 function CabinetIcon({
   name,
 }: {
-  name: 'hand' | 'coin' | 'collection' | 'market' | 'record';
+  name: 'hand' | 'collection' | 'market' | 'record';
 }) {
   return (
     <svg
@@ -65,11 +59,6 @@ function CabinetIcon({
             transform="rotate(9 18 14)"
           />
           <path d="m17 10 3 4-3 4-2-4Z" fill="#ffe2a8" />
-        </>
-      ) : name === 'coin' ? (
-        <>
-          <circle cx="14" cy="14" r="11" fill="#d89c42" stroke="#ffe5a7" />
-          <path d="m14 7 5 7-5 7-5-7Z" fill="#fff3b1" stroke="#81501a" />
         </>
       ) : name === 'collection' ? (
         <path
@@ -138,8 +127,7 @@ function Header() {
               title="现金"
               aria-label={'现金 ' + self.cash}
             >
-              <CabinetIcon name="coin" />
-              {self.cash}
+              <Cash>{self.cash}</Cash>
             </span>
           </>
         ) : (
@@ -284,12 +272,7 @@ function Centre({ selected }: { selected: CardFace | undefined }) {
         {artist && (
           <>
             <div>
-              {method && (
-                <span className="ma-auction-kind" data-method={method}>
-                  <AuctionMark kind={method} />
-                  {auctionName(method)}
-                </span>
-              )}
+              {method && <AuctionBadge kind={method} stage />}
               <Painter id={artist.id} short={!!lot || !!selected} />
               <span className="ma-work-number">
                 {show
@@ -304,8 +287,7 @@ function Centre({ selected }: { selected: CardFace | undefined }) {
                 <span>上拍 {artist.playedCount} 幅</span>
                 {lot && privateSeat && (
                   <span className="ma-here">
-                    暂估{' '}
-                    <TableValue kind="coin">{artist.currentValue}</TableValue>
+                    暂估 <Cash>{artist.currentValue}</Cash>
                     /幅
                   </span>
                 )}

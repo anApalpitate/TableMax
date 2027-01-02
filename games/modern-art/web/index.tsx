@@ -1,3 +1,4 @@
+import { Cash } from '../ui/Notation';
 /* eslint-disable react-refresh/only-export-components -- Lazy adapters expose one platform client object. */
 import { useId, useState, useRef, type CSSProperties } from 'react';
 import { useCollectionFlight } from '../ui/useCollectionFlight';
@@ -391,7 +392,7 @@ function ModernArtScreen({ session }: { session: RoomSession }) {
                       {game.self?.seatId === footerSale.winner
                         ? '你'
                         : names[footerSale.winner!]}
-                      以 {footerSale.amount} 千元 拍得
+                      以 <Cash>{footerSale.amount}</Cash> 拍得
                     </strong>
                   </SaleRecord>
                 )}

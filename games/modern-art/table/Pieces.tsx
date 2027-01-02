@@ -1,18 +1,12 @@
 import { PlayerMark } from '@tablemax/web-host';
 import { useState, type CSSProperties } from 'react';
 import { paintingImage } from '../../../assets/games/modern-art/catalog';
-import { ArtistMark, AuctionMark } from '../ui/painting-display';
+import { Cash, AuctionBadge } from '../ui/Notation';
+import { ArtistMark } from '../ui/painting-display';
 import { getArtist } from '../data/catalog';
 import type { ArtistId, CardFace } from '../ui/view';
 import { sortPaintings } from '../ui/sorting';
-import {
-  cardName,
-  names,
-  numberOf,
-  pigments,
-  owned,
-  seatStatus,
-} from './catalogue';
+import { cardName, numberOf, pigments, owned, seatStatus } from './catalogue';
 import { useMuseum } from './cabinet';
 
 export function Seat({ id, full = false }: { id: string; full?: boolean }) {
@@ -114,10 +108,11 @@ export function Works({
               >
                 <ArtistMark artistId={card.artistId} />
               </span>
-              <AuctionMark kind={card.auctionKind} />
-              <span>{names[card.auctionKind]}</span>
+              <AuctionBadge kind={card.auctionKind} />
               {game.roundResult && (
-                <b>+{game.roundResult.values[card.artistId]}</b>
+                <b>
+                  <Cash>+{game.roundResult.values[card.artistId]}</Cash>
+                </b>
               )}
             </span>
           </button>
@@ -167,10 +162,12 @@ export function Patrons() {
             data-leading={game.auction?.highBidder === id}
             aria-label={
               numberOf(game, id) +
-              ' 席 ' +
+              ' 号玩家 ' +
               person.name +
               ' ' +
-              status +
+              (typeof status === 'string'
+                ? status
+                : status.label + ' ' + status.amount) +
               ' 手牌 ' +
               game.players[id]!.handCount +
               ' 幅 馆藏 ' +
@@ -192,7 +189,13 @@ export function Patrons() {
             </div>
             <strong className="ma-ticket">
               <Seat id={id} />
-              {status}
+              {typeof status !== 'string' ? (
+                <>
+                  {status.label} <Cash>{status.amount}</Cash>
+                </>
+              ) : (
+                status
+              )}
             </strong>
             <div className="ma-gallery">
               <div>

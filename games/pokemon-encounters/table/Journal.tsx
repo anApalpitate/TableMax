@@ -1,7 +1,8 @@
 import { TableValue } from '@tablemax/web-host';
 import './journal.css';
 import { ActionLine } from './ActionLine';
-import { abilityDescriptions } from './ability-descriptions';
+import { CardName } from './RuleCards';
+import { abilityDescriptions, abilityTiming } from './ability-descriptions';
 import { cardArt } from '../../../assets/games/pokemon-encounters/catalog';
 import { AbilityIcon } from '../ui/AbilityIcon';
 import { abilityMark } from '../ui/ability-mark';
@@ -14,7 +15,7 @@ import {
 } from 'react';
 import type { Page, CampProps } from './Camp';
 import { animals, describe, points, slots } from './field';
-import { Badge, Portrait, Stars, Tile } from './Pieces';
+import { Badge, Portrait, Stars, Tile, Specimen } from './Pieces';
 
 const tabs: Record<Page, string> = {
   boards: '场地',
@@ -238,7 +239,7 @@ function Album({ focus }: { focus: string | undefined }) {
           ))}
         </div>
         <span>
-          {matching.length} 种 ·{' '}
+          {matching.length} 种，{' '}
           <TableValue kind="cards">{cards} 张</TableValue>
         </span>
       </div>
@@ -255,14 +256,11 @@ function Album({ focus }: { focus: string | undefined }) {
                 { '--pk-frame': cardArt(a.categoryId).frame } as CSSProperties
               }
             >
-              <div className="pk-specimen">
-                <Portrait id={a.categoryId} />
-                <b className="pk-value" aria-label={points(a.value) + ' 分'}>
-                  {points(a.value)}
-                </b>
-              </div>
+              <Specimen card={a} />
               <div className="pk-entry-text">
-                <h3>{a.name}</h3>
+                <h3>
+                  <CardName id={a.categoryId} />
+                </h3>
                 <span
                   className="pk-quantity"
                   aria-label={'共 ' + a.quantity + ' 张'}
@@ -300,11 +298,7 @@ function Album({ focus }: { focus: string | undefined }) {
                 {mark && (
                   <span className="pk-kind">
                     <AbilityIcon kind={mark.kind} />
-                    {a.categoryId === 'special-ditto'
-                      ? '被动复制'
-                      : mark.kind === 'optional'
-                        ? '可选发动'
-                        : '必须发动'}
+                    {abilityTiming(a)}
                   </span>
                 )}
                 {!mark && (

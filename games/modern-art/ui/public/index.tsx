@@ -1,3 +1,4 @@
+import { AuctionBadge, Banknotes, Cash } from '../Notation';
 import {
   useLayoutEffect,
   useRef,
@@ -6,8 +7,7 @@ import {
 } from 'react';
 import type { ModernArtLog, ModernArtView } from '../view';
 import { ArtCard, AuctionPainting } from '../ArtCard';
-import { auctionNames, money } from './labels';
-import { ArtistMark, AuctionMark } from '../painting-display';
+import { ArtistMark } from '../painting-display';
 import { artistPresentation } from '../artist-presentation';
 import { marketValueParts } from '../market-value';
 import { MarketTips } from '../MarketTips';
@@ -162,7 +162,10 @@ export function MarketBoard({
       >
         <div className="ma-section-heading">
           <h2>艺术市场</h2>
-          <span>千元／幅</span>
+          <span>
+            <Banknotes />
+            ／幅
+          </span>
         </div>
         <table className="ma-exhibit-prices" aria-label="画家行情">
           <thead>
@@ -214,7 +217,7 @@ export function MarketBoard({
               <th scope="row">{amount}</th>
               {view.artists.map(({ id, currentValue }) => (
                 <td key={id} data-featured={featured === id || undefined}>
-                  {currentValue}
+                  <Cash>{currentValue}</Cash>
                 </td>
               ))}
             </tr>
@@ -227,7 +230,7 @@ export function MarketBoard({
                     featured === view.artists[index]!.id || undefined
                   }
                 >
-                  {historical}
+                  <Cash>{historical}</Cash>
                 </td>
               ))}
             </tr>
@@ -241,7 +244,7 @@ export function MarketBoard({
                   }
                 >
                   {eligible ? (
-                    `+${increment}`
+                    <Cash>+{increment}</Cash>
                   ) : (
                     <abbr title="未入前三" aria-label="未入前三">
                       —
@@ -288,7 +291,7 @@ export function MarketBoard({
         <div className="ma-section-heading">
           <div>
             <h2>艺术市场</h2>
-            <p>上拍 / {settled ? '兑现' : '估值'}（千元）</p>
+            <p>上拍 / {settled ? '兑现' : '估值'}</p>
           </div>
           <button
             type="button"
@@ -324,9 +327,9 @@ export function MarketBoard({
                 <span aria-hidden="true">/</span>
                 <strong
                   className="ma-artist__value"
-                  aria-label={`每幅${settled ? '兑现' : '预估兑现'} ${artist.currentValue} 千元`}
+                  aria-label={`每幅${settled ? '兑现' : '预估兑现'} ${artist.currentValue}`}
                 >
-                  {artist.currentValue}
+                  <Cash>{artist.currentValue}</Cash>
                 </strong>
               </div>
             </div>
@@ -338,7 +341,7 @@ export function MarketBoard({
     <section className="ma-market" aria-label="艺术家估值板">
       <div className="ma-section-heading">
         <h2>艺术市场</h2>
-        <span>{settled ? '每幅结算兑现（千元）' : '每幅预估兑现（千元）'}</span>
+        <span>{settled ? '每幅结算兑现' : '每幅预估兑现'}</span>
       </div>
       <div className="ma-market__columns">
         {view.artists.map((artist) => (
@@ -383,16 +386,25 @@ export function MarketBoard({
               className="ma-artist__value"
               data-three-digit={artist.currentValue >= 100 ? 'true' : undefined}
             >
-              {artist.currentValue}
+              <Cash>{artist.currentValue}</Cash>
             </strong>
             <span className="ma-artist__breakdown">
               <span>
-                历史 {marketValueParts(artist, view.round).historical}
+                历史{' '}
+                <Cash>{marketValueParts(artist, view.round).historical}</Cash>
               </span>
               <span>
-                {marketValueParts(artist, view.round).eligible
-                  ? ` ＋ 本轮 ${marketValueParts(artist, view.round).increment}`
-                  : '；未入前三'}
+                {marketValueParts(artist, view.round).eligible ? (
+                  <>
+                    {' '}
+                    ＋ 本轮{' '}
+                    <Cash>
+                      {marketValueParts(artist, view.round).increment}
+                    </Cash>
+                  </>
+                ) : (
+                  '；未入前三'
+                )}
               </span>
             </span>
           </div>
@@ -441,7 +453,9 @@ export function MarketHistory({ view }: { view: ModernArtView }) {
                     '—'
                   ) : (
                     <>
-                      <span>＋{artist.history[round]}</span>
+                      <span>
+                        <Cash>＋{artist.history[round]}</Cash>
+                      </span>
                       <strong>
                         {artist.history
                           .slice(0, round + 1)
@@ -465,7 +479,10 @@ export function MarketHistory({ view }: { view: ModernArtView }) {
           <dd>累计价值</dd>
         </div>
       </dl>
-      <p className="ma-market-history__unit">单位：千元／幅</p>
+      <p className="ma-market-history__unit">
+        <Banknotes />
+        ／幅
+      </p>
       <p>只有本轮前三画家可按累计价值兑现。</p>
     </div>
   );
@@ -531,8 +548,8 @@ export function AuctionStage({
               </span>
             </span>
             <strong>
-              第 {publicSeatNumber(view, sale.winner)} 席 · {money(sale.amount)}{' '}
-              拍得
+              {publicSeatNumber(view, sale.winner)} 号玩家{' '}
+              <Cash>{sale.amount}</Cash> 拍得
             </strong>
           </SaleRecord>
         )}
@@ -599,14 +616,18 @@ export function AuctionStage({
               </span>
               <strong>
                 {view.self?.seatId === sale.winner ? '你' : names[sale.winner]}
-                以 {money(sale.amount)} 拍得
+                以 <Cash>{sale.amount}</Cash> 拍得
               </strong>
             </SaleRecord>
           )}
       </section>
     );
-  const title =
-    view.phase === 'double' ? '征集第二幅画作' : auctionNames[auction.kind];
+  const title = (
+    <>
+      <AuctionBadge kind={auction.kind} />
+      {view.phase === 'double' ? ' 补画' : ''}
+    </>
+  );
   const sellerNumber = publicSeatNumber(view, auction.seller);
   const confirmed = (seat: string) =>
     auction.kind === 'open' &&
@@ -624,9 +645,6 @@ export function AuctionStage({
     <section className="ma-auction" aria-label="拍卖台">
       <GalleryWall layout={auction.kind + auction.cards.length} />
       <div className="ma-auction__label">
-        <span className="ma-auction__mark" aria-hidden="true">
-          <AuctionMark kind={auction.kind} />
-        </span>
         <div>
           <h2>
             {title}
@@ -688,7 +706,7 @@ export function AuctionStage({
                 ? 'ma-active'
                 : ''
             }
-            title={`第 ${index + 1} 位 ${names[seat] ?? '玩家'} ${participantStatus(seat)}`}
+            title={`${index + 1} 号玩家 ${names[seat] ?? '玩家'} ${participantStatus(seat)}`}
           >
             <b className="ma-seat-number ma-auction__seat-number">
               {index + 1}
@@ -899,7 +917,7 @@ export function Museums({
             </div>
             {view.finalCash && (
               <strong className="ma-museum__cash">
-                {money(view.finalCash[seat] ?? 0)}
+                <Cash>{view.finalCash[seat] ?? 0}</Cash>
                 {view.winners.includes(seat) ? ' 冠军' : ''}
               </strong>
             )}
@@ -961,7 +979,9 @@ export function RoundResult({
             <div key={id}>
               <b>{n + 1}</b>
               <span>{view.artists.find((a) => a.id === id)?.name ?? id}</span>
-              <strong>{money(result.values[id] ?? 0)} / 张</strong>
+              <strong>
+                <Cash>{result.values[id] ?? 0}</Cash> / 张
+              </strong>
             </div>
           ))}
         </div>
@@ -1006,11 +1026,16 @@ export function RoundResult({
                 )}
               </div>
               <strong>
-                {ended
-                  ? typeof finalCash === 'number' && Number.isFinite(finalCash)
-                    ? money(finalCash)
-                    : '待同步'
-                  : `+${money(result.income[seat] ?? 0)}`}
+                {ended ? (
+                  typeof finalCash === 'number' &&
+                  Number.isFinite(finalCash) ? (
+                    <Cash>{finalCash}</Cash>
+                  ) : (
+                    '待同步'
+                  )
+                ) : (
+                  <Cash>+{result.income[seat] ?? 0}</Cash>
+                )}
               </strong>
               {winner && !view.self && (
                 <span className="ma-results__champion-label">冠军</span>
@@ -1046,7 +1071,11 @@ export function PublicLog({
           {entry.cards.length > 0 && (
             <p className="ma-log__cards">{paintingsLabel(view, entry)}</p>
           )}
-          {entry.amount !== null && <span>{money(entry.amount)}</span>}
+          {entry.amount !== null && (
+            <span>
+              <Cash>{entry.amount}</Cash>
+            </span>
+          )}
           {entry.verb === 'sale' && (
             <SaleRecord
               className="secondary ma-log-review"
@@ -1075,7 +1104,7 @@ export function PublicLog({
                   <b className="ma-seat-number">
                     {publicSeatNumber(view, seat)}
                   </b>{' '}
-                  {names[seat] ?? '玩家'} {money(amount ?? 0)}
+                  {names[seat] ?? '玩家'} <Cash>{amount ?? 0}</Cash>
                 </span>
               ))}
             </div>

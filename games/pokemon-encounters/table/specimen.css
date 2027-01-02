@@ -1,0 +1,89 @@
+.pk-dex .pk-specimen,
+.pk-reference .pk-specimen {
+  display: block;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 5/6.4;
+  border: 2px solid var(--trim);
+  border-radius: 8px;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at center, #fffced 10%, transparent 76%),
+    repeating-conic-gradient(#fff8df48 0 8deg, transparent 8deg 20deg),
+    var(--pk-frame);
+  box-shadow: inset 0 0 0 3px #fffbef92;
+}
+.pk-specimen .pk-animal {
+  position: absolute;
+  inset: 12% 3% 3%;
+  width: 94%;
+  height: 85%;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 2px #422d293d);
+}
+
+.pk-specimen .pk-value,
+.pk-reference .pk-value {
+  position: absolute;
+  top: -0.15em;
+  left: -0.15em;
+  display: grid;
+  place-items: center;
+  border-radius: 50% 50% 50% 26%;
+  padding: 0 0.15em;
+  height: 1.57em;
+  min-width: 1.57em;
+  font: 700 max(20px, 1.12em)/1 var(--tm-digits);
+  color: #442b1d;
+  background: linear-gradient(#fff3bf, #ffce66);
+  border: 1.5px solid #945426;
+  box-shadow:
+    inset 0 0 0 2px #fff8da,
+    0 2px #8c552c;
+}
+/* One full-height portrait for the stage, cards, album and event log.
+   Frame (536,35)–(936,615) in the 1154×649 source, in its original proportions. */
+.pk-trio {
+  display: grid;
+  place-items: center;
+  container-type: size;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.pk-trio-frame {
+  display: block;
+  position: relative;
+  width: min(100cqw, calc(100cqh * 20 / 29));
+  aspect-ratio: 20 / 29;
+  overflow: hidden;
+  /* The fourth figure and its tail enter the left margin at two heights. */
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 100%,
+    0 100%,
+    0 90%,
+    15% 88%,
+    15% 86%,
+    8% 77%,
+    0 74%,
+    0 59%,
+    9% 54%,
+    9% 27%,
+    0 25%
+  );
+}
+:is(.pk-meadow, .pk-reference) .pk-trio .pk-trio-frame img[data-portrait] {
+  position: absolute;
+  width: 288.5%;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  left: -134%;
+  top: calc(-100% * 35 / 580);
+  border-radius: 0;
+  transform: none;
+  animation: none;
+  filter: url(#pk-trio-matte);
+}

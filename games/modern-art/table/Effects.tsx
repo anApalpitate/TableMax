@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { setPlaybackVolume, trackPlaybackVolume } from '@tablemax/web-host';
 import { ModernArtSoundPlayer } from '../ui/sound-player';
 import { AuctionSpotlight } from '../ui/AuctionSpotlight';
+import { Banknotes } from '../ui/Notation';
 import { useMuseum } from './cabinet';
 import { salePayee, type Game } from './catalogue';
 import { Print } from './Pieces';
@@ -495,7 +496,9 @@ export function Effects({ reading }: { reading: boolean }) {
       {Array.from(
         { length: game.roundResult ? game.seatOrder.length : 3 },
         (_, n) => (
-          <i key={n} className="ma-coin" />
+          <i key={n} className="ma-coin">
+            <Banknotes />
+          </i>
         ),
       )}
     </div>

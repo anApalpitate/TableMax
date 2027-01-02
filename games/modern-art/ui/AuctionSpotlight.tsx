@@ -1,8 +1,9 @@
+import { AuctionBadge } from './Notation';
 import type { CSSProperties } from 'react';
 import type { AuctionKind } from './view';
 import './auction-entrance.css';
 import { AuctionMark } from './painting-display';
-import { auctionNames, entranceThemes } from './public/labels';
+import { entranceThemes } from './public/labels';
 
 export function AuctionSpotlight({ kind }: { kind: AuctionKind }) {
   const theme = entranceThemes[kind];
@@ -20,7 +21,9 @@ export function AuctionSpotlight({ kind }: { kind: AuctionKind }) {
       </div>
       <div className="ma-entrance__banner">
         <span>拍卖开场</span>
-        <strong>{auctionNames[kind]}</strong>
+        <strong>
+          <AuctionBadge kind={kind} />
+        </strong>
         <p>{theme.line}</p>
       </div>
       <div className="ma-entrance__sweep" />

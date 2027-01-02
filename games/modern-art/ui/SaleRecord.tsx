@@ -1,14 +1,15 @@
+import { AuctionBadge, Cash } from './Notation';
 import { useState, type ReactNode } from 'react';
 import { OverlayPanel } from '@tablemax/web-host';
 import type { ModernArtView, ModernArtLog } from './view';
 import { paintingImage } from '../../../assets/games/modern-art/catalog';
-import { money, auctionNames } from './public/labels';
+import { money } from './public/labels';
 import { ArtistMark } from './painting-display';
 
 type PublicGallery = Pick<ModernArtView, 'seatOrder' | 'artists'>;
 type People = Record<string, string>;
 function owner(gallery: PublicGallery, names: People, id: string) {
-  return `${gallery.seatOrder.indexOf(id) + 1} 席 · ${names[id] ?? '玩家'}`;
+  return `${gallery.seatOrder.indexOf(id) + 1} 号玩家 ${names[id] ?? '玩家'}`;
 }
 
 /** Only completed public sales may reach this component. The receipt
@@ -44,7 +45,7 @@ export function SaleRecord({
   const payee =
     sale.actor === sale.winner
       ? '银行'
-      : '第 ' + (gallery.seatOrder.indexOf(sale.actor) + 1) + ' 席';
+      : gallery.seatOrder.indexOf(sale.actor) + 1 + ' 号玩家';
   const bids = sale.sealedBids;
   const disclosed =
     bids && gallery.seatOrder.every((id) => Object.hasOwn(bids, id));
@@ -96,7 +97,7 @@ export function SaleRecord({
                   <figcaption>
                     {gallery.artists.find((a) => a.id === card.artistId)?.name}{' '}
                     <span>
-                      {card.title} · {auctionNames[card.auctionKind]}
+                      {card.title} <AuctionBadge kind={card.auctionKind} />
                     </span>
                   </figcaption>
                 </figure>
@@ -106,7 +107,9 @@ export function SaleRecord({
           <dl className="ma-record__payment">
             <div>
               <dt>成交总价</dt>
-              <dd>{money(sale.amount)}</dd>
+              <dd>
+                <Cash>{sale.amount}</Cash>
+              </dd>
             </div>
             <div>
               <dt>收藏人</dt>
@@ -124,7 +127,9 @@ export function SaleRecord({
                 {gallery.seatOrder.map((id) => (
                   <li data-winner={id === sale.winner || undefined} key={id}>
                     <b>{names[id] ?? '玩家'}</b>
-                    <span>{bids[id] ? money(bids[id]!) : '未投标'}</span>
+                    <span>
+                      {bids[id] ? <Cash>{bids[id]!}</Cash> : '未投标'}
+                    </span>
                   </li>
                 ))}
               </ol>
@@ -162,7 +167,10 @@ export function IncomeRecord({
           title={`第 ${result.round} 轮收藏收入`}
           close={() => setOpen(false)}
         >
-          <p>每位藏家按本轮结算单价收款。未入前三的画家，本轮每幅计 0 千元。</p>
+          <p>
+            每位藏家按本轮结算单价收款。未入前三的画家，本轮每幅计{' '}
+            <Cash>0</Cash>。
+          </p>
           {gallery.seatOrder.map((seat) => {
             const collection = result.paintings[seat] ?? [];
             return (
@@ -173,7 +181,9 @@ export function IncomeRecord({
               >
                 <h3>
                   <span>{owner(gallery, names, seat)}</span>{' '}
-                  <strong>{money(result.income[seat] ?? 0)}</strong>
+                  <strong>
+                    <Cash>{result.income[seat] ?? 0}</Cash>
+                  </strong>
                 </h3>
                 {!collection.length && <p>本轮未收藏</p>}
                 {gallery.artists.map((artist) => {
@@ -191,7 +201,9 @@ export function IncomeRecord({
                       <span>
                         {count} 幅 × {price}
                       </span>
-                      <strong>{money(count * price)}</strong>
+                      <strong>
+                        <Cash>{count * price}</Cash>
+                      </strong>
                     </div>
                   );
                 })}

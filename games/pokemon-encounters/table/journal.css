@@ -191,46 +191,6 @@
   outline-offset: 2px;
   border-color: #ffbf3e;
 }
-.pk-dex .pk-specimen {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 5/6.4;
-  border: 2px solid var(--trim);
-  border-radius: 8px;
-  isolation: isolate;
-  background:
-    radial-gradient(ellipse at center, #fffced 10%, transparent 76%),
-    repeating-conic-gradient(#fff8df48 0 8deg, transparent 8deg 20deg),
-    var(--pk-frame);
-  box-shadow: inset 0 0 0 3px #fffbef92;
-}
-.pk-specimen .pk-animal {
-  position: absolute;
-  inset: 12% 3% 3%;
-  width: 94%;
-  height: 85%;
-  object-fit: contain;
-  filter: drop-shadow(0 2px 2px #422d293d);
-}
-
-.pk-specimen .pk-value {
-  position: absolute;
-  top: -0.15em;
-  left: -0.15em;
-  display: grid;
-  place-items: center;
-  border-radius: 50% 50% 50% 26%;
-  padding: 0 0.15em;
-  height: 1.57em;
-  min-width: 1.57em;
-  font: 700 max(20px, 1.12em)/1 var(--tm-digits);
-  color: #442b1d;
-  background: linear-gradient(#fff3bf, #ffce66);
-  border: 1.5px solid #945426;
-  box-shadow:
-    inset 0 0 0 2px #fff8da,
-    0 2px #8c552c;
-}
 .pk-entry-text {
   display: flex;
   align-items: flex-start;

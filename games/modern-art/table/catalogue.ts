@@ -79,14 +79,15 @@ export function isOwn(view: Pick<Room, 'self'>, game: Pick<Game, 'self'>) {
 }
 export function seatStatus(game: Game, id: string) {
   const a = game.auction;
-  if (game.roundResult) return '收入 ' + game.roundResult.income[id];
+  if (game.roundResult)
+    return { label: '收入', amount: game.roundResult.income[id]! };
   if (!a)
     return game.turnSeat === id
       ? '选画'
       : game.latest?.winner === id
         ? '入藏'
         : '候场';
-  if (a.highBidder === id) return '出价 ' + a.currentBid;
+  if (a.highBidder === id) return { label: '出价', amount: a.currentBid };
   if (a.submitted.includes(id)) return '已投标';
   if (a.passes.includes(id)) return a.kind === 'open' ? '不加价' : '已放弃';
   if (a.actingSeats.includes(id)) {

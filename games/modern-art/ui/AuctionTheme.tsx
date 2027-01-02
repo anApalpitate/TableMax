@@ -1,8 +1,8 @@
+import { Banknotes, Cash } from './Notation';
 import type { CSSProperties } from 'react';
 import type { ModernArtView } from './view';
 import { artistPresentation } from './artist-presentation';
 import { ArtistMark, AuctionMark } from './painting-display';
-import { money } from './public/labels';
 
 export function AuctionTheme({
   view,
@@ -56,7 +56,7 @@ export function AuctionTheme({
             <span className="ma-bid-figure">
               {auction.currentBid.toLocaleString('zh-CN')}
             </span>{' '}
-            千元
+            <Banknotes />
           </strong>
           {auction.highBidder ? (
             <div className="ma-theme__lead">
@@ -110,7 +110,9 @@ export function AuctionTheme({
             })}
             <span>一次机会</span>
           </div>
-          <strong>{money(auction.currentBid)}</strong>
+          <strong>
+            <Cash>{auction.currentBid}</Cash>
+          </strong>
           <div className="ma-theme__lead">
             {message ??
               (acting ? (
@@ -158,9 +160,11 @@ export function AuctionTheme({
         <>
           <div className="ma-theme__price-tag">
             <strong>
-              {auction.fixedPrice === null
-                ? '待定价'
-                : money(auction.fixedPrice)}
+              {auction.fixedPrice === null ? (
+                '待定价'
+              ) : (
+                <Cash>{auction.fixedPrice}</Cash>
+              )}
             </strong>
           </div>
           {(message || auction.fixedPrice !== null) && (

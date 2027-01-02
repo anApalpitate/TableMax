@@ -11,6 +11,7 @@ import {
 import { execFileSync } from 'node:child_process';
 import { dirname } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
+import { verifiedEditorCopies } from './policies/rule-editor.mjs';
 import { verifyPreview } from './task-delivery.mjs';
 import { sealedWindowsEntry } from './policies/windows.mjs';
 import { macSessionRoot, macEmptyCache } from './policies/macos.mjs';
@@ -459,7 +460,7 @@ function collect(root, task, kept, windowsSession, macSession) {
   const html = inventories.filter(
     (p) => /\.html?$/i.test(p) && !p.startsWith(task.work + '/web-'),
   );
-  const drafts = new Set();
+  const drafts = verifiedEditorCopies(root, task, entries, pins);
   for (const e of entries.filter((x) => x.kind === 'gallery')) {
     const run = e.details.run;
     const page = task.work + '/' + run + '.html';

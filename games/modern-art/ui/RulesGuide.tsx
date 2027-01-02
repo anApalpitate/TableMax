@@ -1,6 +1,7 @@
+import { AuctionBadge, Cash } from './Notation';
 /* eslint-disable react-refresh/only-export-components -- Static rule chapters are composed by the platform display shell. */
 import type { ReactNode } from 'react';
-import { AuctionMark } from './painting-display';
+
 import { auctionNames } from './public/labels';
 import type { AuctionKind } from './view';
 import './rules-guide.css';
@@ -97,8 +98,8 @@ export const modernArtRulebook = {
       content: (
         <>
           <p>
-            经典玩法支持 3–5 人，每人从 100
-            千元开始。稳定座位首席先出画，之后按公开座位顺序推进。轮到你时，点一幅手牌上拍；画家色标表示归属，拍卖角标决定方式。选画不计时。
+            经典玩法支持 3–5 人，每人从 <Cash>100</Cash> 开始。1
+            号玩家先出画，之后按公开座位顺序推进。轮到你时，点一幅手牌上拍；画家色标表示归属，拍卖角标决定方式。选画不计时。
           </p>
           <GuideImage
             name="hand-to-auction"
@@ -179,7 +180,8 @@ export const modernArtRulebook = {
           </GuideImage>
           <p>
             只给本轮出现过的画家排名，数量相同按市场从左到右优先。前三名本轮分别增值
-            30／20／10 千元；其每幅兑现值是历史累计加本轮增值。跌出前三时本轮兑
+            <Cash>30／20／10</Cash>
+            ；其每幅兑现值是历史累计加本轮增值。跌出前三时本轮兑
             0，过去的价值继续保留。
           </p>
           <GuideImage
@@ -224,7 +226,7 @@ export const modernArtRulebook = {
       content: (
         <>
           <p>
-            报价以整数千元计，不得超过本人现金。公开拍卖与顺序拍卖必须高于当前价。双重拍卖两幅必须是同一画家，合起来只进行一次拍卖。
+            报价以整数金额计，不得超过本人现金。公开拍卖与顺序拍卖必须高于当前价。双重拍卖两幅必须是同一画家，合起来只进行一次拍卖。
           </p>
           <div className="ma-rulebook__payment" aria-label="拍卖货款去向">
             <span>他人买入 → 实际拍卖师</span>
@@ -234,12 +236,11 @@ export const modernArtRulebook = {
           <div className="ma-rulebook__auctions">
             {auctions.map(({ kind, image, steps, detail }) => (
               <details key={kind}>
-                <summary>{auctionNames[kind]}</summary>
+                <summary>
+                  <AuctionBadge kind={kind} />
+                </summary>
                 <h4>
-                  <span className="ma-rulebook__auction-mark">
-                    <AuctionMark kind={kind} />
-                  </span>
-                  {auctionNames[kind]}
+                  <AuctionBadge kind={kind} />
                 </h4>
                 <GuideImage name={image} caption={auctionNames[kind]}>
                   <RuleFlow steps={steps} />
@@ -263,9 +264,9 @@ export const modernArtRulebook = {
                     <dt>如何报价</dt>
                     <dd>
                       {kind === 'open' || kind === 'once'
-                        ? '整数千元，高于当前价，不超过本人现金'
+                        ? '整数金额，高于当前价，不超过本人现金'
                         : kind === 'sealed'
-                          ? '整数千元，0 为不投标；提交后锁定'
+                          ? '整数金额，0 为不投标；提交后锁定'
                           : kind === 'fixed'
                             ? '拍卖师设定自己付得起的价格，可为 0'
                             : '第二幅必须同画家且不是双重拍卖，按其方式合卖'}

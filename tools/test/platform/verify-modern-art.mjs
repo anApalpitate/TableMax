@@ -1249,6 +1249,7 @@ async function resultGeometry(page, name, includeMuseums, expectReplay) {
         title: row.querySelector('.ma-results__name').title,
         cash: Number(row.dataset.finalCash),
         amountText: row.querySelector(':scope > strong').textContent.trim(),
+        hasUnit: !!row.querySelector(':scope > strong .ma-notes'),
         champion: row.dataset.champion === 'true',
         championMark: Boolean(row.querySelector('[aria-label="冠军"] svg')),
         championIcon: sample(row.querySelector('[aria-label="冠军"] svg')),
@@ -1399,7 +1400,8 @@ async function resultGeometry(page, name, includeMuseums, expectReplay) {
       );
     }
     assert.equal(row.cash, authority.gameView.finalCash[row.seatId]);
-    assert.equal(row.amountText, `${row.cash.toLocaleString('zh-CN')} 千元`);
+    assert(row.hasUnit);
+    assert.equal(row.amountText, String(row.cash));
     assert.equal(row.champion, authority.gameView.winners.includes(row.seatId));
     assert.equal(row.championMark, row.champion);
     if (row.champion) {
