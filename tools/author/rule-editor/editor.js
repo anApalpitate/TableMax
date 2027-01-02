@@ -2,9 +2,9 @@
 const $ = (id) => document.getElementById(id),
   shell = document.documentElement.cloneNode(true);
 const data = JSON.parse($('data').textContent),
-  { photos } = data,
+  { photos, games } = data,
   base = structuredClone(data.base),
-  names = ['宝可梦奇遇', '现代艺术'];
+  names = games.map((entry) => entry.name);
 const key = 'TableMax.rules.notes.v1.' + data.id + location.pathname;
 let g = data.game || 0,
   c = data.chapter || 0,
@@ -65,6 +65,12 @@ function clean(html, expand = false) {
     'DL',
     'BR',
     'UL',
+    'TABLE',
+    'THEAD',
+    'TBODY',
+    'TR',
+    'TH',
+    'TD',
     'U',
   ];
   function strip(n) {
@@ -135,8 +141,8 @@ try {
   const draft = JSON.parse(localStorage.getItem(key));
   if (draft && validDraft(draft.books)) {
     books = draft.books;
-    g = draft.game === 1 ? 1 : 0;
-    c = [0, 1, 2, 3].includes(draft.chapter) ? draft.chapter : 0;
+    g = games[draft.game] ? draft.game : 0;
+    c = books[g][draft.chapter] ? draft.chapter : 0;
     $('status').textContent = '已载入本地草稿';
   }
 } catch {
@@ -151,7 +157,9 @@ function persist() {
   }
 }
 function navigation() {
-  $('games').replaceChildren();
+  const nav = $('games');
+  const previousScroll = nav.scrollTop;
+  nav.replaceChildren();
   $('game').replaceChildren();
   $('chapter').replaceChildren();
   names.forEach((name, i) => {
@@ -190,6 +198,15 @@ function navigation() {
       $('chapter').add(new Option(text.textContent, j, false, j === c));
     });
   });
+  nav.scrollTop = previousScroll;
+  const selected = nav.querySelector('[aria-current="true"]');
+  if (selected && nav.clientHeight) {
+    const bounds = nav.getBoundingClientRect(),
+      item = selected.getBoundingClientRect();
+    if (item.bottom > bounds.bottom)
+      nav.scrollTop += item.bottom - bounds.bottom;
+    if (item.top < bounds.top) nav.scrollTop -= bounds.top - item.top;
+  }
   $('prev').disabled = c === 0;
   $('next').disabled = c === books[g].length - 1;
   $('position').textContent = c + 1 + ' / ' + books[g].length;
@@ -218,7 +235,7 @@ function show(i, j, scroll = true) {
   lastEdit = '';
   g = i;
   c = j;
-  document.body.dataset.theme = g ? 'salon' : 'meadow';
+  document.body.dataset.theme = games[g].theme;
   const chapter = current(),
     img = chapter.legacyFigure ?? photos[g + '-' + c];
   for (const k of fields) {
@@ -226,8 +243,8 @@ function show(i, j, scroll = true) {
     else $(k).textContent = chapter[k];
   }
   $('label').value = chapter.label || chapter.title;
-  $('pick').textContent = g ? '拍卖方式' : '插入牌名';
-  $('amount').hidden = !g;
+  $('pick').textContent = games[g].picker;
+  $('amount').hidden = games[g].id !== 'modern-art';
   $('no').textContent = label(c);
   $('photo').hidden = !img && !chapter.caption;
   $('zoom').hidden = !img;
@@ -269,7 +286,7 @@ $('mode').onclick = () => {
   window.RulePreview.mount(
     $('viewer').querySelector('iframe'),
     pages,
-    g ? 'salon' : 'meadow',
+    games[g].theme,
     c,
   );
 };
@@ -351,7 +368,7 @@ for (const btn of document.querySelectorAll('.objectTools button')) {
     }
     $('choices').replaceChildren();
     for (const key of Object.keys(objects)) {
-      if (!key.startsWith(g ? 'auction:' : 'card:')) continue;
+      if (!key.startsWith(games[g].prefix + ':')) continue;
       const b = document.createElement('button');
       b.append(knownObject(key));
       b.onclick = () => {
@@ -602,6 +619,22 @@ function markdown(html) {
       );
     const s = Array.from(n.childNodes).map(visit).join('');
     switch (n.nodeName) {
+      case 'TABLE':
+        return (
+          '\n' +
+          Array.from(n.rows, (tr, i) => {
+            const cells = Array.from(tr.cells, (cell) =>
+              visit(cell).trim().replaceAll('|', '\\|').replaceAll('\n', ' '),
+            );
+            return (
+              '| ' +
+              cells.join(' | ') +
+              ' |\n' +
+              (i === 0 ? '|' + cells.map(() => ' --- |').join('') + '\n' : '')
+            );
+          }).join('') +
+          '\n'
+        );
       case 'H4':
         return '\n### ' + s + '\n\n';
       case 'BR':
@@ -664,7 +697,7 @@ $('export').onclick = () => {
     )
     .join('\n\n');
   download('TableMax规则修订稿.md', draft, 'text/markdown');
-  tell('已请求下载两款游戏的 Markdown 文字稿');
+  tell('已请求下载全部游戏的 Markdown 文字稿');
 };
 document.addEventListener('keydown', (e) => {
   if (
@@ -839,6 +872,7 @@ function renderNotes() {
   const shown = all.filter(
     ({ n, i, j }) =>
       filter === 'all' ||
+      (filter === 'game' && i === g) ||
       (filter === 'chapter'
         ? i === g && j === c
         : filter === 'open'
@@ -1020,14 +1054,14 @@ function noteMd(ch) {
       .join('\n\n')
   );
 }
-function validDraft(b) {
+function validDraft(b, legacy = false) {
   return (
     Array.isArray(b) &&
-    b.length === 2 &&
+    (b.length === base.length || (legacy && b.length === 2)) &&
     b.every(
-      (v) =>
+      (v, i) =>
         Array.isArray(v) &&
-        v.length === 4 &&
+        v.length === base[i].length &&
         v.every(
           (p) =>
             p &&
@@ -1050,8 +1084,15 @@ function validDraft(b) {
 }
 
 function reviewImport(obj) {
-  if (!validDraft(obj.saved)) throw Error('修订稿无效');
-  const original = validDraft(obj.base) ? obj.base : null;
+  if (
+    !validDraft(obj.saved, true) ||
+    (obj.games
+      ? obj.games.length !== obj.saved.length ||
+        obj.games.some((game, i) => game.id !== games[i].id)
+      : obj.saved.length !== 2)
+  )
+    throw Error('修订稿无效');
+  const original = validDraft(obj.base, true) ? obj.base : null;
   const list = $('changes');
   list.replaceChildren();
   const decisions = [],
@@ -1154,9 +1195,13 @@ function reviewImport(obj) {
     undo = [];
     redo = [];
     $('diff').close();
+    const index =
+      Number.isInteger(obj.game) && obj.saved[obj.game] ? obj.game : 0;
     show(
-      obj.game === 1 ? 1 : 0,
-      [0, 1, 2, 3].includes(obj.chapter) ? obj.chapter : 0,
+      index,
+      Number.isInteger(obj.chapter) && books[index][obj.chapter]
+        ? obj.chapter
+        : 0,
     );
     persist();
     tell('修订稿已合并，原文件保持不变');
@@ -1180,4 +1225,11 @@ $('importFile').onchange = async () => {
   }
 };
 $('mobileImport').onclick = () => $('importOld').click();
-show(g, c);
+function openLinkedGame() {
+  const game = games.findIndex((entry) => entry.id === location.hash.slice(1));
+  if (game < 0) return false;
+  show(game, 0);
+  return true;
+}
+window.addEventListener('hashchange', openLinkedGame);
+if (!openLinkedGame()) show(g, c);

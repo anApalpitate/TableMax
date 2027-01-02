@@ -1,0 +1,225 @@
+{
+  "game": "avalon",
+  "method": "Windows Edge，项目源码牌桌。使用 RandomSource 和测试座位初始化，按顺序执行规则动作，按记录席位投影。横屏 960×540，关闭声音与过场，按左上角及宽高直接截取 JPEG，质量 91。light 表示简洁画面。",
+  "records": [
+    {
+      "file": "team.jpg",
+      "version": "b4fe9eb0",
+      "subject": "队长 2 号提名 1 号和 2 号，由 1 号开始发言。",
+      "seed": 1,
+      "seats": "ABCDEFG",
+      "player": "A",
+      "light": true,
+      "actions": [
+        [
+          "A",
+          {
+            "type": "acknowledge"
+          }
+        ],
+        [
+          "B",
+          {
+            "type": "acknowledge"
+          }
+        ],
+        [
+          "C",
+          {
+            "type": "acknowledge"
+          }
+        ],
+        [
+          "D",
+          {
+            "type": "acknowledge"
+          }
+        ],
+        [
+          "E",
+          {
+            "type": "acknowledge"
+          }
+        ],
+        [
+          "F",
+          {
+            "type": "acknowledge"
+          }
+        ],
+        [
+          "G",
+          {
+            "type": "acknowledge"
+          }
+        ],
+        [
+          "B",
+          {
+            "type": "propose-team",
+            "team": ["A", "B"]
+          }
+        ]
+      ],
+      "viewport": [960, 540],
+      "clip": [4, 51, 693, 273],
+      "bytes": 66905,
+      "sha256": "1567c8758f7cb301a9f4e06f72e5e9988df06678a1f1684a3cbebcf346058c48"
+    },
+    {
+      "file": "vote.jpg",
+      "version": "b4fe9eb0",
+      "subject": "七人表决，3 号、5 号反对，其余赞成，开始匿名交牌。",
+      "seed": 1,
+      "seats": "ABCDEFG",
+      "player": "A",
+      "light": true,
+      "actions": [
+        [
+          "A",
+          {
+            "type": "acknowledge"
+          }
+        ],
+        [
+          "B",
+          {
+            "type": "acknowledge"
+          }
+        ],
+        [
+          "C",
+          {
+            "type": "acknowledge"
+          }
+        ],
+        [
+          "D",
+          {
+            "type": "acknowledge"
+          }
+        ],
+        [
+          "E",
+          {
+            "type": "acknowledge"
+          }
+        ],
+        [
+          "F",
+          {
+            "type": "acknowledge"
+          }
+        ],
+        [
+          "G",
+          {
+            "type": "acknowledge"
+          }
+        ],
+        [
+          "B",
+          {
+            "type": "propose-team",
+            "team": ["A", "B"]
+          }
+        ],
+        [
+          "A",
+          {
+            "type": "finish-discussion"
+          }
+        ],
+        [
+          "G",
+          {
+            "type": "finish-discussion"
+          }
+        ],
+        [
+          "F",
+          {
+            "type": "finish-discussion"
+          }
+        ],
+        [
+          "E",
+          {
+            "type": "finish-discussion"
+          }
+        ],
+        [
+          "D",
+          {
+            "type": "finish-discussion"
+          }
+        ],
+        [
+          "C",
+          {
+            "type": "finish-discussion"
+          }
+        ],
+        [
+          "B",
+          {
+            "type": "finish-discussion"
+          }
+        ],
+        [
+          "A",
+          {
+            "type": "vote-team",
+            "vote": "approve"
+          }
+        ],
+        [
+          "B",
+          {
+            "type": "vote-team",
+            "vote": "approve"
+          }
+        ],
+        [
+          "C",
+          {
+            "type": "vote-team",
+            "vote": "reject"
+          }
+        ],
+        [
+          "D",
+          {
+            "type": "vote-team",
+            "vote": "approve"
+          }
+        ],
+        [
+          "E",
+          {
+            "type": "vote-team",
+            "vote": "reject"
+          }
+        ],
+        [
+          "F",
+          {
+            "type": "vote-team",
+            "vote": "approve"
+          }
+        ],
+        [
+          "G",
+          {
+            "type": "vote-team",
+            "vote": "approve"
+          }
+        ]
+      ],
+      "viewport": [960, 540],
+      "clip": [2, 51, 696, 389],
+      "bytes": 94898,
+      "sha256": "87ce80f368a60c95155d79c4482f5a7de8da48afa7a5201dcee507979ac394c3"
+    }
+  ]
+}

@@ -49,7 +49,7 @@ async function bundle(name, format) {
 const target = process.argv[2];
 if (!target?.endsWith('.html')) throw Error('Specify a new HTML output path');
 const catalog = await bundle('catalog', 'es');
-const { guides, entities } = await import(
+const { guides, entities, games } = await import(
   'data:text/javascript;base64,' + Buffer.from(catalog.code).toString('base64')
 );
 const preview = await bundle('preview', 'iife');
@@ -91,7 +91,7 @@ function importChapterNotes(file) {
     .split(/^(?=#{1,3} )/m)) {
     if (chunk.startsWith('# ')) {
       const title = chunk.split('\n')[0].slice(2).trim();
-      game = ['宝可梦奇遇', '现代艺术'].indexOf(title);
+      game = games.findIndex((entry) => entry.name === title);
       chapter = -1;
     } else if (chunk.startsWith('## ')) chapter++;
     else if (chunk.startsWith('### 批注')) {
@@ -114,6 +114,7 @@ const saved = process.argv[3] ? importChapterNotes(process.argv[3]) : undefined;
 const json = JSON.stringify({
   id,
   base,
+  games,
   photos,
   objects,
   pictures,

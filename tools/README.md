@@ -6,7 +6,7 @@
 | -------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------- |
 | 开发、启动                 | [dev](dev/README.md)                                             | `pnpm dev`／`pnpm start`；构建或启动进程                              |
 | 作者模块契约               | [游戏接入](../docs/reference/game-development.md#作者模块与契约) | `node tools/author/cli.mjs check tools/author/template` 只读检查      |
-| 离线规则编辑器             | [编辑与验证](author/rule-editor/README.md)                       | 从两款试点的正式规则生成独立 HTML，按需附带审阅批注                   |
+| 离线规则编辑器             | [编辑与验证](author/rule-editor/README.md)                       | 从八款游戏的正式规则生成独立 HTML，按需附带审阅批注                   |
 | 双端 3D 中期试玩           | [pilot](pilot/README.md)                                         | 根目录 `TableMax-Pilot.cmd`，只开独立试验桌                           |
 | 准备运行时、构建、组装     | [build](build/README.md)                                         | `pnpm setup:desktop`／`pnpm build`／`pnpm assemble:win`；写缓存与构建 |
 | 完整EXE、安装候选与发布    | [release](release/README.md)                                     | 候选封包／签名／验证／推广分门禁；发布需明确授权                      |

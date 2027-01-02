@@ -1673,3 +1673,70 @@ test('rule editor retirement requires a verified successor and preserves user ch
   assert.throws(() => close(), /Review notes differ/);
   assert(has(path) && has(copy));
 });
+
+test('eight-game editor preserves the verified handoff, rejecting different game order and missing chapters', (t) => {
+  const { root, id, work, output, put, close, has } = fixture(t);
+  const dir = output + '/delivery/',
+    path = dir + 'editor.html',
+    copy = work + '/scratch/preview.html';
+  const games = [
+    'pokemon-encounters',
+    'modern-art',
+    'rummikub',
+    'uno',
+    'avalon',
+    'manila',
+    'ra',
+    'power-grid',
+  ].map((id) => ({ id }));
+  const books = games.map((game) =>
+    Array.from({ length: game.id === 'power-grid' ? 5 : 4 }, () => ({
+      body: 'sample',
+    })),
+  );
+  function render(list, base) {
+    const data = {
+      games: list,
+      base,
+      id: 'editor2-' + hash(JSON.stringify(base)).slice(0, 12),
+      photos: {},
+      objects: {},
+      pictures: {},
+    };
+    return `<meta content="default-src 'none'; img-src data:; font-src data:;"><script type="application/json" id="data">${JSON.stringify(data)}</script>`;
+  }
+  const page = render(games, books);
+  put(dir + 'view.png');
+  put(dir + 'view.html', '<img src="view.png">');
+  put(dir + 'preview.json', {
+    html: dir + 'view.html',
+    before: 'prior',
+    limitations: 'desktop',
+    renderings: [
+      {
+        kind: 'actual-rendering',
+        role: 'player',
+        viewport: '844',
+        path: dir + 'view.png',
+      },
+    ],
+  });
+  put(path, page);
+  put(copy, page);
+  recordOutputs(root, id, 'scratch', [copy]);
+  recordOutputs(root, id, 'scratch', [copy], {
+    verifiedRuleEditor: { path, sha256: hash(page) },
+  });
+  assert.equal(close({ apply: false }).count, 1);
+  put(
+    copy,
+    render(
+      games,
+      books.map((book) => book.slice(0, 4)),
+    ),
+  );
+  assert.throws(() => close());
+  put(copy, render([...games].reverse(), books));
+  assert.throws(() => close());
+  assert(has(copy) && has(path));
+});

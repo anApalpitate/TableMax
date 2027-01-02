@@ -1424,3 +1424,60 @@ input {
     font-size: 14px;
   }
 }
+
+@media (min-width: 881px) {
+  #games {
+    padding-block: 4px;
+    overflow: auto;
+    max-height: calc(100dvh - var(--top, 72px) - 132px);
+    scrollbar-width: thin;
+  }
+  #games section + section {
+    margin-top: 0;
+  }
+  #games .game {
+    padding: 4px 8px;
+    min-height: 44px;
+  }
+  #games .game img {
+    width: 31px;
+    height: 31px;
+  }
+  #games .list {
+    padding: 0;
+  }
+  #games .list button {
+    padding: 5px 10px 5px 16px;
+    min-height: 40px;
+    align-items: center;
+  }
+  #games .list b {
+    padding: 0;
+  }
+  #nav .hint {
+    padding: 4px 8px;
+    margin: 0;
+  }
+  #nav summary {
+    cursor: pointer;
+    font-weight: 700;
+    font-size: 16px;
+  }
+  #importOld,
+  #reset {
+    padding-inline: 5px;
+    font-size: 16px;
+  }
+  #importOld {
+    color: var(--trim);
+    font-weight: 750;
+  }
+}
+#leaf.rule-copy dl:has([data-symbol]) :is(dt, dd) {
+  margin: 0;
+  padding: 0;
+  float: none;
+}
+#leaf.rule-copy table {
+  font-size: 1em;
+}

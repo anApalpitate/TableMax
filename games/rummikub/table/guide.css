@@ -1,0 +1,29 @@
+:is(.tm-book, body)[data-theme='walnut'] {
+  --print: #3d251f;
+  --edge: #422319;
+  --trim: #653a24;
+  --ribbon: #653a24;
+  --ruby: #a12d20;
+  --term: #653a24;
+  --line-color: #653a24;
+  --stroke: #ffe5ae;
+  --amount: #653a24;
+  --tint: #fff0d8;
+  --rim: #efbb84;
+  --warn: #952913;
+  --warning: #ffe2d1;
+  --badge-ink: #653a24;
+  --badge-bg: #fff0d8;
+  --badge-sign: #ae541c;
+}
+.tm-book [data-rule-object^='rummikub:'],
+.rule-copy [data-rule-object^='rummikub:'] {
+  border-radius: 0.3em;
+  box-shadow:
+    0 2px #b77c40,
+    inset 0 0 0 2px #fffaf1;
+}
+[data-rule-object='rummikub:joker'] {
+  --badge-sign: #bb2430;
+  --badge-ink: #9a1f29;
+}

@@ -1,0 +1,92 @@
+{
+  "game": "power-grid",
+  "method": "Windows Edge，项目源码牌桌。使用 RandomSource 和测试座位初始化，按顺序执行规则动作，按记录席位投影。横屏 960×540，关闭声音与过场，按左上角及宽高直接截取 JPEG，质量 91。light 表示简洁画面。",
+  "records": [
+    {
+      "file": "plants.jpg",
+      "version": "b4fe9eb0",
+      "subject": "首轮可拍 3 至 6 号电厂，7 至 10 号仍在下批。",
+      "seed": 1,
+      "seats": "ABC",
+      "player": "C",
+      "light": true,
+      "actions": [
+        [
+          "C",
+          {
+            "type": "select-regions",
+            "regions": ["north", "northeast", "northwest"]
+          }
+        ]
+      ],
+      "viewport": [960, 540],
+      "clip": [72, 70, 814, 385],
+      "bytes": 115593,
+      "sha256": "75b2711e7892a7ad3d0c7af79f9975cd85a87e1e323823d41cf6acf9f22086b9"
+    },
+    {
+      "file": "fuel.jpg",
+      "version": "b4fe9eb0",
+      "subject": "3 号电厂每次消耗两份石油，最多储存四份，前三份单价各为 3 电币。",
+      "seed": 1,
+      "seats": "ABC",
+      "player": "C",
+      "light": true,
+      "actions": [
+        [
+          "C",
+          {
+            "type": "select-regions",
+            "regions": ["north", "northeast", "northwest"]
+          }
+        ],
+        [
+          "C",
+          {
+            "type": "offer",
+            "plantId": 3,
+            "amount": 3
+          }
+        ],
+        [
+          "A",
+          {
+            "type": "pass"
+          }
+        ],
+        [
+          "B",
+          {
+            "type": "pass"
+          }
+        ],
+        [
+          "B",
+          {
+            "type": "offer",
+            "plantId": 4,
+            "amount": 4
+          }
+        ],
+        [
+          "A",
+          {
+            "type": "pass"
+          }
+        ],
+        [
+          "A",
+          {
+            "type": "offer",
+            "plantId": 5,
+            "amount": 5
+          }
+        ]
+      ],
+      "viewport": [960, 540],
+      "clip": [33, 84, 894, 213],
+      "bytes": 58843,
+      "sha256": "021a10bad543e97aa38ea753316fe808cb104bba4d949e26ac3c403ee16774b8"
+    }
+  ]
+}

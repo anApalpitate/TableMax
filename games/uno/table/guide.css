@@ -1,0 +1,35 @@
+:is(.tm-book, body)[data-theme='speed'] {
+  --print: #16294c;
+  --edge: #142c64;
+  --trim: #164b96;
+  --ribbon: #164b96;
+  --ruby: #c31d29;
+  --term: #164b96;
+  --line-color: #164b96;
+  --stroke: #ffe16c;
+  --amount: #164b96;
+  --tint: #e6f3ff;
+  --rim: #98bdec;
+  --warn: #952913;
+  --warning: #ffe2d1;
+  --badge-ink: #164b96;
+  --badge-bg: #e6f3ff;
+  --badge-sign: #a51626;
+}
+[data-rule-object^='uno:'] {
+  --badge-ink: #92202a;
+  --badge-bg: #ffe4de;
+  --badge-sign: #be1422;
+  --guide-radius: 1.2em 0.45em;
+}
+[data-rule-object='uno:reverse'] {
+  --badge-ink: #114678;
+  --badge-bg: #dcefff;
+  --badge-sign: #155ca0;
+}
+[data-rule-object='uno:wild'],
+[data-rule-object='uno:four'] {
+  --badge-ink: #272650;
+  --badge-bg: #fff2bf;
+  --badge-sign: #453c83;
+}

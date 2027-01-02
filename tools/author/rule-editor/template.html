@@ -52,7 +52,7 @@
           ><button
             class="primary"
             id="save"
-            title="保存两款游戏的全部章节，快捷键 Ctrl+S"
+            title="保存八款游戏的全部章节，快捷键 Ctrl+S"
           >
             另存 HTML
           </button>
@@ -62,11 +62,13 @@
     <main class="layout">
       <aside id="nav">
         <div id="games"></div>
-        <p class="hint">
-          <strong>编辑说明</strong
-          >点击标题、正文或图注即可修改。光标放在段落内可添加说明或特殊规则，再点一次取消。选中文字，在上方标记术语、重点、数值或限制。选择“清除”可取消标记。<br /><br />选中文字后点“加批注”。不选文字时可写章节备注。<br /><br />另存
-          HTML 和导出 Markdown 都会保留批注。
-        </p>
+        <details class="hint">
+          <summary>编辑说明</summary>
+          <p>
+            点击标题、正文或图注即可修改。光标放在段落内可添加说明或特殊规则，再点一次取消。选中文字，在上方标记术语、重点、数值或限制。选择“清除”可取消标记。<br /><br />选中文字后点“加批注”。不选文字时可写章节备注。<br /><br />另存
+            HTML 和导出 Markdown 都会保留批注。
+          </p>
+        </details>
         <button id="importOld">导入修订稿</button
         ><input hidden type="file" accept=".html,.htm" id="importFile" /><button
           id="reset"
@@ -178,6 +180,7 @@
         </header>
         <div class="noteRow">
           <select id="scope" aria-label="批注范围">
+            <option value="game">本款游戏</option>
             <option value="chapter">当前章节</option>
             <option value="all">全部批注</option>
             <option value="open">待处理</option>

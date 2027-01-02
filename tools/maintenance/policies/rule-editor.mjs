@@ -11,10 +11,33 @@ function editorData(html) {
   );
   assert(match, 'Missing offline rule editor data');
   const data = JSON.parse(match[1]);
-  const { base, id, saved, photos, objects, pictures, ...unknown } = data;
+  const { base, id, saved, photos, objects, pictures, games, ...unknown } =
+    data;
   assert.deepEqual(unknown, {});
   assert.equal(id, 'editor2-' + hash(JSON.stringify(base)).slice(0, 12));
-  assert(base.length === 2 && base.every((book) => book.length === 4));
+  if (games === undefined) {
+    assert(base.length === 2 && base.every((book) => book.length === 4));
+  } else {
+    assert.deepEqual(
+      games.map((game) => game.id),
+      [
+        'pokemon-encounters',
+        'modern-art',
+        'rummikub',
+        'uno',
+        'avalon',
+        'manila',
+        'ra',
+        'power-grid',
+      ],
+    );
+    assert.equal(base.length, games.length);
+    assert(
+      base.every(
+        (book, i) => book.length === (games[i].id === 'power-grid' ? 5 : 4),
+      ),
+    );
+  }
   if (saved) {
     assert.deepEqual(
       saved.map((book) =>
@@ -29,6 +52,7 @@ function editorData(html) {
     );
   }
   return {
+    games,
     photos,
     objects,
     pictures,
@@ -70,7 +94,7 @@ export function verifiedEditorCopies(root, task, entries, pins) {
       const draft = editorData(readFileSync(safe(root, file.path), 'utf8'));
       if (draft.notes)
         assert.deepEqual(draft.notes, final.notes, 'Review notes differ');
-      for (const key of ['photos', 'objects', 'pictures'])
+      for (const key of ['games', 'photos', 'objects', 'pictures'])
         assert.deepEqual(draft[key], final[key], 'Different editor assets');
       result.add(file.path);
     }

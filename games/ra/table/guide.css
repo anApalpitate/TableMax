@@ -1,0 +1,37 @@
+:is(.tm-book, body)[data-theme='papyrus'] {
+  --print: #342345;
+  --edge: #142558;
+  --trim: #173d7a;
+  --ribbon: #173d7a;
+  --ruby: #9d4212;
+  --term: #173d7a;
+  --line-color: #173d7a;
+  --stroke: #ffdb72;
+  --amount: #173d7a;
+  --tint: #ffebbd;
+  --rim: #ebaf52;
+  --warn: #952913;
+  --warning: #ffe2d1;
+  --badge-ink: #173d7a;
+  --badge-bg: #ffebbd;
+  --badge-sign: #9c3d0c;
+}
+[data-rule-object^='ra:'] {
+  --guide-radius: 0.32em;
+  --badge-sign: #904109;
+}
+[data-rule-object='ra:sun'],
+[data-rule-object='ra:ra'] {
+  --badge-ink: #6e3804;
+  --badge-bg: #ffe093;
+}
+:is(
+  [data-rule-object='ra:war'],
+  [data-rule-object='ra:drought'],
+  [data-rule-object='ra:quake'],
+  [data-rule-object='ra:funeral']
+) {
+  --badge-ink: #942315;
+  --badge-bg: #ffe4d1;
+  --badge-sign: #a22a16;
+}

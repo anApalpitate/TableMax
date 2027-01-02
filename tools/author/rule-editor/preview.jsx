@@ -4,6 +4,8 @@ import '../../../games/pokemon-encounters/table/specimen.css';
 import '../../../games/pokemon-encounters/table/rule-cards.css';
 import '../../../games/modern-art/ui/notation.css';
 
+import.meta.glob('../../../games/*/table/guide.css', { eager: true });
+
 // Trusted game artwork and sanitized editor markup only. No room or identity.
 let root;
 const rich = (html) => (

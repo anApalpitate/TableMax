@@ -1,0 +1,196 @@
+{
+  "game": "manila",
+  "method": "Windows Edge，项目源码牌桌。使用 RandomSource 和测试座位初始化，按顺序执行规则动作，按记录席位投影。横屏 960×540，关闭声音与过场，按左上角及宽高直接截取 JPEG，质量 91。light 表示简洁画面。",
+  "records": [
+    {
+      "file": "launch.jpg",
+      "version": "b4fe9eb0",
+      "subject": "肉豆蔻、丝绸和人参分别从 0、4、5 格起航。",
+      "seed": 1,
+      "seats": "ABCD",
+      "player": "A",
+      "light": true,
+      "actions": [
+        [
+          "A",
+          {
+            "type": "pass"
+          }
+        ],
+        [
+          "B",
+          {
+            "type": "pass"
+          }
+        ],
+        [
+          "C",
+          {
+            "type": "pass"
+          }
+        ],
+        [
+          "D",
+          {
+            "type": "pass"
+          }
+        ],
+        [
+          "A",
+          {
+            "type": "skip-share"
+          }
+        ],
+        [
+          "A",
+          {
+            "type": "setup",
+            "cargos": ["nutmeg", "silk", "ginseng"],
+            "positions": [0, 4, 5]
+          }
+        ]
+      ],
+      "viewport": [960, 540],
+      "clip": [6, 53, 701, 326],
+      "bytes": 58923,
+      "sha256": "df8c1d9527ea8ec22c1994c41f25c159b80ef3e4000537df81c9842e272bcdad"
+    },
+    {
+      "file": "accounts.jpg",
+      "version": "b4fe9eb0",
+      "subject": "丝绸和人参分别分得 10 和 6 比索，扣除派遣费 9 比索，净赚 7 比索。",
+      "seed": 1,
+      "seats": "ABCD",
+      "player": "A",
+      "light": true,
+      "actions": [
+        [
+          "A",
+          {
+            "type": "pass"
+          }
+        ],
+        [
+          "B",
+          {
+            "type": "pass"
+          }
+        ],
+        [
+          "C",
+          {
+            "type": "pass"
+          }
+        ],
+        [
+          "D",
+          {
+            "type": "pass"
+          }
+        ],
+        [
+          "A",
+          {
+            "type": "skip-share"
+          }
+        ],
+        [
+          "A",
+          {
+            "type": "setup",
+            "cargos": ["nutmeg", "silk", "ginseng"],
+            "positions": [0, 4, 5]
+          }
+        ],
+        [
+          "A",
+          {
+            "type": "place",
+            "space": "cargo-nutmeg-0"
+          }
+        ],
+        [
+          "B",
+          {
+            "type": "place",
+            "space": "cargo-nutmeg-1"
+          }
+        ],
+        [
+          "C",
+          {
+            "type": "place",
+            "space": "cargo-nutmeg-2"
+          }
+        ],
+        [
+          "D",
+          {
+            "type": "place",
+            "space": "cargo-silk-0"
+          }
+        ],
+        [
+          "A",
+          {
+            "type": "place",
+            "space": "cargo-silk-1"
+          }
+        ],
+        [
+          "B",
+          {
+            "type": "place",
+            "space": "cargo-silk-2"
+          }
+        ],
+        [
+          "C",
+          {
+            "type": "place",
+            "space": "cargo-ginseng-0"
+          }
+        ],
+        [
+          "D",
+          {
+            "type": "place",
+            "space": "cargo-ginseng-1"
+          }
+        ],
+        [
+          "A",
+          {
+            "type": "place",
+            "space": "cargo-ginseng-2"
+          }
+        ],
+        [
+          "B",
+          {
+            "type": "place",
+            "space": "port-0"
+          }
+        ],
+        [
+          "C",
+          {
+            "type": "place",
+            "space": "port-1"
+          }
+        ],
+        [
+          "D",
+          {
+            "type": "place",
+            "space": "port-2"
+          }
+        ]
+      ],
+      "viewport": [960, 540],
+      "clip": [451, 135, 501, 263],
+      "bytes": 34818,
+      "sha256": "9f1183e4167b40cda8eedb25ebe573bffadb7a43b3a25f33394b0d3c6fafbe89"
+    }
+  ]
+}

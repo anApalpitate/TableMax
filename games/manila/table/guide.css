@@ -1,0 +1,28 @@
+:is(.tm-book, body)[data-theme='harbor'] {
+  --print: #142f48;
+  --edge: #102952;
+  --trim: #0e4a73;
+  --ribbon: #0e4a73;
+  --ruby: #a44318;
+  --term: #0e4a73;
+  --line-color: #0e4a73;
+  --stroke: #ffdd89;
+  --amount: #0e4a73;
+  --tint: #fff0cf;
+  --rim: #ddb86c;
+  --warn: #952913;
+  --warning: #ffe2d1;
+  --badge-ink: #0e4a73;
+  --badge-bg: #fff0cf;
+  --badge-sign: #b34611;
+}
+[data-rule-object^='manila:'] {
+  --badge-ink: #76330b;
+  --guide-radius: 0.25em 0.8em 0.8em 0.25em;
+}
+[data-rule-object='manila:port'],
+[data-rule-object='manila:master'] {
+  --badge-ink: #16406f;
+  --badge-bg: #dfefff;
+  --badge-sign: #155388;
+}

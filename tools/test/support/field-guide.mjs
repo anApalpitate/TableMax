@@ -8,9 +8,25 @@ export async function checkFieldGuide(guide, game) {
     await Promise.all(items.map((image) => image.decode()));
     return items.length;
   });
-  if (game !== 'modern-art' && game !== 'pokemon-encounters') {
-    assert(count >= 3);
-    return;
+  const pilot = game === 'modern-art' || game === 'pokemon-encounters';
+  if (!pilot) {
+    assert.equal(count, 2);
+    assert.equal(
+      await article.locator('section').count(),
+      game === 'power-grid' ? 5 : 4,
+    );
+    const keys = await article
+      .locator('[data-rule-object]')
+      .evaluateAll((items) => items.map((item) => item.dataset.ruleObject));
+    assert(
+      new Set(keys).size >= 3 &&
+        keys.every((key) => key.startsWith(game + ':')),
+      game,
+    );
+    assert.equal(
+      await article.locator('table').count(),
+      { avalon: 2, manila: 1, ra: 1, 'power-grid': 3 }[game] ?? 0,
+    );
   }
 
   const chapters = guide.locator('.tm-index button');
@@ -136,7 +152,7 @@ export async function checkFieldGuide(guide, game) {
     assert.equal(await article.locator('h4 .ma-kind svg').count(), 5);
     assert((await article.locator('.ma-cash .ma-notes').count()) > 0);
     assert(body.includes('双重拍卖补充说明'));
-  } else assert(!body.includes('顺时针'));
+  } else if (pilot) assert(!body.includes('顺时针'));
   if (game === 'modern-art') {
     for (const name of [
       '公开拍卖',
@@ -151,7 +167,7 @@ export async function checkFieldGuide(guide, game) {
         body.includes('Ramon') &&
         body.includes('40'),
     );
-  } else {
+  } else if (pilot) {
     assert(body.includes('44 分') && body.includes('27 分'));
     assert(body.includes('皮卡丘面') && body.includes('喷火龙'));
   }

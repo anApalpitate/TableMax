@@ -30,9 +30,42 @@ try {
     return readFileSync(await dl.path(), 'utf8');
   };
   const count = Number(await p.locator('#count').textContent());
-  for (const g of [1, 0]) {
+  const games = [
+    '宝可梦奇遇',
+    '现代艺术',
+    '拉密',
+    'UNO',
+    '阿瓦隆',
+    '马尼拉',
+    '太阳神',
+    '电力公司',
+  ];
+  assert.deepEqual(await p.locator('.game span').allTextContents(), games);
+  for (let g = games.length - 1; g >= 0; g--) {
     await p.locator('.game').nth(g).click();
-    for (let i = 0; i < 4; i++) {
+    const n = g === 7 ? 5 : 4;
+    assert.equal(await p.locator('.list button').count(), n);
+    if (g >= 2) {
+      assert(await p.locator('#amount').isHidden());
+      await caret();
+      await click('#pick');
+      assert.equal(
+        await p.locator('#choices button').count(),
+        [3, 5, 8, 11, 13, 8][g - 2],
+      );
+      const key = await p
+        .locator('#choices [data-rule-object]')
+        .first()
+        .getAttribute('data-rule-object');
+      await click('#choices button');
+      assert(
+        await p
+          .locator('#body p:first-of-type [data-rule-object="' + key + '"]')
+          .count(),
+      );
+      await click('#undo');
+    }
+    for (let i = 0; i < n; i++) {
       await p.locator('.list button').nth(i).click();
       const title = await p.locator('#title').innerText();
       await click('#mode');
@@ -54,8 +87,24 @@ try {
         await f.locator('dialog[open]').waitFor();
         await f.locator('dialog[open] button').click();
       }
-      if (g && i === 2)
+      if (g === 1 && i === 2)
         assert.equal(await section.locator('h4 .ma-kind').count(), 5);
+      if (g >= 2) {
+        const objects = section.locator('[data-rule-object]');
+        assert.deepEqual(
+          await objects.allTextContents(),
+          await p.locator('#leaf [data-rule-object]').allTextContents(),
+        );
+        assert.deepEqual(
+          await section.locator('table tr').allTextContents(),
+          await p.locator('#leaf table tr').allTextContents(),
+        );
+        if (await section.locator('.tm-figure').count()) {
+          await section.locator('.tm-figure').click();
+          await f.locator('dialog[open] img').evaluate((img) => img.decode());
+          await f.locator('dialog[open] button').click();
+        }
+      }
       await click('#closeView');
     }
   }
@@ -118,6 +167,10 @@ try {
       md.includes('保留图注') &&
       md.includes('卡图 火箭队'),
   );
+  for (const title of games) assert(md.includes('# ' + title + '\n'));
+  assert(
+    md.includes('| 人数 |') && md.includes('34 电币') && !md.includes('\u00b7'),
+  );
   const html = await download('#save');
   const q = await browser.newPage();
   q.setDefaultTimeout(4000);
@@ -136,7 +189,7 @@ try {
   );
   await q.locator('#closeView').click();
   await q.locator('#title').fill('继续编辑');
-  console.log('checked both games, new entities, preview, notes and export');
+  console.log('checked all games, terms, tables, preview, notes and export');
 
   if (legacy) {
     const q2 = await browser.newPage();

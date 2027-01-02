@@ -1,0 +1,35 @@
+:is(.tm-book, body)[data-theme='parchment'] {
+  --print: #312140;
+  --edge: #291c49;
+  --trim: #563275;
+  --ribbon: #563275;
+  --ruby: #922348;
+  --term: #563275;
+  --line-color: #563275;
+  --stroke: #ffe2a0;
+  --amount: #563275;
+  --tint: #f3eaff;
+  --rim: #c69fcf;
+  --warn: #8c1740;
+  --warning: #ffdfeb;
+  --badge-ink: #563275;
+  --badge-bg: #f3eaff;
+  --badge-sign: #983e46;
+}
+[data-rule-object^='avalon:'] {
+  --badge-ink: #891935;
+  --badge-bg: #ffdfdf;
+  --badge-sign: #a92746;
+}
+:is(
+  [data-rule-object='avalon:merlin'],
+  [data-rule-object='avalon:servant'],
+  [data-rule-object='avalon:percival']
+) {
+  --badge-ink: #183b80;
+  --badge-bg: #e3efff;
+  --badge-sign: #154e9c;
+}
+[data-rule-object^='avalon:']::before {
+  clip-path: polygon(0 0, 100% 0, 95% 67%, 50% 100%, 5% 67%);
+}

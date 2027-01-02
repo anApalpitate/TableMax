@@ -1,0 +1,102 @@
+{
+  "game": "rummikub",
+  "method": "Windows Edge，项目源码牌桌。使用 RandomSource 和测试座位初始化，按顺序执行规则动作，按记录席位投影。横屏 960×540，关闭声音与过场，按左上角及宽高直接截取 JPEG，质量 91。light 表示简洁画面。",
+  "records": [
+    {
+      "file": "opening.jpg",
+      "version": "b4fe9eb0",
+      "subject": "红色 6 至 9 的顺子，百搭代替 7，首出 30 点。",
+      "seed": 11,
+      "seats": "ABC",
+      "player": "A",
+      "light": true,
+      "actions": [
+        [
+          "C",
+          {
+            "type": "submit-turn",
+            "table": [
+              {
+                "kind": "run",
+                "tiles": [
+                  {
+                    "tileId": "red-06-a",
+                    "color": "red",
+                    "value": 6
+                  },
+                  {
+                    "tileId": "joker-a",
+                    "color": "red",
+                    "value": 7
+                  },
+                  {
+                    "tileId": "red-08-b",
+                    "color": "red",
+                    "value": 8
+                  },
+                  {
+                    "tileId": "red-09-a",
+                    "color": "red",
+                    "value": 9
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      ],
+      "viewport": [960, 540],
+      "clip": [285, 134, 390, 173],
+      "bytes": 12853,
+      "sha256": "0d6b5fd4f3c9936e891fc23bd5c43f9c8f463dc4bfe77517845a84298b759c0d"
+    },
+    {
+      "file": "group.jpg",
+      "version": "b4fe9eb0",
+      "subject": "黑、蓝、橙三个 10 与代替红 10 的百搭。",
+      "seed": 31,
+      "seats": "ABC",
+      "player": "B",
+      "light": true,
+      "actions": [
+        [
+          "A",
+          {
+            "type": "submit-turn",
+            "table": [
+              {
+                "kind": "group",
+                "tiles": [
+                  {
+                    "tileId": "black-10-b",
+                    "color": "black",
+                    "value": 10
+                  },
+                  {
+                    "tileId": "blue-10-a",
+                    "color": "blue",
+                    "value": 10
+                  },
+                  {
+                    "tileId": "orange-10-a",
+                    "color": "orange",
+                    "value": 10
+                  },
+                  {
+                    "tileId": "joker-a",
+                    "color": "red",
+                    "value": 10
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      ],
+      "viewport": [960, 540],
+      "clip": [275, 134, 410, 173],
+      "bytes": 13619,
+      "sha256": "89312f8d8dc575cbc7128333694494eb5d6e62d958ba3d4cb3fde1b7df3a8c9e"
+    }
+  ]
+}

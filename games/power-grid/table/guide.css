@@ -1,0 +1,34 @@
+:is(.tm-book, body)[data-theme='atlas'] {
+  --print: #172d48;
+  --edge: #101f40;
+  --trim: #224988;
+  --ribbon: #224988;
+  --ruby: #b5400e;
+  --term: #224988;
+  --line-color: #224988;
+  --stroke: #ffdc69;
+  --amount: #224988;
+  --tint: #e4efff;
+  --rim: #9abcf0;
+  --warn: #952913;
+  --warning: #ffe2d1;
+  --badge-ink: #224988;
+  --badge-bg: #e4efff;
+  --badge-sign: #ac3b10;
+}
+[data-rule-object^='power-grid:'] {
+  --guide-radius: 0.26em;
+  box-shadow: inset 0 -0.15em #f5bf50;
+}
+[data-rule-object='power-grid:coal'] {
+  --badge-sign: #30344c;
+}
+[data-rule-object='power-grid:oil'] {
+  --badge-sign: #ad2716;
+}
+[data-rule-object='power-grid:garbage'] {
+  --badge-sign: #98570e;
+}
+[data-rule-object='power-grid:uranium'] {
+  --badge-sign: #913875;
+}

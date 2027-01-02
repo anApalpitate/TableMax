@@ -601,3 +601,80 @@ body
   top: 0;
   z-index: 1;
 }
+
+:where(.tm-book, .rule-copy, #choices) [data-rule-object][data-symbol] {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.24em;
+  white-space: nowrap;
+  line-height: 1.23;
+  padding: 0.06em 0.38em 0.07em 0.16em;
+  border: 1px solid color-mix(in srgb, var(--badge-ink) 40%, white);
+  border-radius: var(--guide-radius, 0.8em);
+  background: var(--badge-bg);
+  color: var(--badge-ink);
+  font-weight: 800;
+  vertical-align: baseline;
+}
+:where(.tm-book, .rule-copy, #choices) [data-rule-object][data-symbol]::before {
+  content: attr(data-symbol) / '';
+  text-align: center;
+  font:
+    bold 0.92em/1.22 'Segoe UI Symbol',
+    system-ui,
+    sans-serif;
+  width: 1.22em;
+  border-radius: 50%;
+  background: var(--badge-sign);
+  color: white;
+}
+:is(.tm-book article, .rule-copy) table {
+  clear: both;
+  width: 100%;
+  margin: 14px 0;
+  border-spacing: 0;
+  border: 1px solid var(--rim);
+  border-radius: 10px;
+  overflow: hidden;
+  text-align: center;
+  font: inherit;
+  line-height: 1.48;
+  font-variant-numeric: tabular-nums;
+}
+:is(.tm-book article, .rule-copy) :is(th, td) {
+  padding: 0.28em 0.3em;
+  vertical-align: middle;
+}
+:is(.tm-book article, .rule-copy) thead {
+  background: var(--trim);
+  color: white;
+}
+:is(.tm-book article, .rule-copy) tbody th {
+  color: var(--trim);
+  font-weight: 800;
+}
+:is(.tm-book article, .rule-copy) tbody tr:nth-child(even) {
+  background: var(--tint);
+}
+:is(.tm-book article, .rule-copy) dl:has([data-symbol]) {
+  clear: both;
+  display: grid;
+  grid-template-columns: fit-content(11em) minmax(0, 1fr);
+  gap: 0.62em 1em;
+  align-items: baseline;
+  margin: 0.55em 0;
+}
+:is(.tm-book article, .rule-copy) dl:has([data-symbol]) :is(dt, dd) {
+  padding: 0;
+  margin: 0;
+  float: none;
+}
+@media (max-width: 690px) {
+  :is(.tm-book article, .rule-copy) dl:has([data-symbol]) {
+    grid-template-columns: 1fr;
+    gap: 0.22em;
+  }
+  :is(.tm-book article, .rule-copy) dl:has([data-symbol]) dt:not(:first-child) {
+    margin-top: 0.42em;
+  }
+}

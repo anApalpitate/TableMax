@@ -1,0 +1,43 @@
+{
+  "game": "uno",
+  "method": "Windows Edge，项目源码牌桌。使用 RandomSource 和测试座位初始化，按顺序执行规则动作，按记录席位投影。横屏 960×540，关闭声音与过场，按左上角及宽高直接截取 JPEG，质量 91。light 表示简洁画面。",
+  "records": [
+    {
+      "file": "turn.jpg",
+      "version": "b4fe9eb0",
+      "subject": "开局红 6，手牌中能出的红 3 和红 8 亮起。",
+      "seed": 1,
+      "seats": "ABC",
+      "player": "A",
+      "light": false,
+      "actions": [],
+      "viewport": [960, 540],
+      "clip": [74, 64, 806, 476],
+      "bytes": 106278,
+      "sha256": "a315daac8a5c5beabd7a8f3fcdf46ec73c89d2e70fce8132adda13af4a4b1723"
+    },
+    {
+      "file": "challenge.jpg",
+      "version": "b4fe9eb0",
+      "subject": "上一家用 +4 把黄色改为红色，下家面对补牌或质疑。",
+      "seed": 7,
+      "seats": "ABC",
+      "player": "C",
+      "light": false,
+      "actions": [
+        [
+          "B",
+          {
+            "type": "play",
+            "cardId": "wild-draw-four-3",
+            "color": "red"
+          }
+        ]
+      ],
+      "viewport": [960, 540],
+      "clip": [322, 90, 632, 188],
+      "bytes": 36813,
+      "sha256": "338801f3e7386e7d69a8a54c35c0e053fed09afa1f3c5c66b5f704870eb9068e"
+    }
+  ]
+}
