@@ -175,6 +175,10 @@ function readOrbPlacement() {
   };
 }
 
+function readViewport() {
+  return { width: window.innerWidth, height: window.innerHeight };
+}
+
 export function InteractionLayer({ session }: { session: RoomSession }) {
   const { role, self, connected, view } = session;
   const canSend = role === 'player' && Boolean(self) && connected;
@@ -209,10 +213,17 @@ export function InteractionLayer({ session }: { session: RoomSession }) {
     };
   });
   const orbButton = useRef<HTMLButtonElement>(null);
-  const [viewport, setViewport] = useState({
-    width: window.innerWidth,
-    height: window.innerHeight,
-  });
+  const [viewport, setViewport] = useState(readViewport);
+  const gestureViewport = useRef(viewport);
+  // The guard can close before the browser delivers its final resize. Measure
+  // input in the live viewport, even if React still has the portrait size.
+  function startGesture() {
+    const size = readViewport();
+    gestureViewport.current = size;
+    if (size.width !== viewport.width || size.height !== viewport.height)
+      setViewport(size);
+    return size;
+  }
   const [dragging, setDragging] = useState(false);
   const [pageScroll, setPageScroll] = useState(window.scrollY);
   useEffect(() => {
@@ -278,12 +289,16 @@ export function InteractionLayer({ session }: { session: RoomSession }) {
   }, [contextKey, connected, session.interactionResetKey, buttonHidden]);
   useEffect(() => {
     const resize = () => {
-      setViewport({ width: window.innerWidth, height: window.innerHeight });
-
+      const size = readViewport();
+      setViewport(size);
+      const start = gestureViewport.current;
+      if (size.width === start.width && size.height === start.height) return;
       aimPointer.current = null;
       setShooting(null);
       if (pointer.current?.timer) clearTimeout(pointer.current.timer);
       pointer.current = null;
+      selection.current = -1;
+      setSelected(-1);
       setDragging(false);
       setWheel(null);
     };
@@ -442,6 +457,7 @@ export function InteractionLayer({ session }: { session: RoomSession }) {
                 event.preventDefault();
                 event.stopPropagation();
                 event.currentTarget.setPointerCapture(event.pointerId);
+                const size = startGesture();
                 selection.current = -1;
                 setSelected(-1);
                 const rect = event.currentTarget.getBoundingClientRect();
@@ -466,8 +482,8 @@ export function InteractionLayer({ session }: { session: RoomSession }) {
                     clampInteractionOrb(
                       gesture.anchor.x,
                       gesture.anchor.y,
-                      viewport.width,
-                      viewport.height,
+                      size.width,
+                      size.height,
                       138,
                     ),
                   );
@@ -561,13 +577,14 @@ export function InteractionLayer({ session }: { session: RoomSession }) {
                 if (event.key === ' ' || event.key === 'Enter') {
                   event.preventDefault();
                   if (!wheel) {
+                    const size = startGesture();
                     const rect = event.currentTarget.getBoundingClientRect();
                     setWheel(
                       clampInteractionOrb(
                         rect.left + rect.width / 2,
                         rect.top + rect.height / 2,
-                        viewport.width,
-                        viewport.height,
+                        size.width,
+                        size.height,
                         138,
                       ),
                     );

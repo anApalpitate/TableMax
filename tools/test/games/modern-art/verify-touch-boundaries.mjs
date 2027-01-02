@@ -72,12 +72,30 @@ async function verify(env) {
       assert.equal(await overlay.count(), 0);
       assert.deepEqual([host().revision, submissions()], before);
       await aim(p);
+      // A resize notification can arrive after the guard has gone and input
+      // has resumed. Only a change in the gesture's coordinates cancels it.
+      await p.evaluate(() => window.dispatchEvent(new Event('resize')));
+      assert(await overlay.isVisible(), 'late resize cancelled the new aim');
       await p.touchscreen.tap(...(await center(ready)));
       await p
         .locator('.interaction-shot')
         .first()
         .waitFor({ state: 'attached' });
       await ready.waitFor();
+      const orb = p.locator('.interaction-orb');
+      await p.mouse.move(...(await center(orb)));
+      await p.mouse.down();
+      await p.evaluate(() => window.dispatchEvent(new Event('resize')));
+      const wheel = p.locator('.interaction-wheel');
+      await wheel.waitFor();
+      await p.setViewportSize({ width: 740, height: 360 });
+      await wheel.waitFor({ state: 'detached' });
+      await p.mouse.up();
+      assert.equal(await overlay.count(), 0);
+      await aim(p);
+      await p.setViewportSize(phoneTable);
+      await overlay.waitFor({ state: 'detached' });
+      assert.deepEqual([host().revision, submissions()], before);
       await p.evaluate(() => {
         window.leaked = 0;
         document
