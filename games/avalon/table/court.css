@@ -975,7 +975,7 @@
   }
 }
 
-/* Great hall. The skyline is public and constant across the two render paths. */
+/* The illustrated skyline backs the route until the islands are painted. */
 .avl {
   --ink: #311c12;
   --gold: #f8db99;
@@ -1003,12 +1003,32 @@
     url('../../../assets/games/avalon/council.webp') center 18% / cover;
   border-bottom: 2px solid #d3aa69;
 }
+.avl-hall canvas[data-painted='true'] + .avl-route {
+  background: linear-gradient(to top, #23100e88, transparent 32%);
+}
+.avl-hall canvas[data-painted='true'] + .avl-route::before,
+.avl-hall canvas[data-painted='true'] + .avl-route .avl-landmark {
+  display: none;
+}
+.avl-landmark {
+  position: absolute;
+  top: 39%;
+  transform: translateY(-50%);
+  height: 57%;
+  max-width: 72%;
+  color: #153932;
+  filter: drop-shadow(0 3px 4px #24110cba);
+}
+.avl-station[aria-current='step'] .avl-landmark {
+  color: #752839;
+  filter: drop-shadow(0 0 6px #ffcd67);
+}
 .avl-route:before {
   content: '';
   position: absolute;
   left: 8%;
   right: 8%;
-  bottom: 1.17em;
+  top: 39%;
   border-bottom: 2px dashed #ffdd9c;
   filter: drop-shadow(0 1px 2px #39180b);
 }

@@ -43,6 +43,7 @@ function flight(
   game: RummikubView,
   drawn: string | undefined,
   old: Map<string, DOMRect>,
+  positions: Map<string, DOMRect>,
 ) {
   const animations: Animation[] = [];
   const event = game.latest!;
@@ -86,15 +87,22 @@ function flight(
       );
     }
   }
+  // The submitting player has already moved these tiles onto the felt
+  // in their draft. Keep the saved outline and sound, without a second throw.
+  const ownDraft =
+    event.verb === 'submit-turn' && event.actor === game.self?.seatId;
   const placed = new Set(event.placedTileIds);
   let n = 0;
-  for (const el of root.querySelectorAll<HTMLElement>('[data-rm-tile]')) {
+  const flying = ownDraft
+    ? []
+    : root.querySelectorAll<HTMLElement>('[data-rm-tile]');
+  for (const el of flying) {
     const id = el.dataset.rmTile!;
     const move = placed.has(id);
     const isDrawn = drawn === id;
     const deal = event.verb === 'next-game';
     if (!move && !isDrawn && !deal && event.verb !== 'submit-turn') continue;
-    const pos = el.getBoundingClientRect();
+    const pos = positions.get(id)!;
     const source = move
       ? from
       : deal
@@ -110,16 +118,10 @@ function flight(
       pos.left >= rootBox.left &&
       pos.right <= rootBox.right
     ) {
-      const trip = transfer(
-        root,
-        el,
-        source,
-        pos,
-        scale,
-        rootBox,
-        true,
-        Math.min(240, n++ * 26),
-      );
+      const trip = transfer(root, el, source, pos, scale, rootBox, {
+        saved: true,
+        delay: Math.min(90, n++ * 14),
+      });
       animations.push(trip.travel, trip.hide);
       continue;
     }
@@ -301,7 +303,13 @@ export function useSavedResult(
       void sound.play().catch(() => undefined);
     }
     if (!blocked && !props.view.paused && !reducedMotion && !props.light)
-      animations.current = flight(current, game, drawn, previous);
+      animations.current = flight(
+        current,
+        game,
+        drawn,
+        previous,
+        previousRects.current,
+      );
   }, [
     game,
     instance,

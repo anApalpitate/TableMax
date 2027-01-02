@@ -11,7 +11,7 @@ import {
   raised,
   scroll,
 } from './knights';
-import { relic } from './relics';
+import { crossing, island, relic } from './relics';
 const { mesh, pose, wood, glow, metal, inlay, cos, sin, tau, limit } = M;
 export function geometry(w: number, h: number, host: boolean, count: number) {
   const panel = host
@@ -50,10 +50,16 @@ export function geometry(w: number, h: number, host: boolean, count: number) {
     const size = Math.max(1, Math.min((height - plate) * 0.533, col * 0.599));
     return { x, y, w: col, h: height, base, size };
   });
+  // Allow room for the flags above the islands and the badges below them.
+  const routeHeight = Math.max(
+    0,
+    route - (tight ? 25 : Math.max(32, h * 0.056)),
+  );
+  const stationSize = Math.min(routeHeight * 0.303, width * 0.068);
   const stations = Array.from({ length: 5 }, (_, i) => ({
     x: (width * (i + 0.5)) / 5,
-    y: route - (tight ? 23 : Math.max(32, h * 0.056)),
-    size: Math.min((route - (tight ? 25 : h * 0.056)) * 0.358, width * 0.077),
+    y: routeHeight - stationSize * 0.19,
+    size: stationSize,
   }));
   const control = Math.round(limit(h * 0.188, 72, 137));
   const rail = Math.round(limit(h * 0.242, 70, 182));
@@ -84,6 +90,9 @@ export function geometry(w: number, h: number, host: boolean, count: number) {
 }
 export type Frame = ReturnType<typeof geometry>;
 
+const water = mesh((b) =>
+  b.quad([-2, 0, -2], [2, 0, -2], [2, 0, 2], [-2, 0, 2], M.water),
+);
 const table = mesh((b) => {
   b.spin(
     [
@@ -231,10 +240,36 @@ export function draw(m: Scene, now: number) {
   const { f, g, actor, hover, picked, cue } = m;
   const { w, h, host, route, width, slots, foot } = f;
   const lens = new M.Lens(w, h, 0.615),
-    d = new M.Diorama(lens, -h * 0.075, false);
+    d = new M.Diorama(lens, -h * 0.075, !!route);
   const elapsed = cue ? limit((now - cue.at) / 710) : 1;
   const bounce = sin(elapsed * Math.PI);
-  d.put(timber, pose([0, 0, 0], Math.max(w, h)));
+  if (route) {
+    d.put(water, pose([0, d.surface, 0], Math.max(w, h) * 1.55), 0, false);
+    f.stations.forEach(({ x, y, size }, i) => {
+      const active =
+        g.questNumber === i + 1 && !g.quests[i] && !g.winners.length;
+      d.put(
+        island(i),
+        lens.seat(x, y, d.surface, size, 0, -0.093),
+        active ? 0.31 : 0,
+      );
+      const next = f.stations[i + 1];
+      if (next) {
+        const center = lens.on((x + next.x) / 2, y, d.surface);
+        const scale = lens.ratio(center);
+        d.put(
+          crossing,
+          pose(center, [
+            (next.x - x - size * 1.6) * scale,
+            size * scale,
+            size * scale,
+          ]),
+        );
+      }
+    });
+  } else {
+    d.put(timber, pose([0, 0, 0], Math.max(w, h)));
+  }
   const back = lens.on(width / 2, route - 2, 0),
     front = lens.on(width / 2, h - foot + h * 0.061, 0);
   const r = width * 0.652;

@@ -13,6 +13,7 @@ type Grip = {
   startX: number;
   startY: number;
   ghost?: HTMLElement;
+  side?: number;
   marker?: HTMLElement;
   target?: HTMLElement | null;
 };
@@ -25,6 +26,7 @@ function tileId(element: HTMLElement | null) {
 // moves to the side with enough room for the whole face.
 function placeGhost(
   ghost: HTMLElement,
+  grip: Grip,
   stage: HTMLElement,
   x: number,
   y: number,
@@ -35,13 +37,18 @@ function placeGhost(
   const gap = inset + 10;
   const clamp = (p: number, max: number) =>
     Math.max(inset, Math.min(p, max - inset));
-  const above = y >= height + gap + inset;
-  const side = x < stage.clientWidth / 2 ? x + gap : x - gap - width;
-  const left = clamp(above ? x - width / 2 : side, stage.clientWidth - width);
-  const top = clamp(
-    above ? y - height - gap : y - height / 2,
-    stage.clientHeight - height,
+  // Slide to the side before the top edge, without flipping across the
+  // pointer whenever it crosses the centre line.
+  const room = height + gap + inset;
+  const slide = Math.max(0, Math.min(1, (room + width - y) / width));
+  if (!slide || !grip.side) grip.side = x < stage.clientWidth / 2 ? 1 : -1;
+  if (x < width + gap + inset) grip.side = 1;
+  if (x > stage.clientWidth - width - gap - inset) grip.side = -1;
+  const left = clamp(
+    x - width / 2 + grip.side * slide * (width / 2 + gap),
+    stage.clientWidth - width,
   );
+  const top = clamp(y - height - gap, stage.clientHeight - height);
   ghost.style.transform =
     'translate(' + left + 'px,' + top + 'px) rotateZ(-6deg)';
 }
@@ -165,13 +172,14 @@ export function useGrip(
       }
       const bounds = stage.getBoundingClientRect();
       const scale = bounds.width / stage.offsetWidth || 1;
+      const hit = where(x, y, grip.origin);
       placeGhost(
         grip.ghost,
+        grip,
         stage,
         (x - bounds.left) / scale,
         (y - bounds.top) / scale,
       );
-      const hit = where(x, y, grip.origin);
       const edge = hit?.edge;
       if (edge) {
         if (!grip.marker) {
@@ -187,7 +195,8 @@ export function useGrip(
           Math.max(0, (edge.bottom - edge.top) / scale - 6) + 'px';
       } else grip.marker?.remove();
       const next = edge || hit?.zone.dataset.drop === 'read' ? null : hit?.zone;
-      grip.ghost.dataset.snap = String(!!edge || !!next);
+      const snap = String(!!edge || !!next);
+      if (grip.ghost.dataset.snap !== snap) grip.ghost.dataset.snap = snap;
       if (grip.target !== next) {
         grip.target?.removeAttribute('data-over');
         grip.target = next ?? null;
@@ -200,7 +209,19 @@ export function useGrip(
       const spot = grip.ghost
         ? where(event.clientX, event.clientY, grip.origin)
         : null;
-      const box = grip.ghost?.getBoundingClientRect();
+      // getBoundingClientRect includes the rotated corners. Use the physical
+      // tile width so that the landing proxy does not jump in size.
+      let box;
+      if (grip.ghost) {
+        const r = grip.ghost.getBoundingClientRect();
+        const { width, height } = grip.origin.getBoundingClientRect();
+        box = new DOMRect(
+          r.x + (r.width - width) / 2,
+          r.y + (r.height - height) / 2,
+          width,
+          height,
+        );
+      }
       cancel();
       if (spot && box && !locked)
         drop(tile, { zone: spot.zone.dataset.drop!, target: spot.target, box });

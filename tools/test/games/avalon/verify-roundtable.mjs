@@ -269,6 +269,18 @@ await verifyTable('avalon', async (env) => {
         await admin.frame.locator('.avl-station[aria-label]').count(),
         5,
       );
+      const route = admin.frame.locator('.avl-route');
+      assert(
+        await route.evaluate((el) => {
+          const painted =
+            el.previousElementSibling?.getAttribute('data-painted');
+          return (
+            painted === 'true' &&
+            !getComputedStyle(el).backgroundImage.includes('url(')
+          );
+        }),
+        'The route must not paint the flat backdrop over the five islands',
+      );
       await privateAbsent();
       checks.push(
         'explicit identity reveal, blur dismissal and public isolation',

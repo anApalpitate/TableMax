@@ -8,6 +8,8 @@ import {
   reveal,
 } from '../rules/test-fixtures';
 import { decisions, legalActions, project, type State } from '../rules';
+import { draw, geometry } from './stage';
+import { crossing, island } from './relics';
 import {
   council,
   eventSounds,
@@ -43,6 +45,24 @@ function room(s: State, id?: string): Room {
   };
 }
 describe('圆桌授权与确认', () => {
+  it('九人桌的五座任务岛和四段桥随任务区绘制，紧凑布局不挤占席位', () => {
+    const g = project(reveal(fixture('configured', 9)), { role: 'public' });
+    for (const f of [
+      geometry(2048, 1069, true, 9),
+      geometry(1440, 820, false, 9),
+      geometry(568, 270, false, 9),
+    ]) {
+      const scene = draw(
+        { f, g, picked: [], actor: null, hover: '', cue: null },
+        0,
+      );
+      for (const i of [0, 1, 2, 3, 4])
+        expect(scene.groups.has(island(i))).toBe(!!f.route);
+      expect(scene.groups.get(crossing)?.items.length ?? 0).toBe(
+        f.route ? 4 * scene.groups.get(island(0))!.items.length : 0,
+      );
+    }
+  });
   it('草稿仅在同一席位、分支和决定中有效。点选顺序不改变规则动作', () => {
     const s = reveal(fixture('configured', 10));
     const p = room(s, s.leader);

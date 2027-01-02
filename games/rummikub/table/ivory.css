@@ -461,14 +461,24 @@
     inset 0 3px 6px #150b08ad,
     inset 0 0 0 1px #ffd07c;
 }
-.rm-table .rm-transfer .rm-block,
+.rm-table .rm-transfer[data-rack] .rm-block {
+  transform: rotateX(-14deg) rotateY(-3deg);
+}
+.rm-table .rm-transfer[data-released] .rm-block {
+  animation: rm-settle-grip 110ms ease-out;
+}
+@keyframes rm-settle-grip {
+  from {
+    transform: rotateX(3deg) rotateY(-4deg) scale(1.05);
+  }
+}
 .rm-table .rm-carry .rm-block {
   transform: rotateX(10deg) rotateY(-12deg);
 }
 .rm-table .rm-carry[data-snap='true'] .rm-block {
   transform: rotateX(3deg) rotateY(-4deg) scale(1.05);
 }
-.rm-table :is(.rm-carry, .rm-transfer) .rm-end {
+.rm-table .rm-carry .rm-end {
   box-shadow:
     1px 3px 0 #a36532,
     2px 5px #613318,

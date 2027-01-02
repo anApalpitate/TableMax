@@ -691,8 +691,28 @@ await verifyTable('rummikub', async (env) => {
       });
       await settled(phone);
       assert(await submit.isEnabled());
+      const replay = await field(phone).evaluateHandle((root) => {
+        let repeated = false;
+        const observer = new MutationObserver((changes) => {
+          for (const change of changes)
+            for (const node of change.addedNodes)
+              if (node instanceof Element && node.matches('.rm-transfer'))
+                repeated = true;
+        });
+        observer.observe(root, { childList: true });
+        return () => {
+          observer.disconnect();
+          return repeated;
+        };
+      });
       await phone.commit(submit, { observer: admin });
       await together();
+      assert.equal(
+        await replay.evaluate((check) => check()),
+        false,
+        'The submitted draft must not fly from the rack again',
+      );
+      await replay.dispose();
       for (let i = 0; i < 3; i++) await act(actor(), { type: 'draw' });
       await together();
       assert.equal(actor(), first);

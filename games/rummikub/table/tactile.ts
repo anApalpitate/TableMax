@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 export function ivoryProxy(
   tile: HTMLElement,
   kind: 'rm-carry' | 'rm-transfer',
+  width = tile.offsetWidth,
 ) {
   const proxy = document.createElement('span');
   proxy.className = 'rm-tile ' + kind;
@@ -15,7 +16,7 @@ export function ivoryProxy(
   // Reuse the original jester gradients instead of duplicating their ids.
   block.querySelector('defs')?.remove();
   proxy.appendChild(block);
-  proxy.style.setProperty('--size', tile.offsetWidth + 'px');
+  proxy.style.setProperty('--size', width + 'px');
   return proxy;
 }
 
@@ -35,8 +36,7 @@ export function transfer(
   target: DOMRect,
   scale: number,
   base: DOMRect,
-  saved = false,
-  delay = 0,
+  { saved = false, delay = 0, released = false } = {},
 ) {
   const endX = (target.left - base.left) / scale,
     endY = (target.top - base.top) / scale;
@@ -45,57 +45,42 @@ export function transfer(
   const y =
     (from.top + from.height / 2 - target.top - target.height / 2) / scale;
   const d = Math.hypot(x, y);
-  const lift = Math.min(54, d * 0.12, tile.offsetHeight * 0.68);
-  const ratio = saved
-    ? 0.62
-    : Math.min(1.6, Math.max(0.54, from.width / target.width));
-  const duration = saved ? 445 : Math.min(285, 136 + d * 0.29);
-  const turn = x > 0 ? 1 : -1;
-  const proxy = ivoryProxy(tile, 'rm-transfer');
+  const width = target.width / scale;
+  const lift = Math.min(44, d * (released ? 0.055 : 0.105), width * 0.68);
+  const ratio = saved ? 0.62 : from.width / target.width;
+  const duration = saved
+    ? Math.min(320, 220 + d * 0.15)
+    : Math.min(225, 115 + d * 0.34);
+  const turn = released ? -6 : saved ? Math.sign(x) * 5 : 0;
+  // A single time curve drives the entire arc through the last frame.
+  const proxy = ivoryProxy(tile, 'rm-transfer', width);
   proxy.style.left = endX + 'px';
   proxy.style.top = endY + 'px';
+  if (tile.closest('.rm-rack')) proxy.dataset.rack = 'true';
+  if (released) proxy.dataset.released = 'true';
   root.appendChild(proxy);
   const travel = proxy.animate(
-    [
-      {
-        transform:
-          'translate(' +
-          x +
-          'px,' +
-          y +
-          'px) scale(' +
-          ratio +
-          ') rotateZ(' +
-          turn * 4 +
-          'deg)',
-        opacity: saved ? 0 : 1,
-      },
-      { offset: 0.18, opacity: 1 },
-      {
-        offset: 0.47,
-        transform:
-          'translate(' +
-          x * 0.46 +
-          'px,' +
-          (y * 0.46 - lift) +
-          'px) scale(1.05) rotateX(-10deg) rotateZ(' +
-          turn * 6 +
-          'deg)',
-      },
-      { offset: 0.89, transform: 'translate(0,2px) scale(.985, .96)' },
-      { transform: 'none', opacity: 1 },
-    ],
+    Array.from({ length: 9 }, (_, i) => {
+      const progress = i / 8;
+      const left = 1 - progress;
+      const arc = 4 * progress * left;
+      const size = 1 + (ratio - 1) * left + arc * (released ? 0 : 0.045);
+      return {
+        transform: `translate3d(${x * left}px, ${y * left - lift * arc}px, 0) scale(${size}) rotateZ(${turn * left}deg)`,
+        opacity: saved && !i ? 0 : 1,
+      };
+    }),
     {
       duration,
       delay,
-      easing: 'cubic-bezier(.23,.56,.31,1)',
+      easing: 'cubic-bezier(.25,.48,.42,1)',
       fill: 'backwards',
     },
   );
   travel.id = saved ? 'rm-land' : 'rm-snap';
   const hide = tile.firstElementChild!.animate(
     [{ opacity: 0 }, { opacity: 0 }],
-    { duration: duration + delay },
+    { duration: duration + delay, fill: 'backwards' },
   );
   hide.id = 'rm-wait';
   const clear = () => {
@@ -174,10 +159,16 @@ export function useTileMotion(
         !(visible(from, felt) || visible(from, rack) || from === drop)
       )
         continue;
-      changes.push({ tile, from, to });
+      if (from === drop) changes.unshift({ tile, from, to });
+      else changes.push({ tile, from, to });
     }
+    // Always include the released tile, even if a large meld reshuffled.
     for (const { tile, from, to } of changes.slice(0, 24))
-      moving.current.push(transfer(board, tile, from, to, scale, base));
+      moving.current.push(
+        transfer(board, tile, from, to, scale, base, {
+          released: from === drop,
+        }),
+      );
   });
   return {
     release(id: string, box: DOMRect) {

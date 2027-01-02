@@ -13,6 +13,37 @@ import { Ceremony } from './Ceremony';
 
 const none: string[] = [];
 const destinations = ['王城', '金林', '风车', '红堡', '圣杯'];
+// The flat table and a lost WebGL context still show the five destinations.
+const landmarks = [
+  <path
+    key="city"
+    d="M17 50V27h11v7h8v-7h11v23H36V39h-8v11zm-3-25 8-13 9 13zm19 0 9-13 8 13zM31 32V9l11 5-9 4v14z"
+  />,
+  <path
+    key="wood"
+    d="M29 51V38C8 44 5 25 18 22c-1-14 20-19 24-5 13 0 17 21 3 22l-10-2v14zm1-13 2-5-10-8zm3-6 2 4 8-13z"
+  />,
+  <g key="mill">
+    <path d="M23 51l4-20h10l4 20h-6v-9h-6v9z" />
+    {[0, 90, 180, 270].map((angle) => (
+      <path
+        key={angle}
+        transform={'rotate(' + angle + ' 32 28)'}
+        d="M31 29 14 15l6-6 13 18z"
+      />
+    ))}
+    <circle cx="32" cy="28" r="4" stroke="#582a16" />
+  </g>,
+  <path
+    key="fort"
+    d="M12 50V20h5v6h5v-6h4v11h12V20h5v6h5v-6h4v30H38v-8a6 6 0 0 0-12 0v8zm16-21V13h3v5h3v-5h3v16z"
+  />,
+  <path
+    key="cup"
+    fillRule="evenodd"
+    d="M19 13h26v4h8c0 14-5 18-15 19l-4 3v7l9 3v3H21v-3l9-3v-7l-4-3C16 35 11 31 11 17h8zm0 8h-4q0 8 7 10zm26 0-3 10q7-2 7-10z"
+  />,
+];
 type Play = {
   t: Council;
   f: Frame;
@@ -184,6 +215,22 @@ function Route({ t, f, mixing }: Play) {
               result ? (result.succeeded ? 'success' : 'fail') : undefined
             }
           >
+            <svg
+              className="avl-landmark"
+              viewBox="0 0 64 64"
+              aria-hidden="true"
+            >
+              <circle
+                cx="32"
+                cy="32"
+                r="30"
+                fill="currentColor"
+                stroke="#f6d899"
+                strokeWidth="2"
+              />
+              <circle cx="32" cy="32" r="26" fill="none" stroke="#ca9652" />
+              <g fill="#ffe4a4">{landmarks[i]}</g>
+            </svg>
             <span>
               <b>{i + 1}</b>
               {stamp}
