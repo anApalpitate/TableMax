@@ -98,9 +98,11 @@ export interface GameSetupSettingsProps {
 export type GuideChapter =
   | readonly [string, string, string]
   | {
+      label: string;
       title: string;
+      lead: ReactNode;
       body: ReactNode;
-      figure?: { src: string; alt: string };
+      figure?: { src: string; alt: string; caption: string; wide?: boolean };
     };
 
 export interface GameClient {

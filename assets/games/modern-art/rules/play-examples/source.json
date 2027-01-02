@@ -1,0 +1,33 @@
+{
+  "game": "modern-art",
+  "source": "TableMax • modern-art • games/modern-art/table • 3933aa29",
+  "method": "Windows Edge，项目源码渲染。三人测试对局，RandomSource 固定种子，玩家视角。直接截取局部 JPEG，质量 90，无二次编辑。",
+  "viewport": [960, 540],
+  "records": [
+    {
+      "file": "pair.jpg",
+      "seed": 5,
+      "subject": "第一席打出 Rafael 16 并放弃补画。第二席补 Rafael 07，接任拍卖师，按顺序拍卖合卖。",
+      "clip": [0, 48, 443, 439],
+      "bytes": 64970,
+      "sha256": "05879a163b53bc7b9071d369d49f0c6b4344957dcf7fa8da3b5570483811ee5e"
+    },
+    {
+      "file": "offer.jpg",
+      "seed": 5,
+      "subject": "同一局开拍前，第一席预选 Rafael 16。",
+      "clip": [0, 48, 443, 439],
+      "bytes": 64101,
+      "sha256": "c5e8aba299d18caff30a16b90dc34a5914bece858f0bf29564a4ecd3b9f0a2f9"
+    },
+    {
+      "file": "market.jpg",
+      "seed": 1,
+      "subject": "第二轮结算。逐席优先打出首张非双重拍卖，暗标填零，其余放弃或取首个合法动作。",
+      "clip": [24, 72, 611, 201],
+      "bytes": 29903,
+      "sha256": "baa9645669db10de621455d36ca22704a2caad622fede50c4e9e8c6d03df27b2",
+      "viewport": [660, 390]
+    }
+  ]
+}

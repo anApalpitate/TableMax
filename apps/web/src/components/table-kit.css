@@ -588,15 +588,15 @@ html:has([data-player-root]) .table-menu .table-guide .tm-guide article {
   grid-area: 1/1;
   padding: 1px 3px 4px 1px;
 }
-html:has([data-player-root]) .table-menu .table-guide .tm-contents {
+html:has([data-player-root]) .table-menu .table-guide .tm-guide .tm-contents {
   grid-area: 1/2;
   padding-top: 56px;
 }
-html:has([data-player-root]) .table-menu .table-guide .tm-index {
+html:has([data-player-root]) .table-menu .table-guide .tm-guide .tm-index {
   padding-inline: 1px;
   gap: 5px;
 }
-html:has([data-player-root]) .table-menu .table-guide .tm-page-turn {
+html:has([data-player-root]) .table-menu .table-guide .tm-guide .tm-page-turn {
   margin: 0 1px 1px;
 }
 html:has([data-player-root])

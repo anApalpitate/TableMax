@@ -5,7 +5,7 @@ import './guide-chapters.css';
 
 type IllustrationData = { src: string; title: string; alt: string };
 const titleOf = (page: GuideChapter) =>
-  'title' in page ? page.title : page[1];
+  'title' in page ? page.label : page[1];
 
 function Illustration({
   page,
@@ -57,6 +57,8 @@ export function FieldGuide({
   theme?: string;
 }) {
   const id = useId();
+  const book = pages[0] && 'title' in pages[0];
+  const pendingChapter = useRef(false);
   const body = useRef<HTMLElement>(null);
   const index = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState(0);
@@ -67,6 +69,14 @@ export function FieldGuide({
     const section = pane?.querySelectorAll('section')[i];
     if (!pane || !section) return;
     setCurrent(i);
+    if (book) {
+      if (i !== current) pendingChapter.current = true;
+      else {
+        pane.scrollTop = 0;
+        section.focus({ preventScroll: true });
+      }
+      return;
+    }
     section.focus({ preventScroll: true });
     pane.scrollTop +=
       section.getBoundingClientRect().top -
@@ -74,6 +84,13 @@ export function FieldGuide({
       2;
   };
   useLayoutEffect(() => {
+    if (pendingChapter.current && body.current) {
+      pendingChapter.current = false;
+      body.current.scrollTop = 0;
+      body.current
+        .querySelector<HTMLElement>('section:not([hidden])')
+        ?.focus({ preventScroll: true });
+    }
     const list = index.current;
     const target = entry(current);
     if (!target || !list || list.contains(document.activeElement)) return;
@@ -85,7 +102,7 @@ export function FieldGuide({
   }, [current]);
 
   return (
-    <div className="tm-guide" data-theme={theme}>
+    <div className={book ? 'tm-book' : 'tm-guide'} data-theme={theme}>
       <div className="tm-contents">
         <div
           className="tm-index"
@@ -104,6 +121,7 @@ export function FieldGuide({
                 if (e.altKey || e.ctrlKey || e.metaKey) return;
                 const target = (
                   {
+                    ...(book ? { ArrowRight: i + 1, ArrowLeft: i - 1 } : {}),
                     ArrowDown: i + 1,
                     ArrowUp: i - 1,
                     Home: 0,
@@ -164,6 +182,7 @@ export function FieldGuide({
           }
         }}
         onScroll={(event) => {
+          if (book) return;
           const pane = event.currentTarget;
           const top = pane.getBoundingClientRect().top;
           const nodes = Array.from(pane.children);
@@ -193,18 +212,34 @@ export function FieldGuide({
             : { src: page[0], alt: name + '示意图' };
           return (
             <section
-              className={rich ? 'tm-chapter' : undefined}
+              hidden={book && current !== i}
               tabIndex={-1}
               key={i}
               id={id + '-part-' + i}
               aria-labelledby={id + '-title-' + i}
             >
+              {rich && (
+                <>
+                  <h3 id={id + '-title-' + i}>
+                    <span aria-hidden="true">
+                      {String(i + 1).padStart(2, '0')}
+                    </span>
+                    {page.title}
+                  </h3>
+                  <p className="tm-lead">{page.lead}</p>
+                </>
+              )}
               {figure && (
                 <button
                   className="tm-figure"
                   type="button"
                   aria-haspopup="dialog"
-                  aria-label={'放大示意图，' + name}
+                  data-wide={rich && page.figure?.wide}
+                  aria-label={
+                    rich
+                      ? '放大实战图，' + name + '。' + page.figure?.caption
+                      : '放大示意图，' + name
+                  }
                   onClick={() => enlarge({ title: name, ...figure })}
                 >
                   <img src={figure.src} alt={rich ? figure.alt : ''} />
@@ -219,17 +254,22 @@ export function FieldGuide({
                     <circle cx="10" cy="10" r="6.5" />
                     <path d="M15 15l6 6M7 10h6M10 7v6" />
                   </svg>
+                  {rich && <span>{page.figure?.caption}</span>}
                 </button>
               )}
-              <div>
-                <h3 id={id + '-title-' + i}>
-                  <span aria-hidden="true">
-                    {String(i + 1).padStart(2, '0')}
-                  </span>
-                  {name}
-                </h3>
-                {rich ? page.body : <p>{page[2]}</p>}
-              </div>
+              {rich ? (
+                page.body
+              ) : (
+                <div>
+                  <h3 id={id + '-title-' + i}>
+                    <span aria-hidden="true">
+                      {String(i + 1).padStart(2, '0')}
+                    </span>
+                    {name}
+                  </h3>
+                  <p>{page[2]}</p>
+                </div>
+              )}
             </section>
           );
         })}

@@ -2,7 +2,21 @@ import { expect, it } from 'vitest';
 import { scoreBoard } from '../rules/scoring';
 import { scoringExample } from './rule-examples';
 
-it('pairs the middle column in the field guide even though the right neighbour is negative', () => {
+it('reproduces the photographed Ditto field and the 17 point saving', () => {
+  const score = scoreBoard([
+    'ordinary-3#01',
+    'ordinary-9#01',
+    'ordinary-7#01',
+    'ordinary-8#01',
+    'special-ditto#01',
+    'ordinary-9#02',
+  ]);
+  expect(score.values).toEqual([3, 9, 7, 8, 9, 9]);
+  expect(score.columns).toEqual([11, 0, 16]);
+  expect(score.total).toBe(27);
+  expect(11 + 9 + 8 + 16 - score.total).toBe(17);
+});
+it('pairs the middle column even though the right neighbour is negative', () => {
   const result = scoreBoard([
     'ordinary-4#01',
     'special-ditto#01',

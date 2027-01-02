@@ -286,6 +286,14 @@ describe('Modern Art risk boundaries', () => {
     expect(zero.cash.S1).toBe(0);
     expect(zero.collections.S2).toHaveLength(1);
   });
+  it('reproduces the second round market in the field guide', () => {
+    expect(
+      prices(
+        { manuel: 1, sigrid: 3, daniel: 1, ramon: 5, rafael: 4 },
+        { manuel: [30], sigrid: [0], daniel: [20], ramon: [10], rafael: [0] },
+      ),
+    ).toEqual({ manuel: 0, sigrid: 10, daniel: 0, ramon: 40, rafael: 20 });
+  });
   it('ranks only played artists, resolves board-order ties and preserves dormant historical values', () => {
     const counts = emptyNumbers();
     counts.manuel = 3;

@@ -480,7 +480,7 @@ await verifyTable('catalog', async (env) => {
         await control(settings, '游戏').click();
         await snap(user, 'options');
         await control(dialog, '规则').click();
-        const guide = dialog.locator('.tm-guide');
+        const guide = dialog.locator('.tm-guide, .tm-book');
         await guide.locator('article img').first().waitFor();
         await snap(user, 'guide');
         assert(
@@ -499,7 +499,13 @@ await verifyTable('catalog', async (env) => {
             if (
               actions.length !== 2 ||
               controls.width > rail.width + 2 ||
-              controls.left < view.right - 1 ||
+              (root.matches('.tm-book')
+                ? controls.bottom > view.top + 1 ||
+                  controls.left <
+                    root.querySelector('.tm-page-turn').getBoundingClientRect()
+                      .right -
+                      1
+                : controls.left < view.right - 1) ||
               view.height < innerHeight * 0.8 ||
               !actions.every((b) => {
                 const r = b.getBoundingClientRect();

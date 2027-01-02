@@ -1,0 +1,32 @@
+{
+  "game": "pokemon-encounters",
+  "source": "TableMax • pokemon-encounters • games/pokemon-encounters/table • 3933aa29",
+  "method": "Windows Edge，项目源码渲染。三人测试对局，RandomSource 固定种子，玩家视角。直接截取局部 JPEG，质量 90，无二次编辑。",
+  "viewport": [960, 540],
+  "records": [
+    {
+      "file": "draw.jpg",
+      "seed": 2,
+      "subject": "首回合摸牌前。每人翻开左上角，展示牌库、弃牌堆和场地。",
+      "clip": [6, 54, 948, 426],
+      "bytes": 99589,
+      "sha256": "6b79bb031059f6cc16eae772b15a660db1e3c83fa880f63dab065d1fdb592dc2"
+    },
+    {
+      "file": "score.jpg",
+      "seed": 12,
+      "subject": "每人先翻左上。按决定顺序从牌库摸牌，优先换第一张暗牌，否则取首个合法动作。小局结算看第三席的百变怪。",
+      "clip": [530, 54, 394, 421],
+      "bytes": 56632,
+      "sha256": "79590749afa79b6612351ed28627448bd510e604e3824a2a41424c3836267f54"
+    },
+    {
+      "file": "coin.jpg",
+      "seed": 34,
+      "subject": "每人先翻左上，首位从牌库摸到火箭队，硬币为皮卡丘面。",
+      "clip": [8, 61, 429, 409],
+      "bytes": 53842,
+      "sha256": "08dee2cad57230bd5a9708885c9362e253a55b163e5aa5191c95121c04e29767"
+    }
+  ]
+}

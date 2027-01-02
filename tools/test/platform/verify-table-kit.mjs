@@ -230,7 +230,7 @@ await verifyTable('catalog', async (env) => {
             );
           }
           await button(frame, '规则').click();
-          const guide = frame.locator('.tm-guide');
+          const guide = frame.locator('.tm-guide, .tm-book');
           await guide.locator('article img').first().waitFor();
           await c.capture('guide', imageMetrics);
           await checkScrollEnd(guide, id + ' ' + c.device + ' rules');
