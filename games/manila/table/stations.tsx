@@ -1,4 +1,5 @@
 import { Fragment } from 'react';
+import { insuranceTerms } from '../ui/presentation';
 import { nextGrade } from './accounts';
 import { Vessel } from './Vessel';
 import { Die, Peso, Post, Seat, Seal, useChart } from './signs';
@@ -11,6 +12,7 @@ import {
   cargo,
   destination,
   names,
+  nextRepair,
   occupier,
   palette,
   postName,
@@ -231,7 +233,16 @@ function Place({ s }: { s: SpaceView }) {
       id={s.id}
       className={'mh-post' + (s.kind === 'shipyard' ? ' mh-yard' : '')}
     >
-      <Seal id={s.id} tip={name + '，' + rate + (gain ? '，' + gain : '')}>
+      <Seal
+        id={s.id}
+        tip={
+          name +
+          '，' +
+          rate +
+          (gain ? '，' + gain : '') +
+          (s.kind === 'insurance' ? '。' + insuranceTerms : '')
+        }
+      >
         <b>{name}</b>
         <span
           className="mh-fare"
@@ -473,17 +484,13 @@ function Plunder() {
       ))}
       {(['port', 'shipyard'] as const).map((dest) => {
         const i = g.boats.filter((b) => b.destination === dest).length;
-        const worker = occupier(g, dest + '-' + i);
-        const fee = g.spaces.find((s) => s.id === dest + '-' + i)?.payout;
         const name = (dest === 'port' ? '港口' : '修船坞') + berths[i];
         const effect =
           dest === 'port'
             ? p.raid
               ? '股价升至 ₱' + nextGrade(g.market[p.raid.cargo])
               : '行情涨一档'
-            : worker && worker === occupier(g, 'insurance')
-              ? '自有坞免付'
-              : '修理费 ₱' + fee;
+            : nextRepair(g);
         return (
           <Post key={dest} id={dest} className="mh-dock">
             <Seal

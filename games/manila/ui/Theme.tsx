@@ -203,7 +203,7 @@ export function VoyageDetail({ game }: { game: ManilaView }) {
         </div>
         <div>
           <dt>即收</dt>
-          <dd>保险立即领款，同时承担修船赔付</dd>
+          <dd>保险行先收 10 比索，按送修船数累计赔付</dd>
         </div>
         <div>
           <dt>
@@ -330,10 +330,11 @@ export function SpecialistDetail({
       title: '保险行',
       value: '免费入驻即领 10 ₱',
       rows: [
-        ['修船坞 A / B / C', '赔付 6 / 8 / 15 ₱'],
-        ['最多赔付', '29 ₱'],
+        ['送修 1 艘', 'A 位 6 ₱'],
+        ['送修 2 艘', '6 ＋ 8 ＝ 14 ₱'],
+        ['送修 3 艘', '6 ＋ 8 ＋ 15 ＝ 29 ₱'],
       ],
-      note: '承担实际修船费用；本人占据的修船岗位免自付。',
+      note: '按 A、B、C 位依次赔给占位的玩家。空岗付给银行，自己的坞位免付。没有船送修就不用赔。',
     },
   }[kind];
   return (

@@ -426,7 +426,9 @@ describe('Manila experience uses authorized public and player views', () => {
       expect(text).toContain('₱/股');
       expect(html).toContain('aria-label="入驻费用 4 比索"');
       expect(html).toContain('aria-label="条件收益 6 比索，未扣除费用"');
-      expect(html).toContain('aria-label="立即收入 10 比索，有修船赔付风险"');
+      expect(html).toContain(
+        'aria-label="先收 10 比索。送修第 1、2、3 艘依次赔 6、8、15 比索。空岗照赔，自有坞位免赔。"',
+      );
       expect(html).toContain('aria-current="true"');
       const available = (
         rules.project(fresh(), { role: 'public' }) as ManilaView
@@ -466,9 +468,11 @@ describe('Manila experience uses authorized public and player views', () => {
       if (space.kind === 'insurance') {
         expect(vacant).toContain('>免费</span>');
         expect(vacant).toContain('>即收 10 ₱</span>');
-        expect(vacant).toContain('title="即收 10 比索，同时承担修船赔付"');
         expect(vacant).toContain(
-          'aria-label="立即收入 10 比索，有修船赔付风险"',
+          'title="先收 10 比索。送修第 1、2、3 艘依次赔 6、8、15 比索。空岗照赔，自有坞位免赔。"',
+        );
+        expect(vacant).toContain(
+          'aria-label="先收 10 比索。送修第 1、2、3 艘依次赔 6、8、15 比索。空岗照赔，自有坞位免赔。"',
         );
       } else if (hasPayout) {
         expect(vacant).toContain(`>+${space.payout} ₱</span>`);

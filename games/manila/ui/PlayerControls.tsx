@@ -5,7 +5,7 @@ import { actionLabel, cargoNames, seatColors } from './labels';
 import { CargoArt, Worker } from './pieces';
 import { DragSource, useManilaInteraction } from './interaction';
 import { Finance } from './Finance';
-import { insuranceCeiling } from './presentation';
+import { insuranceOffer } from './presentation';
 
 type Props = {
   boundary?: string;
@@ -448,7 +448,7 @@ export function PlayerControls({
             {chosenSpace && (
               <p className="mn-confirm-consequence">
                 {chosenSpace.kind === 'insurance'
-                  ? `即收 ${chosenSpace.payout} ₱，按当前港坞最多赔 ${insuranceCeiling(game, game.self!.seatId)} ₱（本人坞位免赔）`
+                  ? insuranceOffer(game, chosenSpace)
                   : chosenSpace.kind === 'cargo'
                     ? `抵港平分 ${chosenSpace.payout} ₱，失航或遭掠夺无分红`
                     : chosenSpace.kind === 'port' ||
@@ -470,7 +470,7 @@ export function PlayerControls({
               <p>
                 {draft.destination === 'port'
                   ? '进港后该货物股价升一档。'
-                  : '进坞不涨价，计入修船费用。'}{' '}
+                  : '入坞不涨价，按 A、B、C 位依次计 6、8、15 比索修船费。'}{' '}
                 原船员不分红。
               </p>
             )}

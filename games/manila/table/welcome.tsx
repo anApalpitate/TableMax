@@ -7,6 +7,7 @@ import {
   initialDraft,
   legal,
   names,
+  nextRepair,
   payoutHint,
   pilotLabel,
   postName,
@@ -455,7 +456,7 @@ function PlayerActions({ send, near }: { send: Send; near: string }) {
             text={
               port
                 ? '进港，股价涨至 ₱' + nextGrade(g.market[id])
-                : '股价不涨，计入修理费'
+                : '股价不涨，' + nextRepair(g)
             }
           />
         );

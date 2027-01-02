@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { Skiff, Mooring, RepairCradle, RaiderPennant } from './HarborPieces';
-import { berthLabel } from './presentation';
+import { berthLabel, insuranceTerms } from './presentation';
 import { MARKET } from '../rules/catalog';
 import { railPercent } from './harbor-space';
 import { SeaChart } from './SeaChart';
@@ -121,12 +121,12 @@ export function Space({
           className="mn-space-earn"
           title={
             space.kind === 'insurance'
-              ? `即收 ${space.payout} 比索，同时承担修船赔付`
+              ? `先收 ${space.payout} 比索。${insuranceTerms}`
               : `${space.kind === 'port' ? '抵港' : '进坞'}条件满足时收入 ${space.payout} 比索，未扣除入驻费用`
           }
           aria-label={
             space.kind === 'insurance'
-              ? `立即收入 ${space.payout} 比索，有修船赔付风险`
+              ? `先收 ${space.payout} 比索。${insuranceTerms}`
               : `条件收益 ${space.payout} 比索，未扣除费用`
           }
         >

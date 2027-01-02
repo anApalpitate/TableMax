@@ -177,13 +177,51 @@ const chapters: GuideChapter[] = [
             {terms.pilot} <em>2 比索</em>，{terms.large} <em>5 比索</em>
             。第三次掷骰前可以调整尚未入港的船位。
           </dd>
-          <dt>{terms.insurance}</dt>
-          <dd>
-            免费派人，立即收取 <em>10 比索</em>。结算时承担修船费。
-          </dd>
         </dl>
+        <h4>{terms.insurance}</h4>
+        <p>
+          免费派一名同伙，立即领取 <em>10 比索</em>。送修的船依次停在
+          {terms.yard}的 A、B、C 位。结算时，<b>修船费逐艘累加</b>。
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>送修船数</th>
+              <th>各船修船费（比索）</th>
+              <th>合计（比索）</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th>0 艘</th>
+              <td>无</td>
+              <td>0</td>
+            </tr>
+            <tr>
+              <th>1 艘</th>
+              <td>6</td>
+              <td>6</td>
+            </tr>
+            <tr>
+              <th>2 艘</th>
+              <td>6 ＋ 8</td>
+              <td>14</td>
+            </tr>
+            <tr>
+              <th>3 艘</th>
+              <td>6 ＋ 8 ＋ 15</td>
+              <td>29</td>
+            </tr>
+          </tbody>
+        </table>
         <p data-rule-block="special">
-          若现金和可贷款额相加仍不够支付最便宜的空余收费岗位，可免费派一名同伙到任一可选收费岗位，不能选
+          <mark>空岗也要赔</mark>。若船停在你占的坞位，从合计中扣除这一笔。
+        </p>
+        <h4>派遣限制</h4>
+        <p data-rule-block="special">
+          若现金与可贷款额之和仍不够支付最便宜的空余收费岗位，你可以
+          <dfn>盲乘</dfn>。<b>付尽现金和可贷款额</b>
+          ，派一名同伙到任一可选的收费岗位。此时<mark>不能选</mark>
           {terms.insurance}。
         </p>
         <p data-rule-block="note">
@@ -269,9 +307,31 @@ const chapters: GuideChapter[] = [
         </aside>
         <h4>保险赔款</h4>
         <p>
-          {terms.insurance}承担<b>每艘送修船的费用</b>
-          ，即使对应岗位无人也要付。若该岗位是自己的人，则免付这一笔。现金不足时
+          <b>先领取其他收益，再付修船费。</b>经营{terms.insurance}的玩家按
+          {terms.yard}的 A、B、C 位依次结算。只计有船的坞位，三处的修船费分别为{' '}
+          <em>6、8、15 比索</em>。
+        </p>
+        <ul>
+          <li>其他玩家占位，付给该玩家。</li>
+          <li>无人占位，付给银行。</li>
+          <li>
+            自己占位，<mark>这笔免付，也不领取该位收益</mark>。
+          </li>
+        </ul>
+        <aside>
+          <h4>示例</h4>
+          <p>
+            两艘船送修，A、B 位都由其他玩家占用。你分别付出 <em>6 比索</em>和
+            <em>8 比索</em>。只算{terms.insurance}的收支，先收 <em>10 比索</em>
+            ，再赔 <em>14 比索</em>，本航次净亏 <em>4 比索</em>。
+          </p>
+        </aside>
+        <p>
+          现金不足时
           <mark>必须抵押股份</mark>。全部抵押后仍不足，由银行补足，不另记欠款。
+        </p>
+        <p data-rule-block="note">
+          若无人经营{terms.insurance}，有船入坞的岗位收益由银行支付。
         </p>
         <h4>股份与贷款</h4>
         <p>
@@ -330,9 +390,9 @@ const chapters: GuideChapter[] = [
           </strong>
         </p>
         <p>
-          若两处都不是{terms.insurance}自己的岗位，须付{' '}
-          <em>6 ＋ 8 ＝ 14 比索</em>。B 位虽空，修理费仍要付。若 A
-          位是自己的人，则只付 B 位的 <em>8 比索</em>。
+          A 位若是别人的同伙，付给对方 <em>6 比索</em>，另付银行 <em>8 比索</em>
+          ， 共赔 <em>14 比索</em>。A 位若是自己的同伙，只向银行支付 B 位的
+          <em>8 比索</em>。C 位没有船，<mark>不计修船费</mark>。
         </p>
       </>
     ),

@@ -3,6 +3,7 @@ import { RandomSource } from '../../../packages/platform-core/src/random.ts';
 import assert from 'node:assert/strict';
 import { verifyTable, withTable } from '../support/source-table.mjs';
 import { checkTablePaint } from '../support/table-scene.mjs';
+import { checkInGame } from '../../author/rule-editor/check-in-game.mjs';
 const titles = {
   'pokemon-encounters': [6, '.pk-all-fields'],
   'power-grid': [6, '.kw-progress'],
@@ -482,6 +483,8 @@ await verifyTable('catalog', async (env) => {
         await control(dialog, '规则').click();
         const guide = dialog.locator('.tm-guide, .tm-book');
         await guide.locator('article img').first().waitFor();
+        if (process.env.TABLEMAX_RULE_DRAFT)
+          await checkInGame(guide, id, process.env.TABLEMAX_RULE_DRAFT);
         await snap(user, 'guide');
         assert(
           await guide.evaluate((root) => {

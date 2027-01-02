@@ -1,5 +1,5 @@
 import type { GameHost } from '@tablemax/web-host';
-import type { ManilaView } from '../rules/view';
+import type { ManilaView, SpaceView } from '../rules/view';
 import { presentationChanges } from '../shared/presentation';
 
 export function savedChanges(before: unknown, after: unknown): string[] {
@@ -8,19 +8,39 @@ export function savedChanges(before: unknown, after: unknown): string[] {
 
 // A ceiling from the visible berths. Never estimate a die result or a
 // player's ability to pay. A docked vessel cannot return to the channel.
-export function insuranceCeiling(
+function insuranceQuote(
   game: Pick<ManilaView, 'boats' | 'spaces'>,
   seat?: string,
 ) {
   const possible = game.boats.filter((b) => b.destination !== 'port').length;
-  return game.spaces.reduce(
-    (amount, s) =>
-      amount +
-      (s.kind === 'shipyard' && s.index < possible && s.occupant !== seat
-        ? (s.payout ?? 0)
-        : 0),
-    0,
-  );
+  const fees = game.spaces
+    .filter((s) => s.kind === 'shipyard' && s.index < possible)
+    .sort((a, b) => a.index - b.index)
+    .map((s) => (s.occupant === seat ? 0 : (s.payout ?? 0)));
+  return { fees, ceiling: fees.reduce((sum, fee) => sum + fee, 0) };
+}
+
+export function insuranceCeiling(
+  game: Pick<ManilaView, 'boats' | 'spaces'>,
+  seat?: string,
+) {
+  return insuranceQuote(game, seat).ceiling;
+}
+
+export const insuranceTerms =
+  '送修第 1、2、3 艘依次赔 6、8、15 比索。空岗照赔，自有坞位免赔。';
+
+export function insuranceOffer(game: ManilaView, space: SpaceView) {
+  const seat = game.self?.seatId;
+  const { fees, ceiling } = insuranceQuote(game, seat);
+  const first = `先收 ₱${space.payout}`;
+  if (!fees.length) return first + '，船已全部入港，无须赔付';
+  const parts = fees.includes(0)
+    ? fees
+        .map((fee, i) => 'ABC'.charAt(i) + (fee ? ' 赔 ₱' + fee : ' 免赔'))
+        .join('、')
+    : '送修依次赔 ' + fees.join('＋');
+  return `${first}，${parts}，最多赔 ₱${ceiling}`;
 }
 
 export function berthLabel(boat: ManilaView['boats'][number]) {

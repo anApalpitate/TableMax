@@ -1,6 +1,6 @@
 import { awaitingBid } from '../shared/auction';
 import type { TableProps } from '@tablemax/web-host';
-import { insuranceCeiling } from '../ui/presentation';
+import { insuranceOffer } from '../ui/presentation';
 import type {
   Action,
   BoatView,
@@ -68,6 +68,14 @@ export function boardingSlot(g: ManilaView, b: BoatView) {
 export function occupier(g: ManilaView, id: string) {
   return g.spaces.find((s) => s.id === id)?.occupant ?? null;
 }
+export function nextRepair(g: ManilaView) {
+  const index = g.boats.filter((b) => b.destination === 'shipyard').length;
+  const yard = g.spaces.find((s) => s.id === 'shipyard-' + index)!;
+  const insurer = occupier(g, 'insurance');
+  if (insurer && insurer === yard.occupant) return '自有坞免赔';
+  if (!insurer && !yard.occupant) return '空岗，无赔付';
+  return (insurer ? '保险行赔 ₱' : '银行付 ₱') + yard.payout;
+}
 export function postName(s: SpaceView): string {
   if (s.cargo) return names[s.cargo] + '船';
   if (s.kind === 'port' || s.kind === 'shipyard')
@@ -120,7 +128,7 @@ export function risk(g: ManilaView, space: SpaceView) {
     case 'cargo':
       return boat ? payoutHint(g, boat) : '进港均分';
     case 'insurance':
-      return `先收 ₱${space.payout}  送修最多赔 ₱${insuranceCeiling(g, g.self?.seatId)}`;
+      return insuranceOffer(g, space);
     case 'port':
     case 'shipyard':
       return (

@@ -465,10 +465,11 @@ function Fleet() {
               <span>{s.occupant ? <Seat id={s.occupant} /> : '空位'}</span>
               <span>
                 {s.kind === 'insurance' ? (
-                  <>
-                    先收 <Peso amount={10} />
-                    ，承担修船费
-                  </>
+                  <span>
+                    先收 <Peso amount={s.payout!} />
+                    。送修 1 艘赔 ₱6，2 艘共赔 ₱14，3 艘共赔
+                    ₱29。空岗照赔，自有坞位免赔。
+                  </span>
                 ) : (
                   <>
                     派人付 <Peso amount={s.cost} />
@@ -582,8 +583,10 @@ function Receipts({ id }: { id: string }) {
                     <>
                       收款 <Seat id={row.job.occupant} />
                     </>
+                  ) : row.by ? (
+                    '空岗，付给银行'
                   ) : (
-                    '空坞'
+                    '空岗'
                   )}
                 </span>
                 <span>

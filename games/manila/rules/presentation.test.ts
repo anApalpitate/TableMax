@@ -247,16 +247,18 @@ describe('Manila saved presentation boundaries', () => {
     player.boats = g.boats;
     player.spaces = g.spaces;
     const offer = player.spaces.find((s) => s.kind === 'insurance')!;
-    expect(risk(player, offer)).toMatch(/先收 ₱10\s+送修最多赔 ₱14$/);
+    expect(risk(player, offer)).toMatch(
+      /先收 ₱10，送修依次赔 6＋8，最多赔 ₱14$/,
+    );
     const atSea = structuredClone(player);
     atSea.boats[0]!.destination = 'sea';
     atSea.boats[0]!.destinationIndex = null;
-    expect(risk(atSea, offer)).toMatch(/最多赔 ₱29$/);
+    expect(risk(atSea, offer)).toMatch(/6＋8＋15，最多赔 ₱29$/);
     g.spaces.find((s) => s.kind === 'shipyard' && s.index === 0)!.occupant =
       'A';
     g.spaces.find((s) => s.kind === 'insurance')!.occupant = 'A';
     expect(insuranceCeiling(g, 'A')).toBe(8);
-    expect(risk(player, offer)).toMatch(/最多赔 ₱8$/);
+    expect(risk(player, offer)).toMatch(/A 免赔、B 赔 ₱8，最多赔 ₱8$/);
     expect(risk(g, offer)).toMatch(/最多赔 ₱14$/);
     const next = structuredClone(g);
     next.result = {

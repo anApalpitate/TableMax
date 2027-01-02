@@ -276,7 +276,11 @@ await verifyTable('manila', async (env) => {
         1,
       );
       await choose(phone, 'shipyard');
-      assert.match(await choice(phone, 'shipyard').innerText(), /修理费 ₱6/);
+      assert.match(await choice(phone, 'shipyard').innerText(), /保险行赔 ₱6/);
+      assert.match(
+        await phone.frame.locator('.mh-proposal').innerText(),
+        /股价不涨，保险行赔 ₱6/,
+      );
       await snap(phone, 'yard-choice');
       await inspectPort(phone, 'inspect-yard', '13 格');
       assert.equal(

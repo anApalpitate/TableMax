@@ -477,6 +477,22 @@ describe('Manila classic 2005 rules', () => {
     expect(s.market.nutmeg).toBe(5);
     expect(s.market.silk).toBe(0);
   });
+  it.each([
+    [0, 0],
+    [1, 6],
+    [2, 14],
+    [3, 29],
+  ])(
+    'charges cumulative repairs for %i arrivals even at empty berths',
+    (count, fee) => {
+      const s = finalPlacement([0, 1, 2].map((i) => (i < count ? 3 : 13)));
+      existing(s, 'insurance', 'A');
+      s.players.A!.cash += 10;
+      const result = passPlacements(s);
+      expect(result.result!.shipyard).toHaveLength(count);
+      expect(result.players.A!.cash).toBe(30 + 10 - fee);
+    },
+  );
   it('insurance pays 6/8/15 for occupied and empty repair slots, except its own claim', () => {
     let s = finalPlacement();
     existing(s, 'insurance', 'A');
