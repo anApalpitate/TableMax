@@ -35,3 +35,127 @@
   --badge-bg: #ffe4d1;
   --badge-sign: #a22a16;
 }
+
+/* Use the table artwork once per face, including in the standalone editor. */
+[data-rule-object='ra:monument'],
+[data-ra-face]:is(
+  [data-ra-face='sphinx'],
+  [data-ra-face='pyramid'],
+  [data-ra-face='obelisk'],
+  [data-ra-face='statue'],
+  [data-ra-face='mortuary'],
+  [data-ra-face='shrine'],
+  [data-ra-face='temple'],
+  [data-ra-face='step-pyramid']
+) {
+  --badge-bg: #f3e4ff;
+  --badge-ink: #552870;
+  --badge-sign: #66327a;
+}
+[data-rule-object='ra:civilization'],
+[data-ra-face]:is(
+  [data-ra-face='art'],
+  [data-ra-face='religion'],
+  [data-ra-face='writing'],
+  [data-ra-face='agriculture'],
+  [data-ra-face='astronomy']
+) {
+  --badge-bg: #ffe9bc;
+  --badge-ink: #753308;
+}
+:where(.sun-explanation, #quick) [data-rule-object^='ra:'] {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2em;
+  padding: 0 0.27em 0 0.13em;
+  white-space: nowrap;
+  line-height: 1.25;
+  vertical-align: baseline;
+  font-weight: 800;
+  color: var(--badge-ink, #173d7a);
+  background: var(--badge-bg, #ffeab4);
+  border: 1px solid currentColor;
+  border-radius: 0.32em;
+}
+:where(.sun-explanation, #quick)
+  [data-rule-object^='ra:'][data-symbol]::before {
+  content: attr(data-symbol) / '';
+}
+[data-rule-object][data-symbol][data-ra-face]::before {
+  content: '';
+  width: 1.08em;
+  height: 1.18em;
+  flex: none;
+  background: var(--ra-art) center / contain no-repeat;
+  border-radius: 0;
+  font-size: inherit;
+}
+[data-ra-face='agriculture'] {
+  --ra-art: url('../../../assets/games/ra/tiles/agriculture.webp');
+}
+[data-ra-face='art'] {
+  --ra-art: url('../../../assets/games/ra/tiles/art.webp');
+}
+[data-ra-face='astronomy'] {
+  --ra-art: url('../../../assets/games/ra/tiles/astronomy.webp');
+}
+[data-ra-face='drought'] {
+  --ra-art: url('../../../assets/games/ra/tiles/drought.webp');
+}
+[data-ra-face='earthquake'] {
+  --ra-art: url('../../../assets/games/ra/tiles/earthquake.webp');
+}
+[data-ra-face='flood'] {
+  --ra-art: url('../../../assets/games/ra/tiles/flood.webp');
+}
+[data-ra-face='funeral'] {
+  --ra-art: url('../../../assets/games/ra/tiles/funeral.webp');
+}
+[data-ra-face='god'] {
+  --ra-art: url('../../../assets/games/ra/tiles/god.webp');
+}
+[data-ra-face='gold'] {
+  --ra-art: url('../../../assets/games/ra/tiles/gold.webp');
+}
+[data-ra-face='mortuary'] {
+  --ra-art: url('../../../assets/games/ra/tiles/mortuary.webp');
+}
+[data-ra-face='nile'] {
+  --ra-art: url('../../../assets/games/ra/tiles/nile.webp');
+}
+[data-ra-face='obelisk'] {
+  --ra-art: url('../../../assets/games/ra/tiles/obelisk.webp');
+}
+[data-ra-face='pharaoh'] {
+  --ra-art: url('../../../assets/games/ra/tiles/pharaoh.webp');
+}
+[data-ra-face='pyramid'] {
+  --ra-art: url('../../../assets/games/ra/tiles/pyramid.webp');
+}
+[data-ra-face='ra'] {
+  --ra-art: url('../../../assets/games/ra/tiles/ra.webp');
+}
+[data-ra-face='religion'] {
+  --ra-art: url('../../../assets/games/ra/tiles/religion.webp');
+}
+[data-ra-face='shrine'] {
+  --ra-art: url('../../../assets/games/ra/tiles/shrine.webp');
+}
+[data-ra-face='sphinx'] {
+  --ra-art: url('../../../assets/games/ra/tiles/sphinx.webp');
+}
+[data-ra-face='statue'] {
+  --ra-art: url('../../../assets/games/ra/tiles/statue.webp');
+}
+[data-ra-face='step-pyramid'] {
+  --ra-art: url('../../../assets/games/ra/tiles/step-pyramid.webp');
+}
+[data-ra-face='temple'] {
+  --ra-art: url('../../../assets/games/ra/tiles/temple.webp');
+}
+[data-ra-face='war'] {
+  --ra-art: url('../../../assets/games/ra/tiles/war.webp');
+}
+[data-ra-face='writing'] {
+  --ra-art: url('../../../assets/games/ra/tiles/writing.webp');
+}

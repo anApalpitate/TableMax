@@ -1,75 +1,9 @@
 import type { GuideChapter } from '@tablemax/web-host';
-import { tileNames, limits, startingDisks } from '../rules/data';
+import { limits, startingDisks } from '../rules/data';
 import example0 from '../../../assets/games/ra/rules/play-examples/lot.jpg?url';
 import example1 from '../../../assets/games/ra/rules/play-examples/disks.jpg?url';
-import './guide.css';
-export const terms = {
-  ra: (
-    <span data-rule-object="ra:ra" data-symbol="☀">
-      {tileNames.ra}
-    </span>
-  ),
-  sun: (
-    <span data-rule-object="ra:sun" data-symbol="◉">
-      太阳盘
-    </span>
-  ),
-  god: (
-    <span data-rule-object="ra:god" data-symbol="✦">
-      {tileNames.god}
-    </span>
-  ),
-  war: (
-    <span data-rule-object="ra:war" data-symbol="⚔">
-      {tileNames.war}
-    </span>
-  ),
-  quake: (
-    <span data-rule-object="ra:quake" data-symbol="ϟ">
-      {tileNames.earthquake}
-    </span>
-  ),
-  funeral: (
-    <span data-rule-object="ra:funeral" data-symbol="◆">
-      {tileNames.funeral}
-    </span>
-  ),
-  drought: (
-    <span data-rule-object="ra:drought" data-symbol="☀">
-      {tileNames.drought}
-    </span>
-  ),
-  flood: (
-    <span data-rule-object="ra:flood" data-symbol="≈">
-      {tileNames.flood}
-    </span>
-  ),
-  nile: (
-    <span data-rule-object="ra:nile" data-symbol="≋">
-      {tileNames.nile}
-    </span>
-  ),
-  pharaoh: (
-    <span data-rule-object="ra:pharaoh" data-symbol="♛">
-      {tileNames.pharaoh}
-    </span>
-  ),
-  gold: (
-    <span data-rule-object="ra:gold" data-symbol="◆">
-      {tileNames.gold}
-    </span>
-  ),
-  monument: (
-    <span data-rule-object="ra:monument" data-symbol="▲">
-      纪念物
-    </span>
-  ),
-  civilization: (
-    <span data-rule-object="ra:civilization" data-symbol="✧">
-      文明
-    </span>
-  ),
-};
+import { terms, Scoring } from './TileNotes';
+export { terms };
 const chapters: GuideChapter[] = [
   {
     label: '时代',
@@ -82,9 +16,9 @@ const chapters: GuideChapter[] = [
     ),
     figure: {
       src: example0,
-      alt: '1 号抽到拉，四块石板一起拍卖，中央盘为 1。',
+      alt: '1 号抽到太阳神，四块石板一起拍卖，中央盘为 1。',
       caption:
-        '1 号玩家抽到拉，2 号玩家先出价。四块石板和面值为 1 的中央盘一起拍卖。',
+        '1 号玩家抽到太阳神，2 号玩家先出价。四块石板和面值为 1 的中央盘一起拍卖。',
       wide: true,
     },
     body: (
@@ -200,7 +134,7 @@ const chapters: GuideChapter[] = [
   },
   {
     label: '石板效果',
-    title: '神明与灾难',
+    title: '石板类别与效果',
     lead: (
       <>
         {terms.god}可以直接换取拍品。灾难在取得时立即生效，
@@ -209,6 +143,23 @@ const chapters: GuideChapter[] = [
     ),
     body: (
       <>
+        <h4>石板类别</h4>
+        <dl>
+          <dt>河流</dt>
+          <dd>
+            {terms.nile} {terms.flood}
+          </dd>
+          <dt>{terms.civilization}</dt>
+          <dd>
+            {terms.art} {terms.religion} {terms.writing} {terms.agriculture}{' '}
+            {terms.astronomy}
+          </dd>
+          <dt>{terms.monument}</dt>
+          <dd>
+            {terms.sphinx} {terms.pyramid} {terms.obelisk} {terms.statue}{' '}
+            {terms.mortuary} {terms.shrine} {terms.temple} {terms.step}
+          </dd>
+        </dl>
         <h4>{terms.god}兑换</h4>
         <p>
           用一块已有的{terms.god}
@@ -255,7 +206,7 @@ const chapters: GuideChapter[] = [
     title: '分数结算',
     lead: (
       <>
-        每个时代结算五类石板。第三时代再计入{terms.monument}和{terms.sun}
+        每个时代结算五项石板得分。第三时代再计入{terms.monument}和{terms.sun}
         。各项合计后，总分最低为
         <em>0 分</em>。
       </>
@@ -266,28 +217,25 @@ const chapters: GuideChapter[] = [
         <dl>
           <dt>{terms.pharaoh}</dt>
           <dd>
-            拥有最多者加 <em>5 分</em>，最少者扣 <em>2 分</em>
-            。并列者各得或各扣全额，所有人相同则不计分。
+            <Scoring kind="pharaoh" />
           </dd>
-          <dt>
-            {terms.god}与{terms.gold}
-          </dt>
+          <dt>{terms.god}</dt>
           <dd>
-            未使用的{terms.god}每块 <em>2 分</em>，{terms.gold}每块{' '}
-            <em>3 分</em>。
+            每块未使用的{terms.god}得 <em>2 分</em>。
+          </dd>
+          <dt>{terms.gold}</dt>
+          <dd>
+            每块得 <em>3 分</em>。
           </dd>
           <dt>
             {terms.flood}与{terms.nile}
           </dt>
           <dd>
-            {terms.flood}每块 <em>1 分</em>。至少有一块{terms.flood}时，
-            {terms.nile}也每块 <em>1 分</em>。没有{terms.flood}时，{terms.nile}
-            不得分。
+            <Scoring kind="flood" />
           </dd>
           <dt>{terms.civilization}</dt>
           <dd>
-            一块也没有扣 <em>5 分</em>。有一至两种不得分。集齐三、四、五种分别得
-            <em>5、10、15 分</em>。同一种只算一次。
+            <Scoring kind="civilization" />
           </dd>
         </dl>
         <h4>时代交接</h4>
@@ -296,26 +244,16 @@ const chapters: GuideChapter[] = [
           ，弃掉其余石板及未拍出的拍品。中央盘留在原处，各人把自己的{terms.sun}
           全部翻回正面，拉轨归零。
         </p>
-        <h4>第三时代</h4>
-        <p>
-          {terms.monument}分两次计分，<b>两项相加</b>。
-        </p>
-        <ol>
-          <li>
-            按种类。六种以内每种 <em>1 分</em>，七种共 <em>10 分</em>，八种共{' '}
-            <em>15 分</em>。
-          </li>
-          <li>
-            按同类数量。每种有三、四、五块时，分别再加 <em>5、10、15 分</em>。
-          </li>
-        </ol>
+        <h4>第三时代的{terms.monument}</h4>
+        <Scoring kind="monument" />
         <aside>
           <h4>示例</h4>
           <p>
-            三座金字塔和一座神庙共两种，得 <em>2 分</em>。三座金字塔另得{' '}
-            <em>5 分</em>，合计 <em>7 分</em>。
+            三块{terms.pyramid}和一块{terms.temple}共两种，得 <em>2 分</em>
+            。三块{terms.pyramid}另得 <em>5 分</em>，合计 <em>7 分</em>。
           </p>
         </aside>
+        <h4>第三时代的{terms.sun}</h4>
         <p>
           各人把持有的正反面{terms.sun}面值相加，中央盘除外。总值最高者加{' '}
           <em>5 分</em>，最低者扣 <em>5 分</em>。并列均计，全体相同则

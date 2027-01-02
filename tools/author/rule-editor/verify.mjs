@@ -60,8 +60,31 @@ try {
       await click('#pick');
       assert.equal(
         await p.locator('#choices button').count(),
-        [3, 5, 8, 11, 13, 8][g - 2],
+        [3, 5, 8, 11, 26, 8][g - 2],
       );
+      if (g === 6) {
+        const faces = await p
+          .locator('#choices [data-ra-face]')
+          .evaluateAll(async (nodes) =>
+            Promise.all(
+              nodes.map(async (node) => {
+                const icon = getComputedStyle(node, '::before');
+                const image = new Image();
+                image.src = icon.backgroundImage.slice(5, -2);
+                await image.decode();
+                return {
+                  face: node.dataset.raFace,
+                  small:
+                    parseFloat(icon.height) <=
+                    1.3 * parseFloat(getComputedStyle(node).fontSize),
+                  loaded: image.naturalWidth > 0,
+                };
+              }),
+            ),
+          );
+        assert.equal(new Set(faces.map((f) => f.face)).size, 23);
+        assert(faces.every((f) => f.small && f.loaded));
+      }
       const key = await p
         .locator('#choices [data-rule-object]')
         .first()

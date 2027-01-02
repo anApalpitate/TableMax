@@ -19,9 +19,9 @@ export function omenFor(g: RaView, previous: RaView) {
         '神明换得' +
         glyph(target) +
         (losses.length
-          ? ' · 弃置 ' + count + ' 枚'
+          ? '，弃置 ' + count + ' 枚'
           : g.pending
-            ? ' · 待处理'
+            ? '，待处理'
             : ''),
     };
   }
@@ -47,11 +47,11 @@ export function omenFor(g: RaView, previous: RaView) {
     return {
       kind: 'ra',
       face: 'ra',
-      title: '拉神降临',
+      title: '太阳神降临',
       caption:
         g.raDrawn === g.limit
-          ? '拉轨已满 · 时代结算'
-          : '拉轨 ' + g.raDrawn + ' / ' + g.limit + ' · 开始竞拍',
+          ? '拉轨已满，时代结算'
+          : '拉轨 ' + g.raDrawn + ' / ' + g.limit + '，开始竞拍',
     };
   const drawn = g.lot.find(
     (item, i) => item?.kind === 'disaster' && previous.lot[i] === null,
@@ -61,7 +61,7 @@ export function omenFor(g: RaView, previous: RaView) {
       kind: 'disaster',
       face: drawn.face,
       title: glyph(drawn),
-      caption: '进入拍卖行 · 得主处理',
+      caption: '进入拍卖行，得主处理',
     };
 }
 

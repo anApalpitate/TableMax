@@ -1,6 +1,6 @@
 import { useRaPlayback } from './use-ra-playback';
 import { useRef } from 'react';
-import { tile, tileNames } from '../rules/data';
+import { tile, tileLabel } from '../rules/data';
 import type { Scene } from '../rules/state';
 import { SunDisk, TableArt, TileFace } from './art';
 import { raSound } from './feedback';
@@ -40,7 +40,7 @@ export function RaEntrance({
   const audio = useRef<HTMLAudioElement>(null);
   const cue = entranceSound(scene);
   const sound = raSound(cue);
-  const disaster = scene.kind === 'disaster' ? tile(scene.id).face : undefined;
+  const disaster = scene.kind === 'disaster' ? tile(scene.id) : undefined;
 
   useRaPlayback(
     audio,
@@ -108,7 +108,7 @@ export function RaEntrance({
           {winner && exchange
             ? `${winner}赢标`
             : disaster
-              ? tileNames[disaster]
+              ? tileLabel(disaster)
               : titles[scene.kind]}
         </strong>
       </div>

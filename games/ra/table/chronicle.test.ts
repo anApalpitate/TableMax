@@ -53,6 +53,7 @@ describe('从已确认的公开局面识别特殊石板', () => {
       const next = rules.apply(s, { type: 'draw' }, s.actor!, ctx).state;
       const omen = omenFor(project(next), project(s));
       expect(omen?.kind).toBe('ra');
+      expect(omen?.title).toBe('太阳神降临');
       expect(omen?.caption).toMatch(drawn === 2 ? /开始竞拍/ : /时代结算/);
     }
   });
@@ -66,7 +67,7 @@ describe('从已确认的公开局面识别特殊石板', () => {
     const lot = rules.apply(s, { type: 'draw' }, s.actor!, ctx).state;
     expect(omenFor(project(lot), project(s))).toMatchObject({
       kind: 'disaster',
-      caption: '进入拍卖行 · 得主处理',
+      caption: '进入拍卖行，得主处理',
     });
     expect(omenFor(project(lot), project(lot))).toBeUndefined();
     const swap = rules
@@ -76,7 +77,7 @@ describe('从已确认的公开局面识别特殊石板', () => {
     expect(omenFor(project(exchanged), project(lot))).toMatchObject({
       kind: 'god',
       face: 'drought',
-      caption: '神明换得旱灾 · 弃置 1 枚',
+      caption: '神明换得灾难（旱灾），弃置 1 枚',
     });
   });
 });

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { GameHost } from '@tablemax/web-host';
 import type { Action, RaView } from '../rules';
-import { tile, tileNames } from '../rules/data';
+import { tile, tileLabel } from '../rules/data';
 import { SunDisk, TableArt, TileFace } from './art';
 import { exchangeFor } from './exchange';
 import './decision-controls.css';
@@ -12,7 +12,7 @@ type Player = RaView['players'][number];
 type Send = (action: Action) => void;
 
 const disasterTargets: Record<string, string> = {
-  earthquake: '纪念物',
+  earthquake: '纪念品',
   war: '文明',
   funeral: '法老',
   drought: '河流',
@@ -63,7 +63,7 @@ function DecisionReceipt({
             </div>
           );
         }
-        const name = tileNames[tile(scene.id).face];
+        const name = tileLabel(tile(scene.id));
         return (
           <div
             className="ra-decision-receipt"
@@ -76,7 +76,7 @@ function DecisionReceipt({
                 <strong>{name}已处理</strong>
                 <span>
                   {scene.discarded.length
-                    ? `弃置${scene.discarded.map((id) => tileNames[tile(id).face]).join('、')}`
+                    ? `弃置${scene.discarded.map((id) => tileLabel(tile(id))).join('、')}`
                     : '无石板可弃'}
                 </span>
               </>
@@ -191,7 +191,7 @@ function DisasterControls({
   return (
     <>
       <div className="ra-disaster-heading">
-        <h2 className="ra-decision-warning">{tileNames[danger.face]}</h2>
+        <h2 className="ra-decision-warning">{tileLabel(danger)}</h2>
         {progress?.step !== undefined &&
           progress.total !== undefined &&
           progress.total > 1 && (
@@ -206,9 +206,7 @@ function DisasterControls({
           <strong>
             {selection.length}／{max}
           </strong>
-          {progress?.next && (
-            <span>下一场：{tileNames[progress.next.face]}</span>
-          )}
+          {progress?.next && <span>下一场：{tileLabel(progress.next)}</span>}
         </legend>
         <div className="ra-discard-options">
           {candidates.map((card) => {
@@ -224,7 +222,7 @@ function DisasterControls({
                 type="button"
                 className="ra-choice"
                 key={card.id}
-                aria-label={`选择${tileNames[card.face]}${fresh ? '，刚拍得' : ''}`}
+                aria-label={`选择${tileLabel(card)}${fresh ? '，刚拍得' : ''}`}
                 aria-pressed={pressed}
                 disabled={locked || (!pressed && !allowed)}
                 onClick={() =>
@@ -406,7 +404,7 @@ export function DecisionControls({
                 <span>花费 1 枚神明</span>
                 <strong>
                   换取第 {exchange.slot + 1} 槽
-                  <span>「{tileNames[target.face]}」</span>
+                  <span>「{tileLabel(target)}」</span>
                 </strong>
               </div>
               <TileFace tile={target} decorative />

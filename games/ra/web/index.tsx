@@ -22,7 +22,7 @@ import {
   type GameHost,
 } from '@tablemax/web-host';
 import type { Action, RaView } from '../rules';
-import { tileNames } from '../rules/data';
+import { tileLabel } from '../rules/data';
 import { holdingsBreakdown, scoreDelta } from '../rules/scoring';
 import { SunDisk, TableArt, TileFace } from './art';
 import { RaPresentation, RaSetupSettings } from './presentation';
@@ -53,9 +53,9 @@ import './short-table.css';
 import './scene.css';
 
 const causes = {
-  drawRa: '抽到拉',
-  invokeFull: '满行呼唤拉',
-  invokeOpen: '呼唤拉',
+  drawRa: '抽到太阳神',
+  invokeFull: '满行喊拉',
+  invokeOpen: '喊拉',
 };
 const pushBoatPreference = 'tablemax:ra:auction-push-boat';
 
@@ -394,14 +394,14 @@ function RaScreen({ session }: { session: GameHost }) {
                         data-god-blocked={
                           Boolean(godMode && tile && !target) || undefined
                         }
-                        aria-label={`第 ${index + 1} 格 ${tile ? tileNames[tile.face] : '空'}`}
+                        aria-label={`第 ${index + 1} 格 ${tile ? tileLabel(tile) : '空'}`}
                       >
                         {tile &&
                           (target ? (
                             <button
                               type="button"
                               className="ra-lot-target"
-                              aria-label={`换取第 ${index + 1} 格 ${tileNames[tile.face]}`}
+                              aria-label={`换取第 ${index + 1} 格 ${tileLabel(tile)}`}
                               aria-pressed={exchangeTarget?.tileId === tile.id}
                               disabled={session.locked}
                               onClick={() =>

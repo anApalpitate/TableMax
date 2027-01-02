@@ -6,18 +6,15 @@ import {
   face,
   plus,
 } from './domain';
+import { families } from '../rules/data';
 import { art } from './assets';
 
 type Part = keyof Score['parts'];
 const parts: Part[] = ['pharaoh', 'god', 'gold', 'river', 'civilization'];
 const endParts: Part[] = [...parts, 'monument', 'disks'];
 const names: Record<Part, string> = {
-  pharaoh: '法老',
-  god: '神明',
-  gold: '黄金',
+  ...families,
   river: '河流',
-  civilization: '文明',
-  monument: '纪念物',
   disks: '太阳盘',
 };
 const glyphs: Record<Part, string> = {
@@ -120,7 +117,7 @@ export function ScoreTablet({
       {capped && <p>累计分最低为 0，本次实际变化 {plus(score.delta)} 分。</p>}
       {!score && <p>本局隐藏计分，仅本人可见本席分数。</p>}
       {(score?.epoch ?? t.game.epoch) < 3 && (
-        <p>纪念物和太阳盘在第三时代计分。</p>
+        <p>纪念品和太阳盘在第三时代计分。</p>
       )}
     </>
   );

@@ -67,7 +67,7 @@ export function publicRecord(t: Table, old?: Table) {
   const ra = g.scenes.find((a) => a.kind === 'ra');
   const open = g.scenes.find((a) => a.kind === 'auction');
   const sale = g.lastAuction;
-  if (ra?.kind === 'ra') push('抽到拉', ra.seat);
+  if (ra?.kind === 'ra') push('抽到太阳神', ra.seat);
   else if (open?.kind === 'auction') push('喊拉', open.seat);
   const close =
     !!sale &&

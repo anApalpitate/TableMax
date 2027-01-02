@@ -585,6 +585,7 @@
     repeating-linear-gradient(0deg, #b9833305 2px, #f8bd670d 5px);
 }
 .sun-bank .sun-rule {
+  --accent: #173d7a;
   display: grid;
   grid-template-columns: minmax(0, 38%) minmax(0, 1fr);
   align-items: center;
@@ -592,27 +593,112 @@
   font-size: clamp(18px, 1.6cqw, 34px);
   line-height: 1.6;
 }
-.sun-bank .sun-rule img {
+.sun-bank .sun-rule > img {
   width: 100%;
   max-height: 98cqh;
   object-fit: contain;
   filter: drop-shadow(0 0.38em 0.31em #4f230c58);
 }
-.sun-bank .sun-rule h3 {
-  margin: 0 0 0.24em;
-  color: #084950;
-  font-size: 1.55em;
+.sun-bank .sun-explanation {
+  color: #342345;
+  line-height: 1.65;
+  min-width: 0;
 }
-.sun-bank .sun-rule span {
-  font-size: max(16px, 0.86em);
-  color: #864213;
-  padding: 0.2em 0.6em;
-  border-left: 4px solid #b9772a;
-  background: linear-gradient(90deg, #e9ac4b50, transparent);
+.sun-bank [data-family='monument'] {
+  --accent: #66327a;
+}
+.sun-bank [data-family='civilization'] {
+  --accent: #884113;
+}
+.sun-bank :is([data-family='nile'], [data-family='flood']) {
+  --accent: #135d79;
+}
+.sun-bank [data-family='disaster'] {
+  --accent: #972e1b;
+}
+.sun-bank .sun-rule h3 {
+  margin: 0 0 0.2em;
+  font-size: 1.52em;
+  color: var(--accent);
+  letter-spacing: 0.025em;
+}
+.sun-bank :is(.sun-rule h3, .sun-stacks) small {
+  border-radius: 0.32em;
+  background: var(--accent);
+  padding: 0.12em 0.48em;
+  color: #fff9e5;
+  font-size: max(16px, 0.64em);
+  line-height: 1.35;
+}
+.sun-bank .sun-stacks small {
+  grid-column: 1/-1;
+  grid-row: 2;
+}
+.sun-bank .sun-timing {
+  color: #77400b;
+  border-bottom: 1px solid #b9782a80;
+  padding-bottom: 0.36em;
+  margin-bottom: 0.46em;
 }
 .sun-bank .sun-rule p {
-  margin: 0.8em 0 0;
+  margin: 0.36em 0;
   text-wrap: pretty;
+}
+.sun-bank .sun-explanation b {
+  color: var(--accent);
+  background: linear-gradient(transparent 65%, #ffd067 65%);
+}
+.sun-bank .sun-explanation em {
+  padding: 0.02em 0.25em;
+  color: #143c76;
+  font-size: inherit;
+  background: #e7efff;
+  border: 1px solid #9fb1d6;
+  border-radius: 0.26em;
+  white-space: nowrap;
+  font-weight: 800;
+}
+.sun-bank .sun-explanation mark {
+  color: #922314;
+  background: #ffdac0;
+  font-weight: 800;
+}
+.sun-bank .sun-explanation aside {
+  margin-top: 0.72em;
+  padding: 0.45em 0.7em;
+  background: #fff9e5;
+  border-left: 0.22em solid #b26016;
+  border-radius: 0 0.5em 0.5em 0;
+  text-wrap: pretty;
+}
+.sun-bank .sun-explanation aside strong {
+  color: #91430d;
+  margin-right: 0.55em;
+}
+@container (height < 350px) and (width < 700px) {
+  .sun-bank .sun-rule {
+    grid-template-columns: minmax(0, 30%) minmax(0, 1fr);
+    gap: 12px;
+    font-size: 16px;
+  }
+  .sun-bank .sun-explanation {
+    line-height: 1.46;
+  }
+  .sun-bank .sun-rule h3 {
+    font-size: 20px;
+    margin-bottom: 0.12em;
+  }
+  .sun-bank .sun-rule p {
+    margin: 0.24em 0;
+  }
+  .sun-bank .sun-explanation aside {
+    margin-top: 0.35em;
+    padding: 0.26em 0.52em;
+  }
+  .sun-bank .sun-timing {
+    padding-bottom: 0.15em;
+    margin-bottom: 0.18em;
+  }
 }
 .sun-bank[data-role='host'] .sun-paper {
   width: min(94%, clamp(880px, 72cqw, 1800px));

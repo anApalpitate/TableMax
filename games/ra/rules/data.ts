@@ -68,7 +68,7 @@ export const tiles = Object.fromEntries(
 );
 export const tileIds = Object.keys(tiles);
 export const tileNames: Record<string, string> = {
-  ra: '拉',
+  ra: '太阳神',
   god: '神明',
   gold: '黄金',
   pharaoh: '法老',
@@ -92,6 +92,29 @@ export const tileNames: Record<string, string> = {
   funeral: '葬礼',
   drought: '旱灾',
 };
+export const families: Record<Kind, string> = {
+  ra: '太阳神',
+  god: '神明',
+  gold: '黄金',
+  pharaoh: '法老',
+  nile: '尼罗河',
+  flood: '洪水',
+  civilization: '文明',
+  monument: '纪念品',
+  disaster: '灾难',
+};
+
+// The river is one scoring category, but its two faces have distinct effects.
+export function tileCategory(t: Tile) {
+  return t.kind === 'nile' || t.kind === 'flood' ? '河流' : families[t.kind];
+}
+
+export function tileLabel(t: Tile) {
+  const name = tileNames[t.face] ?? t.face;
+  const family = tileCategory(t);
+  return name === family ? name : family + '（' + name + '）';
+}
+
 export function tile(id: string): Tile {
   if (!Object.hasOwn(tiles, id)) throw new Error('未知板块');
   return tiles[id]!;

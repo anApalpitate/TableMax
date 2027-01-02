@@ -214,7 +214,7 @@ export const rules: GameRules<State, Action, RaView> = {
     const events = play(state, action, seat);
     const labels = {
       draw: '抽取板块前',
-      invokeRa: '呼唤拉前',
+      invokeRa: '喊拉前',
       bid: '出价前',
       pass: '跳过出价前',
       spendGod: '使用神明前',

@@ -1,3 +1,4 @@
+import { tileNames } from '../rules/data';
 import { TableValue } from '@tablemax/web-host';
 import {
   type CSSProperties,
@@ -223,7 +224,7 @@ export function Header({ ctx }: { ctx: Props }) {
             aria-label={
               '第 ' +
               g.epoch +
-              ' 时代，拉 ' +
+              ' 时代，太阳神 ' +
               g.raDrawn +
               ' / ' +
               g.limit +
@@ -262,7 +263,7 @@ export function Header({ ctx }: { ctx: Props }) {
             </span>
           )}
           <b>
-            拉 {g.raDrawn}/{g.limit}
+            拉轨 {g.raDrawn}/{g.limit}
           </b>
         </div>
       )}
@@ -423,7 +424,7 @@ function Boat({ ctx }: { ctx: Props }) {
           >
             {item.kind === 'disaster' && (
               <span className="sun-danger" aria-hidden="true">
-                {glyph(item)}
+                {tileNames[item.face]}
               </span>
             )}
           </Hit>
@@ -919,7 +920,7 @@ function StageNotes({ ctx }: { ctx: Props }) {
       !current.pending &&
       t.simple('draw') ? (
         <Note ctx={ctx} side={-1}>
-          <b>再抽到拉</b>
+          <b>再抽到太阳神</b>
           <span>直接结算，不开拍</span>
         </Note>
       ) : disaster ? (

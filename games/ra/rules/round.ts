@@ -1,5 +1,5 @@
 import type { PublicEvent } from '@tablemax/game-sdk';
-import { limits, tile, tileNames, type Kind } from './data';
+import { limits, tile, tileLabel, type Kind } from './data';
 import { settle } from './scoring';
 import { playerCount, type Cause, type State } from './state';
 
@@ -13,7 +13,7 @@ export const following = (s: State, seat: string) =>
   s.seats[(s.seats.indexOf(seat) + 1) % s.seats.length]!;
 const seatName = (s: State, seat: string) =>
   `${s.seats.indexOf(seat) + 1} 号席`;
-const name = (id: string) => tileNames[tile(id).face]!;
+const name = (id: string) => tileLabel(tile(id));
 type Cue =
   | 'draw'
   | 'open'
@@ -288,7 +288,7 @@ export function play(s: State, action: Action, seat: string): PublicEvent[] {
       break;
     }
     case 'invokeRa':
-      tell(`${seatName(s, seat)}呼唤拉`, 'invoke');
+      tell(`${seatName(s, seat)}喊拉`, 'invoke');
       openAuction(
         s,
         seat,

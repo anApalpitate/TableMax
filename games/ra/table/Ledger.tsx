@@ -5,7 +5,6 @@ import {
   face,
   glyph,
   stacks,
-  tileRule,
   fate,
   type Seat,
   type Tile,
@@ -18,6 +17,8 @@ import {
   plus,
 } from './domain';
 import { art } from './assets';
+import { tileCategory, tileNames } from '../rules/data';
+import { TileExplanation } from './TileNotes';
 import type { RecordLine } from './chronicle';
 import { ScoreTablet } from './ScoreTablet';
 
@@ -95,7 +96,12 @@ export function Gallery({
       {stacks(items).map((group) => (
         <div key={group.item.face}>
           <img src={art(group.item.face)} alt="" />
-          <b>{glyph(group.item)}</b>
+          <b>{tileNames[group.item.face]}</b>
+          {tileCategory(group.item) !== tileNames[group.item.face] && (
+            <small data-family={group.item.kind}>
+              {tileCategory(group.item)}
+            </small>
+          )}
           <span>×{group.pieces.length}</span>
         </div>
       ))}
@@ -407,12 +413,27 @@ export function Ledger({
         </header>
         <div ref={pane} className="sun-pages">
           {page.page === 'goods' && (
-            <div className="sun-rule">
+            <div className="sun-rule" data-family={page.item.kind}>
               <img src={art(page.item.face)} alt="" />
-              <div>
-                <h3>{glyph(page.item)}</h3>
-                <span>{fate(page.item)}</span>
-                <p>{tileRule(page.item)}</p>
+              <div className="sun-explanation">
+                <h3>
+                  {tileNames[page.item.face]}
+                  {tileCategory(page.item) !== tileNames[page.item.face] && (
+                    <small>{tileCategory(page.item)}</small>
+                  )}
+                </h3>
+                <div className="sun-timing">
+                  {page.item.kind === 'ra'
+                    ? '抽到时处理'
+                    : page.item.kind === 'disaster'
+                      ? '取得时处理，不计分'
+                      : (page.item.kind === 'monument'
+                          ? '第三时代计分'
+                          : '每个时代计分') +
+                        '，' +
+                        fate(page.item)}
+                </div>
+                <TileExplanation item={page.item} />
               </div>
             </div>
           )}

@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { OverlayPanel } from '@tablemax/web-host';
 import type { RaView } from '../rules';
-import { persists, tile, tileIds, tileNames, type Tile } from '../rules/data';
+import { persists, tile, tileIds, tileLabel, type Tile } from '../rules/data';
 import type { Breakdown } from '../rules/state';
 import { SunDisk, TableArt, TileFace } from './art';
 import { seatSettlement, type SettlementTable } from './settlement';
@@ -10,7 +10,7 @@ import { RaScoreNumber } from './score-motion';
 import './player-board.css';
 
 const names = {
-  monument: '纪念物',
+  monument: '纪念品',
   pharaoh: '法老',
   nile: '尼罗河',
   god: '神明',
@@ -47,13 +47,14 @@ const ruleDetails: Record<Rule, ReadonlyArray<readonly [string, string]>> = {
   ],
   gold: [['按枚计分', '每枚 +3 分。']],
   civilization: [
-    ['没有文明', '−5 分。'],
+    ['没有文明', '扣 5 分。同种文明只计一次。'],
     ['1 或 2 种', '0 分。'],
     ['3–5 种', '分别得 +5、+10、+15 分。'],
   ],
   monument: [
-    ['同类成组', '每组 3 枚 +5，4 枚 +10，5 枚 +15。'],
-    ['不同种类', '1–6 种每种 +1 分。7 种 +10，8 种 +15。'],
+    ['同种加分', '每种分别计算。3、4、5 枚分别加 5、10、15 分。'],
+    ['种类分', '1 至 6 种每种 1 分，7 种共 10 分，8 种共 15 分。'],
+    ['两项相加', '第三时代计分。同一枚可同时计入两项。'],
   ],
   nile: [
     ['有洪水', '尼罗河每枚 +1 分。'],
@@ -344,7 +345,7 @@ export function PreviewTile({
             ? ({ '--ra-prelight': `${motion.start}ms` } as React.CSSProperties)
             : undefined
         }
-        aria-label={`${tileNames[tile.face]}${count > 1 ? `，${count} 枚` : ''}，查看石板`}
+        aria-label={`${tileLabel(tile)}${count > 1 ? `，${count} 枚` : ''}，查看石板`}
         aria-expanded={Boolean(preview)}
         onPointerEnter={(event) => {
           if (event.pointerType === 'mouse') show(event.currentTarget);
@@ -882,7 +883,7 @@ function RuleArtwork({ rule, flooded }: { rule: Rule; flooded: boolean }) {
 const disasterEffects: Record<string, string> = {
   drought: '弃置 2 枚河流石板，先弃洪水，再弃尼罗河。',
   funeral: '弃置 2 枚法老。',
-  earthquake: '弃置 2 枚纪念物。',
+  earthquake: '弃置 2 枚纪念品。',
   war: '弃置 2 枚文明。',
 };
 
@@ -903,7 +904,7 @@ function RuleDetails({ rule }: { rule: Rule }) {
 // holdings, no projected points, and no access to the hidden bag.
 export function LotInspection({ tile, slot }: { tile: Tile; slot: number }) {
   const [open, setOpen] = useState(false);
-  const label = tileNames[tile.face];
+  const label = tileLabel(tile);
   const rule = tile.kind;
   return (
     <>
@@ -918,7 +919,7 @@ export function LotInspection({ tile, slot }: { tile: Tile; slot: number }) {
       </button>
       {open && (
         <OverlayPanel
-          title={`第 ${slot} 槽 · ${label}`}
+          title={`第 ${slot} 槽，${label}`}
           close={() => setOpen(false)}
           className="ra-lot-details"
         >
@@ -1025,7 +1026,7 @@ function HoldingShelf({
                       <RuleButton
                         key={tile.face}
                         className="ra-holding-tile"
-                        label={`${tileNames[tile.face]} ×${count}，查看计分规则`}
+                        label={`${tileLabel(tile)} ×${count}，查看计分规则`}
                         face={tile.face}
                         dialog={dialogId}
                         onOpen={() => setRule(tile.kind as Resource)}

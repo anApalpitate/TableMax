@@ -1,6 +1,6 @@
 import type { TableProps } from '@tablemax/web-host';
 import type { Action, RaView } from '../rules';
-import { tile, tileNames, type Tile, type Kind } from '../rules/data';
+import { tile, tileLabel, type Tile, type Kind } from '../rules/data';
 
 export type { Action, RaView, Tile };
 export type Seat = RaView['players'][number];
@@ -43,22 +43,12 @@ export function finalRanks(game: RaView) {
   }));
 }
 
-export const glyph = (t: Tile) => tileNames[t.face] ?? t.face;
+export const glyph = tileLabel;
 export const face = (id: string) => tile(id);
 export const title = (id: string) => glyph(tile(id));
 export const colors = [0xc14b2c, 0x047989, 0x77548b, 0x3d803c, 0x9b6219];
 export const ink = (n: number) => '#' + n.toString(16).padStart(6, '0');
-export const families: Record<Kind, string> = {
-  god: '神明',
-  gold: '黄金',
-  pharaoh: '法老',
-  nile: '尼罗河',
-  flood: '洪水',
-  civilization: '文明',
-  monument: '纪念物',
-  disaster: '灾难',
-  ra: '拉',
-};
+export { families } from '../rules/data';
 export const kindOrder: Kind[] = [
   'god',
   'gold',
@@ -97,28 +87,6 @@ export function stacks(tiles: Tile[]) {
 }
 export const totalKind = (p: Seat, kind: Kind) =>
   p.held.filter((t) => t.kind === kind).length;
-export const tileRule = (t: Tile) => {
-  switch (t.kind) {
-    case 'god':
-      return '每枚可换一枚非神明拍品，未用的每枚得 2 分。';
-    case 'gold':
-      return '每枚得 3 分。';
-    case 'pharaoh':
-      return '持有最多得 5 分，最少扣 2 分。并列同奖同罚，全席相同得 0 分。';
-    case 'nile':
-      return '有洪水才计分，每枚尼罗河得 1 分。';
-    case 'flood':
-      return '每枚得 1 分，同时让所有尼罗河计分。';
-    case 'civilization':
-      return '没有文明扣 5 分。1 或 2 种得 0 分，3、4、5 种依次得 5、10、15 分。';
-    case 'monument':
-      return '第三时代按种类和同种枚数计分。';
-    case 'disaster':
-      return disasterText(t) + '。不足两枚时全弃，刚到手的也算。';
-    case 'ra':
-      return '推进一格并开拍。到达终点时直接结算。';
-  }
-};
 export const fate = (t: Tile) =>
   t.kind === 'disaster'
     ? '立即处理'
@@ -128,8 +96,8 @@ export const fate = (t: Tile) =>
 export const disasterText = (t: Tile) =>
   ({
     war: '弃两枚文明',
-    earthquake: '弃两枚纪念物',
-    drought: '弃两枚河流，洪水优先',
+    earthquake: '弃两枚纪念品',
+    drought: '先弃洪水，再弃尼罗河，共两枚',
     funeral: '弃两枚法老',
   })[t.face] ?? '';
 export function shortRule(t: Tile) {
@@ -143,9 +111,9 @@ export function shortRule(t: Tile) {
     case 'nile':
       return '有洪水才计 1 分';
     case 'flood':
-      return '洪水和河各 1 分';
+      return '洪水和尼罗河各 1 分';
     case 'monument':
-      return '第三时代计分';
+      return '第三时代两项相加';
     case 'civilization':
       return '文明按种类计分';
     case 'disaster':
@@ -155,7 +123,7 @@ export function shortRule(t: Tile) {
   }
 }
 export const reason = (cause: Sale['cause']) =>
-  ({ invokeFull: '满行喊拉', invokeOpen: '喊拉', drawRa: '抽到拉' })[cause];
+  ({ invokeFull: '满行喊拉', invokeOpen: '喊拉', drawRa: '抽到太阳神' })[cause];
 export const allPass = (cause: Sale['cause']) =>
   ({
     invokeFull: '全过清空拍品',

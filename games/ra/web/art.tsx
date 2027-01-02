@@ -1,5 +1,5 @@
 import { memo, useState } from 'react';
-import { tileNames, type Tile } from '../rules/data';
+import { tileLabel, type Tile } from '../rules/data';
 import { sunDiskFace } from './sun-disk';
 
 const artwork = import.meta.glob<string>(
@@ -29,7 +29,7 @@ export function TileFace({
         className={`ra-tile ra-${tile.kind} ra-tile-missing`}
         aria-hidden={decorative}
       >
-        {tileNames[tile.face]}
+        {tileLabel(tile)}
       </span>
     );
   return (
@@ -37,7 +37,7 @@ export function TileFace({
       className={`ra-tile ra-${tile.kind}`}
       src={url}
       onError={() => setFailed(url)}
-      alt={decorative ? '' : tileNames[tile.face]}
+      alt={decorative ? '' : tileLabel(tile)}
       draggable={false}
     />
   );

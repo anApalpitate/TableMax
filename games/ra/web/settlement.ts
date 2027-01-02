@@ -8,7 +8,7 @@ export const scoreCategories = [
   ['gold', '黄金'],
   ['river', '河流'],
   ['civilization', '文明'],
-  ['monument', '纪念物'],
+  ['monument', '纪念品'],
   ['disks', '太阳圆盘'],
 ] as const;
 

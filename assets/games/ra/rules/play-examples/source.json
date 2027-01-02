@@ -4,8 +4,8 @@
   "records": [
     {
       "file": "lot.jpg",
-      "version": "b4fe9eb0",
-      "subject": "1 号抽到拉，四块石板一起拍卖，中央盘为 1。",
+      "version": "56a8de2a + 太阳神石板称呼修订",
+      "subject": "1 号抽到太阳神，四块石板一起拍卖，中央盘为 1。",
       "seed": 7,
       "seats": "ABC",
       "player": "B",
@@ -44,12 +44,12 @@
       ],
       "viewport": [960, 540],
       "clip": [68, 138, 824, 241],
-      "bytes": 52583,
-      "sha256": "1c6794638f3dfd0b3dc7fa5069d9d811d8133eda600668897d741b3a66ca19a7"
+      "bytes": 51741,
+      "sha256": "cb2290547d208e16ea7de3ecf1614b4d7274ea19e37963e690e0ac73ccd7b50a"
     },
     {
       "file": "disks.jpg",
-      "version": "b4fe9eb0",
+      "version": "56a8de2a + 太阳神石板称呼修订",
       "subject": "3 号出 5，1 号可出 6、9 或 12，也可跳过。",
       "seed": 7,
       "seats": "ABC",
@@ -103,8 +103,8 @@
       ],
       "viewport": [960, 540],
       "clip": [0, 275, 960, 265],
-      "bytes": 57530,
-      "sha256": "887907609fc78f9895c91d54b2a8b5325a0f5c09a65658d94c8820f2b3eb57c7"
+      "bytes": 57548,
+      "sha256": "f2e8eade496b3c13df93abdfdfbf611ec94564cbf19a4ba163c56eee4f28b6a2"
     }
   ]
 }
