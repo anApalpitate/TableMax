@@ -1419,7 +1419,8 @@ function validDraft(b, legacy = false) {
     b.every(
       (v, i) =>
         Array.isArray(v) &&
-        v.length === base[i].length &&
+        (v.length === base[i].length ||
+          (legacy && i !== 0 && v.length === base[i].length - 1)) &&
         v.every(
           (p) =>
             p &&

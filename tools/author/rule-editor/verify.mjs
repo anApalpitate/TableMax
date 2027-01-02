@@ -43,8 +43,17 @@ try {
   assert.deepEqual(await p.locator('.game span').allTextContents(), games);
   for (let g = games.length - 1; g >= 0; g--) {
     await p.locator('.game').nth(g).click();
-    const n = g === 7 ? 5 : 4;
+    const n = g === 0 ? 4 : g === 7 ? 6 : 5;
     assert.equal(await p.locator('.list button').count(), n);
+    assert.equal(
+      await p
+        .locator('.list button')
+        .last()
+        .locator('span')
+        .first()
+        .textContent(),
+      'Q&A',
+    );
     if (g >= 2) {
       assert(await p.locator('#amount').isHidden());
       await caret();
@@ -68,6 +77,20 @@ try {
     for (let i = 0; i < n; i++) {
       await p.locator('.list button').nth(i).click();
       const title = await p.locator('#title').innerText();
+      if (i === n - 1) {
+        assert.equal(title, 'Q&A');
+        assert((await p.locator('#body p strong').count()) >= 3);
+      }
+      if (g === 1 && i === 3) {
+        const gap = await p
+          .locator('#body [data-rule-block=special]')
+          .evaluate(
+            (el) =>
+              el.getBoundingClientRect().top -
+              el.previousElementSibling.getBoundingClientRect().bottom,
+          );
+        assert(gap <= 25, 'Editor fifth painting gap ' + gap);
+      }
       await click('#mode');
       const section = f.locator('article section:visible');
       await section.waitFor();
@@ -80,6 +103,47 @@ try {
             .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
         );
         assert(!/千元|\u00b7/.test(await section.innerText()));
+        if (g === 1 && i === 3) {
+          const distance = await section
+            .locator('[data-rule-block=special]')
+            .evaluate(
+              (el) =>
+                el.getBoundingClientRect().top -
+                el.previousElementSibling.getBoundingClientRect().bottom,
+            );
+          assert(distance <= 25, 'Preview fifth painting gap ' + distance);
+        }
+        if (g === 3 && i === 3) {
+          const row = section.locator('dt').nth(1);
+          assert(
+            await row.evaluate(
+              (el) =>
+                new Set(
+                  [...el.querySelectorAll('[data-rule-object]')].map((item) =>
+                    Math.round(item.getBoundingClientRect().top),
+                  ),
+                ).size === 1,
+            ),
+            'UNO scoring group should fit on one line',
+          );
+          assert.deepEqual(await section.locator('dd em').allTextContents(), [
+            '20 分',
+            '50 分',
+          ]);
+        }
+        if (g === 3) {
+          const plain = await section.evaluate((el) => {
+            const copy = el.cloneNode(true);
+            copy
+              .querySelectorAll('[data-rule-object]')
+              .forEach((item) => item.remove());
+            return copy.textContent;
+          });
+          assert(
+            !/\+[24]|跳过|变色|反转/.test(plain),
+            'UNO name outside badge: ' + title,
+          );
+        }
       }
       if (!g && i === 2) {
         assert.equal(await section.locator('[data-guide-image]').count(), 6);

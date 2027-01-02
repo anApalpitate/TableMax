@@ -7,7 +7,7 @@ description: 为 TableMax 撰写或审校对局内“设置 → 规则”的中�
 
 ## 文风与规则来源
 
-先读[段落文字偏好](../../../docs/reference/art-preferences/paragraph-writing.md#agent-选读) W01 至 W04，审校两款试点时加读 W05。按 W04 在动笔前查阅多款官方中文规则，例如[《拉密》](https://rummikub.com/wp-content/uploads/2019/12/Rummikub-Int-manual_rule_2019_OL.pdf)、[《现代艺术》](https://www.gegego.com.tw/DOC/Modern_Art_T.pdf)和[《东京之王》](https://www.gegego.com.tw/DOC/KoT_T.pdf)。比较章节名、行动顺序、条件与例外的写法。其他游戏只作中文文风参考，当前游戏的玩法依据单独核实。
+先读[段落文字偏好](../../../docs/reference/art-preferences/paragraph-writing.md#agent-选读) W01 至 W04，按游戏加读 W05。按 W04 在动笔前查阅多款官方中文规则，例如[《拉密》](https://rummikub.com/wp-content/uploads/2019/12/Rummikub-Int-manual_rule_2019_OL.pdf)、[《现代艺术》](https://www.gegego.com.tw/DOC/Modern_Art_T.pdf)和[《东京之王》](https://www.gegego.com.tw/DOC/KoT_T.pdf)。比较章节名、行动顺序、条件与例外的写法。其他游戏只作中文文风参考，当前游戏的玩法依据单独核实。
 
 从[游戏索引](../../../docs/games/README.md)进入目标游戏。核对采用版次、人数、发行方原文与勘误、用户裁定、线上约定，逐条比对实际动作、可见信息和计分。冲突处写下具体牌局与不同结果，分开处理规则说明和玩法变更。宝可梦先查用户资料，补查仅用中文。不得把线上裁定当成出版方原话。
 
@@ -21,7 +21,7 @@ description: 为 TableMax 撰写或审校对局内“设置 → 规则”的中�
 
 实际入口是 `TableMenu → table.guide() → FieldGuide`。沿用各游戏 `table/guide.ts` 的按需加载入口，内容属于游戏。按 [GuideChapter](../../../packages/web-host/src/types.ts) 的结构化格式写标题、正文和可选插图。共享组件只管呈现，不读对局状态。
 
-按 [W03](../../../docs/reference/art-preferences/paragraph-writing.md#w03-行内标注) 选择标注。现行组件用 `strong` 加粗，`dfn` 标术语，`b` 标关键动作，`em` 标数值或算式，`mark` 标限制和例外，`aside` 放独立算例。试点现有配色为宝可梦蓝黄、现代艺术酒红与金色。新增类别需同步检查阅读和编辑效果。
+按 [W03](../../../docs/reference/art-preferences/paragraph-writing.md#w03-行内标注) 选择标注。现行组件用 `strong` 加粗，`dfn` 标术语，`b` 标关键动作，`em` 标数值或算式，`mark` 标限制和例外，`aside` 放独立算例。试点现有配色为宝可梦蓝黄、现代艺术酒红与金色。逐章查漏，按 W04 补齐独立 Q&A。对照游戏、编辑器和预览，检查同名对象的全部引用、关键数值和限制，以及插图旁的小标题与正文间距。
 
 选一段能复现的测试对局，按合法动作推进，从正确身份截取局部画面。也可为该局面单独生成图。不得把表格、箭头或装饰图充当局面图。图注指出应看的对象，按实图逐项复核牌位、分值、行动人和时机。核实规则用正文和引擎，不从生成图推断事实。保留小图、原位放大与返回，没图的主题不留空位。素材与来源按[图文规则规范](../../../docs/reference/visual-design.md#顶层图文规则说明)维护。
 

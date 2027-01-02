@@ -13,7 +13,7 @@ export async function checkFieldGuide(guide, game) {
     assert.equal(count, 2);
     assert.equal(
       await article.locator('section').count(),
-      game === 'power-grid' ? 5 : 4,
+      game === 'power-grid' ? 6 : 5,
     );
     const keys = await article
       .locator('[data-rule-object]')
@@ -30,6 +30,8 @@ export async function checkFieldGuide(guide, game) {
   }
 
   const chapters = guide.locator('.tm-index button');
+  assert.equal(await chapters.last().textContent(), 'Q&A');
+  assert((await article.locator('section:last-of-type p strong').count()) >= 3);
   const headings = await article.locator('h3,h4').allTextContents();
   for (const heading of [...headings, ...(await chapters.allTextContents())]) {
     assert(

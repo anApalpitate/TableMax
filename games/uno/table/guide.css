@@ -1,4 +1,5 @@
 :is(.tm-book, body)[data-theme='speed'] {
+  --term-width: 14em;
   --print: #16294c;
   --edge: #142c64;
   --trim: #164b96;

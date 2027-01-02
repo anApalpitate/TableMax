@@ -2,7 +2,7 @@ import { cardArt } from '../../../assets/games/pokemon-encounters/catalog';
 import { Specimen } from './Pieces';
 import { animals, points } from './field';
 import { abilityDescriptions, abilityTiming } from './ability-descriptions';
-import type { CSSProperties } from 'react';
+import { Fragment, type CSSProperties } from 'react';
 import './rule-cards.css';
 
 type Power = keyof typeof abilityDescriptions;
@@ -37,7 +37,14 @@ export function AbilityEntry({ id }: { id: Power }) {
           <CardName id={id} /> <em>{value}</em>{' '}
           <strong>{abilityTiming(card)}</strong>
         </p>
-        <p>{abilityDescriptions[id]}</p>
+        <p>
+          {abilityDescriptions[id].split(card.name).map((part, index) => (
+            <Fragment key={index}>
+              {index > 0 && <CardName id={id} />}
+              {part}
+            </Fragment>
+          ))}
+        </p>
       </div>
     </div>
   );

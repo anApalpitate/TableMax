@@ -162,6 +162,8 @@ body
 }
 .tm-book .tm-index {
   flex: 1;
+  overflow-x: auto;
+  scrollbar-width: none;
   min-width: 0;
   gap: clamp(6px, 1vw, 19px);
   height: 100%;
@@ -369,6 +371,7 @@ body
   color: var(--ruby);
 }
 .tm-book article dl {
+  display: flow-root;
   margin: 0;
 }
 .tm-book article dt {
@@ -382,7 +385,7 @@ body
   padding-left: 7.1em;
 }
 .tm-book article aside {
-  clear: both;
+  display: flow-root;
   border-left: 4px solid #ce732b;
   padding: 12px 20px;
   margin: 20px 0 12px;
@@ -566,7 +569,7 @@ body
   --accent: var(--trim);
   margin: 14px 0;
   padding: 10px 15px;
-  clear: both;
+  display: flow-root;
   border-left: 4px solid var(--accent);
   border-radius: 0 10px 10px 0;
   background: color-mix(in srgb, var(--accent) 6%, #fff);
@@ -657,9 +660,8 @@ body
   background: var(--tint);
 }
 :is(.tm-book article, .rule-copy) dl:has([data-symbol]) {
-  clear: both;
   display: grid;
-  grid-template-columns: fit-content(11em) minmax(0, 1fr);
+  grid-template-columns: fit-content(var(--term-width, 11em)) minmax(0, 1fr);
   gap: 0.62em 1em;
   align-items: baseline;
   margin: 0.55em 0;

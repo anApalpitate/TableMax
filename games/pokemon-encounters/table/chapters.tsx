@@ -26,16 +26,16 @@ const chapters: GuideChapter[] = [
       <>
         <h4>游戏准备</h4>
         <p>
-          首局随机决定先手。洗匀 {original.cardCount}{' '}
-          张牌，每人发六张，面朝下摆好。余牌叠成<dfn>牌库</dfn>
+          首局随机决定先手。洗匀 <em>{original.cardCount} 张牌</em>，每人发
+          <em>六张</em>，面朝下摆好。余牌叠成<dfn>牌库</dfn>
           ，翻开顶牌建立<dfn>弃牌堆</dfn>
           ，不发动能力。每人选自己的一张牌翻开，<mark>不得偷看</mark>
           其余五张牌。
         </p>
         <h4>回合流程</h4>
         <p>
-          从先手玩家开始，按<b>玩家编号递增</b>的顺序轮流行动。末号玩家之后轮到
-          1 号玩家。
+          从先手玩家开始，按<b>玩家编号</b>的顺序轮流行动。末号玩家之后轮到 1
+          号玩家。
         </p>
         <ol>
           <li>
@@ -67,7 +67,8 @@ const chapters: GuideChapter[] = [
         </p>
         <h4>大局胜负</h4>
         <p data-rule-block="special">
-          若多人同时集齐三颗星，他们共同获胜。若无人达标，收齐全部牌重新洗牌，由本小局赢家先手。赢家有多人时，从中随机选一人。
+          若多人同时集齐<em>三颗星</em>
+          ，他们共同获胜。若无人达标，收齐全部牌重新洗牌，由本小局赢家先手。赢家有多人时，从中随机选一人。
         </p>
         <p data-rule-block="note">
           四人局从 3 号玩家开始时，行动顺序为 3 号、4 号、1 号、2 号。六人局为
@@ -93,7 +94,10 @@ const chapters: GuideChapter[] = [
     },
     body: (
       <>
-        <h4>百变怪计分</h4>
+        <h4>
+          <CardName id="special-ditto" />
+          计分
+        </h4>
         <p>
           <CardName id="special-ditto" />
           只能复制<b>同一行相邻</b>
@@ -113,11 +117,11 @@ const chapters: GuideChapter[] = [
         <dl>
           <dt>复制左边的 8</dt>
           <dd>
-            中列是 9 和 8，得 17 分。合计 <em>11＋17＋16＝44 分</em>。
+            中列是 9 和 8，得 <em>17 分</em>。合计 <em>11＋17＋16＝44 分</em>。
           </dd>
           <dt>复制右边的 9</dt>
           <dd>
-            中列两个 9 配对，得 0 分。合计 <em>11＋0＋16＝27 分</em>。
+            中列两个 9 配对，得 <em>0 分</em>。合计 <em>11＋0＋16＝27 分</em>。
           </dd>
         </dl>
         <p>
@@ -160,8 +164,8 @@ const chapters: GuideChapter[] = [
     ),
   },
   {
-    label: '疑难问答',
-    title: '疑难问答',
+    label: 'Q&A',
+    title: 'Q&A',
     lead: null,
     body: (
       <>
@@ -170,11 +174,12 @@ const chapters: GuideChapter[] = [
           <strong>被替换到弃牌堆的能力牌，再次从堆顶拿到时还能发动吗？</strong>
         </p>
         <p>
-          可以。玩家在自己的回合从弃牌堆顶取牌，仍须按该牌的时机处理，不能直接弃掉。
+          可以。玩家在自己的回合从弃牌堆顶取牌，仍须按该牌的时机处理，
+          <mark>不能直接弃掉</mark>。
         </p>
         <ul>
           <li>
-            <b>强制能力</b>在摸到时必须执行。
+            <b>强制能力</b>在摸到时<mark>必须执行</mark>。
           </li>
           <li>
             <b>可选能力</b>在换入后可以发动。若换入

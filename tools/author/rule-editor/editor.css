@@ -382,6 +382,7 @@ hr {
   font-weight: 750;
 }
 #leaf dl {
+  display: flow-root;
   margin: 8px 0;
 }
 #leaf dt {
@@ -396,7 +397,7 @@ hr {
 #leaf aside {
   background: #ffefcf;
   border-left: 4px solid #c77626;
-  clear: both;
+  display: flow-root;
   padding: 15px 19px 8px;
   margin: 18px 0;
 }

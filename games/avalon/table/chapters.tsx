@@ -47,12 +47,13 @@ export const terms = {
 };
 const chapters: GuideChapter[] = [
   {
-    label: '游戏流程',
+    label: '流程',
     title: '游戏流程',
     lead: (
       <>
-        善良阵营要完成三次任务，并保护{terms.merlin}
-        。邪恶阵营只要破坏三次任务、使同一任务的队伍连续五次被否决，或在最后刺中梅林，便获胜。
+        善良阵营要完成<b>三次</b>任务，并保护{terms.merlin}
+        。邪恶阵营只要破坏<b>三次</b>任务、使同一任务的队伍<b>连续五次</b>
+        被否决，或在最后刺中{terms.merlin}，便获胜。
       </>
     ),
     figure: {
@@ -66,22 +67,24 @@ const chapters: GuideChapter[] = [
       <>
         <h4>游戏准备</h4>
         <p>
-          每人秘密领取一张身份牌，查看自己能辨认的玩家。随机选出首任
+          每人秘密领取一张<b>身份牌</b>，查看自己能辨认的玩家。随机选出首任
           <dfn>队长</dfn>。所有人确认身份后，开始第一次任务。
         </p>
         <h4>任务流程</h4>
         <ol>
           <li>
             <b>提名</b>
-            。队长按本次任务所需的人数选择队员，可以选自己。每人只能占一个名额。
+            。队长按本次任务所需的人数选择队员，可以选自己。每人
+            <mark>只能占一个名额</mark>。
           </li>
           <li>
             <b>讨论</b>
-            。从队长逆时针方向的下一位开始，每人发言一次，队长最后发言。
+            。从队长逆时针方向的下一位开始，每人发言一次，<b>队长最后发言</b>。
           </li>
           <li>
             <b>表决</b>
-            。全体玩家秘密投票。赞成票超过半数，队伍出征。否则更换队长，重新提名和讨论。
+            。全体玩家秘密投票。赞成票<b>超过半数</b>
+            ，队伍出征。否则更换队长，重新提名和讨论。
           </li>
           <li>
             <b>出征</b>。只有队员提交任务牌。统计失败牌，判定任务成败。
@@ -101,40 +104,51 @@ const chapters: GuideChapter[] = [
   {
     label: '身份配置',
     title: '身份配置',
-    lead: <>每局都有梅林、派西维尔、莫甘娜和刺客。其他身份按人数加入。</>,
+    lead: (
+      <>
+        每局都有{terms.merlin}、{terms.percival}、{terms.morgana}和
+        {terms.assassin}。其他身份按人数加入。
+      </>
+    ),
     body: (
       <>
         <h4>善良阵营</h4>
         <dl>
           <dt>{terms.merlin}</dt>
           <dd>
-            知道除莫德雷德以外的邪恶玩家，包括奥伯伦，但看不到他们各自的身份。
+            知道除{terms.mordred}以外的邪恶玩家，包括{terms.oberon}
+            ，但看不到他们各自的身份。
           </dd>
           <dt>{terms.percival}</dt>
           <dd>
-            看到两名候选人，其中一人是梅林，另一人是莫甘娜。两人的身份没有标明。
+            看到两名候选人，其中一人是{terms.merlin}，另一人是{terms.morgana}
+            。两人的身份没有标明。
           </dd>
           <dt>{terms.servant}</dt>
           <dd>只知道自己的身份。</dd>
         </dl>
         <h4>邪恶阵营</h4>
-        <p>除奥伯伦外，邪恶玩家互相认识。</p>
+        <p>除{terms.oberon}外，邪恶玩家互相认识。</p>
         <dl>
           <dt>{terms.morgana}</dt>
-          <dd>与梅林一起向派西维尔显现。</dd>
+          <dd>
+            与{terms.merlin}一起向{terms.percival}显现。
+          </dd>
           <dt>{terms.assassin}</dt>
-          <dd>累计三次任务成功后，指认梅林。</dd>
+          <dd>
+            累计<b>三次任务成功</b>后，指认{terms.merlin}。
+          </dd>
           <dt>{terms.mordred}</dt>
-          <dd>不会向梅林显现，仍与其他知情的邪恶玩家相认。</dd>
+          <dd>不会向{terms.merlin}显现，仍与其他知情的邪恶玩家相认。</dd>
           <dt>{terms.oberon}</dt>
-          <dd>不认识其他邪恶玩家，他们也不认识奥伯伦。</dd>
+          <dd>不认识其他邪恶玩家，他们也不认识{terms.oberon}。</dd>
           <dt>{terms.minion}</dt>
           <dd>与其他知情的邪恶玩家相认，没有额外行动。</dd>
         </dl>
         <h4>人数配置</h4>
         <p>
-          下表列出 TableMax
-          各人数在四个固定身份之外增加的角色。忠臣指亚瑟的忠臣。
+          下表列出 TableMax 各人数在四个固定身份之外增加的角色。忠臣指
+          {terms.servant}。
         </p>
         <table>
           <thead>
@@ -154,10 +168,11 @@ const chapters: GuideChapter[] = [
                 <td>{v.evil.length}</td>
                 <td>{v.servants}</td>
                 <td>
-                  {v.evil
-                    .slice(2)
-                    .map((role) => ROLE_NAMES[role])
-                    .join('、') || '无'}
+                  {v.evil.length === 2
+                    ? '无'
+                    : v.evil
+                        .slice(2)
+                        .map((role) => <span key={role}>{terms[role]}</span>)}
                 </td>
               </tr>
             ))}
@@ -183,7 +198,8 @@ const chapters: GuideChapter[] = [
       <>
         <h4>队伍表决</h4>
         <p>
-          包括队长在内，每人必须投赞成或反对票。提交后不能更改。所有人投完才一起揭票。
+          包括队长在内，每人必须投赞成或反对票。提交后<mark>不能更改</mark>
+          。所有人投完才一起揭票。
           <mark>平票视为否决</mark>。
         </p>
         <p>
@@ -223,41 +239,62 @@ const chapters: GuideChapter[] = [
     ),
   },
   {
-    label: '最后刺杀',
+    label: '刺杀',
     title: '刺杀与胜负',
     lead: (
       <>
-        累计三次任务失败，邪恶阵营立即获胜。累计三次任务成功，进入最后的刺杀。
+        累计<b>三次任务失败</b>，邪恶阵营立即获胜。累计<b>三次任务成功</b>
+        ，进入最后的刺杀。
       </>
     ),
     body: (
       <>
-        <h4>指认梅林</h4>
+        <h4>指认{terms.merlin}</h4>
         <p>
           此时公开由谁执行刺杀。讨论时保留其余身份牌，由{terms.assassin}
-          一人作出最终选择。只能指认自己以外、未确知属于邪恶阵营的一位玩家。
+          一人作出最终选择。<mark>只能指认自己以外</mark>
+          、未确知属于邪恶阵营的一位玩家。
         </p>
         <p>
           刺中{terms.merlin}
           ，邪恶阵营获胜。刺中任何其他玩家，善良阵营获胜。游戏结束后公开全部身份。
         </p>
-        <h4>疑难问答</h4>
+        <small>
+          采用《阿瓦隆》2012 年经典版，角色搭配和有序讨论按 TableMax 配置执行。
+        </small>
+      </>
+    ),
+  },
+  {
+    label: 'Q&A',
+    title: 'Q&A',
+    lead: null,
+    body: (
+      <>
+        <h4>第四次任务</h4>
         <p>
-          <strong>刺客可以选中自己的同伴吗？</strong>
+          <strong>七人局的第四次任务出现一张失败牌，任务成功了吗？</strong>
         </p>
         <p>
-          可能。{terms.oberon}
-          不与其他邪恶玩家相认，因此也在候选人中。若刺客选中了奥伯伦，梅林幸存。
+          成功。七人及以上的第四次任务要有<em>至少两张失败牌</em>
+          才失败。若是六人局，同样一张就会使任务失败。
         </p>
+        <h4>表决与出征</h4>
         <p>
           <strong>队员投过反对票，出征时能拒绝交牌吗？</strong>
         </p>
         <p>
-          不能。队伍一经通过，所有获选队员都必须交牌。表决时的选择不限制任务牌，任务牌的选择只取决于阵营。
+          不能。队伍一经通过，所有获选队员都必须交牌。表决时的选择不限制任务牌，能交哪张牌只取决于阵营。
         </p>
-        <small>
-          采用《阿瓦隆》2012 年经典版，角色搭配和有序讨论按 TableMax 配置执行。
-        </small>
+        <h4>刺杀目标</h4>
+        <p>
+          <strong>{terms.assassin}可以选中自己的同伴吗？</strong>
+        </p>
+        <p>
+          可能。{terms.oberon}不与其他邪恶玩家相认，因此也在候选人中。若
+          {terms.assassin}选中了{terms.oberon}，{terms.merlin}幸存，
+          <b>善良阵营获胜</b>。
+        </p>
       </>
     ),
   },

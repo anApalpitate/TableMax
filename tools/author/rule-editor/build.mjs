@@ -84,11 +84,47 @@ const id =
 // Optional review notes belong only to this standalone draft, never to game data.
 function importChapterNotes(file) {
   const saved = structuredClone(base);
+  const raw = readFileSync(file, 'utf8');
+  // Never evaluate imported HTML or replace approved game text and artwork.
+  if (/\.html?$/i.test(file)) {
+    const payload = raw.match(
+      /<script type="application\/json" id="data">([^<]+)<\/script>/,
+    );
+    if (!payload) throw Error('Missing editor data');
+    const source = JSON.parse(payload[1]);
+    source.saved.forEach((chapters, i) => {
+      const game = games.findIndex((g) => g.id === source.games[i].id);
+      if (game < 0 || chapters.length > saved[game].length)
+        throw Error('Unknown game or chapter');
+      chapters.forEach((page, j) => {
+        if (!page.notes?.length) return;
+        saved[game][j].notes = page.notes.map((n) => {
+          if (typeof n.id !== 'string' || typeof n.text !== 'string')
+            throw Error('Invalid note');
+          const note = { id: n.id, text: n.text, done: !!n.done };
+          if (n.quote) {
+            if (
+              !['title', 'lead', 'caption', 'body'].includes(n.field) ||
+              !['quote', 'left', 'right'].every((k) => typeof n[k] === 'string')
+            )
+              throw Error('Invalid reference');
+            Object.assign(note, {
+              field: n.field,
+              quote: n.quote,
+              left: n.left,
+              right: n.right,
+              start: n.start,
+            });
+          }
+          return note;
+        });
+      });
+    });
+    return saved;
+  }
   let game = -1,
     chapter = -1;
-  for (const chunk of readFileSync(file, 'utf8')
-    .replaceAll('\r\n', '\n')
-    .split(/^(?=#{1,3} )/m)) {
+  for (const chunk of raw.replaceAll('\r\n', '\n').split(/^(?=#{1,3} )/m)) {
     if (chunk.startsWith('# ')) {
       const title = chunk.split('\n')[0].slice(2).trim();
       game = games.findIndex((entry) => entry.name === title);
