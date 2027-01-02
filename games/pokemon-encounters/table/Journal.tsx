@@ -106,12 +106,6 @@ function Notebook({ c, close }: { c: CampProps; close: () => void }) {
                   </strong>
                 ))}
               </div>
-              {score?.copies.map((copy) => (
-                <p key={copy.slot}>
-                  {copy.path.map((n) => slots[n]).join(' → ')} 复制{' '}
-                  {points(copy.value)} 分
-                </p>
-              ))}
               {t.targets.includes(id) && (
                 <button
                   type="button"

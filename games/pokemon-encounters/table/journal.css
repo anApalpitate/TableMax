@@ -183,6 +183,9 @@
     0 3px var(--trim),
     0 6px 7px #77401f18;
 }
+.pk-dex article[data-power='false'] + article[data-power='true'] {
+  grid-column-start: 1;
+}
 .pk-dex article[data-current='true'] {
   outline: 3px solid #0d735f;
   outline-offset: 2px;
@@ -849,6 +852,7 @@
 }
 
 .pk-meadow .pk-notebook {
+  align-items: stretch;
   grid-auto-flow: column;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-template-rows: repeat(var(--half-rows), auto);
