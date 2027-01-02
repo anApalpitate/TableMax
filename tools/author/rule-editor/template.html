@@ -65,7 +65,7 @@
         <details class="hint">
           <summary>编辑说明</summary>
           <p>
-            点击标题、正文或图注即可修改。光标放在段落内可添加说明或特殊规则，再点一次取消。选中文字，在上方标记术语、重点、数值或限制。选择“清除”可取消标记。<br /><br />选中文字后点“加批注”。不选文字时可写章节备注。<br /><br />另存
+            点击标题、正文或图注即可修改。选中段落可套用示例、列表或问答。在光标所在处点选游戏标识，或点左侧按钮浏览全部。选中文字，在上方标记术语、重点、数值或限制。选择“清除”可取消标记。<br /><br />选中文字后点“加批注”。不选文字时可写章节备注。<br /><br />另存
             HTML 和导出 Markdown 都会保留批注。
           </p>
         </details>
@@ -83,62 +83,104 @@
         ><button id="mreset">恢复本章</button>
       </div>
       <div id="workspace">
-        <div class="tools" role="toolbar" aria-label="编辑工具">
-          <button id="undo" aria-label="撤销" title="撤销 Ctrl+Z">
-            <svg
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              stroke-width="2"
-              fill="none"
+        <div id="ribbon">
+          <div class="tools" role="toolbar" aria-label="编辑工具">
+            <button id="undo" aria-label="撤销" title="撤销 Ctrl+Z">
+              <svg
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                fill="none"
+              >
+                <path d="M4 10h11a6 6 0 0 1 0 12H9M10 4l-6 6 6 6" />
+              </svg>
+            </button>
+            <button id="redo" aria-label="重做" title="重做 Ctrl+Y">
+              <svg
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+                fill="none"
+              >
+                <path d="M20 10H9a6 6 0 0 0 0 12h6M14 4l6 6-6 6" />
+              </svg>
+            </button>
+            <i></i
+            ><button id="strong" aria-label="加粗" title="加粗 Ctrl+B">B</button
+            ><button id="term" title="术语使用彩色虚线"><dfn>术语</dfn></button
+            ><button id="action" title="关键动作使用底色笔划">
+              <b>重点</b></button
+            ><button id="red" title="分值和公式"><em>数值</em></button
+            ><button id="gold" title="限制和例外"><mark>限制</mark></button
+            ><button id="plain" title="清除选中文字的格式">清除</button><i></i
+            ><button id="subtitle" title="将当前段落设为小标题">小标题</button
+            ><button id="para" title="恢复为普通正文">正文</button
+            ><button
+              class="noteNew"
+              id="newNote"
+              title="选中文字后加批注，也可以直接写章节备注 Ctrl+Alt+M"
             >
-              <path d="M4 10h11a6 6 0 0 1 0 12H9M10 4l-6 6 6 6" />
-            </svg>
-          </button>
-          <button id="redo" aria-label="重做" title="重做 Ctrl+Y">
-            <svg
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              stroke-width="2"
-              fill="none"
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path
+                  d="M4 3h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-9l-6 4v-4H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"
+                />
+                <path d="M7 8h10M7 12h6" />
+              </svg>
+              加批注</button
+            ><button id="mode">游戏预览</button>
+          </div>
+
+          <div class="objectTools" role="toolbar" aria-label="段落与插入">
+            <button data-block="note" title="补充说明，再点取消">
+              <span aria-hidden="true">ⓘ</span> 补充说明
+            </button>
+            <button data-block="special" title="特殊规则，再点取消">
+              <span aria-hidden="true">!</span> 特殊规则
+            </button>
+            <button
+              data-layout="example"
+              title="创建示例框，选中段落可直接套用"
             >
-              <path d="M20 10H9a6 6 0 0 0 0 12h6M14 4l6 6-6 6" />
-            </svg>
-          </button>
-          <i></i
-          ><button id="strong" aria-label="加粗" title="加粗 Ctrl+B">B</button
-          ><button id="term" title="术语使用彩色虚线"><dfn>术语</dfn></button
-          ><button id="action" title="关键动作使用底色笔划"><b>重点</b></button
-          ><button id="red" title="分值和公式"><em>数值</em></button
-          ><button id="gold" title="限制和例外"><mark>限制</mark></button
-          ><button id="plain" title="清除选中文字的格式">清除</button><i></i
-          ><button id="subtitle">小标题</button><button id="para">正文</button
-          ><button
-            class="noteNew"
-            id="newNote"
-            title="选中文字后加批注，也可以直接写章节备注 Ctrl+Alt+M"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path
-                d="M4 3h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-9l-6 4v-4H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"
-              />
-              <path d="M7 8h10M7 12h6" />
-            </svg>
-            加批注</button
-          ><button id="mode">游戏预览</button>
-        </div>
-        <div class="objectTools">
-          <button data-block="note">补充说明</button
-          ><button data-block="special">特殊规则</button
-          ><button id="pick">插入牌名</button><button id="amount">金额</button>
-          <label>目录短名 <input id="label" maxlength="10" size="8" /></label>
+              示例
+            </button>
+            <button data-layout="ol" title="步骤列表 Ctrl+Shift+7，再点取消">
+              步骤
+            </button>
+            <button data-layout="ul" title="并列条目 Ctrl+Shift+8，再点取消">
+              列表
+            </button>
+            <button data-layout="dl" title="左侧名称，右侧说明">对照</button>
+            <button data-layout="qa" title="加粗问题，下方填写答案">
+              问答
+            </button>
+            <button data-layout="table" title="插入表格或调整当前表格">
+              表格
+            </button>
+            <button data-layout="small" title="用小字标记来源或版次">
+              附注
+            </button>
+          </div>
+          <div class="gameTools" role="toolbar" aria-label="本款游戏专属标识">
+            <button id="pick"></button
+            ><button id="amount" title="插入钞票捆金额或算式">金额</button>
+            <button id="ability" title="插入带卡图、分值和效果的完整能力条目">
+              能力卡图
+            </button>
+            <div
+              id="quick"
+              class="rule-copy"
+              tabindex="0"
+              aria-label="横向滚动查看全部标识"
+            ></div>
+          </div>
         </div>
         <article id="leaf" class="rule-copy">
           <h1>
@@ -148,6 +190,9 @@
               data-placeholder="章节标题"
               aria-label="章节标题"
             ></div>
+            <label class="shortName"
+              >目录短名 <input id="label" maxlength="10" size="8"
+            /></label>
           </h1>
           <div
             id="lead"
@@ -222,9 +267,33 @@
       <iframe title="游戏规则预览"></iframe>
     </dialog>
     <dialog id="picker">
-      <h2>插入对象</h2>
+      <h2 id="pickTitle">插入对象</h2>
       <div id="choices"></div>
       <button id="closePicker">取消</button>
+    </dialog>
+
+    <dialog id="gridForm" aria-labelledby="gridTitle">
+      <h2 id="gridTitle">插入表格</h2>
+      <form id="dimensions">
+        <label
+          >正文行数
+          <input type="number" id="rows" min="1" max="30" value="3" required
+        /></label>
+        <label
+          >列数
+          <input type="number" id="cols" min="2" max="6" value="3" required
+        /></label>
+        <p>首行自动添加表头。点击单元格，再选“表格”可调整行列。</p>
+        <button class="primary">插入表格</button>
+      </form>
+      <div id="gridOps">
+        <button data-grid="row">下方加行</button
+        ><button data-grid="col">右侧加列</button
+        ><button data-grid="removeRow">删除本行</button
+        ><button data-grid="removeCol">删除本列</button
+        ><button data-grid="remove">删除表格</button>
+      </div>
+      <button id="closeGrid">取消</button>
     </dialog>
     <dialog id="cashDialog">
       <label>金额或算式 <input id="cashText" maxlength="48" /></label

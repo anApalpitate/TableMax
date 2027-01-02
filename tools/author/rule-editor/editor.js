@@ -245,6 +245,7 @@ function show(i, j, scroll = true) {
   $('label').value = chapter.label || chapter.title;
   $('pick').textContent = games[g].picker;
   $('amount').hidden = games[g].id !== 'modern-art';
+  drawShortcuts();
   $('no').textContent = label(c);
   $('photo').hidden = !img && !chapter.caption;
   $('zoom').hidden = !img;
@@ -309,77 +310,426 @@ $('body').addEventListener('click', (event) => {
   $('art').showModal();
 });
 $('art').onclick = () => $('art').close();
-let insertion;
-function position() {
-  const el = document.activeElement,
-    sel = getSelection();
-  if (
-    !['body', 'lead'].includes(el?.id) ||
-    !sel.rangeCount ||
-    !el.contains(sel.getRangeAt(0).commonAncestorContainer)
-  ) {
-    tell('请先在正文或概述中定位光标');
+// Keep the last selection when a toolbar button receives keyboard or touch focus.
+const bodyField = $('body');
+let insertion, lastSelection;
+const elementOf = (n) => (n.nodeType === 1 ? n : n.parentElement);
+function cursor() {
+  const sel = getSelection();
+  if (!sel.rangeCount) return;
+  const range = sel.getRangeAt(0),
+    el = elementOf(range.commonAncestorContainer)?.closest('#body,#lead');
+  if (el) return { el, range: range.cloneRange() };
+}
+document.addEventListener('selectionchange', () => {
+  if (document.querySelector('dialog[open]')) return;
+  const now = cursor();
+  if (now) lastSelection = now;
+});
+function position(multiple = false) {
+  const point =
+    cursor() ??
+    ($('ribbon').contains(document.activeElement) ? lastSelection : null);
+  if (!point || !point.el.contains(point.range.commonAncestorContainer)) {
+    tell('先在正文或概述中定位光标');
     return;
   }
-  const range = sel.getRangeAt(0).cloneRange();
-  if (range.cloneContents().querySelector('p,div,h4,li')) {
+  if (
+    !multiple &&
+    point.range
+      .cloneContents()
+      .querySelector('p,div,h4,li,dt,dd,th,td,table,aside')
+  ) {
     tell('请在同一段中插入');
     return;
   }
-  return { el, range };
+  return point;
+}
+function selectRange(el, range) {
+  el.focus({ preventScroll: true });
+  const selection = getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
+  lastSelection = { el, range: range.cloneRange() };
+}
+function finish(target, select = false) {
+  update('body', true);
+  const range = document.createRange();
+  range.selectNodeContents(target);
+  if (!select) range.collapse(target.firstChild?.nodeName === 'BR');
+  selectRange(bodyField, range);
+  target.scrollIntoView({ block: 'nearest' });
 }
 function insert(key, value) {
   if (!insertion) return;
   const { el, range } = insertion;
-  el.focus();
-  range.deleteContents();
+  insertion = null;
   const token = knownObject(key, value);
+  if (!token || !el.contains(range.commonAncestorContainer)) return;
+  range.deleteContents();
   range.insertNode(token);
   range.setStartAfter(token);
   range.collapse(true);
-  getSelection().removeAllRanges();
-  getSelection().addRange(range);
+  selectRange(el, range);
   update(el.id, true);
-  insertion = null;
+}
+function gameKeys() {
+  return Object.keys(objects).filter((k) =>
+    k.startsWith(games[g].prefix + ':'),
+  );
+}
+function objectButton(key, apply) {
+  const btn = document.createElement('button');
+  btn.title = '插入' + objects[key].label;
+  btn.append(knownObject(key));
+  btn.onclick = apply;
+  return btn;
+}
+function drawShortcuts() {
+  lastSelection = insertion = null;
+  $('ability').hidden = g !== 0;
+  const keys = new Set(
+    [...$('leaf').querySelectorAll('[data-rule-object]')].map(
+      (x) => x.dataset.ruleObject,
+    ),
+  );
+  $('quick').replaceChildren(
+    ...gameKeys()
+      .sort((a, b) => Number(keys.has(b)) - Number(keys.has(a)))
+      .map((key) =>
+        objectButton(key, () => {
+          insertion = position();
+          insert(key);
+        }),
+      ),
+  );
+  $('quick').scrollLeft = 0;
+  $('amount').replaceChildren(knownObject('money', '金额'));
+}
+$('ribbon').addEventListener('mousedown', (e) => {
+  if (e.target.closest('button')) e.preventDefault();
+});
+function openPicker(ability) {
+  insertion = position();
+  if (!insertion) return;
+  if (ability && insertion.el !== bodyField)
+    return tell('请先在正文中定位光标');
+  $('pickTitle').textContent = ability ? '插入能力卡图' : games[g].picker;
+  $('choices').replaceChildren();
+  if (ability) {
+    for (const id of art.keys()) {
+      const button = objectButton('card:' + id, () => {
+        $('picker').close();
+        const row = original.content
+          .querySelector('[data-power-id="' + id + '"]')
+          .cloneNode(true);
+        const temp = document.createElement('template');
+        temp.innerHTML = clean(row.outerHTML, true);
+        const entry = temp.content.firstElementChild;
+        appendBlock(insertion.range, entry);
+        finish(entry.querySelector('p:last-child'));
+      });
+      $('choices').append(button);
+    }
+  } else
+    for (const key of gameKeys())
+      $('choices').append(
+        objectButton(key, () => {
+          $('picker').close();
+          insert(key);
+        }),
+      );
+  $('picker').showModal();
+}
+$('pick').onclick = () => openPicker(false);
+$('ability').onclick = () => openPicker(true);
+$('amount').onclick = () => {
+  insertion = position();
+  if (!insertion) return;
+  $('cashText').setCustomValidity('');
+  $('cashText').value = insertion.range.toString().trim();
+  $('cashDialog').showModal();
+  $('cashText').focus();
+};
+function blockAt(range) {
+  let node = range.startContainer;
+  if (node === bodyField)
+    return bodyField.childNodes[Math.max(0, range.startOffset - 1)];
+  while (node && node.parentNode !== bodyField) node = node.parentNode;
+  return node;
+}
+function appendBlock(range, node) {
+  const block = blockAt(range);
+  if (!block) bodyField.append(node);
+  else if (
+    block.matches?.('p,div') &&
+    !block.textContent.trim() &&
+    !block.querySelector('img,[data-rule-object]')
+  )
+    block.replaceWith(node);
+  else block.after(node);
+}
+function create(tag, ...contents) {
+  const el = document.createElement(tag);
+  el.append(...contents);
+  if (!el.hasChildNodes()) el.append(document.createElement('br'));
+  return el;
+}
+function plainBlocks(block) {
+  if (block.matches('ol,ul,dl'))
+    return [...block.children].map((x) => {
+      const p = create('p', ...x.childNodes);
+      if (x.dataset.ruleBlock) p.dataset.ruleBlock = x.dataset.ruleBlock;
+      return p;
+    });
+  if (block.matches('aside')) return [...block.children];
+  return [create('p', ...block.childNodes)];
+}
+function layout(kind) {
+  const point = position(true);
+  if (!point) return;
+  const { el, range } = point;
+  if (el !== bodyField) return tell('请先在正文中定位光标');
+  const block = blockAt(range);
+  if (kind === 'table') return openTable(range);
+  const selected = range.collapsed
+    ? [block].filter(Boolean)
+    : Array.from(bodyField.children).filter((x) => range.intersectsNode(x));
+  if (kind === 'note' || kind === 'special') {
+    const targets = [...el.querySelectorAll('p,li')].filter((x) =>
+      range.collapsed
+        ? x.contains(range.startContainer)
+        : range.intersectsNode(x),
+    );
+    if (!targets.length) return tell('请在正文中选择一个段落或列表项');
+    const unset = targets.every((x) => x.dataset.ruleBlock === kind);
+    for (const target of targets) {
+      if (unset) delete target.dataset.ruleBlock;
+      else target.dataset.ruleBlock = kind;
+    }
+    selectRange(el, range);
+    update('body', true);
+    return;
+  }
+  const single = selected.length === 1 && selected[0];
+  const toggle = {
+    example: 'aside',
+    dl: 'dl',
+    small: 'small',
+    ol: 'ol',
+    ul: 'ul',
+  }[kind];
+  if (single && toggle && single.matches?.(toggle)) {
+    const parts = plainBlocks(single);
+    if (!parts.length) return;
+    single.replaceWith(...parts);
+    finish(parts[0]);
+    return;
+  }
+  if (kind === 'ol' || kind === 'ul') {
+    if (single && single.matches?.('ol,ul')) {
+      const list = create(kind, ...single.childNodes);
+      single.replaceWith(list);
+      finish(list.lastElementChild);
+      return;
+    }
+  }
+  // Only convert complete ordinary paragraphs. Never split a card row, cell or example.
+  const convertible =
+    selected.length &&
+    selected.every(
+      (p) =>
+        p.matches?.('p,h4,small,div:not([data-power-id])') &&
+        !p.querySelector('div,table,aside,ol,ul,dl,[data-guide-image]'),
+    );
+  const take =
+    convertible && (!range.collapsed || ['ol', 'ul', 'small'].includes(kind));
+  if (!range.collapsed && !take) return tell('请只选择相邻的普通段落');
+  const lines = take ? selected.map((p) => Array.from(p.childNodes)) : [];
+  const first = lines[0] || [];
+  let node, target;
+  switch (kind) {
+    case 'ol':
+    case 'ul': {
+      node = create(
+        kind,
+        ...(lines.length ? lines : [[]]).map((row, i) => {
+          const item = create('li', ...row);
+          const type = selected[i]?.dataset?.ruleBlock;
+          if (type) item.dataset.ruleBlock = type;
+          return item;
+        }),
+      );
+      target = node.lastElementChild;
+      break;
+    }
+    case 'example': {
+      node = create(
+        'aside',
+        create('h4', '示例'),
+        ...(lines.length ? lines : [[]]).map((row) => create('p', ...row)),
+      );
+      target = node.querySelector('p');
+      break;
+    }
+    case 'small': {
+      node = create(
+        'small',
+        ...lines.flatMap((row, i) =>
+          i ? [document.createElement('br'), ...row] : row,
+        ),
+      );
+      target = node;
+      break;
+    }
+    case 'dl': {
+      const pairs = [];
+      for (let i = 0; i < Math.max(1, lines.length); i += 2) {
+        pairs.push(
+          create('dt', ...(lines[i] || ['名称'])),
+          create('dd', ...(lines[i + 1] || ['说明'])),
+        );
+      }
+      node = create('dl', ...pairs);
+      target = first.length ? pairs.at(-1) : pairs[0];
+      break;
+    }
+    case 'qa': {
+      node = document.createDocumentFragment();
+      const question = create('strong', ...(first.length ? first : ['问题'])),
+        answer = create('p', ...(lines[1] || ['答案']));
+      node.append(
+        create('p', question),
+        answer,
+        ...lines.slice(2).map((row) => create('p', ...row)),
+      );
+      target = first.length ? answer : question;
+      break;
+    }
+    default:
+      return;
+  }
+  if (take) {
+    selected[0].before(node);
+    selected.forEach((p) => p.remove());
+  } else appendBlock(range, node);
+  finish(target, (kind === 'dl' || kind === 'qa') && lines.length < 2);
 }
 for (const btn of document.querySelectorAll('.objectTools button')) {
-  btn.onmousedown = (e) => e.preventDefault();
-  btn.onclick = () => {
-    insertion = position();
-    if (!insertion) return;
-    const { range, el } = insertion;
-    if (btn.dataset.block) {
-      const p = (
-        range.startContainer.nodeType === 1
-          ? range.startContainer
-          : range.startContainer.parentElement
-      ).closest('p,li');
-      if (!p || !el.contains(p)) return tell('请将光标放在正文段落中');
-      if (p.dataset.ruleBlock === btn.dataset.block) delete p.dataset.ruleBlock;
-      else p.dataset.ruleBlock = btn.dataset.block;
-      update(el.id, true);
-      return;
-    }
-    if (btn.id === 'amount') {
-      $('cashText').value = range.toString().trim();
-      $('cashDialog').showModal();
-      $('cashText').focus();
-      return;
-    }
-    $('choices').replaceChildren();
-    for (const key of Object.keys(objects)) {
-      if (!key.startsWith(games[g].prefix + ':')) continue;
-      const b = document.createElement('button');
-      b.append(knownObject(key));
-      b.onclick = () => {
-        $('picker').close();
-        insert(key);
-      };
-      $('choices').append(b);
-    }
-    $('picker').showModal();
-  };
+  btn.onclick = () => layout(btn.dataset.block || btn.dataset.layout);
 }
+let activeCell;
+function openTable(range) {
+  insertion = { el: bodyField, range };
+  activeCell = elementOf(range.startContainer).closest('th,td');
+  $('gridTitle').textContent = activeCell ? '调整表格' : '插入表格';
+  $('dimensions').hidden = !!activeCell;
+  $('gridOps').hidden = !activeCell;
+  if (activeCell) {
+    const table = activeCell.closest('table');
+    const disable = (op, v) =>
+      ($('gridOps').querySelector('[data-grid="' + op + '"]').disabled = v);
+    disable(
+      'removeRow',
+      activeCell.parentElement.rowIndex === 0 || table.rows.length <= 2,
+    );
+    disable('removeCol', activeCell.parentElement.cells.length <= 2);
+    disable('col', activeCell.parentElement.cells.length >= 6);
+    disable('row', table.rows.length >= 31);
+  }
+  $('gridForm').showModal();
+}
+$('closeGrid').onclick = () => $('gridForm').close();
+$('dimensions').onsubmit = (e) => {
+  e.preventDefault();
+  const rows = $('rows').valueAsNumber,
+    cols = $('cols').valueAsNumber;
+  const row = (header) =>
+    create(
+      'tr',
+      ...Array.from({ length: cols }, () => create(header ? 'th' : 'td')),
+    );
+  const table = create(
+    'table',
+    create('thead', row(true)),
+    create('tbody', ...Array.from({ length: rows }, () => row(false))),
+  );
+  $('gridForm').close();
+  appendBlock(insertion.range, table);
+  finish(table.rows[0].cells[0]);
+};
+$('gridOps').onclick = (e) => {
+  const action = e.target.closest('button')?.dataset.grid;
+  if (!action || !activeCell) return;
+  const table = activeCell.closest('table'),
+    r = activeCell.parentElement.rowIndex,
+    c = activeCell.cellIndex;
+  const rows = [...table.rows];
+  $('gridForm').close();
+  if (action === 'remove') {
+    const p = create('p');
+    table.replaceWith(p);
+    finish(p);
+    tell('表格已删除，可撤销');
+    return;
+  }
+  if (!rows.every((row) => row.cells.length === rows[0].cells.length))
+    return tell('每行列数必须相同');
+  if (action === 'col')
+    rows.forEach((row, i) => row.cells[c].after(create(i ? 'td' : 'th')));
+  if (action === 'removeCol') rows.forEach((row) => row.cells[c].remove());
+  if (action === 'row') {
+    const target = table.insertRow(r + 1);
+    for (let i = 0; i < rows[0].cells.length; i++) target.append(create('td'));
+  }
+  if (action === 'removeRow') table.deleteRow(r);
+  const row =
+    table.rows[Math.min(table.rows.length - 1, action === 'row' ? r + 1 : r)];
+  finish(
+    row.cells[Math.min(row.cells.length - 1, action === 'col' ? c + 1 : c)],
+  );
+};
+const symbols = {
+  example: 'M4 4h16v16H4z M8 9h8M8 14h5',
+  ol: 'M3 4h1v5M3 9h2M2 14q3-2 3 0l-3 5h4M10 6h11M10 17h11',
+  ul: 'M4 5h1M4 12h1M4 19h1M10 5h11M10 12h11M10 19h11',
+  dl: 'M3 5h6M3 12h6M3 19h6M14 5h7M14 12h7M14 19h7',
+  qa: 'M3 4h18v13H10l-5 4v-4H3z M10 8a2 2 0 1 1 3 2l-1 1M12 14v.1',
+  table: 'M3 4h18v16H3z M3 9h18M3 14h18M9 9v11M15 9v11',
+  small: 'M5 3h10l4 4v14H5z M9 10h6M9 14h6',
+};
+for (const [key, path] of Object.entries(symbols)) {
+  const button = document.querySelector('[data-layout="' + key + '"]');
+  button.insertAdjacentHTML(
+    'afterbegin',
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' +
+      path +
+      '"/></svg>',
+  );
+}
+const combos = { 1: 'term', 2: 'action', 3: 'red', 4: 'gold', 5: 'plain' };
+for (const [digit, id] of Object.entries(combos)) {
+  $(id).title += ' Ctrl+Alt+' + digit;
+  $(id).setAttribute('aria-keyshortcuts', 'Control+Alt+' + digit);
+}
+document.addEventListener('keydown', (e) => {
+  if (
+    e.isComposing ||
+    document.querySelector('dialog[open]') ||
+    !editing ||
+    !cursor()
+  )
+    return;
+  if (!(e.ctrlKey || e.metaKey)) return;
+  const digit = e.code.replace('Digit', '');
+  if (e.altKey && combos[digit]) {
+    e.preventDefault();
+    format(combos[digit]);
+  } else if (e.shiftKey && ['7', '8'].includes(digit)) {
+    e.preventDefault();
+    layout(digit === '7' ? 'ol' : 'ul');
+  }
+});
 $('cashText').addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.isComposing) {
     e.preventDefault();
@@ -489,16 +839,21 @@ for (const k of fields) {
   };
 }
 function format(kind) {
-  const el = document.activeElement;
-  if (!editing || !['lead', 'body'].includes(el?.id))
-    return tell('请先在正文或概述中选择文字');
+  const point = position(true);
+  if (!editing || !point) return;
+  const { el, range } = point;
+  selectRange(el, range);
   const sel = getSelection();
-  if (!sel.rangeCount) return;
-  const range = sel.getRangeAt(0);
-  if (!el.contains(range.commonAncestorContainer)) return;
   lastEdit = '';
   if (kind === 'subtitle' || kind === 'para') {
     if (el.id !== 'body') return tell('请先将光标放在正文中');
+    const container = elementOf(range.startContainer);
+    if (container.closest('table,dl,ul,ol,[data-power-id]'))
+      return tell('请在普通段落中使用标题或正文');
+    if (kind === 'para') {
+      const p = container.closest('[data-rule-block]');
+      if (p) delete p.dataset.ruleBlock;
+    }
     document.execCommand(
       'formatBlock',
       false,
@@ -508,7 +863,7 @@ function format(kind) {
     if (!sel.toString()) return tell('请先选中文字');
     const block = (n) =>
       (n.nodeType === 1 ? n : n.parentElement).closest(
-        'p,li,h4,dd,dt,small,div',
+        'p,li,h4,dd,dt,small,div,th,td',
       );
     if (
       range
@@ -516,7 +871,10 @@ function format(kind) {
         .querySelector('[data-rule-object],[data-guide-image]')
     )
       return tell('请单独选择普通文字');
-    if (block(range.startContainer) !== block(range.endContainer))
+    if (
+      range.cloneContents().querySelector('table,th,td,dl,ol,ul,aside,div') ||
+      block(range.startContainer) !== block(range.endContainer)
+    )
       return tell('请在同一段内选择文字');
     const tag = {
       strong: 'strong',

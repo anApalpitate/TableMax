@@ -228,6 +228,141 @@ try {
     assert.equal(await p.locator('#body [data-guide-image]').count(), 6);
     console.log('legacy imported and conflicting new body preserved');
   }
+  // Hand-edit a chapter in an isolated copy, leaving the supplied draft intact.
+  const demo = await browser.newPage({
+    viewport: { width: 1280, height: 800 },
+  });
+  demo.setDefaultTimeout(3500);
+  demo.on('pageerror', (e) => errors.push(e.message));
+  await demo.context().setOffline(true);
+  await demo.goto(pathToFileURL(file).href);
+  const tool = (key) => demo.locator('[data-layout="' + key + '"]').click();
+  const block = demo.locator('#body');
+  const inBody = async (count = 0) => {
+    await block.evaluate((el, n) => {
+      el.focus();
+      const first = el.querySelector(':scope > p');
+      const r = document.createRange();
+      r.selectNodeContents(first);
+      if (n === 0) r.collapse(false);
+      if (n > 1) r.setEndAfter(el.querySelectorAll(':scope > p')[n - 1]);
+      const sel = getSelection();
+      sel.removeAllRanges();
+      sel.addRange(r);
+    }, count);
+  };
+  const rewind = () => demo.locator('#undo').click();
+  const start = await block.innerHTML();
+  for (const type of ['ol', 'ul', 'example', 'dl', 'qa', 'small']) {
+    await inBody(2);
+    await tool(type);
+    const match = {
+      example: 'aside h4',
+      qa: 'p strong',
+      dl: 'dl dt',
+      ol: 'ol li',
+      ul: 'ul li',
+      small: 'small',
+    }[type];
+    assert(await block.locator(match).count(), type);
+    assert.notEqual(await block.innerHTML(), start, type);
+    await rewind();
+    assert.equal(await block.innerHTML(), start, 'undo ' + type);
+  }
+  await inBody();
+  await demo.locator('#quick button').first().click();
+  assert(await block.locator('p:first-of-type [data-rule-object]').count());
+  await rewind();
+  await inBody();
+  await demo.locator('#ability').click();
+  assert.equal(await demo.locator('#choices button').count(), 6);
+  await demo.locator('#choices button').first().click();
+  assert.equal(await block.locator('.pk-ability-row').count(), 1);
+  await inBody();
+  await tool('example');
+  await demo.keyboard.insertText('示例段落校验');
+  assert(
+    (await block.locator('aside').first().innerText()).includes('示例段落校验'),
+  );
+  await inBody();
+  await tool('table');
+  await demo.locator('#rows').fill('2');
+  await demo.locator('#cols').fill('3');
+  await demo.locator('#dimensions button').click();
+  const grid = block.locator('table').first();
+  await demo.keyboard.insertText('类型');
+  assert.equal((await grid.locator('th').first().textContent()).trim(), '类型');
+  await grid.locator('td').first().click();
+  await demo.keyboard.insertText('数字牌');
+  await grid.locator('td').first().dblclick();
+  await demo.keyboard.press('Control+Alt+1');
+  assert.equal(await grid.locator('td dfn').count(), 1);
+  for (const [cmd, n] of [
+    ['col', 8],
+    ['row', 12],
+    ['removeCol', 9],
+    ['removeRow', 6],
+  ]) {
+    await grid.locator('td').first().click();
+    await tool('table');
+    await demo.locator('[data-grid="' + cmd + '"]').click();
+    assert.equal(await grid.locator('td').count(), n, cmd);
+  }
+  await grid.locator('td').first().click();
+  await tool('table');
+  await demo.locator('[data-grid="remove"]').click();
+  assert.equal(await block.locator('table').count(), 0);
+  await rewind();
+  assert.equal(await grid.locator('td').count(), 6);
+  await demo.reload();
+  await demo.locator('#mode').click();
+  const preview = demo
+    .frameLocator('iframe')
+    .locator('article section:visible');
+  assert.equal(await preview.locator('td').count(), 6);
+  assert.equal(await preview.locator('.pk-ability-row').count(), 1);
+  assert((await preview.innerText()).includes('示例段落校验'));
+  await demo.locator('#closeView').click();
+  for (const [width, height] of [
+    [844, 390],
+    [390, 844],
+    [568, 320],
+  ]) {
+    await demo.setViewportSize({ width, height });
+    assert(
+      await demo.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1,
+      ),
+    );
+  }
+
+  const [additional] = await Promise.all([
+    demo.waitForEvent('download'),
+    demo.locator('#save').click(),
+  ]);
+  const reloaded = await browser.newPage();
+  reloaded.on('pageerror', (e) => errors.push(e.message));
+  await reloaded.context().setOffline(true);
+  await reloaded.setContent(readFileSync(await additional.path(), 'utf8'));
+  assert.equal(await reloaded.locator('#body table td').count(), 6);
+  assert.equal(await reloaded.locator('#body [data-guide-image]').count(), 1);
+  assert(
+    (await reloaded.locator('#body').innerText()).includes('示例段落校验'),
+  );
+  await reloaded.locator('#mode').click();
+  const restoredFrame = reloaded.frameLocator('iframe');
+  await restoredFrame
+    .locator('article section:visible [data-guide-image]')
+    .click();
+  await restoredFrame
+    .locator('dialog[open] img')
+    .first()
+    .evaluate((img) => img.decode());
+  await reloaded.close();
+  await demo.close();
+  console.log(
+    'checked quick tokens, layouts, card art, cell formatting, grid edits and undo',
+  );
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();
